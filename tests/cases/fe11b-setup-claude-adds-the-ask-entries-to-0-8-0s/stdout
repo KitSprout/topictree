@@ -1,0 +1,8 @@
+Claude Code: wrote the personal skill <run>/claude/skills/topictree (topictree 0.10.0); every session lists it, with the rules shared by every store.
+Claude Code: added to the permissions lists of <run>/claude/settings.json:
+  ask: Bash(topictree init *)
+  ask: Bash(topictree setup *)
+  ask: Bash(topictree identity *)
+  ask: Bash(topictree deinit *)
+The file as it was is kept in <run>/claude/settings.json.topictree-backup-20261127-013000; to undo, remove these entries or copy that file back.
+A new Claude Code session loads the skill.

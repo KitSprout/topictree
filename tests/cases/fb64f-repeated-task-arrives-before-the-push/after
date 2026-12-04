@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+git -C "$1" status --porcelain
+git -C "$2" grep -c "^# Wash the windows" dev -- tasks
+git -C "$1" log --format=%s | grep -c "Wash the windows" || :

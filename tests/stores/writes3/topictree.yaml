@@ -1,0 +1,27 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  room: {type: list, kinds: [task, device]}
+kinds:
+  device:
+    path: '{title}.md'
+    entries:
+      - upper: "## Log"
+        start: "- {date} {title}"
+    checkboxes: ["## Todo"]
+  ask:
+    path: '{title}.md'
+    entries:
+      - upper: "## Answers"
+        start: "- {date} {title}"
+paths:
+  'records/': {kind: record}
+  'topics/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  'devices/': {kind: device}
+  'devices/old/': {write: frozen}
+  'asks/': {kind: ask, write: append}
+  'reports/': {kind: asset, write: add-only}
+  'archive/': {write: frozen}

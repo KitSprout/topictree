@@ -1,0 +1,1 @@
+printf -- '---\ntopic: storage\n---\n# NAS\n\nIn the rack.\n' >"$1/Devices/nas.md"

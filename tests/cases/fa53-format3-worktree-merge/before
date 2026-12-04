@@ -1,0 +1,2 @@
+git -C "$1" worktree add -q --no-track -b nas/lamp "$1.worktrees/lamp" HEAD &&
+	git -C "$1" fetch -q origin

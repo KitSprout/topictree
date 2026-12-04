@@ -1,0 +1,7 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+config
+echo "links: $(ls "$R/links" | tr "\n" " ")"
+echo "skills: $(ls "$R/claude/skills" | tr "\n" " ")"
+echo "entries naming home-store: $(grep -c home-store "$R/claude/settings.json")"
+echo "tth entries: $(grep -c "tth " "$R/claude/settings.json")"
+echo "store folder kept: $(test -d "$R/home-store/.git" && echo yes)"

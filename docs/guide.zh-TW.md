@@ -1,0 +1,228 @@
+# TopicTree 使用指南
+
+[English](guide.md) | **繁體中文**
+
+給使用 TopicTree 的人看的完整說明：設定一台機器、資料庫裡有什麼、各個指令、任務、確認、同步、檢查、讓機器離開資料庫，以及 TopicTree 保證什麼。[README](../README.zh-TW.md) 是精簡版；建置與發布見 [development.zh-TW.md](development.zh-TW.md)。
+
+## 設定一台機器
+
+每台機器需要 git 2.38 以上、一個 POSIX shell（Windows 上用 Git for Windows 附的 Git Bash），以及一個能讓非互動式的 `git push` 推到資料 repo 的憑證。TopicTree 自己的 git 不讀取 `GIT_CONFIG_GLOBAL`、`GIT_SSH_COMMAND`、`GIT_ASKPASS` 或環境中其他的 git 設定，這樣任何 session 都無法把它導向別的設定或程式：憑證必須來自資料庫資料夾自己的金鑰（步驟 3）、資料庫資料夾自己的 git 設定，或使用者或系統的 git 設定檔。
+
+**新的資料庫。** 在還沒有 `topictree.yaml` 的 repo 裡，加上 `--owner` 執行 `init`，它會加入寫有 `format: 3` 的 `topictree.yaml`，以及四個起始的 `paths` 項目：`records/`、`pages/`（主題頁）、`lists/` 和 `tasks/`（資料夾本身要等放入第一個檔案時才會出現），並 push。在全新的空資料 repo 上，分支還沒有任何 commit，這就是分支的第一個 commit。程式 repo `template/` 資料夾裡的起始檔案（`README.md`、`docs/procedures.md`、`.gitattributes`）是資料庫自己的文件，TopicTree 的訊息會指向它們：由使用者在 `init` 之前或之後 commit。主題樹還沒有任何值：第一次使用 `--topic` 之前，用 `topictree value add area <value>` 加入最上層的值（`area` 是新資料庫的最上層；一行定義從 stdin 傳入），由使用者確認。
+
+**設定無法使用時。** 設定無法使用時（沒有 `format: 3`、沒有 `topictree.yaml`，或沒有 owners），仍可執行的有：`status` 和 `check`，它們會指出問題所在；`help` 和 `version`；`setup claude`；安全模式下的 `sync`，它只以快轉納入遠端，並 push 已經做好的 commit；以及修復用的 `topictree checkin topictree.yaml`，由使用者確認。`identity`、`scan`、`worktree`、`sync off` 和 `sync on`，以及只讀取的 `topictree git` 指令也可以執行。其他指令都會用一行訊息拒絕。在設定可以使用之前，hook 會拒絕助手的 commit 和它的 push；使用者自己的 commit 會通過，但附上警告。設定不是有效的 YAML 時，只有寫入的指令會停下。
+
+1. 安裝指令（見 README 的「安裝」）。
+2. 在重開機後仍會保留的儲存位置上，建立一次資料庫資料夾：
+   `topictree init --dir <absolute path> --host <this machine's name> --remote <data repository URL> --branch <branch>`。
+   - `--dir` 會把路徑以 `store_dir=<path>`（設定裡為資料庫取了名稱的，以 `store.<name>=<path>`，見下方「一台機器上的多個資料庫」）存進 TopicTree 自己的設定檔 `<config folder>/topictree/config`（Linux 是 `~/.config` 或 `$XDG_CONFIG_HOME`；macOS 是 `~/Library/Application Support`；Windows 是 `%AppData%`）。之後每次呼叫都從那裡讀，`topictree status` 會說明路徑從哪裡來。之後對另一個資料夾執行 `init --dir` 時，如果那個資料庫的設定為它取了名稱，就把它加在第一個旁邊；只有在存下的資料夾已經不再是資料庫資料夾時，才會取代存下的路徑，並說明這一點。
+   - 主機名稱由小寫字母、數字和連字號組成；它會寫進在這裡寫入的每一筆紀錄的 id。
+   - 分支是這個資料庫的機器寫入的那個分支，即設定的分支。
+   - 在還沒有 `topictree.yaml` 的 repo 裡，`init` 會寫一份並 push：至少要給一次 `--owner <e-mail>`（每位會手動 commit 到資料庫的人的 commit e-mail）；找不到這台機器的時區時再加 `--timezone <zone>`。在已經有這個檔的 repo 裡，這兩個選項都會被拒絕：設定只能在使用者確認後變更。
+   - `init` 會在資料庫資料夾的 hook 資料夾裝上 TopicTree 的 hook 呼叫行（`pre-commit` 和 `pre-push`）。如果資料庫在那裡已有自己的 hook 檔，或那個資料夾受版本控制、或與其他 repo 共用，它什麼都不寫，而是印出應透過資料庫自己的 hook 來源加入的確切內容。它從不設定 `core.hooksPath`，也不在資料庫資料夾裡寫入任何 git 身分。
+   - 它會檢查 push 能否在不跳提示的情況下完成。在既有的資料庫資料夾上再執行時，除非 `--branch` 指定了別的分支，否則保留它原本的分支。
+   - 在資料庫資料夾的路徑上，它接受新的或空的資料夾。那裡已經有一個不是 `init` 設定的 clone 時，只有在 `--remote` 寫明它的遠端時才會接手，這樣打錯路徑也不會把別的專案的 clone 變成資料庫。
+3. 資料庫資料夾的憑證：
+   - **在 GitHub 上**，資料庫資料夾可以有自己的金鑰：`topictree setup key`（需要 OpenSSH 的 `ssh` 和 `ssh-keygen`）。它在資料庫資料夾旁邊產生一把 SSH 金鑰（`<store folder>.key/`，不在任何 repo 裡），印出公鑰和要加入公鑰的 repo 頁面，並以 exit 3 停下，直到 GitHub 接受這把金鑰為止。請手動在那個頁面加入一次，作為勾選「Allow write access」的 deploy key，然後再執行同一個指令：它會檢查這把金鑰能讀也能寫，確認後才讓資料庫資料夾改用它。在那之前，資料庫資料夾保留原本的憑證。GitHub 公布的主機金鑰已內建，而這把金鑰使用的 ssh 指令不讀取使用者自己的任何 ssh 設定。任何 session 都不會讀取或印出這把金鑰。
+   - **在 GitLab 或其他主機上**，資料庫資料夾用機器已有的 git 登入來 fetch 和 push；`setup key` 在那裡會拒絕並說明原因。
+4. `topictree pr` 要用到主機的命令列工具。工具的位置只由使用者在環境變數或 TopicTree 的設定檔裡設定，所以 `topictree` 指令的任何選項都無法決定 TopicTree 要執行哪個程式。其他功能都不需要這個工具。
+   - 在 GitHub 上的資料庫（資料庫的 `host` 設定是 `github`，或沒寫）：從 PATH 找 `gh`，或用 `TOPICTREE_GH`（設定檔的 `gh`）指定的位置；gh 把登入資料放在別處時，用 `TOPICTREE_GH_CONFIG`（`gh_config`）指定 gh 的設定資料夾。
+   - 在 GitLab 上的資料庫（`topictree.yaml` 裡寫 `host: gitlab`）：從 PATH 以 `glab` 這個名稱找 `glab` 或相容於 glab 的指令，或用 `TOPICTREE_GLAB`（`glab`）指定的位置；`TOPICTREE_GLAB_CONFIG`（`glab_config`）指定 glab 的設定資料夾。`TOPICTREE_GLAB_CREATE`（`glab_create`）放要額外傳給該工具 `mr create` 的選項，給需要 glab 沒有的選項的相容指令使用。**這裡寫的內容會原封不動傳給 `mr create`，排在 TopicTree 自己的選項之前**：指定別的專案、或讓 merge request 自動合併的選項都會真的生效，所以只寫那個工具需要的東西。用 glab 時請留空。
+   - 工具自己保管它的登入。在 GitLab 上的資料庫，工具從資料庫資料夾的遠端讀取專案，所以資料庫資料夾除了 `origin` 還有別的遠端時，`topictree pr` 會停下。
+5. 把資料庫資料夾放在沒有 session 工作的地方：任何助手 session 的工作目錄（主要的，或用 `--add-dir` 加入的）都不能是資料庫資料夾、位於資料庫資料夾裡面或包含資料庫資料夾。資料 repo README 的「Where a machine's TopicTree folder goes」說明資料庫資料夾該放在哪裡；在助手的 shell 裡呼叫 `topictree` 時，工作目錄與資料庫資料夾重疊就會發出警告。資料庫資料夾的 worktree 放在它旁邊的 `<store folder>.worktrees/`，金鑰放在 `<store folder>.key/`。
+
+需要設定 `TOPICTREE_JOB` 或 `TOPICTREE_LOCK_WAIT` 的 job 或腳本，要在啟動前就在自己的環境裡設好。
+
+**Commit 名稱。** TopicTree 以資料庫的 `author` 名義 commit；資料庫沒有設定時，以 `TopicTree <host> <<host>@topictree.invalid>` 名義。在 Claude Code 裡，`topictree identity <name>` 為目前使用的設定資料夾（`CLAUDE_CONFIG_DIR`，或 `~/.claude`；這個資料夾必須已經存在）取一個專屬的名稱，由 1 到 40 個小寫字母、數字和連字號組成，以字母開頭：TopicTree 在它的 session 裡做的 commit 會帶有 `<name> <<name>@topictree.invalid>`，這樣就能分辨每個帳號的寫入。`topictree identity` 印出這個名稱，`--remove` 把它拿掉。名稱存在 TopicTree 的設定檔裡。
+
+## 一台機器上的多個資料庫
+
+一台機器可以放好幾個資料庫，每個資料庫有自己的資料庫資料夾，例如一個個人資料庫和一個家庭資料庫。每個資料庫在自己的 `topictree.yaml` 裡為自己取名稱：`name: <name>`（小寫字母、數字和連字號，以字母開頭，最多 30 個字元），這樣它在每台機器上都是同一個名稱；它的 `about` 幾行說明它放什麼。
+
+- 對設定裡取了名稱的資料庫執行 `topictree init --dir <folder> …`，會把 `store.<name>=<folder>` 存進 TopicTree 的設定檔，放在已經存下的資料庫旁邊。第二個資料庫需要名稱；一個名稱或一個資料夾只存一次；`init` 絕不會把已存下的資料庫從設定檔裡拿掉：它會在變更任何東西之前拒絕，並說明接下來怎麼做。只有資料夾已經不再是資料庫資料夾的已存資料庫才會被取代，`init` 也會說明這一點。
+- 其中一個資料庫是主要資料庫：沒有指名資料庫的指令就在它裡面執行。`topictree init … --primary` 讓這個資料庫成為主要資料庫（設定檔裡的 `primary=<name>`）。只有一個資料庫的機器不需要設定。有兩個以上的資料庫卻沒有主要資料庫時，沒有指名資料庫的指令會被拒絕。
+- 每個有名稱的資料庫都有一個短指令，是 `init` 在程式旁邊建立的、指向 `topictree` 的連結：`tt` 加上資料庫名稱的第一個字母（`home` 是 `tth`，`personal` 是 `ttp`），或是 `--cmd <word>` 指定的字。`tth <command> …` 就是 `topictree <command> … --store home`，而 `tt` 是主要資料庫的指令。另一個資料庫、那裡已有的檔案，或 PATH 上另一個程式已經使用的字會被拒絕。`setup claude` 會加入每個指令的權限項目，就像 `topictree` 的一樣：允許 `Bash(tth *)`，並對 `topictree` 會詢問的那些指令同樣詢問。在 Windows 上，建立符號連結需要多數使用者沒有的權限，所以這個指令是硬連結，`topictree` 更新後它仍指向舊程式：更新後再執行一次 `init`。
+- 在指令名稱之後加 `--store <name>` 指名資料庫：`topictree add note --topic boiler --store home`。放在指令名稱之前會被拒絕，這樣比對指令名稱的權限項目總是看得到這個指令。`--store all` 會在每個資料庫裡依序執行一個讀取指令（`now`、`log`、`find`、`topic list`、`settings`、`check`、`status`），每個資料庫前面有一行說明是哪個資料庫；寫入或 `--json` 只指名一個資料庫。
+- 有兩個以上的資料庫時，寫入的最後一句會說明寫進了哪個資料庫，TopicTree 印出的每個指令都帶有 `--store <name>`，提案也會記住它是在哪個資料庫裡建立的：在別的資料庫執行 `confirm`、`discard` 或 `status <id>`，會說明是哪個資料庫存著它。`topictree status` 會說明它顯示的是哪個資料庫，以及這台機器上的其他資料庫。因為資料庫缺少某個主題、頁面種類或 id 而拒絕時，會說明是哪個資料庫有它，附上它的 `--store`，並且不建議在這個資料庫 `topic add`。
+- 資料庫把給助手的規則放在自己 repository 的一個檔案裡，由 `topictree.yaml` 的 `rules: <path>` 指定（一個短檔案：最多約 200 行）。修改這個檔案需要使用者確認，就像修改設定一樣。`topictree rules --store <name>` 會印出這個資料庫的 `about` 幾行，以及資料庫資料夾目前 commit 上的規則；它不 fetch，而且一定以 0 結束，印不出來時會說明原因。
+- 在 Claude Code 的 session 裡（有設定 `CLAUDE_CODE_SESSION_ID`），寫入一個有規則檔的資料庫會被拒絕，直到這個 session 看過這些規則在寫入所依據的 commit 上的樣子為止，透過 `topictree rules` 或這個資料庫的 skill。拒絕的訊息會印出這些規則，之後就算看過了，可以重做這次寫入。session 之外的呼叫（腳本、排程 job、終端機）不受限制，使用者的 `confirm` 也不受限制。subagent 與呼叫它的 session 共用同一個 session。
+- 存錯資料庫的紀錄，TopicTree 不會搬移。資料庫設定寫了 `remove_records: true` 時，`topictree repair <id> --remove` 會移除它，成為使用者確認的提案（git 歷史仍保留它）；沒有這個設定時，沒有任何 TopicTree 指令會移除有效的紀錄，只有使用者自己的 commit 可以。
+- 每個資料庫資料夾有自己的鎖、同步狀態、提案和 worktree，所以寫入一個資料庫，既不會等待也不會碰到另一個。
+
+## 搭配 Claude Code
+
+`topictree setup claude`（或在有 Claude Code 設定資料夾的機器上，於終端機回答 `init` 的詢問「要」）會為 TopicTree 設定好 Claude Code。由助手執行時，`init` 在那裡什麼都不變更，只印出由 `setup claude` 來做這件事。所有變更都由程式自己完成，助手不會手動修改這些檔案。它在 Claude Code 的設定資料夾（`CLAUDE_CONFIG_DIR`，或 `~/.claude`）裡：
+
+- 寫入個人 skill `skills/topictree/`（`SKILL.md`、`stops.md`、`folder.md` 和 `VERSION`），內容來自程式內建的文字。Claude Code 每個 session 開始時都會列出它的描述，描述開頭就是每個資料庫共通的規則；其餘內容在使用 skill 時才載入。較新版本的 `topictree` 第一次有用到資料庫資料夾的呼叫，會改寫舊版本寫的 skill；針對任務或資料庫自己的種類執行 `help add <kind>` 也會，因為它會讀取資料庫；`version`、`help`、`help <command>`、`help add note`、`help add decision`、`scan` 和 `identity` 不會。不是 `topictree` 寫的資料夾不會動。
+- 依資料庫資料夾的路徑，在 `settings.json` 的 `permissions` 清單裡加入下列項目，檔案的其他內容都不變：
+  - allow `Bash(topictree *)`，以及資料庫資料夾和它的 worktree 資料夾的 `Read`、`Edit`：`topictree` 執行時、讀取和修改這個資料夾時都不跳提示；
+  - ask `Bash(topictree confirm *)`、`Bash(topictree init *)`、`Bash(topictree setup *)`、`Bash(topictree identity *)` 和 `Bash(topictree deinit *)`：確認，以及每一個會變更這台機器設定的指令，只要單獨寫成一個指令，每次都會詢問使用者（第一次設定時還沒有任何項目，由 Claude Code 自己的權限模式判斷）；
+  - deny 金鑰資料夾的 `Read` 和 `Edit`。
+
+  在有多個資料庫的機器上，這些項目涵蓋 TopicTree 設定檔裡存下的每個資料庫資料夾，而每個有名稱的資料庫各有一個自己的 skill `skills/topictree-<name>/`：它的描述說明是哪個資料庫以及它的 `--store <name>`，內容只有一行即時執行的指令 `` !`topictree rules --store <name>` ``，所以每次使用這個 skill 都會印出這個資料庫目前的規則，不會有過時的副本。
+
+  已經存在的項目不會重複加入。修改既有的檔案前，`setup claude` 會先把它複製成 `settings.json.topictree-backup-<date>-<time>`；它會印出加入的每個項目和備份的路徑（它新建立的檔案不需要備份：要還原時刪掉即可）。它需要 Claude Code 的設定資料夾已經存在。要還原時，刪掉那些項目，或把備份檔複製回去；要移除 skill，刪掉 `skills/topictree/`。這些項目取決於資料庫資料夾的路徑和版本：新增或搬移資料庫資料夾，或是新版本加入了項目時，需要再執行 `setup claude`。
+
+允許規則只涵蓋單獨執行的 `topictree`：前面設了變數的呼叫（`NAME=value topictree …`），或與其他指令串在一起的呼叫，在預設權限模式下都會交給使用者確認。這些規則作用於 Claude Code 自己的工具，不作用於 git 或其他程式。手動修改不能碰的地方（只能新增的紀錄資料夾裡的紀錄、隱藏檔、排除的路徑），由 `topictree checkin` 和 commit 檢查擋下；清單檔的修改會變成提案。
+
+## 資料庫裡有什麼
+
+- 最上層資料夾的 `topictree.yaml`：資料庫的設定（`format: 3`、擁有者、時區、內文語言、這個資料庫的用途、主題樹、欄位、頁面種類、狀態、路徑、同步模式、主機）。`topictree settings` 印出資料庫宣告的內容，以及每個資料夾的規則從哪裡來。
+- 什麼該放進資料庫、什麼不該放，由資料庫自己說明：寫在設定的 `about` 底下幾行，`topictree settings` 會最先印出。topictree 內建給助手的文字對每個資料庫都相同，不提任何資料庫的內容。
+- **依種類區分的資料夾。** `paths` 底下的每一項為一個資料夾指定種類、寫入模式和路由。內建的種類：
+  - `record`：決定、筆記、修正、重新歸檔、主題紀錄和頁面的 check-in，每筆一個檔，依日期歸檔，只能新增：後來的紀錄修正先前的紀錄；
+  - `page`：主題頁，每個主題最多一個，只記錄現在的狀況；
+  - `list`：主題樹的封閉值，以及每個清單欄位的值，各一個 Markdown 檔；
+  - `task`：任務頁，每頁有一個狀態、條目和核取方塊（見下面的「任務」）；
+  - `asset`：依路徑接受的一般檔案（附件）；
+  - `excluded`：TopicTree 從不讀取也從不寫入。
+  資料庫可以在 `kinds` 底下加入自己的頁面種類（每日頁、裝置頁、專案頁），各放在自己的資料夾，並有各自的條目段落和核取方塊段落。
+- **寫入模式**，每個資料夾各自設定：`edit`（任何變更）；`append`（加在檔案內文末尾的文字會寫入，其他任何變更都會變成由使用者確認的提案）；`add-only`（只能新增檔案）；`frozen`（手動修改檔案內文會變成提案，TopicTree 自己寫進內文的內容會被拒絕，frontmatter 可以變）。紀錄資料夾預設只能新增，除非它那一項設了 `write: edit`：這時紀錄可以手動修改並 check in，但它的 `id`、`time`、`kind`、`host` 和指向維持不變，而決定的 `## Words` 只能由使用者自己的 commit 修改。
+- 沒有任何一項涵蓋到的東西（README、文件）都屬於資料庫自己：TopicTree 不檢查它們的內容，只依路徑接受，套用下面的路由。
+
+資料 repo 的 README 完整說明格式，以及如何不用 TopicTree 手動讀寫資料；它的 `docs/procedures.md` 收錄只需要 git 就能完成的程序。
+
+## 指令
+
+`topictree help` 列出每個指令和它的選項，`topictree help <command>` 只列出那個指令的幾行，`topictree help add <kind>` 列出這個資料庫的某一個種類，以及適用於它的寫法；`topictree settings` 印出資料庫的種類、欄位和狀態。簡要如下：
+
+| 類別 | 指令 |
+|---|---|
+| 讀取 | `now [<topic>]`（依狀態列出未完成的任務；指定主題時，列出它有效的決定、未完成的任務和頁面）、`topic list`（主題樹）、`log <topic>`、`find`（紀錄、頁面、條目和核取方塊，可篩選並附總計；`--json` 給程式用）、`settings`、`status` |
+| 紀錄 | `add decision`、`add note`、`fix`、`refile`、`topic add`、`topic update`、`topic rename`、`topic merge` |
+| 任務與頁面 | `add task`、`add <kind>`、`entry <page id>`（已關閉的任務用 `--after-close`）、`update <id>`（任務的狀態連同它的文字、核取方塊的狀態、頁面的欄位）、`checkbox <page id>`、`anchor <entry or checkbox id>` |
+| 清單 | `value add <field or list file> <value>`（某個欄位清單或主題樹的一個值） |
+| 批次 | `batch [--dry-run]`：一次多筆紀錄、任務與頁面的寫入，從 stdin 每筆一行 JSON，全部一起落地或全都不寫（見下方「Job 與腳本」） |
+| 手動修改 | `checkin <path>…` check in 在資料庫資料夾裡直接修改的內容：頁面、`topictree.yaml`、清單檔、資料庫自己的檔案 |
+| 確認 | `confirm <id> '<text>'`、`discard <id>`、`status <id>` |
+| 同步 | `sync`、`sync off`、`sync on`、`resolve`、`resolve --drop <n>` |
+| 檢查 | `check [--full]`、`check -w <worktree>`、`check file`、`check --staged`、`check changes`、`scan`、`repair <id or path>` |
+| 分支 | `worktree add\|list\|remove`、`git [-w <worktree>] <command>`、`pr create\|list\|view\|drop` |
+| 設定 | `init`、`setup claude`、`setup key`、`identity`、`version` |
+
+- 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。
+- `--set <key>=<value>` 設定資料庫宣告的欄位，`<key>=` 則清空它；狀態一律寫成 `--set state=<s>`，不論資料庫把它的狀態欄位叫什麼。
+- 結束碼：0 完成並已 push（印出「Already: …」、沒有東西需要寫入時也是 0）；1 被拒絕，或保留為提案、或放在 pull request 分支上，設定的分支上什麼都沒寫入；3 已寫入這個資料庫資料夾、尚未 push（下一次寫入或 `topictree sync` 會 push；讀取不會），或 pull request 分支已 commit、尚未 push（由 `topictree sync` push）；對 `setup key` 而言，表示金鑰還在等著加到 GitHub 上。
+- 拒絕時會指出哪裡有問題，以及正確的寫法。寫入的指令拒絕的是它自己的變更會帶進來的東西，而不是資料庫原本就有的內容。
+- 決定、筆記、修正或重新歸檔，如果與過去 24 小時內（依資料庫的當地時間）在同一個主題上寫入的同種類、同文字的紀錄重複（修正或重新歸檔：針對同一筆紀錄），會以 `already recorded as <id>` 拒絕（exit 1），這樣重複的呼叫不會寫入兩次。用同樣的字描述的新事件，要在文字裡寫出區別它的地方，例如時間或不同之處。
+- `--test` 把一筆紀錄標記為只為測試而寫；`topictree find --test` 列出這類紀錄。
+- `now <topic>` 會標出主題頁裡最舊的 `as of <yyyy>-<mm>-<dd>` 日期超過 90 天的每一行，標記為 `[old: as of <date>, <n> days]`，並在上方加一行說明有幾行；只有輸出帶這些標記，不會因為日期而拒絕或詢問。
+- **頁面的複查日期**：資料庫在 `fields:` 裡宣告一個名叫 `next_review` 的日期欄位（只給想複查的頁面種類），`now <topic>` 就會在「Pages to review」下列出這個主題裡 `next_review` 已到的頁面，最早的排前面，每行標出到期多久（`next_review 2026-11-15 (due 12 days ago)`）。每個頁面可以不填這個欄位；其他地方都不會列出它。複查完後，用 `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` 設下一次的日期，用 `--set next_review=` 移除。
+
+## 任務
+
+- `topictree add task --title '<text>'` 在任務資料夾建立一個任務頁，除非該種類的 `path` 另有指定，否則命名為 `<date> <title>`；`--set state=<s>` 指定它的起始狀態（否則是第一個未完成狀態），`--parent <task>` 指定它的上層任務，stdin 傳入的文字（如果有）是它的內文。
+- 狀態用 `topictree update <task> --set state=<s>` 變更，它的文字從 stdin 傳入（必填）：這段文字會連同狀態，寫成任務條目段落裡的一個條目，在同一個 commit 裡完成。`--set owner=`、`recheck=` 和 `blocked_by=` 與它一起寫進頁面。資料庫的狀態，以及每個狀態需要的欄位（在常用的那一組裡，`waiting` 需要 owner 或 `blocked_by`，`monitoring` 需要 `recheck` 日期），都列在 `topictree settings` 裡。`deferred` 不需要任何欄位：延到某一天的任務以那一天為它的 `recheck`，沒有日期的延後也是 `deferred`，只是沒有 `recheck`。
+- `topictree entry <task>` 加入一個不變更狀態的條目。
+- **不會改變任何東西的寫入不會進行**，任何時候都一樣：一個條目的日期、文字（忽略空白，區分大小寫）和欄位都與任務已有的某個條目相同時，會印出 `Already: <task> holds this entry (…); nothing written.`；要求已關閉的任務改成它本來就是的關閉狀態時，會印出 `Already: <task> is <state> already, so the text was not added.`，並列出接下來的兩種做法（結案後補記一筆條目，或重新開啟任務）：兩者都以 exit 0 結束。只要腳本依來源為它的條目標日期（`--date`），而且任務的狀態自那之後沒有改變，對同一個來源再執行一次也不會重複寫入任何東西：任務重新開啟後再重複一次的關閉是新的變更，會再寫入一次它的條目。
+- **關閉之後**，遲來的回覆或修補要透過 `topictree entry <task> --after-close`：條目的標題以標記 `(after close)` 開頭，狀態不變。對已關閉的任務，其他不變更狀態的條目都會被拒絕。在已關閉的任務上，最後一個沒有這個標記的條目就是關閉條目。
+- 手動關閉、沒有關閉條目的任務，會在下一次帶文字執行 `update <task> --set state=<that closed state>` 時得到它。
+- 核取方塊：`topictree checkbox <page id>` 加入一個未完成的核取方塊（它的那一行從 stdin 傳入）；`topictree update <checkbox id> --set state=<s>` 把它關閉、丟棄或重新打開，不需要文字；核取方塊只分未完成、完成、丟棄三種，所以它接受資料庫中各類的第一個狀態（預設為 `todo`、`done`、`dropped`）。
+
+`topictree git` 在資料庫資料夾或 worktree 裡執行一小組 git 指令（`status`、`log`、`show`、`diff`、`branch`、`worktree list`、`fetch`、`commit`、`push`、`pull`、`merge`），參數依每個指令的清單重新組成；其他任何指令都會被拒絕。
+
+## 路由、提案與確認
+
+資料庫的設定為資料夾指定路由（`paths` 某一項裡的 `route`、`default_route`），也為刪除、改名和搬移指定路由（`operations`）：
+
+- `main`：寫入直接進到設定的分支。
+- `ask`：使用者先確認變更。這次寫入什麼都不寫：它印出 `proposed <id>` 和變更內容，把提案存在資料庫資料夾的 git 資料夾裡（絕不 push），以 exit 1 結束，並印出確認它的指令 `topictree confirm <id> '<text>'`，其中的文字就是變更本身。助手把變更給使用者看；使用者同意時，助手單獨、完全照印出的樣子執行那個指令。在 Claude Code 裡，`topictree setup claude` 加入的 ask 規則會把每一個這樣的呼叫交給使用者，詢問畫面顯示指令和它的變更；文字不是這個變更的 `confirm` 會被拒絕。`confirm` 會依資料庫當時的狀態重新產生變更，如果變更已經不同，會給出一個較新的指令。`topictree discard <id>` 丟棄一個提案；`topictree status` 列出等待中的提案。
+- `pr`：變更放在它自己的分支上，開一個 pull request（在 GitLab 上是 merge request），由使用者合併。`checkin` 自己建立那個分支（`topictree/<id>`）、push 它、印出 `pr topictree/<id>`，並以 exit 1 結束（分支無法 push 時是 3：由 `topictree sync` push）；接著用 `topictree pr create topictree/<id>` 開出這個 pull request。對這類路徑的其他寫入都會被拒絕，並指出要用的 worktree。
+- `refused`：只有使用者可以改這個路徑。
+
+`topictree.yaml` 和清單檔的變更，即使沒有為它們寫路由，也需要使用者確認（資料庫若為它們設了更嚴格的路由，即 `pr` 或 `refused`，則改用那個路由）；紀錄的修復也一樣。使用者自己的 commit（作者 e-mail 列在 `owners` 底下，且不是在助手的 shell 裡做的）可以通過每一種路由。TopicTree 從不合併 pull request。
+
+資料夾的寫入模式會擋下它的路由放行的部分內容（見上面的「寫入模式」）。頁面種類可以保護某些段落（只有使用者可以修改）。
+
+**減少確認。** 哪些變更需要使用者確認，由資料庫自己的設定決定；資料庫被問得太頻繁時，就改這些設定（這次 `topictree.yaml` 的變更同樣要確認）：
+
+- 資料夾的路由是 `main`，或資料夾沒有路由而資料庫也沒設 `default_route` 時，寫入直接進去。排程工作寫入的資料夾可以設 `route: main`。
+- `operations` 為刪除、改名和搬移指定路由，沒設的一律是 `ask`：`operations: {rename: main, move: main}` 讓改名和搬移直接進去。
+- 寫入模式 `edit` 接受任何變更；`append` 和 `frozen` 會把其他變更變成提案。
+- `topictree.yaml` 和清單檔的變更一律要確認，或走更嚴格的路由。
+
+幾個變更可以共用一次確認。加進同一個清單檔的幾個值，或幾個檔案的改名，在一次編輯裡做完，用一個 `topictree checkin <path>…` check in（改名要列出新舊兩個路徑）：一個提案，一次確認。同一個清單檔的幾個 `topictree value add` 提案，可以一個接一個確認。同一個檔案的兩次 check-in 則不行：其中一個確認之後，另一個會被丟棄，因為它的檔案已經變了。
+
+**沒有人在場的排程工作。** 寫入時給某個欄位一個清單裡還沒有的值，會被拒絕，拒絕訊息會指出 `topictree value add`。排程工作先寫入這一項但不帶那個欄位，並提議這個新值。提案會等使用者處理（`topictree status` 列出它）；使用者確認後，用 `topictree update <id> --set <field>=<value>` 在頁面或任務上補上這個欄位。那個欄位是必填時，排程工作把這一項留給使用者，並回報它。
+
+## 同步，以及兩台機器改了同一個檔案時
+
+自動同步開啟時，寫入的指令會在寫入前 fetch 並整合遠端，寫入後 push；讀取的指令（`now`、`log`、`find`、`topic list`、`settings`、`check`）在上次 fetch 超過一分鐘時會 fetch，並納入可以快轉的部分；它們從不 commit、push 或刪除。`topictree sync off` 讓這個資料庫資料夾的寫入只留在本機、讀取不連網路，直到執行 `topictree sync` 或 `topictree sync on`；這個開關只屬於這個資料庫資料夾。`topictree status` 顯示在等待的東西。
+
+資料庫的 `sync` 設定決定遠端移動後如何整合：`merge`（預設）或 `rebase`（把這個資料庫資料夾尚未 push 的 commit 重新套用到遠端的最新位置）。兩者都不改寫已 push 的 commit，也不強制任何操作。整合之後，push 之前會再檢查一次這個資料庫資料夾尚未 push 的 commit。
+
+**編號衝突。** 在這個資料庫資料夾無法 push 時編號的任務（`serial` 欄位的編號），它的編號可能被另一台機器的任務用掉。這時 push 前的檢查會停下，指出兩個任務和 `topictree update <task> --renumber`；這個指令給這個資料庫資料夾尚未 push 的任務下一個空著的編號；在 `sync: rebase` 的資料庫裡，它會用新編號重新做出尚未 push 的 commit。已 push 的東西都不變。之後告訴看過舊編號的人。
+
+兩台機器改了同一個檔案的不同部分時，就像任何 repo 一樣由 git 整合。兩邊都改了同幾行時，TopicTree 不替你選：整合因這樣的衝突停下時，這次嘗試會完全復原，這次寫入保留在這個資料庫資料夾裡（exit 3），而且在解決之前每次呼叫都會提到它。接著 `topictree resolve` 會把這個資料庫資料夾中改到衝突檔案、尚未 push 的 commit 整個擱到一旁（連同它們在其他檔案裡的變更，以及建立在它們之上的 commit），把這個資料庫資料夾的各個版本保存在資料庫資料夾的 git 資料夾裡，納入遠端的 commit，push 其餘部分，並把這個資料庫資料夾的各個版本和現在的版本並列印出。助手在新版本上重做每一個擱在一旁的變更再 check in，或重新執行它產生的寫入；全部重做完之後，用 `topictree resolve --drop <n>` 丟棄擱在一旁的內容（它本身什麼都不檢查）。兩個版本對同一件事有不同的值時，由使用者選擇。
+
+**清單檔。** 兩台機器各自在同一個清單檔加一個值時，通常加在同一個位置，也就是檔案的最後，所以整合會因衝突停下。資料庫可以改讓 git 合併這樣的新增：在資料庫自己的 `.gitattributes` 裡加一行像 `lists/*.md merge=union` 這樣的設定（換成它的清單資料夾路徑），git 就會保留兩邊的行。TopicTree 自己不寫這一行；`.gitattributes` 是隱藏檔，要在 worktree 裡或由使用者自己的 commit 修改。兩台機器改了同樣的幾行時，git 會保留兩個版本：push 前的檢查會因為某個值列了兩次而停下，直到拿掉其中一行，並再次 check in 這個清單檔。
+
+## 手動修改
+
+- **在資料庫資料夾裡**：頁面、任務頁、`topictree.yaml`、清單檔或資料庫自己的檔案直接修改，再用 `topictree checkin <path>…` check in（主題頁要加 `--why '<one line>'`）。多個路徑合成一個 commit，依其中最嚴格的路由處理；`topictree.yaml` 和清單檔要等使用者確認，除非更嚴格的路由把它們送去 pull request 或拒絕它們。`checkin` 拒絕只能新增的紀錄資料夾裡的紀錄，那裡的紀錄只能透過各自的指令變更。
+- **在 worktree 裡**，處理較大的修改，或資料庫資料夾的路由擋下的內容：`topictree worktree add <name>` 從遠端上設定的分支建立一個分支，放在 `<store folder>.worktrees/<name>`；`topictree git -w <name> commit` 和 `push` 用來 commit 和 push；`topictree check -w <name>` 檢查整個分支；`topictree pr create <name>` 開出 pull request，標題、一個空行和說明從 stdin 傳入；使用者合併後，`topictree worktree remove <name>` 移除 worktree 和已合併的分支，遠端上的也一起移除。`topictree pr view <number>` 會附上 TopicTree 對該 pull request 各個 commit 的檢查結果，作為給使用者在合併前參考的建議判斷。
+
+## 檢查、警示與修復
+
+- 每次寫入 TopicTree 自己的路徑（紀錄、主題頁、任務頁、清單、設定、宣告種類的頁面），在 commit 之前都會檢查：格式；已知的主題和值；能夠解析的指向；重複；衝突標記；只能是一般檔案；以及拒收規則，範圍包括這些檔案和 commit 訊息：預設擋金鑰、token 和密碼；資料庫打開個資時，也擋 e-mail 地址、電話與身分證號碼、街道地址。資料庫的 `refuse` 設定可以開關這兩組（`secrets`、`personal_data`）、個別放行某幾種內建類型（`allow`），也可以多擋（`add`）：自己的規則（每條是一個名稱和一個正規表示式，擋下時說出它的名稱）；只寫內建類型的名稱，單獨打開那一種；或內建類型的名稱加上自己的正規表示式，取代它原本的規則。`topictree settings` 會在「Refusals」下列出資料庫的設定。每次寫入，不論哪個路徑，都依該路徑的路由處理。
+- 沒有任何 `paths` 項目涵蓋的資料庫自己的檔案只依路徑處理：裡面的內容不檢查，拒收規則也不套用，任何檔案的名稱都不檢查。`asset` 資料夾裡的檔案要符合只能是一般檔案的規則和拒收規則，但 TopicTree 視為非文字的檔案除外（不以 `.md` 結尾，而且不是有效的 UTF-8 或含有零位元組），任何拒收檢查都不讀它。不該放進去的東西，由寫入的人自己把關。
+- 用 `git commit` 做 commit 時，資料庫資料夾的 git hook 也會執行同樣的檢查，所以助手在那裡用一般 git 做的 commit 也要通過。
+- 每段文字只依拒收規則掃描一次：結果存在資料庫資料夾的 git 資料夾裡（`.git/topictree/scan-cache`，不會 push），依文字內容、放行的種類和程式的原始碼記錄，之後讀到同樣的文字就沿用；兩種方式得到的結果相同。TopicTree 自己的 push 只在 push 前檢查一次，pre-push hook 不會再檢查同一段範圍。手動的 push 照樣完整檢查。
+- 從遠端來的 commit 不論內容都會納入。其中若有外洩內容，會發出 ALERT，指出檔案、行、commit，以及移除那一行的步驟；其他問題放進待修清單。
+- `topictree check` 列出資料庫的問題，每項附上修正方式；`status` 和每次同步都會印出清單的數量和前幾行。問題可以靠修改設定或清單、靠一筆取代該值的新紀錄，或靠 `topictree repair <id or path>`（修正後的完整檔案從 stdin 傳入）修復，後者需要使用者確認。
+- **內部連結**在每次寫入和 checkin 時檢查，範圍是這次寫入的 Markdown 檔案：wikilink（`[[name]]`，可帶 `|別名` 或 `#標題`，或嵌入的 `![[file.png]]`）依檔名在整個資料庫裡找，不分大小寫，和 Obsidian 的解讀一致；Markdown 連結（`[文字](路徑)`）依相對於所在檔案的路徑，照 git 記錄的檔名精確比對。這次改動新弄斷的連結會讓寫入被拒，並指出檔案和行號；原本就斷的連結只給警告。改名或刪除會列出連到舊檔案的檔案：頁面要在同一次 checkin 裡改好連結才放行，紀錄（從不就地修改）只給警告。資料庫資料夾裡有、但還沒 checkin 的檔案算存在。帶 scheme 的連結（`https:`、`obsidian:`）、`#anchor` 部分和程式碼都不檢查。`topictree check --full` 只靠手動執行，在 `check` 之外再列出資料庫裡所有斷掉的內部連結、有多個檔案符合的 wikilink 名稱、大小寫差異，以及各種頁面中引用已被取代決策的行；同步和 push 的檢查從不執行它，所以它也找得到 TopicTree 之外的修改弄斷的連結。
+- `topictree check --full` 另外把資料庫的索引（在 `.git/topictree/index/`，寫入時讀它而不讀每個檔案）和從每個檔案重建的索引比對，兩者不同時重建索引。寫入時若找不到索引，或索引是另一個版本留下的，就從每個檔案重建，並用一行說明。
+- `topictree check changes` 列出手動改過凍結內文或紀錄的 commit；`topictree scan` 指出 stdin 傳入的文字在哪裡符合拒收規則，但不印出符合的內容。
+
+## Job 與腳本
+
+- 在 job 的環境中設定 `TOPICTREE_JOB=<name>`，就會記下寫入是哪個 job 做的（紀錄裡的 `job:`、commit 裡的 `Job:`）。
+- `topictree batch` 一次接受多筆寫入，從 stdin 每筆一行 JSON：`{"args": ["entry", "Q5"], "text": "Bought the hinges"}`，也就是指令的參數，以及它原本會從 stdin 讀的文字（空白行會略過）。它接受 `add`、`entry`、`update`、`checkbox`、`fix`、`refile`、`topic add|update|rename|merge` 和 `anchor`。這些寫入在資料庫資料夾的一個暫用 worktree（位於它的 git 資料夾裡）中依序執行，每一筆都是它自己的指令、經過它自己的檢查，並在那裡有它自己的 commit，那裡什麼都不 push。每一筆都通過時，資料庫資料夾的分支會移到暫用 worktree 的最後一個 commit，保留每一筆寫入的 commit，接著 push 一次；結束碼和單一寫入相同。不是有效 JSON、或指定其他指令的一行，會在任何寫入執行之前拒絕整個批次；被拒絕、或需要使用者確認（提案）的寫入，會以那筆寫入自己的拒絕訊息拒絕整個批次，並指出它在哪一行；被拒絕的批次不會在資料庫資料夾裡寫入任何東西（exit 1）。批次和一般寫入一樣從資料庫資料夾開始（先納入遠端的內容），並在資料庫資料夾的鎖之下落地；若期間有其他寫入移動了分支，或它變更的檔案有尚未 commit 的修改，就會被拒絕。`--dry-run` 執行同樣的步驟，印出每一筆寫入的結果和批次變更的檔案，不在資料庫資料夾裡寫入任何東西。一個批次只寫入一個資料庫：機器上有多個資料庫時，`--store <name>` 要給 `topictree batch` 本身，某一行自己給了 `--store` 會拒絕整個批次。尚未看過該資料庫目前規則的 Claude Code session，會在任何寫入執行之前被擋下一次。
+- `TOPICTREE_LOCK_WAIT=<seconds>` 設定寫入或同步等待資料庫資料夾的鎖的時間（預設 30 秒）；逾時會印出固定的文字並以 exit 1 結束。
+- `topictree sync` 的第一行用固定的文字說明結果（`sync: nothing to push`、`sync: pushed <n>`、`sync: re-applied <k>, pushed <n>`、`sync: no remote`、`sync: refused, <reason>`、`sync: stopped, <reason>`）。
+- `topictree find --json` 印出一份帶有 `version` 的文件；同一個版本內只會新增鍵。
+- 資料庫資料夾可以和其他用一般 git 的寫入者共用：TopicTree 的 commit 只包含資料庫資料夾的 HEAD 加上它自己的變更，絕不會納入其他寫入者已 stage 或尚未 commit 的變更。
+
+## 讓機器離開資料庫
+
+`topictree deinit` 讓機器離開一個資料庫；在有多個資料庫的機器上，用 `--store <name>` 指名是哪一個。每次執行時 Claude Code 都會詢問使用者（它的詢問項目）。
+
+1. 只要資料庫資料夾裡還有刪掉它就會遺失的東西，它就會拒絕，什麼都不變更：還沒推送的 commit、等待中的提案、`resolve` 擱置的 commit、中斷的寫入或同步、資料庫資料夾裡沒有 commit 的修改、有 commit 不在遠端任何分支上的分支（包括還沒推送的 pull request 分支），或是有沒有 commit 的修改、或有 commit 不在遠端任何分支上的 worktree。`topictree status` 和 `topictree worktree list` 會列出它們：先逐一推送、確認或捨棄、重做後丟棄，或 check in。等待使用者合併的 pull request 分支已經在遠端，不會擋住它。
+2. 它把這個資料庫從 TopicTree 的設定檔拿掉（如果它是主要資料庫，連同 `primary` 那一行），並移除它的短指令、它的 skill `skills/topictree-<name>/`，以及它在 Claude Code `settings.json` 裡的權限項目：它路徑的 `Read`、`Edit` 和 deny 項目，以及它短指令的項目，修改前先備份檔案。各資料庫共用的部分（`Bash(topictree *)` 和詢問項目、skill `skills/topictree/`、`tt`）會留到機器的最後一個資料庫離開時；那時 `deinit` 也會移除它們，之後再執行 `setup claude` 會重新寫入。
+3. 它不刪除任何資料夾，並印出留給使用者的事：刪掉資料庫資料夾、它的 worktree 資料夾 `<store folder>.worktrees/` 和金鑰資料夾 `<store folder>.key/`；在 GitHub 上，從 repository 的設定移除這個資料庫資料夾的 deploy key。等待使用者合併的 pull request 會留下來，由使用者在 host 上合併或關閉（`topictree pr drop topictree/<id>` 只是讓資料庫資料夾忘掉這個分支）。
+
+先手動刪掉的資料庫資料夾，`deinit` 一樣會把它從設定檔和 Claude Code 的設定裡拿掉。之前搬移過的資料庫資料夾，會留下舊路徑的 `Read` 和 `Edit` 的 `allow` 項目：由使用者從 `settings.json` 移除（助手不修改這個檔案），或把備份 `settings.json.topictree-backup-<date>-<time>` 複製回去；備份保存的是當時的檔案，所以複製回去會丟掉之後所有的變更，不論是不是 TopicTree 做的。
+
+## 執行成本
+
+- **Session 開始時（Claude Code，執行過 `topictree setup claude`）：** 不執行任何 hook。個人 skill 的描述（含共通規則）和其他 skill 一起列出；`SKILL.md`（安裝後約 13 KB，含共通規則）只在使用 skill 時載入，`stops.md` 和 `folder.md` 只在遇到它們的情況時才讀。
+- **讀取指令：** 讀取資料庫資料夾；不連網路，除非上次 fetch 已超過一分鐘（這時 fetch 一次）。
+- **寫入指令：** 一次 fetch、一次 commit、一次 push。它在變更前後各讀一次資料庫，pre-commit hook 和 push 前的檢查會再讀；讀取的時間隨紀錄數增加，而拒收規則的掃描只涵蓋之前沒掃過的文字。
+- 不呼叫模型，沒有背景行程，兩次呼叫之間什麼都不執行。
+- 在一台 Linux 機器上量測（10 核心的容器），遠端在同一顆磁碟上（不含網路時間）：讀取（`now`、`find`、`check`）在幾十筆紀錄時約 35 毫秒、2,000 筆時 0.25 秒、10,000 筆時 1.1 秒；寫入分別約 0.2 秒、0.4 秒和 1.1 秒。
+
+## TopicTree 保證什麼
+
+- 它不會變動任何沒有經過 `topictree init` 設定的 repo。
+- 寫入在寫下任何東西之前就先檢查，被拒絕時什麼都不會留下。
+- 紀錄只能新增（除非資料庫把紀錄資料夾設為 `write: edit`）：只有使用者確認的修復能改變一筆紀錄，只有標記為測試的紀錄才能移除。不會改變任何東西的任務寫入，什麼都不寫。
+- id 和時間依資料庫的時區、在資料庫資料夾的鎖之下產生；紀錄或頁面已經用過的 id 永遠不會再發出。
+- 每個資料庫資料夾一把鎖，由作業系統在行程結束時釋放，所以絕不會殘留，也絕不會從仍在執行的持有者手中被搶走。
+- 中途被終止的呼叫，會由下一次寫入依照記錄進行中寫入的日誌完成或復原。
+- 每個 commit 只看 `git log` 就能讀出做了什麼、對什麼做，如資料 repo README 的「Commit messages」所述（除非資料庫設定了 `trailers: false`）。
+- 它只在資料庫資料夾設定的分支和它自己的分支上工作；從不改寫已 push 的 commit，從不強制 push，並在遠端分支被改寫時停下。
+- 不會降級：舊版本的呼叫（在更新前就開始的 session）不會動資料庫資料夾裡較新版本的程式。
+- 它拒絕處理格式比它認得的更新的資料庫，以及設定裡沒有寫 `format: 3` 的資料庫（「設定一台機器」列出仍可執行的指令）。
+
+已知的限制：
+
+- 區分使用者的 commit 和助手的 commit，依據的是作者 e-mail 和助手的 shell 帶有的變數；這不是安全邊界。`git commit --no-verify` 和 `git push --no-verify` 會跳過 hook，而 git 在快轉合併、cherry-pick、rebase 或 revert 時不執行 commit hook；這類 commit 在 push 前只依作者 e-mail 判斷，所以在 git 身分是使用者本人的機器上，它會被當成使用者的 commit 通過。因此助手不在資料庫資料夾裡執行任何會改變資料庫資料夾的一般 git 指令；skill 裡寫明了這一點。
+- 確認是在做 commit 時辨認的：跳過 hook 的 commit，在 push 前不會被抓出是未經確認的。
+- TopicTree 自己的 push 會在 `TOPICTREE_PUSH_CHECKED` 裡寫明它檢查過的範圍；把這個變數設成剛好那段範圍的 push，hook 不會再檢查，和 `--no-verify` 一樣。`.git/topictree/scan-cache` 裡的掃描結果，能寫入資料庫資料夾 git 資料夾的人都改得動，hook 從那裡執行的程式副本也一樣。
+- Claude Code 對 `topictree confirm` 的 ask 規則，只比對直接寫成 `topictree confirm …` 的呼叫；用別的寫法（用路徑執行程式、指令字放在變數裡、腳本檔）不會被比對到。`confirm` 仍會拒絕不是這個變更的文字；剩下的只能靠使用者的注意。
+- 密碼標籤後的值，如果後面還接著一個字就會放行（「password: … for the card」），因為這樣的句子讀起來像一般文字；不含數字的值也會放行；這些規則認得常見的金鑰和 token 格式，但不是每個服務的格式都認得。
+- 名稱以 `TT_` 開頭的變數（`TT_TEST_NOW` 之類）是測試套件的開關，以及程式為自己的子行程設定的變數；它們會改變一次呼叫的時鐘、資料庫資料夾和其他限制，請勿使用。
+- GitHub 的 SSH 主機金鑰是內建的；如果 GitHub 更換主機金鑰，在 TopicTree 更新之前，用資料庫資料夾的金鑰的 push 都會因主機金鑰錯誤而失敗。
+- 電話、身分證號碼和地址的規則只依少數國家的格式；這些規則會放行模稜兩可的形式（單獨的數字只有緊鄰說明它是電話或身分證號碼的字時才算），所以什麼該擋在資料庫外，仍需要判斷。
+- 在有日光節約時間的時區，於重複的那一小時寫入的紀錄可能排序錯誤。
+- `topictree pr` 在 GitLab 上依照 glab 文件中的選項；相容於 glab 的指令需由使用者自行測試。

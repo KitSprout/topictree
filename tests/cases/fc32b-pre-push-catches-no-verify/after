@@ -1,0 +1,1 @@
+sed "s|'.*remote.git'|'<remote>'|" "$1/../push.err"

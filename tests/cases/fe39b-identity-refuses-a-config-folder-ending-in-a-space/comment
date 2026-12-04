@@ -1,0 +1,1 @@
+A config folder whose path ends in a space is refused (the config file's keys are read trimmed).

@@ -1,0 +1,5 @@
+git -C "$1" pull -q "$2" dev
+printf '%s\n' '---' 'id: 20261101-080000-nas-0005' 'topic: home' 'room: hall' '---' '# spare' '' 'A spare.' >"$1/devices/spare.md"
+git -C "$1" add -A
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -m "a spare"
+git -C "$1" push -q "$2" HEAD:dev

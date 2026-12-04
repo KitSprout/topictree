@@ -1,0 +1,12 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  q: {type: serial, series: {Q: open}, kinds: [task]}
+kinds:
+  task:
+    path: '{q}.md'
+    template: templates/task.md
+paths:
+  'tasks/': {kind: task}
+  'lists/': {kind: list}

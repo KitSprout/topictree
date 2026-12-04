@@ -1,0 +1,5 @@
+# Another machine's settings change reaches the remote: pages/ is now refused.
+git -C "$1" pull -q "$2" dev &&
+	sed "s#^  'pages/': {kind: \([a-z-]*\)}\$#  'pages/': {kind: \1, route: refused}#" "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml" &&
+	git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -a -m 'settings: pages are the owner'"'"'s alone' &&
+	git -C "$1" push -q "$2" dev

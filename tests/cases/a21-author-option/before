@@ -1,0 +1,1 @@
+printf "\nThen wait a minute.\n" >>"$1/Guides/howto.md" && git -C "$1" add Guides/howto.md

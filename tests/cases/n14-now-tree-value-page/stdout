@@ -1,0 +1,15 @@
+== storage: Disks, pools and backups.  [area]
+
+Decisions in force (1):
+- 20261114-203000-nas-b002  2026-11-14  [nas-backup]
+  Back up the NAS every night to the second pool and weekly off site.
+
+Open tasks (0):
+
+Page <store>/pages/storage.md (not checked in yet). The decisions above override it.
+
+# Storage
+
+## What it is
+The disks and pools of the house.
+Pages edited but not checked in: storage (an edit of yours is checked in with topictree checkin pages/<topic>.md --why '<one line>'; one that is not yours is left, and the user told).

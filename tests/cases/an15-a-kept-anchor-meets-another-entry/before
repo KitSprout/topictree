@@ -1,0 +1,9 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" anchor 20261105-100000-nas-0e02/2026-11-08/1 --fingerprint bcb8528b >/dev/null 2>&1
+[ $? = 1 ] || exit 1
+seed="$(dirname "$1")/seed"
+bare="$(dirname "$1")/remote.git"
+git -C "$seed" pull -q "$bare" dev &&
+	sed 's/^- 2026-11-08 318 Weekly reading$/- 2026-11-08 316 Early look\n- 2026-11-08 318 Weekly reading/' "$seed/Meters/water.md" >"$seed/Meters/water.md.tmp" && mv "$seed/Meters/water.md.tmp" "$seed/Meters/water.md" &&
+	GIT_AUTHOR_DATE=2026-11-16T09:31:00+08:00 GIT_COMMITTER_DATE=2026-11-16T09:31:00+08:00 git -C "$seed" -c user.name=owner -c user.email=owner@example.com commit -q -a -m "an entry above" &&
+	git -C "$seed" push -q "$bare" dev

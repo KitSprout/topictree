@@ -1,0 +1,8 @@
+# A page file that no commit holds is not a page yet, as a record file is not.
+cat >"$1/Devices/switch.md" <<'PAGE'
+---
+id: 20261022-120000-nas-0d03
+topic: network
+---
+# Switch
+PAGE

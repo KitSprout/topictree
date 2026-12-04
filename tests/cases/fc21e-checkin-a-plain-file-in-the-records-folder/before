@@ -1,0 +1,1 @@
+printf '%s\n' 'About the records.' >"$1/records/info.txt"

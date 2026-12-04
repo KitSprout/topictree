@@ -1,0 +1,4 @@
+topictree check: nas/old fails the whole-tree check: its topictree.yaml cannot be used: topictree.yaml has no format: 3; this TopicTree reads format 3 only (a store is converted outside it)
+error: failed to push some refs to '<run>/remote.git'
+exit 1
+0

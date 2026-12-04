@@ -1,0 +1,3 @@
+grep -v '"Legal/"' "$1/topictree.yaml" >"$1/topictree.tmp" && mv "$1/topictree.tmp" "$1/topictree.yaml" &&
+	printf "\nOne more term.\n" >>"$1/Legal/terms.md" &&
+	git -C "$1" add topictree.yaml Legal

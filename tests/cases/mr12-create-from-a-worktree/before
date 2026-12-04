@@ -1,0 +1,9 @@
+. "$(dirname "$0")/../../after-lib.sh"
+url=$(git -C "$1" remote get-url origin)
+git -C "$1" config "url.$url.insteadOf" http://gitlab.example.com:8929/owner/store.git
+git -C "$1" remote set-url origin http://gitlab.example.com:8929/owner/store.git
+tt "$1" worktree add fix1 >/dev/null || exit 1
+w="$1.worktrees/fix1"
+printf '\nThen wait a minute.\n' >>"$w/Guides/howto.md"
+git -C "$w" add -A
+git -C "$w" -c user.name=Owner -c user.email=owner@example.com commit -q -m "howto: wait a minute"

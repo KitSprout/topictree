@@ -1,0 +1,22 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: note
+host: nas
+session: 0f1e2d3c
+test: yes
+topic: nas-backup
+---
+A note written to try the command.
+--- the commit's message
+note nas-backup: A note written to try the command
+
+A note written to try the command.
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: note
+Topic: nas-backup
+Session: 0f1e2d3c
+Written-by: topictree
+--- the remote
+the remote holds the commit

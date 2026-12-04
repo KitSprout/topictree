@@ -1,0 +1,11 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kind_key: type
+kinds:
+  chore:
+    path: '{title}.md'
+    kind_value: task
+paths:
+  'tasks/': {kind: task}
+  'chores/': {kind: chore}

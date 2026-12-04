@@ -1,0 +1,1 @@
+topictree: --set p3 is a field of the page, and with a state change --set takes the entry's own fields and owner, recheck and blocked_by: change p3 with a second topictree update Q5 --set p3=high. Nothing written.

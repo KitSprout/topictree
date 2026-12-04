@@ -1,0 +1,2 @@
+printf '%s\n' 'Changed.' >>"$1/records/plain.md"
+git -C "$1" add records

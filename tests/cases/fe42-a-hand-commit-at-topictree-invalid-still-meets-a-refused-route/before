@@ -1,0 +1,8 @@
+R=$(dirname "$1")
+HOME="$R/home" XDG_CONFIG_HOME="$R/home/Library/Application Support" CLAUDE_CONFIG_DIR="$R/claude" TOPICTREE_GH=gh-stand-in TZ=Asia/Taipei
+export HOME XDG_CONFIG_HOME CLAUDE_CONFIG_DIR TOPICTREE_GH TZ
+TT="$(dirname "$0")/../../bin/topictree"
+mkdir -p "$1/secret"
+printf "# Keys\n\nNone.\n" >"$1/secret/keys.md"
+git -C "$1" add secret/keys.md
+CLAUDECODE=1 git -C "$1" -c user.name=claude-x -c user.email=claude-x@topictree.invalid commit -q --no-verify -m "a hand commit" >/dev/null 2>&1

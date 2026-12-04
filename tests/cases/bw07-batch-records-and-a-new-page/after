@@ -1,0 +1,7 @@
+. "$(dirname "$0")/../../after-lib.sh"
+commits "$1"
+git -C "$1" log -3 --reverse --format=%s
+git -C "$1" log -3 --reverse --format= --name-status
+pushed "$1" "$2"
+echo "pushes the remote received: $(cat "$2/pushes" 2>/dev/null | wc -l | tr -d ' ')"
+git -C "$1" status --porcelain

@@ -1,0 +1,13 @@
+note: tasks/2026-11-20 Fix the door.md still holds 1 open checkbox, which closing the page leaves as it is.
+warning: Q5 still has 1 open task under it, which closing it leaves as it is: Q8 (tasks/2026-11-23 Buy hinges.md).
+tasks/2026-11-20 Fix the door.md
+@@ line 4
+ topic: home
+-state: todo
++state: done
+ q: Q5
+@@ line 13
+ - 2026-11-20 Asked the carpenter
++- 2026-11-27 Fixed without new hinges
+ 
+Recorded done for Q5 as 20261120-090000-nas-0a01/2026-11-27/1 (tasks/2026-11-20 Fix the door.md); pushed.

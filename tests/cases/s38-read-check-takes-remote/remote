@@ -1,0 +1,7 @@
+git -C "$1" pull -q "$2" dev &&
+	printf 'format: 3\nowners: [owner@example.com]\ntimezone: Asia/Taipei\npaths:\n  records/: {kind: record}\n  pages/: {kind: page}\n  lists/: {kind: list}\n  tasks/: {kind: task}\nfields:\n  room: {type: list, kinds: [note], required: true}\n' >"$1/topictree.yaml" &&
+	mkdir -p "$1/records/2026-11/16" &&
+	printf -- '---\nid: 20261116-080000-mac-0001\ntime: 2026-11-16T08:00:00\nkind: note\nhost: mac\ntopic: nas-backup\nroom: office\n---\nA note from the Mac.\n' >"$1/records/2026-11/16/20261116-080000-mac-0001.md" &&
+	git -C "$1" add -A &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -m "settings: a note names its room; a note from the Mac" &&
+	git -C "$1" push -q "$2" dev

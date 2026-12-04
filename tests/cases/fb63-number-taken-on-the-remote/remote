@@ -1,0 +1,4 @@
+cd "$1"
+printf -- "---\nid: 20261126-090000-mac-0c01\ntopic: home\nstate: todo\nq: Q7\n---\n# From the other machine\n\n## Log\n" > "tasks/2026-11-26 From the other machine.md"
+git add -A && git -c user.name=TopicTree -c user.email=topictree@topictree.invalid commit -qm "add task home: Q7 From the other machine"
+git push -q "$2" HEAD:dev

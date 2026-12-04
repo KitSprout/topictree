@@ -1,0 +1,2 @@
+sed 's/^fields:$/fields:\
+  next_review: {type: text, kinds: [device]}/' "$1/topictree.yaml" >"$1/y.tmp" && mv "$1/y.tmp" "$1/topictree.yaml"

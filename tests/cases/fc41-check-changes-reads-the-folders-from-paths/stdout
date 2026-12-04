@@ -1,0 +1,2 @@
+2026-11-27 commit <commit> by owner@example.com: log/2026-11/20/20261120-090000-nas-0001.md: a record changed by hand (+1 -1 lines)
+1 change. An unintended change of a record is put back with topictree repair <path>, the earlier content on stdin.

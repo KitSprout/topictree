@@ -1,0 +1,6 @@
+update
+20261101-100000-nas-0b01
+--set
+state=sent
+--date
+2026-11-26

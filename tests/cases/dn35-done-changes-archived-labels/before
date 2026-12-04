@@ -1,0 +1,1 @@
+sed 's/^tags: \[old\]$/tags: [old, reviewed]/' "$1/Old/2020.md" >"$1/t.tmp" && mv "$1/t.tmp" "$1/Old/2020.md"

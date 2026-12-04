@@ -1,0 +1,16 @@
+allow: Bash(topictree *)
+allow: Read(/<store>/**)
+allow: Edit(/<store>/**)
+allow: Read(/<store>.worktrees/**)
+allow: Edit(/<store>.worktrees/**)
+ask: Bash(topictree confirm *)
+ask: Bash(topictree init *)
+ask: Bash(topictree setup *)
+ask: Bash(topictree identity *)
+ask: Bash(topictree deinit *)
+deny: Read(/<store>.key/**)
+deny: Edit(/<store>.key/**)
+SKILL.md
+VERSION
+folder.md
+stops.md

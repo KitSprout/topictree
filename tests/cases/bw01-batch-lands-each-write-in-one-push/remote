@@ -1,0 +1,3 @@
+# the remote counts the pushes it receives
+printf '#!/bin/sh\necho push >>"$GIT_DIR/pushes"\n' >"$2/hooks/post-receive"
+chmod +x "$2/hooks/post-receive"

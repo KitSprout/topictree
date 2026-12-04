@@ -1,0 +1,3 @@
+topictree.yaml:1: the file has no format: 3 (no format key); this TopicTree reads format 3 only. Fix: convert the store to format 3 outside TopicTree, then write format: 3; until then nothing in the store is read or written.
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

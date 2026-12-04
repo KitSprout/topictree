@@ -1,0 +1,12 @@
+R=$(dirname "$1")
+HOME="$R/home" XDG_CONFIG_HOME="$R/home/Library/Application Support" CLAUDE_CONFIG_DIR="$R/claude" TOPICTREE_GH=gh-stand-in TZ=Asia/Taipei
+export HOME XDG_CONFIG_HOME CLAUDE_CONFIG_DIR TOPICTREE_GH TZ
+TT="$(dirname "$0")/../../bin/topictree"
+mkdir -p "$R/claude"
+CLAUDECODE=1 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" identity claude-mac >/dev/null 2>&1
+CLAUDECODE=1 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" sync off >/dev/null 2>&1
+printf "# Guide\n\nNew.\n" >"$1/docs/guide.md"
+out=$(CLAUDECODE=1 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" checkin docs/guide.md 2>&1)
+cmd=$(printf '%s\n' "$out" | awk '/^topictree confirm /{f=1} f{print} f && /\x27$/{exit}')
+[ -n "$cmd" ] || { printf "%s\n" "$out"; exit 1; }
+CLAUDECODE=1 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" TT="$TT" sh -c 'topictree() { sh "$TT" "$@"; }; '"$cmd" >/dev/null 2>&1 || [ $? = 3 ]

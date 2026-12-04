@@ -1,0 +1,11 @@
+Tasks/Old cabling.md
+@@ line 5
+ topic: network
+-status: done
++status: todo
+ ---
+@@ line 13
+ ### 2026-10-21 Pulled the old cables
++
++### 2026-11-16 The new cable failed too
+Recorded todo for 20261020-090000-nas-0a02 as 20261020-090000-nas-0a02/2026-11-16/1 (Tasks/Old cabling.md); pushed.

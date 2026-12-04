@@ -1,0 +1,10 @@
+value add room garage: The garage
+
+Op: value add
+Written-by: topictree
+--- the remote
+the remote holds the commit
+--- the list file on the remote, its last two lines
+- living-room: The living room. (was: lounge)
+- garage: The garage.
+proposals waiting: 0

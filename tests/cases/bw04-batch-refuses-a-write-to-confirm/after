@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+untouched "$1" "$2"
+waiting "$1"
+echo "worktrees: $(git -C "$1" worktree list | wc -l | tr -d ' ')"

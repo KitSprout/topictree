@@ -1,0 +1,2 @@
+topictree: topictree.yaml has no format: 3; this TopicTree reads format 3 only (a store is converted outside it). topictree checkin topictree.yaml checks in a repaired topictree.yaml, which the user confirms. Nothing written.
+Pages edited but not checked in: home (an edit of yours is checked in with topictree checkin topics/<topic>.md --why '<one line>'; one that is not yours is left, and the user told).

@@ -1,0 +1,1 @@
+A merge that keeps one side's text names its conflicted paths for the repair; the advice never resets the whole index.

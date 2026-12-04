@@ -1,0 +1,1 @@
+git -C "$1.worktrees/old" log --format=%s | head -n 1; git -C "$1.worktrees/old" status --porcelain

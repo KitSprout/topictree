@@ -1,0 +1,3 @@
+topictree.yaml:19: paths: 'records/' sets write: frozen in the records folder, records/, which takes add-only (its default) or edit. Fix: write write: add-only or write: edit there, or take the write: key out.
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

@@ -1,0 +1,1 @@
+echo "the branch is made from: $(git -C "$1" log -1 --format=%s topictree/20261127-093000-nas-0000^)"

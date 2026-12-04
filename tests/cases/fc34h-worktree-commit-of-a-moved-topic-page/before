@@ -1,0 +1,2 @@
+git -C "$1" worktree add -q --no-track -b nas/docs "$1.worktrees/docs" HEAD
+mv "$1.worktrees/docs/topics/home.md" "$1.worktrees/docs/home-moved.md"

@@ -1,0 +1,7 @@
+topictree.yaml:6: kind 'note' has a name that format 3 keeps for itself: decision, note, fix, topic, change, refile, task, record, page, list, asset and excluded. Fix: rename it (kind_value may still be that word); until then the kind is left out.
+topictree.yaml:8: kinds: record: record is a built-in folder kind, which takes no kind keys. Fix: remove the entry; a folder gets this kind from a paths entry, such as '<folder>/': {kind: record}; until then the entry is not read.
+topictree.yaml:10: kinds: asset: asset is a built-in folder kind, which takes no kind keys. Fix: remove the entry; a folder gets this kind from a paths entry, such as '<folder>/': {kind: asset}; until then the entry is not read.
+topictree.yaml:11: kind 'excluded' has a name that format 3 keeps for itself: decision, note, fix, topic, change, refile, task, record, page, list, asset and excluded. Fix: rename it (kind_value may still be that word); until then the kind is left out.
+4 problems in 1 file.
+topictree.yaml has 4 problems that stop writing commands until they are fixed.
+warning: topictree.yaml:14: kind 'inbox' has a name that may become a built-in kind later. Fix: rename it if you can; it is read as it is.

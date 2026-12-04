@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../after-lib.sh"
+written "$1" "$2"
+echo "--- shown by log and by find --json"
+tt "$1" log ups | grep -c '\[job weekly-review\]'
+tt "$1" find --json --kind note | grep -c '"job":"weekly-review"'

@@ -1,0 +1,2 @@
+printf '%s\n' '' 'Fan cleaned.' >>"$1/devices/nas.md"
+git -C "$1" add devices/nas.md

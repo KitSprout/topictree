@@ -1,0 +1,1 @@
+topictree: the parent 20261110-110000-nas-c001 is closed (done), and a new task does not go under a closed one: reopen it first (topictree update 20261110-110000-nas-c001 --set state=todo, with the text on stdin), or leave --parent out. Nothing written.

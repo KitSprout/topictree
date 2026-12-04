@@ -1,0 +1,1 @@
+topictree: 20261105-090000-nas-0b01#^v1ab2c-2 carries an anchor that an earlier item of its page carries too, so its id moves with the page: give it a mark of its own by editing the line in the file, and check the page in with topictree checkin 'Tasks/Service the UPS.md'. Nothing written.

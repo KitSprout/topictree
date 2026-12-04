@@ -1,0 +1,9 @@
+. "$(dirname "$0")/../../after-lib.sh"
+bare=$(git -C "$1" remote get-url origin)
+mv "$bare" "$bare.away"
+TT_ENV="TT_TEST_NOW=2026-11-27T01:00:00Z" tt "$1" add task --title "Sweep the porch" --topic home </dev/null >/dev/null 2>&1 || :
+mv "$bare.away" "$bare"
+git clone -q "$bare" "$1.other" && cd "$1.other"
+mkdir -p records/2026-11/26
+printf -- '---\nid: 20261126-090000-mac-0101\ntime: 2026-11-26T09:00:00\nkind: note\ntopic: home\nhost: mac\nq: Q7\n---\nA note that holds Q7.\n' > records/2026-11/26/20261126-090000-mac-0101.md
+git add -A && git -c user.name=TopicTree -c user.email=topictree@topictree.invalid commit -qm 'note home: A note' && git push -q origin HEAD:dev

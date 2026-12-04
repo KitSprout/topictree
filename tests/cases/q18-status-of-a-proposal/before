@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+TT_ENV="TT_TEST_NOW=2026-11-14T01:30:00Z TOPICTREE_JOB=weekly-review"
+printf 'The garage.\n' | tt "$1" value add room garage >/dev/null
+[ $? = 1 ]

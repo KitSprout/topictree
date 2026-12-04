@@ -1,0 +1,123 @@
+#!/bin/sh
+# Installs the topictree command from a GitHub Release of KitSprout/topictree:
+# the file for this system and the Release's SHA256SUMS are downloaded, the
+# file is checked against its checksum, and only then put in place. It writes
+# that one file and nothing else; it never asks for root.
+#
+#   curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
+#   curl -fsSL …/install.sh | sh -s -- --version v<version> --dir /usr/local/bin
+#
+# Options: --version <tag> (default: the latest Release), --dir <folder> (default:
+# $TOPICTREE_INSTALL_DIR, else ~/.local/bin). Needs curl or wget, and sha256sum
+# or shasum. On Windows it runs in Git Bash and writes topictree.exe.
+set -eu
+
+# Everything runs from main, called on the last line: a download cut short
+# runs nothing.
+main() {
+	repo=KitSprout/topictree
+	version=latest
+	dir=${TOPICTREE_INSTALL_DIR:-${HOME:-}/.local/bin}
+
+	say() { printf '%s\n' "$*"; }
+	die() {
+		printf 'topictree install: %s\n' "$*" >&2
+		exit 1
+	}
+
+	while [ $# -gt 0 ]; do
+		case $1 in
+		--version)
+			[ $# -ge 2 ] || die "--version needs a Release's tag: v followed by its version"
+			version=$2
+			shift 2
+			;;
+		--dir)
+			[ $# -ge 2 ] || die "--dir needs a folder"
+			dir=$2
+			shift 2
+			;;
+		-h | --help)
+			say "Installs the topictree command from a GitHub Release of $repo."
+			say "Options: --version <tag> (default: the latest Release), --dir <folder> (default: \$TOPICTREE_INSTALL_DIR, else ~/.local/bin)."
+			exit 0
+			;;
+		*) die "unknown option '$1' (the options are --version <tag> and --dir <folder>)" ;;
+		esac
+	done
+	case $version in
+	latest | v*) ;;
+	*) version=v$version ;;
+	esac
+	[ -n "$dir" ] || die "no folder to install into: give --dir <folder>"
+
+	case $(uname -s 2>/dev/null) in
+	Linux) os=linux ;;
+	Darwin) os=darwin ;;
+	MINGW* | MSYS* | CYGWIN* | Windows_NT) os=windows ;;
+	*) die "no build of topictree for $(uname -s 2>/dev/null): Linux, macOS and Windows only" ;;
+	esac
+	case $(uname -m 2>/dev/null) in
+	x86_64 | amd64) arch=amd64 ;;
+	aarch64 | arm64) arch=arm64 ;;
+	*) die "no build of topictree for $(uname -m 2>/dev/null): amd64 and arm64 only" ;;
+	esac
+	asset=topictree-$os-$arch
+	name=topictree
+	if [ "$os" = windows ]; then
+		[ "$arch" = amd64 ] || die "no build of topictree for Windows on arm64"
+		asset=$asset.exe
+		name=topictree.exe
+	fi
+
+	if [ "$version" = latest ]; then
+		base=https://github.com/$repo/releases/latest/download
+	else
+		base=https://github.com/$repo/releases/download/$version
+	fi
+	# The test suite reads the files from a folder of its own.
+	base=${TT_DOWNLOAD_BASE:-$base}
+
+	# Only HTTPS, TLS 1.2 or later, as rustup asks of curl; the suite's folder is a file: URL.
+	if command -v curl >/dev/null 2>&1; then
+		if [ -n "${TT_DOWNLOAD_BASE:-}" ]; then
+			fetch() { curl -fsSL -o "$2" "$1"; }
+		else
+			fetch() { curl --proto '=https' --tlsv1.2 -fsSL -o "$2" "$1"; }
+		fi
+	elif command -v wget >/dev/null 2>&1; then
+		fetch() { wget -q -O "$2" "$1"; }
+	else
+		die "neither curl nor wget is installed"
+	fi
+	if command -v sha256sum >/dev/null 2>&1; then
+		sum() { sha256sum "$1" | cut -d' ' -f1; }
+	elif command -v shasum >/dev/null 2>&1; then
+		sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
+	else
+		die "neither sha256sum nor shasum is installed, so the download cannot be checked"
+	fi
+
+	tmp=$(mktemp -d 2>/dev/null || mktemp -d -t topictree)
+	trap 'rm -f "$tmp/$asset" "$tmp/SHA256SUMS"; rmdir "$tmp" 2>/dev/null || :' EXIT
+
+	say "Downloading $asset ($version) from $repo …"
+	fetch "$base/$asset" "$tmp/$asset" || die "could not download $base/$asset"
+	fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || die "could not download $base/SHA256SUMS"
+	want=$(awk -v f="$asset" '$2 == f || $2 == "*" f { print $1 }' "$tmp/SHA256SUMS")
+	[ -n "$want" ] || die "SHA256SUMS has no line for $asset; nothing installed"
+	got=$(sum "$tmp/$asset")
+	[ "$got" = "$want" ] || die "$asset does not match its checksum (got $got, want $want); nothing installed"
+
+	mkdir -p "$dir" || die "cannot make $dir"
+	chmod 755 "$tmp/$asset"
+	cp "$tmp/$asset" "$dir/.$name.new.$$" || die "cannot write in $dir"
+	mv -f "$dir/.$name.new.$$" "$dir/$name" || die "cannot put $name in $dir"
+	say "Installed $dir/$name: $("$dir/$name" version 2>/dev/null | head -n 1)"
+	case ":${PATH:-}:" in
+	*":$dir:"*) ;;
+	*) say "$dir is not on the PATH; add it, for example: export PATH=\"$dir:\$PATH\"" ;;
+	esac
+}
+
+main "$@"

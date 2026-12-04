@@ -1,0 +1,2 @@
+sed -i.bak "s|  'records/': {kind: record}|  'data/': {write: edit}\n  'data/records/': {kind: record}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+mkdir -p "$1/data" && mv "$1/records" "$1/data/records"

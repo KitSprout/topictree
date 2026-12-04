@@ -1,0 +1,9 @@
+Tasks/Service the UPS.md
+@@ line 14
+   - [ ] Review
+-- [ ] Check the battery
++- [ ] Check the battery ^58eedc
+   - [ ] Review
+1 place still names it by its earlier id, which names nothing now:
+  Tasks/Fit the new battery.md: blocked_by. Correct it with: topictree update 20261112-090000-nas-0b02 --set 'blocked_by=20261105-090000-nas-0b01#^58eedc'
+Anchored 20261105-090000-nas-0b01/x/58eedc31 as 20261105-090000-nas-0b01#^58eedc (Tasks/Service the UPS.md); pushed.

@@ -1,0 +1,19 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  customer: {}
+  "work hours": {type: number}
+  size: {type: numbr}
+  note_len: {type: text, min: 1}
+  priority: {type: list, kinds: [project]}
+  related: {type: link, many: true, kinds: [topic, note]}
+  id: {type: text}
+  low: {type: number, min: 5, max: 1}
+  ok: {type: number, min: -1.5, max: 10}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

@@ -1,0 +1,1 @@
+printf "More.\n" >>"$1/Private/secret.md" && git -C "$1" add Private/secret.md

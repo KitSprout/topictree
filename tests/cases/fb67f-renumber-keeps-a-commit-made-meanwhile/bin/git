@@ -1,0 +1,20 @@
+#!/bin/sh
+# git, with a hand commit made in the store folder right after the first
+# commit-tree that topictree update --renumber runs
+self=$(cd "$(dirname "$0")" && pwd)
+real=
+IFS=:
+for d in $PATH; do
+	[ "$d" = "$self" ] && continue
+	[ -x "$d/git" ] && { real="$d/git"; break; }
+done
+unset IFS
+[ "$1" = commit-tree ] || exec "$real" "$@"
+"$real" "$@" || exit $?
+gd=$("$real" rev-parse --absolute-git-dir 2>/dev/null) || exit 0
+[ -f "$gd/raced" ] && exit 0
+touch "$gd/raced"
+echo saved > saved.txt
+"$real" add saved.txt >/dev/null 2>&1
+GIT_AUTHOR_DATE=2026-11-27T10:00:00+08:00 GIT_COMMITTER_DATE=2026-11-27T10:00:00+08:00 "$real" -c user.name=owner -c user.email=owner@example.com commit -qm "Concurrent owner commit" >/dev/null 2>&1
+exit 0

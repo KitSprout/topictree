@@ -1,0 +1,3 @@
+mkdir -p "$1/records/2026-11/22"
+printf -- '---\nid: 20261122-090000-nas-0004\ntime: 2026-11-22T09:00:00\nkind: note\nhost: nas\ntopic: home\ntest: yes\n---\nA test note.\n' >"$1/records/2026-11/22/20261122-090000-nas-0004.md"
+printf -- '---\nid: 20261122-091000-nas-0006\ntime: 2026-11-22T09:10:00\nkind: decision\nhost: nas\ntopic: home\ntest: yes\n---\nA test decision.\n\n## Words\n「測試」\n\n## Premises\nNone.\n\n## Overrides\nNothing.\n' >"$1/records/2026-11/22/20261122-091000-nas-0006.md"

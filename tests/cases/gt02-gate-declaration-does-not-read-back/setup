@@ -1,0 +1,2 @@
+awk '{ print } /^kinds:$/ { print "  journal:"; print "    path: \"{title}.md\""; print "    topic: none"; print "    entries:"; print "      - upper: \"## Log\""; print "        start: \"### {date} {title}\""; print "    protected: [\"## Log\"]" }' "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml"
+printf "  'Journal/': {kind: journal}\n" >>"$1/topictree.yaml"

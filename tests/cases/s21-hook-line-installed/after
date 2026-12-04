@@ -1,0 +1,5 @@
+echo "--- pre-commit"
+cat "$1/.git/hooks/pre-commit"
+echo "--- pre-push"
+cat "$1/.git/hooks/pre-push"
+echo "--- core.hooksPath: $(git -C "$1" config --get core.hooksPath || echo not set)"

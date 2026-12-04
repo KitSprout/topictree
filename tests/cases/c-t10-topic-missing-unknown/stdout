@@ -1,0 +1,3 @@
+records/2026-11/10/20261110-090100-nas-0002.md:6: topic: 'backups' is not in the store's tree. Fix: use a value of the tree (topictree topic list prints them) or an open topic (topictree find --kind topic lists them), or add it first: topictree topic add <slug> --under <node> makes an open topic, topictree value add <the tree's list file> <value> proposes a value of the tree. A later record does it: topictree refile 20261110-090100-nas-0002.
+records/2026-11/10/20261110-090200-nas-0003.md:1: the header has no topic. Fix: add topic: with the record's main topic. A later record does it: topictree refile 20261110-090200-nas-0003.
+2 problems in 2 files.

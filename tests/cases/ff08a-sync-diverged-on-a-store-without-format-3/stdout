@@ -1,0 +1,5 @@
+sync: stopped, diverged in the safe form: topictree.yaml cannot be used
+the remote moved and this store folder holds commits it lacks; while topictree.yaml cannot be used, sync takes the remote in by fast-forward only and never merges. Fix topictree.yaml (topictree check lists its problems), then run topictree sync again
+repair list: 1 problem in 1 file; topictree check lists them. The first:
+  topictree.yaml:1: the file has no format: 3 (no format key); this TopicTree reads format 3 only. Fix: convert the store to format 3 outside TopicTree, then write format: 3; until then nothing in the store is read or written.
+Commits waiting: 1.

@@ -1,0 +1,1 @@
+topictree: an entry's title that starts with '(after close)' is the mark of an entry written after a task's close: only topictree entry <task> --after-close writes it. Nothing written.

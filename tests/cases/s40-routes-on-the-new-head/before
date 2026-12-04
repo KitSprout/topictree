@@ -1,0 +1,5 @@
+# An agent's plain commit in the store folder, made while pages/ still went to main.
+. "$(dirname "$0")/../../after-lib.sh"
+printf '\nThe battery was replaced in October.\n' >>"$1/pages/ups.md" &&
+	git -C "$1" add pages/ups.md &&
+	hand_commit agent "$1"

@@ -1,0 +1,1 @@
+cd "$1" && git rm -q "tasks/2026-11-22 Call the plumber.md" && git -c user.name=owner -c user.email=owner@example.com commit -qm "the plumber task removed"

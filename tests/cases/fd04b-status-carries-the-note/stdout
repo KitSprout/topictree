@@ -1,0 +1,6 @@
+topictree 0.10.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
+remote: origin is set
+automatic sync: on
+last fetch: <seconds> s ago
+commits not pushed: 1
+behind the remote since 2026-11-27T09:30:00: 1 commit on the remote not taken in, because this store folder's own commits wait to be pushed; topictree sync, or the next write, takes it in

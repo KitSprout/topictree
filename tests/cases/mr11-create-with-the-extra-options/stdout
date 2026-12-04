@@ -1,0 +1,7 @@
+glab was called with: mr create --allow-write --label topictree --source-branch topictree/20261116-093000-nas-0000 --target-branch dev --title=Retire the old pool --description-file <store>/.git/topictree/pr-body --yes
+glab ran in the store folder
+description:
+One more line for the roadmap.
+
+🤖 Written by an AI assistant (test).
+Opened a merge request of topictree/20261116-093000-nas-0000 into dev. The user reviews and merges it; topictree never merges. After the merge, the next topictree sync brings the change in and drops this store folder's branch.

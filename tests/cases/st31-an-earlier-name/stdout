@@ -1,0 +1,8 @@
+note: 'fans' is an earlier name of cooling; the page names cooling.
+Devices/nas.md
+@@ line 3
+ id: 20261020-120000-nas-0d01
+-topic: storage
++topic: cooling
+ ---
+Changed topic on 20261020-120000-nas-0d01 (Devices/nas.md); pushed.

@@ -1,0 +1,6 @@
+tasks/2026-11-22 Call the plumber.md
+@@ line 12
+ - 2026-11-22 Left a message
++- 2026-11-27 Called again
+Added entry 20261122-090000-nas-0a03/2026-11-27/1 to Q6 (tasks/2026-11-22 Call the plumber.md), written in this store folder but NOT pushed: the number Q7 of 20261127-090000-nas-0000 (tasks/2026-11-27 Sweep the porch.md), which this store folder added and has not pushed, is taken on the remote by 20261126-090000-mac-0c01 (tasks/2026-11-26 From the other machine.md). Give this store folder's task another number: topictree update 20261127-090000-nas-0000 --renumber; then tell whoever saw Q7 for it.
+Commits waiting: 3; they are pushed once that task has another number.

@@ -1,0 +1,5 @@
+2026-10-15 note 20261015-080000-nas-d002  ups: Replaced the UPS battery.
+2026-11-10 note 20261110-120000-nas-d006  media: Archived the old music library.
+2026-11-11 note 20261111-120000-nas-d001  nas-backup: Set the backup job to stop when the UPS is on battery.
+2026-11-12 note 20261112-130000-nas-d003  ups: Labelled the breakers.
+2026-11-15 note 20261115-090000-nas-d005 (test)  nas-backup: A test note.

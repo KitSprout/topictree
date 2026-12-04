@@ -1,0 +1,9 @@
+format: 3
+timezone: Asia/Taipei
+langauge: en
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

@@ -1,0 +1,1 @@
+- home: The house and its devices.

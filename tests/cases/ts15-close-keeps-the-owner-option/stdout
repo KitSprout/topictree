@@ -1,0 +1,15 @@
+note: Tasks/Service the UPS.md still holds 5 open checkboxes, which closing the page leaves as they are.
+Tasks/Service the UPS.md
+@@ line 5
+ topic: power
+-status: waiting
+-owner: owner
++status: done
++owner:
++  - amy
+ priority: high
+@@ line 25
+ ### 2026-11-06 Sent the model number
++
++### 2026-11-16 Done by the vendor
+Recorded done for 20261105-090000-nas-0b01 as 20261105-090000-nas-0b01/2026-11-16/1 (Tasks/Service the UPS.md); pushed.

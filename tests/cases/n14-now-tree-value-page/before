@@ -1,0 +1,2 @@
+mkdir -p "$1/pages"
+printf '# Storage\n\n## What it is\nThe disks and pools of the house.\n' >"$1/pages/storage.md"

@@ -1,0 +1,5 @@
+glab was called with: mr list --target-branch dev
+glab ran in the store folder
+GLAB_CONFIG_DIR=[/somewhere/glab-config] GLAB_NO_PROMPT=[1] NO_COLOR=[1] GLAB_PAGER=[cat] GLAB_CHECK_UPDATE=[false]
+passed on: GITLAB_HOST=[gitlab.example.com:8929] GITLAB_TOKEN=[a-token]
+not passed on: GITLAB_REPO=[unset] GITLAB_GROUP=[unset] GITLAB_HEAD_REPO=[unset] GLAB_REMOTE_ALIAS=[unset]

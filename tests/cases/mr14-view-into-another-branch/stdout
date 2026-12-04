@@ -1,0 +1,4 @@
+glab was called with: mr view 7
+glab ran in the store folder
+
+topictree's checks: not run, the branch the merge request goes into (release) is not on the remote.

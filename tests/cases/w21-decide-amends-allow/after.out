@@ -1,0 +1,41 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: decision
+host: nas
+topic: nas-backup
+amends: 20261114-203000-nas-b002
+allow:
+  - e-mail address
+---
+The off-site provider's bills go to the household's billing address.
+
+## Words
+「帳單寄到 billing@example.com」
+
+## Premises
+The off-site copy is a paid service.
+
+## Overrides
+Nothing.
+--- the commit's message
+decide nas-backup (amends): The off-site provider's bills go to the hou…
+
+The off-site provider's bills go to the household's billing address.
+
+## Words
+(a line of the user's words left out here: it holds a detail the user allowed in the record only)
+
+## Premises
+The off-site copy is a paid service.
+
+## Overrides
+Nothing.
+
+Amends: 20261114-203000-nas-b002 Back up the NAS every night to the second pool and weekly off site
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: decide
+Topic: nas-backup
+Written-by: topictree
+--- the remote
+the remote holds the commit

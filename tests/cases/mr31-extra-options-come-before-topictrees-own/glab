@@ -1,0 +1,14 @@
+#!/bin/sh
+# A stand-in that reads its options as glab and a glab-compatible CLI do: a
+# later option replaces an earlier one of the same name.
+shift 2
+while [ $# -gt 0 ]; do
+	case $1 in
+	--source-branch) src=$2; shift 2 ;;
+	--target-branch) dst=$2; shift 2 ;;
+	--title=*) title=${1#--title=}; shift ;;
+	--title) title=$2; shift 2 ;;
+	*) shift ;;
+	esac
+done
+echo "the request the CLI would open: $src into $dst, titled: $title"

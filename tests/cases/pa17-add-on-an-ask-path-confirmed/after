@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+sed -n 2p "$1/Guides/Router restart.md"
+waiting "$1"

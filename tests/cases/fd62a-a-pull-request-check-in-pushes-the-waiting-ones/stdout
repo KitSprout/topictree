@@ -1,0 +1,9 @@
+note: pushed the pull-request branch topictree/20261127-093000-nas-0000, which waited in this store folder.
+pr topictree/20261127-093100-nas-0000
+docs/rules.md
+@@ line 4
+ No shoes inside.
++
++Shoes off at the door.
+The change is committed on the branch topictree/20261127-093100-nas-0000, made from dev as the remote holds it, and that branch is pushed. Nothing is written on dev: the path is back as dev holds it in this store folder, and the change arrives when the user merges the pull request.
+This store folder's remote is not on github.com and the store's host setting is not gitlab, so topictree pr cannot open the pull request: it is opened by hand for that branch (a store on GitLab writes host: gitlab in topictree.yaml, and topictree pr then opens it).

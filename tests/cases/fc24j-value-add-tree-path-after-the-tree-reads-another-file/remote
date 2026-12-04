@@ -1,0 +1,6 @@
+git -C "$1" pull -q "$2" dev
+git -C "$1" mv lists/area.md lists/sector.md
+printf '%s\n' 'tree: {levels: [sector]}' >>"$1/topictree.yaml"
+git -C "$1" add -A
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -m "the tree reads sector"
+git -C "$1" push -q "$2" HEAD:dev

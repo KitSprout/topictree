@@ -1,0 +1,1 @@
+awk '{printf "%s\r\n", $0}' "$1/devices/old/router.md" >"$1/r.tmp" && mv "$1/r.tmp" "$1/devices/old/router.md"

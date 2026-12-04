@@ -1,0 +1,1 @@
+git --git-dir="$1/../remote.git" update-ref -d refs/heads/dev

@@ -1,0 +1,1 @@
+printf 'host: gitea\n' >>"$1/topictree.yaml"

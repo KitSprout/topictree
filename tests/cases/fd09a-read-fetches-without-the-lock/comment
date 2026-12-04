@@ -1,0 +1,1 @@
+A read fetches without the store folder's lock; with nothing to take in it never needs the lock and says nothing of it.

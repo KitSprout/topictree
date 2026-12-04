@@ -1,0 +1,1 @@
+printf -- "- 2026-11-22 [The week](../reports/2026-w47.md), [again](../Reports/2026-w47.md), [the nas](../devices/nas.md#Log), [spaced](<../devices/old/router.md>)\n" >>"$1/tasks/2026-11-21 Replace the filter.md"

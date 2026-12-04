@@ -1,0 +1,4 @@
+store.personal=<store>
+cmd.personal=ttp
+store.projects=<run>/projects
+cmd.projects=tpj

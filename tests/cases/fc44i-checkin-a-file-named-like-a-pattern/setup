@@ -1,0 +1,1 @@
+printf '%s\n' 'One.' >"$1/note-1.txt"

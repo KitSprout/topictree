@@ -1,0 +1,6 @@
+tasks/2026-11-23 Buy hinges.md
+@@ line 5
+ state: todo
+-parent: 20261120-090000-nas-0a01
+ q: Q8
+Changed parent on Q8 (tasks/2026-11-23 Buy hinges.md); pushed.

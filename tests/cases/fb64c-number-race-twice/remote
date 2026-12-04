@@ -1,0 +1,22 @@
+# The remote takes Q7 just before the first push and Q8 just before the second.
+base="$(cd "$1/.." && pwd)"
+for n in 7 8; do
+	git clone -q "$2" "$base/other$n" && cd "$base/other$n" || exit 1
+	git config user.name other && git config user.email other@example.invalid
+	git pull -q origin dev 2>/dev/null
+	printf -- "---\nid: 20261126-09000$n-mac-0c0$n\ntopic: home\nstate: todo\nq: Q$n\n---\n# Other $n\n\n## Log\n" > "tasks/2026-11-26 Other $n.md"
+	git add -A && git -c user.name=TopicTree -c user.email=topictree@topictree.invalid commit -qm "add task home: Q$n Other $n" || exit 1
+done
+cat > "$2/hooks/pre-receive" <<HOOK
+#!/bin/sh
+[ -n "\$TT_NESTED" ] && exit 0 # the other machine's own push
+for n in 7 8; do
+	[ -f "$2/raced\$n" ] && continue
+	touch "$2/raced\$n"
+	cd "$base/other\$n" && env -u GIT_DIR -u GIT_QUARANTINE_PATH -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES git pull -q --no-rebase origin dev >/dev/null 2>&1
+	TT_NESTED=1 env -u GIT_DIR -u GIT_QUARANTINE_PATH -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES git -C "$base/other\$n" push -q origin HEAD:dev
+	exit 1
+done
+exit 0
+HOOK
+chmod +x "$2/hooks/pre-receive"

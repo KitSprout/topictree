@@ -1,0 +1,1 @@
+A store that has its topictree.yaml: init writes nothing into it; --owner is refused, as 0.8.0.

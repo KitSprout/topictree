@@ -1,0 +1,3 @@
+Plans/roadmap.md: the route of this path is pr: a change there goes through a pull request; make it in a worktree (topictree worktree add <name>, then topictree pr create <name>)
+1 problem in what is staged.
+Checked as an agent's commit: this shell is an agent's.

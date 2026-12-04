@@ -1,0 +1,11 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kind_key: type
+kinds:
+  device:
+    path: '{title}.md'
+paths:
+  'devices/': {kind: device}
+  '_attachments/': {kind: asset, route: main}
+  'images/': {kind: asset}

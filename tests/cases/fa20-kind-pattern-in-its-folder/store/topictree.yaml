@@ -1,0 +1,20 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  report:
+    path: '{yyyy}/{mm}/{date} {title}.md'
+  paper:
+    path: '../papers/{title}.md'
+  slide:
+    path: '/slides/{title}.md'
+  memo: {}
+  daily:
+    path: '{yyyy}/{title}.md'
+    id: date
+paths:
+  'reports/': {kind: report}
+  'papers/': {kind: paper}
+  'slides/': {kind: slide}
+  'memos/': {kind: memo}
+  'daily/': {kind: daily}

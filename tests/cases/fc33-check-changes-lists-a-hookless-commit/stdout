@@ -1,0 +1,5 @@
+2026-11-27 commit <commit> by owner@example.com: asks/Ask 1.md: earlier text of a file in an append folder changed (+1 -1 lines)
+2026-11-27 commit <commit> by owner@example.com: devices/old/router.md: a frozen body changed (+1 -0 lines)
+2026-11-27 commit <commit> by owner@example.com: records/2026-11/20/20261120-090000-nas-0001.md: a record changed by hand (+1 -1 lines)
+2026-11-27 commit <commit> by owner@example.com: tasks/2026-11-21 Replace the filter.md: task 20261121-100000-nas-0003 closed without an entry (todo to done)
+4 changes. An unintended change of a record is put back with topictree repair <path>, the earlier content on stdin. A body is put back by checking the earlier text in with topictree checkin <path>, which the user confirms, in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit. A task closed without an entry gets its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin.

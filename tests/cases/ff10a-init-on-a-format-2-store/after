@@ -1,0 +1,1 @@
+cat "$(dirname "$1")/init.out" 2>/dev/null | grep -i "format 2" || echo "init said nothing of format 2"

@@ -1,0 +1,2 @@
+topictree: detail is not turned on in this store. Fix: leave --detail out, or set detail: true in topictree.yaml.
+Nothing written.

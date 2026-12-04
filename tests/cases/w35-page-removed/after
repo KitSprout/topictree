@@ -1,0 +1,8 @@
+. "$(dirname "$0")/../../after-lib.sh"
+written "$1" "$2"
+echo "--- the page on the remote"
+if git -C "$2" cat-file -e dev:pages/nas-backup.md 2>/dev/null; then
+	echo "the remote still holds the page"
+else
+	echo "the remote no longer holds the page"
+fi

@@ -1,0 +1,8 @@
+Tasks/Service the UPS.md
+@@ line 6
+ status: waiting
+-owner: [owner, amy]
++owner:
++  - amy
+ priority: high
+Changed owner on 20261105-090000-nas-0b01 (Tasks/Service the UPS.md); pushed.

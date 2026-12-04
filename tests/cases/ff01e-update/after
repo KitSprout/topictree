@@ -1,0 +1,1 @@
+git -C "$1" log --format=%s | head -n 1; git -C "$1" status --porcelain

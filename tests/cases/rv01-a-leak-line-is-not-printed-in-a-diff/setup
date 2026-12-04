@@ -1,0 +1,1 @@
+printf '\nContact: john.doe@example.com\n' >>"$1/Devices/nas.md"

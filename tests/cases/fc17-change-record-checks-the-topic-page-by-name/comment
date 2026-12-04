@@ -1,0 +1,1 @@
+The topic page is found by its file name in the pages folder paths gives (topics/), not pages/<topic>.md.

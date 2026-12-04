@@ -1,0 +1,9 @@
+init
+--dir
+<run>/other
+--host
+nas
+--remote
+<run>/other.git
+--branch
+dev

@@ -1,0 +1,23 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  chat:
+    path: '{yyyy}-{mm}.md'
+  log:
+    path: '{date}.md'
+    id: date
+  event:
+    path: '{date} {title}.md'
+    date: happened
+fields:
+  happened: {type: date, kinds: [event]}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  'Chat/': {kind: chat}
+  'Logs/': {kind: log}
+  'Events/': {kind: event}
+

@@ -1,0 +1,1 @@
+An index lock that is a link leading nowhere is a lock: refused, no panic.

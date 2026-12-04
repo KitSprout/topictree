@@ -1,0 +1,2 @@
+printf '%s\n' '' 'In the hall cupboard.' >>"$1/devices/nas.md"
+printf '%s\n' 'One warning.' >>"$1/reports/2026-w47.md"

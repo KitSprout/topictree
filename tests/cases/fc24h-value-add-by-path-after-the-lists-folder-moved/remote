@@ -1,0 +1,6 @@
+git -C "$1" pull -q "$2" dev
+git -C "$1" mv lists vocabulary
+sed -i.bak "s|'lists/': {kind: list}|'vocabulary/': {kind: list}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+git -C "$1" add -A
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -m "the lists folder renamed"
+git -C "$1" push -q "$2" HEAD:dev

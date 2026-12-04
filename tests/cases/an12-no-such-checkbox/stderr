@@ -1,0 +1,1 @@
+topictree: no checkbox of Tasks/Replace the battery.md has the id 20261101-090000-nas-0a01/x/00000000; an id holds its text's fingerprint, so a checkbox whose text was changed, or that was anchored since (an anchored one is named by its anchor), has another id: topictree find --part checkbox lists them. Nothing written.

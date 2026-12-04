@@ -1,0 +1,1 @@
+In a rebase store, --renumber writes the new number in the title of every unpushed commit that added or changed the task, not only the adding one.

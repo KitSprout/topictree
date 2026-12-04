@@ -1,0 +1,8 @@
+topictree.yaml:54: refuse.allow: 'shoe size' is not a kind topictree refuses. Fix: write one of: API key, AWS access key, AWS secret key, GitHub fine-grained token, GitHub token, GitLab token, Google API key, JSON web token, Slack token, Stripe key, Tailscale key, Telegram bot token, WireGuard key, e-mail address, international phone number, labelled secret, landline number, mobile number, national ID number, password in a URL, phone number, private key block, street address; until then the entry is left out.
+topictree.yaml:58: refuse.add names 'mobile number', which refuse.allow lets through. Fix: keep it in one of the two; until then the refuse.add entry is left out.
+topictree.yaml:60: refuse.add: the match of 'broken' is not usable: missing closing ): `(abc`. Fix: write a regular expression in Go's syntax (RE2) that needs at least one character, such as '門鎖\s*\d{6}'; until then the entry is left out.
+topictree.yaml:62: refuse.add: the match of 'everything' is not usable: it matches an empty line, so it would refuse every line. Fix: write a regular expression in Go's syntax (RE2) that needs at least one character, such as '門鎖\s*\d{6}'; until then the entry is left out.
+topictree.yaml:63: an entry of refuse.add has no label. Fix: give each entry a label: and a match:; until then the entry is left out.
+topictree.yaml:66: refuse.add: the label 'Door Code' is given to an earlier entry. Fix: choose another label; until then the entry is left out.
+6 problems in 1 file.
+topictree.yaml has 6 problems that stop writing commands until they are fixed.

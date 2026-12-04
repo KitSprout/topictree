@@ -1,0 +1,1 @@
+git -C "$2" for-each-ref --format="remote: %(refname)" refs/heads

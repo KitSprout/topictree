@@ -1,0 +1,2 @@
+printf '%s\n' 'One more line.' >>"$1/archive/2025.md"
+git -C "$1" add archive/2025.md

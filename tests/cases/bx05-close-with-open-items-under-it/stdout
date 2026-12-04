@@ -1,0 +1,8 @@
+note: 1 item under it is still open, and stays as it is.
+Tasks/Service the UPS.md
+@@ line 12
+ ## Steps
+-- [ ] Check the fan
++- [x] Check the fan
+   - [ ] Review
+Closed checkbox 20261105-090000-nas-0b01/x/7138033e as done (Tasks/Service the UPS.md); pushed.

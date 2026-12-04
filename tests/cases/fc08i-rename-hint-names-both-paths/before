@@ -1,0 +1,1 @@
+git -C "$1" mv devices/nas.md devices/new.md

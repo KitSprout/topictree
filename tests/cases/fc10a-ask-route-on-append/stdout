@@ -1,0 +1,10 @@
+proposed p835801
+Nothing is written yet: this change needs the user's confirmation (the route of asks/Ask 1.md is ask).
+asks/Ask 1.md
+@@ line 12
+ - 2026-11-22 Blue
++- 2026-11-27 Green after all
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p835801 'asks/Ask 1.md
++- 2026-11-27 Green after all'
+If they decline: topictree discard p835801. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

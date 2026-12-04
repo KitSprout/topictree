@@ -1,0 +1,10 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  "records/2026-10/": {kind: frozen}
+

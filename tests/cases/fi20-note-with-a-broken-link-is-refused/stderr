@@ -1,0 +1,3 @@
+topictree: the change would break internal links:
+  records/2026-11/27/20261127-093000-nas-0000.md line 8: [the folder](../manuals/boiler.pdf) points to no file in the store
+Correct the links, in the same check-in for the files that link to a renamed or removed one, or keep the file. Nothing written.

@@ -1,0 +1,4 @@
+topictree: the text given is not this proposal's text as it stands now, so nothing is confirmed. Show the user the change as it stands (topictree status pa7efd7 prints it) and run exactly:
+topictree confirm pa7efd7 'lists/room.md
++- garage: The garage.'
+Nothing written.

@@ -1,0 +1,2 @@
+mkdir -p "$1/pages"
+printf '# NAS\n\n## What it is\nThe NAS in the hall.\n' >"$1/pages/nas.md"

@@ -1,0 +1,6 @@
+git -C "$1" pull -q "$2" dev
+mkdir -p "$1/records/2026-11/26"
+printf -- '---\nid: 20261126-080000-mac-0001\ntime: 2026-11-26T08:00:00\nkind: note\nhost: mac\ntopic: home\n---\nA note from the Mac.\n' >"$1/records/2026-11/26/20261126-080000-mac-0001.md"
+git -C "$1" add -A
+git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -m "note home: A note from the Mac"
+git -C "$1" push -q "$2" dev

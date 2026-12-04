@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+new_store home "$R/home-store"
+register_store "$1" --primary
+echo "below the house" | sh "$TT" value add room cellar --store home >/dev/null 2>&1 || true

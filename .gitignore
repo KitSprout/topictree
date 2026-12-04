@@ -1,0 +1,2 @@
+# The binaries built for the tests and the Release (sh go/build.sh bin).
+/bin/

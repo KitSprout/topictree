@@ -1,0 +1,1 @@
+printf '%s\n' '---' 'id: 20250101-080000-nas-0007' 'topic: home' '---' '# modem' '' 'The old modem.' >"$1/devices/old/modem.md"

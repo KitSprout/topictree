@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+git -C "$2" log -1 --format=%s dev
+git -C "$1" status --porcelain

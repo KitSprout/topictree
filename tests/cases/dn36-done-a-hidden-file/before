@@ -1,0 +1,1 @@
+printf '*.tmp\n' >"$1/.gitignore"

@@ -1,0 +1,15 @@
+2026-11-02 recipe 20261102-090000-nas-0002/2026-11-02/1  (no topic): ## Step one
+    ## Step one
+    Mix.
+2026-11-02 recipe 20261102-090000-nas-0002/2026-11-02/2  (no topic): ## Step two
+    ## Step two
+    Bake.
+2026-11-10 journal 20261101-090000-nas-0001/2026-11-10/1  (no topic): ### 2026-11-10 Planted bulbs
+    ### 2026-11-10 Planted bulbs
+    Tulips.
+    ```
+    ### 2026-11-11 Inside a code block
+    ```
+2026-11-12 journal 20261101-090000-nas-0001/2026-11-12/1  (no topic): ### 2026-11-12 Watered
+    ### 2026-11-12 Watered
+    Twice.

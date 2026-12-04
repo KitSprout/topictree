@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../after-lib.sh"
+TT_ENV="TT_TEST_NOW=2026-11-27T01:00:00Z" tt "$1" add task --topic home </dev/null >/dev/null

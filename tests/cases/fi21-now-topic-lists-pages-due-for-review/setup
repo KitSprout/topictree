@@ -1,0 +1,9 @@
+s="$1"
+sed 's/^fields:$/fields:\
+  next_review: {type: date, kinds: [device, ask]}/' "$s/topictree.yaml" >"$s/y.tmp" && mv "$s/y.tmp" "$s/topictree.yaml" &&
+	sed 's/^room: hall$/room: hall\
+next_review: 2026-11-15/' "$s/devices/nas.md" >"$s/n.tmp" && mv "$s/n.tmp" "$s/devices/nas.md" &&
+	sed 's/^topic: home$/topic: home\
+next_review: 2026-11-27/' "$s/devices/old/router.md" >"$s/r.tmp" && mv "$s/r.tmp" "$s/devices/old/router.md" &&
+	sed 's/^topic: home$/topic: home\
+next_review: 2026-12-31/' "$s/asks/Ask 1.md" >"$s/a.tmp" && mv "$s/a.tmp" "$s/asks/Ask 1.md"

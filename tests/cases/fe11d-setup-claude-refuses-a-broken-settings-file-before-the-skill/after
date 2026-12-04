@@ -1,0 +1,1 @@
+[ -d "$(dirname "$1")/claude/skills" ] || echo "no skill written"

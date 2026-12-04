@@ -1,0 +1,454 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// stopsWith runs f and gives the message it stops with; "" when it does not stop.
+func stopsWith(f func()) (msg string) {
+	defer func() {
+		if r := recover(); r != nil {
+			e, ok := r.(exitErr)
+			if !ok {
+				panic(r)
+			}
+			msg = e.msg
+		}
+	}()
+	f()
+	return ""
+}
+
+func TestDateRange(t *testing.T) {
+	for in, want := range map[string]string{
+		"2026-11-14":             "2026-11-14 2026-11-14",
+		"2026-11-01..2026-11-15": "2026-11-01 2026-11-15",
+		"2026-11-14..2026-11-14": "2026-11-14 2026-11-14",
+		"2026-11":                "2026-11-01 2026-11-30",
+		"2026-02":                "2026-02-01 2026-02-28",
+		"2028-02":                "2028-02-01 2028-02-29",
+		"2026-12":                "2026-12-01 2026-12-31",
+		"2026-Q1":                "2026-01-01 2026-03-31",
+		"2026-Q2":                "2026-04-01 2026-06-30",
+		"2026-Q3":                "2026-07-01 2026-09-30",
+		"2026-Q4":                "2026-10-01 2026-12-31",
+		"2026":                   "2026-01-01 2026-12-31",
+	} {
+		from, to, ok := dateRange(in)
+		if !ok || from+" "+to != want {
+			t.Errorf("%s: %s %s %v, want %s", in, from, to, ok, want)
+		}
+	}
+	for _, bad := range []string{"", "2026-13", "2026-00", "2026-11-31", "2026-02-29", "2026-Q5", "2026-Q0", "26", "20261114", "2026-11-15..2026-11-01",
+		"2026-11..2026-12", "2026-11-01..", "..2026-11-01", "yesterday", "2026-11-14T09:00:00", "2026-1-4", "2026-W46"} {
+		if _, _, ok := dateRange(bad); ok {
+			t.Errorf("%q is read as a date", bad)
+		}
+	}
+}
+
+func TestPeriod(t *testing.T) {
+	for _, r := range [][3]string{
+		{"2026-11-10", "week", "2026-W46"}, {"2026-10-15", "week", "2026-W42"}, {"2026-01-01", "week", "2026-W01"}, {"2027-01-01", "week", "2026-W53"},
+		{"2025-12-29", "week", "2026-W01"}, {"2026-11-10", "day", "2026-11-10"}, {"2026-11-10", "month", "2026-11"}, {"2026-11-10", "year", "2026"},
+		{"2026-01-31", "quarter", "2026-Q1"}, {"2026-04-01", "quarter", "2026-Q2"}, {"2026-09-30", "quarter", "2026-Q3"}, {"2026-12-31", "quarter", "2026-Q4"},
+		{"", "day", ""}, {"never", "month", ""},
+	} {
+		if got := period(r[0], r[1]); got != r[2] {
+			t.Errorf("the %s of %s: %s, want %s", r[1], r[0], got, r[2])
+		}
+	}
+}
+
+// Shares add up to 100 and are rounded by largest remainder, the earlier row
+// first when two remainders are equal.
+func TestShare(t *testing.T) {
+	for _, r := range []struct {
+		counts []int
+		want   string
+	}{
+		{[]int{1, 1, 1}, "33.4 33.3 33.3"}, {[]int{9, 4, 3, 1}, "52.9 23.5 17.7 5.9"}, {[]int{4, 2}, "66.7 33.3"}, {[]int{3, 2, 1}, "50.0 33.3 16.7"},
+		{[]int{1}, "100.0"}, {[]int{1, 1, 1, 1, 1, 1}, "16.7 16.7 16.7 16.7 16.6 16.6"}, {[]int{2, 1, 1, 1, 1, 1}, "28.5 14.3 14.3 14.3 14.3 14.3"}, {nil, ""},
+	} {
+		var rows []totalsRow
+		for _, n := range r.counts {
+			rows = append(rows, totalsRow{Count: n})
+		}
+		share(rows)
+		var got []string
+		sum := 0
+		for _, row := range rows {
+			got = append(got, percent(row.Share))
+			sum += row.Share
+		}
+		if strings.Join(got, " ") != r.want || (len(rows) > 0 && sum != 1000) {
+			t.Errorf("%v: %v (sum %d), want %s", r.counts, got, sum, r.want)
+		}
+	}
+}
+
+// What find refuses before it reads the store.
+func TestFindArguments(t *testing.T) {
+	for _, r := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--limit", "5"}, "find: unknown option --limit; it takes --date, --part, --kind, --topic, --state, --by, --sum, --json and --text"},
+		{[]string{"-x"}, "find: unknown option -x; it takes --date, --part, --kind, --topic, --state, --by, --sum, --json and --text"},
+		{[]string{"--kind"}, "find: --kind needs a value"},
+		{[]string{"word", "--sum"}, "find: --sum needs a value"},
+		{[]string{"--date", "2026-11", "--date", "2026-12"}, "find: give --date once; it takes one day, range, month, quarter or year"},
+		{[]string{"--topic", "a", "--topic", "b"}, "find: give --topic once; it takes one node"},
+		{[]string{"--state", "open", "--state", "done"}, "find: give --state once; it takes one state or one category"},
+		{[]string{"--date", "soon"}, "find: --date 'soon' is not a day (2026-11-14), a range of days (2026-11-01..2026-11-15), a month (2026-11), a quarter (2026-Q4) or a year (2026)"},
+		{[]string{"--part", "line"}, "find: --part 'line' is not record, page, entry or checkbox"},
+		{[]string{"--part", "record", "--part", "checkbox"}, ""},
+		{[]string{"--part", "page", "--part", "entry"}, ""},
+		{[]string{"--part", "page", "--part", "checkbox", "--sum", "hour"}, "find: the totals never count a page together with its entries or checkboxes; give --part page without --part entry and --part checkbox, or leave --part page out"},
+		{[]string{"--by", "kind", "--part", "entry", "--part", "page"}, "find: the totals never count a page together with its entries or checkboxes; give --part page without --part entry and --part checkbox, or leave --part page out"},
+		{[]string{"--by", "kind", "--part", "entry", "--part", "checkbox"}, ""},
+	} {
+		if got := stopsWith(func() { parseFind(r.args) }); got != r.want {
+			t.Errorf("%v:\n got %q\nwant %q", r.args, got, r.want)
+		}
+	}
+	q := parseFind([]string{"Back", "UP", "--kind", "note", "--json", "--kind", "todo", "--by", "area", "--by", "area", "--text", "--part", "record", "Ｃafe\u0301"})
+	if !reflect.DeepEqual(q.words, []string{"back", "up", "ｃaf\u00e9"}) || !reflect.DeepEqual(q.kinds, []string{"note", "todo"}) || !q.json || !q.text || len(q.byArgs) != 1 {
+		t.Errorf("%+v", q)
+	}
+}
+
+// What find refuses once it knows the store, and what --by takes.
+func TestFindAgainstTheStore(t *testing.T) {
+	s := load(t, head3+"detail: true\ntree: {levels: [group, kind, detail]}\nfields:\n  hour: {type: number}\n  year: {type: number}\n  tag: {type: text, many: true}\nkinds:\n  day: {path: '{date}.md', id: date}\n"+
+		"paths:\n  'records/': {kind: record}\n  'lists/': {kind: list}\n  'D/': {kind: day}\n")
+	if len(s.Problems) != 0 {
+		t.Fatalf("problems: %v", s.Problems)
+	}
+	for _, r := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--kind", "memo"}, "find: --kind 'memo' is not a kind of this store; the kinds: decision, note, fix, topic, change, refile, day"},
+		{[]string{"--state", "started"}, "find: --state 'started' is not a state of this store (todo, waiting, deferred, monitoring, done, dropped) or a category (open, closed-done, closed-cancelled)"},
+		{[]string{"--by", "size"}, "find: --by 'size' is not topic, kind, state, day, week, month, quarter, year, also or detail, a level of the tree (group, kind, detail) or a declared field (hour, year, tag)"},
+		{[]string{"--by", "field:group"}, "find: --by 'field:group' is not topic, kind, state, day, week, month, quarter, year, also or detail, a level of the tree (group, kind, detail) or a declared field (hour, year, tag)"},
+		{[]string{"--by", "level:hour"}, "find: --by 'level:hour' is not topic, kind, state, day, week, month, quarter, year, also or detail, a level of the tree (group, kind, detail) or a declared field (hour, year, tag)"},
+		{[]string{"--sum", "tag"}, "find: --sum 'tag' is not a number field; the number fields: hour, year"},
+		{[]string{"--sum", "area"}, "find: --sum 'area' is not a number field; the number fields: hour, year"},
+	} {
+		if got := stopsWith(func() { parseFind(r.args).check(s) }); got != r.want {
+			t.Errorf("%v:\n got %q\nwant %q", r.args, got, r.want)
+		}
+	}
+	q := parseFind([]string{"--kind", "day", "--state", "closed-done", "--sum", "hour", "--by", "group", "--by", "kind", "--by", "level:kind", "--by", "detail", "--by", "year",
+		"--by", "field:year", "--by", "tag", "--by", "week", "--by", "also", "--by", "state", "--by", "topic", "--by", "hour"})
+	q.check(s)
+	var got []string
+	for _, k := range q.by {
+		w := k.what
+		if k.level > 0 {
+			w += "." + s.Levels[k.level-1]
+		}
+		if k.field != nil {
+			w += "." + k.field.Name
+		}
+		got = append(got, k.arg+"="+w)
+	}
+	want := []string{"group=level.group", "kind=kind", "level:kind=level.kind", "detail=detail", "year=period", "field:year=field.year", "tag=field.tag", "week=period",
+		"also=also", "state=state", "topic=topic", "hour=field.hour"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("--by keys:\n got %v\nwant %v", got, want)
+	}
+	// One of --by's own words wins over a level or a field of that name, and
+	// find says how the other is reached; the detail level named detail is the same thing.
+	notes := []string{
+		"find: --by kind is the kind; this store's level of that name is --by level:kind",
+		"find: --by year is the year of each item's date; this store's field of that name is --by field:year",
+	}
+	if !reflect.DeepEqual(q.notes, notes) {
+		t.Errorf("notes:\n got %q\nwant %q", q.notes, notes)
+	}
+	if len(q.sums) != 1 || q.sums[0].Name != "hour" {
+		t.Errorf("sums %v", q.sums)
+	}
+	// Without detail, detail is not one of --by's words.
+	plain := load(t, head3+folders3)
+	if got := stopsWith(func() { parseFind([]string{"--by", "detail"}).check(plain) }); got != "find: --by 'detail' is not topic, kind, state, day, week, month, quarter, year or also, a level of the tree (area) or a declared field (none)" {
+		t.Errorf("%q", got)
+	}
+	if got := stopsWith(func() { parseFind([]string{"--sum", "hour"}).check(plain) }); got != "find: --sum 'hour' is not a number field; this store declares none" {
+		t.Errorf("%q", got)
+	}
+}
+
+// findStore is a store for the tests of find's filters and totals: notes, a
+// topic record, and two task pages (format 3's todos),
+// one closed by its entry and one in a state the store does not have.
+func findStore(t *testing.T) *Catalog {
+	t.Helper()
+	base := map[string]string{
+		settingsFile: head3 + "detail: true\ntree: {levels: [group, domain, part]}\nfields:\n  hour: {type: number, pending: \"~\", kinds: [note]}\n" +
+			"  customer: {type: list, kinds: [note, task]}\n  product: {type: list, many: true, pending: \"?\", kinds: [note]}\n" +
+			"paths:\n  'records/': {kind: record}\n  'lists/': {kind: list}\n  'tasks/': {kind: task}\n",
+		"lists/group.md":    "- hardware: H.\n  - sensor: S.\n    - imu: I.\n    - tof: T.\n  - power: P.\n- software: W.\n  - tool: L.\n",
+		"lists/owner.md":    "- owner: O.\n",
+		"lists/customer.md": "- acme: A.\n- globex: G.\n",
+		"lists/product.md":  "- a1: One.\n- b2: Two.\n",
+	}
+	return catalogOf(t, base, map[string][3]string{
+		a1: {"note", "topic: sensor\ndetail: [imu]\nhour: 0.25\ncustomer: acme\nproduct: [a1]\n", "Ported the IMU driver."},
+		a2: {"note", "topic: sensor\ndetail: [imu, tof]\nalso: [tool]\nhour: \"~\"\ncustomer: acme\nproduct: [a1, b2]\n", "Compared both sensors."},
+		a3: {"note", "topic: power\nhour: 0.5\ncustomer: globex\nproduct: \"?\"\n", "Measured the standby current."},
+		a4: {"note", "topic: tool\nhour: v2\ncustomer: initech\nproduct: [a1, zz]\n", "Fixed the viewer."},
+		a5: {"note", "topic: orbit\nalso: [sensor, moon]\ntest: yes\nhour: 100\n", "A test note under a topic the tree does not have."},
+		b4: {"topic", "slug: viewer\nunder: tool\nalso: [hardware]\nnames: [LogView]\n", "The log viewer."},
+		b5: {"note", "", "A note without a topic."},
+	}, map[string]string{
+		"tasks/2026-11-11 Review the export.md": "---\nid: " + b1 + "\ntopic: tool\nstate: done\nowner: [owner]\ncustomer: globex\n---\n# Review the export\n\n## Log\n- 2026-11-11 Reviewed.\n",
+		"tasks/2026-11-11 A task.md":            "---\nid: " + b3 + "\ntopic: tool\nstate: started\n---\n# A task in a state the store does not have\n",
+	})
+}
+
+// ids names items by the last two characters of their ids; an entry by its
+// page's, followed by e.
+func ids(items []*Item) string {
+	var out []string
+	for _, it := range items {
+		if it.Part == "entry" {
+			out = append(out, it.ParentID[len(it.ParentID)-2:]+"e")
+			continue
+		}
+		out = append(out, it.ID[len(it.ID)-2:])
+	}
+	return strings.Join(out, " ")
+}
+
+// listed runs a query's filters over the store.
+func listed(t *testing.T, c *Catalog, args ...string) []*Item {
+	t.Helper()
+	q := parseFind(args)
+	q.check(c.S)
+	var node *TreeNode
+	if q.topic != "" {
+		if node = c.resolve(q.topic); node == nil {
+			t.Fatalf("no node %s", q.topic)
+		}
+	}
+	var out []*Item
+	for _, it := range c.Items {
+		if q.matches(it, node, c.S) {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+func TestFindFilters(t *testing.T) {
+	c := findStore(t)
+	for _, r := range []struct {
+		args string
+		want string
+	}{
+		{"", "a1 a2 a3 a4 a5 b1 b1e b3 b4 b5"},
+		{"--kind note", "a1 a2 a3 a4 a5 b5"},
+		{"--kind topic", "b4"},
+		{"--kind task --kind topic", "b1 b1e b3 b4"},
+		{"--part entry", "b1e"},
+		{"--date 2026-11-10", "a1 a2 a3 a4 a5"},
+		{"--date 2026-11-11..2026-11-11 --kind task --part page", "b1 b3"},
+		{"--date 2025", ""},
+		// --topic: the node and what lies below it, also: and detail:
+		{"--topic hardware", "a1 a2 a3 a5 b4"},
+		{"--topic sensor", "a1 a2 a5"},
+		{"--topic imu", "a1 a2"},
+		{"--topic tof", "a2"},
+		{"--topic tool", "a2 a4 b1 b1e b3 b4"},
+		{"--topic software", "a2 a4 b1 b1e b3 b4"},
+		{"--topic viewer", "b4"},
+		// --state: task pages by their current state; their entries carry none
+		{"--state closed-done", "b1"},
+		{"--state done", "b1"},
+		{"--state waiting", ""},
+		{"--state open", ""},
+		{"--state done --kind task", "b1"},
+		{"--state closed-done --kind note", ""},
+		// words: every one, in the text or in the values of the keys
+		{"driver", "a1"},
+		{"IMU", "a1 a2"},
+		{"tof", "a2"},               // only in detail:
+		{"TOOL", "a2 a4 b1 b1e b3"}, // in topic: and also:; a task's entry through its page
+		{"sensor", "a1 a2 a5"},
+		{"sensors both", "a2"},
+		{"acme", "a1 a2"},
+		{"globex review", "b1 b1e"}, // an entry carries its page's fields
+		{"initech", "a4"},
+		{"logview", "b4"},
+		{"viewer", "a4 b4"},
+		{"zz", "a4"},
+		{"nothing-like-this", ""},
+		{"note --kind task", ""},
+	} {
+		var args []string
+		if r.args != "" {
+			args = strings.Split(r.args, " ")
+		}
+		if got := ids(listed(t, c, args...)); got != r.want {
+			t.Errorf("find %s:\n got %q\nwant %q", r.args, got, r.want)
+		}
+	}
+}
+
+func TestFindLines(t *testing.T) {
+	c := findStore(t)
+	var got []string
+	for _, it := range c.Items {
+		got = append(got, itemLine(it))
+	}
+	want := []string{
+		"2026-11-10 note 20261110-090000-nas-00a1  sensor: Ported the IMU driver.",
+		"2026-11-10 note 20261110-090100-nas-00a2  sensor: Compared both sensors.",
+		"2026-11-10 note 20261110-090200-nas-00a3  power: Measured the standby current.",
+		"2026-11-10 note 20261110-090300-nas-00a4  tool: Fixed the viewer.",
+		"2026-11-10 note 20261110-090400-nas-00a5 (test)  orbit: A test note under a topic the tree does not have.",
+		"2026-11-11 task 20261111-090000-nas-00b1 [done]  tool: Review the export",
+		"2026-11-11 task 20261111-090000-nas-00b1/2026-11-11/1  tool: - 2026-11-11 Reviewed.",
+		"2026-11-11 task 20261111-090200-nas-00b3 [started]  tool: A task in a state the store does not have",
+		"2026-11-11 topic 20261111-090300-nas-00b4  viewer: The log viewer.",
+		"2026-11-11 note 20261111-090400-nas-00b5  (no topic): A note without a topic.",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("lines:\n got %s\nwant %s", strings.Join(got, "\n     "), strings.Join(want, "\n     "))
+	}
+}
+
+// Every item of the JSON carries every key, in one order, and the document
+// is one a JSON reader takes.
+func TestFindJSON(t *testing.T) {
+	c := findStore(t)
+	q := parseFind([]string{"--by", "group", "--by", "customer", "--by", "product", "--by", "detail", "--by", "state", "--sum", "hour"})
+	q.check(c.S)
+	var b bytes.Buffer
+	printFindJSON(&b, c.Items, q.totals(c.Items), c.S, true)
+	var doc struct {
+		Version int               `json:"version"`
+		Items   []json.RawMessage `json:"items"`
+		Totals  map[string]any    `json:"totals"`
+	}
+	if err := json.Unmarshal(b.Bytes(), &doc); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, b.String())
+	}
+	if doc.Version != 1 || len(doc.Items) != len(c.Items) {
+		t.Fatalf("version %d, %d items", doc.Version, len(doc.Items))
+	}
+	if lines := strings.Count(b.String(), "\n"); lines != len(c.Items)+2 {
+		t.Errorf("one line per item between the opening and the closing line: %d lines", lines)
+	}
+	for i, raw := range doc.Items {
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		var keys []string
+		depth := 0
+		for {
+			tok, err := dec.Token()
+			if err != nil {
+				break
+			}
+			switch v := tok.(type) {
+			case json.Delim:
+				if v == '{' || v == '[' {
+					depth++
+				} else {
+					depth--
+				}
+			case string:
+				if depth == 1 && len(keys) < len(itemKeys) && v == itemKeys[len(keys)] {
+					keys = append(keys, v)
+					var skip json.RawMessage
+					if err := dec.Decode(&skip); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+		}
+		if !reflect.DeepEqual(keys, itemKeys) {
+			t.Errorf("item %d: keys %v", i, keys)
+		}
+		// and the two keys a task's entry fills, null on every other item:
+		// the one entry here is the closing one of a closed task
+		var after, closing any
+		if c.Items[i].Part == "entry" {
+			after, closing = false, true
+		}
+		var m map[string]any
+		if err := json.Unmarshal(raw, &m); err != nil || len(m) != len(itemKeys)+2 || m["after_close"] != after || m["closing"] != closing {
+			t.Errorf("item %d has %d keys, want %d, after_close %v and closing %v (%v)", i, len(m), len(itemKeys)+2, after, closing, err)
+		}
+		if m["text"] != c.Items[i].Text {
+			t.Errorf("item %d: text %v", i, m["text"])
+		}
+	}
+	// A task's entry is counted only with --part entry, never beside its page.
+	want := `{"count":8,"without_topic":1,"unknown_topic":0,"test_left_out":1,` +
+		`"groups":{"group":[{"value":"software","count":4,"share":57.1},{"value":"hardware","count":3,"share":42.9},{"value":null,"count":1,"share":null}],` +
+		`"customer":[{"value":"acme","count":2,"share":50.0},{"value":"globex","count":2,"share":50.0},{"value":null,"count":3,"share":null}],` +
+		`"state":[{"value":"done","count":1,"share":100.0},{"value":null,"count":6,"share":null}]},` +
+		`"involved":{"group":[{"value":"hardware","count":1},{"value":"software","count":1}],"product":[{"value":"a1","count":2},{"value":"b2","count":1}],"detail":[{"value":"imu","count":2},{"value":"tof","count":1}]},` +
+		`"sums":{"hour":{"sum":0.75,"pending":1,"invalid":1}},` +
+		`"left_out":{"group":{"pending":0,"invalid":0},"customer":{"pending":0,"invalid":1},"product":{"pending":1,"invalid":1},"detail":{"pending":0,"invalid":0},"state":{"pending":0,"invalid":1}}}`
+	if got := q.totals(c.Items).json(); got != want {
+		t.Errorf("totals:\n got %s\nwant %s", got, want)
+	}
+	// without --text the key is there and null; without totals they are null;
+	// with no kept sync stop, so is sync_stop
+	b.Reset()
+	printFindJSON(&b, c.Items[:1], nil, c.S, false)
+	if !strings.Contains(b.String(), `"text":null,"after_close":null,"closing":null}`) || !strings.HasSuffix(b.String(), "],\"totals\":null,\"sync_stop\":null}\n") {
+		t.Errorf("%s", b.String())
+	}
+	b.Reset()
+	printFindJSON(&b, nil, nil, c.S, false)
+	if b.String() != "{\"version\":1,\"items\":[\n],\"totals\":null,\"sync_stop\":null}\n" {
+		t.Errorf("no items: %q", b.String())
+	}
+}
+
+// The totals in text, with every kind of block.
+func TestFindTotalsText(t *testing.T) {
+	c := findStore(t)
+	q := parseFind([]string{"--by", "group", "--by", "customer", "--by", "product", "--by", "month", "--by", "kind", "--sum", "hour"})
+	q.check(c.S)
+	var b bytes.Buffer
+	q.totals(c.Items).printText(&b)
+	want := `counted: 8; without a main topic: 1; topic not in the tree: 0; test records left out: 1
+by group:
+  software  4  57.1%
+  hardware  3  42.9%
+  (none)    1
+involved, by group (one item may appear under several values):
+  hardware  1
+  software  1
+by customer:
+  acme    2  50.0%
+  globex  2  50.0%
+  (none)  3
+  left out: 1 invalid
+involved, by product (one item may appear under several values):
+  a1  2
+  b2  1
+  left out: 1 pending, 1 invalid
+by month:
+  2026-11  8  100.0%
+by kind:
+  note   5  62.5%
+  task   2  25.0%
+  topic  1  12.5%
+sum of hour: 0.75 (left out: 1 pending, 1 invalid)
+`
+	if b.String() != want {
+		t.Errorf("totals:\n got\n%s\nwant\n%s", b.String(), want)
+	}
+}

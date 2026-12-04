@@ -1,0 +1,6 @@
+mkdir -p "$1/notes"
+printf 'A hand note.\n' >"$1/notes/hand.md"
+git -C "$1" add notes/hand.md
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -m "notes: a hand note"
+TT="$(dirname "$0")/../../bin/topictree"
+TT_STALE=0 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" check >/dev/null

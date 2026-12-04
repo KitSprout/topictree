@@ -1,0 +1,1 @@
+topictree: topictree pr stops: this store folder's remote 'https://github.com/example/store.git' is on github.com, but not in a form topictree pr takes: https://github.com/<owner>/<repo>, git@github.com:<owner>/<repo> or ssh://git@github.com/<owner>/<repo>, an https URL with no user or token in it.

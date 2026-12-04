@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+rm "$1/pages/ups.md"
+tt "$1" checkin pages/ups.md --why 'The UPS was retired' >/dev/null 2>&1
+[ $? = 1 ]

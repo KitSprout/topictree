@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" update 20261020-120000-nas-0d01 --set created=2026-11-01 >/dev/null 2>&1
+[ $? = 1 ]

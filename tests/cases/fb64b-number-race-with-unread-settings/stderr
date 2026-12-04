@@ -1,0 +1,2 @@
+topictree: warning: topictree.yaml has 1 problem that stops writing commands until it is fixed. The format is not checked until it is fixed (topictree check lists the problems); leaks, add-only records, plain files and conflict markers still are.
+topictree: warning: topictree.yaml has 1 problem that stops writing commands until it is fixed. The format is not checked until it is fixed (topictree check lists the problems); leaks, add-only records, plain files and conflict markers still are.

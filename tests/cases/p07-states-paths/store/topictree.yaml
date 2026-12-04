@@ -1,0 +1,18 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+states:
+  - todo: open
+  - done: finished
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  "Private/": {kind: excluded}
+  "Drafts/*.md": {route: pr}
+  "Archive/": {}
+  "Old/": {kind: frozen}
+  "/etc/": {route: refused}
+  "Rules/": {route: review}
+

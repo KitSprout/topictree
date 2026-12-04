@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../after-lib.sh"
+git -C "$1" show "HEAD:tasks/2026-11-22 Plumber.md" | grep "^q:"

@@ -1,0 +1,1 @@
+topictree: line 2 of the description starts with /merge: GitLab acts on a line that starts with a slash and a word as a quick action when the merge request is opened, which can change the branch it goes into or merge it. Put the line another way (text before the slash is enough). Nothing done.

@@ -1,0 +1,2 @@
+topictree check: Private/secret.md: the path is excluded in topictree.yaml, and an excluded path is refused unless its entry names a route: only the user changes it
+exit 1

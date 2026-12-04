@@ -1,0 +1,1 @@
+printf 'line one, being edited here\n' >"$1/docs/notes.md"

@@ -1,0 +1,3 @@
+lists/helpers/link.txt:1: not read: lists/helpers/link.txt is a symbolic link; only plain files belong in TopicTree. Fix: put a plain file in its place.
+topics/assets/link.txt:1: not read: topics/assets/link.txt is a symbolic link; only plain files belong in TopicTree. Fix: put a plain file in its place.
+2 problems in 2 files.

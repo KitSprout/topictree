@@ -1,0 +1,14 @@
+# A refile record marked as a test that moves a note that is not one.
+mkdir -p "$1/records/2026-11/15"
+cat >"$1/records/2026-11/15/20261115-100000-nas-f009.md" <<'REC'
+---
+id: 20261115-100000-nas-f009
+time: 2026-11-15T10:00:00
+kind: refile
+host: nas
+test: yes
+ref: 20261110-120000-nas-d006
+topic: ups
+---
+A trial refile.
+REC

@@ -1,0 +1,2 @@
+git -C "$1" worktree add -q --no-track -b nas/rooms "$1.worktrees/rooms" HEAD
+sed -i.bak "s/^- hall: by the door$/- entrance: by the door/" "$1.worktrees/rooms/lists/room.md" && rm "$1.worktrees/rooms/lists/room.md.bak"

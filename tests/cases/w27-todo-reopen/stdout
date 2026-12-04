@@ -1,0 +1,10 @@
+tasks/2026-11-10 Choose the pool for the nightly backup.md
+@@ line 4
+ topic: nas-backup
+-state: done
++state: todo
+ owner:
+@@ line 14
+   The owner answered in the morning.
++- 2026-11-16 The pool filled up; choose again.
+Recorded todo for 20261110-110000-nas-c001 as 20261110-110000-nas-c001/2026-11-16/1 (tasks/2026-11-10 Choose the pool for the nightly backup.md); pushed.

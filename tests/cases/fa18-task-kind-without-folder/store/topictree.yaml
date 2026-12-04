@@ -1,0 +1,6 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  task:
+    state: status

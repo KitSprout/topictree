@@ -1,0 +1,2 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+echo "the remote: $(git -C "$2" log -1 --format=%s dev)"

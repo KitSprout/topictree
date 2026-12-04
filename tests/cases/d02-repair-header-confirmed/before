@@ -1,0 +1,12 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" repair 20261112-090000-nas-e001 >/dev/null <<'REC'
+---
+id: 20261112-090000-nas-e001
+time: 2026-11-12T09:00:00
+kind: note
+host: nas
+topic: ups
+---
+Cleaned the UPS fan.
+REC
+[ $? = 1 ]

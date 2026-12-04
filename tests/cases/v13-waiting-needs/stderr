@@ -1,0 +1,2 @@
+topictree: the task is waiting and has no owner or blocked_by naming an item. Fix: give it in the same command: --set owner=<name> or --set blocked_by=<item id>.
+Nothing written.

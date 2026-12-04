@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+git -C "$2" show dev:Guides/howto.md | tail -n 1
+git -C "$1" status --porcelain
+waiting "$1"

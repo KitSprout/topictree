@@ -1,0 +1,1 @@
+sed "s#^  'records/': {kind: \([a-z-]*\)}\$#  'records/': {kind: \1, route: ask}#" "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml"

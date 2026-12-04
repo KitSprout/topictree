@@ -1,0 +1,6 @@
+add
+report
+--title
+December
+--set
+state=todo

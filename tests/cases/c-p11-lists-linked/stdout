@@ -1,0 +1,3 @@
+lists/area.md:1: not read: lists is a symbolic link; only plain files belong in TopicTree. Fix: put a plain file here, in plain folders. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+lists/owner.md:1: not read: lists is a symbolic link; only plain files belong in TopicTree. Fix: put a plain file here, in plain folders. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+2 problems in 2 files.

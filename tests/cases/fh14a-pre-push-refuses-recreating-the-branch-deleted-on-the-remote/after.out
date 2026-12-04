@@ -1,0 +1,4 @@
+topictree check: the branch dev was deleted on the remote, and this push would make it again; whether it comes back is the user's: tell the user (topictree sync stops on it too)
+error: failed to push some refs to '<run>/remote.git'
+exit 1
+the remote has no dev

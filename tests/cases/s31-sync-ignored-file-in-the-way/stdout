@@ -1,0 +1,3 @@
+sync: stopped, uncommitted change in docs/run.log
+docs/run.log holds a change that is not committed, and the combination with the remote would change that file; TopicTree changed nothing and does not overwrite it. When the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why) or move the file aside; otherwise tell the user
+Commits waiting: 0.

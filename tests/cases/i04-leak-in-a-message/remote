@@ -1,0 +1,4 @@
+git -C "$1" pull -q "$2" dev &&
+	printf "\nA line more.\n" >>"$1/README.md" &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -a -m 'the README' -m 'Asked vendor.person@example.com first.' &&
+	git -C "$1" push -q "$2" dev

@@ -1,0 +1,1 @@
+init --primary makes the store the machine's primary store, naming the one it replaces.

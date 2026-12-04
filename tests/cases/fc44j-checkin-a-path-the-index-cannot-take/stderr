@@ -1,0 +1,1 @@
+topictree: the commit was refused: git's index cannot take draft/document.txt as this write commits it (error: 'draft/document.txt' appears as both a file and as a directory): what is staged there stays as it is. Nothing written.

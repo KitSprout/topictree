@@ -1,0 +1,1 @@
+topictree: topictree pr stops: the store's host setting is gitlab, but this store folder's remote is 'https://GitHub.com/example/store.git', which is on github.com. A store on GitHub writes host: github in topictree.yaml, or leaves the key out.

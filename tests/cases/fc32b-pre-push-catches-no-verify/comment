@@ -1,0 +1,1 @@
+The pre-push hook refuses what --no-verify let past the commit check (the frozen body).

@@ -1,0 +1,1 @@
+git -C "$1" mv Old/2020.md Old/2020-review.md

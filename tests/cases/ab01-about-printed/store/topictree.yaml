@@ -1,0 +1,14 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+language: zh-Hant
+about:
+  - "放進來：家裡的設備與系統、網路，以及個人專案的決定與待辦。"
+  - "不放：私事（健康、財務、職涯）；其他 repo 的程式碼與技術文件。"
+  - A machine's knowledge about itself goes under the topic named after its host.
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

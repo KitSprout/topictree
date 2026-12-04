@@ -1,0 +1,1 @@
+Where the folder's settings cannot be read, a read is still a format-3 read: it sweeps no pull-request branch.

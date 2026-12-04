@@ -1,0 +1,2 @@
+sed -i.bak "s|  'records/': {kind: record}|  'records/': {kind: record, write: edit}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+printf '%s\n' '---' 'id: 20261120-100000-nas-0009' 'time: 2026-11-20T10:00:00' 'kind: note' 'host: nas' 'topic: home' 'test: yes' '---' 'A test note.' >"$1/records/2026-11/20/20261120-100000-nas-0009.md"

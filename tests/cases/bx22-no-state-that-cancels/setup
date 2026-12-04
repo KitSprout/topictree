@@ -1,0 +1,1 @@
+printf '%s\n' 'states:' '  - todo: open' '  - done: closed-done' >>"$1/topictree.yaml"

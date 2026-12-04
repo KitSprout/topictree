@@ -1,0 +1,3 @@
+topictree.yaml:9: paths: 'records/2026-10/' has kind 'frozen', which is not task, record, page, list, asset, excluded or a kind declared under kinds. Fix: write one of them; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

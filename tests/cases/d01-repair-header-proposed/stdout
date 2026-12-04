@@ -1,0 +1,11 @@
+proposed pc46771
+Nothing is written yet: this change needs the user's confirmation (a repair in place changes a record).
+records/2026-11/12/20261112-090000-nas-e001.md
+@@ line 7
+ topic: ups
+-colour: red
+ ---
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm pc46771 'records/2026-11/12/20261112-090000-nas-e001.md
+-colour: red'
+If they decline: topictree discard pc46771. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

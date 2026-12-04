@@ -1,0 +1,1 @@
+git -C "$1" ls-files -s devices/nas.md | cut -c1-6

@@ -1,0 +1,1 @@
+cat "$(dirname "$1")/commit.out"

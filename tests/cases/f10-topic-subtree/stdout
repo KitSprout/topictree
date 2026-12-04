@@ -1,0 +1,6 @@
+2026-10-15 note 20261015-080000-nas-d002  ups: Replaced the UPS battery.
+2026-11-10 topic 20261110-090100-nas-a002  ups: The UPS and its shutdown rules.
+2026-11-11 task 20261111-100000-nas-c004 [monitoring]  ups: Wait for the vendor's firmware for the UPS
+2026-11-11 note 20261111-120000-nas-d001  nas-backup: Set the backup job to stop when the UPS is on battery.
+2026-11-12 note 20261112-130000-nas-d003  ups: Labelled the breakers.
+2026-11-12 fix 20261112-140000-nas-d004  nas-backup: The job pauses, it does not stop.

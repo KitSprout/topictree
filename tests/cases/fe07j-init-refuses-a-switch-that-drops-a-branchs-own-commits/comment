@@ -1,0 +1,1 @@
+init --branch sets the local branch to the remote's; one that holds commits of its own the remote lacks is refused before anything changes.

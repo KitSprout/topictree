@@ -1,0 +1,2 @@
+# personal data is refused only where a store turns it on
+printf 'refuse:\n  personal_data: true\n' >>"$1/topictree.yaml"

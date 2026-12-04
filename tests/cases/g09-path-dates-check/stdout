@@ -1,0 +1,4 @@
+Events/2026-11-10 Party.md:3: happened: 2026-11-11 differs from the date in the path, 2026-11-10; the page's date comes from happened:. Fix: make them the same: correct happened:, or rename the file.
+Logs/2026-02-30.md:1: the date in the path, 2026-02-30, is not a day, so the page has no date and no id. Fix: rename the file with a real date.
+Missing list files, each read as an empty list: lists/owner.md.
+2 problems in 2 files.

@@ -1,0 +1,19 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kind_key: type
+kinds:
+  note:
+    path: '{title}.md'
+  record:
+    path: '{title}.md'
+  asset: {}
+  excluded:
+    path: '{title}.md'
+  todo: {}
+  inbox: {}
+  jot:
+    path: '{title}.md'
+    kind_value: note
+paths:
+  'notes/': {kind: jot}

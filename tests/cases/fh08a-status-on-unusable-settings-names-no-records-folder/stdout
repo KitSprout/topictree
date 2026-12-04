@@ -1,0 +1,9 @@
+topictree 0.10.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
+remote: origin is set
+automatic sync: on
+last fetch: <seconds> s ago
+commits not pushed: 0
+files changed in the store folder and not checked in: records/draft.md (topictree checkin <path>… checks in an edit of yours; one that is not yours is left, and the user told)
+the store cannot be used: topictree.yaml has no format: 3; this TopicTree reads format 3 only (a store is converted outside it).
+repair list: 1 problem in 1 file; topictree check lists them. The first:
+  topictree.yaml:1: the file has no format: 3 (no format key); this TopicTree reads format 3 only. Fix: convert the store to format 3 outside TopicTree, then write format: 3; until then nothing in the store is read or written.

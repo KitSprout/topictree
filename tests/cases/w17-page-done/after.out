@@ -1,0 +1,23 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: change
+host: nas
+topic: ups
+page: pages/ups.md
+---
+Wrote the first page for the UPS
+--- the commit's message
+checkin pages/ups.md: Wrote the first page for the UPS
+
+Wrote the first page for the UPS
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: checkin
+Topic: ups
+Written-by: topictree
+--- the remote
+the remote holds the commit
+--- the page on the remote, its first two lines
+# UPS
+> Read this page through topictree now ups: the decisions in force shown there override it.

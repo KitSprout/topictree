@@ -1,0 +1,7 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+lists: lists/
+todo: {kind: task, state: status}
+paths:
+  'tasks/': {kind: task}

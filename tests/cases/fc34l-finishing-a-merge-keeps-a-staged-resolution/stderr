@@ -1,0 +1,1 @@
+topictree: worktree docs holds a change staged by hand and a newer one in the folder on devices/nas.md: committing would stage the newer one and drop the first: unstage it (git -C <store>.worktrees/docs restore --staged -- <path>) or stage the version meant. Nothing committed.

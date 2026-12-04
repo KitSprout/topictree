@@ -1,0 +1,14 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  checklist:
+    path: '{title}.md'
+    checkboxes: ["## Shopping"]
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  'Checklists/': {kind: checklist}
+

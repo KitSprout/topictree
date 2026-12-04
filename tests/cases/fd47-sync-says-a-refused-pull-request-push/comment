@@ -1,0 +1,1 @@
+A pull-request branch whose push is refused is no success: sync's first line says it, exit 3.

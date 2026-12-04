@@ -1,0 +1,5 @@
+TopicTree store folder <store>: host nas, branch dev.
+TopicTree's hook line is in place in <store>/.git/hooks (pre-commit and pre-push).
+Claude Code is not set up for TopicTree on this machine; topictree setup claude does it (the user approves that command).
+gh for topictree pr: gh-stand-in (TOPICTREE_GH or gh in TopicTree's config file).
+Wrote topictree.yaml (owners owner@example.com; time zone Asia/Taipei); this store folder has no remote, so nothing is pushed.

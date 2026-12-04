@@ -1,0 +1,16 @@
+== wifi-mesh: Wi-Fi mesh coverage at home.  [under network]  (was: wifi)
+
+Decisions in force (0):
+
+Open tasks (1):
+- 20261113-090000-mac-c005  2026-11-13  page tasks/2026-11-13 Measure the signal in the office.md
+  Measure the signal in the office
+
+No page for wifi-mesh yet. A page holds only how things are now, in this shape:
+  # <Title>
+  > Read this page through topictree now wifi-mesh: the decisions in force shown there override it.
+  ## What it is
+  ## Current setup
+  ## Rules and limits
+  ## Pitfalls
+Write it at <store>/pages/wifi-mesh.md, then run topictree checkin pages/wifi-mesh.md --why '<one line>'.

@@ -1,0 +1,4 @@
+format: 1
+owners: [owner@example.com]
+timezone: Asia/Taipei
+lists: lists/

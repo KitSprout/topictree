@@ -1,0 +1,10 @@
+proposed pf4445f
+Nothing is written yet: this change needs the user's confirmation (lists/room.md is a list file).
+lists/room.md
+@@ line 3
+ - hall: by the door
++- cellar: below the house
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm pf4445f --store home 'lists/room.md
++- cellar: below the house'
+If they decline: topictree discard --store home pf4445f. With nobody present, leave it waiting: topictree status --store home lists the proposals of this store folder.

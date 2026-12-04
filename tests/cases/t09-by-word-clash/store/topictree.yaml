@@ -1,0 +1,11 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  year: {type: number, kinds: [note]}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

@@ -1,0 +1,6 @@
+topictree.yaml:8: fields.helper.list: 'people' is not the name of a list file: a name ending with .md, without a folder. Fix: write a file name in the lists folder, such as helper.md; until then field 'helper' is left out.
+topictree.yaml:9: fields.zone.list: 'area.md' is the topic tree's list file. Fix: name a list file of the field's own; until then field 'zone' is left out.
+topictree.yaml:10: fields.note.list is for list fields; the type is text. Fix: remove it, or make the type list; until then field 'note' is left out.
+lists/extra.md:1: no declaration names this file. Fix: declare a list field with its name, or move the file out of the lists folder. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+4 problems in 2 files.
+topictree.yaml has 3 problems that stop writing commands until they are fixed.

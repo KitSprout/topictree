@@ -1,0 +1,22 @@
+mkdir -p "$1/pages"
+cat >"$1/pages/ups.md" <<'PAGE'
+# UPS
+> Read this page through topictree now ups: the decisions in force shown there override it.
+
+## What it is
+The UPS in the rack and its shutdown rules.
+
+## Current setup
+- Firmware: 2.1 (as of 2026-05-01, the UPS's web page).
+- Runtime at the present load: 23 minutes (as of 2026-10-20, apcaccess).
+- Model: read it live with apcaccess, field MODEL.
+- Battery: replaced, As of 2026-02-10, the label on it.
+
+## Rules and limits
+- The NAS shuts down at 5 minutes of battery left (as of 2026-08-17, the UPS settings).
+- The rack's fan runs on the UPS too (as of 2026-08-18, found by hand).
+
+## Pitfalls
+- Two readings on one line: as of 2026-11-01 and as of 2026-01-15.
+- A date that is no day: as of 2026-13-40.
+PAGE

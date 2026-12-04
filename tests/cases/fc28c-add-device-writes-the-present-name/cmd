@@ -1,0 +1,8 @@
+add
+device
+--title
+printer
+--topic
+home
+--set
+room=hall

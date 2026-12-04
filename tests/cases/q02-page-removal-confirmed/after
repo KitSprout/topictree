@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../after-lib.sh"
+written "$1" "$2"
+echo "--- the pages on the remote"
+git -C "$2" ls-tree --name-only dev pages/ | wc -l | tr -d ' '
+waiting "$1"

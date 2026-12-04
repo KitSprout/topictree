@@ -1,0 +1,9 @@
+---
+id: 20261112-090000-nas-e001
+time: 2026-11-12T09:00:00
+kind: note
+host: nas
+topic: ups
+color: red
+---
+Cleaned the UPS fan.

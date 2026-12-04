@@ -1,0 +1,4 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+echo "the remote: $(git -C "$2" log -1 --format=%s dev)"
+[ -f "$1/.git/MERGE_HEAD" ] && echo "a merge is in progress" || echo "no merge in progress"
+git -C "$1" status --porcelain

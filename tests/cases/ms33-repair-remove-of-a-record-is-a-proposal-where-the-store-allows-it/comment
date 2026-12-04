@@ -1,0 +1,1 @@
+In a store whose settings say remove_records: true, repair <id> --remove of a valid record keeps a proposal the user confirms; nothing is removed yet.

@@ -1,0 +1,7 @@
+. "$(dirname "$0")/../../after-lib.sh"
+msg "$1"
+echo "--- the remote"
+pushed "$1" "$2"
+echo "--- the list file on the remote, its last two lines"
+git -C "$2" show dev:lists/room.md | tail -n 2
+waiting "$1"

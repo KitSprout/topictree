@@ -1,0 +1,1 @@
+topictree: this machine has the store personal at <store>, and a second store needs a name: the topictree.yaml at <run>/other gives none. Its owner adds name: <name> to it (topictree checkin topictree.yaml, which the user confirms), then run topictree init --dir again. To move this machine's store to another folder, take it off first: topictree deinit. The clone is left there.

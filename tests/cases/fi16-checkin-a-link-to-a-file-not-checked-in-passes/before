@@ -1,0 +1,1 @@
+printf "pdf" >"$1/devices/filter-manual.pdf"; printf -- "- 2026-11-22 ![[filter-manual.pdf]]\n" >>"$1/tasks/2026-11-21 Replace the filter.md"

@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../after-lib.sh"
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+echo "parents: $(git -C "$1" log -1 --format=%P | wc -w | tr -d ' ')"
+[ -f "$1/records/2026-11/26/20261126-080000-mac-0001.md" ] && echo "the remote's note is in the store folder" || echo "the remote's note is not in the store folder"
+[ -z "$(git -C "$1" status --porcelain)" ] && echo "nothing staged or changed" || git -C "$1" status --porcelain
+pushed "$1" "$2"

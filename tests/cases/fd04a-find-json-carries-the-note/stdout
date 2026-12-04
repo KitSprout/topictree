@@ -1,0 +1,2 @@
+{"version":1,"items":[
+],"totals":null,"sync_stop":{"state":"behind","reason":"waiting","outcome":"1 commit on the remote not taken in, because this store folder's own commits wait to be pushed; topictree sync, or the next write, takes it in","commit":null,"since":"2026-11-27T09:30:00","not_taken_in":1,"newer_format":null}}

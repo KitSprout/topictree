@@ -1,0 +1,2 @@
+git -C "$1" worktree add -q --no-track -b nas/sold "$1.worktrees/sold" HEAD
+printf '%s\n' '' 'Sold in 2026.' >>"$1.worktrees/sold/devices/old/router.md"

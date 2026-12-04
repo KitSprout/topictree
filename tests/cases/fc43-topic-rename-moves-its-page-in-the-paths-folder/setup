@@ -1,0 +1,3 @@
+mkdir -p "$1/records/2026-11/22"
+printf '%s\n' '---' 'id: 20261122-090000-nas-0007' 'time: 2026-11-22T09:00:00' 'kind: topic' 'host: nas' 'slug: boiler' 'under: home' '---' 'The boiler and its pipes.' >"$1/records/2026-11/22/20261122-090000-nas-0007.md"
+printf '%s\n' '# Boiler' '> Read this page through topictree now boiler: the decisions in force shown there override it.' '' 'In the cellar.' >"$1/topics/boiler.md"

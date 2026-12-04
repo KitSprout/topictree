@@ -1,0 +1,5 @@
+sed "s#^  'records/': {kind: \([a-z-]*\)}\$#  'records/': {kind: \1, route: main}#" "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml"
+sed "s#^  'pages/': {kind: \([a-z-]*\)}\$#  'pages/': {kind: \1, route: main}#" "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml"
+cat >>"$1/topictree.yaml" <<'YAML'
+default_route: ask
+YAML

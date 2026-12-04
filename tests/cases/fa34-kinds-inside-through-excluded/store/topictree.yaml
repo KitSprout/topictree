@@ -1,0 +1,21 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  device:
+    path: '{title}.md'
+  memo:
+    path: '{title}.md'
+paths:
+  'tasks/': {kind: task}
+  'tasks/x/': {kind: excluded}
+  'tasks/x/y/': {kind: device}
+  '_attachments/': {kind: asset}
+  '_attachments/tmp/': {kind: excluded}
+  '_attachments/tmp/m/': {kind: memo}
+  '_attachments/img/': {kind: asset}
+  'lists/': {kind: list}
+  'pages/': {kind: page}
+  'pages/img/': {kind: asset}
+  'Private/': {kind: excluded}
+  'Private/memos/': {kind: memo}

@@ -1,0 +1,11 @@
+note: Tasks/Replace the battery.md still holds 1 open checkbox, which closing the page leaves as it is.
+Tasks/Replace the battery.md
+@@ line 5
+ topic: power
++status: done
+ ---
+@@ line 17
+ About 180 W.
++
++### 2026-11-16 Fitted and tested.
+Recorded done for 20261101-090000-nas-0a01 as 20261101-090000-nas-0a01/2026-11-16/1 (Tasks/Replace the battery.md); pushed.

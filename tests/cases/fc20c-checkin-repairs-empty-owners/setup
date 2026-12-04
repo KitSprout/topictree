@@ -1,0 +1,1 @@
+sed -i.bak "s/^owners: \[owner@example.com\]$/owners: []/" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"

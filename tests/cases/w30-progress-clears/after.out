@@ -1,0 +1,10 @@
+--- the commit's message
+update task ups (todo): Wait for the vendor's firmware for the UPS
+
+The firmware is out; install it.
+
+Op: update
+Topic: ups
+Written-by: topictree
+--- the remote
+the remote holds the commit

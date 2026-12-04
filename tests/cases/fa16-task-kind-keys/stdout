@@ -1,0 +1,4 @@
+topictree.yaml:6: field 'status' is the task kind's state field; its values come from states. Fix: remove the declaration; until then it is left out.
+topictree.yaml:7: fields.parent.kinds: on 'task', parent is TopicTree's own key. Fix: take that kind out of kinds; until then field 'parent' is left out.
+2 problems in 1 file.
+topictree.yaml has 2 problems that stop writing commands until they are fixed.

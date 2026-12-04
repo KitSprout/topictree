@@ -1,0 +1,5 @@
+sed -i.bak "s|  'records/': {kind: record}|  'log/': {kind: record}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+mv "$1/records" "$1/log"
+printf '%s\n' "  'records/': {write: edit}" >>"$1/topictree.yaml"
+mkdir -p "$1/records"
+printf '%s\n' '# Plain' '' 'A plain file.' >"$1/records/plain.md"

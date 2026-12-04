@@ -1,0 +1,8 @@
+add
+task
+--title
+Paint the door
+--topic
+home
+--set
+room=hall

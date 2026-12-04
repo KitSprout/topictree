@@ -1,0 +1,3 @@
+sync: stopped, conflict in docs/notes.md
+the combination with the remote stopped on a conflict in docs/notes.md; nothing of it is left in the store folder, and TopicTree merges no text itself. Run topictree resolve: it sets aside this store folder's unpushed commits that changed docs/notes.md, keeps this store folder's version, takes the remote's commits in and pushes the rest; then the change is redone on the new version. A script, with no assistant to redo it, tells the user.
+Commits waiting: 1.

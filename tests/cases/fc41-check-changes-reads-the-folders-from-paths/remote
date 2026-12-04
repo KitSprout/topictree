@@ -1,0 +1,4 @@
+git -C "$1" pull -q "$2" dev
+sed -i.bak "s/was serviced/was serviced twice/" "$1/log/2026-11/20/20261120-090000-nas-0001.md" && rm "$1/log/2026-11/20/20261120-090000-nas-0001.md.bak"
+GIT_AUTHOR_DATE=2026-11-27T10:00:00+08:00 GIT_COMMITTER_DATE=2026-11-27T10:00:00+08:00 git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -am "From Obsidian"
+git -C "$1" push -q "$2" HEAD:dev

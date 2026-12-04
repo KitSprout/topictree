@@ -1,0 +1,1 @@
+topictree: this machine has 2 stores (home at <run>/home-store, personal at <store>) and no primary store, so a command that names none is refused: add --store <name> after the command word (topictree settings --store <name> says what a store is for), or make one the primary: topictree init --store <name> --host <its host name> --primary. Nothing written.

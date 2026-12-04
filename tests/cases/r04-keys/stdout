@@ -1,0 +1,8 @@
+2026-11-10 decision 20261110-090000-nas-0001  (no topic): A decision with no topic and no sections.
+2026-11-10 decision 20261110-090100-nas-0002  storage: A decision as it should be.
+2026-11-10 note 20261110-090200-nas-0003  (no topic): A note with keys it cannot carry.
+2026-11-10 task 20261110-090300-nas-0004 [todo]  (no topic): A todo with a list and a map where one value belongs
+2026-11-10 change 20261110-090500-nas-0006  storage: A change record without its page.
+2026-11-10 note 20261110-090600-nas-0007  storage:
+2026-11-10 task 20261110-090700-nas-0008 [todo]  storage: A todo that clears what it cannot
+2026-11-10 decision 20261110-090800-nas-0009  storage: A decision whose second section is empty.

@@ -1,0 +1,2 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+[ "$(git -C "$1" rev-parse refs/topictree/fetch/dev)" = "$(git -C "$1" rev-parse HEAD)" ] && echo "the read did not fetch"

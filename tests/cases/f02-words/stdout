@@ -1,0 +1,2 @@
+2026-10-15 note 20261015-080000-nas-d002  ups: Replaced the UPS battery.
+2026-11-11 note 20261111-120000-nas-d001  nas-backup: Set the backup job to stop when the UPS is on battery.

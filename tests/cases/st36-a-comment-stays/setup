@@ -1,0 +1,1 @@
+sed -i.bak 's/^topic: storage$/topic: storage # the rack/' "$1/Devices/nas.md" && rm "$1/Devices/nas.md.bak"

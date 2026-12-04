@@ -1,0 +1,1 @@
+printf '%s\n' '# Week 48' '' 'The boiler was serviced.' >"$1/reports/2026-w48.md"

@@ -1,0 +1,10 @@
+proposed p1f7a70
+Nothing is written yet: this change needs the user's confirmation (lists/area.md is a list file).
+lists/area.md
+@@ line 7
+ - media: The old music and video library. (retired)
++- garden: The garden.
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p1f7a70 'lists/area.md
++- garden: The garden.'
+If they decline: topictree discard p1f7a70. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

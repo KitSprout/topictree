@@ -1,0 +1,1 @@
+printf "language: en\n" >>"$1/topictree.yaml" && git -C "$1" add topictree.yaml

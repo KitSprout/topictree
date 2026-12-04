@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../write-store-extras.sh"
+route "$1" Devices/ "kind: archive"
+printf '\n\nA last line without a line break' >>"$1/Devices/nas.md"

@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" sync off >/dev/null 2>&1
+printf '%s\n' '' 'In the hall cupboard.' >>"$1/devices/nas.md"
+tt "$1" checkin devices/nas.md >/dev/null 2>&1 || :

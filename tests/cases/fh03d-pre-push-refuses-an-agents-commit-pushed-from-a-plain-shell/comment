@@ -1,0 +1,1 @@
+An agent's commit made past the hook is refused before the push also when the user's plain shell pushes it: the owners are read from the settings as written.

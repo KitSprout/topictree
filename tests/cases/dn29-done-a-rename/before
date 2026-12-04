@@ -1,0 +1,1 @@
+mv "$1/Devices/nas.md" "$1/Devices/storage-server.md"

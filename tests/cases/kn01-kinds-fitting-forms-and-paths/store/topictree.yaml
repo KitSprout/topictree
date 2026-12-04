@@ -1,0 +1,37 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  day:
+    path: '{yyyy}/{mm}/{date}.md'
+    id: date
+    topic: none
+    entries:
+      - upper: "## Entries"
+        lower: "## Conversations"
+        start: "### {time} {title}"
+      - upper: "## Conversations"
+        lower: "## Todo"
+        start: "### {time} {title}"
+    checkboxes: ["## Todo", "## Later"]
+  task:
+    state: status
+    path: '{title}.md'
+    entries:
+      - upper: "## Log"
+        start: "### {date} {title}"
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'Daily/': {kind: day}
+  'Tasks/': {kind: task}
+  "Guides/": {route: ask}
+  "Plans/": {route: pr}
+  "Legal/": {route: refused}
+  "Private/": {kind: excluded}
+  "Old/": {write: frozen}
+  "Notes/": {route: main}
+default_route: ask
+operations: {delete: refused, rename: ask, move: ask}
+

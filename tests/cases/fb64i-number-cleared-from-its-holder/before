@@ -1,0 +1,1 @@
+cd "$1" && sed "/^q: Q6$/d" "tasks/2026-11-22 Call the plumber.md" > x && mv x "tasks/2026-11-22 Call the plumber.md" && git add -A && git -c user.name=owner -c user.email=owner@example.com commit -qm "Q6 cleared"

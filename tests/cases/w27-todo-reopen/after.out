@@ -1,0 +1,10 @@
+--- the commit's message
+update task nas-backup (todo): Choose the pool for the nightly backup
+
+The pool filled up; choose again.
+
+Op: update
+Topic: nas-backup
+Written-by: topictree
+--- the remote
+the remote holds the commit

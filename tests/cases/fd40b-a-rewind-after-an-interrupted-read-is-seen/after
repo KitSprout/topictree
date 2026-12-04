@@ -1,0 +1,1 @@
+echo "the remote: $(git -C "$2" log -1 --format=%s dev)"

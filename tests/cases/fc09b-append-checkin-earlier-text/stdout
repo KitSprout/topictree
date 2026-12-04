@@ -1,0 +1,13 @@
+proposed pa5c863
+Nothing is written yet: this change needs the user's confirmation (the change touches earlier text of asks/Ask 1.md, in an append folder (write: append)).
+asks/Ask 1.md
+@@ line 8
+ ## Items
+-1. Which colour for the hall?
++1. Which colour for the hall door?
+ 
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm pa5c863 'asks/Ask 1.md
+-1. Which colour for the hall?
++1. Which colour for the hall door?'
+If they decline: topictree discard pa5c863. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

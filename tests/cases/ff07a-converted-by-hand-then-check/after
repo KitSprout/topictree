@@ -1,0 +1,1 @@
+cat "$(dirname "$1")/commit.out"; git -C "$1" log --format=%s -1

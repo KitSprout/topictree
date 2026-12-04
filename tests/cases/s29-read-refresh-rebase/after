@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../after-lib.sh"
+show() { git -C "$1" log -1 --format="%s | author %an <%ae> | committer %cn <%ce>" "$2"; }
+show "$1" HEAD
+show "$1" HEAD^1
+pushed "$1" "$2"

@@ -1,0 +1,8 @@
+store.personal=<store>
+cmd.personal=ttp
+primary=personal
+links: tt ttp 
+skills: topictree topictree-personal 
+entries naming home-store: 0
+tth entries: 0
+store folder kept: yes

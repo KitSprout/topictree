@@ -1,0 +1,2 @@
+git -C "$1" worktree add -q --no-track -b nas/w48 "$1.worktrees/w48" HEAD
+printf '%s\n' 'One warning.' >>"$1.worktrees/w48/reports/2026-w47.md"

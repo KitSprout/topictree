@@ -1,0 +1,1 @@
+topictree: the change would bring a problem: lists/room.md:2: 'hall' is an earlier name here and a current value at line 3. Fix: take it out of was:, or rename the current value. Nothing written.

@@ -1,0 +1,1 @@
+sed "s#^  'Meters/': {kind: \([a-z-]*\)}\$#  'Meters/': {kind: \1, write: frozen}#" "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml"

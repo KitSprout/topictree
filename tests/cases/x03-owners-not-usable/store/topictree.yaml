@@ -1,0 +1,9 @@
+format: 3
+owners: [nobody]
+timezone: Asia/Taipei
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

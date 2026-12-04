@@ -1,0 +1,2 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+test -f "$1/.git/topictree/placing" && echo "the mark of the interrupted combination stays"

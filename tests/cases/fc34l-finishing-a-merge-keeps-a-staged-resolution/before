@@ -1,0 +1,9 @@
+git -C "$1" worktree add -q --no-track -b nas/docs "$1.worktrees/docs" HEAD
+TT="$(dirname "$0")/../../bin/topictree"
+sed -i.bak "s/^The NAS by the door.$/The NAS by the back door./" "$1.worktrees/docs/devices/nas.md" && rm "$1.worktrees/docs/devices/nas.md.bak"
+CLAUDECODE=1 GIT_AUTHOR_NAME=Agent GIT_AUTHOR_EMAIL=agent@example.invalid GIT_COMMITTER_NAME=Agent GIT_COMMITTER_EMAIL=agent@example.invalid TT_STORE_DIR="$1" sh "$TT" git -w docs commit -m "The back door" >/dev/null
+CLAUDECODE=1 GIT_AUTHOR_NAME=Agent GIT_AUTHOR_EMAIL=agent@example.invalid GIT_COMMITTER_NAME=Agent GIT_COMMITTER_EMAIL=agent@example.invalid TT_STORE_DIR="$1" sh "$TT" git -w docs pull >/dev/null 2>&1 || true
+git -C "$1.worktrees/docs" show dev:devices/nas.md >/dev/null 2>&1 || true
+git -C "$1.worktrees/docs" checkout -q --theirs devices/nas.md
+git -C "$1.worktrees/docs" add devices/nas.md
+printf '%s\n' '' 'A newer draft.' >>"$1.worktrees/docs/devices/nas.md"

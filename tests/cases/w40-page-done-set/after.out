@@ -1,0 +1,21 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: change
+host: nas
+topic: nas
+page: pages/nas.md
+reviewer: owner
+---
+Wrote the first page for the NAS
+--- the commit's message
+checkin pages/nas.md: Wrote the first page for the NAS
+
+Wrote the first page for the NAS
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: checkin
+Topic: nas
+Written-by: topictree
+--- the remote
+the remote holds the commit

@@ -1,0 +1,9 @@
+w="$1.worktrees/lamp"
+git -C "$1" worktree add -q --no-track -b nas/lamp "$w" HEAD &&
+	printf "From this machine.\n" >"$w/other.txt" && git -C "$w" add other.txt &&
+	git -C "$w" -c user.name=Owner -c user.email=owner@example.com commit -q --no-verify -m "This machine" &&
+	git -C "$1" fetch -q origin &&
+	{ git -C "$w" -c user.name=Owner -c user.email=owner@example.com merge -q --no-edit origin/dev >/dev/null 2>&1; true; } &&
+	printf "From both machines.\n" >"$w/other.txt" &&
+	printf "format: 3\nowners: [owner@example.com]\ntimezone: Asia/Taipei\npaths:\n  'lists/': {kind: list}\n" >"$w/topictree.yaml" &&
+	git -C "$w" add other.txt topictree.yaml

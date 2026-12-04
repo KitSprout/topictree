@@ -1,0 +1,2 @@
+printf "%s\n" "" "More." >>"$1/README.md"
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -am "a hand edit" --no-verify

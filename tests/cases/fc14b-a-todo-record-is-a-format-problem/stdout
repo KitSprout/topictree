@@ -1,0 +1,2 @@
+records/2026-11/20/20261120-100000-nas-0009.md:4: kind: todo records are not part of format 3; a task is a page in the task folder and a checkbox a line in a page. Fix: remove the record from the records folder by hand (a commit of the user's, or a worktree and a pull request), and write what it holds as a task if it is still wanted. A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
+1 problem in 1 file.

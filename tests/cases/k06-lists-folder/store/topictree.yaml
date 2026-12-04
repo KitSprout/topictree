@@ -1,0 +1,16 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  room: {type: list}
+  customer: {type: text, required: true}
+  budget: {type: number, min: 0}
+  link: {type: link, many: true}
+  when: {type: time}
+  until: {type: number, max: 99, pending: ""}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  '_meta/lists/': {kind: list}
+  'tasks/': {kind: task}
+

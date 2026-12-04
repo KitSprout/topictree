@@ -1,0 +1,50 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// TestMain gives the unit tests a HOME, config folders and Claude Code folder
+// of their own: TopicTree's config file lies under them (macOS: under HOME),
+// and a test once left files in the machine's own. git does not look above the temporary folder
+// either, so a TMPDIR inside a repository does not lend the tests that
+// repository (see TestSyncStopFile).
+func TestMain(m *testing.M) {
+	os.Exit(runIsolated(m))
+}
+
+func runIsolated(m *testing.M) int {
+	root, err := os.MkdirTemp("", "topictree-unit-")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(root)
+	if r, err := filepath.EvalSymlinks(root); err == nil {
+		root = r
+	}
+	for k, sub := range map[string]string{
+		"HOME":              "home",
+		"XDG_CONFIG_HOME":   "home/.config",
+		"APPDATA":           "appdata",
+		"CLAUDE_CONFIG_DIR": "claude",
+	} {
+		p := filepath.Join(root, sub)
+		if err := os.MkdirAll(p, 0o755); err != nil {
+			panic(err)
+		}
+		os.Setenv(k, p)
+	}
+	if tmp, err := filepath.EvalSymlinks(os.TempDir()); err == nil {
+		os.Setenv("GIT_CEILING_DIRECTORIES", tmp)
+	}
+	// every variable agentShell recognises, so that a run inside an agent's
+	// shell tests what a run outside one does
+	unset := append([]string{"TT_STORE_DIR", "CLAUDE_CODE_SESSION_ID", "TOPICTREE_JOB"}, agentVars...)
+	for _, k := range unset {
+		os.Unsetenv(k)
+	}
+	copiesAt = filepath.Join(root, "copies")
+	return m.Run()
+}

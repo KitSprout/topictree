@@ -1,0 +1,11 @@
+tasks/2026-11-11 Wait for the vendor's firmware for the UPS.md
+@@ line 4
+ topic: ups
+-recheck: 2026-12-01
+-state: monitoring
++state: todo
+ ---
+@@ line 9
+ ## Log
++- 2026-11-16 The firmware is out; install it.
+Recorded todo for 20261111-100000-nas-c004 as 20261111-100000-nas-c004/2026-11-16/1 (tasks/2026-11-11 Wait for the vendor's firmware for the UPS.md); pushed.

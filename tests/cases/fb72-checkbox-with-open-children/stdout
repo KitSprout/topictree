@@ -1,0 +1,8 @@
+note: 1 item under it is still open, and stays as it is.
+tasks/2026-11-20 Paint the shed.md
+@@ line 10
+ ## Steps
+-- [ ] Paint
++- [x] Paint
+   - [ ] Buy paint
+Closed checkbox 20261120-090000-nas-0a01/x/50d0cceb as done (tasks/2026-11-20 Paint the shed.md); pushed.

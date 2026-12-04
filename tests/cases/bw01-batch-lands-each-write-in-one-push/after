@@ -1,0 +1,8 @@
+. "$(dirname "$0")/../../after-lib.sh"
+commits "$1"
+git -C "$1" log -3 --reverse --format=%s
+pushed "$1" "$2"
+echo "pushes the remote received: $(cat "$2/pushes" 2>/dev/null | wc -l | tr -d ' ')"
+git -C "$1" status --porcelain
+echo "worktrees: $(git -C "$1" worktree list | wc -l | tr -d ' ')"
+ls -A "$1/.git/topictree/batch" 2>/dev/null

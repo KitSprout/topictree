@@ -1,0 +1,8 @@
+TT="$(dirname "$0")/../../bin/topictree"
+printf '%s\n' '' 'The roof is old (machine A).' >>"$1/topics/home.md"
+CLAUDECODE=1 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" checkin topics/home.md --why 'A roof note' >/dev/null 2>&1; [ $? = 3 ]
+O="$1/../other"; rm -rf "$O"; git clone -q -b dev "$1/../remote.git" "$O"
+printf 'Extra.\n' >"$O/extra.md"
+git -C "$O" add -A
+git -C "$O" -c user.name=other -c user.email=other@example.invalid commit -q -m "extra-remote"
+git -C "$O" push -q origin dev

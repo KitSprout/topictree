@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+git -C "$2" grep -h "^q: Q" dev -- tasks | sort

@@ -1,0 +1,2 @@
+git -C "$1" rm -q --cached devices/nas.md
+printf '%s\n' '' 'In the hall cupboard.' >>"$1/devices/nas.md"

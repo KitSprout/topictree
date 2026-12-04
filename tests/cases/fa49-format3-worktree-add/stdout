@@ -1,0 +1,2 @@
+Worktree lamp: <store>.worktrees/lamp, on branch nas/lamp, made from origin/dev.
+Edit files there as the data README's "Writing by hand" says; then topictree git -w lamp commit, topictree git -w lamp push and topictree pr create lamp.

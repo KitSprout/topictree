@@ -1,0 +1,52 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  created: {type: date}
+  priority: {type: list, kinds: [task]}
+  reading: {type: number, kinds: [meter]}
+kinds:
+  day:
+    path: '{yyyy}/{mm}/{date}.md'
+    template: "templates/day.md"
+    id: date
+    topic: none
+    entries:
+      - upper: "## Entries"
+        lower: "## Conversations"
+        start: "### {time} {title}"
+      - upper: "## Conversations"
+        lower: "## Todo"
+        start: "### {time} {title}"
+    checkboxes: ["## Todo"]
+    protected: ["## Agent Log"]
+  task:
+    path: '{title}.md'
+    state: status
+    template: "templates/task.md"
+    date: created
+    entries:
+      - upper: "## Log"
+        start: "### {date} {title}"
+    checkboxes: ["## Steps"]
+  device:
+    path: '{title}.md'
+    topic: required
+  meter:
+    path: '{title}.md'
+    topic: none
+    entries:
+      - start: "- {date} {reading} {title}"
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'Daily/': {kind: day}
+  'Tasks/': {kind: task}
+  'Devices/': {kind: device}
+  'Meters/': {kind: meter}
+  "Guides/": {route: ask}
+  "Plans/": {route: pr}
+  "Legal/": {route: refused}
+  "Private/": {kind: excluded}
+

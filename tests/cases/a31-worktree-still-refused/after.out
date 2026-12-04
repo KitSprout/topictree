@@ -1,0 +1,2 @@
+topictree check: Daily/2026/11/2026-11-15.md: the change touches the protected section '## Agent Log': only the user changes a protected section; and 2 more (topictree check --staged -w <worktree> lists every problem of what is staged)
+exit 1

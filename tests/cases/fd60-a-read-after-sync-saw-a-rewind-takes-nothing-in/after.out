@@ -1,0 +1,2 @@
+HEAD: seed
+"sync_stop":{"state":"behind","reason":"rewritten","outcome":"stopped, the remote branch was rewritten","commit":null,"since":"2026-11-27T09:30:00","not_taken_in":0,"newer_format":null}}

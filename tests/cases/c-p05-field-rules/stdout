@@ -1,0 +1,11 @@
+topictree.yaml:5: field 'customer' has no type, so it is read as text. Fix: add a type.
+topictree.yaml:6: field name 'work hours' is empty or holds whitespace, a brace, =, a comma or a colon. Fix: rename it; until then the field is left out.
+topictree.yaml:7: fields.size.type: 'numbr' is not date, time, number, list, link, text or serial. Fix: write one of them; until then field 'size' is left out.
+topictree.yaml:8: fields.note_len.min is for number fields; the type is text. Fix: remove it, or make the type number; until then field 'note_len' is left out.
+topictree.yaml:9: fields.priority.kinds: 'project' is not a kind of this store. Fix: name a record kind, task or a kind declared under kinds; until then field 'priority' is left out.
+topictree.yaml:10: fields.related.kinds: on 'topic', related is TopicTree's own key. Fix: take that kind out of kinds; until then field 'related' is left out.
+topictree.yaml:11: field 'id' has the name of a key TopicTree uses on every kind. Fix: rename it; until then the field is left out.
+topictree.yaml:12: fields.low: min is greater than max. Fix: correct them; until then field 'low' is left out.
+Missing list files, each read as an empty list: lists/area.md, lists/owner.md.
+8 problems in 1 file.
+topictree.yaml has 7 problems that stop writing commands until they are fixed.

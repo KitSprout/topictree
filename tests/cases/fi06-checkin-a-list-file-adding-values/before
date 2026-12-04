@@ -1,0 +1,1 @@
+printf -- "- cellar: under the stairs\n- garage: beside the house\n" >>"$1/lists/room.md"

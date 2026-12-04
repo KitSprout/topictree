@@ -1,0 +1,3 @@
+url=$(git -C "$1" remote get-url origin)
+git -C "$1" config "url.$url.insteadOf" https://someone:not-a-real-token@github.com/example/store.git
+git -C "$1" remote set-url origin https://someone:not-a-real-token@github.com/example/store.git

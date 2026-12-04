@@ -1,0 +1,15 @@
+proposed p99adb5
+Nothing is written yet: this change needs the user's confirmation (moving tasks/2026-11-21 Replace the filter.md to work/2026-11-21 Replace the filter.md takes the route of operations.move, ask).
+tasks/2026-11-21 Replace the filter.md -> work/2026-11-21 Replace the filter.md (moved)
+topictree.yaml
+@@ line 22
+   'lists/': {kind: list}
+-  'tasks/': {kind: task}
++  'work/': {kind: task}
+   'devices/': {kind: device}
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p99adb5 'tasks/2026-11-21 Replace the filter.md -> work/2026-11-21 Replace the filter.md (moved)
+topictree.yaml
+-  '\''tasks/'\'': {kind: task}
++  '\''work/'\'': {kind: task}'
+If they decline: topictree discard p99adb5. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

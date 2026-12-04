@@ -1,0 +1,6 @@
+2026-11-01 device 20261101-100000-ha-0001  (no topic): Router
+2026-11-01 device 20261101-100000-ha-0002  (no topic): Pairing guide
+2026-11-01 room 20261101-100000-ha-0003  (no topic): Kitchen
+2026-11-12 ops-change 20261112-090000-ha-0006  (no topic): A change whose type holds two values
+2026-11-13 ops-change ops/changes/2026-11-13_ha_old.md  (no topic): An old change log without frontmatter
+2026-11-14 ops-change 20261114-090000-ha-0004  (no topic): Restarted the hub after the update

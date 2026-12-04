@@ -1,0 +1,3 @@
+devices/old/router.md: the file lies in a frozen folder (write: frozen), where a file's body is frozen, and this change touches its body; a plain commit on dev carries no confirmation of the user's: check it in with topictree checkin devices/old/router.md, which keeps it for the user's confirmation, or make the change in a worktree (topictree worktree add <name>), where the user's merge of the pull request confirms it
+1 problem in what is staged.
+Checked as an agent's commit: this shell is an agent's.

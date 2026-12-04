@@ -1,0 +1,28 @@
+== roof: The roof and the gutters.  [under house]
+
+Decisions in force (1):
+- 20261110-093000-nas-b001  2026-11-10  [from house]
+  Work on the house is planned a season ahead.
+
+Open tasks (6):
+- 20261110-100000-nas-c001  2026-11-10  page tasks/2026-11-10 Clean the gutters.md
+  Clean the gutters
+  - 20261114-110000-nas-c013  2026-11-14  page tasks/2026-11-14 Borrow the long ladder.md
+    Borrow the long ladder
+- 20261110-110000-nas-c002  2026-11-10  page tasks/2026-11-10 Choose the roofer.md  [waiting]  owner: owner, partner
+  Choose the roofer
+- 20261111-090000-nas-c004  2026-11-11  page tasks/2026-11-11 Seal the gutter joints.md  [waiting]  blocked by 20261110-100000-nas-c001
+  Seal the gutter joints
+- 20261112-090000-nas-c010  2026-11-12  page tasks/2026-11-12 Wait for the roofer's quote.md  [monitoring]  recheck 2026-11-12 (due)
+  Wait for the roofer's quote
+- 20261113-090000-nas-c008  2026-11-13  page tasks/2026-11-13 Replace the skylight.md  [deferred]
+  Replace the skylight
+
+No page for roof yet. A page holds only how things are now, in this shape:
+  # <Title>
+  > Read this page through topictree now roof: the decisions in force shown there override it.
+  ## What it is
+  ## Current setup
+  ## Rules and limits
+  ## Pitfalls
+Write it at <store>/pages/roof.md, then run topictree checkin pages/roof.md --why '<one line>'.

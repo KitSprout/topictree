@@ -1,0 +1,1 @@
+A plain git push from the store folder that would make again the configured branch deleted on the remote is refused by the hook before the push, as sync stops on it.

@@ -1,0 +1,1 @@
+printf '%s\n' '' '## Todo' '- [ ] Sell it' >>"$1/devices/old/router.md"

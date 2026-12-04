@@ -1,0 +1,2 @@
+git -C "$1.worktrees/docs" show --format= --name-only HEAD
+git -C "$1.worktrees/docs" status --porcelain

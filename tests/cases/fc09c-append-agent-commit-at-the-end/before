@@ -1,0 +1,2 @@
+printf '%s\n' '- 2026-11-27 Green after all' >>"$1/asks/Ask 1.md"
+git -C "$1" add "asks/Ask 1.md"

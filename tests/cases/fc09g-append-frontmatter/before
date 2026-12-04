@@ -1,0 +1,2 @@
+sed -i.bak "s/^topic: home$/topic: home\nvoid: yes/" "$1/asks/Ask 1.md" && rm "$1/asks/Ask 1.md.bak"
+git -C "$1" add "asks/Ask 1.md"

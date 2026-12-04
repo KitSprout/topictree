@@ -1,0 +1,29 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: refile
+host: nas
+ref: 20261112-090000-pc-0a03
+topic: sensor
+also:
+  - tool
+detail:
+  - tof
+---
+The standby current was measured on the sensor board.
+The power board only supplied it.
+--- the commit's message
+refile sensor: Measured the standby current
+
+The standby current was measured on the sensor board.
+The power board only supplied it.
+
+Refiles: 20261112-090000-pc-0a03 Measured the standby current
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: refile
+Topic: sensor
+Topic: tool
+Topic: power
+Written-by: topictree
+--- the remote
+the remote holds the commit

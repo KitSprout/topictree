@@ -1,0 +1,1 @@
+sed -i.bak "s/^1. Which colour for the hall?$/1. Which colour for the hall door?/" "$1/asks/Ask 1.md" && rm "$1/asks/Ask 1.md.bak"

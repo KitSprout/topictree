@@ -1,0 +1,2 @@
+sed -i.bak "s|'reports/': {kind: asset, write: add-only}|'reports/': {kind: asset, write: edit}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+printf '%s\n' 'One warning.' >>"$1/reports/2026-w47.md"

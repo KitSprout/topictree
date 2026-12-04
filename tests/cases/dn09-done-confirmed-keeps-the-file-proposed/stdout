@@ -1,0 +1,8 @@
+confirmed pd07a8d
+warning: Guides/howto.md was changed again after this check-in was proposed: the version proposed is committed, and the file is left as it is now (topictree checkin Guides/howto.md checks the newer change in).
+Guides/howto.md
+@@ line 4
+ Restart the router from its web page.
++
++Hold the button for five seconds.
+Checked in Guides/howto.md; pushed.

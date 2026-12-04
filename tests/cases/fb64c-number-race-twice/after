@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+git -C "$2" show dev:"tasks/2026-11-27 Wash the windows.md" | grep "^q:"

@@ -1,0 +1,2 @@
+topictree check: Legal/terms.md: the route of this path is refused: only the user changes it
+exit 1

@@ -1,0 +1,10 @@
+--- the commit's message
+close task wifi-mesh: Measure the signal in the office
+
+The signal is fine in every room.
+
+Op: update
+Topic: wifi-mesh
+Written-by: topictree
+--- the remote
+the remote holds the commit

@@ -1,0 +1,8 @@
+add
+task
+--title
+Decide on a second battery pack
+--topic
+ups
+--set
+state=waiting

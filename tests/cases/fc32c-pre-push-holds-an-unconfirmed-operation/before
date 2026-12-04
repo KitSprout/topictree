@@ -1,0 +1,3 @@
+git -C "$1" rm -q README.md
+CLAUDECODE=1 git -C "$1" -c user.name=Hand -c user.email=hand@example.invalid commit -q --no-verify -m "drop the readme"
+CLAUDECODE=1 git -C "$1" push -q 2>"$1/../push.err"; echo "push exit $?" >>"$1/../push.err"

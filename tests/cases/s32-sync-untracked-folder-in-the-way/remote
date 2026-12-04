@@ -1,0 +1,5 @@
+git -C "$1" pull -q "$2" dev &&
+	printf 'a file from the Mac\n' >"$1/notes" &&
+	git -C "$1" add notes &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -m "a file named notes" &&
+	git -C "$1" push -q "$2" dev

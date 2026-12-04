@@ -1,0 +1,3 @@
+docs: a hand note | author hand <hand@example.invalid> | committer hand <hand@example.invalid>
+seed | author seed <seed@example.invalid> | committer seed <seed@example.invalid>
+the remote does NOT hold the commit

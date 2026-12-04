@@ -1,0 +1,8 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  device:
+    path: '{title}.md'
+paths:
+  'devices/': {kind: device, template: '_templates/device.md', operations: {delete: main}}

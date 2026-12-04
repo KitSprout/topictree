@@ -1,0 +1,29 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kind_key: type
+kinds:
+  device:
+    path: '{title}.md'
+    topic: none
+  room:
+    path: '{title}.md'
+    topic: none
+  ops-change:
+    kind_value: change
+    path: '{date}_{title}.md'
+    date: date
+    topic: none
+  reference:
+    topic: none
+fields:
+  date: {type: date, kinds: [ops-change]}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  'home/devices/': {kind: device}
+  'home/rooms/': {kind: room}
+  'ops/changes/': {kind: ops-change}
+  '_templates/': {kind: excluded}

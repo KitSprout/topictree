@@ -1,0 +1,7 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" worktree add fix1 >/dev/null || exit 1
+w="$1.worktrees/fix1"
+printf 'host: gitlab\n' >>"$w/topictree.yaml"
+printf '\nThen wait a minute.\n' >>"$w/Guides/howto.md"
+git -C "$w" add -A
+git -C "$w" -c user.name=Owner -c user.email=owner@example.com commit -q -m "howto: wait a minute; the store moves to GitLab"

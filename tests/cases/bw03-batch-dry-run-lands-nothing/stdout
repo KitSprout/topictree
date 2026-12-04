@@ -1,0 +1,16 @@
+line 1, topictree entry Q5:
+tasks/2026-11-20 Fix the door.md
+@@ line 13
+ - 2026-11-20 Asked the carpenter
++- 2026-11-27 Bought the hinges
+ 
+Added entry 20261120-090000-nas-0a01/2026-11-27/1 to Q5 (tasks/2026-11-20 Fix the door.md); made in the batch.
+line 2, topictree entry Q6:
+tasks/2026-11-22 Call the plumber.md
+@@ line 12
+ - 2026-11-22 Left a message
++- 2026-11-27 Left a message with the office
+Added entry 20261122-090000-nas-0a03/2026-11-27/1 to Q6 (tasks/2026-11-22 Call the plumber.md); made in the batch.
+batch --dry-run: 2 writes would land as 2 commits; nothing is written. The files the batch changes:
+  M tasks/2026-11-20 Fix the door.md
+  M tasks/2026-11-22 Call the plumber.md

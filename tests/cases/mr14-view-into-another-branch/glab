@@ -1,0 +1,25 @@
+#!/bin/sh
+# A stand-in for glab, or a glab-compatible CLI: prints what it was given.
+case "$*" in
+*"-F json"*)
+	# What a CLI says beside its answer goes to its standard error.
+	echo "glab: a note beside the answer" >&2
+	[ -n "${JSON_BAD-}" ] && { echo "not what was asked for"; exit 0; }
+	printf '{\n  "iid": 7,\n  "state": "opened",\n  "source_branch": "topic",\n  "target_branch": "%s"\n}\n' "${JSON_TARGET:-dev}"
+	exit 0
+	;;
+esac
+[ -n "${QUIET-}" ] && exit 0
+echo "glab was called with: $*"
+case $PWD in */store) echo "glab ran in the store folder" ;; *) echo "glab ran in $PWD" ;; esac
+if [ -n "${SHOW_ENV-}" ]; then
+	echo "GLAB_CONFIG_DIR=[${GLAB_CONFIG_DIR-unset}] GLAB_NO_PROMPT=[${GLAB_NO_PROMPT-unset}] NO_COLOR=[${NO_COLOR-unset}] GLAB_PAGER=[${GLAB_PAGER-unset}] GLAB_CHECK_UPDATE=[${GLAB_CHECK_UPDATE-unset}]"
+	echo "passed on: GITLAB_HOST=[${GITLAB_HOST-unset}] GITLAB_TOKEN=[${GITLAB_TOKEN-unset}]"
+	echo "not passed on: GITLAB_REPO=[${GITLAB_REPO-unset}] GITLAB_GROUP=[${GITLAB_GROUP-unset}] GITLAB_HEAD_REPO=[${GITLAB_HEAD_REPO-unset}] GLAB_REMOTE_ALIAS=[${GLAB_REMOTE_ALIAS-unset}]"
+fi
+prev=
+for a in "$@"; do
+	[ "$prev" = --description-file ] && { echo "description:"; cat "$a"; }
+	prev=$a
+done
+exit 0

@@ -1,0 +1,1 @@
+A pull-request branch's check-in waits for the index lock too; no branch is pushed.

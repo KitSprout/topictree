@@ -1,0 +1,10 @@
+resolve: set aside 1 commit (topics/home.md); pushed 0
+Set aside as 1, kept in this store folder only and never pushed:
+  commit <commit> checkin topics/home.md: A roof note
+topics/home.md is now as the remote holds it; this store folder's version is kept in <store>/.git/topictree/aside/1/files/topics/home.md. This store folder's version against the one now in place:
+@@ line 6
+ 
+-The roof is new (machine B).
++The roof is old (machine A).
+The records of those commits went with them (records/2026-11/27/20261127-093000-nas-0000.md; kept under <store>/.git/topictree/aside/1/files): the write that made one is run again, and a topic page's change record comes with its check-in.
+Redo each change on the file as it is now and check it in again (topictree checkin topics/home.md --why '<one line>'); a generated write (an entry, a checkbox, a record) is run again. When everything is redone, drop what was set aside: topictree resolve --drop 1.

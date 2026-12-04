@@ -1,0 +1,2 @@
+printf '\nThe battery was replaced in October.\n' >>"$1/pages/ups.md"
+printf '# Wi-Fi\n\n## What it is\nTwo access points.\n' >"$1/pages/wifi.md"

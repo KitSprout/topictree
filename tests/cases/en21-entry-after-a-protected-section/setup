@@ -1,0 +1,4 @@
+awk '{ print } /^kinds:$/ { print "  log:"; print "    path: \"{title}.md\""; print "    topic: none"; print "    entries:"; print "      - start: \"### {date} {title}\""; print "    protected: [\"## Owner\"]" }' "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml"
+printf "  'Logs/': {kind: log}\n" >>"$1/topictree.yaml"
+mkdir -p "$1/Logs"
+printf -- '---\nid: 20261020-140000-nas-0f01\n---\n# A log\n\n### 2026-11-01 First\n\n## Owner\nThe owner'"'"'s own lines.\n\n## After\n\n### 2026-11-02 Second\n' >"$1/Logs/a.md"

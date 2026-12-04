@@ -1,0 +1,5 @@
+git -C "$1" pull -q "$2" dev
+git -C "$1" checkout -q -b three
+printf 'format: 3\nowners: [owner@example.com]\ntimezone: Asia/Taipei\n' >"$1/topictree.yaml"
+git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -qam "format 3 on three"
+git -C "$1" push -q "$2" three

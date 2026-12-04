@@ -1,0 +1,1 @@
+The write's commit holds its own file only; the staged change stays staged (as 0.8.0's done, dn22).

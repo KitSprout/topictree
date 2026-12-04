@@ -1,0 +1,327 @@
+package main
+
+import (
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// stdoutOf runs f with standard output and standard input replaced: input is
+// what f reads, and the output f printed is returned.
+func stdoutOf(t *testing.T, input string, f func()) string {
+	t.Helper()
+	inR, inW, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldIn, oldOut, oldSay := os.Stdin, os.Stdout, sayTo
+	os.Stdin, os.Stdout, sayTo = inR, outW, outW
+	defer func() { os.Stdin, os.Stdout, sayTo = oldIn, oldOut, oldSay }()
+	go func() { _, _ = io.WriteString(inW, input); inW.Close() }()
+	done := make(chan string)
+	go func() { b, _ := io.ReadAll(outR); done <- string(b) }()
+	f()
+	outW.Close()
+	return <-done
+}
+
+// fe06: format 3's init, in a terminal on a machine
+// with Claude Code's config folder, asks [y/N]; y does what topictree setup
+// claude does, and N changes nothing there and says how to set it up later
+// (never a silent skip).
+func TestInitClaude3AsksInATerminal(t *testing.T) {
+	t.Setenv("TT_TEST_NOW", "2026-11-27T01:30:00Z")
+	for _, v := range agentVars {
+		t.Setenv(v, "") // the user's own terminal, whatever shell runs the tests
+	}
+	old := stdinTerminal
+	stdinTerminal = func() bool { return true }
+	defer func() { stdinTerminal = old }()
+	store := "/data/store"
+	for _, c := range []struct {
+		answer string
+		set    bool
+	}{{"y\n", true}, {"n\n", false}, {"\n", false}} {
+		d := t.TempDir()
+		t.Setenv("CLAUDE_CONFIG_DIR", d)
+		out := stdoutOf(t, c.answer, func() { initClaude3(store) })
+		_, err := os.Stat(filepath.Join(d, "settings.json"))
+		switch {
+		case c.set && (err != nil || !hasRules(filepath.Join(d, "settings.json"), rulesFor(store)) || !strings.Contains(out, "[y/N]")):
+			t.Errorf("answer %q: the setup was not made (%v): %s", c.answer, err, out)
+		case !c.set && (err == nil || !strings.Contains(out, notSetUp)):
+			t.Errorf("answer %q: something was set up, or the line is missing: %s", c.answer, out)
+		}
+		// Once the entries are there, init asks nothing more.
+		if c.set {
+			if out := stdoutOf(t, "y\n", func() { initClaude3(store) }); out != "" {
+				t.Errorf("a set-up folder was asked again: %q", out)
+			}
+		}
+	}
+}
+
+// An agent's call is never asked, even with a terminal on standard input
+// (run by an agent, init sets up only when the command names the setup); and a missing skill counts as not set up.
+func TestInitClaude3NeverAsksAnAgent(t *testing.T) {
+	t.Setenv("TT_TEST_NOW", "2026-11-27T01:30:00Z")
+	old := stdinTerminal
+	stdinTerminal = func() bool { return true }
+	defer func() { stdinTerminal = old }()
+	d := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", d)
+	for _, v := range agentVars {
+		t.Setenv(v, "")
+	}
+	t.Setenv("CLAUDECODE", "1")
+	out := stdoutOf(t, "y\n", func() { initClaude3("/data/store") })
+	if strings.Contains(out, "[y/N]") || !strings.Contains(out, notSetUp) || exists(filepath.Join(d, "settings.json")) {
+		t.Errorf("an agent's init asked or set up: %q", out)
+	}
+	t.Setenv("CLAUDECODE", "")
+	_ = stdoutOf(t, "", func() { claudeSetup(d, "/data/store", "topictree setup claude", rulesFor("/data/store")) })
+	t.Setenv("CLAUDECODE", "1")
+	for _, gone := range []string{"SKILL.md", "VERSION"} { // either file
+		if err := os.Remove(filepath.Join(d, "skills", "topictree", gone)); err != nil {
+			t.Fatal(err)
+		}
+		if out := stdoutOf(t, "", func() { initClaude3("/data/store") }); !strings.Contains(out, notSetUp) {
+			t.Errorf("a skill without %s was taken as set up: %q", gone, out)
+		}
+	}
+}
+
+// A relative CLAUDE_CONFIG_DIR is read from the folder the
+// call started in, whatever folder a command has moved into since.
+func TestClaudeDirRelative(t *testing.T) {
+	old := startDir
+	defer func() { startDir = old }()
+	startDir = filepath.Join(string(filepath.Separator)+"work", "here")
+	t.Setenv("CLAUDE_CONFIG_DIR", "claude")
+	if d := claudeDir(); d != filepath.Join(startDir, "claude") {
+		t.Errorf("claudeDir() = %s", d)
+	}
+}
+
+// Calls that change the config file at once all keep their
+// change (its lock).
+func TestConfigConcurrent(t *testing.T) {
+	isolateConfig(t)
+	done := make(chan error)
+	for i := 0; i < 24; i++ {
+		go func(i int) { _, _, err := saveConfig("k"+string(rune('a'+i)), "v"); done <- err }(i)
+	}
+	for i := 0; i < 24; i++ {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(readConfig()); n != 24 {
+		t.Errorf("%d keys kept of 24", n)
+	}
+}
+
+// A settings file holding a member twice is refused, and a
+// backup is never replaced by the next one.
+func TestMergeSettingsRefusesTwiceAndKeepsBackups(t *testing.T) {
+	isolateConfig(t)
+	t.Setenv("TT_TEST_NOW", "2026-11-27T01:30:00Z")
+	d := t.TempDir()
+	f := filepath.Join(d, "settings.json")
+	r := rulesFor("/data/store")
+	for _, bad := range []string{`{"permissions": {}, "permissions": {}}`, `{"permissions": {"ask": [], "ask": []}}`} {
+		_ = os.WriteFile(f, []byte(bad), 0o644)
+		if _, _, err := mergeSettings(f, r); err == nil || !strings.Contains(err.Error(), "twice") {
+			t.Errorf("%s: %v", bad, err)
+		}
+		if b, _ := os.ReadFile(f); string(b) != bad {
+			t.Errorf("%s was changed: %s", bad, b)
+		}
+	}
+	// other members written twice are kept as they are
+	_ = os.WriteFile(f, []byte(`{"model": "one", "model": "two"}`), 0o644)
+	if _, _, err := mergeSettings(f, r); err != nil {
+		t.Errorf("a member other than permissions written twice: %v", err)
+	}
+	var backups []string
+	for _, body := range []string{`{"model": "one"}`, `{"model": "two"}`, `{"model": "three"}`} {
+		_ = os.WriteFile(f, []byte(body), 0o644)
+		_, b, err := mergeSettings(f, r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := os.ReadFile(b); string(got) != body {
+			t.Errorf("backup %s holds %s, want %s", b, got, body)
+		}
+		backups = append(backups, b)
+	}
+	if backups[0] == backups[1] || backups[1] == backups[2] || !strings.HasSuffix(backups[2], "-4") { // the merge of the model written twice took the first name
+		t.Errorf("backups: %v", backups)
+	}
+}
+
+// As case fe41: TopicTree's own commits are told by the store's
+// author.email and by the @topictree.invalid ending, in every store.
+func TestOwnIdentityInEveryStore(t *testing.T) {
+	withAuthor := &Settings{AuthorMail: "claude-ha@example.org"}
+	for _, c := range []struct {
+		mail string
+		s    *Settings
+		own  bool
+	}{
+		{"claude-ha@example.org", withAuthor, true},
+		{"Claude-HA@Example.org", withAuthor, true},
+		{"claude-mac@topictree.invalid", withAuthor, true},
+		{"claude-ha@topictree.invalid", withAuthor, true},
+		{"nas@TopicTree.invalid", nil, true},
+		{"owner@example.com", withAuthor, false},
+		{"agent@example.invalid", nil, false},
+	} {
+		if got := ownIdentity(c.mail, c.s); got != c.own {
+			t.Errorf("ownIdentity(%s) = %v, want %v", c.mail, got, c.own)
+		}
+	}
+}
+
+// A config folder's name is used in a Claude Code session only (case
+// fe34), and a hand-written bad name is not used at all.
+func TestSessionName(t *testing.T) {
+	isolateConfig(t)
+	d := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", d)
+	t.Setenv("CLAUDECODE", "")
+	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "")
+	if _, _, err := saveConfig(nameKey(d), "claude-mac"); err != nil {
+		t.Fatal(err)
+	}
+	if n := sessionName(); n != "" {
+		t.Errorf("outside Claude Code: %q", n)
+	}
+	t.Setenv("CLAUDECODE", "1")
+	if n := sessionName(); n != "claude-mac" {
+		t.Errorf("in Claude Code: %q", n)
+	}
+	if _, _, err := saveConfig(nameKey(d), "Claude Mac"); err != nil {
+		t.Fatal(err)
+	}
+	if n := sessionName(); n != "" {
+		t.Errorf("a bad name was used: %q", n)
+	}
+}
+
+// isolateConfig gives a test a config file of its own, on every system.
+func isolateConfig(t *testing.T) string {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "Library", "Application Support"))
+	t.Setenv("APPDATA", filepath.Join(home, "AppData"))
+	return home
+}
+
+// The config file's lock never writes through a link, and
+// a config file that cannot be read is never replaced.
+func TestConfigLockAndUnreadableFile(t *testing.T) {
+	isolateConfig(t)
+	if _, _, err := saveConfig("store_dir", "/data/a"); err != nil {
+		t.Fatal(err)
+	}
+	f := configFile()
+	other := filepath.Join(filepath.Dir(f), "other")
+	_ = os.WriteFile(other, []byte("keep this line\n"), 0o644)
+	_ = os.Remove(f + ".lock")
+	if err := os.Symlink(other, f+".lock"); err != nil {
+		t.Skip("no symbolic links here")
+	}
+	if _, _, err := saveConfig("k", "v"); err == nil {
+		t.Error("a link at the lock's path was taken")
+	}
+	if b, _ := os.ReadFile(other); string(b) != "keep this line\n" {
+		t.Errorf("the lock wrote through its link: %q", b)
+	}
+	_ = os.Remove(f + ".lock")
+	if err := os.Link(other, f+".lock"); err == nil { // a hard link too
+		if _, _, err := saveConfig("k", "v"); err == nil {
+			t.Error("a hard link at the lock's path was taken")
+		}
+		if b, _ := os.ReadFile(other); string(b) != "keep this line\n" {
+			t.Errorf("the lock wrote through its hard link: %q", b)
+		}
+		_ = os.Remove(f + ".lock")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a file of mode 000")
+	}
+	_ = os.Chmod(f, 0)
+	defer os.Chmod(f, 0o644)
+	if _, _, err := saveConfig("k", "v"); err == nil {
+		t.Error("an unreadable config file was replaced")
+	}
+	_ = os.Chmod(f, 0o644)
+	if readConfig()["store_dir"] != "/data/a" {
+		t.Error("the config file lost a key")
+	}
+}
+
+// A name saved under another spelling of the same folder
+// that holds no link is that folder's name; one saved through a link is not
+// followed (the link may point elsewhere since); a folder that no longer
+// exists has none.
+func TestNameOfSameFolder(t *testing.T) {
+	d := realFolder(t.TempDir())
+	dir := filepath.Join(d, "claude")
+	_ = os.Mkdir(dir, 0o755)
+	other := d + string(filepath.Separator) + "." + string(filepath.Separator) + "claude"
+	if ks, n := nameOf(dir, map[string]string{"commit_name:" + other: "older"}); n != "older" || len(ks) != 1 {
+		t.Errorf("another spelling: %v %s", ks, n)
+	}
+	link := filepath.Join(d, "link")
+	if err := os.Symlink(dir, link); err == nil {
+		if ks, n := nameOf(dir, map[string]string{"commit_name:" + link: "older"}); n != "" || len(ks) != 0 {
+			t.Errorf("a saved link was followed: %v %s", ks, n)
+		}
+	}
+	gone := filepath.Join(d, "gone")
+	if _, n := nameOf(gone, map[string]string{"commit_name:" + gone: "x"}); n != "" {
+		t.Errorf("a missing folder kept its name %q", n)
+	}
+}
+
+// Merges into one settings file at once each keep their
+// entries, and each backup has a name of its own.
+func TestMergeSettingsConcurrent(t *testing.T) {
+	isolateConfig(t)
+	t.Setenv("TT_TEST_NOW", "2026-11-27T01:30:00Z")
+	f := filepath.Join(t.TempDir(), "settings.json")
+	_ = os.WriteFile(f, []byte(`{"model": "opus"}`), 0o644)
+	done := make(chan string)
+	for i := 0; i < 12; i++ {
+		go func(i int) {
+			_, b, err := mergeSettings(f, rulesFor("/data/store"+strconv.Itoa(i)))
+			if err != nil {
+				t.Error(err)
+			}
+			done <- b
+		}(i)
+	}
+	seen := map[string]bool{}
+	for i := 0; i < 12; i++ {
+		if b := <-done; b != "" && seen[b] {
+			t.Errorf("two merges named the backup %s", b)
+		} else {
+			seen[b] = true
+		}
+	}
+	got, _ := os.ReadFile(f)
+	for i := 0; i < 12; i++ {
+		if !strings.Contains(string(got), "Read(//data/store"+strconv.Itoa(i)+"/**)") {
+			t.Errorf("the entries of store %d were lost", i)
+		}
+	}
+}

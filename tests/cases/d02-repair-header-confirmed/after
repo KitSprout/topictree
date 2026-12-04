@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../after-lib.sh"
+msg "$1"
+echo "--- the remote"
+pushed "$1" "$2"
+echo "--- check"
+tt "$1" check

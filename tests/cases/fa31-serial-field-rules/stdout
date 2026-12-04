@@ -1,0 +1,8 @@
+topictree.yaml:5: serial field 'q' names no series. Fix: add series: with the letters its values start with, such as series: {Q: open}; until then the field is left out.
+topictree.yaml:7: fields.r.many does not apply to a serial field, which holds one value that TopicTree gives. Fix: remove it; until then field 'r' is left out.
+topictree.yaml:13: fields.s.series is for serial fields; the type is text. Fix: remove it, or make the type serial; until then field 's' is left out.
+topictree.yaml:16: fields.t.series: '1x' is not one to eight letters. Fix: name a series by the letters its values start with, such as Q; until then field 't' is left out.
+topictree.yaml:20: field 'w' is a second serial field; 'u' is the store's. Fix: keep one serial field; until then field 'w' is left out.
+topictree.yaml:25: fields.v.series.V: 'never' is not open or closed. Fix: write open or closed; until then field 'v' is left out.
+6 problems in 1 file.
+topictree.yaml has 6 problems that stop writing commands until they are fixed.

@@ -1,0 +1,1 @@
+printf "\nOne more term.\n" >>"$1/Legal/terms.md" && git -C "$1" add Legal/terms.md

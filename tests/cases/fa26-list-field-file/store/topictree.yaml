@@ -1,0 +1,12 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  requester: {type: list, list: people.md}
+  owner: {type: list, list: people.md}
+  room: {type: list}
+  helper: {type: list, list: people}
+  zone: {type: list, list: area.md}
+  note: {type: text, list: people.md}
+paths:
+  'lists/': {kind: list}

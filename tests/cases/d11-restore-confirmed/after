@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+git -C "$2" show dev:records/2026-11/11/20261111-090000-nas-d001.md | tail -n 1
+tt "$1" check changes

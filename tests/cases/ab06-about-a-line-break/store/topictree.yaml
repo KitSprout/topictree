@@ -1,0 +1,14 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+language: zh-Hant
+about:
+  - |
+    The house
+    and what is in it.
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

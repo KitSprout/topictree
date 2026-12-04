@@ -1,0 +1,3 @@
+{"version":1,"items":[
+{"id":"20261112-100000-nas-a004","id_stable":true,"part":"record","kind":"topic","path":"records/2026-11/12/20261112-100000-nas-a004.md","parent_id":null,"fingerprint":null,"anchor":null,"time":"2026-11-12T10:00:00","date":"2026-11-12","topic":"nas-backup","also":["network"],"detail":null,"under":"storage","related":[],"names":["NAS backup"],"slug":"nas-backup","from":[],"op":null,"state":null,"state_category":null,"owner":null,"recheck":null,"blocked_by":null,"ref":null,"replaces":null,"amends":null,"allow":null,"page":null,"replaced_by":null,"host":"nas","session":"0f1e2d3c","job":null,"test":false,"fields":{},"inherited":[],"problems":[],"text":"Nightly backups of the NAS.","after_close":null,"closing":null}
+],"totals":null,"sync_stop":null}

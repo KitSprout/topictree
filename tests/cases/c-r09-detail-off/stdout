@@ -1,0 +1,2 @@
+records/2026-11/10/20261110-090000-nas-0001.md:7: detail is not turned on in this store. Fix: remove detail:, or set detail: true in topictree.yaml. A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
+1 problem in 1 file.

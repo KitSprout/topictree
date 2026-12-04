@@ -1,0 +1,14 @@
+resolve: set aside 1 commit (Devices/nas.md); pushed 0
+Set aside as 1, kept in this store folder only and never pushed:
+  commit <commit> checkin Devices/nas.md, README.md
+Devices/nas.md is now as the remote holds it; this store folder's version is kept in <store>/.git/topictree/aside/1/files/Devices/nas.md. This store folder's version against the one now in place:
+@@ line 7
+ 
+-On the shelf (machine B).
++In the rack (machine A).
+README.md is now as the remote holds it; this store folder's version is kept in <store>/.git/topictree/aside/1/files/README.md. This store folder's version against the one now in place:
+@@ line 4
+ Kept by TopicTree.
++
++More (machine A).
+Redo each change on the file as it is now and check it in again (topictree checkin Devices/nas.md; topictree checkin README.md); a generated write (an entry, a checkbox, a record) is run again. When everything is redone, drop what was set aside: topictree resolve --drop 1.

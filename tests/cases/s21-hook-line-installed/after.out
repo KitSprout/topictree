@@ -1,0 +1,9 @@
+--- pre-commit
+#!/bin/sh
+# TopicTree's hook line, written by topictree init. TopicTree does not rewrite this file; topictree check reports the line when it is missing.
+topictree_git=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -d "$topictree_git/topictree" ] || topictree_git=$(git rev-parse --absolute-git-dir); [ ! -e "$topictree_git/topictree/topictree" ] || "$topictree_git/topictree/topictree" hook pre-commit || exit 1
+--- pre-push
+#!/bin/sh
+# TopicTree's hook line, written by topictree init. TopicTree does not rewrite this file; topictree check reports the line when it is missing.
+topictree_git=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -d "$topictree_git/topictree" ] || topictree_git=$(git rev-parse --absolute-git-dir); [ ! -e "$topictree_git/topictree/topictree" ] || { cat >"$topictree_git/topictree/pre-push-input" && "$topictree_git/topictree/topictree" hook pre-push "$@" <"$topictree_git/topictree/pre-push-input" && exec <"$topictree_git/topictree/pre-push-input"; } || exit 1
+--- core.hooksPath: not set

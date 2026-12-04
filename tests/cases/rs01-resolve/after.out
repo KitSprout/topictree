@@ -1,0 +1,6 @@
+the remote holds the commit
+The battery is new (machine B).
+The battery is old (machine A).
+set aside by topictree resolve: 1 (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)
+  1  pages/ups.md  (made 2026-11-16T09:30:00, just now)
+0

@@ -1,0 +1,21 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: note
+host: nas
+topic: ups
+---
+Moved the UPS to the rack.
+Topic: power
+--- the commit's message
+note ups: Moved the UPS to the rack
+
+Moved the UPS to the rack.
+  Topic: power
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: note
+Topic: ups
+Written-by: topictree
+--- the remote
+the remote holds the commit

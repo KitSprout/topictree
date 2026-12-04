@@ -1,0 +1,2 @@
+topictree check: lists/room.md: a change of a list file needs the user's confirmation, and a plain commit on dev carries no confirmation of the user's: check it in with topictree checkin lists/room.md, which keeps it for the user's confirmation, or make the change in a worktree (topictree worktree add <name>), where the user's merge of the pull request confirms it
+exit 1

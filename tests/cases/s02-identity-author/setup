@@ -1,0 +1,1 @@
+printf 'author:\n  name: Home Agent\n  email: agent@example.com\n' >>"$1/topictree.yaml"

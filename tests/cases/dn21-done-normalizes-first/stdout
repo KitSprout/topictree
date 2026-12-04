@@ -1,0 +1,7 @@
+note: Devices/nas.md was not normalized in the store (line endings, a byte order mark or NFC); that is committed alone first.
+Devices/nas.md (the file is also normalized: line endings, a byte order mark or NFC)
+@@ line 6
+ # NAS
++
++In the rack.
+Checked in Devices/nas.md; pushed.

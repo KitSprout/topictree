@@ -1,0 +1,1 @@
+A retired value that YAML could read as a number is read as its text.

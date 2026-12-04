@@ -1,0 +1,10 @@
+add
+task
+--title
+Fit the new battery
+--topic
+ups
+--set
+state=waiting
+--set
+blocked_by=20261101-000000-nas-ffff

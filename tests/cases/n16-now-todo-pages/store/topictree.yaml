@@ -1,0 +1,15 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  task:
+    state: status
+    path: '{title}.md'
+    topic: required
+    checkboxes: ["## Steps"]
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'Tasks/': {kind: task}
+

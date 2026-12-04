@@ -1,0 +1,2 @@
+topictree: topic: 'attic' is not in the store's tree. Fix: use a value of the tree (topictree topic list --store personal prints them) or an open topic (topictree find --store personal --kind topic lists them), or add it first: topictree topic add --store personal <slug> --under <node> makes an open topic, topictree value add --store personal <the tree's list file> <value> proposes a value of the tree.
+Nothing written.

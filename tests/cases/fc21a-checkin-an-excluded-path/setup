@@ -1,0 +1,2 @@
+sed -i.bak "s|^  'archive/': {write: frozen}$|  'archive/': {write: frozen}\n  'private/': {kind: excluded}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+mkdir -p "$1/private" && printf '%s\n' secret >"$1/private/x.md"

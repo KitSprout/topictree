@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+[ -f "$1/records/2026-11/16/20261116-080000-mac-0001.md" ] && echo "the remote's record is in the store folder" || echo "the remote's record is not in the store folder"
+echo "origin/dev as the store folder knows it: $(git -C "$1" log -1 --format=%s refs/remotes/origin/dev)"

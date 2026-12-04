@@ -1,0 +1,8 @@
+note: 1 commit on the remote is not taken in, because this store folder's own commits (1) wait to be pushed; topictree sync, or the next write, takes it in.
+storage: Disks, pools and backups.
+  nas-backup - Nightly backups of the NAS.  [also: network]  [names: NAS backup]
+network: Routers, switches, Wi-Fi and VPN.
+  wifi-mesh - Wi-Fi mesh coverage at home.  (was: wifi)
+power: The UPS and the wiring.  (was: electric)
+  ups - The UPS and its shutdown rules.
+media: The old music and video library.  (retired)

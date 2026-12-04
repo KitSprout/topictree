@@ -1,0 +1,1 @@
+printf 'sync: rebase\n' >>"$1/topictree.yaml"

@@ -1,0 +1,1 @@
+printf '%s\n' '' 'More.' >>"$1/README.md"

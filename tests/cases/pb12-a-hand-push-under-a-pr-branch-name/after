@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../after-lib.sh"
+git -C "$1" push -q origin tmp:refs/heads/topictree/20260101-000000-nas-0000 2>&1 | grep 'topictree check'
+echo "branches on the remote: $(git -C "$2" branch --list 'topictree/*' | wc -l | tr -d ' ')"

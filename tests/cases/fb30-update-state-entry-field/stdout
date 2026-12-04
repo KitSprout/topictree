@@ -1,0 +1,13 @@
+tasks/2026/11/2026-11-20 Draft the report.md
+@@ line 4
+ topic: work
+-status: todo
++status: waiting
++owner:
++  - ann
+ ---
+@@ line 12
+ ### 2026-11-20 Outline [2h]
++
++### 2026-11-26 Sent to Ann for review [0h]
+Recorded waiting for 20261120-090000-nas-0a01 as 20261120-090000-nas-0a01/2026-11-26/1 (tasks/2026/11/2026-11-20 Draft the report.md); pushed.

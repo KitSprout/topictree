@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+echo "the remote: $(git -C "$2" log -1 --format=%s dev)"
+tt "$1" status | grep -c "^pushes held back since" || true

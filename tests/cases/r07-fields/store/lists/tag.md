@@ -1,0 +1,2 @@
+- urgent: Needs doing today.
+- cheap: Costs little.

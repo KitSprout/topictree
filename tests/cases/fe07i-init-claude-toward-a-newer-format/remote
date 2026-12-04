@@ -1,0 +1,5 @@
+git -C "$1" pull -q "$2" dev
+git -C "$1" checkout -q -b newer
+printf 'format: 4\nowners: [owner@example.com]\n' >"$1/topictree.yaml"
+git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -qam "format 4 on newer"
+git -C "$1" push -q "$2" newer

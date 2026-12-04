@@ -1,0 +1,1 @@
+Run by an agent, init sets nothing up in Claude Code, and prints how to set it up later instead of skipping silently: 'Claude Code is not set up for TopicTree on this machine; topictree setup claude does it (the user approves that command).'

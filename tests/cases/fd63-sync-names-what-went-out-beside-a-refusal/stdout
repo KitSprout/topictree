@@ -1,0 +1,4 @@
+sync: stopped, the pull-request branch topictree/20261127-093100-nas-0000 is not pushed: the push failed: remote: not this one ! [remote rejected] topictree/20261127-093100-nas-0000 -> topictree/20261127-093100-nas-0000 (pre-receive hook declined) error: failed to push some refs to '<store>/.git/remote.git'
+Pushed the pull-request branch topictree/20261127-093000-nas-0000.
+Pull-request branches waiting in this store folder: 1; the next topictree sync pushes them.
+Commits waiting: 0.

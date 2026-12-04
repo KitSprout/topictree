@@ -1,0 +1,24 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: note
+host: nas
+job: weekly-review
+topic: ups
+---
+Checked the battery.
+--- the commit's message
+note ups: Checked the battery
+
+Checked the battery.
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: note
+Topic: ups
+Job: weekly-review
+Written-by: topictree
+--- the remote
+the remote holds the commit
+--- shown by log and by find --json
+1
+1

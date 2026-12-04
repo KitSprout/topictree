@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+git --git-dir="$2" update-ref refs/heads/dev "$(git -C "$1" rev-parse HEAD~1)"
+tt "$1" sync >/dev/null 2>&1
+echo "the remote: $(git -C "$2" log -1 --format=%s dev)"

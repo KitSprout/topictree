@@ -1,0 +1,12 @@
+2026-10-20 device 20261020-120000-nas-0d01  storage: NAS
+2026-10-21 device 20261021-120000-nas-0d02  (no topic): Router
+2026-11-01 project 20261101-090000-nas-0a01  power: UPS replacement
+2026-11-03 project Projects/rewire-rack.md  network: Rewire the rack
+2026-11-14 day day-2026-11-14  (no topic): 2026-11-14
+2026-11-15 day day-2026-11-15  (no topic): 2026-11-15
+
+counted: 6; without a main topic: 3; topic not in the tree: 0; test records left out: 0
+by kind:
+  day      2  33.4%
+  device   2  33.3%
+  project  2  33.3%

@@ -1,0 +1,1 @@
+topictree: the change would bring a problem: Daily/2026/11/2026-11-15.md:7: '### 09:59—no space after the time' starts like an entry of "### {time} {title}" but does not match it, so it starts an entry of its own, marked invalid. Fix: write it as the template has it, or change the line so that it no longer starts like one. Nothing written.

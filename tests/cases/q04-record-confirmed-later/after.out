@@ -1,0 +1,19 @@
+---
+id: 20261117-100000-nas-0000
+time: 2026-11-17T10:00:00
+kind: note
+host: nas
+topic: ups
+---
+Cleaned the UPS fan.
+--- the commit's message
+note ups: Cleaned the UPS fan
+
+Cleaned the UPS fan.
+
+Record: records/2026-11/17/20261117-100000-nas-0000.md
+Op: note
+Topic: ups
+Written-by: topictree
+--- the remote
+the remote holds the commit

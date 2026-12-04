@@ -1,0 +1,1 @@
+printf "A note kept by hand.\n" >"$1/notes.txt"

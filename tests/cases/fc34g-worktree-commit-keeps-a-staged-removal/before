@@ -1,0 +1,3 @@
+git -C "$1" worktree add -q --no-track -b nas/docs "$1.worktrees/docs" HEAD
+git -C "$1.worktrees/docs" rm -q --cached devices/nas.md
+printf '%s\n' '' 'Replaced.' >>"$1.worktrees/docs/devices/nas.md"

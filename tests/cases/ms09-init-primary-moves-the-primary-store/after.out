@@ -1,0 +1,5 @@
+store.personal=<store>
+cmd.personal=ttp
+store.home=<run>/home-store
+cmd.home=tth
+primary=home

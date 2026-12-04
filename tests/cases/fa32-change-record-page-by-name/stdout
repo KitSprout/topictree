@@ -1,0 +1,3 @@
+records/2026-11/20/20261120-100003-nas-0003.md:7: page: 'topics/hall.md' is not the topic's page, a file named home.md. Fix: correct the page or the topic. A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
+Missing list files, each read as an empty list: lists/owner.md.
+1 problem in 1 file.

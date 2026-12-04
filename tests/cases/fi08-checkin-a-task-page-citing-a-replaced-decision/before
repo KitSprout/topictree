@@ -1,0 +1,1 @@
+printf -- "- 2026-11-22 Booked the boiler service (20261121-090000-nas-0002)\n" >>"$1/tasks/2026-11-21 Replace the filter.md"

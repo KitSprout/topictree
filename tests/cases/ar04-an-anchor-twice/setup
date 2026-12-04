@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../write-store-extras.sh"
+extras "$1"
+sed -i.bak "s/^- 2026-11-08 318 Weekly reading$/- 2026-11-08 318 Weekly reading ^w2/" "$1/Meters/water.md" && rm "$1/Meters/water.md.bak"

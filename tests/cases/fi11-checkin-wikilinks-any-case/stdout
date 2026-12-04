@@ -1,0 +1,6 @@
+warning: tasks/2026-11-21 Replace the filter.md line 13: [[Home|the house]] differs in case from topics/home.md, which a site built from the store may not find
+tasks/2026-11-21 Replace the filter.md
+@@ line 13
+ - 2026-11-21 Opened
++- 2026-11-22 See [[home]] and [[Home|the house]] and [[topics/home#What it is]]
+Checked in tasks/2026-11-21 Replace the filter.md; pushed.

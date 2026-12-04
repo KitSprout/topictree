@@ -1,0 +1,1 @@
+topictree: work/2026-11-21 Replace the filter.md: the task is closed (state: done) and no entry is added to it; set its state back to todo in the file by hand, then close it with topictree update 20261121-100000-nas-0003 --set state=done, its text on stdin, which writes the closing entry. Nothing written.

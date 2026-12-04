@@ -1,0 +1,1 @@
+A write drops a pull-request branch the configured branch holds; the remote branch is never deleted.

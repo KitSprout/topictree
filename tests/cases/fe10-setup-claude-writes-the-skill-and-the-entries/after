@@ -1,0 +1,2 @@
+grep -o '"[^"]*"' "$(dirname "$1")/claude/settings.json" | sed 's/^"//; s/"$//' | awk '$0=="allow"||$0=="ask"||$0=="deny"{k=$0;next} k!=""{print k": "$0}'
+ls "$(dirname "$1")/claude/skills/topictree" | LC_ALL=C sort

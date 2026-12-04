@@ -1,0 +1,8 @@
+. "$(dirname "$0")/../../after-lib.sh"
+commits "$1"
+pushed "$1" "$2"
+git -C "$1" status --porcelain
+git -C "$2" log -1 --format=%s topictree/20261116-093000-nas-0000
+git -C "$2" show topictree/20261116-093000-nas-0000:Plans/roadmap.md | tail -n 1
+TT_ENV=
+tt "$1" status | grep -A 1 "^pull-request branches"

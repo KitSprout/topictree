@@ -1,0 +1,2 @@
+topictree check: topictree.yaml: this file may not be deleted
+exit 1

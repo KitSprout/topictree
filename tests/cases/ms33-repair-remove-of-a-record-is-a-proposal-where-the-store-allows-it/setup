@@ -1,0 +1,1 @@
+printf 'remove_records: true\n' >>"$1/topictree.yaml"

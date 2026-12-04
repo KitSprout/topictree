@@ -1,0 +1,3 @@
+git -C "$1" worktree add -q --no-track -b nas/rooms "$1.worktrees/rooms" HEAD
+printf '%s\n' '- study: upstairs' >>"$1.worktrees/rooms/lists/room.md"
+sed -i.bak "s/^room: hall$/room: imaginary/" "$1.worktrees/rooms/devices/nas.md" && rm "$1.worktrees/rooms/devices/nas.md.bak"

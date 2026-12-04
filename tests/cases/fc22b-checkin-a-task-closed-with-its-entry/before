@@ -1,0 +1,2 @@
+sed -i.bak "s/^state: todo$/state: done/" "$1/tasks/2026-11-21 Replace the filter.md" && rm "$1/tasks/2026-11-21 Replace the filter.md.bak"
+printf '%s\n' '- 2026-11-27 Replaced' >>"$1/tasks/2026-11-21 Replace the filter.md"

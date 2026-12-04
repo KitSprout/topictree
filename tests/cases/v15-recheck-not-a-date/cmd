@@ -1,0 +1,10 @@
+add
+task
+--title
+Wait for the battery recall notice
+--topic
+ups
+--set
+state=monitoring
+--set
+recheck=soon

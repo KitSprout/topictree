@@ -1,0 +1,8 @@
+note: 1 item under it is still open, and stays as it is.
+Projects/ups-replacement.md
+@@ line 10
+ ## Todo
+-- [ ] Compare two models
++- [x] Compare two models
+   - [ ] Ask for a quote
+Closed checkbox 20261101-090000-nas-0a01/x/ba5a179e as done (Projects/ups-replacement.md); pushed.

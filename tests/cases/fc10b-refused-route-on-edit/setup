@@ -1,0 +1,1 @@
+sed -i.bak "s|'devices/': {kind: device}|'devices/': {kind: device, route: refused}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"

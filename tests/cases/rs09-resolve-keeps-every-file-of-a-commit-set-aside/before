@@ -1,0 +1,9 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" sync off >/dev/null
+printf "\nIn the rack (machine A).\n" >>"$1/Devices/nas.md"
+printf "\nMore (machine A).\n" >>"$1/README.md"
+tt "$1" checkin Devices/nas.md README.md >/dev/null 2>&1
+[ $? = 3 ] || exit 1
+tt "$1" sync on >/dev/null
+tt "$1" sync >/dev/null 2>&1
+[ $? = 3 ] || exit 1

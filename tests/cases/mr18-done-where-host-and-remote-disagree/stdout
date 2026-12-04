@@ -1,0 +1,8 @@
+pr topictree/20261116-093000-nas-0000
+Plans/roadmap.md
+@@ line 4
+ Move the backups to the second pool.
++
++Then retire the old pool.
+The change is committed on the branch topictree/20261116-093000-nas-0000, made from dev as the remote holds it, and that branch is pushed. Nothing is written on dev: the path is back as dev holds it in this store folder, and the change arrives when the user merges the merge request.
+The store's host setting is gitlab and this store folder's remote is on github.com, so topictree pr cannot open the merge request (topictree pr list says what to change): it is opened by hand for that branch.

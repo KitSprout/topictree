@@ -1,0 +1,4 @@
+mkdir -p "$1/records/2026-11/16" &&
+	printf -- '---\nid: 20261116-090000-nas-0001\ntime: 2026-11-16T09:00:00\nkind: note\nhost: nas\ntopic: nas-backup\n---\nA note written by hand.\n' >"$1/records/2026-11/16/20261116-090000-nas-0001.md" &&
+	git -C "$1" add records &&
+	git -C "$1" -c user.name=hand -c user.email=hand@example.invalid commit -q -m "note nas-backup: A note written by hand"

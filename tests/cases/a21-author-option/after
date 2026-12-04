@@ -1,0 +1,3 @@
+git -C "$1" -c user.name=Script -c user.email=report-job@example.invalid commit -q --author='Owner <owner@example.com>' -m 'a hand change' 2>&1
+echo "exit $?"
+git -C "$1" log -1 --format='author %ae, committer %ce'

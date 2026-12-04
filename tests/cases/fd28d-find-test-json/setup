@@ -1,0 +1,2 @@
+mkdir -p "$1/records/2026-11/22"
+printf -- '---\nid: 20261122-090000-nas-0004\ntime: 2026-11-22T09:00:00\nkind: note\nhost: nas\ntopic: home\ntest: yes\n---\nA test note.\n' >"$1/records/2026-11/22/20261122-090000-nas-0004.md"

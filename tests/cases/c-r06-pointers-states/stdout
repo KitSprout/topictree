@@ -1,0 +1,11 @@
+records/2026-11/10/20261110-090300-nas-0004.md:4: kind: progress records are not part of format 3; a task is a page in the task folder and a checkbox a line in a page. Fix: remove the record from the records folder by hand (a commit of the user's, or a worktree and a pull request), and write what it holds as a task if it is still wanted. A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
+records/2026-11/10/20261110-090400-nas-0005.md:6: ref: '20261110-090000-nas-0001' names no record. Fix: correct the id. A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
+records/2026-11/10/20261110-090500-nas-0006.md:6: ref: '20261110-090300-nas-0004' names no record. Fix: correct the id. A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
+records/2026-11/10/20261110-090600-nas-0007.md:7: amends: 'not-an-id' is not a record id. Fix: write the id of the record it names. A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
+tasks/2026-11-10 A todo in a state the store does not have.md:4: state: 'started' is not a state of this store (todo, waiting, deferred, monitoring, done, dropped). Fix: write one of them.
+tasks/2026-11-10 A todo that waits for nobody.md:1: the task page is monitoring and has no recheck. Fix: add recheck: <yyyy>-<mm>-<dd> to its frontmatter.
+tasks/2026-11-10 A todo with a recheck that is no date.md:4: recheck: 'next week' is not a date, <yyyy>-<mm>-<dd>. Fix: correct it.
+tasks/2026-11-10 A todo with a recheck that is no date.md:5: parent: '20261110-090700-nas-0008' names no task page of this store. Fix: write the id of a task page, or remove parent:.
+tasks/2026-11-10 A todo with a recheck that is no date.md:6: blocked_by: '20261101-000000-nas-ffff' names no record, page or entry. Fix: correct the id.
+tasks/2026-11-10 A todo with a recheck that is no date.md:8: owner: 'boss' is not a value of lists/owner.md. Fix: use one of its values, or propose the new one with topictree value add owner boss.
+10 problems in 7 files.

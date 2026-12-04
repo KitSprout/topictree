@@ -1,0 +1,1 @@
+git -C "$1" log --format=%s -1; git -C "$1" log --format=%s -1 origin/dev; git -C "$1" ls-remote origin dev | wc -l | tr -d " "

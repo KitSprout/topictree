@@ -1,0 +1,16 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kind_key: type
+fields:
+  status: {type: text}
+  parent: {type: text, kinds: [task]}
+  hours: {type: number, kinds: [task]}
+kinds:
+  task:
+    path: '{yyyy}/{mm}/{date} {title}.md'
+    state: status
+    entries:
+      - {upper: '## Work Log', start: '- {date} {title} ({hours} h)'}
+paths:
+  'tasks/': {kind: task}

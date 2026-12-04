@@ -1,0 +1,1 @@
+sync on format 3 in rebase mode stops on a conflict and leaves nothing of it.

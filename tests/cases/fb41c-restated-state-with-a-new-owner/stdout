@@ -1,0 +1,7 @@
+tasks/2026-11-20 Fix the door.md
+@@ line 6
+ q: Q5
++owner:
++  - bob
+ ---
+Changed owner on Q5 (tasks/2026-11-20 Fix the door.md); its entry stands already (20261120-090000-nas-0a01/2026-11-20/1); pushed.

@@ -1,0 +1,3 @@
+Tasks/Fit the new battery.md:1: the task page is waiting and has no owner or blocked_by naming an item. Fix: add owner: or blocked_by: to its frontmatter.
+Tasks/Fit the new battery.md:6: blocked_by: '20261105-090000-nas-0b01/x/58eedc31' is the id of an entry or a checkbox, which moves when its page changes. Fix: name the page or a record instead; a checkbox, or an entry whose start line is a list line, can be given an anchor first (topictree anchor 20261105-090000-nas-0b01/x/58eedc31; an entry with --fingerprint) and is then named by the id that prints.
+2 problems in 1 file.

@@ -1,0 +1,17 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  hour: {type: number, min: 0, max: 24, pending: "~", kinds: [note]}
+  due: {type: date, kinds: [note]}
+  at: {type: time, kinds: [note]}
+  source: {type: link, kinds: [note]}
+  room: {type: list, kinds: [note], required: true}
+  tag: {type: list, many: true, kinds: [note]}
+  remark: {type: text, kinds: [note], pending: ""}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

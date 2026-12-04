@@ -1,0 +1,1 @@
+A worktree's commit stops where a path holds a version staged by hand and a newer one in the folder.

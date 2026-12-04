@@ -1,0 +1,18 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  log:
+    path: '{title}.md'
+    entries:
+      - lower: "## Archive"
+        start: "### {date} {title}"
+      - upper: "## Archive"
+        start: "### {date} {title}"
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  'Logs/': {kind: log}
+

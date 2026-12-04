@@ -1,0 +1,1 @@
+topictree: the change would bring a problem: Events/2026-11-12 Fair.md:3: happened: 2026-11-13 differs from the date in the path, 2026-11-12; the page's date comes from happened:. Fix: make them the same: correct happened:, or rename the file. Nothing written.

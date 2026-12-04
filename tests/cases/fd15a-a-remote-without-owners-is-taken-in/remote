@@ -1,0 +1,5 @@
+git -C "$1" pull -q "$2" dev
+sed -i.bak "s/^owners: \[owner@example.com\]$/owners: []/" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+git -C "$1" add -A
+git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -m "settings: no owners"
+git -C "$1" push -q "$2" dev

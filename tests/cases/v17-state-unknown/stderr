@@ -1,0 +1,2 @@
+topictree: --set state: 'partly done' is not a state of this store (todo, waiting, deferred, monitoring, done, dropped). Fix: write one of them; free text goes in the entry's text.
+Nothing written.

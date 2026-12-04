@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+msg "$1"
+echo "--- the record's job key"
+grep '^job:' "$1/records/2026-11/16/20261116-093000-nas-0000.md"

@@ -1,0 +1,12 @@
+topictree.yaml:8: kind 'note' has a name that format 3 keeps for itself: decision, note, fix, topic, change, refile, task, record, page, list, asset and excluded. Fix: rename it (kind_value may still be that word); until then the kind is left out.
+topictree.yaml:10: page kind name 'Report' is not lowercase letters and digits, with hyphens only between them. Fix: rename it; until then the kind is left out.
+topictree.yaml:12: kind 'nopath' has no folder, and without kind_key its pages cannot be found. Fix: give it a folder with a paths entry, such as '<folder>/': {kind: nopath}, or add kind_key:; until then kind 'nopath' is left out.
+topictree.yaml:15: kinds.where.path: {place} is not a path placeholder. Fix: use {yyyy}, {mm}, {dd}, {date} or {title}; until then kind 'where' is left out.
+topictree.yaml:18: kinds.daily: id: date needs a path that holds a full date. Fix: put {date}, or {yyyy}, {mm} and {dd}, in the path; until then kind 'daily' is left out.
+topictree.yaml:21: kinds.idea.date: 'created' is not a declared field of type date. Fix: declare it under fields with type: date; until then kind 'idea' is left out.
+topictree.yaml:25: kinds.log.entries: {tags2} is a field with many values; a line template takes one value. Fix: use a field with one value; until then kind 'log' is left out.
+topictree.yaml:28: kinds.task.checkboxes: 'Tasks' is not a heading line. Fix: write the heading as in the page, such as "## Tasks"; until then kind 'task' is left out.
+topictree.yaml:32: todo: is a key of format 2, which format 3 does not read. Fix: write the task kind's keys under kinds: task:, its state field as state: <field>; until then the key is not read.
+Missing list files, each read as an empty list: lists/area.md, lists/owner.md, lists/tags2.md.
+9 problems in 1 file.
+topictree.yaml has 9 problems that stop writing commands until they are fixed.

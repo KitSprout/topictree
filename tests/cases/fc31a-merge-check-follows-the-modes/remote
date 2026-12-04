@@ -1,0 +1,4 @@
+git -C "$1" pull -q "$2" dev
+printf '%s\n' 'Sold in 2026.' >>"$1/devices/old/router.md"
+git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -am "Another machine changes a frozen body"
+git -C "$1" push -q "$2" HEAD:dev

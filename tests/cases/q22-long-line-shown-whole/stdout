@@ -1,0 +1,10 @@
+proposed p569e5d
+Nothing is written yet: this change needs the user's confirmation (lists/room.md is a list file).
+lists/room.md
+@@ line 5
+ - living-room: The living room. (was: lounge)
++- garage: The garage, where the car, the bicycles, the ladder and the garden tools are kept, and where the spare keys of the house hang behind the door.
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p569e5d 'lists/room.md
++- garage: The garage, where the car, the bicycles, the ladder and the garden tools are kept, and where the spare keys of the house hang behind the door.'
+If they decline: topictree discard p569e5d. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

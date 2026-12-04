@@ -1,0 +1,10 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  task:
+    entries:
+      - upper: "## Log"
+        start: "- {title}"
+paths:
+  'tasks/': {kind: task}

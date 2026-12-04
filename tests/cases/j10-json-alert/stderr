@@ -1,0 +1,2 @@
+ALERT: commit <commit> (by other@example.invalid), which arrived from the remote, brings a line that looks like an e-mail address: records/2026-11/15/20261115-100000-mac-f001.md line 9. Take the line out with topictree repair records/2026-11/15/20261115-100000-mac-f001.md, the whole corrected file on stdin (a proposal the user confirms). The history keeps the line: taking it out there is the user's decision, by the data repository's docs/procedures.md. Tell the user.
+1 format problem in 1 file; topictree check lists them.

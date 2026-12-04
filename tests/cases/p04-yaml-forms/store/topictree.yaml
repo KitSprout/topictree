@@ -1,0 +1,17 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+language: &lang zh-Hant
+refuse:
+  secrets: !!bool false
+  personal_data: false
+  secrets: true
+sync: *lang
+detail: false
+detail: true
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

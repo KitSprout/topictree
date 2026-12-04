@@ -1,0 +1,10 @@
+printf -- "- 09:10 wrote into the log\n" >>"$1/Daily/2026/11/2026-11-15.md" &&
+	printf "\nThen wait a minute.\n" >>"$1/Guides/howto.md" &&
+	printf "\nThen the media library.\n" >>"$1/Plans/roadmap.md" &&
+	printf "\nOne more term.\n" >>"$1/Legal/terms.md" &&
+	printf "More.\n" >>"$1/Private/secret.md" &&
+	printf -- "- garage: The garage.\n" >>"$1/lists/room.md" &&
+	printf "\nAnd a line added later.\n" >>"$1/Old/2020.md" &&
+	printf "language: en\n" >>"$1/topictree.yaml" &&
+	git -C "$1" rm -q pages/ups.md &&
+	git -C "$1" add -A

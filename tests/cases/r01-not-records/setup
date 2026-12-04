@@ -1,0 +1,5 @@
+#!/bin/sh
+# a record that is a symbolic link to a file that would be a valid record
+r="$1/records/2026-11/10"
+printf '%s\n' '---' 'id: 20261110-090100-nas-0002' 'time: 2026-11-10T09:01:00' 'kind: note' 'host: nas' 'topic: storage' '---' 'Reached through a link.' >"$1/outside.md"
+ln -s ../../../outside.md "$r/20261110-090100-nas-0002.md"

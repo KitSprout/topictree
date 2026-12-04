@@ -1,0 +1,1 @@
+printf -- '---\nid: 20261020-130000-nas-0e01\n---\n# Power meter\n\n- 2026-11-01 1520x Monthly reading\n' >"$1/Meters/power.md"

@@ -1,0 +1,1 @@
+topictree: tasks/2026-11-20 Fix the door.md holds entry lines outside their section '## Log' (topictree check lists them), and a write there would leave them so: put the heading back above them first. Nothing written.

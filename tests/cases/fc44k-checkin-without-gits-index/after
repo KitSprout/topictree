@@ -1,0 +1,2 @@
+git -C "$1" ls-files -s | wc -l | tr -d " "
+git -C "$2" show dev:new.txt

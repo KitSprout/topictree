@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" sync off >/dev/null
+printf '\nThen retire the old pool.\n' >>"$1/Plans/roadmap.md"
+tt "$1" checkin Plans/roadmap.md >/dev/null 2>&1
+[ $? = 3 ] || exit 1
+tt "$1" sync on >/dev/null

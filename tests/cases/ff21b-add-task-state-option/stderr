@@ -1,0 +1,1 @@
+topictree: unknown option --state for topictree add task; it takes --title '<text>', --date <yyyy>-<mm>-<dd>, --topic <t>, --also <t>,…, --detail <d>,…, --set <key>=<value>, --series <letters> and --parent <task>, and the page's text on stdin. Nothing written.

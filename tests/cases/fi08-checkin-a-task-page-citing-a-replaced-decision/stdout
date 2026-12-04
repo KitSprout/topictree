@@ -1,0 +1,6 @@
+warning: tasks/2026-11-21 Replace the filter.md line 13 cites 20261121-090000-nas-0002, which was replaced by 20261122-090000-nas-0004; update the entry
+tasks/2026-11-21 Replace the filter.md
+@@ line 13
+ - 2026-11-21 Opened
++- 2026-11-22 Booked the boiler service (20261121-090000-nas-0002)
+Checked in tasks/2026-11-21 Replace the filter.md; pushed.

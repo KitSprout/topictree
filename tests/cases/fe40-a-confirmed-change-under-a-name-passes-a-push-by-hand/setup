@@ -1,0 +1,4 @@
+printf "author: {name: Claude HA, email: claude-ha@example.org}\n" >>"$1/topictree.yaml"
+sed -i.bak "s#^  'archive/': {write: frozen}#  'archive/': {write: frozen}\n  'docs/': {route: ask}#" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+mkdir -p "$1/docs"
+printf "# Guide\n\nOld.\n" >"$1/docs/guide.md"

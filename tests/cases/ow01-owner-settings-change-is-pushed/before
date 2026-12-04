@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+sed 's/^  room: {type: list, kinds: \[note, task\]}$/  room: {type: list, kinds: [note, task], required: true}/' "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml"
+git -C "$1" add topictree.yaml
+hand_commit owner "$1" | tail -n 1

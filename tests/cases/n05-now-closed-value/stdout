@@ -1,0 +1,9 @@
+== network: Routers, switches, Wi-Fi and VPN.  [area]
+
+Decisions in force (1):
+- 20261114-203000-nas-b002  2026-11-14  [also: nas-backup]
+  Back up the NAS every night to the second pool and weekly off site.
+
+Open tasks (1):
+- 20261113-090000-mac-c005  2026-11-13  page tasks/2026-11-13 Measure the signal in the office.md  [wifi-mesh]
+  Measure the signal in the office

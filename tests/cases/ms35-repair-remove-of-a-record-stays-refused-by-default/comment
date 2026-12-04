@@ -1,0 +1,1 @@
+Without remove_records: true, repair <id> --remove of a valid record stays refused.

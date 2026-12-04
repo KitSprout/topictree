@@ -1,0 +1,12 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+langauge: zh-Hant
+fields:
+  hour: {type: number, unit: h}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

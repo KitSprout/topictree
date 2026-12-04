@@ -1,0 +1,4 @@
+printf 'A hand note.\n' >"$1/docs/hand.md" &&
+	git -C "$1" add docs/hand.md &&
+	git -C "$1" -c user.name=hand -c user.email=hand@example.invalid commit -q -m "docs: a hand note" &&
+	printf 'other, being edited here\n' >"$1/docs/other.md"

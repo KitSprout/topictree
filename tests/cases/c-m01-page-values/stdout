@@ -1,0 +1,6 @@
+Devices/a.md:1: the required field price is missing or empty. Fix: add it.
+Devices/a.md:4: bought: '2026-13-01' is not a date, <yyyy>-<mm>-<dd>. Fix: correct it.
+Devices/a.md:5: room: 'cellar' is not a value of lists/room.md. Fix: use one of its values, or propose the new one with topictree value add room cellar.
+Devices/b.md:3: topic: 'nas-bakup' is not in the store's tree. Fix: use a value of the tree (topictree topic list prints them) or an open topic (topictree find --kind topic lists them), or add it first: topictree topic add <slug> --under <node> makes an open topic, topictree value add <the tree's list file> <value> proposes a value of the tree.
+Missing list files, each read as an empty list: lists/owner.md.
+4 problems in 2 files.

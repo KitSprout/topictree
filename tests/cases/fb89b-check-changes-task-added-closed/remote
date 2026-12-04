@@ -1,0 +1,3 @@
+cd "$1"
+printf -- "---\nid: 20261126-090000-nas-0a09\ntopic: home\nstate: done\nq: Q9\n---\n# Done before it was written down\n\n## Log\n" > "tasks/2026-11-26 Done before.md"
+git add -A && git -c user.name=Owner -c user.email=owner@example.com commit -qm "a done task" && git push -q "$2" HEAD:dev

@@ -1,0 +1,7 @@
+== store home, <run>/home-store
+home: the home
+garden: the garden
+
+== store personal (primary), <store>
+home: the home
+garden: the garden

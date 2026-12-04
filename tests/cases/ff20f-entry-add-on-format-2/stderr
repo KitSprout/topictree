@@ -1,0 +1,1 @@
+topictree: usage: topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close], with the entry's text on stdin (its first line is the entry's title). Nothing written.

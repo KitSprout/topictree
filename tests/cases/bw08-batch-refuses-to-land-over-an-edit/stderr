@@ -1,0 +1,1 @@
+topictree: batch: tasks/2026-11-20 Fix the door.md holds a change that is not committed, and the batch would write over it: check it in first (topictree checkin 'tasks/2026-11-20 Fix the door.md'), then run the batch again. No write of the batch is written.

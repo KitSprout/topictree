@@ -1,0 +1,2 @@
+# A declared list without its file: the list counts as empty.
+rm -f "$1/lists/room.md"

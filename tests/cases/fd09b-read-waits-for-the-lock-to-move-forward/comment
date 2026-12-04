@@ -1,0 +1,1 @@
+With a commit to take in, the read waits 2 s for the lock; still held, it shows the folder as it is.

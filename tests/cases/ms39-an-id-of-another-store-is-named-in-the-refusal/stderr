@@ -1,0 +1,1 @@
+topictree: no page has the id 20261101-080000-nas-0004; topictree find --store personal --part page lists the pages, and topictree add --store personal <kind> makes one. Store home holds 20261101-080000-nas-0004: give --store home after the command word. Nothing written.

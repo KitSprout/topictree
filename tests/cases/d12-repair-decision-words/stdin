@@ -1,0 +1,17 @@
+---
+id: 20261112-110000-nas-e003
+time: 2026-11-12T11:00:00
+kind: decision
+host: nas
+topic: ups
+---
+Shut the NAS down after five minutes on battery.
+
+## Words
+「停電十分鐘就關機」
+
+## Premises
+The battery lasts fifteen minutes.
+
+## Overrides
+Nothing.

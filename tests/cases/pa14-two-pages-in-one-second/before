@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../after-lib.sh"
+printf 'The main router.\n' | tt "$1" add device --title router --topic network >/dev/null 2>&1

@@ -1,0 +1,1 @@
+With two stores registered and no primary store, a write that names no store is refused, naming the stores and how to choose.

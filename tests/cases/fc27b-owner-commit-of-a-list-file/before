@@ -1,0 +1,2 @@
+sed -i.bak "s/^- hall: by the door$/- entrance: by the door (was: hall)/" "$1/lists/room.md" && rm "$1/lists/room.md.bak"
+git -C "$1" add lists

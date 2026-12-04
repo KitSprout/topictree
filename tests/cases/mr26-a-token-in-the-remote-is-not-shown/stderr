@@ -1,0 +1,1 @@
+topictree: topictree pr stops: the store's host setting is not written, which counts as github, but this store folder's remote is 'http://gitlab.example.com:8929/owner/store.git', which is not on github.com. A store on GitLab writes host: gitlab in topictree.yaml; where another machine wrote it already, topictree sync brings it in.

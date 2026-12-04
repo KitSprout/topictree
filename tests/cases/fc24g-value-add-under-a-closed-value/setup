@@ -1,0 +1,1 @@
+printf '%s\n' 'tree: {levels: [area, part]}' >>"$1/topictree.yaml"

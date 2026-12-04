@@ -1,0 +1,8 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kind_key: type
+paths:
+  'tasks/': {kind: task}
+  'lists/': {kind: list}
+  'misc/': {write: edit}

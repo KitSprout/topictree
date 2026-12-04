@@ -1,0 +1,1 @@
+A path is read as it is, never as a pattern (a file named note-*.txt beside note-1.txt).

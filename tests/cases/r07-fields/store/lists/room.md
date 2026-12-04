@@ -1,0 +1,2 @@
+- office: The home office.
+- attic: The attic. (retired)

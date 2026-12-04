@@ -1,0 +1,1 @@
+A batch line that gives --store is refused before anything runs: the batch writes in one store, named to topictree batch itself.

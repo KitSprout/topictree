@@ -1,0 +1,40 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  day:
+    path: '{yyyy}/{mm}/{date}.md'
+    id: date
+    topic: none
+    entries:
+      - upper: "## Entries"
+        lower: "## Conversations"
+        start: "### {time} {title}"
+      - upper: "## Conversations"
+        lower: "## Agent Log"
+        start: "### {time} {title}"
+    checkboxes: ["## Todo"]
+    protected: ["## Agent Log"]
+  project:
+    path: '{title}.md'
+    date: created
+    entries:
+      - upper: "## Log"
+        lower: "## Notes"
+        start: "### {date} {title}"
+    checkboxes: ["## Todo"]
+  device:
+    path: '{title}.md'
+    topic: required
+fields:
+  created: {type: date}
+  status: {type: list, kinds: [project]}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  'Daily/': {kind: day}
+  'Projects/': {kind: project}
+  'Devices/': {kind: device}
+

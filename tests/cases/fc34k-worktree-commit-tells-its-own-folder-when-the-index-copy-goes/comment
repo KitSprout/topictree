@@ -1,0 +1,1 @@
+A worktree's index copy gone after its commit is told, naming the worktree's folder for the repair, never the store folder's.

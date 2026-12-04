@@ -1,0 +1,4 @@
+tasks/Q124.md:3: q: Q123 is also the value of tasks/Q123.md; a serial field's value belongs to one file. Fix: give one of the two another value of its series.
+tasks/X7.md:3: q: 'X7' is not a value of the serial field: the letters of a series, Q, C or I, then digits. Fix: write such a value, as in the store's other pages.
+tasks/q9.md:3: q: 'Q9a' is not a value of the serial field: the letters of a series, Q, C or I, then digits. Fix: write such a value, as in the store's other pages.
+3 problems in 3 files.

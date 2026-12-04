@@ -1,0 +1,1 @@
+A check-in of a path whose staged version is neither HEAD's nor the one in the folder stops, and the staged version stays.

@@ -1,0 +1,5 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+paths:
+  'tasks/': {kind: task}

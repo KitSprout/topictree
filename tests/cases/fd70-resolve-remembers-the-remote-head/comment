@@ -1,0 +1,1 @@
+resolve remembers the remote head it takes in, so a later rewind of the remote is seen and sync pushes nothing removed back.

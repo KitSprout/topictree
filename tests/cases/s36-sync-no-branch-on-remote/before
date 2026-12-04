@@ -1,0 +1,2 @@
+git init -q --bare -b main "$1.empty.git" &&
+	git -C "$1" remote set-url origin "$1.empty.git"

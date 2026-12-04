@@ -1,0 +1,20 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: fix
+host: nas
+ref: 20261112-130000-nas-d003
+---
+Only the two breakers for the rack were labelled.
+--- the commit's message
+fix ups: Labelled the breakers
+
+Only the two breakers for the rack were labelled.
+
+Corrects: 20261112-130000-nas-d003 Labelled the breakers
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: fix
+Topic: ups
+Written-by: topictree
+--- the remote
+the remote holds the commit

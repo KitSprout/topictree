@@ -1,0 +1,6 @@
+add device network: router
+
+Op: add
+Topic: network
+Written-by: topictree
+the remote holds the commit

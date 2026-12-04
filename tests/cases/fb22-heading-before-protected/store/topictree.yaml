@@ -1,0 +1,8 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  task:
+    protected: ["## My Notes"]
+paths:
+  'tasks/': {kind: task}

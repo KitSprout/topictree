@@ -1,0 +1,1 @@
+printf '%s\n' '---' 'id: 20261112-090000-nas-0003' 'happened: 2026-11-13' '---' '# Fair' >"$1/Events/2026-11-12 Fair.md"

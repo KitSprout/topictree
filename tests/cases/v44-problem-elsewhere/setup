@@ -1,0 +1,24 @@
+# An open topic under a group, and a note filed under it: moving the topic one
+# level down would put it at the detail level, where no record may be filed.
+mkdir -p "$1/records/2026-11/14"
+cat >"$1/records/2026-11/14/20261114-090000-pc-0c01.md" <<'REC'
+---
+id: 20261114-090000-pc-0c01
+time: 2026-11-14T09:00:00
+kind: topic
+host: pc
+slug: viewer
+under: software
+---
+The log viewer.
+REC
+cat >"$1/records/2026-11/14/20261114-100000-pc-0a06.md" <<'REC'
+---
+id: 20261114-100000-pc-0a06
+time: 2026-11-14T10:00:00
+kind: note
+host: pc
+topic: viewer
+---
+Added a search box to the viewer.
+REC

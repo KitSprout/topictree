@@ -1,0 +1,15 @@
+tasks/2026-11-16 Measure the signal in the living room.md (new file)
++---
++id: 20261116-093000-nas-0000
++topic: wifi-mesh
++state: monitoring
++recheck: 2026-12-10
++parent: 20261113-090000-mac-c005
++room: living-room
++---
++# Measure the signal in the living room
++
++Use the same app as in the office.
++
++## Log
+Added task 20261116-093000-nas-0000 (tasks/2026-11-16 Measure the signal in the living room.md) under 20261113-090000-mac-c005; pushed.

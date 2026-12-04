@@ -1,0 +1,3 @@
+url=$(git -C "$1" remote get-url origin)
+git -C "$1" config "url.$url.insteadOf" http://gitlab.example.com:8929/owner/store.git
+git -C "$1" remote set-url origin http://gitlab.example.com:8929/owner/store.git

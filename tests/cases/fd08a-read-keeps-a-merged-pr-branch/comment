@@ -1,0 +1,1 @@
+A read sweeps no pull-request branch: the merged one stays until a write or sync.

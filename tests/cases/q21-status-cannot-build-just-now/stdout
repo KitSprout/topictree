@@ -1,0 +1,3 @@
+proposal pa7efd7: topictree value add room garage
+made 2026-11-16T09:30:00 (just now)
+It cannot be built just now: lists/room.md holds a change that is not committed, and topictree does not write over it. The proposal stays, and can be confirmed once that is put right.

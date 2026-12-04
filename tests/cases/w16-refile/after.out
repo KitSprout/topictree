@@ -1,0 +1,22 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: refile
+host: nas
+ref: 20261110-120000-nas-d006
+topic: storage
+---
+Media is retired; the library sits on the storage pool.
+--- the commit's message
+refile storage: Archived the old music library
+
+Media is retired; the library sits on the storage pool.
+
+Refiles: 20261110-120000-nas-d006 Archived the old music library
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: refile
+Topic: storage
+Topic: media
+Written-by: topictree
+--- the remote
+the remote holds the commit

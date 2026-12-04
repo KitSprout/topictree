@@ -1,0 +1,8 @@
+topictree.yaml:4: YAML anchor &lang: anchors are not used in this file. Fix: remove it.
+topictree.yaml:6: YAML tag !!bool: explicit tags are not used in this file. Fix: remove it; values are read as written.
+topictree.yaml:8: key 'secrets' appears twice in refuse. Fix: keep one; the first is used.
+topictree.yaml:9: YAML alias *lang: aliases are not read in this file, so this entry is left out. Fix: write the value out.
+topictree.yaml:11: key 'detail' appears twice. Fix: keep one; the first is used.
+Missing list files, each read as an empty list: lists/area.md, lists/owner.md.
+5 problems in 1 file.
+topictree.yaml has 5 problems that stop writing commands until they are fixed.

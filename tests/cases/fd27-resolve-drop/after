@@ -1,0 +1,2 @@
+test -d "$1/.git/topictree/aside/1" || echo "nothing set aside"
+git -C "$1" rev-parse -q --verify refs/topictree/aside/1 >/dev/null || echo "no aside ref"

@@ -1,0 +1,1 @@
+A path the index cannot take as the write commits it (a file staged where the path's folder stands) refuses the write before the commit; the staging stays.

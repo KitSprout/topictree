@@ -1,0 +1,4 @@
+records/2026-11/12/20261112-071534-nas-01aa.md:1: the header has no topic. Fix: add topic: with the record's main topic. A later record does it: topictree refile 20261112-071534-nas-01aa.
+records/2026-11/12/20261112-071534-nas-01aa.md:4: time: '2026-11-12T07:15:34Z' is not a local time, <yyyy>-<mm>-<dd>T<hh>:<mm>:<ss>. Fix: write the store's local time, with no Z and no offset. A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
+records/2026-11/12/20261112-071534-nas-01aa.md:6: 'topics' is neither a key of a note record nor a field declared for it. Fix: remove it, or declare the field in topictree.yaml; besides id, time, kind, host, session, job and test, a note record's keys are: topic, also. A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
+3 problems in 1 file.

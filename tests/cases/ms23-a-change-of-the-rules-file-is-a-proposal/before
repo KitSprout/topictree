@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+RULES="- Household devices only; nothing personal.
+- Ask before adding a topic." new_store home "$R/home-store"
+register_store "$1" --primary
+printf -- "- One more rule.\n" >>"$R/home-store/AGENTS.md"

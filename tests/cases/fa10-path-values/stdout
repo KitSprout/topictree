@@ -1,0 +1,10 @@
+topictree.yaml:5: paths: 'records/' has kind 'records'; the built-in folder kinds are named in the singular. Fix: write kind: record; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+topictree.yaml:6: paths: 'old/' has kind archive, which format 3 writes as write: frozen. Fix: write write: frozen in its place; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+topictree.yaml:8: paths: 'misc/' has kind 'folder', which is not task, record, page, list, asset, excluded or a kind declared under kinds. Fix: write one of them; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+topictree.yaml:9: paths: 'drafts/' has write 'draft', which is not edit, add-only, frozen or append. Fix: write one of them; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+topictree.yaml:10: paths: 'shared/' has route 'open', which is not main, ask, pr or refused. Fix: write one of them; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+topictree.yaml:11: paths: 'empty/' says no kind, write or route. Fix: add kind:, write: or route:; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+topictree.yaml:12: paths: 'README.md' gives the kind page to a single file; a kind is given to a folder. Fix: end the path with / to name a folder, or write kind: excluded to leave the one file out; until then the file is not read.
+topictree.yaml:13: paths: 'topictree.yaml' gives a kind to topictree.yaml, which is TopicTree's own. Fix: remove its kind; until then the entry is not applied.
+8 problems in 1 file.
+topictree.yaml has 8 problems that stop writing commands until they are fixed.

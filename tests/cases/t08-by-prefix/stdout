@@ -1,0 +1,13 @@
+2026-11-13 task 20261113-090000-mac-c005 [todo]  wifi-mesh: Measure the signal in the office
+2026-11-13 topic 20261113-110000-nas-a005  wifi-mesh: Wi-Fi mesh coverage at home.
+2026-11-13 change 20261113-150000-nas-e001  nas-backup: Wrote the restore steps.
+
+counted: 3; without a main topic: 0; topic not in the tree: 0; test records left out: 0
+by field:room:
+  office  1  100.0%
+  (none)  2
+by level:area:
+  network  2  66.7%
+  storage  1  33.3%
+involved, by level:area (one item may appear under several values):
+  network  1

@@ -1,0 +1,8 @@
+init
+--host
+nas
+--owner
+owner@example.com
+--timezone
+Asia/Taipei
+--claude

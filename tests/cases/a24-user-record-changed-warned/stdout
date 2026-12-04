@@ -1,0 +1,3 @@
+warning: records/2026-11/11/20261111-090000-nas-d001.md: records are add-only (change M); the commit is the user's, so it is not refused; topictree check changes lists it
+What is staged passes the commit check.
+Checked as the user's commit: the author, owner@example.com, is in owners, and this shell is not an agent's.

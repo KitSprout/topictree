@@ -1,0 +1,4 @@
+topictree.yaml:5: paths: 'records/' is the records folder, and no paths entry gives the lists folder, which holds the topic tree its topics come from. Fix: add a paths entry such as 'lists/': {kind: list}.
+topictree.yaml:6: paths: 'topics/' is the topic-pages folder, and no paths entry gives the lists folder, which holds the topic tree its topics come from. Fix: add a paths entry such as 'lists/': {kind: list}.
+2 problems in 1 file.
+topictree.yaml has 2 problems that stop writing commands until they are fixed.

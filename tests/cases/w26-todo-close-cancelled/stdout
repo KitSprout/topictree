@@ -1,0 +1,10 @@
+tasks/2026-11-12 Review the viewer's export format.md
+@@ line 6
+   - a1
+-state: review
++state: void
+ ---
+@@ line 11
+ ## Log
++- 2026-11-16 The viewer is being retired.
+Recorded void for 20261112-100000-pc-0b01 as 20261112-100000-pc-0b01/2026-11-16/1 (tasks/2026-11-12 Review the viewer's export format.md); pushed.

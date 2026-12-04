@@ -1,0 +1,2 @@
+# a hand edit of the page the second write changes, not checked in
+printf 'A note by hand.\n' >>"$1/tasks/2026-11-20 Fix the door.md"

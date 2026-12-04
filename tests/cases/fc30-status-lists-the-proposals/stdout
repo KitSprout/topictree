@@ -1,0 +1,9 @@
+topictree 0.10.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
+remote: origin is set
+automatic sync: on
+last fetch: <seconds> s ago
+commits not pushed: 0
+files changed in the store folder and not checked in: topictree.yaml (topictree checkin <path>… checks in an edit of yours; one that is not yours is left, and the user told)
+proposals waiting for the user's confirmation: 2 (topictree status <id> shows one, with the command that confirms it)
+  p016577  topictree.yaml  checkin topictree.yaml  (made 2026-11-27T09:30:00, just now)
+  pf4445f  lists/room.md  value add room cellar  (made 2026-11-27T09:30:00, just now)

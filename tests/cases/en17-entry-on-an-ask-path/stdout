@@ -1,0 +1,13 @@
+proposed p7e5f3d
+Nothing is written yet: this change needs the user's confirmation (the route of Daily/2026/11/2026-11-15.md is ask).
+Daily/2026/11/2026-11-15.md
+@@ line 8
+ 
++### 09:30 Checked the pool
++
+ ## Conversations
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p7e5f3d 'Daily/2026/11/2026-11-15.md
++### <the minute of the write> Checked the pool
++'
+If they decline: topictree discard p7e5f3d. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

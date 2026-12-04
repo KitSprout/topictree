@@ -1,0 +1,11 @@
+mkdir -p "$1/pages"
+cat >"$1/pages/nas-backup.md" <<'PAGE'
+# NAS backup
+> Read this page through topictree now nas-backup: the decisions in force shown there override it.
+
+## What it is
+The nightly backup of the NAS to the second pool.
+
+## Rules and limits
+- Keep the job paused while the UPS is on battery.
+PAGE

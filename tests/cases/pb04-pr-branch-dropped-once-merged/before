@@ -1,0 +1,8 @@
+. "$(dirname "$0")/../../after-lib.sh"
+printf '\nThen retire the old pool.\n' >>"$1/Plans/roadmap.md"
+tt "$1" checkin Plans/roadmap.md >/dev/null 2>&1
+[ $? = 1 ] || exit 1
+bare="$1/../remote.git"
+git clone -q -b dev "$bare" "$1/../user" &&
+	git -C "$1/../user" -c user.name=Owner -c user.email=owner@example.com merge -q --no-ff -m "Merge the roadmap change" origin/topictree/20261116-093000-nas-0000 &&
+	git -C "$1/../user" push -q origin dev

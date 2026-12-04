@@ -1,0 +1,1 @@
+topictree: topictree pr stops: this store folder's remote origin has a push URL of its own, so the branch is pushed to one place and the GitLab CLI, which reads the remote's URL, would open the request on another. Take the push URL out (git -C <store> config --unset remote.origin.pushurl), or open the request by hand.

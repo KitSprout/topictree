@@ -1,0 +1,2 @@
+printf '%s\n' '' 'In the hall cupboard.' >>"$1/devices/nas.md"
+printf '%s\n' 'printf "%s\\n" "" "Staged during the commit." >>devices/nas.md && env -u GIT_INDEX_FILE git add devices/nas.md' >>"$1/.git/hooks/pre-commit"

@@ -1,0 +1,2 @@
+- acme: The first customer.
+- globex: The second customer.

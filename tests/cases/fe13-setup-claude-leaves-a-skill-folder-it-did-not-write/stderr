@@ -1,0 +1,1 @@
+topictree: could not write the skill <run>/claude/skills/topictree: the folder exists and topictree did not write it (it has no VERSION file naming topictree); move it aside and run topictree setup claude again

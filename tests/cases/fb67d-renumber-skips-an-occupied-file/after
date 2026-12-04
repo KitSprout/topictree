@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+git -C "$1" show HEAD:tasks/Q445.md | grep "^# "
+git -C "$1" show HEAD:tasks/Q446.md | grep "^q:\|^# "
+git -C "$1" status --porcelain

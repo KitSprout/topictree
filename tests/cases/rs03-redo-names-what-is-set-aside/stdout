@@ -1,0 +1,16 @@
+records/2026-11/16/20261116-093000-nas-0000.md (new record)
++---
++id: 20261116-093000-nas-0000
++time: 2026-11-16T09:30:00
++kind: change
++host: nas
++topic: ups
++page: pages/ups.md
++---
++A battery note, again
+pages/ups.md
+@@ line 8
+ The battery is new (machine B).
++The battery is old (machine A).
+note: a version of pages/ups.md is set aside as 1 (topictree status lists it). Once everything of it is redone, drop it: topictree resolve --drop 1.
+Checked in pages/ups.md with change record 20261116-093000-nas-0000; pushed.

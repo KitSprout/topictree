@@ -1,0 +1,2 @@
+printf 'line one, as this machine has it\n' >"$1/docs/notes.md" &&
+	git -C "$1" -c user.name=hand -c user.email=hand@example.invalid commit -q -am "docs: this machine's edit"

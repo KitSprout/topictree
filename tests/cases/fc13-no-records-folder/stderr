@@ -1,0 +1,1 @@
+topictree: this store has no records folder, so it holds no records: give one a line in topictree.yaml's paths ('records/': {kind: record}) and check it in with topictree checkin topictree.yaml, which the user confirms. Nothing written.

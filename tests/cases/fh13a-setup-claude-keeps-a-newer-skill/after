@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../after-lib.sh"
+cat "$(dirname "$1")/claude/skills/topictree/VERSION" "$(dirname "$1")/claude/skills/topictree/SKILL.md"

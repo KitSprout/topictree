@@ -1,0 +1,26 @@
+records/2026-11/16/20261116-093000-nas-0000.md (new record)
++---
++id: 20261116-093000-nas-0000
++time: 2026-11-16T09:30:00
++kind: change
++host: nas
++topic: ups
++page: pages/ups.md
++---
++Noted the battery date
+Devices/nas.md
+@@ line 6
+ # NAS
++
++In the rack.
+README.md
+@@ line 4
+ Kept by TopicTree.
++
++More.
+pages/ups.md
+@@ line 6
+ The UPS under the rack.
++
++The battery was replaced in October.
+Checked in Devices/nas.md, README.md and pages/ups.md (change record 20261116-093000-nas-0000); pushed.

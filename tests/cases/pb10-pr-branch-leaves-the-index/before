@@ -1,0 +1,3 @@
+printf '\nThen retire the old pool.\n' >>"$1/Plans/roadmap.md"
+printf '# Next\n' >"$1/Plans/next.md"
+git -C "$1" add Plans/roadmap.md Plans/next.md

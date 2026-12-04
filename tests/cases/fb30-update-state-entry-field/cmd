@@ -1,0 +1,10 @@
+update
+20261120-090000-nas-0a01
+--set
+state=waiting
+--set
+owner=ann
+--set
+hour=0
+--date
+2026-11-26

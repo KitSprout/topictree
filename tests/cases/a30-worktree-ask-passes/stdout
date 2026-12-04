@@ -1,0 +1,8 @@
+On dev each of these would need the user's confirmation; on this branch it passes, and the user's merge of the pull request confirms it:
+  Daily/2026/11/2026-11-15.md: deleted (operations.delete: ask)
+  Guides/howto.md: route ask
+  Old/2020.md: the body of a frozen file
+  lists/room.md: a list file
+  topictree.yaml: the settings
+What is staged passes the commit check.
+Checked as an agent's commit: this shell is an agent's.

@@ -1,0 +1,1 @@
+The folder's own commit waits and the remote moved: a read writes no merge commit and shows the folder as it is, with one note, on standard output before the read's own output, as 0.8.0's notes.

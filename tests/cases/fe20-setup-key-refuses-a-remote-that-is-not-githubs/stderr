@@ -1,0 +1,1 @@
+topictree: topictree setup key sets up a key for a GitHub remote; this store folder's remote is <run>/remote.git. A store on GitLab uses the git login its machine already has. Nothing changed.

@@ -1,0 +1,24 @@
+proposed pc05d0b
+Nothing is written yet: this change needs the user's confirmation (deleting pages/ups.md takes the route of operations.delete, ask).
+records/2026-11/16/20261116-093000-nas-0000.md (new record)
++---
++id: 20261116-093000-nas-0000
++time: 2026-11-16T09:30:00
++kind: change
++host: nas
++topic: ups
++page: pages/ups.md
++op: removed
++---
++The UPS was retired
+pages/ups.md (removed)
+-# UPS
+-> Read this page through topictree now ups: the decisions in force shown there override it.
+-
+-## What it is
+-The UPS under the rack.
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm pc05d0b 'new record (kind: change, topic: ups, page: pages/ups.md, op: removed)
++The UPS was retired
+pages/ups.md (removed, 5 lines)'
+If they decline: topictree discard pc05d0b. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

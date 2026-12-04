@@ -1,0 +1,1 @@
+deinit of a store whose folder was deleted already takes it out of the config file and Claude Code's settings all the same.

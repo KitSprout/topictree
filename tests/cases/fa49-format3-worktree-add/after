@@ -1,0 +1,2 @@
+[ -e "$1.worktrees/lamp" ] && echo "the worktree was made" || echo "no worktree"
+git -C "$1" branch --list "nas/*"

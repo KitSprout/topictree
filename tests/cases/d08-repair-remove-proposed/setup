@@ -1,0 +1,1 @@
+mkdir -p "$1/records/2026-11/12" && printf "Not a record.\n" >"$1/records/2026-11/12/junk.md"

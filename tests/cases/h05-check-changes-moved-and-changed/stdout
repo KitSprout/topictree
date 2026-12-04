@@ -1,0 +1,2 @@
+2026-11-15 commit <commit> by other@example.invalid: records/2026-11/11/20261111-090000-nas-d001.md: a record removed by hand (+0 -8 lines)
+1 change. An unintended change of a record is put back with topictree repair <path>, the earlier content on stdin.

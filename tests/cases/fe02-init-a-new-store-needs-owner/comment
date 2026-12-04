@@ -1,0 +1,1 @@
+A new store's owners come only from --owner; without it init refuses, as 0.8.0.

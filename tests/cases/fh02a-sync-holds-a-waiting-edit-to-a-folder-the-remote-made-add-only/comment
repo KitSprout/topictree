@@ -1,0 +1,1 @@
+An edit this store folder checked in while sync was off, to a folder the remote has since set write: add-only, is held by the check before the push: the write modes of the remote's head decide, as its routes do.

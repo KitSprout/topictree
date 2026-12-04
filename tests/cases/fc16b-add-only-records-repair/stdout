@@ -1,0 +1,13 @@
+proposed p5abc5d
+Nothing is written yet: this change needs the user's confirmation (a repair in place changes a record).
+records/2026-11/20/20261120-090000-nas-0001.md
+@@ line 3
+ id: 20261120-090000-nas-0001
+-time: 2026-11-20T09:00:00+08:00
++time: 2026-11-20T09:00:00
+ kind: note
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p5abc5d 'records/2026-11/20/20261120-090000-nas-0001.md
+-time: 2026-11-20T09:00:00+08:00
++time: 2026-11-20T09:00:00'
+If they decline: topictree discard p5abc5d. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

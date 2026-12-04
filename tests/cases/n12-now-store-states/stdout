@@ -1,0 +1,19 @@
+todo (1)
+== office (1)
+- 20261114-020000-nas-0002  2026-11-14  page tasks/2026-11-14 Order a second monitor.md
+  Order a second monitor
+
+waiting (1)
+== owner (1)
+- 20261114-040000-nas-0004  2026-11-14  page tasks/2026-11-14 Hear back from the plumber.md  home
+  Hear back from the plumber
+
+deferred (1): topictree find --state deferred lists them.
+
+inbox (1)
+- 20261114-010000-nas-0001  2026-11-14  page tasks/2026-11-14 Sort the mail from the move.md  home
+  Sort the mail from the move
+
+someday (1)
+- 20261114-030000-nas-0003  2026-11-14  page tasks/2026-11-14 Paint the fence.md  home
+  Paint the fence

@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+git -C "$1" status --porcelain
+tail -1 "$1/tasks/2026-11-27 Sweep the porch.md"
+git -C "$1" show HEAD:"tasks/2026-11-27 Sweep the porch.md" | grep "^q:"

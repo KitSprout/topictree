@@ -1,0 +1,7 @@
+TT="$(dirname "$0")/../../bin/topictree"
+printf '%s\n' '' 'Bins go out on Monday.' >>"$1/docs/guide.md"
+CLAUDECODE=1 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" checkin docs/guide.md >/dev/null 2>&1 || true
+O="$1/../other"; rm -rf "$O"; git clone -q -b dev "$1/../remote.git" "$O"
+git -C "$O" fetch -q origin topictree/20261127-093000-nas-0000
+git -C "$O" -c user.name=Owner -c user.email=owner@example.com merge -q --no-ff -m "Merge the pull request" FETCH_HEAD
+git -C "$O" push -q origin dev

@@ -1,0 +1,4 @@
+git -C "$1" pull -q "$2" dev &&
+	printf 'line one, as the Mac has it\n' >"$1/docs/notes.md" &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -am "docs: the Mac's edit" &&
+	git -C "$1" push -q "$2" dev

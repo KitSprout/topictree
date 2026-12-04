@@ -1,0 +1,2 @@
+printf '%s\n' 'One warning.' >>"$1/reports/2026-w47.md"
+git -C "$1" add reports

@@ -1,0 +1,6 @@
+Tasks/Replace the battery.md
+@@ line 5
+ topic: power
++blocked_by: 20261105-090000-nas-0b01#^v1ab2c
+ ---
+Changed blocked_by on 20261101-090000-nas-0a01 (Tasks/Replace the battery.md); pushed.

@@ -1,0 +1,1 @@
+--store before the command word is not taken: the first word is the command, so a permission entry for a command always matches it.

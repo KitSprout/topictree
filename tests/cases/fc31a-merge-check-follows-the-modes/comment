@@ -1,0 +1,1 @@
+A commit arriving by a read's refresh that changes a frozen body is taken in and listed (check changes), as 0.8.0's arriving archive change.

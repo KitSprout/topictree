@@ -1,0 +1,6 @@
+git -C "$1" pull -q "$2" dev &&
+	printf "\nAsk vendor.person@example.com about the firmware.\n" >>"$1/pages/ups.md" &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -a -m "the page, by hand" &&
+	printf "\nThe battery was replaced in October.\n" >>"$1/pages/ups.md" &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -a -m "the page again" &&
+	git -C "$1" push -q "$2" dev

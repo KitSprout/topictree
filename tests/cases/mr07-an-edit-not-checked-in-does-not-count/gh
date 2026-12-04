@@ -1,0 +1,4 @@
+#!/bin/sh
+# A stand-in for gh: prints what it was given and where it ran.
+echo "gh was called with: $*"
+case $PWD in */store) echo "gh ran in the store folder" ;; *) echo "gh ran in $PWD" ;; esac

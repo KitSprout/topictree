@@ -1,0 +1,15 @@
+format: 3
+owners:
+  - owner@example.com
+timezone: Asia/Taipei
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+--
+TopicTree nas <nas@topictree.invalid>: init nas: topictree.yaml
+the remote holds the same file
+--
+README.md
+topictree.yaml

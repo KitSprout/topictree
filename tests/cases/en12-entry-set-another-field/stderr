@@ -1,0 +1,1 @@
+topictree: --set created: the entry's line, '- {date} {reading} {title}', holds no {created}; --set on an entry fills only the fields its line holds (reading), and on a task owner, recheck and blocked_by with --set state=. A page's own fields change with topictree update 20261020-130000-nas-0e01 --set created=<value>. Nothing written.

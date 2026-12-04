@@ -1,0 +1,4 @@
+git -C "$1" pull -q "$2" dev &&
+	git -C "$1" rm -q topictree.yaml &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -m 'remove the settings' &&
+	git -C "$1" push -q "$2" dev

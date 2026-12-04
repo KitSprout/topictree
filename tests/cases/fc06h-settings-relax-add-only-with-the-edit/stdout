@@ -1,0 +1,4 @@
+reports/2026-w47.md: reports/ is add-only (change M); write a new file instead
+topictree.yaml: a change of the settings needs the user's confirmation, and a plain commit on dev carries no confirmation of the user's: check it in with topictree checkin topictree.yaml, which keeps it for the user's confirmation, or make the change in a worktree (topictree worktree add <name>), where the user's merge of the pull request confirms it
+2 problems in what is staged.
+Checked as an agent's commit: this shell is an agent's.

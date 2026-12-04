@@ -1,0 +1,5 @@
+HEAD: seed
+origin/dev: seed
+the read's ref: settings: format 4
+format: 3
+no tag fetched

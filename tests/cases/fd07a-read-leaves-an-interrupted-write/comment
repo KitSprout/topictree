@@ -1,0 +1,1 @@
+A read writes no history: a write killed after placing its record leaves it uncommitted; the read says so and commits nothing (0.8.0's read commits it).

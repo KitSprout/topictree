@@ -1,0 +1,2 @@
+printf '%s\n' '---' 'id: 20261127-080000-nas-0010' 'type: task' 'topic: home' 'state: todo' '---' '# Loose task' >"$1/misc/loose.md"
+git -C "$1" add misc

@@ -1,0 +1,11 @@
+topictree.yaml:3: timezone: 'Asia/Taipe' is not a known IANA zone name. Fix: write a zone such as Asia/Taipei; until then this machine's zone is used.
+topictree.yaml:4: language: '中文' is not a language tag. Fix: write a tag such as en or zh-Hant; until then en is used.
+topictree.yaml:5: lists: is a key of format 2, which format 3 does not read. Fix: give the lists folder a paths entry, such as 'lists/': {kind: list}; until then the key is not read.
+topictree.yaml:6: detail: 'yes' is not true or false. Fix: write true or false; until then false is used.
+topictree.yaml:7: sync: 'ff-only' is not merge or rebase. Fix: write merge or rebase; until then topictree sync runs in its safe form, taking the remote in by fast-forward only.
+topictree.yaml:8: host: 'bitbucket' is not github or gitlab. Fix: write github or gitlab; until then it counts as not written.
+topictree.yaml:9: trailers: 'on' is not true or false. Fix: write true or false; until then it counts as not written.
+topictree.yaml:11: operations.delete: 'maybe' is not main, ask, pr or refused. Fix: write one of them; until then ask is used.
+topictree.yaml:13: refuse.secrets: 'no' is not true or false. Fix: write true or false; until then true is used.
+9 problems in 1 file.
+topictree.yaml has 9 problems that stop writing commands until they are fixed.

@@ -1,0 +1,10 @@
+topictree 0.10.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
+remote: origin is set
+automatic sync: on
+last fetch: <seconds> s ago
+commits not pushed: 1
+record files not written by topictree (never committed by it):
+  journal/draft.md
+files changed in the store folder and not checked in: records/x/ordinary.md (topictree checkin <path>… checks in an edit of yours; one that is not yours is left, and the user told)
+repair list: 1 problem in 1 file; topictree check lists them. The first:
+  topictree.yaml:1: format must be a single value, not a list. Fix: write one value after the colon; until then the file is read as format 3.

@@ -1,0 +1,4 @@
+topictree.yaml:5: kinds.secret.path: no paths entry gives the kind a folder, and a kind without a folder takes no path. Fix: give it a folder with a paths entry, such as '<folder>/': {kind: secret}, or remove path: its pages are then found by kind_key, and add does not make them; until then kind 'secret' is left out.
+topictree.yaml:8: paths: '.secret/' gives the kind secret to a hidden folder, where TopicTree reads no record, page or list file. Fix: give the folder a name that does not start with a dot; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+2 problems in 1 file.
+topictree.yaml has 2 problems that stop writing commands until they are fixed.

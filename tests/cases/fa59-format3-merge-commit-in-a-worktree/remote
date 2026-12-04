@@ -1,0 +1,4 @@
+git -C "$1" pull -q "$2" dev &&
+	printf "From another machine.\n" >"$1/other.txt" && git -C "$1" add other.txt &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q --no-verify -m "Another machine" &&
+	git -C "$1" push -q "$2" HEAD:dev

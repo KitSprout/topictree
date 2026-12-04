@@ -1,0 +1,2 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+[ -d "$1/.git/rebase-merge" ] || [ -d "$1/.git/rebase-apply" ] && echo "a rebase is in progress" || echo "no rebase in progress"

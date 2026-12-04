@@ -1,0 +1,15 @@
+# Another machine's task Q7 waits in a clone of its own, and the remote's
+# hook pushes it just before the store folder's first push, which it refuses.
+other="$(cd "$1/.." && pwd)/other"
+git clone -q "$2" "$other" && cd "$other" || exit 1
+printf -- "---\nid: 20261126-090000-mac-0c01\ntopic: home\nstate: todo\nq: Q7\n---\n# From the other machine\n\n## Log\n" > "tasks/2026-11-26 From the other machine.md"
+printf "unknown-setting: [\n" >> topictree.yaml
+git add -A && git -c user.name=TopicTree -c user.email=topictree@topictree.invalid commit -qm "add task home: Q7 From the other machine" || exit 1
+cat > "$2/hooks/pre-receive" <<HOOK
+#!/bin/sh
+[ -f "$2/raced" ] && exit 0
+touch "$2/raced"
+env -u GIT_DIR -u GIT_QUARANTINE_PATH -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES git -C "$other" push -q origin HEAD:dev
+exit 1
+HOOK
+chmod +x "$2/hooks/pre-receive"

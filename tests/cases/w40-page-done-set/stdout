@@ -1,0 +1,19 @@
+note: added the pointer line under the title of pages/nas.md
+records/2026-11/16/20261116-093000-nas-0000.md (new record)
++---
++id: 20261116-093000-nas-0000
++time: 2026-11-16T09:30:00
++kind: change
++host: nas
++topic: nas
++page: pages/nas.md
++reviewer: owner
++---
++Wrote the first page for the NAS
+pages/nas.md (new file)
++# NAS
++> Read this page through topictree now nas: the decisions in force shown there override it.
++
++## What it is
++The NAS in the hall.
+Checked in pages/nas.md with change record 20261116-093000-nas-0000; pushed.

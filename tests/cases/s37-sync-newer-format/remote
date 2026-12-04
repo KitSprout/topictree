@@ -1,0 +1,4 @@
+git -C "$1" pull -q "$2" dev &&
+	sed 's/^format: 3$/format: 9/' "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml" &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -am "settings: format 9" &&
+	git -C "$1" push -q "$2" dev

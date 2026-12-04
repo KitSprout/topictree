@@ -1,0 +1,1 @@
+A write killed while it put a merge in place leaves the combination half placed; a read does not finish it (0.8.0's read does) and says so.

@@ -1,0 +1,2 @@
+topictree check: topictree.yaml has no format: 3; this TopicTree reads format 3 only (a store is converted outside it). An agent's commit is refused while the settings cannot be used: topictree checkin topictree.yaml checks in a repaired topictree.yaml, which the user confirms; anything else waits until it loads
+exit 1

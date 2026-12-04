@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+git -C "$1" status --porcelain
+tt "$1" check | head -n 1

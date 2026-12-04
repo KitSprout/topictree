@@ -1,0 +1,1 @@
+sed -i.bak "s/was serviced/was serviced twice/" "$1/records/2026-11/20/20261120-090000-nas-0001.md" && rm "$1/records/2026-11/20/20261120-090000-nas-0001.md.bak"

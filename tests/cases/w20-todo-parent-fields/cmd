@@ -1,0 +1,14 @@
+add
+task
+--title
+Measure the signal in the living room
+--topic
+wifi-mesh
+--parent
+20261113-090000-mac-c005
+--set
+state=monitoring
+--set
+recheck=2026-12-10
+--set
+room=living-room

@@ -1,0 +1,45 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  created: {type: text}
+  tags2: {type: list, many: true}
+kinds:
+  note:
+    path: '{title}.md'
+  Report:
+    path: '{title}.md'
+  nopath:
+    topic: none
+  where:
+    path: '{place}/{title}.md'
+  daily:
+    path: '{yyyy}/{title}.md'
+    id: date
+  idea:
+    path: '{title}.md'
+    date: created
+  log:
+    path: '{date}.md'
+    entries:
+      - start: "### {time} {tags2}"
+  task:
+    path: '{title}.md'
+    checkboxes: ["Tasks"]
+  good:
+    path: '{date} {title}.md'
+    id: date
+todo: {kind: missing, state: status}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'Notes/': {kind: note}
+  'Reports/': {kind: Report}
+  'Places/': {kind: where}
+  'Daily/': {kind: daily}
+  'Ideas/': {kind: idea}
+  'Logs/': {kind: log}
+  'Tasks/': {kind: task}
+  'Good/': {kind: good}
+

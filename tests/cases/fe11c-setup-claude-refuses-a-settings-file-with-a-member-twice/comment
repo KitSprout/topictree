@@ -1,0 +1,1 @@
+A settings.json whose permissions (or another member) is written twice is refused before anything is written, since a reader that takes the last member would not see the entries merged into the first.

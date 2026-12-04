@@ -1,0 +1,9 @@
+topic add garden (closed value): The garden and the shed
+
+Op: topic add
+Topic: garden
+Written-by: topictree
+--- the remote
+the remote holds the commit
+--- the tree's list on the remote, its last line
+- garden: The garden and the shed.

@@ -1,0 +1,8 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  task:
+    path: '{title}.md'
+paths:
+  'tasks/': {kind: task}

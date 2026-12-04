@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+printf "The garage.\n" | tt "$1" value add room garage >/dev/null
+[ $? = 1 ] || exit 1
+printf -- "- cellar: The cellar.\n" >>"$1/lists/room.md"

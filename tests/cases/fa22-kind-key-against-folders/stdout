@@ -1,0 +1,10 @@
+topictree.yaml:16: kinds.daily: id: date on a kind without a folder needs a date field, since its pages may sit anywhere. Fix: add date: with a declared date field, or give the kind a folder and a path that holds a full date; until then kind 'daily' is left out.
+devices/hub.md:1: the page has no type:; it is read as a device page, the kind of its folder. Fix: add type: device to its frontmatter, or leave the one file out with a paths entry of its own, kind: excluded.
+devices/kitchen.md:3: type: 'room' is not the kind of the page's folder; the page is read as a device page, the kind of its folder. Fix: write type: device, or move the file to a folder of its kind; a paths entry of its own, kind: excluded, leaves the one file out.
+devices/pair.md:3: type: holds a list, not one value; the page is read as a device page, the kind of its folder. Fix: write one value: type: device.
+devices/unread.md:1: the frontmatter is not valid YAML; the parser says: did not find expected ',' or ']'. Fix: correct it; until then the page's keys are not read.
+devices/unread.md:1: the frontmatter cannot be read, so neither can its type:; the page is read as a device page, the kind of its folder. Fix: correct the frontmatter, with type: device in it.
+inbox/chore.md:2: type: 'task' names the task kind, whose pages sit only in its folder tasks/; the file is not read as a task. Fix: move it into tasks/, or change its type:.
+Missing list files, each read as an empty list: lists/owner.md.
+7 problems in 6 files.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

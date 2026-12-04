@@ -1,0 +1,608 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// check, in its three forms: the store's problems; a worktree's branch as a
+// whole; one file as it would stand in the store. Each prints one line per
+// problem, <path>:<line>: <what is wrong> Fix: <how>, then a count; the exit
+// status is 1 when there is a problem, else 0.
+
+func cmdCheck(args []string) {
+	switch {
+	case len(args) == 0:
+		storeCheck(false)
+	case args[0] == "--full" && len(args) == 1:
+		storeCheck(true)
+	case args[0] == "-w" || args[0] == "--worktree":
+		wholeCheck(args)
+	case args[0] == "--staged":
+		stagedList(args[1:])
+	case args[0] == "changes":
+		changesList(args[1:])
+	case args[0] == "file" && len(args) == 3:
+		fileCheck(args[1], args[2])
+	default:
+		die("usage: topictree check [--full] | topictree check -w <worktree> | topictree check file <repository path> <file on disk> | topictree check --staged [-w <worktree>] | topictree check changes [--date <when>] [--json]")
+	}
+}
+
+// quoteWarnings: quote marks attribute words to the user only in a decision's
+// Words; a page line that holds them cites the decision.
+func quoteWarnings(name, content string) []string {
+	var out []string
+	for n, l := range strings.Split(content, "\n") {
+		if strings.ContainsAny(l, "「『") && len(citedIDs(l)) == 0 {
+			out = append(out, fmt.Sprintf("%s line %d holds 「」 quote marks but cites no decision: quote marks attribute words to the user only in a decision's Words; cite the decision, or write it without them", name, n+1))
+		}
+	}
+	return out
+}
+
+// printProblems prints problems as check does: the lines, the count, and the
+// line about writing commands. It returns how many there are.
+func printProblems(w io.Writer, lines []string, ps []Problem, missing []string) int {
+	for _, l := range lines {
+		fmt.Fprintln(w, l)
+	}
+	if len(missing) > 0 {
+		// A declared list whose file is missing counts as empty; nothing stops.
+		fmt.Fprintf(w, "Missing list files, each read as an empty list: %s.\n", joinList(missing))
+	}
+	n, files, stops := counts(ps)
+	if n == 0 {
+		fmt.Fprintln(w, "No problems.")
+		return 0
+	}
+	fmt.Fprintf(w, "%s in %s.\n", countOf(n, "problem"), countOf(files, "file"))
+	if l := stopLine(stops); l != "" {
+		fmt.Fprintln(w, l)
+	}
+	return n
+}
+
+// storeCheck lists every problem the store holds: the repair list; full adds
+// what reading every file takes, run only by hand: the internal links, the
+// pages citing a replaced decision, and a comparison of the store's index
+// with one built from every file of HEAD.
+func storeCheck(full bool) {
+	st.setup()
+	st.refreshIfStale()
+	sto := loadStore(workSource())
+	if sto.Settings.NewerFormat != "" {
+		die("%s Nothing written.", sto.unusable())
+	}
+	var lines, missing []string
+	// TopicTree's hook line in this store folder, where check runs: a missing one is
+	// reported with the exact line to add, never written back.
+	ps := append(append([]Problem{}, sto.Problems...), st.hookProblems()...)
+	for _, p := range ps {
+		lines = append(lines, p.String())
+	}
+	if sto.Lists != nil {
+		missing = sto.Lists.missing()
+	}
+	n := printProblems(os.Stdout, lines, ps, missing)
+	for _, p := range sto.Settings.Warnings {
+		fmt.Fprintln(os.Stdout, "warning: "+p.plain())
+	}
+	assetNote(os.Stdout, sto.Settings)
+	st.pagesNote(os.Stdout)
+	if full {
+		n += fullReport(os.Stdout, sto)
+		if indexDiffers(sto) {
+			n++
+		}
+	}
+	if n > 0 {
+		panic(exitErr{1, ""})
+	}
+}
+
+// fullReport is check --full's part: every broken internal link, ambiguous
+// wikilink and case difference, then every page line citing a replaced
+// decision or one no longer in force, on pages of every kind. It
+// returns how many lines it printed.
+func fullReport(w io.Writer, sto *Store) int {
+	found := fullLinks()
+	if sto.Cat != nil {
+		pages := map[string]bool{}
+		for _, pg := range sto.Cat.Pages {
+			pages[pg.Path] = true
+		}
+		for _, p := range workSource().allFiles() {
+			if !pages[p] && (sto.Settings.Pages == "" || !strings.HasPrefix(p, sto.Settings.Pages) || !strings.HasSuffix(p, ".md")) {
+				continue
+			}
+			if b, err := os.ReadFile(p); err == nil && textFile(b) {
+				found = append(found, sto.Cat.replacedCitations(p, normalizeText(b))...)
+			}
+		}
+	}
+	if len(found) == 0 {
+		fmt.Fprintln(w, "Links and citations: no broken internal link, and no page cites a replaced decision.")
+		return 0
+	}
+	fmt.Fprintln(w, "Links and citations:")
+	for _, l := range found {
+		fmt.Fprintln(w, "  "+l)
+	}
+	fmt.Fprintf(w, "%s.\n", countOf(len(found), "finding"))
+	return len(found)
+}
+
+// indexDiffers says, for check --full, where the store's index differs from
+// one built from every file of HEAD, and builds it again.
+func indexDiffers(sto *Store) bool {
+	head, err := git("rev-parse", "-q", "--verify", "HEAD^{commit}")
+	if err != nil || head == "" || !indexSettings(sto.Settings) {
+		return false
+	}
+	t, err := treeSource(head)
+	if err != nil {
+		return false
+	}
+	at := loadStore(t)
+	drift, ok := indexDrift(at)
+	if !ok || len(drift) == 0 {
+		return false
+	}
+	more := ""
+	if len(drift) > 3 {
+		more = fmt.Sprintf(" and %d more", len(drift)-3)
+		drift = drift[:3]
+	}
+	fmt.Fprintf(os.Stdout, "The store's index differs from a full read: %s%s. It is built again.\n", strings.Join(drift, "; "), more)
+	if x, err := buildIndex(filepath.Join(commonGitDir(), "topictree", "index"), head, at.Settings, at.Lists); err == nil {
+		ixAt[head] = x
+		keepIndex(x)
+	}
+	return true
+}
+
+// fileCheck is topictree check file: the problems one file would have at a
+// path of the store, and those it would bring to other files. The file is not
+// stored, so a problem has no route yet.
+func fileCheck(path, file string) {
+	if !filepath.IsAbs(file) && startDir != "" {
+		file = filepath.Join(startDir, file)
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		die("cannot read %s: %v", file, err)
+	}
+	path = filepath.ToSlash(filepath.Clean(path))
+	if !insidePath(path) {
+		die("'%s' is not a path from the store's top folder; usage: topictree check file <repository path> <file on disk>", path)
+	}
+	st.setup()
+	base := workSource()
+	over := overlay(base, path, b)
+	over.onDisk = true // the file is judged as git would commit it
+	before, after := loadStore(base), loadStore(over)
+	if after.Settings.NewerFormat != "" {
+		die("%s Nothing written.", after.unusable())
+	}
+	if as := after.Settings; (as.NotFormat3 || as.Missing || as.NotPlain != "") && path != settingsFile {
+		// a file is judged by settings that can be used: no "No problems." for a store not read
+		die("%s Nothing shown.", after.unusable())
+	}
+	brought := map[string]bool{}
+	for _, p := range introduced(before.Problems, after.Problems) {
+		brought[p.plain()] = true
+	}
+	var ps []Problem
+	var lines []string
+	for _, p := range after.Problems {
+		if p.Path == path || brought[p.plain()] {
+			ps = append(ps, p)
+			lines = append(lines, p.plain())
+		}
+	}
+	if n := printProblems(os.Stdout, lines, ps, nil); n > 0 {
+		panic(exitErr{1, ""})
+	}
+}
+
+// stagedList is topictree check --staged [-w <worktree>]: the checks the
+// pre-commit hook runs, on what is staged, without committing, with every
+// problem listed. It checks as the hook would for a commit made from
+// this shell, by the author git would give it.
+func stagedList(args []string) {
+	wt := ""
+	switch {
+	case len(args) == 2 && (args[0] == "-w" || args[0] == "--worktree"):
+		wt = args[1]
+	case len(args) != 0:
+		die("usage: topictree check --staged [-w <worktree>]")
+	}
+	st.setup()
+	w := st.resolveWorktree(wt)
+	w.enter()
+	res, err := stagedCheck()
+	if err != nil {
+		die("%v", err)
+	}
+	if res.nothing {
+		say("Nothing is staged.")
+		return
+	}
+	if len(res.named) > 0 {
+		sayH("On %s each of these would need the user's confirmation; on this branch it passes, and the user's merge of the pull request confirms it:", st.branch)
+		for _, n := range res.named {
+			say("  %s", n)
+		}
+	}
+	for _, x := range res.warnings {
+		say("warning: %s", x)
+	}
+	for _, p := range res.problems {
+		say("%s", p)
+	}
+	if len(res.problems) > 0 {
+		say("%s in what is staged.", countOf(len(res.problems), "problem"))
+	} else {
+		say("What is staged passes the commit check.")
+	}
+	say("%s", res.who)
+	if len(res.problems) > 0 {
+		panic(exitErr{1, ""})
+	}
+}
+
+// handChange is one change topictree check changes lists: a commit that
+// changed the frozen body of an archived file, or changed or removed a record
+// by hand.
+type handChange struct {
+	date, commit, author, path string
+	kind                       string // archive or record
+	change                     string // changed or removed
+	added, removed             int
+	restored                   bool   // the store holds again what stood before the change
+	task                       string // format 3: a task closed without an entry, by its number or id
+}
+
+// handChanges reads the store folder's history for such changes, oldest first. A
+// repair, a restore, the removal of a test record or of a file that was no
+// record and a record's move to where it belongs are not among them; nor is a
+// change of an archived file's frontmatter, or its normalization. Which folders are archive folders is read from the settings
+// the store folder holds now.
+func handChanges() []handChange {
+	set := headSettings()
+	// The records folder (from paths), and the archive folders (frozen and
+	// append).
+	args := []string{"log", "--format=%H", "--reverse", "-m", "--no-renames", "--diff-filter=MD", "HEAD", "--"}
+	n := len(args)
+	if set.Records != "" {
+		args = append(args, strings.TrimSuffix(set.Records, "/"))
+	}
+	for _, r := range set.Paths {
+		held := r.Write == "frozen" || r.Write == "append" || (r.Write == "add-only" && r.Kind != "record")
+		if held && !r.Closed {
+			args = append(args, strings.TrimSuffix(r.Path, "/"))
+		}
+	}
+	if len(args) == n {
+		return nil
+	}
+	list, err := git(args...)
+	if err != nil {
+		die("cannot read the store folder's history: %v", err)
+	}
+	head, _ := treeSource("HEAD")
+	now := func(p string) ([]byte, bool) {
+		if head == nil {
+			return nil, false
+		}
+		b, err := head.bytes(p)
+		return b, err == nil
+	}
+	loc := set.Loc
+	if loc == nil {
+		loc = time.UTC
+	}
+	var out []handChange
+	seen := map[string]bool{}
+	for _, c := range strings.Fields(list) {
+		if seen[c] {
+			continue // a merge is listed once per parent
+		}
+		seen[c] = true
+		// For a merge: what comes from none of its parents.
+		b, err := broughtBy(c)
+		if err != nil || len(b.parents) == 0 {
+			continue
+		}
+		info, _ := git("log", "-1", "--format=%ae%x00%at", c)
+		author, at, _ := strings.Cut(info, "\x00")
+		secs, _ := strconv.ParseInt(at, 10, 64)
+		date := time.Unix(secs, 0).In(loc).Format("2006-01-02")
+		ch := &change{before: b.before, after: b.after, whole: true}
+		renamed := frozenRenames3(b, set) // the archived files the commit renames or moves, its body kept
+		for _, e := range b.changes {
+			if e.status != "M" && e.status != "T" && e.status != "D" {
+				continue
+			}
+			old, _ := b.before.bytes(e.path)
+			cur, _ := b.after.bytes(e.path)
+			hc := handChange{date: date, commit: c, author: author, path: e.path}
+			switch {
+			case set.inRecords(e.path): // the records folder from paths
+				hc.kind = "record"
+				if e.status == "D" {
+					r, ok := ch.wasRecord(e.path)
+					if !ok || r.Test || ch.moved(e, b.changes) {
+						continue
+					}
+					hc.change = "removed"
+				} else {
+					if ch.repairs(e.path) || ch.restores(e.path, b.parents[0]) {
+						continue
+					}
+					hc.change = "changed"
+				}
+				if hc.change == "removed" {
+					hc.removed = len(linesOf(old))
+				} else {
+					for _, ed := range lineDiff(linesOf(old), linesOf(cur)) {
+						switch ed.sign {
+						case '+':
+							hc.added++
+						case '-':
+							hc.removed++
+						}
+					}
+				}
+				if held, ok := now(e.path); ok {
+					hc.restored = normalizeText(held) == normalizeText(old)
+				}
+			case set.archived(e.path):
+				hc.kind = "archive"
+				was, is := archiveBody(e.path, old), archiveBody(e.path, cur)
+				if e.status == "D" && renamed[e.path] {
+					continue // a rename or a move keeps the body: no archived body is gone
+				}
+				if e.status == "D" {
+					hc.change, hc.removed = "removed", len(linesOf([]byte(was)))
+				} else {
+					if was == is {
+						continue
+					}
+					hc.change = "changed"
+					for _, ed := range lineDiff(linesOf([]byte(was)), linesOf([]byte(is))) {
+						switch ed.sign {
+						case '+':
+							hc.added++
+						case '-':
+							hc.removed++
+						}
+					}
+				}
+				if held, ok := now(e.path); ok {
+					hc.restored = archiveBody(e.path, held) == was
+				}
+			case !set.inRecords(e.path) && addOnly3(set, e.path):
+				hc.kind = "add-only" // a file of an add-only folder changed or removed by hand
+				if e.status == "D" {
+					hc.change, hc.removed = "removed", len(linesOf(old))
+				} else {
+					hc.change = "changed"
+					for _, ed := range lineDiff(linesOf(old), linesOf(cur)) {
+						switch ed.sign {
+						case '+':
+							hc.added++
+						case '-':
+							hc.removed++
+						}
+					}
+				}
+				if held, ok := now(e.path); ok {
+					hc.restored = normalizeText(held) == normalizeText(old)
+				}
+			case set.appended(e.path): // earlier text of an append folder's file
+				hc.kind = "append"
+				was, is := archiveBody(e.path, old), archiveBody(e.path, cur)
+				if e.status == "D" {
+					hc.change, hc.removed = "removed", len(linesOf([]byte(was)))
+				} else {
+					if appendsOnly(e.path, old, cur) {
+						continue
+					}
+					hc.change = "changed"
+					for _, ed := range lineDiff(linesOf([]byte(was)), linesOf([]byte(is))) {
+						switch ed.sign {
+						case '+':
+							hc.added++
+						case '-':
+							hc.removed++
+						}
+					}
+				}
+				if held, ok := now(e.path); ok {
+					hc.restored = archiveBody(e.path, held) == was
+				}
+			default:
+				continue
+			}
+			out = append(out, hc)
+		}
+	}
+	return out
+}
+
+// changesList is topictree check changes [--date <when>] [--json]: read-only,
+// it keeps nothing and prints the same on every store folder that holds the same
+// history.
+func changesList(args []string) {
+	const usage = "usage: topictree check changes [--date <when>] [--json]"
+	asJSON, when := false, ""
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--json":
+			asJSON = true
+		case "--date":
+			if i+1 >= len(args) || when != "" {
+				die("%s", usage)
+			}
+			i++
+			when = args[i]
+		default:
+			die("%s", usage)
+		}
+	}
+	from, to := "", ""
+	if when != "" {
+		var ok bool
+		if from, to, ok = dateRange(when); !ok {
+			die("check changes: --date '%s' is not a day (2026-11-14), a range of days (2026-11-01..2026-11-15), a month (2026-11), a quarter (2026-Q4) or a year (2026)", when)
+		}
+	}
+	st.setup()
+	if asJSON {
+		sayTo = os.Stderr // what the refresh says never breaks the document
+	}
+	st.refreshIfStale()
+	var list []handChange
+	set := headSettings()
+	all := append(handChanges(), taskCloses(set)...)
+	sort.SliceStable(all, func(i, j int) bool { return all[i].date < all[j].date })
+	for _, hc := range all {
+		if when == "" || (hc.date >= from && hc.date <= to) {
+			list = append(list, hc)
+		}
+	}
+	if asJSON {
+		var items []string
+		for _, hc := range list {
+			items = append(items, fmt.Sprintf(`{"date":%s,"commit":%s,"author":%s,"path":%s,"kind":%s,"change":%s,"added":%d,"removed":%d,"restored":%v}`,
+				jsonString(hc.date), jsonString(hc.commit), jsonString(hc.author), jsonString(hc.path), jsonString(hc.kind), jsonString(hc.change), hc.added, hc.removed, hc.restored))
+		}
+		fmt.Println(`{"changes":[` + strings.Join(items, ",") + `]}`)
+		return
+	}
+	sayTo = os.Stdout
+	if len(list) == 0 {
+		if when != "" {
+			say("No change of an archived body, of a record by hand or of a task closed without an entry in that time.")
+		} else {
+			say("No change of an archived body, of a record by hand or of a task closed without an entry.")
+		}
+		return
+	}
+	tasks := false
+	for _, hc := range list {
+		what := "a record " + hc.change + " by hand"
+		switch hc.kind {
+		case "archive":
+			what = "a frozen body " + hc.change
+		case "append":
+			what = "earlier text of a file in an append folder " + hc.change
+		case "add-only":
+			what = "a file of an add-only folder " + hc.change
+		case "task":
+			what = "task " + hc.task + " closed without an entry (" + hc.change + ")"
+			tasks = true
+		}
+		l := fmt.Sprintf("%s commit %s by %s: %s: %s (+%d -%d lines)", hc.date, short(hc.commit, 7), hc.author, hc.path, what, hc.added, hc.removed)
+		if hc.kind == "task" {
+			l = fmt.Sprintf("%s commit %s by %s: %s: %s", hc.date, short(hc.commit, 7), hc.author, hc.path, what)
+		}
+		if hc.restored {
+			l += "; put back since"
+		}
+		say("%s", l)
+	}
+	records, bodies, addOnly := false, false, false
+	for _, hc := range list {
+		records = records || hc.kind == "record"
+		bodies = bodies || hc.kind == "archive" || hc.kind == "append"
+		addOnly = addOnly || hc.kind == "add-only"
+	}
+	how := ""
+	if records {
+		how += " An unintended change of a record is put back with topictree repair <path>, the earlier content on stdin."
+	}
+	if bodies {
+		how += " A body is put back by checking the earlier text in with topictree checkin <path>, which the user confirms, in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit."
+	}
+	if addOnly {
+		how += " A file of an add-only folder is put back by the user's own edit."
+	}
+	if tasks {
+		how += " A task closed without an entry gets its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin."
+	}
+	say("%s.%s", countOf(len(list), "change"), how)
+}
+
+// cmdScan is topictree scan [--json]: each place where a text on stdin meets
+// the refusal patterns, with its line (from 1), its start and end within the
+// line (characters from 0, the end not included), the pattern's label and its
+// kind, never the matched text. The store's refuse settings apply;
+// outside a copy, the defaults. It writes nothing. Exit 0 with no hit, 1 with
+// a hit or when it cannot run.
+func cmdScan(args []string) {
+	asJSON := false
+	switch {
+	case len(args) == 1 && args[0] == "--json":
+		asJSON = true
+	case len(args) != 0:
+		die("usage: topictree scan [--json], with the text on stdin")
+	}
+	if stdinIsTerminal() {
+		die("pass the text on stdin: topictree scan <<'EOF' (text) EOF")
+	}
+	b, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		die("cannot read the text: %v", err)
+	}
+	// The store's refuse settings, where this runs for a store folder; else the defaults.
+	set := defaultSettings()
+	if c, _ := storeDirValue(); c != "" && filepath.IsAbs(c) {
+		if fi, err := os.Stat(filepath.Join(c, ".git")); err == nil && fi.IsDir() && os.Chdir(c) == nil {
+			if _, err := exec.LookPath("git"); err == nil {
+				set = headSettings()
+			}
+		}
+	}
+	hits := scanText(string(b), passes(set))
+	if asJSON {
+		var items []string
+		for _, h := range hits {
+			items = append(items, fmt.Sprintf(`{"line":%d,"start":%d,"end":%d,"label":%s,"kind":%s}`, h.line, h.start, h.end, jsonString(h.label), jsonString(kindOfLabel(h.label))))
+		}
+		fmt.Println(`{"hits":[` + strings.Join(items, ",") + `]}`)
+	} else if len(hits) == 0 {
+		say("No hit.")
+	} else {
+		for _, h := range hits {
+			say("%d:%d-%d: %s (%s)", h.line, h.start, h.end, h.label, kindOfLabel(h.label))
+		}
+		say("%s. Nothing of the text is shown or kept.", countOf(len(hits), "hit"))
+	}
+	if len(hits) > 0 {
+		panic(exitErr{1, ""})
+	}
+}
+
+// kindOfLabel says whether a pattern's label names personal data, a secret,
+// or a pattern of the store's own.
+func kindOfLabel(label string) string {
+	if contains(personalKinds, label) {
+		return "personal data"
+	}
+	for _, p := range storePatterns {
+		if p.label == label {
+			return "the store's own" // refuse.add
+		}
+	}
+	return "secret"
+}

@@ -1,0 +1,18 @@
+== nas-backup: Nightly backups of the NAS.  [under storage]  [also: network]  [names: NAS backup]
+
+Decisions in force (1):
+- 20261114-203000-nas-b002  2026-11-14  [newer than the page]
+  Back up the NAS every night to the second pool and weekly off site.
+
+Open tasks (0):
+
+Page <store>/pages/nas-backup.md, checked in 2026-11-13; since then 1 decision(s) and 0 note(s). The decisions above override it.
+
+# NAS backup
+> Read this page through topictree now nas-backup: the decisions in force shown there override it.
+
+## What it is
+The nightly backup of the NAS to the second pool.
+
+## Rules and limits
+- Keep the job paused while the UPS is on battery.

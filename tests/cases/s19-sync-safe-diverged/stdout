@@ -1,0 +1,5 @@
+sync: stopped, diverged in the safe form: the sync value in topictree.yaml is not merge or rebase
+the remote moved and this store folder holds commits it lacks; while the sync value in topictree.yaml is not merge or rebase, sync takes the remote in by fast-forward only and never merges. Fix topictree.yaml (topictree check lists its problems), then run topictree sync again
+repair list: 1 problem in 1 file; topictree check lists them. The first:
+  topictree.yaml:11: sync: 'ff-only' is not merge or rebase. Fix: write merge or rebase; until then topictree sync runs in its safe form, taking the remote in by fast-forward only.
+Commits waiting: 1.

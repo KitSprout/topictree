@@ -1,0 +1,18 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  device:
+    path: '{title}.md'
+    topic: required
+fields:
+  bought: {type: date, kinds: [device]}
+  room: {type: list, kinds: [device]}
+  price: {type: number, kinds: [device], required: true}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  'Devices/': {kind: device}
+

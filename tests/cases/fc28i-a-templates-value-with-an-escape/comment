@@ -1,0 +1,1 @@
+A quoted value is read as YAML reads it ("h\u0061ll" is hall).

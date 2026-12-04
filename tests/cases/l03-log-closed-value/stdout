@@ -1,0 +1,8 @@
+- 20261015-080000-nas-d002  2026-10-15  note  [ups]
+  Replaced the UPS battery.
+- 20261111-120000-nas-d001  2026-11-11  note  [also: nas-backup]  (corrected by 20261112-140000-nas-d004)
+  Set the backup job to stop when the UPS is on battery.
+- 20261112-130000-nas-d003  2026-11-12  note  [ups]
+  Labelled the breakers.
+- 20261112-140000-nas-d004  2026-11-12  fix of 20261111-120000-nas-d001  [also: nas-backup]
+  The job pauses, it does not stop.

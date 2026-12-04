@@ -1,0 +1,1 @@
+sed -i.bak "s|  'records/': {kind: record}|  'records/': {kind: record}\n  'records/2026-11/': {write: append}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"

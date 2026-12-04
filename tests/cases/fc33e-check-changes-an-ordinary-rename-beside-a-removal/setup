@@ -1,0 +1,2 @@
+printf '%s\n' '---' 'kept: a' '---' '# Year' '' 'The same body.' >"$1/archive/retired.md"
+printf '%s\n' '---' 'kept: b' '---' '# Year' '' 'The same body.' >"$1/work.md"

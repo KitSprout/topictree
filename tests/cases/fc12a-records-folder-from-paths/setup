@@ -1,0 +1,2 @@
+sed -i.bak "s|  'records/': {kind: record}|  'log/': {kind: record}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+mv "$1/records" "$1/log"

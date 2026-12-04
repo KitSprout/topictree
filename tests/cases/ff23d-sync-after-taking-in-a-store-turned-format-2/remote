@@ -1,0 +1,4 @@
+git -C "$1" pull -q "$2" dev
+sed -i.bak "/^format: 3$/d" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -am "back to format 2"
+git -C "$1" push -q "$2" HEAD:dev

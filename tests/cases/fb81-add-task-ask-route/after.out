@@ -1,0 +1,2 @@
+topictree: no proposal --json waits in this store folder; topictree status lists those that do. Nothing written.
+topictree: topictree confirm takes a proposal's id and its text: run the command exactly as topictree printed it (topictree status <id> prints it again). Nothing written.

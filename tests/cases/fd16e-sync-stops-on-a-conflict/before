@@ -1,0 +1,2 @@
+printf '%s\n' '' 'The roof is old (machine A).' >>"$1/topics/home.md"
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -am "topics: machine A's roof note"

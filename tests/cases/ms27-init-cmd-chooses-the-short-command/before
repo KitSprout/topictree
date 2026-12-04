@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+new_store projects "$R/projects" --cmd tpj
+rm -rf "$R/projects"
+sed -i.bak "/^store.projects=/d; /^cmd.projects=/d" "$XDG_CONFIG_HOME/topictree/config"
+rm -f "$R/links/tpj"

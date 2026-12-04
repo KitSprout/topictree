@@ -1,0 +1,31 @@
+format: 3
+owners:
+  - owner@example.com
+timezone: Asia/Taipei
+language: zh-Hant
+kinds:
+  day:
+    path: '{yyyy}/{mm}/{date}.md'
+    id: date
+    topic: none
+    entries:
+      - upper: "## Entries"
+        lower: "## Conversations"
+        start: "### {time} {title}"
+  idea:
+    path: '{title}.md'
+    date: created
+    protected: ["## My Notes"]
+fields:
+  created: {type: date, kinds: [idea]}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  'Daily/': {kind: day}
+  'Ideas/': {kind: idea}
+  "Private/": {kind: excluded}
+operations:
+  delete: pr
+

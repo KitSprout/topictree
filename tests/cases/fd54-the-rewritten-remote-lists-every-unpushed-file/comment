@@ -1,0 +1,1 @@
+The rewritten remote's steps list every unpushed commit's files, whatever folder, and the files not committed; no records folder narrows them (here log/).

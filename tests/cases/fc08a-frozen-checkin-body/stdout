@@ -1,0 +1,12 @@
+proposed p586923
+Nothing is written yet: this change needs the user's confirmation (the change touches the frozen body of devices/old/router.md).
+devices/old/router.md
+@@ line 8
+ The old router, replaced in 2025.
++
++Sold in 2026.
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p586923 'devices/old/router.md
++
++Sold in 2026.'
+If they decline: topictree discard p586923. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

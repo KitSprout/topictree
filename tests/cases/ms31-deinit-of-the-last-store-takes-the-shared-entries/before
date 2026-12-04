@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+mkdir -p "$R/claude"
+sh "$TT" setup claude >/dev/null 2>&1

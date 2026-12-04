@@ -1,0 +1,51 @@
+#!/bin/sh
+# A stand-in for glab that takes only what GitLab's pages list for its
+# mr create, mr list and mr view.
+[ "$1" = mr ] || { echo "stand-in: only mr is played here" >&2; exit 1; }
+sub=$2
+shift 2
+case $sub in
+create) values='-a --assignee --attach -d --description --description-file -H --head -l --label -m --milestone -i --related-issue --reviewer -s --source-branch -b --target-branch --template -t --title -R --repo'
+	switches='--allow-collaboration --auto-merge --copy-issue-labels --create-source-branch --draft -f --fill --fill-commit-body --no-editor --push --recover --remove-source-branch --signoff --squash-before-merge -w --web --wip -y --yes' ;;
+list) values='-a --assignee --author -r --reviewer --created-after --created-before --deployed-after --deployed-before --environment -g --group --jq -l --label --not-label -m --milestone -o --order -S --sort -F --output -p --page -P --per-page -R --repo --search -s --source-branch -t --target-branch'
+	switches='-A --all -c --closed -M --merged -d --draft --not-draft' ;;
+view) values='--jq -F --output -p --page -P --per-page -R --repo'
+	switches='-c --comments --resolved --unresolved -s --system-logs -w --web' ;;
+*) echo "stand-in: mr $sub is not played here" >&2; exit 1 ;;
+esac
+json=
+words=0
+while [ $# -gt 0 ]; do
+	a=$1
+	case $a in
+	--*=*) name=${a%%=*} ;;
+	*) name=$a ;;
+	esac
+	case " $values " in
+	*" $name "*)
+		if [ "$name" = "$a" ]; then
+			[ $# -ge 2 ] || { echo "flag needs an argument: $a" >&2; exit 1; }
+			[ "$a $2" = "-F json" ] && json=1
+			shift
+		fi
+		shift
+		continue
+		;;
+	esac
+	case " $switches " in
+	*" $name "*) shift; continue ;;
+	esac
+	case $a in
+	-*) echo "unknown flag: $a" >&2; exit 1 ;;
+	esac
+	words=$((words + 1))
+	shift
+done
+case $sub in
+create) echo "https://gitlab.example.com/owner/store/-/merge_requests/7" ;;
+list) echo "!7  owner/store!7  Retire the old pool  (dev) ← (topic)" ;;
+view)
+	[ "$words" = 1 ] || { echo "stand-in: mr view takes one request" >&2; exit 1; }
+	if [ -n "$json" ]; then echo '{"iid":7,"target_branch":"dev"}'; else echo "open • Retire the old pool !7"; fi
+	;;
+esac

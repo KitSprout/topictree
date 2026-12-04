@@ -1,0 +1,1 @@
+mkdir -p "$1/docs" && printf 'a local log, ignored\n' >"$1/docs/run.log"

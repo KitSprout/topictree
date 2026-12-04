@@ -1,0 +1,2 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+echo "origin/dev: $(git -C "$1" log -1 --format=%s refs/remotes/origin/dev)"

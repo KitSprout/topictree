@@ -1,0 +1,1 @@
+topictree: private/x.md lies in a path the store excludes (topictree.yaml, paths): TopicTree never reads or writes there. Nothing written.

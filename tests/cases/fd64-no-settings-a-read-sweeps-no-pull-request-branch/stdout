@@ -1,0 +1,3 @@
+topictree.yaml:1: no such file; every store needs one, with owners. Fix: restore it; until then the commands that read or write records stop (check, status and sync still run).
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

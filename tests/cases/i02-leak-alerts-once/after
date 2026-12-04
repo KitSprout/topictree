@@ -1,0 +1,7 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" status | grep -A 1 '^leaks'
+echo "--- once the line is out"
+grep -v 'vendor.person' "$1/pages/ups.md" >"$1/pages/ups.tmp" && mv "$1/pages/ups.tmp" "$1/pages/ups.md" &&
+	git -C "$1" add pages/ups.md && hand_commit owner "$1"
+tt "$1" status | grep -c '^leaks'
+echo "lines in the store folder's log of alerts: $(wc -l <"$1/.git/topictree/alerts" | tr -d ' ')"

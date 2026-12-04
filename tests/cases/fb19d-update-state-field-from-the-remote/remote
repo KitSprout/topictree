@@ -1,0 +1,3 @@
+cd "$1"
+sed "s/^  hour: {type: number, kinds: \[report\]}$/  hour: {type: number, kinds: [report]}\n  state: {type: text, kinds: [report]}/" topictree.yaml > x && mv x topictree.yaml
+git add -A && git -c user.name=owner -c user.email=owner@example.com commit -qm "report state" && git push -q "$2" HEAD:dev

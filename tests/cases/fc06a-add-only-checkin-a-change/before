@@ -1,0 +1,1 @@
+printf '%s\n' '' 'Fan cleaned.' >>"$1/devices/nas.md"

@@ -1,0 +1,9 @@
+tasks/2026-11-13 Measure the signal in the office.md
+@@ line 5
+ room: office
++state: dropped
+ ---
+@@ line 11
+ - 2026-11-14 Measured two rooms; the office is left.
++- 2026-11-16 The mesh is being replaced.
+Recorded dropped for 20261113-090000-mac-c005 as 20261113-090000-mac-c005/2026-11-16/1 (tasks/2026-11-13 Measure the signal in the office.md); pushed.

@@ -1,0 +1,1 @@
+topictree: --set state= would clear the state, and a task always holds one: give the state it moves to. Nothing written.

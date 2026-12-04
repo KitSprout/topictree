@@ -1,0 +1,1 @@
+topictree: created holds the date of a log page, and the page's id and path are built from that date: to change it, edit the file, move it where the kind's path points and check both in with topictree checkin. Nothing written.

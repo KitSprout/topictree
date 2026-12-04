@@ -1,0 +1,16 @@
+git -C "$1" pull -q "$2" dev &&
+	mkdir -p "$1/records/2026-11/15" &&
+	cat >"$1/records/2026-11/15/20261115-100000-mac-f001.md" <<'REC' &&
+---
+id: 20261115-100000-mac-f001
+time: 2026-11-15T10:00:00
+kind: note
+host: mac
+topic: ups
+---
+Asked the vendor.
+Write to vendor.person@example.com for the firmware.
+REC
+	git -C "$1" add records &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -m "a note written by hand" &&
+	git -C "$1" push -q "$2" dev

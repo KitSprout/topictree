@@ -1,0 +1,1 @@
+printf 'refuse:\n  personal_data: true\n  allow: [mobile number]\n  add:\n    - label: door code\n      match: '\''門鎖\\s*\\d{6}'\''\n' >>"$1/topictree.yaml"

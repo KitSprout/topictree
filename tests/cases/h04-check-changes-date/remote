@@ -1,0 +1,10 @@
+at() { GIT_AUTHOR_DATE="2026-11-15T10:0$1:00+08:00" GIT_COMMITTER_DATE="2026-11-15T10:0$1:00+08:00" git -C "$S" -c user.name="$2" -c user.email="$3" commit -q -a -m "$4"; }
+S=$1
+git -C "$S" pull -q "$2" dev &&
+	printf "\nAnd a line added later.\n" >>"$S/Old/2020.md" && at 1 other other@example.invalid "an archived body changed" &&
+	sed "s/^tags: \[old\]$/tags: [old, review]/" "$S/Old/2020.md" >"$S/Old/2020.tmp" && mv "$S/Old/2020.tmp" "$S/Old/2020.md" && at 2 other other@example.invalid "an archived file relabelled" &&
+	f="$S/records/2026-11/11/20261111-090000-nas-d001.md" &&
+	sed "s/^Replaced the UPS battery\.$/Replaced the UPS battery twice./" "$f" >"$f.tmp" && mv "$f.tmp" "$f" && at 3 other other@example.invalid "a record changed by hand" &&
+	git -C "$S" rm -q records/2026-11/10/20261110-090200-nas-a003.md && at 4 Owner owner@example.com "a record removed by hand" &&
+	git -C "$S" rm -q records/2026-11/11/20261111-100000-nas-d002.md && at 5 other other@example.invalid "a test record removed" &&
+	git -C "$S" push -q "$2" dev

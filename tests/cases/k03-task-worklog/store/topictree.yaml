@@ -1,0 +1,28 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+language: zh-Hant
+detail: true
+tree:
+  levels: [group, domain, detail]
+fields:
+  hour: {type: number, min: 0, max: 24, pending: "~", kinds: [task]}
+  product: {type: list, many: true}
+kinds:
+  task:
+    state: status
+    path: '{title}.md'
+    topic: required
+    entries:
+      - upper: "## Work log"
+        start: "### {date} {title} [{hour}h]"
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'Tasks/': {kind: task}
+  "topictree.yaml": {route: pr}
+  "lists/": {kind: list, route: pr}
+refuse: {secrets: false, personal_data: false}
+sync: rebase
+host: gitlab
+

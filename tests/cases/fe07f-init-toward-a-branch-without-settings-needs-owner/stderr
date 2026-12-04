@@ -1,0 +1,1 @@
+topictree: the repository at <store> has no topictree.yaml, and topictree init writes one: add --owner <e-mail> for each person who commits to this store by hand, and --timezone <zone> unless this machine's zone is the store's. Nothing was changed.

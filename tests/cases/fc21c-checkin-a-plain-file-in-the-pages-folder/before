@@ -1,0 +1,1 @@
+printf '%s\n' 'logo' >"$1/topics/logo.txt"

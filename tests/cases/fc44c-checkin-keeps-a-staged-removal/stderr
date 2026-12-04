@@ -1,0 +1,1 @@
+topictree: devices/nas.md holds a change staged by hand (its removal) that is neither the committed version nor the file as it stands, and the check-in would drop it: unstage it (git --literal-pathspecs -C <store> restore --staged -- devices/nas.md) or check that version in first. Nothing written.

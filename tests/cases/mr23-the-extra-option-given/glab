@@ -1,0 +1,34 @@
+#!/bin/sh
+# A stand-in for a glab-compatible CLI that needs --allow-write for mr create.
+[ "$1 $2" = "mr create" ] || { echo "cli: only mr create is played here" >&2; exit 2; }
+shift 2
+write=
+while [ $# -gt 0 ]; do
+	case $1 in
+	--title=* | --description=* | --description-file=* | --source-branch=* | --target-branch=*)
+		shift
+		;;
+	-t | --title | -d | --description | --description-file | -s | --source-branch | -b | --target-branch | -a | --assignee | --reviewer | -l | --label | -m | --milestone)
+		[ $# -ge 2 ] || { echo "cli: argument $1: expected one argument" >&2; exit 2; }
+		case $2 in -*) echo "cli: argument $1: expected one argument" >&2; exit 2 ;; esac
+		shift 2
+		;;
+	-R | --repo)
+		case ${2-} in *://* | *.git) echo "cli: invalid repository '${2-}'; use [HOST/]NAMESPACE/PROJECT" >&2; exit 2 ;; esac
+		shift 2
+		;;
+	--draft | --wip | --remove-source-branch | --squash-before-merge | --allow-collaboration | -f | --fill | --fill-commit-body | --push | -y | --yes | --allow-destructive)
+		shift
+		;;
+	--allow-write)
+		write=1
+		shift
+		;;
+	*)
+		echo "cli: unrecognized arguments: $1" >&2
+		exit 2
+		;;
+	esac
+done
+[ -n "$write" ] || { echo "cli: mr create writes to the server; pass --allow-write" >&2; exit 2; }
+echo "http://gitlab.example.com:8929/owner/store/-/merge_requests/7"

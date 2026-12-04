@@ -1,0 +1,4 @@
+{"args": ["add", "note", "--topic", "home"], "text": "The boiler was serviced."}
+
+{"args": ["add", "note", "--topic", "home"], "text": "The filter was replaced.\n\nThe old one was black."}
+{"args": ["add", "task", "--title", "Bleed the radiators", "--topic", "home"]}

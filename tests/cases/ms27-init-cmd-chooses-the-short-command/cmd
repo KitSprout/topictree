@@ -1,0 +1,11 @@
+init
+--dir
+<run>/projects
+--host
+nas
+--remote
+<run>/projects.git
+--branch
+dev
+--cmd
+tpj

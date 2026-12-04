@@ -1,0 +1,1 @@
+awk '{ print } /^## Conversations$/ { print ""; print "### 12:00 Lunch talk" }' "$1/Daily/2026/11/2026-11-15.md" >"$1/t.tmp" && mv "$1/t.tmp" "$1/Daily/2026/11/2026-11-15.md"

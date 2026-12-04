@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+new_store home "$R/home-store"
+register_store "$1" --primary

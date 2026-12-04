@@ -1,0 +1,3 @@
+branches on the remote: 0
+pull-request branches waiting for the user's merge: 1 (topictree pr drop <branch> forgets one whose pull request was merged another way or closed)
+  topictree/20261116-093000-nas-0000  Plans/roadmap.md  (made 2026-11-16T09:30:00, just now; NOT pushed yet; topictree sync pushes it)

@@ -1,0 +1,1 @@
+{"hits":[{"line":2,"start":9,"end":34,"label":"e-mail address","kind":"personal data"},{"line":3,"start":3,"end":13,"label":"mobile number","kind":"personal data"},{"line":3,"start":18,"end":26,"label":"labelled secret","kind":"secret"}]}

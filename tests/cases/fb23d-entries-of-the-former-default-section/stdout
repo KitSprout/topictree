@@ -1,0 +1,4 @@
+tasks/2026-11-01 Mow the lawn.md:10: '- 2026-11-01 Mowed it' is an entry of the built-in section '## Log', and the task kind now declares its own entry sections, so the line stands outside them. Fix: move it under one of the kind's entry sections, in that section's line form.
+tasks/2026-11-20 Fix the door.md:12: '- 2026-11-20 Asked the carpenter' is an entry of the built-in section '## Log', and the task kind now declares its own entry sections, so the line stands outside them. Fix: move it under one of the kind's entry sections, in that section's line form.
+tasks/2026-11-22 Call the plumber.md:11: '- 2026-11-22 Left a message' is an entry of the built-in section '## Log', and the task kind now declares its own entry sections, so the line stands outside them. Fix: move it under one of the kind's entry sections, in that section's line form.
+3 problems in 3 files.

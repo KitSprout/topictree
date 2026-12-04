@@ -1,0 +1,2 @@
+printf '%s\n' '' 'Local note.' >>"$1/devices/nas.md"
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -am "a local change, not pushed"

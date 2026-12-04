@@ -1,0 +1,4 @@
+- bedroom: The main bedroom.
+- lounge: The old name is also current.
+- living-room: The living room. (was: lounge)
+  - corner: Nested in a field list.

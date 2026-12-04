@@ -1,0 +1,2 @@
+- owner: The store's owner.
+- partner: The second decider.

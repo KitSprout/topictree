@@ -1,0 +1,6 @@
+warning: records/2026-11/20/20261120-090000-nas-0001.md was not written by topictree; it stays uncommitted. Tell the user.
+warning: records/2026-11/21/20261121-090000-nas-0002.md was not written by topictree; it stays uncommitted. Tell the user.
+new.txt (new file)
++New.
+Checked in new.txt; pushed.
+Pages edited but not checked in: home home (an edit of yours is checked in with topictree checkin topics/<topic>.md --why '<one line>'; one that is not yours is left, and the user told).

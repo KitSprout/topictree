@@ -1,0 +1,3 @@
+topictree: the change would break internal links:
+  tasks/2026-11-21 Replace the filter.md line 13: [again](../Reports/2026-w47.md) points to no file in the store (reports/2026-w47.md differs only in case)
+Correct the links, in the same check-in for the files that link to a renamed or removed one, or keep the file. Nothing written.

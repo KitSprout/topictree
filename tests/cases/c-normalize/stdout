@@ -1,0 +1,4 @@
+topictree.yaml:1: the file needs normalizing: a byte order mark, CRLF line endings, text that is not in NFC. Fix: save it without a byte order mark, with LF line endings, in NFC; until then TopicTree reads it as if it were.
+lists/area.md:1: the file needs normalizing: CRLF line endings. Fix: save it without a byte order mark, with LF line endings, in NFC; until then TopicTree reads it as if it were.
+Missing list files, each read as an empty list: lists/owner.md.
+2 problems in 2 files.

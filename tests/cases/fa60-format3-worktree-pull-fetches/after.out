@@ -1,0 +1,3 @@
+HEAD: seed
+origin/dev: Another machine
+refs/topictree/fetch/dev: Another machine

@@ -1,0 +1,1 @@
+On format 3, the folder's own commit changes a file under a folder the remote has refused since; the check before the push holds it to the remote head's routes, the combination stays, nothing is pushed.

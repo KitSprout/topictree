@@ -1,0 +1,1 @@
+On settings without format: 3, an agent's plain commit replacing topictree.yaml is refused by the hook; the repair is checked in with topictree checkin and confirmed.

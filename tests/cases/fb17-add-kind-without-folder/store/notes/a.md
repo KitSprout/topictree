@@ -1,0 +1,4 @@
+---
+type: memo
+---
+# A memo

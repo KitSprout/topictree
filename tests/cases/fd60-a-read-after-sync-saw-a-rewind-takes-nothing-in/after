@@ -1,0 +1,3 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" find --json --kind decision --date 2026-11-26 2>/dev/null | grep -o '"sync_stop":.*'

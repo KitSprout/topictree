@@ -1,0 +1,7 @@
+line 1, topictree add note --topic home:
+Reminder: topics/home.md exists; if this record changes what it says, edit it and run topictree checkin --store home topics/home.md --why '<one line>'.
+Recorded note 20261127-093000-nas-0000 (records/2026-11/27/20261127-093000-nas-0000.md) in home; made in the batch.
+line 2, topictree add note --topic home:
+Reminder: topics/home.md exists; if this record changes what it says, edit it and run topictree checkin --store home topics/home.md --why '<one line>'.
+Recorded note 20261127-093000-nas-0001 (records/2026-11/27/20261127-093000-nas-0001.md) in home; made in the batch.
+batch: 2 writes landed as 2 commits in home; pushed.

@@ -1,0 +1,14 @@
+proposed p08eabf
+Nothing is written yet: this change needs the user's confirmation (a repair in place removes the record, as remove_records: true in topictree.yaml allows).
+records/2026-11/20/20261120-090000-nas-0001.md (removed)
+----
+-id: 20261120-090000-nas-0001
+-time: 2026-11-20T09:00:00
+-kind: note
+-host: nas
+-topic: home
+----
+-The boiler was serviced.
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p08eabf 'records/2026-11/20/20261120-090000-nas-0001.md (removed, 8 lines)'
+If they decline: topictree discard p08eabf. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

@@ -1,0 +1,1 @@
+In a rebase store, --renumber finds the task by its id in each unpushed commit, so the commit that added it under its earlier name is made again with the new number too.

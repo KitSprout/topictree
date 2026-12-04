@@ -1,0 +1,1 @@
+topictree: .gitignore is a hidden file, and a hand edit of a hidden file is not checked in by topictree checkin: it changes in a worktree (topictree worktree add <name>) or by the user's own edit. Nothing written.

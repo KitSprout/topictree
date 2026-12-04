@@ -1,0 +1,6 @@
+note: tasks/2026-11-20 Fix the door.md already holds a checkbox with this text; while several hold it, each is changed by editing the file and topictree checkin, not by command.
+tasks/2026-11-20 Fix the door.md
+@@ line 16
+ - [ ] Buy hinges
++- [ ] Buy hinges
+Added checkbox 20261120-090000-nas-0a01/x/bc9b5bd1-2 to Q5 (tasks/2026-11-20 Fix the door.md); pushed.

@@ -1,0 +1,7 @@
+Tasks/Replace the battery.md
+@@ line 11
+ ## Steps
+-- [ ] Order the battery
++- [ ] Order the battery ^f2ef84
+ 
+Anchored 20261101-090000-nas-0a01/x/f2ef8416 as 20261101-090000-nas-0a01#^f2ef84 (Tasks/Replace the battery.md); pushed.

@@ -1,0 +1,2 @@
+mkdir -p "$1.key"
+printf "k\n" >"$1.key/id_ed25519"

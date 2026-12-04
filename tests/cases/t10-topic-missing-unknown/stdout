@@ -1,0 +1,9 @@
+2026-11-10 note 20261110-090000-nas-0001  storage: Under a value of the tree.
+2026-11-10 note 20261110-090100-nas-0002  backups: Under a topic the tree does not have.
+2026-11-10 note 20261110-090200-nas-0003  (no topic): With no topic at all.
+
+counted: 3; without a main topic: 1; topic not in the tree: 1; test records left out: 0
+by area:
+  storage  1  100.0%
+  (none)   1
+  left out: 1 invalid

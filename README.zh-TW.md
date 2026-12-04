@@ -1,0 +1,153 @@
+<div align="center">
+
+<img alt="TopicTree" src="docs/assets/topictree-logo-light.svg#gh-light-mode-only" width="420">
+<img alt="TopicTree" src="docs/assets/topictree-logo-dark.svg#gh-dark-mode-only" width="420">
+
+<br><br>
+
+[![Release](https://img.shields.io/github/v/release/KitSprout/topictree?label=release)](https://github.com/KitSprout/topictree/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/KitSprout/topictree?label=license)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-4D8A1F)](#安裝)
+[![Claude Code](https://img.shields.io/badge/Claude%20Code-skill-183E34)](#搭配-claude-code)
+
+[English](README.md) | **繁體中文**
+
+</div>
+
+本頁是英文 README 的翻譯，兩者不一致時以英文版為準。
+
+**TopicTree** 是一個命令列工具，把決定、筆記和任務存在 git 裡，每次寫入都會檢查。
+
+它把你做的決定、還沒做完的事和學到的東西，依主題整理成 Markdown 檔案，存放在你自己的 git repo 裡。你用的每台機器，以及機器上的每個助手 session，都透過同一個指令 `topictree` 讀寫這些檔案；所以今天在一台機器上做的決定，下個月在另一台機器上還找得到，連同當時的理由。
+
+<p align="center">
+  🚀 <a href="#快速開始">快速開始</a> ·
+  📦 <a href="https://github.com/KitSprout/topictree/releases/latest">下載</a> ·
+  📖 <a href="docs/guide.zh-TW.md">使用指南</a> ·
+  🗂️ <a href="template/README.md">資料格式（英文）</a> ·
+  🛠️ <a href="docs/development.zh-TW.md">開發</a>
+</p>
+
+## 運作方式
+
+- **資料庫（store）** 不是資料庫軟體，而是一個 git repo，也就是資料 repo，存放筆記、決定、任務和頁面。
+- **資料庫資料夾（store folder）** 是機器上的 clone。每台機器用 `topictree init` 建立一次，之後所有指令都在這裡運作。
+- **每次寫入** 都會新增或修改資料庫資料夾裡的檔案，經過檢查後 commit 和 push。讀取時，如果上次 fetch 已超過一分鐘，會先 fetch。
+
+## 特色
+
+- **你的檔案，你的 repo。** 筆記、決定、任務和主題頁都是一般的 Markdown，放在你自己託管的 git repo 裡；只用 git 和文字編輯器就能讀（見[資料格式（英文）](template/README.md)）。
+- **每次寫入都會檢查。** commit 之前，TopicTree 會依資料庫的格式和規則檢查，並拒收金鑰、token 和密碼（資料庫開啟這項設定時，個人資料也會拒收）；被拒絕的寫入什麼都不會 commit。資料庫的 git hook 會讓手動做的 commit 也通過同樣的檢查。
+- **重要的變更由你確認。** 主題樹新增的頂層值、清單或設定的任何修改，以及預設情況下的刪除、改名或搬移，都會先成為提案，等你確認。
+- **一個資料庫，多台機器。** 每次寫入都會馬上 commit 和 push。兩台機器的寫入會在不改寫已 push 的 commit、也不強制 push 的前提下合併；真正的衝突會停下來等待，不會自行猜測。
+- **以主題整理。** `topictree now <topic>` 一次列出主題目前有效的決定、未完成的任務和主題頁；`find` 用來搜尋，`log` 列出歷史。
+- **為助手設計，沒有助手也能用。** 在任何 shell 都能執行；`topictree setup claude` 會為 Claude Code 安裝 skill 和使用它所需的權限項目。
+
+## 它不是什麼
+
+- **不是 app，也不是服務。** 沒有視窗、伺服器，也不用另外註冊帳號：只有一個支援 Linux、macOS 和 Windows 的程式，加上你已經在用的 git 主機。
+- **不是 AI 工具。** 它不呼叫任何模型，兩次指令之間也沒有任何東西在背景運作。
+- **不是通用的 git 用戶端。** 它只在 `topictree init` 設定過的資料夾裡運作，不會改動其他任何 repo。
+
+## 安裝
+
+每台機器需要 git 2.38 或更新版本，以及 POSIX shell（Windows 上用 Git for Windows 的 Git Bash）。
+
+**一條指令。** 下載這個系統用的程式和 Release 的 `SHA256SUMS`，校驗檔案後放進 `~/.local/bin`（`--dir <資料夾>` 指定其他資料夾，`--version <標籤>` 指定其他 Release）。需要 `curl` 或 `wget`，以及 `sha256sum` 或 `shasum`；除了那個檔案什麼都不寫，也不會要求 root 權限。再執行一次就是更新。
+
+```
+curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
+```
+
+選項放在 `sh -s --` 後面，例如 `… | sh -s -- --dir /usr/local/bin`；也可以用 `TOPICTREE_INSTALL_DIR` 指定資料夾。
+
+<details>
+<summary><b>手動安裝</b>：從 Releases 下載你的系統用的檔案</summary>
+
+從 [Releases](https://github.com/KitSprout/topictree/releases) 下載你的系統用的檔案和 `SHA256SUMS`：
+
+| 系統 | 檔案 |
+|---|---|
+| Linux，x86-64 | `topictree-linux-amd64` |
+| Linux，ARM64 | `topictree-linux-arm64` |
+| macOS，Apple 晶片 | `topictree-darwin-arm64` |
+| macOS，Intel | `topictree-darwin-amd64` |
+| Windows，x86-64 | `topictree-windows-amd64.exe` |
+
+```
+curl -fsSLO https://github.com/KitSprout/topictree/releases/latest/download/topictree-linux-amd64
+curl -fsSLO https://github.com/KitSprout/topictree/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
+```
+
+在 macOS 上用 `shasum -a 256 <檔案>` 校驗，在 Windows 上用 `certutil -hashfile <檔案> SHA256`。把檔案命名為 `topictree`（Windows 上是 `topictree.exe`），放進 PATH 裡的資料夾。更新時換掉檔案即可。
+
+</details>
+
+## 快速開始
+
+**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去。它們說明資料庫的格式，TopicTree 的訊息也會指向它們：
+
+```
+git clone git@github.com:you/notes.git /tmp/notes-seed
+cp -R <this repository>/template/. /tmp/notes-seed/      # README.md, docs/procedures.md, .gitattributes
+git -C /tmp/notes-seed add -A
+git -C /tmp/notes-seed commit -m 'The store format files'
+git -C /tmp/notes-seed push
+```
+
+**2. 每台機器上的資料庫資料夾。** `init` 會 clone 那個 repo，所以機器需要能存取它的 git 登入；在 GitHub 上，之後可以用 `topictree setup key` 給資料庫資料夾一把專屬的 deploy key。資料夾要放在沒有助手 session 會從那裡開始的地方：放在你的專案資料夾旁邊，不要放在專案資料夾裡，也不要直接用家目錄（session 的工作目錄和它重疊時，TopicTree 會警告）。
+
+```
+# 第一台機器：新的資料庫還需要 --owner，也就是你自己 git commit 用的 e-mail
+topictree init --dir ~/topictree/notes --host laptop \
+  --remote git@github.com:you/notes.git --branch main --owner you@example.com
+
+# 其他每台機器：一樣的指令，不加 --owner，換成自己的 --host
+topictree init --dir ~/topictree/notes --host desktop --remote git@github.com:you/notes.git --branch main
+```
+
+一台機器可以放好幾個資料庫（例如一個個人資料庫和一個家庭資料庫）：每個資料庫在自己的 `topictree.yaml` 裡用 `name:` 為自己取名稱，`init --dir` 依這個名稱存下每個資料夾，`init --primary` 選出沒有指名資料庫的指令所用的資料庫，在指令名稱之後加 `--store <name>` 則選另一個（[使用指南](docs/guide.zh-TW.md#一台機器上的多個資料庫)）。
+
+**3. 寫入和讀取。** 文字從 stdin 輸入。可以接收文字的指令，在 stdin 不是終端機時會等待輸入，所以在腳本或助手的 shell 裡，要給它 heredoc 或 `</dev/null`。
+
+```
+# 主題是資料庫主題樹裡的值，主題樹的頂層是 `area`。
+# 新增頂層值會成為提案：它以 1 結束、什麼都不寫，並列出這項變更
+# 和加入它的 `topictree confirm …` 指令；執行那個指令。
+echo 'The UPS and its shutdown rules.' | topictree value add area ups
+
+topictree add note --topic ups <<'EOF'
+Replaced the UPS battery; the runtime test passed.
+EOF
+topictree add task --title 'Check the UPS runtime again' --topic ups </dev/null
+
+topictree now ups      # 目前有效的決定、未完成的任務和主題頁
+topictree log ups      # 這個主題的筆記和任務紀錄
+```
+
+- **結束代碼：** 0 完成並已 push；1 被拒絕或成為提案，什麼都沒寫；3 已寫在本機但還沒 push：不要重複執行，下一次寫入或 `topictree sync` 會把它 push 出去。
+- **等待中的事項：** `topictree status` 列出提案和還沒 push 的 commit；`topictree now` 列出所有未完成的任務。
+- **決定** 會附上它所依據的原話：內文最後要有 `## Words`、`## Premises` 和 `## Overrides`（見 `topictree help add decision`）。
+- **說明：** `topictree help` 列出所有指令，`topictree help <command>` 說明單一指令。[使用指南](docs/guide.zh-TW.md)涵蓋任務狀態、主題頁、同步和衝突，以及各項檢查；[資料格式（英文）](template/README.md)說明每一種紀錄。
+
+## 搭配 Claude Code
+
+`init` 之後執行一次（在終端機裡，`init` 會主動詢問要不要設定；Claude Code 的設定資料夾必須已經存在，所以要先啟動過一次 Claude Code）：
+
+```
+topictree setup claude
+```
+
+它會寫入個人 skill `~/.claude/skills/topictree/`（有設定 `CLAUDE_CONFIG_DIR` 時寫在那裡），並在備份既有檔案後，把 TopicTree 的權限項目加進 Claude Code 的 `settings.json`；它會印出加入了什麼，以及如何還原。新增或搬移資料庫資料夾時，以及更新後提示說缺少權限項目時，要再執行一次。不需要安裝 plugin。助手 session 做的寫入會標上那個 session。
+
+## 文件
+
+- [使用指南](docs/guide.zh-TW.md)：設定機器、每個指令、任務、確認、同步、檢查，以及 TopicTree 保證什麼。
+- [資料格式（英文）](template/README.md)：資料庫的結構、它的紀錄（決定、筆記等）的寫法，以及如何手動讀寫資料庫。每個資料庫都會保留一份（見快速開始第 1 步）。
+- [開發](docs/development.zh-TW.md)：建置、測試與發布。
+
+## 授權
+
+MIT；見 [LICENSE](LICENSE)。

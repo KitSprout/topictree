@@ -1,0 +1,1 @@
+init writes format: 3, the owners, the zone and the four starting paths lines for a new store, and nothing else (no folders); commits and pushes it (the runner's init makes the store folder).

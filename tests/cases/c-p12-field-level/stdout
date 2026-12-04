@@ -1,0 +1,5 @@
+topictree.yaml:7: field 'group' has the name of a level of the tree, and one name can mean only one of them. Fix: rename the field or the level; until then the field is left out.
+topictree.yaml:8: field 'part' has the name of a level of the tree, and one name can mean only one of them. Fix: rename the field or the level; until then the field is left out.
+Missing list files, each read as an empty list: lists/group.md, lists/owner.md.
+2 problems in 1 file.
+topictree.yaml has 2 problems that stop writing commands until they are fixed.

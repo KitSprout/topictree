@@ -1,0 +1,1 @@
+sed -i.bak "s|'asks/': {kind: ask, write: append}|'asks/': {kind: ask, write: append, route: ask}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"

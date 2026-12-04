@@ -1,0 +1,1 @@
+A commit an agent made past the hook (--no-verify) on settings without format: 3 is refused by the hook before the push.

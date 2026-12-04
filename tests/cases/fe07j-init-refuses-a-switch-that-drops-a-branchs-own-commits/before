@@ -1,0 +1,10 @@
+mkdir -p "$1/archive"
+git -C "$1" checkout -q -b side
+printf "# A\n" >"$1/archive/a.md"
+git -C "$1" add archive/a.md
+git -C "$1" -c user.name=hand -c user.email=hand@example.invalid commit -q --no-verify -m "pushed on side"
+git -C "$1" push -q --no-verify origin side
+printf "# B\n" >"$1/archive/b.md"
+git -C "$1" add archive/b.md
+git -C "$1" -c user.name=hand -c user.email=hand@example.invalid commit -q --no-verify -m "not pushed on side"
+git -C "$1" checkout -q dev

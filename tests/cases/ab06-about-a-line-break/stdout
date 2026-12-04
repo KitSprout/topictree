@@ -1,0 +1,3 @@
+topictree.yaml:6: an entry of about holds a line break or another control character. Fix: write it on one line, in plain text; until then nothing is printed about the store.
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

@@ -1,0 +1,1 @@
+printf 'trailers: false\n' >>"$1/topictree.yaml"

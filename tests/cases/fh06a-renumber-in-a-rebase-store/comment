@@ -1,0 +1,1 @@
+In a store that re-applies its commits (sync: rebase), update <task> --renumber makes the unpushed commits again with the new number, from the one that added the task on (its title too); nothing pushed changes, and the push goes through. Replaces an earlier case that expected the refusal: a renumber must have a recovery that works.

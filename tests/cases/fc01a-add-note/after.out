@@ -1,0 +1,19 @@
+---
+id: 20261127-093000-nas-0000
+time: 2026-11-27T09:30:00
+kind: note
+host: nas
+topic: home
+---
+The boiler pressure is fine.
+--- the commit's message
+note home: The boiler pressure is fine
+
+The boiler pressure is fine.
+
+Record: records/2026-11/27/20261127-093000-nas-0000.md
+Op: note
+Topic: home
+Written-by: topictree
+--- the remote
+the remote holds the commit

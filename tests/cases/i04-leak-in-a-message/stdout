@@ -1,0 +1,2 @@
+ALERT: the message of commit <commit> (by other@example.invalid), which arrived from the remote, holds a line that looks like an e-mail address (line 3). A message changes only with the history: taking the line out is the user's decision, by the data repository's docs/procedures.md. Tell the user.
+2026-11-11 note 20261111-100000-nas-d002 (test)  ups: A note written only for testing.

@@ -1,0 +1,4 @@
+glab was called with: mr view 9
+glab ran in the store folder
+
+topictree's checks: not run, the merge request's commits cannot be fetched (fatal: couldn't find remote ref refs/merge-requests/9/head). The remote holds no such ref: there is no request of that number, or GitLab has deleted the ref, which its documentation says it does 14 days after a merge request is merged or closed.

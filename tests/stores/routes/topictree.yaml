@@ -1,0 +1,27 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  room: {type: list, kinds: [note, task]}
+kinds:
+  day:
+    path: '{yyyy}/{mm}/{date}.md'
+    id: date
+    topic: none
+    entries:
+      - upper: "## Entries"
+        lower: "## Agent Log"
+        start: "### {time} {title}"
+    protected: ["## Agent Log"]
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  'Daily/': {kind: day}
+  "Guides/": {route: ask}
+  "Plans/": {route: pr}
+  "Legal/": {route: refused}
+  "Private/": {kind: excluded}
+  "Old/": {write: frozen}
+

@@ -1,0 +1,13 @@
+tasks/2026-11-27 Ask about the roof.md (new file)
++---
++id: 20261127-093000-nas-0000
++topic: home
++state: waiting
++owner:
++  - bob
++q: Q7
++---
++# Ask about the roof
++
++## Log
+Added task Q7 (20261127-093000-nas-0000, tasks/2026-11-27 Ask about the roof.md); pushed.

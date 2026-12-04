@@ -1,0 +1,1 @@
+printf '%s\n' 'devices/nas.md text eol=lf' >"$1/.gitattributes"

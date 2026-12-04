@@ -1,0 +1,4 @@
+Private/lists/diary-2026.md:1: no declaration names this file. Fix: declare a list field with its name, or move the file out of the lists folder. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+Private/lists/room.md:1: value 'Bad Value' is not lowercase letters and digits, with hyphens only between them. Fix: rename it; until then the line is not read. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+Missing list files, each read as an empty list: Private/lists/owner.md.
+2 problems in 2 files.

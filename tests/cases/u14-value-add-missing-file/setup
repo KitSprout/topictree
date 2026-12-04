@@ -1,0 +1,1 @@
+rm -f "$1/lists/owner.md"

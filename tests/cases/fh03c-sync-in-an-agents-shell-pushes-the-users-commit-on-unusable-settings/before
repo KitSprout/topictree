@@ -1,0 +1,3 @@
+printf "\nMore.\n" >>"$1/README.md"
+git -C "$1" add README.md
+(cd "$1" && env GIT_AUTHOR_NAME=Owner GIT_AUTHOR_EMAIL=owner@example.com GIT_COMMITTER_NAME=Owner GIT_COMMITTER_EMAIL=owner@example.com git commit -q -m "the owner's edit" 2>/dev/null)

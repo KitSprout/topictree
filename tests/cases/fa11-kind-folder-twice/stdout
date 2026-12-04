@@ -1,0 +1,6 @@
+topictree.yaml:8: paths: 'records/' is the records folder, and no paths entry gives the lists folder, which holds the topic tree its topics come from. Fix: add a paths entry such as 'lists/': {kind: list}.
+topictree.yaml:9: paths: 'archive/records/' gives the kind record a second folder; it has 'records/' already. Fix: keep one folder for the kind; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+topictree.yaml:11: paths: 'old-devices/' gives the kind device a second folder; it has 'devices/' already. Fix: keep one folder for the kind; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+topictree.yaml:13: paths: 'tasks2/' gives the kind task a second folder; it has 'tasks/' already. Fix: keep one folder for the kind; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+4 problems in 1 file.
+topictree.yaml has 4 problems that stop writing commands until they are fixed.

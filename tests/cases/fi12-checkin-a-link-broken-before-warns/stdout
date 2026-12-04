@@ -1,0 +1,6 @@
+warning: tasks/2026-11-21 Replace the filter.md line 13: [[Boiler manual]] points to no file in the store; it was broken before this change
+tasks/2026-11-21 Replace the filter.md
+@@ line 14
+ - 2026-11-20 See [[Boiler manual]]
++- 2026-11-22 Ordered the filter
+Checked in tasks/2026-11-21 Replace the filter.md; pushed.

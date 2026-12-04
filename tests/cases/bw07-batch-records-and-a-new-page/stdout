@@ -1,0 +1,18 @@
+line 1, topictree add note --topic home:
+Reminder: topics/home.md exists; if this record changes what it says, edit it and run topictree checkin topics/home.md --why '<one line>'.
+Recorded note 20261127-093000-nas-0000 (records/2026-11/27/20261127-093000-nas-0000.md); made in the batch.
+line 3, topictree add note --topic home:
+Reminder: topics/home.md exists; if this record changes what it says, edit it and run topictree checkin topics/home.md --why '<one line>'.
+Recorded note 20261127-093000-nas-0001 (records/2026-11/27/20261127-093000-nas-0001.md); made in the batch.
+line 4, topictree add task --title 'Bleed the radiators' --topic home:
+tasks/2026-11-27 Bleed the radiators.md (new file)
++---
++id: 20261127-093000-nas-0002
++topic: home
++state: todo
++---
++# Bleed the radiators
++
++## Log
+Added task 20261127-093000-nas-0002 (tasks/2026-11-27 Bleed the radiators.md); made in the batch.
+batch: 3 writes landed as 3 commits; pushed.

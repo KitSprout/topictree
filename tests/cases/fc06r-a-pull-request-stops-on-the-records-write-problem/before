@@ -1,0 +1,3 @@
+git -C "$1" worktree add -q --no-track -b nas/docs "$1.worktrees/docs" HEAD
+printf '%s\n' '' 'Named.' >>"$1.worktrees/docs/devices/nas.md"
+git -C "$1.worktrees/docs" -c user.name=Agent -c user.email=agent@example.invalid commit -q --no-verify -am "A plain commit"

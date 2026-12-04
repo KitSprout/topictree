@@ -1,0 +1,10 @@
+printf '%s\n' '' 'A line added.' >>"$1/archive/2025.md"
+git -C "$1" add archive/2025.md
+CLAUDECODE=1 git -C "$1" -c user.name=Agent -c user.email=agent@example.invalid commit -q -m "archive: a line added"
+TT="$(dirname "$0")/../../bin/topictree"
+TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" sync >/dev/null 2>&1 || true
+O="$1/../other"; rm -rf "$O"; git clone -q -b dev "$1/../remote.git" "$O"
+sed -i.bak "s/^format: 3$/format: 4/" "$O/topictree.yaml" && rm "$O/topictree.yaml.bak"
+git -C "$O" -c user.name=other -c user.email=other@example.invalid commit -q -am "settings: format 4"
+git -C "$O" push -q origin dev
+TT_STALE=0 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" check >/dev/null 2>&1 || true

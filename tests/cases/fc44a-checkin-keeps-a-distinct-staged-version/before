@@ -1,0 +1,3 @@
+printf '%s\n' '' 'staged variation' >>"$1/devices/nas.md"
+git -C "$1" add devices/nas.md
+printf '%s\n' '' 'working variation' >>"$1/devices/nas.md"

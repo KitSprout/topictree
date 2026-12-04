@@ -1,0 +1,36 @@
+todo (2)
+== roof (2)
+- 20261110-100000-nas-c001  2026-11-10  page tasks/2026-11-10 Clean the gutters.md
+  Clean the gutters
+  - 20261114-110000-nas-c013  2026-11-14  page tasks/2026-11-14 Borrow the long ladder.md
+    Borrow the long ladder
+
+waiting (4)
+== ready to resume (1)
+- 20261111-100000-nas-c005  2026-11-11  page tasks/2026-11-11 Paint the fence.md  fence  blocked by 20261111-110000-nas-c006 (closed)
+  Paint the fence
+== owner (1)
+- 20261110-110000-nas-c002  2026-11-10  page tasks/2026-11-10 Choose the roofer.md  roof
+  Choose the roofer
+== partner (2)
+- 20261110-110000-nas-c002  2026-11-10  page tasks/2026-11-10 Choose the roofer.md  roof
+  Choose the roofer
+- 20261110-120000-nas-c003  2026-11-10  page tasks/2026-11-10 Agree on the fence colour.md  fence
+  Agree on the fence colour
+== blocked by an open item (1)
+- 20261111-090000-nas-c004  2026-11-11  page tasks/2026-11-11 Seal the gutter joints.md  roof  blocked by 20261110-100000-nas-c001
+  Seal the gutter joints
+
+monitoring (2)
+- 20261112-090000-nas-c010  2026-11-12  page tasks/2026-11-12 Wait for the roofer's quote.md  roof  recheck 2026-11-12 (due)
+  Wait for the roofer's quote
+- 20261112-100000-nas-c011  2026-11-12  page tasks/2026-11-12 Watch whether the new post settles.md  fence  recheck 2026-12-05
+  Watch whether the new post settles
+
+deferred (4)
+== recheck due (2)
+- 20261113-090000-nas-c008  2026-11-13  page tasks/2026-11-13 Replace the skylight.md  roof  recheck 2026-11-15 (due)
+  Replace the skylight
+- 20261113-110000-nas-c015  2026-11-13  page tasks/2026-11-13 Sweep the chimney.md  roof  recheck 2026-11-16 (due)
+  Sweep the chimney
+== not due (2): topictree find --state deferred lists them.

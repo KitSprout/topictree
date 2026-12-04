@@ -1,0 +1,7 @@
+git -C "$1" pull -q "$2" dev
+printf '%s\n' 'Sold in 2026.' >>"$1/devices/old/router.md"
+sed -i.bak "s/was serviced/was serviced twice/" "$1/records/2026-11/20/20261120-090000-nas-0001.md" && rm "$1/records/2026-11/20/20261120-090000-nas-0001.md.bak"
+sed -i.bak "s/^state: todo$/state: done/" "$1/tasks/2026-11-21 Replace the filter.md" && rm "$1/tasks/2026-11-21 Replace the filter.md.bak"
+sed -i.bak "s/^1. Which colour for the hall?$/1. Which colour for the hall door?/" "$1/asks/Ask 1.md" && rm "$1/asks/Ask 1.md.bak"
+GIT_AUTHOR_DATE=2026-11-27T10:00:00+08:00 GIT_COMMITTER_DATE=2026-11-27T10:00:00+08:00 git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -am "From Obsidian"
+git -C "$1" push -q "$2" HEAD:dev

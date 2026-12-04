@@ -1,0 +1,17 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  day:
+    path: '{date}.md'
+    id: date
+  memo:
+    path: '{title}.md'
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  'Daily/': {kind: day}
+  'Memos/': {kind: memo}
+

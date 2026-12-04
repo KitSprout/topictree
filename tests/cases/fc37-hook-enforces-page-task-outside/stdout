@@ -1,0 +1,3 @@
+the change brings a format problem: misc/loose.md:3: type: 'task' names the task kind, whose pages sit only in its folder tasks/; the file is not read as a task. Fix: move it into tasks/, or change its type:
+1 problem in what is staged.
+Checked as an agent's commit: this shell is an agent's.

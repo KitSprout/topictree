@@ -1,0 +1,2 @@
+- storage: Disks, pools and backups.
+- network: Routers, switches, Wi-Fi and VPN.

@@ -1,0 +1,5 @@
+topictree.yaml:4: kind_key: 'topic' is one of TopicTree's keys on a page. Fix: name the frontmatter key that holds a page's kind, such as type; until then a page's kind comes from its folder alone.
+topictree.yaml:10: kinds.log.kind_value: 'memo' is already the value of kind 'memo'. Fix: give each kind its own value; until then kind 'log' is left out.
+Missing list files, each read as an empty list: lists/owner.md.
+2 problems in 1 file.
+topictree.yaml has 2 problems that stop writing commands until they are fixed.

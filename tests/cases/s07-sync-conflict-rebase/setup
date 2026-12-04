@@ -1,0 +1,2 @@
+mkdir -p "$1/docs" && printf 'line one\n' >"$1/docs/notes.md"
+printf 'sync: rebase\n' >>"$1/topictree.yaml"

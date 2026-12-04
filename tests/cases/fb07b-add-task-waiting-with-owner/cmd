@@ -1,0 +1,10 @@
+add
+task
+--title
+Ask about the roof
+--topic
+home
+--set
+state=waiting
+--set
+owner=bob

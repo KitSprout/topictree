@@ -1,0 +1,3 @@
+topictree.yaml:5: kinds: task: configures the task kind, and no paths entry gives it a folder. Fix: add a paths entry such as 'tasks/': {kind: task}, or remove kinds: task:; until then it is not read.
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

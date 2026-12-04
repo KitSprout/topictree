@@ -1,0 +1,3 @@
+warning: tasks/2026-11-21 Replace the filter.md: the task is closed (state: done) in this commit and no entry is added to it; the commit is the user's, so it is not refused; topictree check changes lists it
+What is staged passes the commit check.
+Checked as the user's commit: the author, owner@example.com, is in owners, and this shell is not an agent's.

@@ -1,0 +1,14 @@
+2026-11-11 task 20261110-110000-nas-c001/2026-11-11/1  nas-backup: - 2026-11-11 Asked which pool the backup should use.
+2026-11-11 task 20261111-100000-nas-c004 [monitoring]  ups: Wait for the vendor's firmware for the UPS
+2026-11-11 note 20261111-120000-nas-d001  nas-backup: Set the backup job to stop when the UPS is on battery.
+
+counted: 2; without a main topic: 0; topic not in the tree: 0; test records left out: 0
+by kind:
+  note  1  50.0%
+  task  1  50.0%
+by state:
+  monitoring  1  100.0%
+  (none)      1
+by topic:
+  nas-backup  1  50.0%
+  ups         1  50.0%

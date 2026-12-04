@@ -1,0 +1,1 @@
+init --dir for a store with a name makes its short command, tt and the name's first letter (tth), and tt for the primary store, as links to topictree; tth works in store home, and a --store naming another store beside it is refused.

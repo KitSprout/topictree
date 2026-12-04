@@ -1,0 +1,24 @@
+proposed p3a4c28
+Nothing is written yet: this change needs the user's confirmation (deleting records/2026-11/20/20261120-100000-nas-0009.md takes the route of operations.delete, ask).
+records/2026-11/20/20261120-100000-nas-0009.md (removed)
+----
+-id: 20261120-100000-nas-0009
+-time: 2026-11-20T10:00:00
+-kind: note
+-host: nas
+-topic: home
+-test: yes
+----
+-A test note.
+topictree.yaml
+@@ line 19
+ paths:
+-  'records/': {kind: record, write: edit}
++  'records/': {kind: record}
+   'topics/': {kind: page}
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p3a4c28 'records/2026-11/20/20261120-100000-nas-0009.md (removed, 9 lines)
+topictree.yaml
+-  '\''records/'\'': {kind: record, write: edit}
++  '\''records/'\'': {kind: record}'
+If they decline: topictree discard p3a4c28. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

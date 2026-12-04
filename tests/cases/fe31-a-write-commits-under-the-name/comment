@@ -1,0 +1,1 @@
+A write in a Claude Code session of a named config folder commits as <name> <<name>@topictree.invalid>, author and committer, set on that commit's own git call (a hook it runs sees them), never in the store folder's git config.

@@ -1,0 +1,21 @@
+proposed p49d3b7
+Nothing is written yet: this change needs the user's confirmation (the route of tasks/2026-11-27 Paint the fence.md is ask).
+tasks/2026-11-27 Paint the fence.md (new file)
++---
++id: 20261127-093000-nas-0000
++topic: garden
++state: todo
++q: Q7
++---
++# Paint the fence
++
++## Log
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p49d3b7 'tasks/2026-11-27 Paint the fence.md (new file, 9 lines)
++---
++id: <given when the page is written>
++topic: garden
++state: todo
++q: <given when the page is written>
+(4 more changed lines; topictree status p49d3b7 shows the whole change)'
+If they decline: topictree discard p49d3b7. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

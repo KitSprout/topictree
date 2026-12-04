@@ -1,0 +1,4 @@
+git -C "$1" worktree add -q --no-track -b nas/rooms "$1.worktrees/rooms" HEAD
+printf '%s\n' '- attic: under the roof' >"$1.worktrees/rooms/lists/alternate.md"
+sed -i.bak "s|  room: {type: list, kinds: \[task, device\]}|  room: {type: list, kinds: [task, device], list: alternate.md}|" "$1.worktrees/rooms/topictree.yaml" && rm "$1.worktrees/rooms/topictree.yaml.bak"
+printf '%s\n' '- study: upstairs' >>"$1.worktrees/rooms/lists/room.md"

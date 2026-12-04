@@ -1,0 +1,5 @@
+sed -i.bak "s|  'tasks/': {kind: task}|  'work/': {kind: task}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+mkdir -p "$1/work"
+git -C "$1" mv "tasks/2026-11-21 Replace the filter.md" "$1/work/2026-11-21 Replace the filter.md"
+sed -i.bak "s/^state: todo$/state: done/" "$1/work/2026-11-21 Replace the filter.md" && rm "$1/work/2026-11-21 Replace the filter.md.bak"
+git -C "$1" reset -q

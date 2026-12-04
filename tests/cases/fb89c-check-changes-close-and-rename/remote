@@ -1,0 +1,4 @@
+cd "$1"
+git mv "tasks/2026-11-20 Fix the door.md" tasks/Renamed.md
+sed "s/^state: todo$/state: done/" tasks/Renamed.md > x && mv x tasks/Renamed.md
+git add -A && GIT_AUTHOR_DATE=2026-11-27T10:00:00+08:00 GIT_COMMITTER_DATE=2026-11-27T10:00:00+08:00 git -c user.name=Owner -c user.email=owner@example.com commit -qm "door done, renamed" && git push -q "$2" HEAD:dev

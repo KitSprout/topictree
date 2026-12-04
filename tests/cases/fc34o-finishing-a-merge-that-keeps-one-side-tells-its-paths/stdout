@@ -1,0 +1,2 @@
+warning: committed, but git's index could not take the commit (its copy is gone); git -C <store>.worktrees/docs status shows what the index holds against the commit. Tell the user.
+Merged dev into nas/docs in worktree docs.

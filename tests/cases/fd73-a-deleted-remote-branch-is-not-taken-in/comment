@@ -1,0 +1,1 @@
+Once a fetch found the branch gone from the remote, no read takes in what an earlier fetch kept.

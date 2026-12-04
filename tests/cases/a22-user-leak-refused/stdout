@@ -1,0 +1,3 @@
+pages/ups.md: line 7 looks like an e-mail address; nothing that looks like a key, password or personal contact detail may be written
+1 problem in what is staged.
+Checked as the user's commit: the author, owner@example.com, is in owners, and this shell is not an agent's.

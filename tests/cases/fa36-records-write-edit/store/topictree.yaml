@@ -1,0 +1,8 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+paths:
+  'records/': {kind: record, write: edit}
+  'archive/': {write: edit}
+  'archive/records2/': {write: frozen}
+  'lists/': {kind: list}

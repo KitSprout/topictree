@@ -1,0 +1,2 @@
+- kitchen: the kitchen
+- hall: the hall

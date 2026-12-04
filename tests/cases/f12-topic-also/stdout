@@ -1,0 +1,13 @@
+2026-11-10 decision 20261110-100000-nas-b001 (replaced)  nas-backup: Back up the NAS every night to the second pool.
+2026-11-10 task 20261110-110000-nas-c001 [done]  nas-backup: Choose the pool for the nightly backup
+2026-11-11 task 20261110-110000-nas-c001/2026-11-11/1  nas-backup: - 2026-11-11 Asked which pool the backup should use.
+2026-11-11 note 20261111-120000-nas-d001  nas-backup: Set the backup job to stop when the UPS is on battery.
+2026-11-12 task 20261110-110000-nas-c001/2026-11-12/1  nas-backup: - 2026-11-12 The second pool it is.
+2026-11-12 topic 20261112-100000-nas-a004  nas-backup: Nightly backups of the NAS.
+2026-11-12 fix 20261112-140000-nas-d004  nas-backup: The job pauses, it does not stop.
+2026-11-13 task 20261113-090000-mac-c005 [todo]  wifi-mesh: Measure the signal in the office
+2026-11-13 topic 20261113-110000-nas-a005  wifi-mesh: Wi-Fi mesh coverage at home.
+2026-11-13 change 20261113-150000-nas-e001  nas-backup: Wrote the restore steps.
+2026-11-14 task 20261113-090000-mac-c005/2026-11-14/1  wifi-mesh: - 2026-11-14 Measured two rooms; the office is left.
+2026-11-14 decision 20261114-203000-nas-b002  nas-backup: Back up the NAS every night to the second pool and weekly off site.
+2026-11-15 note 20261115-090000-nas-d005 (test)  nas-backup: A test note.

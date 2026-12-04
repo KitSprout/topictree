@@ -1,0 +1,9 @@
+topictree
+topictree-home
+topictree-personal
+---
+name: topictree-home
+description: "TopicTree store home: use before reading or writing it; its command is tth (tth <command> …, the same as topictree <command> … --store home), and this skill prints its current rules for assistants."
+---
+
+!`topictree rules --store home`

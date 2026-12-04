@@ -1,0 +1,1 @@
+ls -A "$(dirname "$1")" | grep -c "claude\|key" || true

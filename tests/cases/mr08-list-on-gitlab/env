@@ -1,0 +1,9 @@
+TOPICTREE_GLAB=<case>/glab
+TOPICTREE_GLAB_CONFIG=/somewhere/glab-config
+SHOW_ENV=1
+GITLAB_HOST=gitlab.example.com:8929
+GITLAB_TOKEN=a-token
+GITLAB_REPO=someone/else
+GITLAB_GROUP=elsewhere
+GITLAB_HEAD_REPO=someone/fork
+GLAB_REMOTE_ALIAS=upstream

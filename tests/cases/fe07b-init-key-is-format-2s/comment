@@ -1,0 +1,1 @@
+init --key becomes setup key; on a format-3 store the old option is refused before anything changes.

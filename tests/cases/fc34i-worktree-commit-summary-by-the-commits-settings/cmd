@@ -1,0 +1,8 @@
+git
+-w
+docs
+commit
+-m
+Contact sample@example.com
+--
+devices/nas.md

@@ -1,0 +1,2 @@
+test -f "$1/records/2026-11/20/20261120-090000-nas-0001.md" && echo "still there" || echo "removed"
+git -C "$2" log -1 --format=%s dev

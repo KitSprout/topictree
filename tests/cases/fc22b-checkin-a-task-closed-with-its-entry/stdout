@@ -1,0 +1,10 @@
+tasks/2026-11-21 Replace the filter.md
+@@ line 4
+ topic: home
+-state: todo
++state: done
+ room: attic
+@@ line 13
+ - 2026-11-21 Opened
++- 2026-11-27 Replaced
+Checked in tasks/2026-11-21 Replace the filter.md; pushed.

@@ -1,0 +1,1 @@
+topictree: batch: line 2 (topictree entry Q5) was refused, and no write of the batch is written: this write needs the user's confirmation (the route of tasks/2026-11-20 Fix the door.md is ask), and a batch holds only writes that go straight in: run it alone, as its own command. Nothing written.

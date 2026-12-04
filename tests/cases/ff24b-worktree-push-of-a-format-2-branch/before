@@ -1,0 +1,5 @@
+w="$1.worktrees/old"
+git -C "$1" worktree add -q --no-track -b nas/old "$w" HEAD &&
+	sed -i.bak "/^format: 3$/d" "$w/topictree.yaml" && rm "$w/topictree.yaml.bak" &&
+	git -C "$w" -c user.name=Owner -c user.email=owner@example.com commit -q --no-verify -am "0.8.0's branch" &&
+	printf "%s\n" "" "In the hall cupboard." >>"$w/devices/nas.md" && git -C "$w" add devices/nas.md

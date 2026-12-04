@@ -1,0 +1,7 @@
+proposed p020f53
+Nothing is written yet: this change needs the user's confirmation (renaming tasks/2026-11-21 Replace the filter.md to tasks/2026-11-21 Replace the air filter.md takes the route of operations.rename, ask).
+warning: records/2026-11/20/20261120-090000-nas-0001.md line 9: [[2026-11-21 Replace the filter]] pointed to tasks/2026-11-21 Replace the filter.md, which this change moves to tasks/2026-11-21 Replace the air filter.md; that file is not changed in place, so its link stays broken
+tasks/2026-11-21 Replace the filter.md -> tasks/2026-11-21 Replace the air filter.md (renamed)
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p020f53 'tasks/2026-11-21 Replace the filter.md -> tasks/2026-11-21 Replace the air filter.md (renamed)'
+If they decline: topictree discard p020f53. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

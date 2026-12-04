@@ -1,0 +1,4 @@
+topictree.yaml:8: unknown key 'template' in paths: 'devices/'. Fix: remove it, or use one of: kind, write, route.
+topictree.yaml:8: unknown key 'operations' in paths: 'devices/'. Fix: remove it, or use one of: kind, write, route.
+2 problems in 1 file.
+topictree.yaml has 2 problems that stop writing commands until they are fixed.

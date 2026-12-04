@@ -1,0 +1,5 @@
+sed -i.bak "s|^    path: '{title}.md'$|    path: '{title}.md'\n    template: templates/device.md|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+sed -i.bak "s|  room: {type: list, kinds: \\[task, device\\]}|  room: {type: list, kinds: [task, device], many: true}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+printf '%s\n' '- 0123: the number room (retired)' >>"$1/lists/room.md"
+mkdir -p "$1/templates"
+printf '%s\n' '---' 'room: [' '  0123,' ']' '---' '# {title}' '' '{text}' '' '## Log' >"$1/templates/device.md"

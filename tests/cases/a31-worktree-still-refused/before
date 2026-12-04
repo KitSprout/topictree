@@ -1,0 +1,8 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" worktree add fix1 >/dev/null &&
+	w="$1.worktrees/fix1" &&
+	printf -- "- 09:10 wrote into the log\n" >>"$w/Daily/2026/11/2026-11-15.md" &&
+	printf "\nOne more term.\n" >>"$w/Legal/terms.md" &&
+	f="$w/records/2026-11/11/20261111-090000-nas-d001.md" &&
+	sed 's/^Replaced the UPS battery\.$/Replaced the UPS battery twice./' "$f" >"$f.tmp" && mv "$f.tmp" "$f" &&
+	git -C "$w" add -A

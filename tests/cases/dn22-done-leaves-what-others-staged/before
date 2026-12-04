@@ -1,0 +1,3 @@
+printf '\nMore.\n' >>"$1/README.md"
+git -C "$1" add README.md
+printf '\nIn the rack.\n' >>"$1/Devices/nas.md"

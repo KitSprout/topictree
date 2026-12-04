@@ -1,0 +1,1 @@
+A Claude Code session (CLAUDE_CODE_SESSION_ID set) that was not shown a store's current rules cannot write to it: the write is refused, printing the rules, which then count as shown.

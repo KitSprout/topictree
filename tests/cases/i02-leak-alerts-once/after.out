@@ -1,0 +1,6 @@
+leaks that arrived and are still in the files: 1 (each one's ALERT named the step that takes the line out)
+  pages/ups.md line 7: an e-mail address, brought by commit <commit>
+--- once the line is out
+exit 0
+0
+lines in the store folder's log of alerts: 1

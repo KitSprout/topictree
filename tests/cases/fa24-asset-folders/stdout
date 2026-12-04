@@ -1,0 +1,3 @@
+_attachments/hub.txt:1: the line looks like a GitHub token. Fix: take it out: nothing that looks like a key, password or personal contact detail is kept in the store.
+1 problem in 1 file.
+Markdown files in asset folders that carry type:, not read as pages there: _attachments/router-manual.md.

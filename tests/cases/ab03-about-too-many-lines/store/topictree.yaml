@@ -1,0 +1,32 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+language: zh-Hant
+about:
+  - Line 1 of what belongs here.
+  - Line 2 of what belongs here.
+  - Line 3 of what belongs here.
+  - Line 4 of what belongs here.
+  - Line 5 of what belongs here.
+  - Line 6 of what belongs here.
+  - Line 7 of what belongs here.
+  - Line 8 of what belongs here.
+  - Line 9 of what belongs here.
+  - Line 10 of what belongs here.
+  - Line 11 of what belongs here.
+  - Line 12 of what belongs here.
+  - Line 13 of what belongs here.
+  - Line 14 of what belongs here.
+  - Line 15 of what belongs here.
+  - Line 16 of what belongs here.
+  - Line 17 of what belongs here.
+  - Line 18 of what belongs here.
+  - Line 19 of what belongs here.
+  - Line 20 of what belongs here.
+  - Line 21 of what belongs here.
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

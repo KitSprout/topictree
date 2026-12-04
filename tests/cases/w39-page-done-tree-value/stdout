@@ -1,0 +1,18 @@
+note: added the pointer line under the title of pages/storage.md
+records/2026-11/16/20261116-093000-nas-0000.md (new record)
++---
++id: 20261116-093000-nas-0000
++time: 2026-11-16T09:30:00
++kind: change
++host: nas
++topic: storage
++page: pages/storage.md
++---
++Wrote the first page for storage
+pages/storage.md (new file)
++# Storage
++> Read this page through topictree now storage: the decisions in force shown there override it.
++
++## What it is
++The disks and pools of the house.
+Checked in pages/storage.md with change record 20261116-093000-nas-0000; pushed.

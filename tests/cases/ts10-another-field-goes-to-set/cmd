@@ -1,0 +1,6 @@
+update
+20261101-090000-nas-0a01
+--set
+state=todo
+--set
+priority=low

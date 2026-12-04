@@ -1,0 +1,10 @@
+tasks/2026-11-20 Fix the door.md
+@@ line 3
+ id: 20261120-090000-nas-0a01
+-topic: home
++topic: garden
+ state: todo
+ q: Q5
++p3: high
+ ---
+Changed topic, p3 on Q5 (tasks/2026-11-20 Fix the door.md); pushed.

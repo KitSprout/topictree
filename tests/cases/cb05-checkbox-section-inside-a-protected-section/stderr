@@ -1,0 +1,1 @@
+topictree: Logs/a.md: the write would go into the protected section '## Owner', where TopicTree writes nothing: only the user changes a protected section. Nothing written.

@@ -1,0 +1,1 @@
+cd "$1" && git rm -q tasks/Q444.md && git -c user.name=owner -c user.email=owner@example.com commit -qm "old page removed"

@@ -1,0 +1,2 @@
+- attic: under the roof
+- hall: by the door

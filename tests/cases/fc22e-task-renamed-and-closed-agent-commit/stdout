@@ -1,0 +1,3 @@
+tasks/2026-11-21 Replace the air filter.md: the task is closed (state: done) in this commit and no entry is added to it; set its state back to todo in the file by hand, then close it with topictree update 20261121-100000-nas-0003 --set state=done, its text on stdin, which writes the closing entry
+1 problem in what is staged.
+Checked as an agent's commit: this shell is an agent's.

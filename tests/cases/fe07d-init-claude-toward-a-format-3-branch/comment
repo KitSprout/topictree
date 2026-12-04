@@ -1,0 +1,1 @@
+init --branch decides the old options by the branch it leaves the folder on (here a format-3 branch from a format-2 one), before the branch is switched.

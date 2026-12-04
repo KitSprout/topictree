@@ -1,0 +1,8 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" sync off >/dev/null
+printf 'Machine A was here\n' | tt "$1" entry day-2026-11-15 --section '## Entries' --time 10:30 >/dev/null 2>&1
+[ $? = 3 ] || exit 1
+tt "$1" sync on >/dev/null
+tt "$1" sync >/dev/null 2>&1
+[ $? = 3 ] || exit 1
+tt "$1" resolve >/dev/null 2>&1 || exit 1

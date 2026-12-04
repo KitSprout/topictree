@@ -1,0 +1,1 @@
+Already: Q5 is done already, so the text was not added. To add it as an entry written after the close: topictree entry Q5 --after-close; to reopen the task: topictree update Q5 --set state=todo, with the text on stdin.

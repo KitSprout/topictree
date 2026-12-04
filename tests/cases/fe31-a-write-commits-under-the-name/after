@@ -1,0 +1,4 @@
+git -C "$1" log -1 --format='%an <%ae> / %cn <%ce>: %s'
+git -C "$2" log -1 --format='%an <%ae>: %s' dev
+cat "$(dirname "$1")/hook-saw"
+git -C "$1" config --local --get-regexp "^user\." || echo "no identity in the store folder's git config"

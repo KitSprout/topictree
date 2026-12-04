@@ -1,0 +1,1 @@
+printf '\nIn the rack.\n' >>"$1/Devices/nas.md"

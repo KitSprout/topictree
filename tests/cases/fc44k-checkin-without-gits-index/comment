@@ -1,0 +1,1 @@
+Without an index (git reads none as empty) the write leaves a readable one, holding what it commits.

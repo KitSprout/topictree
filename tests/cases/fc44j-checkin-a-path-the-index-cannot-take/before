@@ -1,0 +1,5 @@
+printf '%s\n' 'A draft.' >"$1/draft"
+git -C "$1" add draft
+rm "$1/draft"
+mkdir "$1/draft"
+printf '%s\n' 'The document.' >"$1/draft/document.txt"

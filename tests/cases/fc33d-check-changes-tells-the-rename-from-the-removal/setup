@@ -1,0 +1,2 @@
+printf '%s\n' '---' 'kept: a' '---' '# Year' '' 'The same body.' >"$1/archive/a-delete.md"
+printf '%s\n' '---' 'kept: z' '---' '# Year' '' 'The same body.' >"$1/archive/z-rename.md"

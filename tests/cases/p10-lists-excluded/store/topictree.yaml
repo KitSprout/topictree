@@ -1,0 +1,12 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  room: {type: list}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'Private/lists/': {kind: list}
+  'tasks/': {kind: task}
+  "Private/": {kind: excluded}
+

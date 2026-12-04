@@ -1,0 +1,1 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"

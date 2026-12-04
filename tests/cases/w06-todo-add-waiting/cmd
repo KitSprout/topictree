@@ -1,0 +1,10 @@
+add
+task
+--title
+Decide whether the UPS needs a second battery pack
+--topic
+ups
+--set
+state=waiting
+--set
+owner=partner

@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../after-lib.sh"
+printf 'One\n' | tt "$1" entry day-2026-11-15 --section '## Entries' --time 09:59 >/dev/null 2>&1

@@ -1,0 +1,8 @@
+proposed p5ee371
+Nothing is written yet: this change needs the user's confirmation (lists/owner.md is a list file).
+lists/owner.md (new file)
++- guest: A guest of the house.
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p5ee371 'lists/owner.md (new file)
++- guest: A guest of the house.'
+If they decline: topictree discard p5ee371. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

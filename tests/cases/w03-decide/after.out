@@ -1,0 +1,40 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: decision
+host: nas
+topic: nas-backup
+also:
+  - network
+---
+Keep thirty nightly backups, then prune.
+
+## Words
+「留三十天就好」
+
+## Premises
+The second pool holds about forty nightly copies.
+
+## Overrides
+Nothing.
+--- the commit's message
+decide nas-backup: Keep thirty nightly backups, then prune
+
+Keep thirty nightly backups, then prune.
+
+## Words
+「留三十天就好」
+
+## Premises
+The second pool holds about forty nightly copies.
+
+## Overrides
+Nothing.
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: decide
+Topic: nas-backup
+Topic: network
+Written-by: topictree
+--- the remote
+the remote holds the commit

@@ -1,0 +1,12 @@
+- 20261110-110000-nas-c001/2026-11-11/1  2026-11-11  entry of task 20261110-110000-nas-c001 Choose the pool for the nightly backup
+  - 2026-11-11 Asked which pool the backup should use.
+- 20261111-120000-nas-d001  2026-11-11  note  (corrected by 20261112-140000-nas-d004)
+  Set the backup job to stop when the UPS is on battery.
+- 20261110-110000-nas-c001/2026-11-12/1  2026-11-12  entry of task 20261110-110000-nas-c001 Choose the pool for the nightly backup  (its closing entry)
+  - 2026-11-12 The second pool it is.
+- 20261112-140000-nas-d004  2026-11-12  fix of 20261111-120000-nas-d001
+  The job pauses, it does not stop.
+- 20261113-150000-nas-e001  2026-11-13  change pages/nas-backup.md
+  Wrote the restore steps.
+- 20261115-090000-nas-d005  2026-11-15  note  [test]
+  A test note.

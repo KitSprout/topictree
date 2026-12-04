@@ -1,0 +1,12 @@
+proposed pc0446a
+Nothing is written yet: this change needs the user's confirmation (lists/room.md is a list file).
+lists/room.md
+@@ line 3
+ - hall: by the door
++- cellar: under the stairs
++- garage: beside the house
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm pc0446a 'lists/room.md
++- cellar: under the stairs
++- garage: beside the house'
+If they decline: topictree discard pc0446a. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

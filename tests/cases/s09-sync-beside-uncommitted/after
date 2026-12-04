@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../after-lib.sh"
+git -C "$1" status --porcelain
+cat "$1/docs/notes.md"
+cat "$1/docs/other.md"
+echo "what the merge commit changes against this machine's commit: $(git -C "$1" diff --name-only HEAD^1 HEAD)"
+pushed "$1" "$2"

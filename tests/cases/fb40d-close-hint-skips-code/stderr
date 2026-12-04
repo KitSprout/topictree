@@ -1,0 +1,1 @@
+topictree: the closing entry would stand before 20261120-090000-nas-0a01/2026-11-21/1, and a closed task's closing entry is its last entry without the after-close mark: write the close into the section that holds that entry (--section '## Work'). Nothing written.

@@ -1,0 +1,1 @@
+sed -i.bak "s/^room: hall$/anchor: \&room room\n*room : hall\nroom: hall/" "$1/devices/nas.md" && rm "$1/devices/nas.md.bak"

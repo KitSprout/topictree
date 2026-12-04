@@ -1,0 +1,2 @@
+git -C "$1" log --format=%s -2
+git -C "$1" status --porcelain

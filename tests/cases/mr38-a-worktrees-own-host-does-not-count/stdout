@@ -1,0 +1,4 @@
+On dev each of these would need the user's confirmation; on this branch it passes, and the user's merge of the pull request confirms it:
+  Guides/howto.md: route ask
+  topictree.yaml: the settings
+fix1 passes TopicTree's checks: 1 commit(s) beyond dev, checked one by one and as a whole.

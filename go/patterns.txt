@@ -1,0 +1,44 @@
+# TopicTree refusal patterns, compiled into the topictree binary. One per line:
+# label<TAB>regular expression[<TAB>context] (Go's RE2 syntax; text is UTF-8,
+# so "." is one character, and [!-~] is printable ASCII). A match on any line
+# blocks the record, page or commit message; only the line number and label
+# are shown. A shape that is ambiguous on its own (a bare number that may be a
+# serial or part number) names a context, "phone" or "id": it counts only when
+# a word of that context stands next to it (patterns.go, contextWords), so
+# "手機 0912345678" is refused and "序號 0912345678" passes. Shapes that are
+# clear by themselves (keys, tokens, e-mail addresses, numbers with a country
+# code or an area code in parentheses, street addresses) need no context.
+# Two kinds of check are made in code instead (patterns.go), because they need
+# to look at what is around the match: secrets after a label (password, token,
+# PIN, 密碼, 金鑰 ...; the value needs a digit) and Chinese street addresses.
+# Known limits: phone, ID and address shapes follow few countries' formats; a
+# bare phone or ID number written without a context word passes, and so does a
+# value without a digit after a secret's label ("密碼 hunter"); e-mail on rare
+# top-level domains passes. An e-mail address whose part before @ is exactly
+# noreply or no-reply passes too (patterns.go, noReply). Tests:
+# tests/patterns-samples.txt (the Go unit tests and the black-box suite both
+# run them).
+GitHub token	gh[pousr]_[A-Za-z0-9]{20,}
+GitHub fine-grained token	github_pat_[A-Za-z0-9_]{20,}
+GitLab token	glpat-[A-Za-z0-9_.-]{20,}
+Tailscale key	(^|[^A-Za-z0-9])tskey-[A-Za-z0-9-]{16,}
+WireGuard key	(PrivateKey|PresharedKey)[ \t]*=[ \t]*[A-Za-z0-9+/]{42,}=
+API key	(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}
+Stripe key	(sk|rk|pk)_(live|test)_[A-Za-z0-9]{16,}
+Google API key	AIza[0-9A-Za-z_-]{30,}
+Telegram bot token	(^|[^0-9])[0-9]{8,10}:[A-Za-z0-9_-]{30,}
+AWS access key	(AKIA|ASIA)[0-9A-Z]{16}
+AWS secret key	([Aa][Ww][Ss]|AMAZON).{0,30}([Ss]ecret|SECRET).{0,20}[A-Za-z0-9/+]{40}
+Slack token	xox[abprs]-[A-Za-z0-9-]{10,}
+private key block	BEGIN [A-Z ]*PRIVATE KEY
+JSON web token	eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}
+password in a URL	[A-Za-z][A-Za-z0-9+.-]*://[^/[:space:]:@]+:[^/[:space:]@]+@
+e-mail address	[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.(com|net|org|edu|gov|mil|int|io|ai|app|dev|me|info|biz|co|tw|cn|hk|jp|kr|sg|uk|us|de|fr|nl|au|ca|eu|ru|in|br|ch|se|no|fi|dk|it|es|pl|cz|at|be|nz|xyz|online|site|email|mail|cloud)([^A-Za-z0-9:@-]|$)
+mobile number	(^|[^0-9A-Za-z._-])09[0-9]{2}[- ]?[0-9]{3}[- ]?[0-9]{3}([^0-9A-Za-z_]|$)	phone
+international phone number	(^|[[:space:](（])\+[1-9][0-9]{0,2}[- ]?\(?[0-9]{1,4}\)?[- ]?[0-9]{3,4}[- ]?[0-9]{3,4}
+landline number	(^|[^0-9A-Za-z._-])\(0[2-8]\)[- ]?[0-9]{3,4}[- ]?[0-9]{4}([^0-9A-Za-z_]|$)
+landline number	(^|[^0-9A-Za-z._-])(0[2-8][- ][0-9]{3,4}[- ][0-9]{4}|0[2-8]-[0-9]{7,8})([^0-9A-Za-z_]|$)	phone
+phone number	(^|[^0-9])\([2-9][0-9]{2}\) ?[0-9]{3}-[0-9]{4}([^0-9]|$)
+national ID number	(^|[^A-Za-z0-9])[A-Z][12][0-9]{8}([^0-9]|$)	id
+street address	(^|[^0-9])[0-9]{1,5}(-[0-9]+)? ([A-Z][a-z]+ ){1,3}(Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Boulevard|Blvd|Way)\.?([^A-Za-z]|$)
+street address	[Nn]o\. ?[0-9]+(-[0-9]+)?, ?[A-Z][a-z']+( [A-Z][a-z']+){0,2} (Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Boulevard|Blvd)\.?([^A-Za-z]|$)

@@ -1,0 +1,1 @@
+init takes a settings.json that setup claude would refuse (permissions written twice) as not set up.

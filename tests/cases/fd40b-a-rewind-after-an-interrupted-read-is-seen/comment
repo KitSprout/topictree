@@ -1,0 +1,1 @@
+After an interrupted read, the remote rewound to before the commit the read was placing: sync finishes the placing, sees the rewrite and stops (the kept stop says it); nothing removed is pushed back. The stop's text names a commit's hash, so status --json shows it.

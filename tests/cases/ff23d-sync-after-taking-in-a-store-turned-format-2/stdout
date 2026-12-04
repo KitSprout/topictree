@@ -1,0 +1,3 @@
+sync: pushed 2
+repair list: 1 problem in 1 file; topictree check lists them. The first:
+  topictree.yaml:1: the file has no format: 3 (no format key); this TopicTree reads format 3 only. Fix: convert the store to format 3 outside TopicTree, then write format: 3; until then nothing in the store is read or written.

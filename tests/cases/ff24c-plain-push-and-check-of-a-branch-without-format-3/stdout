@@ -1,0 +1,5 @@
+On dev each of these would need the user's confirmation; on this branch it passes, and the user's merge of the pull request confirms it:
+  topictree.yaml: the settings
+old fails TopicTree's checks (2 commit(s) beyond dev, checked one by one and as a whole):
+its topictree.yaml cannot be used: topictree.yaml has no format: 3; this TopicTree reads format 3 only (a store is converted outside it)
+1 problem.

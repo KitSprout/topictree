@@ -1,0 +1,27 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: note
+host: nas
+topic: sensor
+detail:
+  - imu
+  - tof
+hour: "1.5"
+product:
+  - a1
+  - b2
+customer: globex
+---
+Compared the noise of both sensors again.
+--- the commit's message
+note sensor: Compared the noise of both sensors again
+
+Compared the noise of both sensors again.
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: note
+Topic: sensor
+Written-by: topictree
+--- the remote
+the remote holds the commit

@@ -1,0 +1,2 @@
+sed -i.bak "/^  'topics\/': {kind: page}$/d" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+git -C "$1" add topictree.yaml

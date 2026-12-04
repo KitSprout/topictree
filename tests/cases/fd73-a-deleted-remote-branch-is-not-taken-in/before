@@ -1,0 +1,6 @@
+printf '%s\n' '' 'The roof is old (machine A).' >>"$1/topics/home.md"
+TT="$(dirname "$0")/../../bin/topictree"
+TT_STALE=0 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" check >/dev/null 2>&1 || true
+git --git-dir="$1/../remote.git" update-ref -d refs/heads/dev
+TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" git fetch >/dev/null 2>&1 || true
+git -C "$1" checkout -q -- topics/home.md

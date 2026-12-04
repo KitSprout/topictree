@@ -1,0 +1,1 @@
+topictree rules exits 0 even when it cannot print a store's rules (a store the machine does not have), printing why on standard output: a skill's live line that fails would abort the whole skill.

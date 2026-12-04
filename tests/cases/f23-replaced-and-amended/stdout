@@ -1,0 +1,3 @@
+2026-11-10 decision 20261110-100000-nas-b001 (replaced)  nas-backup: Back up the NAS every night to the second pool.
+2026-11-12 decision 20261112-080000-nas-b003 (replaced)  nas-backup: The nightly backup starts at two in the morning.
+2026-11-14 decision 20261114-203000-nas-b002  nas-backup: Back up the NAS every night to the second pool and weekly off site.

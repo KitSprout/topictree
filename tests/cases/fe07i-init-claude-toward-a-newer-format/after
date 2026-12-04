@@ -1,0 +1,2 @@
+git -C "$1" symbolic-ref --short HEAD
+ls -A "$(dirname "$1")/claude" | wc -l | tr -d " "

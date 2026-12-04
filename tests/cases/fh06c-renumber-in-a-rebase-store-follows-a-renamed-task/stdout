@@ -1,0 +1,7 @@
+tasks/Moved porch task.md
+@@ line 5
+ state: todo
+-q: Q7
++q: Q8
+ ---
+Renumbered 20261127-090000-nas-0000 (tasks/Moved porch task.md) from Q7 to Q8: Q7 was printed when the task was added, so tell whoever saw it that the task is Q8 now; pushed.

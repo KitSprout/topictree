@@ -1,0 +1,11 @@
+proposed p21ab5e
+Nothing is written yet: this change needs the user's confirmation (deleting Devices/nas.md takes the route of operations.delete, ask).
+Devices/nas.md (removed)
+----
+-id: 20261020-120000-nas-0d01
+-topic: storage
+----
+-# NAS
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p21ab5e 'Devices/nas.md (removed, 5 lines)'
+If they decline: topictree discard p21ab5e. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

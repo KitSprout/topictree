@@ -1,0 +1,2 @@
+topictree: topics/home.md is a topic page: its check-in needs --why '<one line>', the reason its change record keeps. Nothing written.
+Pages edited but not checked in: home (an edit of yours is checked in with topictree checkin topics/<topic>.md --why '<one line>'; one that is not yours is left, and the user told).

@@ -1,0 +1,18 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+states:
+  - inbox: open
+  - todo: open
+  - waiting: open
+  - someday: open
+  - monitoring: open
+  - deferred: open
+  - done: closed-done
+  - dropped: closed-cancelled
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

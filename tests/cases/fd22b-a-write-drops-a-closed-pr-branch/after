@@ -1,0 +1,2 @@
+b=$(git -C "$1" branch --list "topictree/*"); [ -n "$b" ] && echo "local:$b" || echo "local: no pull-request branch"
+git -C "$2" for-each-ref --format="remote: %(refname)" refs/heads

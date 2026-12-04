@@ -1,0 +1,1 @@
+With two stores, a write whose topic no store holds is refused with the usual fix, its commands carrying --store.

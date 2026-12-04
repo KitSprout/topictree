@@ -1,0 +1,3 @@
+topictree.yaml:1: not read: topictree.yaml is a symbolic link; only plain files belong in TopicTree. Fix: put a plain file in its place; until then the commands that read or write records stop (check, status and sync still run).
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

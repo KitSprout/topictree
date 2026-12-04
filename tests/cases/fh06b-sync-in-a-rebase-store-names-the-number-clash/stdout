@@ -1,0 +1,5 @@
+sync: stopped, a number taken on the remote
+the number Q7 of 20261127-090000-nas-0000 (tasks/2026-11-27 Sweep the porch.md), which this store folder added and has not pushed, is taken on the remote by 20261126-090000-mac-0c01 (tasks/2026-11-26 From the other machine.md). Give this store folder's task another number: topictree update 20261127-090000-nas-0000 --renumber; then tell whoever saw Q7 for it
+repair list: 1 problem in 1 file; topictree check lists them. The first:
+  tasks/2026-11-27 Sweep the porch.md:5: q: Q7 is also the value of tasks/2026-11-26 From the other machine.md; a serial field's value belongs to one file. Fix: give one of the two another value of its series.
+Commits waiting: 1.

@@ -1,0 +1,3 @@
+{"version":1,"items":[
+{"id":"20261123-090000-nas-0a04","id_stable":true,"part":"page","kind":"task","path":"tasks/2026-11-23 Buy hinges.md","parent_id":"20261120-090000-nas-0a01","fingerprint":null,"anchor":null,"time":null,"date":"2026-11-23","topic":"home","also":[],"detail":null,"under":null,"related":null,"names":null,"slug":null,"from":null,"op":null,"state":"todo","state_category":"open","owner":[],"recheck":null,"blocked_by":null,"ref":null,"replaces":null,"amends":null,"allow":null,"page":null,"replaced_by":null,"host":null,"session":null,"job":null,"test":null,"fields":{"q":{"state":"value","value":"Q8"},"p3":{"state":"not_recorded","value":null}},"inherited":[],"problems":[],"text":null,"after_close":null,"closing":null}
+],"totals":null,"sync_stop":null}

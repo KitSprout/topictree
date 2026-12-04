@@ -1,0 +1,1 @@
+topictree: C7 is closed (done), so an entry without a state would go unnoticed. To add it as written after the close: topictree entry C7 --after-close; to reopen the task: topictree update C7 --set state=todo, with the text on stdin. Nothing written.

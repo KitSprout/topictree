@@ -1,0 +1,16 @@
+records/2026-11/27/20261127-093000-nas-0000.md (new record)
++---
++id: 20261127-093000-nas-0000
++time: 2026-11-27T09:30:00
++kind: change
++host: nas
++topic: home
++page: topics/home.md
++---
++The cellar is part of the home.
+topics/home.md
+@@ line 5
+ The house and what is in it.
++
++The cellar too.
+Checked in topics/home.md with change record 20261127-093000-nas-0000; pushed.

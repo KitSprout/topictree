@@ -1,0 +1,2 @@
+mkdir -p "$1/locked" "$1/private" "$1/notes"
+printf 'x\n' >"$1/locked/a.md"; printf 'x\n' >"$1/private/b.md"; printf 'x\n' >"$1/notes/c.md"

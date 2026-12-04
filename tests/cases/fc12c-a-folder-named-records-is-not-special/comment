@@ -1,0 +1,1 @@
+With the records folder at log/, an existing file under a folder named records/ (an edit folder of its own) changes as any file: the fixed records/ is no records folder.

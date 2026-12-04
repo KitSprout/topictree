@@ -1,0 +1,4 @@
+git -C "$1" worktree add -q --no-track -b nas/docs "$1.worktrees/docs" HEAD
+printf '%s\n' '' 'The staged version.' >>"$1.worktrees/docs/devices/nas.md"
+git -C "$1.worktrees/docs" add devices/nas.md
+printf '%s\n' '' 'The working version.' >>"$1.worktrees/docs/devices/nas.md"

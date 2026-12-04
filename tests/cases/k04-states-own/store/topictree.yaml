@@ -1,0 +1,15 @@
+format: 3
+owners: [owner@example.com]
+timezone: Europe/Berlin
+states:
+  - todo: open
+  - review: open
+  - waiting: open
+  - done: closed-done
+  - shipped: closed-done
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

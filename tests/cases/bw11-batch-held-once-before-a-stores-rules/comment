@@ -1,0 +1,1 @@
+A batch in a session not shown the store's current rules is held once, before any write runs: the rules are printed and nothing is written.

@@ -1,0 +1,3 @@
+# a token in an asset folder, built here so that the case holds no whole one:
+# the refusals still hold there
+printf 'The hub token: ghp_%s%s\n' ABCDEFGHIJKL MNOPQRSTUV0123 >"$1/_attachments/hub.txt"

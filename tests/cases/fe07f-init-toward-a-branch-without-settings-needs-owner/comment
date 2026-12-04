@@ -1,0 +1,1 @@
+init --branch reads the owners' rule from the branch it switches to: a branch without topictree.yaml needs --owner, as a new store does.

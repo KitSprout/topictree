@@ -1,0 +1,2 @@
+records/2026-11/15/20261115-100000-nas-f009.md:6: test: yes on a record that changes 20261110-120000-nas-d006, which is not written for testing. Fix: a test record changes test records only: take it out, or write the change without test: yes; until then this record is not applied. A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
+1 problem in 1 file.

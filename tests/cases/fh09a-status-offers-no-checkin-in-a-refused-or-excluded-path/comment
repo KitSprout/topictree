@@ -1,0 +1,1 @@
+status offers topictree checkin only for files it can check in: a file in a path whose route is refused is listed apart, as the user's, and a file in an excluded path is not listed.

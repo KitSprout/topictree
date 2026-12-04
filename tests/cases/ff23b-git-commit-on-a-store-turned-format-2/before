@@ -1,0 +1,2 @@
+printf "%s\n" "" "More." >>"$1/topics/home.md"
+git -C "$1" add topics/home.md

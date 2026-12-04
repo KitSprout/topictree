@@ -1,0 +1,4 @@
+sed -i.bak "s|  'archive/': {write: frozen}|  'archive/': {write: edit}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+printf "  'docs/': {route: pr}\n" >>"$1/topictree.yaml"
+mkdir -p "$1/docs"
+printf '%s\n' '# Guide' '' 'How the house runs.' >"$1/docs/guide.md"

@@ -1,0 +1,7 @@
+find
+--date
+2026-11-13
+--by
+field:room
+--by
+level:area

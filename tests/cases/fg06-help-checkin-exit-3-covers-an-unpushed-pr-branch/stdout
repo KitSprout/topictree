@@ -1,0 +1,5 @@
+topictree 0.10.0. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
+  topictree checkin <path>… [--why '<one line>'] [--set <key>=<value>]… [--test]
+                                          checks in what was edited by hand in the store folder (pages, topictree.yaml, list files, the store's own files); a topic page needs --why, and --set and --test go to its change record
+                                          (by the strictest route among the paths: committed and pushed, proposed, or "pr topictree/<id>": a branch for a pull request)
+Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.

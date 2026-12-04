@@ -1,0 +1,4 @@
+printf -- "- 09:10 wrote into the log\n" >>"$1/Daily/2026/11/2026-11-15.md" &&
+	printf "\nThen wait a minute.\n" >>"$1/Guides/howto.md" &&
+	printf "\nOne more term.\n" >>"$1/Legal/terms.md" &&
+	git -C "$1" add Daily Guides Legal

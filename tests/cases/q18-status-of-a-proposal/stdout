@@ -1,0 +1,11 @@
+proposal pa7efd7: topictree value add room garage
+made 2026-11-14T09:30:00 (2 days ago), by the job weekly-review
+The change as it stands now:
+lists/room.md
+@@ line 5
+ - living-room: The living room. (was: lounge)
++- garage: The garage.
+To confirm it, once the user agrees, run this command alone and exactly as it stands:
+topictree confirm pa7efd7 'lists/room.md
++- garage: The garage.'
+To drop it: topictree discard pa7efd7

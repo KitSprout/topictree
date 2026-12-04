@@ -1,0 +1,1 @@
+Already: C7 is done already, so the text was not added. To add it as an entry written after the close: topictree entry C7 --after-close; to reopen the task: topictree update C7 --set state=todo, with the text on stdin.

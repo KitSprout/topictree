@@ -1,0 +1,13 @@
+owners: [owner@example.com]
+format: 3
+timezone: Asia/Taipe
+language: 中文
+lists: meta
+detail: yes
+sync: ff-only
+host: bitbucket
+trailers: on
+operations:
+  delete: maybe
+refuse:
+  secrets: "no"

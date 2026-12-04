@@ -1,0 +1,1 @@
+sed 's/^    checkboxes: \["## Todo"\]$/    checkboxes: ["## Todo", "## Later"]/' "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml"

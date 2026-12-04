@@ -1,0 +1,2 @@
+warning: committed, but git's index could not take the commit (its copy is gone); git --literal-pathspecs -C <store>.worktrees/docs reset -q -- devices/nas.md puts those paths right. Tell the user.
+Merged dev into nas/docs in worktree docs.

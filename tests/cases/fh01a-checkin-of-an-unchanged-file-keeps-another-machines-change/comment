@@ -1,0 +1,1 @@
+A file the store folder holds unchanged, which another machine changed on the remote, is not checked in: the sync brings the remote's version, and nothing is pushed back over it.

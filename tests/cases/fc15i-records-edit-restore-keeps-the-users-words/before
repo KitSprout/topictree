@@ -1,0 +1,2 @@
+sed -i.bak "s/^「每年秋天保養鍋爐」$/「每年秋天」/" "$1/records/2026-11/21/20261121-090000-nas-0002.md" && rm "$1/records/2026-11/21/20261121-090000-nas-0002.md.bak"
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -qam "the owner words"

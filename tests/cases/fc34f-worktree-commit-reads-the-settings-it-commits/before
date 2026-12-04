@@ -1,0 +1,4 @@
+git -C "$1" worktree add -q --no-track -b nas/docs "$1.worktrees/docs" HEAD
+sed -i.bak "s|'topics/': {kind: page}|'new-topics/': {kind: page}|" "$1.worktrees/docs/topictree.yaml" && rm "$1.worktrees/docs/topictree.yaml.bak"
+git -C "$1.worktrees/docs" add topictree.yaml
+printf '%s\n' '' 'The cellar too.' >>"$1.worktrees/docs/topics/home.md"

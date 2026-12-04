@@ -1,0 +1,7 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+git -C "$1" status --porcelain
+tail -n 1 "$1/README.md"
+tail -n 1 "$1/.git/topictree/aside/1/files/README.md"
+tail -n 1 "$1/.git/topictree/aside/1/files/Devices/nas.md"
+git -C "$1" log -1 --format=%s refs/topictree/aside/1

@@ -1,0 +1,10 @@
+add
+task
+--title
+Watch the pool
+--topic
+storage
+--set
+state=monitoring
+--set
+recheck=2026-12-01

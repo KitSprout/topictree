@@ -1,0 +1,221 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Format 3's setup commands: topictree
+// setup claude and topictree setup key take over init --claude and init
+// --key; topictree identity gives the Claude config folder in use a commit
+// name. Claude Code asks the user before each of them runs (their ask
+// entries).
+
+const setupUsage = "topictree setup claude | setup key"
+const identityUsage = "topictree identity [<name> | --remove]"
+
+// reCommitName is a commit name a Claude config folder may give TopicTree:
+// it becomes the local part of <name>@topictree.invalid.
+var reCommitName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
+
+func cmdSetup(args []string) {
+	if len(args) != 1 {
+		die("usage: %s", setupUsage)
+	}
+	switch args[0] {
+	case "claude":
+		st.setup() // a store folder init set up: its paths go into the entries
+		d := claudeConfigFolder("topictree setup claude", "Nothing changed.")
+		claudeSetup(d, st.copy, "topictree setup claude", machineRules(st.copy))
+	case "key":
+		st.setup()
+		st.setupKey()
+	default:
+		die("topictree setup does not take %s; usage: %s", args[0], setupUsage)
+	}
+}
+
+// claudeConfigFolder is the Claude Code config folder in use, which must
+// exist: a machine without Claude Code, or a CLAUDE_CONFIG_DIR no session has
+// used yet, gets nothing made or written.
+func claudeConfigFolder(again, nothing string) string {
+	d := claudeDir()
+	if d == "" {
+		die("Claude Code's config folder cannot be named (no CLAUDE_CONFIG_DIR, and no home folder). %s", nothing)
+	}
+	if a, err := filepath.Abs(d); err == nil {
+		d = a
+	}
+	if !isDir(d) {
+		die("Claude Code's config folder %s does not exist (CLAUDE_CONFIG_DIR, else ~/.claude): start Claude Code once with it, then run %s again. %s", d, again, nothing)
+	}
+	return d
+}
+
+// nameKey is the config file's key of a Claude config folder's commit name:
+// the folder with its symbolic links resolved.
+func nameKey(d string) string { return "commit_name:" + realFolder(d) }
+
+// realFolder is a folder's path with its symbolic links resolved, or the path
+// as given when that cannot be done.
+func realFolder(d string) string {
+	if r, err := filepath.EvalSymlinks(d); err == nil {
+		return r
+	}
+	return d
+}
+
+// keyable says whether a config folder's path can be a key of the config file:
+// no =, no line break, no space at its start or end (keys are read trimmed).
+func keyable(d string) bool {
+	return !strings.ContainsAny(d, "=\r\n") && strings.TrimSpace(d) == d
+}
+
+// nameOf finds the commit name saved for the existing config folder d: under
+// its own key, else under the key of a saved spelling of the same folder that
+// holds no link (another case on a volume that ignores case), so that one
+// folder has one name. A saved path through a link is not
+// followed: a link may point elsewhere since. keys are every key that names
+// the folder, its own first; name is the first one's; none when nothing does.
+func nameOf(d string, cfg map[string]string) (keys []string, name string) {
+	fi, err := os.Stat(d)
+	if err != nil || !fi.IsDir() {
+		return nil, ""
+	}
+	if n, ok := cfg[nameKey(d)]; ok {
+		keys, name = []string{nameKey(d)}, n
+	}
+	var others []string
+	for k := range cfg {
+		if strings.HasPrefix(k, "commit_name:") && k != nameKey(d) {
+			others = append(others, k)
+		}
+	}
+	sort.Strings(others)
+	for _, k := range others {
+		p := strings.TrimPrefix(k, "commit_name:")
+		if realFolder(p) != filepath.Clean(p) {
+			continue
+		}
+		if fj, err := os.Stat(p); err == nil && os.SameFile(fi, fj) {
+			if len(keys) == 0 {
+				name = cfg[k]
+			}
+			keys = append(keys, k)
+		}
+	}
+	return keys, name
+}
+
+// sessionName is the commit name of the Claude config folder this call runs
+// under, in a Claude Code session; "" outside one, or where the folder has
+// none, does not exist, or cannot be a key (commits made under that
+// config folder; the user's own shell commits as before).
+func sessionName() string {
+	if os.Getenv("CLAUDECODE") == "" && os.Getenv("CLAUDE_CODE_ENTRYPOINT") == "" {
+		return ""
+	}
+	d := claudeDir()
+	if d == "" {
+		return ""
+	}
+	if a, err := filepath.Abs(d); err == nil {
+		d = a
+	}
+	if !keyable(realFolder(d)) {
+		return ""
+	}
+	if _, n := nameOf(d, readConfig()); reCommitName.MatchString(n) {
+		return n
+	}
+	return ""
+}
+
+func cmdIdentity(args []string) {
+	if len(args) > 1 {
+		die("usage: %s", identityUsage)
+	}
+	d := claudeConfigFolder("topictree identity", "Nothing saved.")
+	if r := realFolder(d); !keyable(r) {
+		die("Claude Code's config folder %s has a character the config file cannot hold in a key (=, a line break, or a space at its start or end). Nothing saved.", r)
+	}
+	switch {
+	case len(args) == 0:
+		if _, n := nameOf(d, readConfig()); n != "" {
+			say("Claude Code config folder %s: name %s (TopicTree's commits in its sessions: %s <%s@topictree.invalid>).", d, n, n, n)
+		} else {
+			say("Claude Code config folder %s: no name (TopicTree's commits in its sessions carry the store's author, else TopicTree <host>).", d)
+		}
+	case args[0] == "--remove":
+		var old string
+		err := withConfig(func() error {
+			cfg, err := readConfigStrict() // a file that cannot be read is no "no name"
+			if err != nil {
+				return err
+			}
+			var ks []string
+			ks, old = nameOf(d, cfg)
+			for _, k := range ks { // every spelling of the folder goes
+				if _, err := dropConfigLine(k); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		switch {
+		case err != nil:
+			die("could not change %s: %v. Nothing changed.", configFile(), err)
+		case old == "":
+			say("%s gives TopicTree no name; nothing changed.", d)
+		default:
+			say("Removed the name %s of %s; TopicTree's commits in its sessions carry the store's author, else TopicTree <host>.", old, d)
+		}
+	default:
+		n := args[0]
+		if !reCommitName.MatchString(n) {
+			die("a commit name is 1 to 40 lowercase letters, digits and hyphens, starting with a letter (got '%s'). Nothing saved.", n)
+		}
+		var old string
+		same := false
+		err := withConfig(func() error {
+			cfg, err := readConfigStrict()
+			if err != nil {
+				return err
+			}
+			ks, o := nameOf(d, cfg)
+			old = o
+			if o == n && len(ks) == 1 && ks[0] == nameKey(d) {
+				same = true
+				return nil
+			}
+			// the name is written first, the other spellings go after, so that
+			// a failure leaves the folder named
+			if _, _, err := setConfigLine(nameKey(d), n); err != nil {
+				return err
+			}
+			for _, k := range ks {
+				if k != nameKey(d) {
+					if _, err := dropConfigLine(k); err != nil {
+						return err
+					}
+				}
+			}
+			return nil
+		})
+		switch {
+		case err != nil:
+			die("could not save the name in %s: %v. Nothing saved.", configFile(), err)
+		case same:
+			say("%s already gives TopicTree the name %s; nothing changed.", d, n)
+			return
+		}
+		replacing := ""
+		if old != "" && old != n {
+			replacing = ", replacing " + old
+		}
+		say("Commits TopicTree makes in Claude Code sessions of %s carry the name %s (%s@topictree.invalid)%s; saved in %s.", d, n, n, replacing, configFile())
+	}
+}

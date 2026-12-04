@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../after-lib.sh"
+f="$1/tasks/2026-11-21 Replace the filter.md"
+sed -i.bak "s/^state: done$/state: todo/" "$f" && rm "$f.bak"
+echo "Replaced; the old one was grey." | tt "$1" update 20261121-100000-nas-0003 --set state=done >/dev/null 2>&1; echo "update: exit $?"
+grep "^state:" "$f"
+git -C "$1" status --porcelain

@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../after-lib.sh"
+(cd "$1" && git push -q origin dev 2>&1; echo "exit $?")
+git --git-dir="$2" rev-parse -q --verify refs/heads/dev >/dev/null && echo "the remote has dev again" || echo "the remote has no dev"

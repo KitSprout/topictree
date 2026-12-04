@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../after-lib.sh"
+hand_commit agent "$1.worktrees/fix1"

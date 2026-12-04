@@ -1,0 +1,2 @@
+git -C "$1" log -1 --format='%an <%ae> / %cn <%ce>: %s'
+grep -v "^#" "$(dirname "$1")/home/Library/Application Support/topictree/config" 2>/dev/null || echo "no config file lines"

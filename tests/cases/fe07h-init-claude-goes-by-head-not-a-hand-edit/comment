@@ -1,0 +1,1 @@
+init reads the format of the folder's HEAD, as every command does, not of an uncommitted edit of topictree.yaml.

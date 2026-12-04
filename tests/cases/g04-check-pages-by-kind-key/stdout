@@ -1,0 +1,6 @@
+home/devices/guide.md:3: type: 'reference' is not the kind of the page's folder; the page is read as a device page, the kind of its folder. Fix: write type: device, or move the file to a folder of its kind; a paths entry of its own, kind: excluded, leaves the one file out.
+ops/changes/2026-11-12_ha_listtype.md:3: type: holds a list, not one value; the page is read as an ops-change page, the kind of its folder. Fix: write one value: type: change.
+ops/changes/2026-11-13_ha_old.md:1: the page has no type:; it is read as an ops-change page, the kind of its folder. Fix: add type: change to its frontmatter, or leave the one file out with a paths entry of its own, kind: excluded.
+ops/changes/2026-11-13_ha_old.md:1: the page has no id. Fix: add id: with an id in TopicTree's form, <yyyymmdd>-<hhmmss>-<host>-<4 hex digits>.
+Missing list files, each read as an empty list: lists/owner.md.
+4 problems in 3 files.

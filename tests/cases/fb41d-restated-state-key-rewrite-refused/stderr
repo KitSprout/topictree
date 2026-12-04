@@ -1,0 +1,1 @@
+topictree: the frontmatter of tasks/2026-11-20 Fix the door.md cannot be changed without doubt (it does not read, or the key is written twice or in quotes, or its lines hold a comment or go on after a blank line), so update changes nothing in it: change the file itself and check it in with topictree checkin 'tasks/2026-11-20 Fix the door.md'. Nothing written.

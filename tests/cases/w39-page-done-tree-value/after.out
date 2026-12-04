@@ -1,0 +1,20 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: change
+host: nas
+topic: storage
+page: pages/storage.md
+---
+Wrote the first page for storage
+--- the commit's message
+checkin pages/storage.md: Wrote the first page for storage
+
+Wrote the first page for storage
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: checkin
+Topic: storage
+Written-by: topictree
+--- the remote
+the remote holds the commit

@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+bare=$(git -C "$1" remote get-url origin); mv "$bare" "$bare.away"
+echo "Called again" | TT_ENV="TT_TEST_NOW=2026-11-27T01:00:00Z" tt "$1" entry Q6 >/dev/null 2>&1 || :
+mv "$bare.away" "$bare"

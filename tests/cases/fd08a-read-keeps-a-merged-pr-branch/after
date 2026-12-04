@@ -1,0 +1,2 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+b=$(git -C "$1" branch --list "topictree/*"); [ -n "$b" ] && echo "local:$b" || echo "local: no pull-request branch"

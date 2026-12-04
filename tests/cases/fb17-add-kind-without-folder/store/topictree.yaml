@@ -1,0 +1,9 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kind_key: type
+kinds:
+  memo:
+    topic: none
+paths:
+  'notes/': {route: main}

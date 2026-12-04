@@ -1,0 +1,10 @@
+proposed p8ee5f5
+Nothing is written yet: this change needs the user's confirmation (lists/area.md is a list file).
+lists/area.md
+@@ line 3
+ - garden: the garden
++- cellar: below the house
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p8ee5f5 'lists/area.md
++- cellar: below the house'
+If they decline: topictree discard p8ee5f5. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

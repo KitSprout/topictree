@@ -1,0 +1,3 @@
+printf '%s\n' '' 'In the hall cupboard.' >>"$1/devices/nas.md"
+awk '{printf "%s\r\n", $0}' "$1/devices/nas.md" >"$1/n.tmp" && mv "$1/n.tmp" "$1/devices/nas.md"
+git -C "$1" add devices/nas.md

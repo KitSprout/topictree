@@ -1,0 +1,5 @@
+Daily/2026/11/2026-11-15.md: the change touches the protected section '## Agent Log': only the user changes a protected section
+Legal/terms.md: the route of this path is refused: only the user changes it
+records/2026-11/11/20261111-090000-nas-d001.md: records are add-only (change M); write a correcting record instead
+3 problems in what is staged.
+Checked as an agent's commit: this shell is an agent's.

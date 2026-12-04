@@ -1,0 +1,6 @@
+git -C "$1" pull -q "$2" dev
+mkdir -p "$1/lists/helpers"
+ln -s nowhere "$1/lists/helpers/link.md"
+git -C "$1" add -A
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -m "From Obsidian"
+git -C "$1" push -q "$2" HEAD:dev

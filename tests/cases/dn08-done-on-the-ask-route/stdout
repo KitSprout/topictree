@@ -1,0 +1,12 @@
+proposed pd07a8d
+Nothing is written yet: this change needs the user's confirmation (the route of Guides/howto.md is ask).
+Guides/howto.md
+@@ line 4
+ Restart the router from its web page.
++
++Hold the button for five seconds.
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm pd07a8d 'Guides/howto.md
++
++Hold the button for five seconds.'
+If they decline: topictree discard pd07a8d. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../after-lib.sh"
+TT_ENV="TT_STALE=0" tt "$1" check changes
+grep -c "^- 2026-11-20 Asked the carpenter$" "$1/tasks/2026-11-20 Fix the door.md"

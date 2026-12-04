@@ -1,0 +1,8 @@
+Devices/nas.md
+@@ line 5
+ tags:
+-  - rack
++  - ups
++  - spare
+ ---
+Changed tags on 20261020-120000-nas-0d01 (Devices/nas.md); pushed.

@@ -1,0 +1,5 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+echo "origin/dev: $(git -C "$1" log -1 --format=%s refs/remotes/origin/dev)"
+echo "the read's ref: $(git -C "$1" log -1 --format=%s refs/topictree/fetch/dev)"
+grep "^format" "$1/topictree.yaml"
+[ -z "$(git -C "$1" tag)" ] && echo "no tag fetched"

@@ -1,0 +1,10 @@
+TT="$(dirname "$0")/../../bin/topictree"
+printf '%s\n' '' 'Bins go out on Monday.' >>"$1/docs/guide.md"
+CLAUDECODE=1 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" checkin docs/guide.md >/dev/null 2>&1 || true
+git --git-dir="$1/../remote.git" update-ref -d refs/heads/topictree/20261127-093000-nas-0000
+O="$1/../other"; rm -rf "$O"; git clone -q -b dev "$1/../remote.git" "$O"
+git -C "$O" rm -q topictree.yaml
+git -C "$O" -c user.name=other -c user.email=other@example.invalid commit -q -m "settings: removed"
+git -C "$O" push -q origin dev
+TT="$(dirname "$0")/../../bin/topictree"
+TT_STALE=0 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" check >/dev/null 2>&1 || true

@@ -1,0 +1,1 @@
+Git staging the file with its own line endings (eol=lf) is the file as it stands, not a change apart: the check-in goes through.

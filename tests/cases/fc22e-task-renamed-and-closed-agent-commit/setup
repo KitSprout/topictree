@@ -1,0 +1,1 @@
+printf '%s\n' 'operations: {delete: main, rename: main, move: main}' >>"$1/topictree.yaml"

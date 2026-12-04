@@ -1,0 +1,3 @@
+git -C "$1" worktree add -q --no-track -b nas/docs "$1.worktrees/docs" HEAD
+printf '%s\n' 'refuse: {personal_data: true}' >>"$1.worktrees/docs/topictree.yaml"
+printf '%s\n' '' 'Named.' >>"$1.worktrees/docs/devices/nas.md"

@@ -1,0 +1,455 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"math/big"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// find's totals: how many items were counted, a table of shares per --by key
+// with one value per item, an involved table where an item may hold several,
+// and a sum per --sum field. A value that is pending or invalid is counted
+// apart, never among the items without a value.
+
+// totalsRow is one row of a table: a value, how many items hold it, and for
+// a table of shares its share, in tenths of a percent.
+type totalsRow struct {
+	Value string
+	None  bool // the row of the items without a value
+	Count int
+	Share int
+}
+
+// totalsTable is the table of one --by key.
+type totalsTable struct {
+	Key              string
+	Number           bool // the key is a number field: its values are numbers in the JSON
+	Shares           bool // the table has shares: one value per item
+	Involved         bool // the key has an involved table
+	Rows             []totalsRow
+	InvolvedRows     []totalsRow
+	Pending, Invalid int
+}
+
+// totalsSum is the sum of one --sum field.
+type totalsSum struct {
+	Field            string
+	Sum              string
+	Pending, Invalid int
+}
+
+// Totals is what --by and --sum ask for.
+type Totals struct {
+	Count        int // the items counted, test records left out
+	WithoutTopic int
+	UnknownTopic int
+	TestLeftOut  int
+	Tables       []*totalsTable
+	Sums         []*totalsSum
+}
+
+// period gives the period a date falls in: the day, the ISO 8601 week, the
+// month, the quarter or the year.
+func period(date, unit string) string {
+	t, err := time.Parse("2006-01-02", date)
+	if err != nil {
+		return ""
+	}
+	switch unit {
+	case "day":
+		return date
+	case "week":
+		y, w := t.ISOWeek()
+		return fmt.Sprintf("%04d-W%02d", y, w)
+	case "month":
+		return date[:7]
+	case "quarter":
+		return fmt.Sprintf("%s-Q%d", date[:4], (int(t.Month())+2)/3)
+	}
+	return date[:4]
+}
+
+// The states of an item's value under a --by key.
+const (
+	holdsValue = iota
+	holdsNone
+	holdsPending
+	holdsInvalid
+)
+
+// fieldOf finds an item's value of a field; nil when the field does not
+// apply on the item's kind.
+func fieldOf(it *Item, f *Field) *FieldValue {
+	for _, fv := range it.Fields {
+		if fv.Field.Name == f.Name {
+			return fv
+		}
+	}
+	return nil
+}
+
+// one gives an item's one value under a key that has a table of shares.
+func (q *findQuery) one(it *Item, k byKey) (string, int) {
+	p := it.Place
+	switch k.what {
+	case "topic", "level":
+		switch {
+		case p == nil || p.topicRaw == "":
+			return "", holdsNone
+		case p.topic == nil:
+			return "", holdsInvalid
+		case k.what == "topic":
+			return canon(p.topic).Name, holdsValue
+		}
+		if v := levelValue(canon(p.topic), k.level); v != nil {
+			return v.Name, holdsValue
+		}
+		return "", holdsNone
+	case "kind":
+		return it.Kind, holdsValue
+	case "state":
+		st, ok := q.stateOf(it)
+		switch {
+		case !ok:
+			return "", holdsNone
+		case it.Category == "":
+			return "", holdsInvalid
+		}
+		return st, holdsValue
+	case "period":
+		if v := period(it.Date, k.arg); v != "" {
+			return v, holdsValue
+		}
+		return "", holdsNone
+	case "field":
+		fv := fieldOf(it, k.field)
+		switch {
+		case fv == nil || fv.State == "not_recorded":
+			return "", holdsNone
+		case fv.State == "pending":
+			return "", holdsPending
+		case fv.State == "invalid":
+			return "", holdsInvalid
+		}
+		return fv.One, holdsValue
+	}
+	return "", holdsNone
+}
+
+// several gives the values an item is involved with under a key: the level's
+// values its also: reaches, its also: or detail: values, or the values of a
+// field that takes many.
+func (q *findQuery) several(it *Item, k byKey) (values []string, state int) {
+	add := func(v string) {
+		if !contains(values, v) {
+			values = append(values, v)
+		}
+	}
+	p := it.Place
+	switch k.what {
+	case "level":
+		for _, n := range it.Reach {
+			if v := levelValue(n, k.level); v != nil {
+				add(v.Name)
+			}
+		}
+	case "also":
+		if p != nil {
+			for _, n := range p.alsoAt {
+				add(n.Name)
+			}
+			if p.alsoBad {
+				return values, holdsInvalid
+			}
+		}
+	case "detail":
+		if p != nil {
+			for _, n := range p.detailAt {
+				add(n.Name)
+			}
+			if p.detBad {
+				return values, holdsInvalid
+			}
+		}
+	case "field":
+		fv := fieldOf(it, k.field)
+		switch {
+		case fv == nil:
+		case fv.State == "pending":
+			return nil, holdsPending
+		case fv.State == "invalid":
+			return nil, holdsInvalid
+		default:
+			for _, v := range fv.Many {
+				add(v)
+			}
+		}
+	}
+	return values, holdsValue
+}
+
+// rowsOf turns counts into rows: periods in order of time, anything else the
+// largest count first and then by value.
+func rowsOf(counts map[string]int, byTime bool) []totalsRow {
+	var rows []totalsRow
+	for v, n := range counts {
+		rows = append(rows, totalsRow{Value: v, Count: n})
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		a, b := rows[i], rows[j]
+		if !byTime && a.Count != b.Count {
+			return a.Count > b.Count
+		}
+		return naturalLess(a.Value, b.Value)
+	})
+	return rows
+}
+
+// share gives each row its share in tenths of a percent, rounded by largest
+// remainder so that they add up to 100.
+func share(rows []totalsRow) {
+	total := 0
+	for _, r := range rows {
+		total += r.Count
+	}
+	if total == 0 {
+		return
+	}
+	left := 1000
+	rest := make([]int, len(rows))
+	for i := range rows {
+		rows[i].Share = rows[i].Count * 1000 / total
+		rest[i] = rows[i].Count * 1000 % total
+		left -= rows[i].Share
+	}
+	for ; left > 0; left-- {
+		best := 0
+		for i := range rest {
+			if rest[i] > rest[best] {
+				best = i
+			}
+		}
+		rows[best].Share++
+		rest[best] = -1
+	}
+}
+
+// totals counts the items listed, the test records left out: records and
+// pages by default; with --part entry or --part checkbox, those instead,
+// so that a page is never counted together with its entries or
+// checkboxes; with --part record or page alone, the parts it names.
+func (q *findQuery) totals(items []*Item) *Totals {
+	t := &Totals{}
+	parts := []string{"record", "page"}
+	switch {
+	case contains(q.parts, "entry") || contains(q.parts, "checkbox"):
+		parts = nil
+		for _, p := range q.parts {
+			if p == "entry" || p == "checkbox" {
+				parts = append(parts, p)
+			}
+		}
+	case len(q.parts) > 0:
+		parts = q.parts
+	}
+	var counted []*Item
+	for _, it := range items {
+		if it.Kind == "refile" || !contains(parts, it.Part) { // a refile is applied to its target; never an item of the totals
+			continue
+		}
+		if it.Test {
+			t.TestLeftOut++
+			continue
+		}
+		counted = append(counted, it)
+		switch p := it.Place; {
+		case p == nil || p.topicRaw == "":
+			t.WithoutTopic++
+		case p.topic == nil:
+			t.UnknownTopic++
+		}
+	}
+	t.Count = len(counted)
+	for _, k := range q.by {
+		tb := &totalsTable{Key: k.arg, Number: k.what == "field" && k.field.Type == "number"}
+		tb.Shares = !(k.what == "also" || k.what == "detail" || (k.what == "field" && k.field.Many))
+		tb.Involved = !tb.Shares || k.what == "level"
+		counts, involved, none := map[string]int{}, map[string]int{}, 0
+		for _, it := range counted {
+			if tb.Shares {
+				switch v, state := q.one(it, k); state {
+				case holdsValue:
+					counts[v]++
+				case holdsNone:
+					none++
+				case holdsPending:
+					tb.Pending++
+				case holdsInvalid:
+					tb.Invalid++
+				}
+			}
+			if tb.Involved {
+				vs, state := q.several(it, k)
+				for _, v := range vs {
+					involved[v]++
+				}
+				switch state {
+				case holdsPending:
+					tb.Pending++
+				case holdsInvalid:
+					tb.Invalid++
+				}
+			}
+		}
+		tb.Rows = rowsOf(counts, k.what == "period")
+		share(tb.Rows)
+		if none > 0 {
+			tb.Rows = append(tb.Rows, totalsRow{None: true, Count: none})
+		}
+		tb.InvolvedRows = rowsOf(involved, false)
+		t.Tables = append(t.Tables, tb)
+	}
+	for _, f := range q.sums {
+		ts := &totalsSum{Field: f.Name}
+		sum, scale := new(big.Rat), 0
+		for _, it := range counted {
+			fv := fieldOf(it, f)
+			switch {
+			case fv == nil || contains(it.Inherited, f.Name): // never an inherited copy
+			case fv.State == "pending":
+				ts.Pending++
+			case fv.State == "invalid":
+				ts.Invalid++
+			case fv.State == "value":
+				vs := fv.Many
+				if !f.Many {
+					vs = []string{fv.One}
+				}
+				for _, v := range vs {
+					sum.Add(sum, ratOf(v))
+					if _, frac, ok := strings.Cut(v, "."); ok && len(frac) > scale {
+						scale = len(frac)
+					}
+				}
+			}
+		}
+		ts.Sum = plainNumber(sum.FloatString(scale))
+		t.Sums = append(t.Sums, ts)
+	}
+	return t
+}
+
+func percent(tenths int) string { return strconv.Itoa(tenths/10) + "." + strconv.Itoa(tenths%10) }
+
+// leftOut says what a table or a sum left out: "1 pending, 1 invalid".
+func leftOut(pending, invalid int) string {
+	var parts []string
+	if pending > 0 {
+		parts = append(parts, strconv.Itoa(pending)+" pending")
+	}
+	if invalid > 0 {
+		parts = append(parts, strconv.Itoa(invalid)+" invalid")
+	}
+	return strings.Join(parts, ", ")
+}
+
+// printRows prints a table's rows in columns: the value, the count, and the
+// share where the row has one.
+func printRows(w io.Writer, rows []totalsRow, shares bool) {
+	wide, digits, marks := 0, 0, 0
+	name := func(r totalsRow) string {
+		if r.None {
+			return "(none)"
+		}
+		return r.Value
+	}
+	for _, r := range rows {
+		if n := len([]rune(name(r))); n > wide {
+			wide = n
+		}
+		if n := len(strconv.Itoa(r.Count)); n > digits {
+			digits = n
+		}
+		if n := len(percent(r.Share)) + 1; shares && !r.None && n > marks {
+			marks = n
+		}
+	}
+	for _, r := range rows {
+		line := fmt.Sprintf("  %s%s  %*d", name(r), strings.Repeat(" ", wide-len([]rune(name(r)))), digits, r.Count)
+		if shares && !r.None {
+			line += fmt.Sprintf("  %*s", marks, percent(r.Share)+"%")
+		}
+		fmt.Fprintln(w, line)
+	}
+}
+
+// printText prints the totals after find's lines, one block per key.
+func (t *Totals) printText(w io.Writer) {
+	fmt.Fprintf(w, "counted: %d; without a main topic: %d; topic not in the tree: %d; test records left out: %d\n",
+		t.Count, t.WithoutTopic, t.UnknownTopic, t.TestLeftOut)
+	for _, tb := range t.Tables {
+		out := leftOut(tb.Pending, tb.Invalid)
+		if tb.Shares {
+			fmt.Fprintf(w, "by %s:\n", tb.Key)
+			printRows(w, tb.Rows, true)
+			if out != "" {
+				fmt.Fprintln(w, "  left out: "+out)
+			}
+		}
+		if tb.Involved && (len(tb.InvolvedRows) > 0 || !tb.Shares) {
+			fmt.Fprintf(w, "involved, by %s (one item may appear under several values):\n", tb.Key)
+			printRows(w, tb.InvolvedRows, false)
+			if out != "" && !tb.Shares {
+				fmt.Fprintln(w, "  left out: "+out)
+			}
+		}
+	}
+	for _, s := range t.Sums {
+		line := "sum of " + s.Field + ": " + s.Sum
+		if out := leftOut(s.Pending, s.Invalid); out != "" {
+			line += " (left out: " + out + ")"
+		}
+		fmt.Fprintln(w, line)
+	}
+}
+
+// json writes the totals as the JSON contract has them.
+func (t *Totals) json() string {
+	var groups, involved, sums, left []string
+	for _, tb := range t.Tables {
+		key := jsonText(tb.Key) + ":"
+		value := jsonText
+		if tb.Number {
+			value = func(v string) string { return v }
+		}
+		if tb.Shares {
+			var rows []string
+			for _, r := range tb.Rows {
+				if r.None {
+					rows = append(rows, fmt.Sprintf(`{"value":null,"count":%d,"share":null}`, r.Count))
+				} else {
+					rows = append(rows, fmt.Sprintf(`{"value":%s,"count":%d,"share":%s}`, value(r.Value), r.Count, percent(r.Share)))
+				}
+			}
+			groups = append(groups, key+"["+strings.Join(rows, ",")+"]")
+		}
+		if tb.Involved {
+			var rows []string
+			for _, r := range tb.InvolvedRows {
+				rows = append(rows, fmt.Sprintf(`{"value":%s,"count":%d}`, value(r.Value), r.Count))
+			}
+			involved = append(involved, key+"["+strings.Join(rows, ",")+"]")
+		}
+		left = append(left, fmt.Sprintf(`%s{"pending":%d,"invalid":%d}`, key, tb.Pending, tb.Invalid))
+	}
+	for _, s := range t.Sums {
+		sums = append(sums, fmt.Sprintf(`%s:{"sum":%s,"pending":%d,"invalid":%d}`, jsonText(s.Field), s.Sum, s.Pending, s.Invalid))
+	}
+	obj := func(parts []string) string { return "{" + strings.Join(parts, ",") + "}" }
+	return fmt.Sprintf(`{"count":%d,"without_topic":%d,"unknown_topic":%d,"test_left_out":%d,"groups":%s,"involved":%s,"sums":%s,"left_out":%s}`,
+		t.Count, t.WithoutTopic, t.UnknownTopic, t.TestLeftOut, obj(groups), obj(involved), obj(sums), obj(left))
+}

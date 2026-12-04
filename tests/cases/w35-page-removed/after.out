@@ -1,0 +1,23 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: change
+host: nas
+topic: nas-backup
+page: pages/nas-backup.md
+op: removed
+---
+The page moved into the NAS handbook
+--- the commit's message
+checkin pages/nas-backup.md (removed): The page moved into the NAS hand…
+
+The page moved into the NAS handbook
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: checkin
+Topic: nas-backup
+Written-by: topictree
+--- the remote
+the remote holds the commit
+--- the page on the remote
+the remote no longer holds the page

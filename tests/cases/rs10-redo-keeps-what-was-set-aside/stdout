@@ -1,0 +1,6 @@
+Devices/nas.md
+@@ line 8
+ On the shelf (machine B).
++In the rack (machine A).
+note: a version of Devices/nas.md is set aside as 1 (topictree status lists it). Once everything of it is redone, drop it: topictree resolve --drop 1.
+Checked in Devices/nas.md; pushed.

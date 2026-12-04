@@ -1,0 +1,1 @@
+A commit at @topictree.invalid that TopicTree did not make still meets the store's refused routes at a push by hand, in a store with author as in one without (the own-commit test frees operations and, on format 3, an ask route, not a refused one; it is no security boundary).

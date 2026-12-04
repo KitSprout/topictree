@@ -1,0 +1,2 @@
+awk '{ print } /^kinds:$/ { print "  guide:"; print "    path: \"{title}.md\""; print "    topic: none" }' "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml"
+sed 's#^  "Guides/": {route: ask}$#  "Guides/": {kind: guide, route: ask}#' "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml"

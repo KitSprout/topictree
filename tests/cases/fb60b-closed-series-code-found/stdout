@@ -1,0 +1,10 @@
+tasks/C108.md
+@@ line 4
+ topic: home
+-state: todo
++state: dropped
+ q: C108
+@@ line 11
+ - 2026-10-01 Planned
++- 2026-11-27 Overtaken by Q443
+Recorded dropped for C108 as 20261001-090000-nas-0a02/2026-11-27/1 (tasks/C108.md); pushed.

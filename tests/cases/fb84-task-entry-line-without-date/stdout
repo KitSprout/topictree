@@ -1,0 +1,3 @@
+topictree.yaml:8: kinds.task.entries: the entry line '- {title}' holds no {date}, and a task's entries need one: an entry is told from an equal one by its date. Fix: put {date} in the line; until then the task kind is left out.
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

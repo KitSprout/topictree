@@ -1,0 +1,11 @@
+. "$(dirname "$0")/../../after-lib.sh"
+show() { git -C "$1" log -1 --format="%s | author %an <%ae> | committer %cn <%ce>" "$2"; }
+parents() { set -- $(git -C "$1" log -1 --format=%P "$2"); echo "parents: $#"; }
+show "$1" HEAD
+parents "$1" HEAD
+show "$1" HEAD^1
+show "$1" HEAD^2
+echo "--- the merge commit's message"
+msg "$1"
+[ -f "$1/records/2026-11/16/20261116-080000-mac-0001.md" ] && echo "the remote's record is in the store folder"
+pushed "$1" "$2"

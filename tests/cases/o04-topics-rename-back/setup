@@ -1,0 +1,3 @@
+# The topic renamed back to the name it had before, by a record of its own.
+mkdir -p "$1/records/2026-11/15"
+printf -- '---\nid: 20261115-100000-nas-a006\ntime: 2026-11-15T10:00:00\nkind: topic\nhost: nas\nslug: wifi\nfrom: [wifi-mesh]\nop: rename\n---\n' >"$1/records/2026-11/15/20261115-100000-nas-a006.md"

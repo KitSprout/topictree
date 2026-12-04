@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../after-lib.sh"
+msg "$1"
+echo "--- the remote"
+pushed "$1" "$2"
+echo "--- the tree's list on the remote, its last line"
+git -C "$2" show dev:lists/area.md | tail -n 1

@@ -1,0 +1,2 @@
+- owner: The store's owner.
+- lead: The team lead.

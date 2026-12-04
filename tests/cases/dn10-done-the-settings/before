@@ -1,0 +1,1 @@
+printf 'language: zh-TW\n' >>"$1/topictree.yaml"

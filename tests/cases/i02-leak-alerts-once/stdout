@@ -1,0 +1,2 @@
+ALERT: commit <commit> (by other@example.invalid), which arrived from the remote, brings a line that looks like an e-mail address: pages/ups.md line 7. Take the line out by editing the page and checking it in: topictree checkin pages/ups.md --why '<one line>'. The history keeps the line: taking it out there is the user's decision, by the data repository's docs/procedures.md. Tell the user.
+2026-11-11 note 20261111-100000-nas-d002 (test)  ups: A note written only for testing.

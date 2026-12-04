@@ -1,0 +1,1 @@
+printf -- '- media: The library.\n' >>"$1/lists/area.md"

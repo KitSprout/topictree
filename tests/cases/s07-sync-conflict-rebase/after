@@ -1,0 +1,7 @@
+. "$(dirname "$0")/../../after-lib.sh"
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+[ -f "$1/.git/MERGE_HEAD" ] && echo "a merge is in progress" || echo "no merge in progress"
+[ -d "$1/.git/rebase-merge" ] || [ -d "$1/.git/rebase-apply" ] && echo "a rebase is in progress" || echo "no rebase in progress"
+[ -z "$(git -C "$1" status --porcelain)" ] && echo "nothing staged or changed" || git -C "$1" status --porcelain
+cat "$1/docs/notes.md"
+pushed "$1" "$2"

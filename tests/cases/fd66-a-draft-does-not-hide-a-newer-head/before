@@ -1,0 +1,3 @@
+sed -i.bak "s/^format: 3$/format: 4/" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -am "settings: format 4" >/dev/null 2>&1
+git -C "$1" show HEAD~1:topictree.yaml >"$1/topictree.yaml"

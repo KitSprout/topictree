@@ -1,0 +1,1 @@
+printf "\nMore.\n" >>"$1/pages/home.md"

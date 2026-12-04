@@ -1,0 +1,28 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  q: {type: serial, series: {Q: open, C: closed}, kinds: [task]}
+  p3: {type: list, kinds: [task]}
+  hour: {type: number, kinds: [report]}
+kinds:
+  task:
+    checkboxes: ["## Steps"]
+  report:
+    path: '{title}.md'
+    entries:
+      - upper: "## Hours"
+        start: "- {date} {hour} {title}"
+    checkboxes: ["## Todo"]
+  day:
+    path: '{date}.md'
+    id: date
+    topic: none
+    entries:
+      - start: "### {time} {title}"
+paths:
+  'tasks/': {kind: task}
+  'lists/': {kind: list}
+  'reports/': {kind: report}
+  'days/': {kind: day}
+sync: rebase

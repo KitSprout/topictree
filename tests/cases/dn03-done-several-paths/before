@@ -1,0 +1,3 @@
+printf '\nIn the rack.\n' >>"$1/Devices/nas.md"
+printf '\nMore.\n' >>"$1/README.md"
+printf '\nThe battery was replaced in October.\n' >>"$1/pages/ups.md"

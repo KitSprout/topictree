@@ -1,0 +1,12 @@
+find
+--kind
+task
+--by
+state
+--by
+product
+--by
+customer
+--sum
+hour
+--json

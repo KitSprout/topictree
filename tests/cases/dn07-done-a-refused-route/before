@@ -1,0 +1,1 @@
+printf '\nA new term.\n' >>"$1/Legal/terms.md"

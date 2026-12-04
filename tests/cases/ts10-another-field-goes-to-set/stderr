@@ -1,0 +1,1 @@
+topictree: --set priority is a field of the page, and with a state change --set takes the entry's own fields and owner, recheck and blocked_by: change priority with a second topictree update 20261101-090000-nas-0a01 --set priority=low. Nothing written.

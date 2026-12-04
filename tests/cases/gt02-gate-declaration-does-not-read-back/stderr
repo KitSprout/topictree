@@ -1,0 +1,1 @@
+topictree: the kind 'journal' takes no generated writes: a page made from its declaration does not read back as written (the entry written under '## Log' is not read as an entry). Fix the kind in topictree.yaml; until then write its pages by hand and check them in with topictree checkin. Nothing written.

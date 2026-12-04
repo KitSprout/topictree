@@ -1,0 +1,2 @@
+printf "author: {name: Claude HA, email: claude-ha@example.org}\n" >>"$1/topictree.yaml"
+sed -i.bak "s#^  'archive/': {write: frozen}#  'archive/': {write: frozen}\n  'secret/': {route: refused}#" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"

@@ -1,0 +1,7 @@
+R=$(dirname "$1")
+HOME="$R/home" XDG_CONFIG_HOME="$R/home/Library/Application Support" CLAUDE_CONFIG_DIR="$R/claude" TOPICTREE_GH=gh-stand-in TZ=Asia/Taipei
+export HOME XDG_CONFIG_HOME CLAUDE_CONFIG_DIR TOPICTREE_GH TZ
+TT="$(dirname "$0")/../../bin/topictree"
+mkdir -p "$R/claude"
+S=$1
+printf '{"model": "opus", "permissions": {"allow": ["Bash(topictree *)", "Read(/%s/**)", "Edit(/%s/**)", "Read(/%s.worktrees/**)", "Edit(/%s.worktrees/**)"], "ask": ["Bash(topictree confirm *)"], "deny": ["Read(/%s.key/**)", "Edit(/%s.key/**)"]}}\n' "$S" "$S" "$S" "$S" "$S" "$S" >"$R/claude/settings.json"

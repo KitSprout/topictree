@@ -1,0 +1,2 @@
+topictree check: warning: topictree.yaml has no format: 3; this TopicTree reads format 3 only (a store is converted outside it). The format is not checked until it is fixed (topictree check lists the problems); leaks, add-only records, plain files and conflict markers still are.
+exit 0

@@ -1,0 +1,1 @@
+printf 'kinds: [\n' >>"$1/topictree.yaml"

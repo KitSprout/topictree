@@ -1,0 +1,13 @@
+mkdir -p "$1/notes"
+printf 'A hand note.\n' >"$1/notes/hand.md"
+git -C "$1" add notes/hand.md
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -m "notes: a hand note"
+TT="$(dirname "$0")/../../bin/topictree"
+TT_STALE=0 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" check >/dev/null
+git --git-dir="$1/../remote.git" update-ref refs/heads/dev "$(git -C "$1" rev-parse HEAD~1)"
+TT_STALE=0 TT_TEST_NOW=2026-11-27T01:31:00Z TT_STORE_DIR="$1" sh "$TT" check >/dev/null 2>&1 || true
+O="$1/../other"; rm -rf "$O"; git clone -q -b dev "$1/../remote.git" "$O"
+printf 'Again.\n' >"$O/again.md"
+git -C "$O" add -A
+git -C "$O" -c user.name=other -c user.email=other@example.invalid commit -q -m "notes: again"
+git -C "$O" push -q origin dev

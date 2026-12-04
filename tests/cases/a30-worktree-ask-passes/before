@@ -1,0 +1,10 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" worktree add fix1 >/dev/null &&
+	w="$1.worktrees/fix1" &&
+	printf "\nThen wait a minute.\n" >>"$w/Guides/howto.md" &&
+	printf "\nThen the media library.\n" >>"$w/Plans/roadmap.md" &&
+	printf -- "- garage: The garage.\n" >>"$w/lists/room.md" &&
+	printf "\nAnd a line added later.\n" >>"$w/Old/2020.md" &&
+	printf "language: en\n" >>"$w/topictree.yaml" &&
+	git -C "$w" rm -q Daily/2026/11/2026-11-15.md &&
+	git -C "$w" add -A

@@ -1,0 +1,1 @@
+topictree: the parent C7 is closed (done), and a task does not go under a closed one: reopen it first (topictree update C7 --set state=todo, with the text on stdin). Nothing written.

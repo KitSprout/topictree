@@ -1,0 +1,4 @@
+cd "$1"
+git rm -q "tasks/2026-11-22 Call the plumber.md"
+printf -- "---\nid: 20261126-090000-mac-0c09\ntopic: home\nstate: todo\nq: Q6\n---\n# Another Q6\n\n## Log\n" > "tasks/2026-11-26 Another.md"
+git add -A && git -c user.name=TopicTree -c user.email=topictree@topictree.invalid commit -qm "another Q6" && git push -q "$2" HEAD:dev

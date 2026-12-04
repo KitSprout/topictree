@@ -1,0 +1,1 @@
+When the pull-request branch's bookkeeping cannot be saved, the check-in writes nothing: the branch is taken back and the hand edit stays in the store folder, so nothing is left that status and sync do not see.

@@ -1,0 +1,2 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+test -f "$1/topictree.yaml" || echo "no topictree.yaml"

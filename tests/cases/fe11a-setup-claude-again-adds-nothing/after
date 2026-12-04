@@ -1,0 +1,1 @@
+ls "$(dirname "$1")/claude" | grep -c backup || true

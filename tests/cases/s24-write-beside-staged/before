@@ -1,0 +1,1 @@
+printf 'staged, by another writer\n' >"$1/docs/staged.md" && git -C "$1" add docs/staged.md

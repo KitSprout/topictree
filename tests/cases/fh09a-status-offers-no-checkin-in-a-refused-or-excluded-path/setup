@@ -1,0 +1,1 @@
+printf "  'locked/': {route: refused}\n  'private/': {kind: excluded}\n" >>"$1/topictree.yaml"

@@ -1,0 +1,3 @@
+git -C "$1" log -1 --format='author: %an <%ae>%ncommitter: %cn <%ce>'
+echo "user.name in the store folder's config: $(git -C "$1" config --local --get user.name || echo none)"
+echo "user.email in the store folder's config: $(git -C "$1" config --local --get user.email || echo none)"

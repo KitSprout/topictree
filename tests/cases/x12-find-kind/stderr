@@ -1,0 +1,1 @@
+topictree: find: --kind 'memo' is not a kind of this store; the kinds: decision, note, fix, topic, change, refile, task

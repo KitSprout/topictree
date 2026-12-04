@@ -1,0 +1,6 @@
+git -C "$1" worktree add -q --no-track -b nas/rooms "$1.worktrees/rooms" HEAD
+TT="$(dirname "$0")/../../bin/topictree"
+sed -i.bak "s/^topic: home$/topic: home # still the same topic/" "$1.worktrees/rooms/devices/nas.md" && rm "$1.worktrees/rooms/devices/nas.md.bak"
+CLAUDECODE=1 GIT_AUTHOR_NAME=Agent GIT_AUTHOR_EMAIL=agent@example.invalid GIT_COMMITTER_NAME=Agent GIT_COMMITTER_EMAIL=agent@example.invalid TT_STORE_DIR="$1" sh "$TT" git -w rooms commit -m "A comment" >/dev/null
+sed -i.bak "s/^- hall: by the door$/- entrance: by the door/" "$1.worktrees/rooms/lists/room.md" && rm "$1.worktrees/rooms/lists/room.md.bak"
+CLAUDECODE=1 GIT_AUTHOR_NAME=Agent GIT_AUTHOR_EMAIL=agent@example.invalid GIT_COMMITTER_NAME=Agent GIT_COMMITTER_EMAIL=agent@example.invalid TT_STORE_DIR="$1" sh "$TT" git -w rooms commit -m "Drop the hall" >/dev/null

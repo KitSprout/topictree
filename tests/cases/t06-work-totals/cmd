@@ -1,0 +1,13 @@
+find
+--by
+group
+--by
+domain
+--by
+detail
+--by
+product
+--by
+customer
+--sum
+hour

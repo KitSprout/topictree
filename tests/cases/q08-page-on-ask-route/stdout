@@ -1,0 +1,24 @@
+proposed p482e20
+Nothing is written yet: this change needs the user's confirmation (the route of pages/ups.md is ask).
+records/2026-11/16/20261116-093000-nas-0000.md (new record)
++---
++id: 20261116-093000-nas-0000
++time: 2026-11-16T09:30:00
++kind: change
++host: nas
++topic: ups
++page: pages/ups.md
++---
++Added the battery date
+pages/ups.md
+@@ line 6
+ The UPS under the rack.
++
++The battery was replaced in October.
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p482e20 'new record (kind: change, topic: ups, page: pages/ups.md)
++Added the battery date
+pages/ups.md
++
++The battery was replaced in October.'
+If they decline: topictree discard p482e20. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

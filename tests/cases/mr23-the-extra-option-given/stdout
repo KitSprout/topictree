@@ -1,0 +1,2 @@
+http://gitlab.example.com:8929/owner/store/-/merge_requests/7
+Opened a merge request of topictree/20261116-093000-nas-0000 into dev. The user reviews and merges it; topictree never merges. After the merge, the next topictree sync brings the change in and drops this store folder's branch.

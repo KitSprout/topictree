@@ -1,0 +1,14 @@
+add
+note
+--topic
+sensor
+--detail
+imu,tof
+--set
+product=a1
+--set
+product=b2
+--set
+hour=1.5
+--set
+customer=globex

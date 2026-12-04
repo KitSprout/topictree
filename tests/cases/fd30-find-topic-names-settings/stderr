@@ -1,0 +1,1 @@
+topictree: find: --topic 'nowhere' is not in this store's tree; topictree settings prints the tree's values, and topictree find --kind topic lists the open topics

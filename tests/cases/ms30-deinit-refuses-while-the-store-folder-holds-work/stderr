@@ -1,0 +1,1 @@
+topictree: store home is not taken off this machine yet: its store folder holds 1 proposal(s) waiting, which deleting the folder would lose. topictree status --store home and topictree worktree list --store home show them: push, confirm or discard, redo and drop, or check in each first. Nothing changed.

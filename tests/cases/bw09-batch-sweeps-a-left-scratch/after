@@ -1,0 +1,8 @@
+. "$(dirname "$0")/../../after-lib.sh"
+untouched "$1" "$2"
+echo "worktrees: $(git -C "$1" worktree list | wc -l | tr -d ' ')"
+ls -A "$1/.git/topictree/batch"
+# a scratch worktree takes no command but the writes its batch runs there
+git -C "$1" worktree add -q --detach "$1/.git/topictree/batch/2-hand" HEAD
+tt "$1/.git/topictree/batch/2-hand" sync 2>&1
+echo "exit $?"

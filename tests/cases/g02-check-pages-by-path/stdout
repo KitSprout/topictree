@@ -1,0 +1,7 @@
+Daily/2026/11/2026-11-15.md:6: a second entry at 08:00 on this page; its id day-2026-11-15#08:00-2 moves when an entry is added above it. Fix: give it another minute.
+Daily/2026/11/2026-11-15.md:7: '### 08:30—no space after the time' starts like an entry of "### {time} {title}" but does not match it, so it starts an entry of its own, marked invalid. Fix: write it as the template has it, or change the line so that it no longer starts like one.
+Daily/2026/11/2026-11-15.md:11: [?] is not a checkbox state: Obsidian shows it as complete, and topictree reads it as invalid. Fix: write [ ] (open), [x] (done) or [-] (dropped).
+Devices/router.md:1: the frontmatter has no topic, which a device page needs. Fix: add topic: with a value of the tree (topictree topic list prints them) or an open topic (topictree find --kind topic lists them).
+Projects/rewire-rack.md:1: the page has no id. Fix: add id: with an id in TopicTree's form, <yyyymmdd>-<hhmmss>-<host>-<4 hex digits>.
+Missing list files, each read as an empty list: lists/owner.md.
+5 problems in 3 files.

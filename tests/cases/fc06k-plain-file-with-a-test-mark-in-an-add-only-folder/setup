@@ -1,0 +1,3 @@
+printf '%s\n' "  'aux/': {write: edit}" >>"$1/topictree.yaml"
+mkdir -p "$1/aux"
+printf '%s\n' '---' 'id: 20261120-100000-nas-0009' 'time: 2026-11-20T10:00:00' 'kind: note' 'host: nas' 'topic: home' 'test: yes' '---' 'Record-shaped.' >"$1/aux/old.md"

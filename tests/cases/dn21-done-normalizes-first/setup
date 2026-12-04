@@ -1,0 +1,1 @@
+printf -- '---\r\nid: 20261020-120000-nas-0d01\r\ntopic: storage\r\n---\r\n# NAS\r\n' >"$1/Devices/nas.md"

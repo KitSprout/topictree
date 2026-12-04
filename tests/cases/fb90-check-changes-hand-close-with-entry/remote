@@ -1,0 +1,4 @@
+cd "$1"
+f="tasks/2026-11-20 Fix the door.md"
+awk '/^state: todo$/ { print "state: done"; next } { print } /^- 2026-11-20 Asked the carpenter$/ { print "- 2026-11-26 Fixed it" }' "$f" > x && mv x "$f"
+git add -A && git -c user.name=Owner -c user.email=owner@example.com commit -qm "door done" && git push -q "$2" HEAD:dev

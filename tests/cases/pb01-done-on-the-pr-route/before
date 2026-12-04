@@ -1,0 +1,1 @@
+printf '\nThen retire the old pool.\n' >>"$1/Plans/roadmap.md"

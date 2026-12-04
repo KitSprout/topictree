@@ -1,0 +1,1 @@
+While the configured branch's own commits wait, a pull-request check-in pushes its own branch but not those that waited.

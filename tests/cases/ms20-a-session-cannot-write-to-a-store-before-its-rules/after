@@ -1,0 +1,2 @@
+ls "$(dirname "$1")"/home-store/.git/topictree/rules-seen | wc -l | tr -d " "
+echo "home: $(git -C "$(dirname "$1")/home-store.git" log -1 --format=%s dev)"

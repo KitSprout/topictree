@@ -1,0 +1,15 @@
+proposed ped6798
+Nothing is written yet: this change needs the user's confirmation (the route of records/2026-11/16/20261116-093000-nas-0000.md is ask).
+records/2026-11/16/20261116-093000-nas-0000.md (new record)
++---
++id: 20261116-093000-nas-0000
++time: 2026-11-16T09:30:00
++kind: note
++host: nas
++topic: ups
++---
++Cleaned the UPS fan.
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm ped6798 'new record (kind: note, topic: ups)
++Cleaned the UPS fan.'
+If they decline: topictree discard ped6798. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

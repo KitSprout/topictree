@@ -1,0 +1,1 @@
+A call with no Claude Code session id (a script, a scheduled job, a terminal) is not held by the rules gate.

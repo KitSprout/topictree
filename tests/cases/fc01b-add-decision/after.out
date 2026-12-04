@@ -1,0 +1,37 @@
+---
+id: 20261127-093000-nas-0000
+time: 2026-11-27T09:30:00
+kind: decision
+host: nas
+topic: home
+---
+Drain the boiler every spring.
+
+## Words
+「每年春天排水」
+
+## Premises
+The water is hard.
+
+## Overrides
+Nothing.
+--- the commit's message
+decide home: Drain the boiler every spring
+
+Drain the boiler every spring.
+
+## Words
+「每年春天排水」
+
+## Premises
+The water is hard.
+
+## Overrides
+Nothing.
+
+Record: records/2026-11/27/20261127-093000-nas-0000.md
+Op: decide
+Topic: home
+Written-by: topictree
+--- the remote
+the remote holds the commit

@@ -1,0 +1,10 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  secret:
+    path: '{title}.md'
+paths:
+  '.secret/': {kind: secret}
+  '.cache/': {kind: excluded}
+  '.images/': {kind: asset}

@@ -1,0 +1,1 @@
+printf 'host: github\n' >>"$1/topictree.yaml"

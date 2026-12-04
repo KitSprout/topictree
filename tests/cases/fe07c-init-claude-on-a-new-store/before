@@ -1,0 +1,4 @@
+git init -q -b dev "$1"
+printf "# A new store\n" >"$1/README.md"
+git -C "$1" add README.md
+git -C "$1" -c user.name=x -c user.email=x@example.invalid commit -q -m start

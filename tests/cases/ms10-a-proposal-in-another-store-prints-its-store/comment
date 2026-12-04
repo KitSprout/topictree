@@ -1,0 +1,1 @@
+A write kept as a proposal in a store other than the primary prints the confirm command with --store, and the kept proposal records its store.

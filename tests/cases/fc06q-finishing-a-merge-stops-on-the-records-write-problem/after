@@ -1,0 +1,1 @@
+test -f "$(git -C "$1.worktrees/docs" rev-parse --path-format=absolute --git-path MERGE_HEAD)" && echo "the merge is still in progress"

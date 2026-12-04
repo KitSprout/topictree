@@ -1,0 +1,24 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: topic
+host: nas
+slug: solar
+under: ups
+also:
+  - storage
+names:
+  - PV
+---
+The solar panels and their inverter.
+--- the commit's message
+topic add solar: The solar panels and their inverter
+
+The solar panels and their inverter.
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: topic add
+Topic: solar
+Written-by: topictree
+--- the remote
+the remote holds the commit

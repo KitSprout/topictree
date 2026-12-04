@@ -1,0 +1,3 @@
+printf '%s\n' '' 'Staged by hand.' >>"$1/devices/nas.md"
+git -C "$1" add devices/nas.md
+git -C "$1" rev-parse :devices/nas.md >"$1/../staged-before"

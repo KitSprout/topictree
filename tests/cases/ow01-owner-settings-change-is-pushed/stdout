@@ -1,0 +1,4 @@
+sync: pushed 1
+repair list: 2 problems in 2 files; topictree check lists them. The first:
+  records/2026-11/11/20261111-090000-nas-d001.md:1: the required field room is missing or empty. Fix: add it. A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
+  records/2026-11/11/20261111-100000-nas-d002.md:1: the required field room is missing or empty. Fix: add it. A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.

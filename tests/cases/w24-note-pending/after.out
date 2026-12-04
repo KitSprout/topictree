@@ -1,0 +1,20 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: note
+host: nas
+topic: power
+hour: "~"
+---
+Read the regulator's datasheet; the time is not booked yet.
+--- the commit's message
+note power: Read the regulator's datasheet; the time is not booked yet
+
+Read the regulator's datasheet; the time is not booked yet.
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: note
+Topic: power
+Written-by: topictree
+--- the remote
+the remote holds the commit

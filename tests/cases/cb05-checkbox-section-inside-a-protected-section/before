@@ -1,0 +1,1 @@
+mv "$1/.git/hooks/pre-commit" "$1/.git/hooks/pre-commit.aside"

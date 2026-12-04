@@ -1,0 +1,9 @@
+topictree.yaml:6: states: 'finished' is not open, closed-done or closed-cancelled. Fix: write one of them; until then the default states are used.
+topictree.yaml:13: paths: 'Drafts/*.md' holds a wildcard; an entry names a folder, ending with /, or one exact file. Fix: name the folder or the file; until then the entry is not applied.
+topictree.yaml:14: paths: 'Archive/' says no kind, write or route. Fix: add kind:, write: or route:; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+topictree.yaml:15: paths: 'Old/' has kind 'frozen', which is not task, record, page, list, asset, excluded or a kind declared under kinds. Fix: write one of them; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+topictree.yaml:16: paths: '/etc/' is not a folder ending with / or a file inside the store. Fix: write a path from the store's top folder; until then the entry is not applied.
+topictree.yaml:17: paths: 'Rules/' has route 'review', which is not main, ask, pr or refused. Fix: write one of them; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+Missing list files, each read as an empty list: lists/area.md, lists/owner.md.
+6 problems in 1 file.
+topictree.yaml has 6 problems that stop writing commands until they are fixed.

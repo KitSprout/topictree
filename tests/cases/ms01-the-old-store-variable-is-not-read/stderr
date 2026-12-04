@@ -1,0 +1,1 @@
+topictree: the store folder's path is not set: run topictree init --dir <folder> --host <name> --remote <url> --branch <branch> once (it saves the path for later calls). Nothing written.

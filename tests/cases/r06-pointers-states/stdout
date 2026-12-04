@@ -1,0 +1,7 @@
+2026-11-10 task 20261110-090000-nas-0001 [monitoring]  storage: A todo that waits for nobody
+2026-11-10 task 20261110-090000-nas-0001/2026-11-10/1  storage: - 2026-11-10 Now it waits for an event, with no day to look again.
+2026-11-10 task 20261110-090100-nas-0002 [monitoring]  storage: A todo with a recheck that is no date
+2026-11-10 task 20261110-090200-nas-0003 [started]  storage: A todo in a state the store does not have
+2026-11-10 fix 20261110-090400-nas-0005  (no topic): A fix of a todo.
+2026-11-10 decision 20261110-090600-nas-0007  storage: A decision that amends no id.
+2026-11-10 note 20261110-090700-nas-0008  storage: A note that others point to.

@@ -1,0 +1,3 @@
+topictree.yaml:1: the file names no owners. Fix: add owners: with the e-mail commit identities of the people who commit to this store by hand; until then the commands that read or write records stop (check, status and sync still run).
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

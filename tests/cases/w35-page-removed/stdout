@@ -1,0 +1,18 @@
+records/2026-11/16/20261116-093000-nas-0000.md (new record)
++---
++id: 20261116-093000-nas-0000
++time: 2026-11-16T09:30:00
++kind: change
++host: nas
++topic: nas-backup
++page: pages/nas-backup.md
++op: removed
++---
++The page moved into the NAS handbook
+pages/nas-backup.md (removed)
+-# NAS backup
+-> Read this page through topictree now nas-backup: the decisions in force shown there override it.
+-
+-## What it is
+-The nightly backup of the NAS to the second pool.
+Removed pages/nas-backup.md with change record 20261116-093000-nas-0000; pushed.

@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+sed '$d' "$1/topictree.yaml" >"$1/t.tmp" && mv "$1/t.tmp" "$1/topictree.yaml"
+tt "$1" checkin topictree.yaml >/dev/null 2>&1
+[ $? = 1 ]

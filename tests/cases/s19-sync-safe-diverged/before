@@ -1,0 +1,4 @@
+mkdir -p "$1/docs" &&
+	printf "A hand note.\n" >"$1/docs/hand.md" &&
+	git -C "$1" add docs/hand.md &&
+	GIT_AUTHOR_DATE=2026-11-16T09:00:00+08:00 GIT_COMMITTER_DATE=2026-11-16T09:00:00+08:00 git -C "$1" -c user.name=hand -c user.email=hand@example.invalid commit -q -m "docs: a hand note"

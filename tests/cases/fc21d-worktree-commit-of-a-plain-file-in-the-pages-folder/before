@@ -1,0 +1,2 @@
+git -C "$1" worktree add -q --no-track -b nas/logo "$1.worktrees/logo" HEAD
+printf '%s\n' 'logo' >"$1.worktrees/logo/topics/logo.txt"

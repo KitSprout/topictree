@@ -1,0 +1,4 @@
+git -C "$1" worktree add -q --no-track -b nas/docs "$1.worktrees/docs" HEAD
+printf '%s\n' '' 'Named.' >>"$1.worktrees/docs/devices/nas.md"
+printf '%s\n' '#!/bin/sh' 'rm -f "$(git rev-parse --path-format=absolute --git-common-dir)/worktrees/docs/index.topictree"' >"$1/.git/hooks/post-commit"
+chmod +x "$1/.git/hooks/post-commit"

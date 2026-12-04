@@ -1,0 +1,6 @@
+find
+--part
+page
+--kind
+project
+--json

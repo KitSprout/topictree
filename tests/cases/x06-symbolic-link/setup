@@ -1,0 +1,4 @@
+#!/bin/sh
+# topictree.yaml is a symbolic link to a file that would be valid
+printf 'owners: [owner@example.com]\ntimezone: Asia/Taipei\n' >"$1/real.yaml"
+ln -s real.yaml "$1/topictree.yaml"

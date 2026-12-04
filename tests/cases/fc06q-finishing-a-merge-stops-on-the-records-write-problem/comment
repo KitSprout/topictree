@@ -1,0 +1,1 @@
+Finishing a merge stops while the settings it commits hold a problem that stops writing commands; the merge stays in progress.

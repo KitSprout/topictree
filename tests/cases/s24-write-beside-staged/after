@@ -1,0 +1,2 @@
+git -C "$1" status --porcelain
+echo "the commit's files: $(git -C "$1" show --name-only --format= HEAD)"

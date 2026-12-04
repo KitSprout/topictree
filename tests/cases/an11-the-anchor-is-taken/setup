@@ -1,0 +1,1 @@
+sed -i.bak 's/^- \[ \] Order the battery$/- [x] Unpack it ^f2ef84\n- [ ] Order the battery/' "$1/Tasks/Replace the battery.md" && rm "$1/Tasks/Replace the battery.md.bak"

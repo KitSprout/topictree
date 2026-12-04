@@ -1,0 +1,20 @@
+---
+id: 20261127-093000-nas-0000
+time: 2026-11-27T09:30:00
+kind: topic
+host: nas
+slug: boiler
+under: home
+---
+The boiler and its pipes.
+--- the commit's message
+topic add boiler: The boiler and its pipes
+
+The boiler and its pipes.
+
+Record: records/2026-11/27/20261127-093000-nas-0000.md
+Op: topic add
+Topic: boiler
+Written-by: topictree
+--- the remote
+the remote holds the commit

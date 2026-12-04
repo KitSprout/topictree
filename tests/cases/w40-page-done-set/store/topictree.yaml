@@ -1,0 +1,11 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  reviewer: {type: text, required: true, kinds: [change]}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

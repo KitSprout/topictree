@@ -1,0 +1,8 @@
+find
+--date
+2026-10
+--by
+area
+--by
+month
+--json

@@ -1,0 +1,31 @@
+2026-11-10 note 20261110-090000-pc-0a01  sensor: Ported the driver.
+2026-11-11 note 20261111-090000-pc-0a02  sensor: Compared the two sensors on the bench.
+2026-11-12 note 20261112-090000-pc-0a03  power: Measured the standby current.
+2026-11-12 task 20261112-100000-pc-0b01 [review]  tool: Review the viewer's export format
+2026-11-13 note 20261113-090000-pc-0a04  tool: Fixed the log viewer.
+2026-11-13 note 20261113-100000-pc-0a05  sensor: Logged the sensor's noise with the viewer.
+
+counted: 6; without a main topic: 0; topic not in the tree: 0; test records left out: 0
+by group:
+  hardware  4  66.7%
+  software  2  33.3%
+involved, by group (one item may appear under several values):
+  software  1
+by domain:
+  sensor  3  50.0%
+  tool    2  33.3%
+  power   1  16.7%
+involved, by domain (one item may appear under several values):
+  tool  1
+involved, by detail (one item may appear under several values):
+  imu  2
+  tof  1
+involved, by product (one item may appear under several values):
+  a1  3
+  b2  2
+by customer:
+  acme    2  66.7%
+  globex  1  33.3%
+  (none)  2
+  left out: 1 invalid
+sum of hour: 6.5 (left out: 1 pending, 1 invalid)

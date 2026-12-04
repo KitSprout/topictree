@@ -1,0 +1,1 @@
+sed "s/^tags: \[old\]$/tags: [old, review]/" "$1/Old/2020.md" >"$1/Old/2020.tmp" && mv "$1/Old/2020.tmp" "$1/Old/2020.md" && git -C "$1" add Old/2020.md

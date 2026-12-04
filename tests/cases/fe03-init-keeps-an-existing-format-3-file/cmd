@@ -1,0 +1,5 @@
+init
+--host
+nas
+--owner
+other@example.com

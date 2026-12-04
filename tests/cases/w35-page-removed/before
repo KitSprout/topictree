@@ -1,0 +1,2 @@
+# The session removes the page in the store folder.
+rm -f "$1/pages/nas-backup.md"

@@ -1,0 +1,1 @@
+A commit a read fetched and could not place, then removed by a rewind sync saw, is not taken in by a later read inside the window; the rewrite stays kept.

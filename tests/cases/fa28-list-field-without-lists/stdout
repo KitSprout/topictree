@@ -1,0 +1,3 @@
+topictree.yaml:5: list field 'room' needs the lists folder, and no paths entry gives one. Fix: add a paths entry such as 'lists/': {kind: list}; until then field 'room' is left out.
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

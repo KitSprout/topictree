@@ -1,0 +1,4 @@
+topictree.yaml:4: lists: is a key of format 2, which format 3 does not read. Fix: give the lists folder a paths entry, such as 'lists/': {kind: list}; until then the key is not read.
+topictree.yaml:5: todo: is a key of format 2, which format 3 does not read. Fix: write the task kind's keys under kinds: task:, its state field as state: <field>; until then the key is not read.
+2 problems in 1 file.
+topictree.yaml has 2 problems that stop writing commands until they are fixed.

@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../after-lib.sh"
+TT_ENV="TT_TEST_HOLD=3" tt "$1" add task --title "Sweep the porch" --topic home </dev/null >/dev/null 2>&1 &
+sleep 1

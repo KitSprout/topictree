@@ -1,0 +1,2 @@
+sed -i.bak "s|  'aux/': {write: edit}|  'aux/': {write: add-only}|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+rm "$1/aux/old.md"

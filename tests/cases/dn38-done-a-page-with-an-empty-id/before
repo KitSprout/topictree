@@ -1,0 +1,1 @@
+printf -- '---\nid:\ntopic: network\n---\n# Switch\n' >"$1/Devices/switch.md"

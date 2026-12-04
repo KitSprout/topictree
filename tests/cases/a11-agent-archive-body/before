@@ -1,0 +1,1 @@
+printf "\nAnd a line added later.\n" >>"$1/Old/2020.md" && git -C "$1" add Old/2020.md

@@ -1,0 +1,2 @@
+printf 'name: personal\n' >>"$1/topictree.yaml"
+rm -f "$1/devices/nas.md"

@@ -1,0 +1,6 @@
+commits since the seed: 0
+the store folder holds nothing new
+the remote holds the commit
+worktrees: 1
+topictree: <store>/.git/topictree/batch/2-hand is a batch's scratch worktree, which takes only the writes its batch runs there. Nothing written.
+exit 1

@@ -1,0 +1,2 @@
+echo "home: $(git -C "$(dirname "$1")/home-store.git" log -1 --format=%s dev)"
+ls -A "$(dirname "$1")/home-store/.git/topictree/batch" 2>/dev/null

@@ -1,0 +1,1 @@
+topictree: --set status: status holds this store's task state, which is always given as --set state=<s>. Nothing written.

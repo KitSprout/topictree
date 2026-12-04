@@ -1,0 +1,5 @@
+HEAD: notes: a hand note
+parents: 1
+the remote's note is not in the store folder
+nothing staged or changed
+the remote does NOT hold the commit

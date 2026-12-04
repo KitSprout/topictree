@@ -1,0 +1,1 @@
+printf -- "- 2026-11-22 See [[home]] and [[Home|the house]] and [[topics/home#What it is]]\n" >>"$1/tasks/2026-11-21 Replace the filter.md"

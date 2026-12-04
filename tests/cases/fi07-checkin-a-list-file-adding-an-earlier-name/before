@@ -1,0 +1,1 @@
+printf -- "- hall: the old hallway\n" >>"$1/lists/room.md"

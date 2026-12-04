@@ -1,0 +1,1 @@
+topictree: batch: line 2 gives --store; a batch writes in one store, so --store goes to topictree batch itself. Nothing written.

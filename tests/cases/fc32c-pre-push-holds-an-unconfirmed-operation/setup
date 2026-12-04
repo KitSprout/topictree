@@ -1,0 +1,1 @@
+printf '%s\n' '# The home store' >"$1/README.md"

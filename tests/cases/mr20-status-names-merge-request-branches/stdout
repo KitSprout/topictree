@@ -1,0 +1,7 @@
+topictree 0.10.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
+remote: origin is set
+automatic sync: on
+last fetch: <seconds> s ago
+commits not pushed: 0
+merge-request branches waiting for the user's merge: 1 (topictree pr drop <branch> forgets one whose merge request was merged another way or closed)
+  topictree/20261116-093000-nas-0000  Plans/roadmap.md  (made 2026-11-16T09:30:00, just now; pushed)

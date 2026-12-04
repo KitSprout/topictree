@@ -1,0 +1,24 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: change
+host: nas
+topic: ups
+page: pages/ups.md
+op: removed
+---
+The UPS was retired
+--- the commit's message
+checkin pages/ups.md (removed): The UPS was retired
+
+The UPS was retired
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: checkin
+Topic: ups
+Written-by: topictree
+--- the remote
+the remote holds the commit
+--- the pages on the remote
+0
+proposals waiting: 0

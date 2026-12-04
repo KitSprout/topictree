@@ -1,0 +1,6 @@
+cat "$1/topictree.yaml"
+echo --
+git -C "$2" log -1 --format='%an <%ae>: %s' dev
+git -C "$2" show dev:topictree.yaml | cmp -s - "$1/topictree.yaml" && echo "the remote holds the same file"
+echo --
+ls -A "$1" | grep -v "^\.git$"

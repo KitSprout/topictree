@@ -1,0 +1,1 @@
+The refusal of a task closed by hand without an entry says to set the state back first; done so, the update it names closes the task with its entry.

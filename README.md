@@ -1,0 +1,151 @@
+<div align="center">
+
+<img alt="TopicTree" src="docs/assets/topictree-logo-light.svg#gh-light-mode-only" width="420">
+<img alt="TopicTree" src="docs/assets/topictree-logo-dark.svg#gh-dark-mode-only" width="420">
+
+<br><br>
+
+[![Release](https://img.shields.io/github/v/release/KitSprout/topictree?label=release)](https://github.com/KitSprout/topictree/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/KitSprout/topictree?label=license)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-4D8A1F)](#install)
+[![Claude Code](https://img.shields.io/badge/Claude%20Code-skill-183E34)](#with-claude-code)
+
+**English** | [繁體中文](README.zh-TW.md)
+
+</div>
+
+**TopicTree** is a command-line tool for decisions, notes and tasks kept in git, checked on every write.
+
+It keeps what you decide, what is still to do and what you have learned as Markdown files in a git repository of your own, sorted by topic. Every machine you use, and every assistant session on it, reads and writes them through one command, `topictree`, so a decision made on one machine today is still there, with its reasons, on another next month.
+
+<p align="center">
+  🚀 <a href="#quick-start">Quick start</a> ·
+  📦 <a href="https://github.com/KitSprout/topictree/releases/latest">Download</a> ·
+  📖 <a href="docs/guide.md">Guide</a> ·
+  🗂️ <a href="template/README.md">Data format</a> ·
+  🛠️ <a href="docs/development.md">Development</a>
+</p>
+
+## How it works
+
+- **The store** is one git repository, the data repository, holding the notes, decisions, tasks and pages.
+- **The store folder** is a machine's clone of it. `topictree init` makes it once per machine; every command afterwards works there.
+- **Every write** adds or changes a file in the store folder, is checked, then committed and pushed. A read fetches first when the last fetch is more than a minute old.
+
+## Highlights
+
+- **Your files, your repository.** Notes, decisions, tasks and topic pages are plain Markdown in a git repository you host; git and a text editor are enough to read it ([the format](template/README.md)).
+- **Every write is checked.** Before a commit, TopicTree checks it against the store's format and rules and refuses keys, tokens and passwords (and personal data, where the store turns that on); a refused write commits nothing. The store's git hooks hold hand-made commits to the same checks.
+- **You confirm what matters.** A new top-level value of the topic tree, any change of a list or of the settings and, by default, a delete, rename or move wait as a proposal until you confirm it.
+- **One store, many machines.** Each write is committed and pushed at once. Writes from two machines are combined without rewriting a pushed commit or forcing a push; a real conflict stops and waits, it is never guessed.
+- **Organised by topic.** `topictree now <topic>` shows a topic's decisions in force, its open tasks and its page together; `find` searches and `log` gives the history.
+- **Built for assistants, fine without them.** It works in any shell; `topictree setup claude` gives Claude Code a skill and the permission entries to use it.
+
+## What it is not
+
+- **Not an app or a service.** There is no window, server or account of its own: one program for Linux, macOS and Windows, and the git host you already use.
+- **Not an AI tool.** It calls no model, and nothing runs between commands.
+- **Not a general git client.** It works only in the folder `topictree init` set up, and changes nothing in any other repository.
+
+## Install
+
+Each machine needs git 2.38 or later and a POSIX shell (on Windows, Git Bash from Git for Windows).
+
+**One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or `wget`, and `sha256sum` or `shasum`, writes nothing else and never asks for root. Run it again to update.
+
+```
+curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
+```
+
+Options go after `sh -s --`, for example `… | sh -s -- --dir /usr/local/bin`; `TOPICTREE_INSTALL_DIR` also sets the folder.
+
+<details>
+<summary><b>By hand</b>: download the file for your system from Releases</summary>
+
+Download the file for your system and `SHA256SUMS` from [Releases](https://github.com/KitSprout/topictree/releases):
+
+| System | File |
+|---|---|
+| Linux, x86-64 | `topictree-linux-amd64` |
+| Linux, ARM64 | `topictree-linux-arm64` |
+| macOS, Apple silicon | `topictree-darwin-arm64` |
+| macOS, Intel | `topictree-darwin-amd64` |
+| Windows, x86-64 | `topictree-windows-amd64.exe` |
+
+```
+curl -fsSLO https://github.com/KitSprout/topictree/releases/latest/download/topictree-linux-amd64
+curl -fsSLO https://github.com/KitSprout/topictree/releases/latest/download/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
+```
+
+On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil -hashfile <file> SHA256`. Name it `topictree` (`topictree.exe` on Windows) in a folder on the PATH. To update, replace the file.
+
+</details>
+
+## Quick start
+
+**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder. They describe the store's format, and TopicTree's messages refer to them:
+
+```
+git clone git@github.com:you/notes.git /tmp/notes-seed
+cp -R <this repository>/template/. /tmp/notes-seed/      # README.md, docs/procedures.md, .gitattributes
+git -C /tmp/notes-seed add -A
+git -C /tmp/notes-seed commit -m 'The store format files'
+git -C /tmp/notes-seed push
+```
+
+**2. The store folder on each machine.** `init` clones the repository, so the machine needs a git login that can reach it; on GitHub, `topictree setup key` can then give the store folder a deploy key of its own. Put the folder where no assistant session starts: beside your project folders, not inside one and not the home folder itself (TopicTree warns when a session's working directory overlaps it).
+
+```
+# The first machine: a new store also needs --owner, the e-mail your own git commits use
+topictree init --dir ~/topictree/notes --host laptop \
+  --remote git@github.com:you/notes.git --branch main --owner you@example.com
+
+# Every other machine: the same without --owner, with its own --host
+topictree init --dir ~/topictree/notes --host desktop --remote git@github.com:you/notes.git --branch main
+```
+
+A machine can hold several stores (a personal and a household one, say): each names itself with `name:` in its `topictree.yaml`, `init --dir` saves each folder by that name, `init --primary` picks the store a command that names none works in, and `--store <name>` after the command word picks another ([the guide](docs/guide.md#several-stores-on-one-machine)).
+
+**3. Write and read.** Text goes in on stdin. A command that can take text waits for it when stdin is not a terminal, so in a script or an assistant's shell give it a heredoc or `</dev/null`.
+
+```
+# A topic is a value of the store's topic tree, whose top level is `area`.
+# A new top-level value is a proposal: it exits 1, writes nothing, and prints
+# the change and the `topictree confirm …` command that adds it; run that command.
+echo 'The UPS and its shutdown rules.' | topictree value add area ups
+
+topictree add note --topic ups <<'EOF'
+Replaced the UPS battery; the runtime test passed.
+EOF
+topictree add task --title 'Check the UPS runtime again' --topic ups </dev/null
+
+topictree now ups      # decisions in force, open tasks and the topic's page
+topictree log ups      # the topic's notes and task entries
+```
+
+- **Exit codes:** 0 done and pushed; 1 refused or proposed, nothing written; 3 written here but not pushed: do not repeat it, the next write or `topictree sync` pushes it.
+- **What is waiting:** `topictree status` lists proposals and unpushed commits; `topictree now` lists every open task.
+- **Decisions** carry the words they rest on: their text ends with `## Words`, `## Premises` and `## Overrides` (`topictree help add decision`).
+- **Help:** `topictree help` lists every command and `topictree help <command>` explains one. The [guide](docs/guide.md) covers task states, topic pages, sync and conflicts, and the checks; the [data format](template/README.md) covers every kind of record.
+
+## With Claude Code
+
+After `init`, run once (in a terminal, `init` offers to do it; Claude Code's config folder must exist, so start Claude Code once first):
+
+```
+topictree setup claude
+```
+
+It writes a personal skill, `~/.claude/skills/topictree/` (in `CLAUDE_CONFIG_DIR` when that is set), and adds TopicTree's permission entries to Claude Code's `settings.json`, after backing up an existing file; it prints what it added and how to undo it. Run it again for a new or moved store folder, and after an update whose note says permission entries are missing. No plugin is needed. Writes made by an assistant session are marked with that session.
+
+## Documentation
+
+- [Guide](docs/guide.md): setting up a machine, every command, tasks, confirmations, sync, checks, and what TopicTree guarantees.
+- [Data format](template/README.md): the store's layout, its records (decisions, notes and the rest) and how to read or write a store by hand. Each store keeps a copy (Quick start, step 1).
+- [Development](docs/development.md): building, testing and releasing.
+
+## License
+
+MIT; see [LICENSE](LICENSE).

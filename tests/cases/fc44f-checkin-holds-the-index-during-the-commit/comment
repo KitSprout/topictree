@@ -1,0 +1,1 @@
+The write holds git's index lock from its check to its update, so a hook that would stage meanwhile fails; the write stops, nothing written, nothing staged lost.

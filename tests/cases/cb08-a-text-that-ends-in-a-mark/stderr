@@ -1,0 +1,1 @@
+topictree: the checkbox's text ends in ' ^f1', which would be read as the checkbox's anchor: write the text without it; topictree anchor gives a checkbox its anchor. Nothing written.

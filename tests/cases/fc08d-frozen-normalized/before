@@ -1,0 +1,2 @@
+tr -d '\r' <"$1/devices/old/router.md" >"$1/r.tmp" && mv "$1/r.tmp" "$1/devices/old/router.md"
+git -C "$1" add devices/old/router.md

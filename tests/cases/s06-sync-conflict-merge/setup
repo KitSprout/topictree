@@ -1,0 +1,1 @@
+mkdir -p "$1/docs" && printf 'line one\n' >"$1/docs/notes.md"

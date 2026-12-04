@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+RULES="- Household devices only; nothing personal.
+- Ask before adding a topic." new_store home "$R/home-store"
+register_store "$1" --primary
+CLAUDE_CODE_SESSION_ID=0123456789abcdef0123456789abcdef sh "$TT" rules --store home >/dev/null 2>&1

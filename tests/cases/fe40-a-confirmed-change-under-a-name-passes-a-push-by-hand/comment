@@ -1,0 +1,1 @@
+In a store with author set, a confirmed change committed under a config folder's name is TopicTree's own at a push made by hand (the pre-push hook), as it is without author; ownIdentity tests the @topictree.invalid ending in every store.

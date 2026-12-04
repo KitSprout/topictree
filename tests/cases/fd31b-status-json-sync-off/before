@@ -1,0 +1,3 @@
+TT="$(dirname "$0")/../../bin/topictree"
+TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" sync off >/dev/null
+printf 'Offline.\n' | CLAUDECODE=1 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" add note --topic garden >/dev/null 2>&1 || true

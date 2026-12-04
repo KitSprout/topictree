@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../after-lib.sh"
+echo "--- the commit's message"
+msg "$1"
+echo "--- the remote"
+pushed "$1" "$2"

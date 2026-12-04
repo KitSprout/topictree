@@ -1,0 +1,6 @@
+topictree.yaml:8: kinds.paper.path: '../papers/{title}.md' is not a file-name pattern inside the kind's folder. Fix: write it from the folder down, its parts with / between them: no / at either end, no empty part, no . or .., no backslash or colon; until then kind 'paper' is left out.
+topictree.yaml:10: kinds.slide.path: '/slides/{title}.md' is not a file-name pattern inside the kind's folder. Fix: write it from the folder down, its parts with / between them: no / at either end, no empty part, no . or .., no backslash or colon; until then kind 'slide' is left out.
+topictree.yaml:11: kind 'memo' has the folder 'memos/' and no path. Fix: add path: with the file-name pattern of its new pages inside that folder, such as {title}.md; until then the kind is left out.
+topictree.yaml:14: kinds.daily: id: date needs a path that holds a full date. Fix: put {date}, or {yyyy}, {mm} and {dd}, in the path; until then kind 'daily' is left out.
+4 problems in 1 file.
+topictree.yaml has 4 problems that stop writing commands until they are fixed.

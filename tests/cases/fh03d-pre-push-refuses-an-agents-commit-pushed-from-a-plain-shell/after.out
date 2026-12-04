@@ -1,0 +1,4 @@
+topictree check: commit <commit> is neither the user's nor TopicTree's, and is not pushed while the settings cannot be used: topictree.yaml has no format: 3; this TopicTree reads format 3 only (a store is converted outside it). topictree checkin topictree.yaml checks in a repaired topictree.yaml, which the user confirms; the user pushes their own commits
+error: failed to push some refs to '<run>/remote.git'
+exit 1
+the remote does NOT hold the commit

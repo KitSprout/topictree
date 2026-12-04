@@ -1,0 +1,6 @@
+commits since the seed: 0
+the remote holds the commit
+checkin Plans/roadmap.md
+Then retire the old pool.
+pull-request branches waiting for the user's merge: 1 (topictree pr drop <branch> forgets one whose pull request was merged another way or closed)
+  topictree/20261116-093000-nas-0000  Plans/roadmap.md  (made 2026-11-16T09:30:00, just now; pushed)

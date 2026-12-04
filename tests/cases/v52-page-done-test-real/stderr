@@ -1,0 +1,2 @@
+topictree: --test: this check-in changes pages/ups.md, the page of ups, which is not written for testing; leave --test out. Nothing written.
+Pages edited but not checked in: ups (an edit of yours is checked in with topictree checkin pages/<topic>.md --why '<one line>'; one that is not yours is left, and the user told).

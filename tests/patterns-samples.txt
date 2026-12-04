@@ -1,0 +1,145 @@
+pass	區網的路由器是 2 號機
+pass	網路網段 192.168.3.0/24，交換器 3 號
+pass	時區設成台北，網路斷線後 1 號路由器要重開
+pass	社區網路的 AP 放在 3 號櫃
+pass	路由器 2 號機在書房，韌體 v1.2.3。
+pass	ssh root@nas.local
+pass	git clone git@github.com:owner/repo.git
+pass	MQTT user mqtt@broker.lan connects to port 1883
+pass	Disk 2 is a 870 Evo Drive used as cache
+pass	Slot 3 Parity Drive was replaced on 2026-11-01
+pass	The admin password is in the password manager
+pass	Wi-Fi password: printed on the router sticker
+pass	密碼：寫在路由器貼紙上
+pass	Router at 192.168.1.1, MAC aa:bb:cc:dd:ee:ff, firmware 5.0.12
+pass	Home Assistant at homeassistant.local:8123
+pass	Unraid 7.2.0 build 20261101
+pass	PCIe passthrough: 1 GPU
+pass	GPIO pin: 18 drives the relay
+pass	密碼長度至少 12 位
+pass	改了 2 次密碼
+pass	token: see the vault
+pass	The vacuum runs at 10:00 on weekdays.
+pass	Alex looks after the NAS.
+pass	掃地機每週一 10 點清客廳
+pass	交換器 8 埠，第 3 埠接 NAS
+pass	UPS 電池 2026-03 更換
+pass	The bypass: 2 relays are wired in series
+pass	Use port 8123; the API key lives in the secrets file
+refuse	密碼是 abcd1234
+refuse	WiFi 密碼為 MyPass2026
+refuse	帳號 admin 密碼 Secret99
+refuse	rtsp://admin:Secret123@192.168.1.64:554/stream
+refuse	API key: 3f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c
+refuse	token = 0123456789abcdef0123456789abcdef
+refuse	Google API key AIzaSyA1234567890abcdefghijklmnopqrstuvw
+refuse	Stripe key sk_live_51H8abcdefghijklmnopqrstuvwx
+refuse	bot token 123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw
+refuse	mqtt_pass: hunter22
+refuse	門鎖密碼 4821
+refuse	Alarm PIN: 4821
+pass	金鑰：abcd-efgh-ijkl
+refuse	電話 (02)2345-6789
+refuse	電話 02-23456789
+refuse	住在民生路25號
+refuse	No. 5, Zhongshan Rd., Da'an Dist., Taipei City
+refuse	AWS secret wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+pass	0912-345678
+refuse	+886912345678
+refuse	someone@example.com
+refuse	mail me at someone@example.com.
+refuse	12 Main Street
+refuse	新北市範例區測試路一段123號
+refuse	測試路四段50巷3號
+refuse	token ghp_ABCDEFGHIJKLMNOPQRSTUV0123
+refuse	Password: hunter22
+refuse	密碼：abcd1234
+refuse	Wi-Fi key: abcdefgh1
+refuse	mobile 0912 345 678
+refuse	+886 912 345 678
+refuse	home 02-2345-6789
+refuse	AKIAABCDEFGHIJKLMNOP
+refuse	-----BEGIN RSA PRIVATE KEY-----
+refuse	call (415) 555-0123
+refuse	JWT eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc
+pass	LED PIN = 13 on the ESP32 board
+pass	RESET PIN: 7 is pulled up
+pass	The door lock PIN is 6 digits
+pass	SSH 金鑰 ed25519 已更新
+pass	密碼：1Password 裡有
+pass	ESPHome 2024.6.0+20240611
+pass	firmware 1.2.3+20251101
+pass	迴路3號 接冷氣
+pass	線路2號
+pass	網路3號孔接 NAS
+pass	Token: 30-day expiry
+pass	API key is 32 characters long
+pass	Wi-Fi security: WPA2
+pass	Wi-Fi key: WPA3-SAE
+refuse	密碼 = abcd1234
+refuse	密碼 : abcd1234
+refuse	密碼是：abcd1234
+refuse	密碼為：Abcd1234
+refuse	PASSWORD：hunter22
+refuse	Wi-Fi password：Hunter2024
+refuse	PIN碼 4821
+refuse	住在中山路2段100號
+refuse	忠孝東路４段１００號
+refuse	Password: hunter22, changed yesterday
+refuse	{"password": "hunter22x"}
+refuse	"wifi_password":"hunter33y"
+refuse	{"密碼": "abcd1234"}
+refuse	'api_key': 'k3y9XzQ7'
+pass	{"password": null}
+pass	"password_hint": "the name of the first dog"
+pass	"token" is valid for 30 days
+refuse	金鑰：abcd-1234-efgh
+refuse	手機 0912-345678
+refuse	小明的手機 0912345678
+refuse	0912345678（手機）
+refuse	phone: 0912 345 678
+refuse	電話 04-1234-5678
+refuse	身分證 A123456789
+refuse	ID No. A123456789
+pass	UPS 序號 0912345678
+pass	S/N A123456789
+pass	料號 04-1234-5678
+pass	訂單 02-23456789
+pass	WiFi 密碼 reset 後要重新配對
+pass	Wi-Fi 密碼 changed on 2026-11-01
+pass	the 密碼 field is empty
+pass	deploy key 「金鑰」 (recommended)
+refuse	Wi-Fi 密碼改成 abcd1234
+refuse	密碼設為 abcd1234
+refuse	密碼換成 Hunter2026
+refuse	密碼已改為 abcd1234
+refuse	門鎖密碼改成 4821
+refuse	password set to Hunter2026
+refuse	Wi-Fi password changed to abcd1234
+refuse	the token is set to abcd12345
+refuse	PIN set to 1234
+pass	密碼改成 12 位以上
+pass	密碼改成每月更換
+pass	password set to expire in 90 days
+pass	the token is now invalid
+pass	GPIO pin set to 18
+pass	Alerts come from noreply@example.com
+pass	Mail from No-Reply@example.org is filtered
+pass	Co-authored-by: A Bot <NOREPLY@example.com>
+refuse	noreply@example.com and someone@example.com
+refuse	noreply.team@example.com
+refuse	donotreply@example.com
+refuse	密碼 abcd1234
+pass	密碼規則：至少 8 碼，像 abcd1234 這種不行
+pass	token: rotated every 90 days, see run 20261116
+pass	API key: stored as key_2024 in secrets.yaml
+pass	password reset link sent, ticket 20261116
+refuse	GitLab token glpat-ABCDEFGHIJKLMNOPQRST for the runner
+refuse	tailscale up --auth-key=tskey-abcdef1432341818
+refuse	The key is tskey-auth-kABCDEF1CNTRL-0123456789abcdefghijklmnopqr
+refuse	PrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=
+refuse	PresharedKey = /UwcSPg38hW/D9Y3tcS1FOV0K1wuURMbS0sesJEP5ak=
+pass	PublicKey = xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=
+pass	PrivateKey = kept in the password manager
+pass	A GitLab personal access token starts with glpat- and is made in the profile
+pass	The tskey rotation is due in March; Tailscale keys expire after 90 days

@@ -1,0 +1,1 @@
+A read after sync stopped on a conflict says resolve takes the remote in, and keeps the conflict for it.

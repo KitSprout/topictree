@@ -1,0 +1,1 @@
+printf "\nWrite to vendor.person@example.com.\n" >>"$1/README.md" && git -C "$1" add README.md

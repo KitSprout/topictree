@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+git -C "$2" ls-tree -r --name-only dev records/2026-11/12 records/2026-11/13
+tt "$1" check

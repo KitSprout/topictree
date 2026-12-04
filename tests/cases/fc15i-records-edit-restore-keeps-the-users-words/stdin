@@ -1,0 +1,17 @@
+---
+id: 20261121-090000-nas-0002
+time: 2026-11-21T09:00:00
+kind: decision
+host: nas
+topic: home
+---
+Service the boiler every autumn.
+
+## Words
+「每年秋天保養鍋爐」
+
+## Premises
+The boiler is ten years old.
+
+## Overrides
+Nothing.

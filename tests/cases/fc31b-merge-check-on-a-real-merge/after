@@ -1,0 +1,2 @@
+git -C "$1" log --merges --format=%s | head -1
+tail -1 "$1/devices/old/router.md"

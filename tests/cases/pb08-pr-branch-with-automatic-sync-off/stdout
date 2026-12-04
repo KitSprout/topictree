@@ -1,0 +1,7 @@
+pr topictree/20261116-093000-nas-0000
+Plans/roadmap.md
+@@ line 4
+ Move the backups to the second pool.
++
++Then retire the old pool.
+The change is committed on the branch topictree/20261116-093000-nas-0000, made from dev as the remote holds it, but that branch is NOT pushed: automatic sync is off for this store folder; topictree sync pushes it. Nothing is written on dev: the path is back as dev holds it in this store folder, and the change arrives when the user merges the pull request.

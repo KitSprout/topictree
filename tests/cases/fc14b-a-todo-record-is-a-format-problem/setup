@@ -1,0 +1,1 @@
+printf '%s\n' '---' 'id: 20261120-100000-nas-0009' 'time: 2026-11-20T10:00:00' 'kind: todo' 'host: nas' 'topic: home' '---' 'Old todo' >"$1/records/2026-11/20/20261120-100000-nas-0009.md"

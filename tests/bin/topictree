@@ -1,0 +1,23 @@
+#!/bin/sh
+# The tests' launcher: runs the binary built for this machine from the
+# repository's bin/ folder (not committed): sh go/build.sh bin
+case $0 in */*) d=${0%/*} ;; *) d=. ;; esac
+case $(uname -s 2>/dev/null) in
+Linux) os=linux ;;
+Darwin) os=darwin ;;
+MINGW* | MSYS* | CYGWIN* | Windows_NT) os=windows ;;
+*) os=unknown ;;
+esac
+case $(uname -m 2>/dev/null) in
+x86_64 | amd64) arch=amd64 ;;
+aarch64 | arm64) arch=arm64 ;;
+*) arch=unknown ;;
+esac
+ext=
+[ "$os" = windows ] && ext=.exe
+bin="$d/../../bin/topictree-$os-$arch$ext"
+if [ ! -f "$bin" ]; then
+	echo "topictree: no binary for this machine ($(uname -s 2>/dev/null) $(uname -m 2>/dev/null)); build them with: sh go/build.sh bin. Nothing written." >&2
+	exit 1
+fi
+exec "$bin" "$@"

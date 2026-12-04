@@ -1,0 +1,5 @@
+git -C "$1" pull -q "$2" dev
+printf '%s\n' '' 'The roof is new (machine B).' >>"$1/topics/home.md"
+git -C "$1" add -A
+git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -m "topics: machine B's roof note"
+git -C "$1" push -q "$2" dev

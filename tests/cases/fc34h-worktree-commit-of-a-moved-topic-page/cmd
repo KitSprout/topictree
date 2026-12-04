@@ -1,0 +1,9 @@
+git
+-w
+docs
+commit
+-m
+Move the page
+--
+topics/home.md
+home-moved.md

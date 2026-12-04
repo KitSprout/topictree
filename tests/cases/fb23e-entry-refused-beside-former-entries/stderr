@@ -1,0 +1,1 @@
+topictree: tasks/2026-11-20 Fix the door.md holds entries of the built-in section '## Log', outside the task kind's own entry sections (topictree check lists them), and a write there would leave them so: move them under the kind's sections first. Nothing written.

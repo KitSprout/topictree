@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../after-lib.sh"
+git -C "$2" ls-tree dev -- "tasks/2026-11-27 Sweep the porch.md" | cut -c1-6

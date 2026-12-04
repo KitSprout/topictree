@@ -1,0 +1,5 @@
+git -C "$1" pull -q "$2" dev
+sed -i.bak "s/^The boiler was serviced.$/The boiler was serviced in May./" "$1/records/2026-11/20/20261120-090000-nas-0001.md" && rm "$1/records/2026-11/20/20261120-090000-nas-0001.md.bak"
+git -C "$1" add -A
+git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -m "records: machine B's correction"
+git -C "$1" push -q "$2" dev

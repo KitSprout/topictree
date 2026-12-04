@@ -1,0 +1,22 @@
+# A decision that amended the first one, written before another replaced it:
+# it is no longer in force either.
+cat >"$1/records/2026-11/12/20261112-080000-nas-b003.md" <<'REC'
+---
+id: 20261112-080000-nas-b003
+time: 2026-11-12T08:00:00
+kind: decision
+host: nas
+topic: nas-backup
+amends: 20261110-100000-nas-b001
+---
+The nightly backup starts at two in the morning.
+
+## Words
+「半夜兩點開始」
+
+## Premises
+Nobody uses the NAS at that hour.
+
+## Overrides
+Nothing.
+REC

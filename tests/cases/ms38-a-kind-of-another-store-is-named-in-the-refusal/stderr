@@ -1,0 +1,1 @@
+topictree: 'ask' is not a page kind of this store; its page kinds are device (topictree settings --store personal prints them). Store home declares the kind 'ask': if the page belongs there, give --store home after the command word. Nothing written.

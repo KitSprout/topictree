@@ -1,0 +1,2 @@
+2026-11-27 commit <commit> by owner@example.com: tasks/2026-11-20 Fix the door.md: task Q5 closed without an entry (todo to done)
+1 change. A task closed without an entry gets its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin.

@@ -1,0 +1,2 @@
+topictree check: Legal/terms.md: the route of this path is refused: only the user changes it; and 1 more (topictree check --staged lists every problem of what is staged)
+exit 1

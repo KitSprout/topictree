@@ -1,0 +1,3 @@
+printf '%s\n' '  memo:' "    path: '{title}.md'" '    entries:' '      - upper: "## Log"' '        start: "- {date} {title}"' '      - upper: "## Notes"' '        start: "- {date} {title}"' '    checkboxes: ["## Todo", "## Later"]' >"$1/../memo.yaml"
+sed -i.bak "/^kinds:$/r $1/../memo.yaml" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+printf "  'memos/': {kind: memo}\n" >>"$1/topictree.yaml"

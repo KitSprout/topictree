@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../write-store-extras.sh"
+extras "$1"
+sed -i.bak "s/^topic: storage$/topic: storage\ntags:\n  - rack/" "$1/Devices/nas.md" && rm "$1/Devices/nas.md.bak"

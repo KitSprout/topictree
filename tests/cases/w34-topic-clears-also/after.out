@@ -1,0 +1,18 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: topic
+host: nas
+slug: nas-backup
+clear:
+  - also
+---
+--- the commit's message
+topic update nas-backup
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: topic update
+Topic: nas-backup
+Written-by: topictree
+--- the remote
+the remote holds the commit

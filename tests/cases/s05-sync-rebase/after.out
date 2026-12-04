@@ -1,0 +1,5 @@
+docs: a hand note | author hand <hand@example.invalid> | committer TopicTree nas <nas@topictree.invalid>
+parents: 1
+the author's date: 2026-11-16T09:00:00+08:00
+note nas-backup: A note from the Mac | author other <other@example.invalid> | committer other <other@example.invalid>
+the remote holds the commit

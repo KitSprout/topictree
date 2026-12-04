@@ -1,0 +1,2 @@
+printf '%s\n' '' 'Sold in 2026.' >>"$1/devices/old/router.md"
+git -C "$1" add devices/old/router.md

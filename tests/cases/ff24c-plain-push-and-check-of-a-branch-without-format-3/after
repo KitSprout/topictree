@@ -1,0 +1,1 @@
+cat "$(dirname "$1")/push.out"; git -C "$1" ls-remote origin nas/old | wc -l | tr -d " "

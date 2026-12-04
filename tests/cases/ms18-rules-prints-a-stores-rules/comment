@@ -1,0 +1,1 @@
+topictree rules prints a store's rules file as of the commit it was read at, with its about lines, and exits 0.

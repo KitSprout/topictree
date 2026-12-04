@@ -1,0 +1,3 @@
+topictree: the change would break internal links:
+  devices/nas.md line 15: [[2026-11-21 Replace the filter]] pointed to tasks/2026-11-21 Replace the filter.md, which this change moves to tasks/2026-11-21 Replace the air filter.md
+Correct the links, in the same check-in for the files that link to a renamed or removed one, or keep the file. Nothing written.

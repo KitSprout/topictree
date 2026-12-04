@@ -1,0 +1,2 @@
+mkdir -p "$1/pages"
+printf '# UPS\n\n## What it is\nThe UPS under the rack.\n' >"$1/pages/ups.md"

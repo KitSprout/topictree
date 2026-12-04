@@ -1,0 +1,1 @@
+A re-run of init --dir for another folder, where the saved path's folder no longer holds a store folder, says that the saved path is replaced, naming the old one: 'Saved the store folder's path in <file>, replacing <old>; …'.

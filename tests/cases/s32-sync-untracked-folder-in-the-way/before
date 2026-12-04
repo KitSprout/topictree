@@ -1,0 +1,1 @@
+mkdir -p "$1/notes" && printf 'kept here\n' >"$1/notes/draft.md"

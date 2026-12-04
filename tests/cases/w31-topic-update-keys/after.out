@@ -1,0 +1,23 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: topic
+host: nas
+slug: ups
+under: storage
+related:
+  - nas-backup
+  - wifi-mesh
+names:
+  - UPS
+  - APC
+---
+--- the commit's message
+topic update ups
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: topic update
+Topic: ups
+Written-by: topictree
+--- the remote
+the remote holds the commit

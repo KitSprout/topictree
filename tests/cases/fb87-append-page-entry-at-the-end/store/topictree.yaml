@@ -1,0 +1,13 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  register:
+    path: '{title}.md'
+    topic: none
+    entries:
+      - upper: "## Asked"
+        start: "- {date} {title}"
+paths:
+  'asks/': {kind: register, write: append}
+  'lists/': {kind: list}

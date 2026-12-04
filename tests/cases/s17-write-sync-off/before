@@ -1,0 +1,2 @@
+TT="$(dirname "$0")/../../bin/topictree"
+TT_STORE_DIR="$1" sh "$TT" sync off >/dev/null

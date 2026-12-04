@@ -1,0 +1,3 @@
+# what a batch that was killed leaves: its scratch worktree, held by no batch
+mkdir -p "$1/.git/topictree/batch"
+git -C "$1" worktree add -q --detach "$1/.git/topictree/batch/1-left" HEAD

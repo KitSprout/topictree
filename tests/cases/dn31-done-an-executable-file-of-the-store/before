@@ -1,0 +1,3 @@
+mkdir -p "$1/tools"
+printf '#!/bin/sh\necho report\n' >"$1/tools/report.sh"
+chmod +x "$1/tools/report.sh"

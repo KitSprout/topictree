@@ -1,0 +1,1 @@
+f="$1/records/2026-11/20/20261120-090000-nas-0001.md"; printf -- "The filter is next: [[2026-11-21 Replace the filter]].\n" >>"$f"

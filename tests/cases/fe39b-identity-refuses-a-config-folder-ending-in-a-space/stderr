@@ -1,0 +1,1 @@
+topictree: Claude Code's config folder <run>/claude  has a character the config file cannot hold in a key (=, a line break, or a space at its start or end). Nothing saved.

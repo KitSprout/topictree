@@ -1,0 +1,2 @@
+topictree: under: 'garden' is not in the store's tree. Fix: use a value of the tree (topictree topic list prints them) or an open topic (topictree find --kind topic lists them), or add it first: topictree topic add <slug> --under <node> makes an open topic, topictree value add <the tree's list file> <value> proposes a value of the tree.
+Nothing written.

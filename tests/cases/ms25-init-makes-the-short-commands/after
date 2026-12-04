@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+config
+cd "$R/links" && ls
+"$R/links/tth" status | sed -n 2p
+"$R/links/tth" now --store personal 2>&1 | head -1

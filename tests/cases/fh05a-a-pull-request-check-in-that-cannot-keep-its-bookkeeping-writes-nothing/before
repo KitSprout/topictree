@@ -1,0 +1,4 @@
+TT="$(dirname "$0")/../../bin/topictree"
+TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" sync off >/dev/null
+printf '%s\n' '' 'Bins go out on Monday.' >>"$1/docs/guide.md"
+rm -rf "$1/.git/topictree/pr" && echo 'in the way' >"$1/.git/topictree/pr"

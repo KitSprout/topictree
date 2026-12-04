@@ -1,0 +1,15 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  device:
+    path: '{title}.md'
+paths:
+  'records/': {kind: record}
+  'archive/records/': {kind: record}
+  'devices/': {kind: device}
+  'old-devices/': {kind: device}
+  'tasks/': {kind: task}
+  'tasks2/': {kind: task}
+  '_attachments/': {kind: asset}
+  'images/': {kind: asset}

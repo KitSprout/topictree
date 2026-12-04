@@ -1,0 +1,2 @@
+sed -i.bak "s/^- 2026-11-22 Blue$/- 2026-11-22 Blue modified in place/" "$1/asks/Ask 1.md" && rm "$1/asks/Ask 1.md.bak"
+git -C "$1" add "asks/Ask 1.md"

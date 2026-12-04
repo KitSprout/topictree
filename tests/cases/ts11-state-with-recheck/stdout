@@ -1,0 +1,14 @@
+Tasks/Service the UPS.md
+@@ line 5
+ topic: power
+-status: waiting
++status: monitoring
+ owner: owner
+ priority: high
++recheck: 2026-12-01
+ ---
+@@ line 25
+ ### 2026-11-06 Sent the model number
++
++### 2026-11-16 Vendor visit booked
+Recorded monitoring for 20261105-090000-nas-0b01 as 20261105-090000-nas-0b01/2026-11-16/1 (Tasks/Service the UPS.md); pushed.

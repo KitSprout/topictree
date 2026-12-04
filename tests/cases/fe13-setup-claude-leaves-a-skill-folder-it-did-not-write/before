@@ -1,0 +1,6 @@
+R=$(dirname "$1")
+HOME="$R/home" XDG_CONFIG_HOME="$R/home/Library/Application Support" CLAUDE_CONFIG_DIR="$R/claude" TOPICTREE_GH=gh-stand-in TZ=Asia/Taipei
+export HOME XDG_CONFIG_HOME CLAUDE_CONFIG_DIR TOPICTREE_GH TZ
+TT="$(dirname "$0")/../../bin/topictree"
+mkdir -p "$R/claude/skills/topictree"
+printf "my own\n" >"$R/claude/skills/topictree/SKILL.md"

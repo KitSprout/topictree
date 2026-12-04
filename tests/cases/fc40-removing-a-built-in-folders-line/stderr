@@ -1,0 +1,1 @@
+topictree: the change takes away the paths entry of tasks/, the task folder, while it still holds files: its files would no longer be read as what they are; move them out first, or keep the entry. Nothing written.

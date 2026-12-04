@@ -1,0 +1,12 @@
+tasks/2026-11-16 Decide whether the UPS needs a second battery pack.md (new file)
++---
++id: 20261116-093000-nas-0000
++topic: ups
++state: waiting
++owner:
++  - partner
++---
++# Decide whether the UPS needs a second battery pack
++
++## Log
+Added task 20261116-093000-nas-0000 (tasks/2026-11-16 Decide whether the UPS needs a second battery pack.md); pushed.

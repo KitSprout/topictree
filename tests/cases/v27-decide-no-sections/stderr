@@ -1,0 +1,2 @@
+topictree: a decision's text ends with the sections ## Words, ## Premises and ## Overrides, each with text; this one lacks ## Words, ## Premises, ## Overrides. Fix: add them; Words holds the user's words exactly as typed.
+Nothing written.

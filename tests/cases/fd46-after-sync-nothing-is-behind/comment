@@ -1,0 +1,1 @@
+A read keeps no waiting state a writer could find stale; once sync took the remote in and pushed, nothing is behind.

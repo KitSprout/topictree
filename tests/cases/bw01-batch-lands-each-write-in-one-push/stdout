@@ -1,0 +1,27 @@
+line 1, topictree entry Q5:
+tasks/2026-11-20 Fix the door.md
+@@ line 13
+ - 2026-11-20 Asked the carpenter
++- 2026-11-27 Bought the hinges
+ 
+Added entry 20261120-090000-nas-0a01/2026-11-27/1 to Q5 (tasks/2026-11-20 Fix the door.md); made in the batch.
+line 2, topictree entry Q6:
+tasks/2026-11-22 Call the plumber.md
+@@ line 12
+ - 2026-11-22 Left a message
++- 2026-11-27 Left a message with the office
+Added entry 20261122-090000-nas-0a03/2026-11-27/1 to Q6 (tasks/2026-11-22 Call the plumber.md); made in the batch.
+line 3, topictree update Q5 --set state=done:
+note: tasks/2026-11-20 Fix the door.md still holds 1 open checkbox, which closing the page leaves as it is.
+tasks/2026-11-20 Fix the door.md
+@@ line 4
+ topic: home
+-state: todo
++state: done
+ q: Q5
+@@ line 14
+ - 2026-11-27 Bought the hinges
++- 2026-11-27 The door closes again
+ 
+Recorded done for Q5 as 20261120-090000-nas-0a01/2026-11-27/2 (tasks/2026-11-20 Fix the door.md); made in the batch.
+batch: 3 writes landed as 3 commits; pushed.

@@ -1,0 +1,4 @@
+git -C "$1" pull -q "$2" dev &&
+	printf "\nOn the shelf (machine B).\n" >>"$1/Devices/nas.md" &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -a -m "machine B: where the NAS stands" &&
+	git -C "$1" push -q "$2" dev

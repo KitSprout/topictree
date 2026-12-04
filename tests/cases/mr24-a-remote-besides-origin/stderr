@@ -1,0 +1,1 @@
+topictree: topictree pr stops: this store folder has a remote besides origin (upstream), and the GitLab CLI reads the project from the store folder's remotes by rules of its own, so the request could land on another project than the store's. Take it out (git -C <store> remote remove <name>), or open the request by hand.

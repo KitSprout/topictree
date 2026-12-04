@@ -1,0 +1,1 @@
+printf '%s\n' '- media: The old library. (retired)' '- cooling: Fans and vents. (was: fans)' >>"$1/lists/area.md"

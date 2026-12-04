@@ -1,0 +1,1 @@
+cd "$(dirname "$1")/claude/skills" && ls && cat topictree-home/SKILL.md

@@ -1,0 +1,1 @@
+resolve checks the fetched commit's format before it sets anything aside or places it, and sets origin/<branch> back.

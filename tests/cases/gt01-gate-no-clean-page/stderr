@@ -1,0 +1,1 @@
+topictree: the kind 'meter' takes no generated writes: none of its pages reads clean (Meters/power.md holds a line read as invalid; topictree check lists it). A kind's writes open once one of its pages reads without an invalid line. Nothing written.

@@ -1,0 +1,4 @@
+Memos/contact.md:6: the line looks like an e-mail address. Fix: take it out: nothing that looks like a key, password or personal contact detail is kept in the store.
+Memos/merge.md:5: the line is a git conflict marker. Fix: resolve the conflict and take the marker out.
+Missing list files, each read as an empty list: lists/owner.md.
+2 problems in 2 files.

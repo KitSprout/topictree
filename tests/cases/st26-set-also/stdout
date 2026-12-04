@@ -1,0 +1,8 @@
+Devices/nas.md
+@@ line 4
+ topic: storage
++also:
++  - network
++  - power
+ ---
+Changed also on 20261020-120000-nas-0d01 (Devices/nas.md); pushed.

@@ -1,0 +1,8 @@
+add
+task
+--title
+Watch the gutter
+--topic
+home
+--set
+state=monitoring

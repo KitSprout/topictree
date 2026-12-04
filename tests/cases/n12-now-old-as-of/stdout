@@ -1,0 +1,30 @@
+== ups: The UPS and its shutdown rules.  [under power]
+
+Decisions in force (0):
+
+Open tasks (1):
+- 20261111-100000-nas-c004  2026-11-11  page tasks/2026-11-11 Wait for the vendor's firmware for the UPS.md  [monitoring]  recheck 2026-12-01
+  Wait for the vendor's firmware for the UPS
+
+Page <store>/pages/ups.md (not checked in yet). The decisions above override it.
+!! 4 line(s) of the page carry an "as of" date more than 90 days old; each is marked [old ...] below. Check those values where they are read before relying on them, then update the page and check it in.
+
+# UPS
+> Read this page through topictree now ups: the decisions in force shown there override it.
+
+## What it is
+The UPS in the rack and its shutdown rules.
+
+## Current setup
+- Firmware: 2.1 (as of 2026-05-01, the UPS's web page).  [old: as of 2026-05-01, 199 days]
+- Runtime at the present load: 23 minutes (as of 2026-10-20, apcaccess).
+- Model: read it live with apcaccess, field MODEL.
+- Battery: replaced, As of 2026-02-10, the label on it.  [old: as of 2026-02-10, 279 days]
+
+## Rules and limits
+- The NAS shuts down at 5 minutes of battery left (as of 2026-08-17, the UPS settings).  [old: as of 2026-08-17, 91 days]
+- The rack's fan runs on the UPS too (as of 2026-08-18, found by hand).
+
+## Pitfalls
+- Two readings on one line: as of 2026-11-01 and as of 2026-01-15.  [old: as of 2026-01-15, 305 days]
+- A date that is no day: as of 2026-13-40.

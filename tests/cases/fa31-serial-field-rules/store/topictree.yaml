@@ -1,0 +1,25 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  q:
+    type: serial
+  r:
+    type: serial
+    series: {R: open}
+    many: true
+  s:
+    type: text
+    series: {S: open}
+  t:
+    type: serial
+    series: {'1x': open}
+  u:
+    type: serial
+    series: {U: open}
+  w:
+    type: serial
+    series: {W: open}
+  v:
+    type: serial
+    series: {V: never}

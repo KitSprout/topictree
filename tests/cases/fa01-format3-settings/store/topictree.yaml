@@ -1,0 +1,27 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kind_key: type
+fields:
+  room: {type: list, kinds: [device]}
+  status: {type: text, kinds: [device]}
+kinds:
+  task:
+    state: state
+    entries:
+      - {upper: '## Log', start: '- {date} {title}'}
+  device:
+    path: '{title}.md'
+  reference:
+    topic: none
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task, route: ask}
+  'tasks/done/': {write: frozen}
+  'devices/': {kind: device}
+  'devices/manuals/': {kind: excluded}
+  '_attachments/': {kind: asset, route: main}
+  'Private/': {kind: excluded}
+  'register/': {write: append}

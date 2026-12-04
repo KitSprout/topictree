@@ -1,0 +1,24 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kind_key: type
+fields:
+  day: {type: date}
+kinds:
+  device:
+    path: '{title}.md'
+    template: '_templates/device.md'
+  reference:
+    topic: none
+  jot:
+    kind_value: note
+  daily:
+    id: date
+  journal:
+    id: date
+    date: day
+paths:
+  'devices/': {kind: device}
+  'devices/odd.md': {kind: excluded}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}

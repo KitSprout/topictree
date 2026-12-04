@@ -1,0 +1,5 @@
+topictree.yaml:1: the file names no owners. Fix: add owners: with the e-mail commit identities of the people who commit to this store by hand; until then the commands that read or write records stop (check, status and sync still run).
+topictree.yaml:2: owners: 'nobody' is not an e-mail address. Fix: write the e-mail of a commit identity; until then the entry is not counted.
+Missing list files, each read as an empty list: lists/area.md, lists/owner.md.
+2 problems in 1 file.
+topictree.yaml has 2 problems that stop writing commands until they are fixed.

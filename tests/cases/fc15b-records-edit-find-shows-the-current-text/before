@@ -1,0 +1,2 @@
+sed -i.bak "s/was serviced/was serviced twice/" "$1/records/2026-11/20/20261120-090000-nas-0001.md" && rm "$1/records/2026-11/20/20261120-090000-nas-0001.md.bak"
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -qam "the note corrected"

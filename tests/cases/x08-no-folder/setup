@@ -1,0 +1,3 @@
+#!/bin/sh
+# The store folder path names a folder that is not there.
+rmdir "$1"

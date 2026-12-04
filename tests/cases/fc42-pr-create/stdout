@@ -1,0 +1,12 @@
+On dev each of these would need the user's confirmation; on this branch it passes, and the user's merge of the merge request confirms it:
+  devices/old/router.md: the body of a frozen file
+glab was called with: mr create --source-branch nas/sold --target-branch dev --title=Router: sold --description-file <store>/.git/worktrees/sold/topictree-pr-body --yes
+glab ran in the store folder
+description:
+Merging this merge request confirms these changes, each of which needs the user's confirmation (listed by topictree):
+- devices/old/router.md: the body of a frozen file
+
+The old router was sold.
+
+🤖 Written by an AI assistant (test).
+Opened a merge request of nas/sold into dev. The user reviews and merges it with a merge commit; topictree never merges. After the merge: topictree worktree remove sold.

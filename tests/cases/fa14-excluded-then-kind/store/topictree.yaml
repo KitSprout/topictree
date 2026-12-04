@@ -1,0 +1,10 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  memo:
+    path: '{title}.md'
+paths:
+  'Private/': {kind: excluded}
+  'Private/shared/': {route: main}
+  'Private/notes/': {kind: memo}

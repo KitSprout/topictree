@@ -1,0 +1,10 @@
+tasks/2026-11-01 Mow the lawn.md
+@@ line 4
+ topic: garden
+-state: done
++state: dropped
+ q: C7
+@@ line 11
+ - 2026-11-01 Mowed it
++- 2026-11-27 Not mowed after all: the neighbour did it
+Recorded dropped for C7 as 20261101-090000-nas-0a02/2026-11-27/1 (tasks/2026-11-01 Mow the lawn.md); pushed.

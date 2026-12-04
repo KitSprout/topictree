@@ -1,0 +1,1 @@
+sed -i.bak "/^  'tasks\/': {kind: task}$/d" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"

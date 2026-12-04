@@ -1,0 +1,2 @@
+Committed on nas/rooms: Drop the hall
+Next: topictree git -w rooms push, then topictree pr create rooms.

@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+bare=$(git -C "$1" remote get-url origin); mv "$bare" "$bare.away"
+cd "$1" && git mv "tasks/2026-11-22 Call the plumber.md" "tasks/2026-11-22 Plumber.md" && GIT_AUTHOR_DATE=2026-11-27T09:00:00+08:00 GIT_COMMITTER_DATE=2026-11-27T09:00:00+08:00 git -c user.name=owner -c user.email=owner@example.com commit -qm "renamed"
+mv "$bare.away" "$bare"

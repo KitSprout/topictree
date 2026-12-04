@@ -1,0 +1,17 @@
+records/2026-11/16/20261116-093000-nas-0000.md (new record)
++---
++id: 20261116-093000-nas-0000
++time: 2026-11-16T09:30:00
++kind: change
++host: nas
++topic: ups
++page: pages/ups.md
++---
++A battery note
+pages/ups.md
+@@ line 6
+ The UPS under the rack.
++
++The battery is old (machine A).
+Checked in pages/ups.md with change record 20261116-093000-nas-0000, written in this store folder but NOT pushed: the combination with the remote stopped on a conflict in pages/ups.md; nothing of it is left in the store folder, and TopicTree merges no text itself. Run topictree resolve: it sets aside this store folder's unpushed commits that changed pages/ups.md, keeps this store folder's version, takes the remote's commits in and pushes the rest; then the change is redone on the new version. A script, with no assistant to redo it, tells the user.
+Commits waiting: 1. Do not repeat this write; the next write or topictree sync pushes it. Tell the user if it stays.

@@ -1,0 +1,1 @@
+In a store that re-applies its commits, sync stops on a number clash with the clash's line, naming the unpushed task and update <task> --renumber, not the format problem of the duplicate value.

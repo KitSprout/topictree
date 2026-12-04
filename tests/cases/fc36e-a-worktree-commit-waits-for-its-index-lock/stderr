@@ -1,0 +1,1 @@
+topictree: git's index is locked (<store>/.git/worktrees/docs/index.lock): another git is at work there, or one stopped and left the lock; nothing is written until it is gone. Nothing committed.

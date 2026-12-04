@@ -1,0 +1,1 @@
+deinit --store home takes the store off the machine: out of the config file, its short command, its skill and its permission entries; the entries the stores share stay while another store is there, and the folders are left for the user to delete.

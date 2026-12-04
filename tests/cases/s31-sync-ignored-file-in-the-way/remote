@@ -1,0 +1,5 @@
+git -C "$1" pull -q "$2" dev &&
+	mkdir -p "$1/docs" && printf 'a tracked log\n' >"$1/docs/run.log" &&
+	git -C "$1" add -f docs/run.log &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -m "docs: a log the Mac tracks" &&
+	git -C "$1" push -q "$2" dev

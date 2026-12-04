@@ -1,0 +1,4 @@
+2026-11-10 note 20261110-090000-nas-0001  sensor: A detail from another domain.
+2026-11-10 note 20261110-090100-nas-0002  imu: A topic at the detail level.
+2026-11-10 note 20261110-090200-nas-0003  hardware: A detail two levels below its topic.
+2026-11-10 note 20261110-090300-nas-0004  sensor: A detail the tree does not have.

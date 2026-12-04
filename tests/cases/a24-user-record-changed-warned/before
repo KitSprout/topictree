@@ -1,0 +1,2 @@
+f="$1/records/2026-11/11/20261111-090000-nas-d001.md"
+sed 's/^Replaced the UPS battery\.$/Replaced the UPS battery twice./' "$f" >"$f.tmp" && mv "$f.tmp" "$f" && git -C "$1" add records

@@ -1,0 +1,6 @@
+Daily/2026-11-14.md:2: id: is not read on a day page, whose id comes from its date. Fix: remove the line.
+Memos/b.md:2: id '20261101-090000-nas-0001' is also the id of Memos/a.md. Fix: give this page its own id.
+Memos/c.md:2: id '20261110-090000-nas-0001' is also the id of records/2026-11/10/20261110-090000-nas-0001.md. Fix: give this page its own id.
+Memos/d.md:2: id: '2026-11-01' is not an id, <yyyymmdd>-<hhmmss>-<host>-<4 hex digits>. Fix: correct it.
+Missing list files, each read as an empty list: lists/owner.md.
+4 problems in 4 files.

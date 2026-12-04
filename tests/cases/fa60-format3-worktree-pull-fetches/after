@@ -1,0 +1,1 @@
+for r in HEAD origin/dev refs/topictree/fetch/dev; do printf '%s: %s\n' "$r" "$(git -C "$1" log --format=%s -1 "$r" 2>/dev/null || echo none)"; done

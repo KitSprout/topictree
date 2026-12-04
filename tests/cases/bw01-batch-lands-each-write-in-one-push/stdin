@@ -1,0 +1,3 @@
+{"args": ["entry", "Q5"], "text": "Bought the hinges"}
+{"args": ["entry", "Q6"], "text": "Left a message with the office"}
+{"args": ["update", "Q5", "--set", "state=done"], "text": "The door closes again"}

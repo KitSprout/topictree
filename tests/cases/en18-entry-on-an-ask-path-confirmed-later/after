@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+git -C "$2" show dev:Daily/2026/11/2026-11-15.md | grep '^### '

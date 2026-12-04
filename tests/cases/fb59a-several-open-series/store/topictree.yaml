@@ -1,0 +1,7 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  q: {type: serial, series: {Q: open, W: open, C: closed}, kinds: [task]}
+paths:
+  'tasks/': {kind: task}

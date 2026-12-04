@@ -1,0 +1,4 @@
+sed -i.bak 's/^kinds:$/kinds:\n  log:\n    path: "{date}.md"\n    id: date\n    date: created\n    topic: none/' "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+printf '%s\n' "  'Logs/': {kind: log}" >>"$1/topictree.yaml"
+mkdir -p "$1/Logs"
+printf '%s\n' '---' 'created: 2026-11-10' '---' '# Log' >"$1/Logs/2026-11-10.md"

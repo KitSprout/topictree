@@ -1,0 +1,7 @@
+git -C "$1" pull -q "$2" dev &&
+	git -C "$1" update-index --chmod=+x lists/area.md &&
+	f="$1/records/2026-11/11/20261111-090000-nas-d001.md" &&
+	sed "s/^Replaced the UPS battery\.$/Replaced the UPS battery twice./" "$f" >"$f.tmp" && mv "$f.tmp" "$f" &&
+	git -C "$1" add records &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -m 'by hand' &&
+	git -C "$1" push -q "$2" dev

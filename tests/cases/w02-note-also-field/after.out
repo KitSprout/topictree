@@ -1,0 +1,23 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: note
+host: nas
+topic: nas-backup
+also:
+  - ups
+room: office
+---
+Moved the backup disk next to the UPS.
+--- the commit's message
+note nas-backup: Moved the backup disk next to the UPS
+
+Moved the backup disk next to the UPS.
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: note
+Topic: nas-backup
+Topic: ups
+Written-by: topictree
+--- the remote
+the remote holds the commit

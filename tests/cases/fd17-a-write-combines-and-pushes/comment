@@ -1,0 +1,1 @@
+Writes unchanged: in rebase mode a write re-applies the folder's own commits and pushes them with its own.

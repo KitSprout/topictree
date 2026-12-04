@@ -1,0 +1,17 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  q: {type: serial, series: {Q: open, C: closed, T: closed}, kinds: [task]}
+  mark: {type: list, kinds: [task]}
+  who: {type: list, kinds: [task]}
+  ref: {type: text, kinds: [task]}
+kinds:
+  task:
+    path: '{q}.md'
+    entries:
+      - upper: "## 紀錄"
+        start: "- {date} {title} [{mark}] ({who}) {ref}"
+paths:
+  'tasks/': {kind: task}
+  'lists/': {kind: list}

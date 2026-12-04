@@ -1,0 +1,4 @@
+url=$(git -C "$1" remote get-url origin)
+git -C "$1" config "url.$url.insteadOf" https://github.com/example/store.git
+git -C "$1" remote set-url origin https://github.com/example/store.git
+printf 'host: gitlab\n' >>"$1/topictree.yaml"

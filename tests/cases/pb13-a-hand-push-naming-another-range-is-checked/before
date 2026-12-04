@@ -1,0 +1,2 @@
+printf '\nAsk the vendor at vendor.person@example.com.\n' >>"$1/pages/ups.md"
+git -C "$1" -c user.name=Agent -c user.email=agent@example.invalid commit -q --no-verify -am 'by hand'

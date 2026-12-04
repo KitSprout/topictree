@@ -1,0 +1,1 @@
+grep -v "^#" "$(dirname "$1")/home/Library/Application Support/topictree/config" 2>/dev/null || echo "no config file lines"

@@ -1,0 +1,1 @@
+A worktree's commit holds its index lock from its check to the commit, so it waits for another git's.

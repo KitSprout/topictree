@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" worktree add fix1 >/dev/null &&
+	w="$1.worktrees/fix1" &&
+	git -C "$w" mv Daily/2026/11/2026-11-15.md Daily/2026/11/2026-11-14.md &&
+	printf -- "- 09:10 wrote into the log\n" >>"$w/Daily/2026/11/2026-11-14.md" &&
+	git -C "$w" add -A

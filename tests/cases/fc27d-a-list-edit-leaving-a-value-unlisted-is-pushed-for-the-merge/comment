@@ -1,0 +1,1 @@
+The branch's list edit that leaves a value unlisted passes the whole-tree check too, for the user's merge.

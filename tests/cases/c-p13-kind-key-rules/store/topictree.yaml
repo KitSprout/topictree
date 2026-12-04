@@ -1,0 +1,18 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kind_key: topic
+kinds:
+  memo:
+    path: '{title}.md'
+  log:
+    path: '{date}.md'
+    kind_value: memo
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+  'Memos/': {kind: memo}
+  'Logs/': {kind: log}
+

@@ -1,0 +1,3 @@
+git -C "$1" mv "tasks/2026-11-21 Replace the filter.md" "tasks/2026-11-21 Replace the air filter.md"
+sed -i.bak "s/^state: todo$/state: done/" "$1/tasks/2026-11-21 Replace the air filter.md" && rm "$1/tasks/2026-11-21 Replace the air filter.md.bak"
+git -C "$1" reset -q

@@ -1,0 +1,14 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+paths:
+  'records/': {kind: records}
+  'old/': {kind: archive}
+  'old/x/': {route: main}
+  'misc/': {kind: folder}
+  'drafts/': {write: draft}
+  'shared/': {route: open}
+  'empty/': {}
+  'README.md': {kind: page}
+  'topictree.yaml': {kind: excluded}
+  'notes.md': {kind: excluded}

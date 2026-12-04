@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../after-lib.sh"
+git -C "$2" ls-tree --name-only dev tasks/ | sort

@@ -1,0 +1,1 @@
+topictree: the change would bring a problem: devices/nas.md:4: room: 'hall' is not a value of lists/room.md. Fix: use one of its values, or propose the new one with topictree value add room hall. Nothing written.

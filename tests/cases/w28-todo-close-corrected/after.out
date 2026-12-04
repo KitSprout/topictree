@@ -1,0 +1,10 @@
+--- the commit's message
+drop task nas-backup: Choose the pool for the nightly backup
+
+It was never needed: the first pool is the only one.
+
+Op: update
+Topic: nas-backup
+Written-by: topictree
+--- the remote
+the remote holds the commit

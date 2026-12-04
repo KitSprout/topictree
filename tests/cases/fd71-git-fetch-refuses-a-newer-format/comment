@@ -1,0 +1,1 @@
+topictree git fetch, and the worktree commands' fetch, take no newer format into origin/<branch>; what was fetched is kept for the reads.

@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../after-lib.sh"
+echo "branches on the remote after the read: $(git -C "$2" branch --list 'topictree/*' | wc -l | tr -d ' ')"
+TT_ENV=
+tt "$1" sync
+echo "branches on the remote after sync: $(git -C "$2" branch --list 'topictree/*' | wc -l | tr -d ' ')"

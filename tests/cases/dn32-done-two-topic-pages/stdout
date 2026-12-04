@@ -1,0 +1,33 @@
+note: added the pointer line under the title of pages/wifi.md
+records/2026-11/16/20261116-093000-nas-0000.md (new record)
++---
++id: 20261116-093000-nas-0000
++time: 2026-11-16T09:30:00
++kind: change
++host: nas
++topic: ups
++page: pages/ups.md
++---
++A round of page updates
+records/2026-11/16/20261116-093000-nas-0001.md (new record)
++---
++id: 20261116-093000-nas-0001
++time: 2026-11-16T09:30:00
++kind: change
++host: nas
++topic: wifi
++page: pages/wifi.md
++---
++A round of page updates
+pages/ups.md
+@@ line 6
+ The UPS under the rack.
++
++The battery was replaced in October.
+pages/wifi.md (new file)
++# Wi-Fi
++> Read this page through topictree now wifi: the decisions in force shown there override it.
++
++## What it is
++Two access points.
+Checked in pages/ups.md (change record 20261116-093000-nas-0000) and pages/wifi.md (change record 20261116-093000-nas-0001); pushed.

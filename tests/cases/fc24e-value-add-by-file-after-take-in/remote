@@ -1,0 +1,6 @@
+git -C "$1" pull -q "$2" dev
+sed -i.bak "s/^  room: {type: list, kinds: \[task, device\]}$/  room: {type: list, kinds: [task, device], list: colours.md}/" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+printf '%s\n' '- attic: under the roof' '- hall: by the door' >"$1/lists/colours.md"
+git -C "$1" add -A
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -m "room reads colours.md"
+git -C "$1" push -q "$2" HEAD:dev

@@ -1,0 +1,1 @@
+topictree: records/2026-11/16/20261116-093000-nas-0000.md: the route of this path is pr, and only topictree checkin makes a pull-request branch of its own: make the change in a worktree (topictree worktree add <name>) and open the pull request with topictree pr create <name>. Nothing written.

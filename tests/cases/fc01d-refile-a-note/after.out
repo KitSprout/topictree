@@ -1,0 +1,22 @@
+---
+id: 20261127-093000-nas-0000
+time: 2026-11-27T09:30:00
+kind: refile
+host: nas
+ref: 20261120-090000-nas-0001
+topic: garden
+---
+It was the garden's boiler.
+--- the commit's message
+refile garden: The boiler was serviced
+
+It was the garden's boiler.
+
+Refiles: 20261120-090000-nas-0001 The boiler was serviced
+Record: records/2026-11/27/20261127-093000-nas-0000.md
+Op: refile
+Topic: garden
+Topic: home
+Written-by: topictree
+--- the remote
+the remote holds the commit

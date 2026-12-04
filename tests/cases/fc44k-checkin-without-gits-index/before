@@ -1,0 +1,2 @@
+mv "$1/.git/index" "$1/.git/index.aside"
+printf '%s\n' 'New.' >"$1/new.txt"

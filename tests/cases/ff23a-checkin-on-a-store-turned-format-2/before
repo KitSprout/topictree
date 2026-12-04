@@ -1,0 +1,1 @@
+printf "%s\n" "" "In the hall cupboard." >>"$1/devices/nas.md"

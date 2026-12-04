@@ -1,0 +1,1 @@
+printf "\nThe battery was replaced in October.\n" >>"$1/pages/ups.md" && git -C "$1" add pages/ups.md

@@ -1,0 +1,1 @@
+printf 'refuse:\n  add:\n    - label: national ID number\n    - label: mobile number\n      match: '\''手機\\s*09\\d{2}-?\\d{6}'\''\n' >>"$1/topictree.yaml"

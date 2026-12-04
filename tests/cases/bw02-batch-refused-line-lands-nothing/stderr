@@ -1,0 +1,1 @@
+topictree: batch: line 2 (topictree entry Q99) was refused, and no write of the batch is written: no page has the id Q99, and no task the number Q99; topictree find --part page lists the pages, and topictree add <kind> makes one. Nothing written.

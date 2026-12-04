@@ -1,0 +1,59 @@
+# Two records and a task page written by hand, each with one slip: a topic's home,
+# a task's state, a note's topic.
+mkdir -p "$1/records/2026-11/15"
+cat >"$1/records/2026-11/15/20261115-100000-nas-a006.md" <<'REC'
+---
+id: 20261115-100000-nas-a006
+time: 2026-11-15T10:00:00
+kind: topic
+host: nas
+slug: printer
+under: netwrok
+---
+The office printer.
+REC
+mkdir -p "$1/tasks"
+cat >"$1/tasks/2026-11-15 Check the battery's date.md" <<'REC'
+---
+id: 20261115-100000-nas-c007
+topic: ups
+state: todo
+---
+# Check the battery's date
+
+## Log
+- 2026-11-15 The state was misspelled.
+REC
+cat >"$1/records/2026-11/15/20261115-100000-nas-d007.md" <<'REC'
+---
+id: 20261115-100000-nas-d007
+time: 2026-11-15T10:00:00
+kind: note
+host: nas
+topic: nas-bakup
+---
+Tested a restore from last night's copy.
+REC
+# Then the later records that give each of them a right value (the task's
+# state is corrected in its page, as topictree update writes it).
+cat >"$1/records/2026-11/15/20261115-110000-nas-a007.md" <<'REC'
+---
+id: 20261115-110000-nas-a007
+time: 2026-11-15T11:00:00
+kind: topic
+host: nas
+slug: printer
+under: network
+---
+REC
+cat >"$1/records/2026-11/15/20261115-110200-nas-f002.md" <<'REC'
+---
+id: 20261115-110200-nas-f002
+time: 2026-11-15T11:02:00
+kind: refile
+host: nas
+ref: 20261115-100000-nas-d007
+topic: nas-backup
+---
+A typing slip in the topic.
+REC

@@ -1,0 +1,2 @@
+topictree check: Guides/howto.md -> Plans/howto.md: the route of Plans/howto.md is pr: a change there goes through a pull request; make it in a worktree (topictree worktree add <name>, then topictree pr create <name>)
+exit 1

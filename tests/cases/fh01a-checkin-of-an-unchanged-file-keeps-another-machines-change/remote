@@ -1,0 +1,4 @@
+git -C "$1" pull -q "$2" dev &&
+	printf '%s\n' '' 'Moved to the attic.' >>"$1/devices/nas.md" &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -a -m "nas moved, on another machine" &&
+	git -C "$1" push -q "$2" dev

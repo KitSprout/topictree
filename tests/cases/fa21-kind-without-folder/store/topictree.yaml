@@ -1,0 +1,17 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  day: {type: date}
+kinds:
+  review:
+    path: 'reviews/{title}.md'
+  slides:
+    template: 'templates/slides.md'
+  reference:
+    topic: none
+  daily:
+    id: date
+  journal:
+    id: date
+    date: day

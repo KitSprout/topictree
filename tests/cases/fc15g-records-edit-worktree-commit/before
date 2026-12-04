@@ -1,0 +1,2 @@
+git -C "$1" worktree add -q --no-track -b nas/rec "$1.worktrees/rec" HEAD
+sed -i.bak "s/was serviced/was serviced twice/" "$1.worktrees/rec/records/2026-11/20/20261120-090000-nas-0001.md" && rm "$1.worktrees/rec/records/2026-11/20/20261120-090000-nas-0001.md.bak"

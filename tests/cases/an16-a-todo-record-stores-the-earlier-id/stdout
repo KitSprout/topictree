@@ -1,0 +1,9 @@
+Projects/ups-replacement.md
+@@ line 10
+ ## Todo
+-- [ ] Compare two models
++- [ ] Compare two models ^ba5a17
+   - [ ] Ask for a quote
+1 place still names it by its earlier id, which names nothing now:
+  tasks/2026-11-10 Order the model that was compared.md: blocked_by. Correct it with: topictree update 20261110-090200-nas-0003 --set 'blocked_by=20261101-090000-nas-0a01#^ba5a17'
+Anchored 20261101-090000-nas-0a01/x/ba5a179e as 20261101-090000-nas-0a01#^ba5a17 (Projects/ups-replacement.md); pushed.

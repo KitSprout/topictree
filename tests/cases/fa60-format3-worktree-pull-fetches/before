@@ -1,0 +1,4 @@
+w="$1.worktrees/lamp"
+git -C "$1" worktree add -q --no-track -b nas/lamp "$w" HEAD &&
+	printf "format: 3\nowners: [owner@example.com]\ntimezone: Asia/Taipei\npaths:\n  'lists/': {kind: list}\n" >"$w/topictree.yaml" &&
+	git -C "$w" -c user.name=Owner -c user.email=owner@example.com commit -q --no-verify -am "Format 3"

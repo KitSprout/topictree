@@ -1,0 +1,1 @@
+On settings without format: 3, an agent's plain commit is refused by the hook; the user's own commit passes with the warning (ff06b).

@@ -1,0 +1,2 @@
+sed -i.bak '/^Contact: /d' "$1/Devices/nas.md"
+mv "$1/Devices/nas.md.bak" "$1/../nas.md.bak"

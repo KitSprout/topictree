@@ -1,0 +1,12 @@
+lists/area.md:4: nested deeper than the tree's levels (area > system). Fix: move the value up, or add a level to tree.levels; until then the line is not read. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+lists/area.md:5: value 'Network' is not lowercase letters and digits, with hyphens only between them. Fix: rename it; until then the line is not read. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+lists/area.md:6: line 5 above it is not read, so this line is not read either. Fix: correct that line. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+lists/area.md:7: value 'home' has no definition. Fix: write - home: <one-line definition>. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+lists/area.md:8: value 'storage' is already at line 2. Fix: keep one; the first is used. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+lists/area.md:9: (retired) must come last, after (was: …). Fix: reorder the line's ending. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+lists/area.md:10: this file indents with both tabs and spaces. Fix: use one of them. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+lists/area.md:12: not a value line. Fix: write - <value>: <one-line definition>. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+lists/extra.md:1: no declaration names this file. Fix: declare a list field with its name, or move the file out of the lists folder. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+lists/room.md:3: 'lounge' is an earlier name here and a current value at line 2. Fix: take it out of was:, or rename the current value. A list file is changed in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+Missing list files, each read as an empty list: lists/owner.md.
+10 problems in 3 files.

@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tail -n 1 "$1/devices/nas.md"
+git -C "$2" show dev:devices/nas.md | tail -n 1
+pushed "$1" "$2"
+git -C "$1" status --porcelain

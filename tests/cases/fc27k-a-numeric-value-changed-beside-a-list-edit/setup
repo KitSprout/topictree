@@ -1,0 +1,2 @@
+printf '%s\n' '- 0123: the number room' >>"$1/lists/room.md"
+sed -i.bak "s/^room: hall$/room: 0123/" "$1/devices/nas.md" && rm "$1/devices/nas.md.bak"

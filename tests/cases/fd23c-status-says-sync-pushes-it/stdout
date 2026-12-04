@@ -1,0 +1,7 @@
+topictree 0.10.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
+remote: origin is set
+automatic sync: off (writes stay in this store folder; topictree sync pushes them)
+last fetch: <seconds> s ago
+commits not pushed: 0
+pull-request branches waiting for the user's merge: 1 (topictree pr drop <branch> forgets one whose pull request was merged another way or closed)
+  topictree/20261127-093000-nas-0000  docs/guide.md  (made 2026-11-27T09:30:00, just now; NOT pushed yet; topictree sync pushes it)

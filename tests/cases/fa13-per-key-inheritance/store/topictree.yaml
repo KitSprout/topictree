@@ -1,0 +1,18 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+default_route: ask
+kinds:
+  memo:
+    path: '{title}.md'
+paths:
+  'area/': {write: edit, route: main}
+  'area/records/': {kind: record}
+  'tasks/': {kind: task, route: pr}
+  'tasks/done/': {write: frozen}
+  'tasks/done/keep/': {route: main}
+  'Private/': {kind: excluded}
+  'Private/shared/': {route: main}
+  'Private/notes/': {kind: memo}
+  'register/': {write: append}
+  'reports/': {write: add-only}

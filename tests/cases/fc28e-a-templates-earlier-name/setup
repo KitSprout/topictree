@@ -1,0 +1,4 @@
+sed -i.bak "s|^    path: '{title}.md'$|    path: '{title}.md'\n    template: templates/device.md|" "$1/topictree.yaml" && rm "$1/topictree.yaml.bak"
+mkdir -p "$1/templates"
+printf '%s\n' '---' 'room: hall' '---' '# {title}' '' '{text}' '' '## Log' >"$1/templates/device.md"
+sed -i.bak "s/^- hall: by the door$/- entrance: by the door (was: hall)/" "$1/lists/room.md" && rm "$1/lists/room.md.bak"

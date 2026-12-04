@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../after-lib.sh"
+git -C "$2" ls-tree dev tools/report.sh | cut -c1-6
+git -C "$1" status --porcelain

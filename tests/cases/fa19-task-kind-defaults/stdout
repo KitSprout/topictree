@@ -1,0 +1,43 @@
+Store <store>: format 3, time zone Asia/Taipei, prose en
+Rules for assistants (every store):
+  - A decision's ## Words section holds the user's own words exactly as typed, each passage in quote marks, and nothing without the user's own words is recorded as their decision.
+  - A pull request, merge request, issue or comment you write in a store's repository ends with one line: 🤖 Written by an AI assistant (<product>). or 🤖 Written with an AI assistant (<product>).
+  - In a store folder, records change only through topictree's commands (unless the records folder is write: edit), other files, list files among them, are checked in with topictree checkin, and topictree git is the only git you run there.
+
+Record kinds (built in)
+  decision  topic, also; replaces or amends; allow
+            topictree add decision --topic <t> [--also <t>,…] [--replaces <id> | --amends <id>] [--allow '<kind>,…']
+            text: the decision, then ## Words, ## Premises and ## Overrides
+  note      topic, also
+            topictree add note --topic <t> [--also <t>,…]
+  fix       ref: a note
+            topictree fix <id>
+  topic     slug, under; also, related, names; from and op on a rename or merge
+            topictree topic add <slug> --under <node> [--also <top-level>,…] [--related <t>,…] [--names <n>,…]
+            topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…]
+            topictree topic rename|merge <from> <to>
+  change    topic, page; op: removed when the page is removed
+            (no topic-pages folder: a paths entry such as 'pages/': {kind: page} gives one)
+  refile    ref: a decision or a note; topic, also
+            topictree refile <id> --topic <t> [--also <t>,…]
+  This store gives no records folder, so it holds no records: a paths entry such as 'records/': {kind: record} gives it one.
+  Text goes on stdin through a quoted heredoc; the first line of a fix or refile text is its summary.
+  --set <key>=<value> sets the fields allowed on the kind; --set <key>= clears a key (written clear: [<key>]).
+  --allow only after the user saw the refused part of their words and said yes. --test marks a record written only for testing.
+Page kinds (topictree add <kind>, entry <page id>, checkbox <page id>, update <id> [--topic <t>] [--set <key>=<value>]…, update <checkbox id> --set state=<s>; a hand edit is checked in with topictree checkin <path>)
+  tasks are pages of the kind task: topictree add task --title '<text>' (the page's text on stdin); a task's state changes with topictree update <task> --set state=<s>, its text on stdin, which is written as an entry; beside a state, --set owner=, recheck= and blocked_by= go into the page; an entry on a closed task: topictree entry <task> --after-close
+  task      folder tasks/, new pages {date} {title}.md; topic optional; id frontmatter; built in, state field state
+            entries under "## Log": - {date} {title} (the built-in default)
+Fields: none
+Tree: none: the store gives no lists folder (a paths entry such as 'lists/': {kind: list} gives it one)
+States (task pages in tasks/, state field state)
+  open: todo, waiting, deferred, monitoring · closed-done: done · closed-cancelled: dropped
+  Which state: someone on the owner list must answer or decide, or another item must finish → waiting;
+  an outside party, a result or an event → monitoring; the user said not now → deferred; otherwise → todo.
+  Dropped for a stated time ("not this year") is deferred, not dropped.
+  waiting needs owner or blocked_by (an item id); monitoring needs recheck, the day to look again (choose one when none is given).
+  Owner values (no lists folder): no values
+Folders (from paths; each rule names the entry it comes from when that is another)
+  tasks/    kind task: task pages; write edit (the kind's default); route main (no route written)
+  delete: ask; rename: ask; move: ask
+  Built-in kinds this store does not use, each with the paths line that would give it a folder: record ('records/': {kind: record}), page ('pages/': {kind: page}), list ('lists/': {kind: list})

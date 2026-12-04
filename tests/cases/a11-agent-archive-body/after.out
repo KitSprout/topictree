@@ -1,0 +1,2 @@
+topictree check: Old/2020.md: the file lies in a frozen folder (write: frozen), where a file's body is frozen, and this change touches its body; a plain commit on dev carries no confirmation of the user's: check it in with topictree checkin Old/2020.md, which keeps it for the user's confirmation, or make the change in a worktree (topictree worktree add <name>), where the user's merge of the pull request confirms it
+exit 1

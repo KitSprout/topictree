@@ -1,0 +1,1 @@
+topictree: the commit was refused: topictree check: the change brings a format problem: devices/nas.md:6: room: 'imaginary' is not a value of lists/room.md. Fix: use one of its values, or propose the new one with topictree value add room imaginary. Nothing committed.

@@ -1,0 +1,16 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  hour: {type: number, kinds: [task]}
+kinds:
+  task:
+    path: '{yyyy}/{mm}/{date} {title}.md'
+    template: templates/task.md
+    state: status
+    entries:
+      - upper: "## Work Log"
+        start: "### {date} {title} [{hour}h]"
+paths:
+  'tasks/': {kind: task}
+  'lists/': {kind: list}

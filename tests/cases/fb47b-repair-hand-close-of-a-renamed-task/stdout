@@ -1,0 +1,7 @@
+note: tasks/Renamed.md still holds 1 open checkbox, which closing the page leaves as it is.
+tasks/Renamed.md
+@@ line 13
+ - 2026-11-20 Asked the carpenter
++- 2026-11-27 Closed by hand on 2026-11-26, renamed
+ 
+Recorded done for Q5 as 20261120-090000-nas-0a01/2026-11-27/1 (tasks/Renamed.md): its closing entry, which the close by hand left out; pushed.

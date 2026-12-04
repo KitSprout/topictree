@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+git -C "$1" show --format= --name-only HEAD
+git -C "$1" status --porcelain
+[ "$(git -C "$1" rev-parse :devices/nas.md)" = "$(cat "$1/../staged-before")" ] && echo "the staged version is the one staged before"

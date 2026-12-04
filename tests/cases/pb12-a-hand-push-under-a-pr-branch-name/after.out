@@ -1,0 +1,2 @@
+topictree check: topictree/20260101-000000-nas-0000 is not a branch topictree checkin made in this store folder; a change for a pull request made by hand goes through a worktree (topictree worktree add <name>)
+branches on the remote: 0

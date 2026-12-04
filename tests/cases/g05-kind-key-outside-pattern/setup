@@ -1,0 +1,4 @@
+# A page typed reference in a folder without a kind (home/), where kind_key
+# decides: the store's guide sits in the devices' folder,
+# whose kind wins over its type:.
+mv "$1/home/devices/guide.md" "$1/home/guide.md"

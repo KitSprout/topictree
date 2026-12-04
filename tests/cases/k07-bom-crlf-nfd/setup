@@ -1,0 +1,6 @@
+#!/bin/sh
+# topictree.yaml with a BOM, CRLF line endings and two accents typed decomposed
+# (e + U+0301, A + U+0300); a list file with CRLF.
+printf '\357\273\277format: 3\r\nowners: [owner@example.com]\r\ntimezone: Asia/Taipei\r\npaths:\r\n  lists/: {kind: list}\r\n  "Cafe\314\201s/": {kind: cafe}\r\nkinds:\r\n  cafe:\r\n    path: "{title}.md"\r\n    checkboxes: ["## A\314\200 faire"]\r\n' >"$1/topictree.yaml"
+mkdir -p "$1/lists"
+printf '# Area\r\n- home: The house.\r\n- garden: Outside.\r\n' >"$1/lists/area.md"

@@ -1,0 +1,42 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: decision
+host: nas
+topic: nas-backup
+also:
+  - network
+replaces: 20261114-203000-nas-b002
+---
+Nightly on the pool, monthly off site.
+
+## Words
+「外面的改成每個月一次」
+
+## Premises
+The weekly off-site run fills the VPN link.
+
+## Overrides
+The decision of 2026-11-14, which said weekly.
+--- the commit's message
+decide nas-backup (replaces): Nightly on the pool, monthly off site
+
+Nightly on the pool, monthly off site.
+
+## Words
+「外面的改成每個月一次」
+
+## Premises
+The weekly off-site run fills the VPN link.
+
+## Overrides
+The decision of 2026-11-14, which said weekly.
+
+Replaces: 20261114-203000-nas-b002 Back up the NAS every night to the second pool and weekly off site
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: decide
+Topic: nas-backup
+Topic: network
+Written-by: topictree
+--- the remote
+the remote holds the commit

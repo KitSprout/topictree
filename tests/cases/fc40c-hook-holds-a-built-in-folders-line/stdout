@@ -1,0 +1,3 @@
+topictree.yaml: the change takes away the paths entry of topics/, the topic-pages folder, while it still holds files: its files would no longer be read as what they are; move them out first, or keep the entry
+1 problem in what is staged.
+Checked as an agent's commit: this shell is an agent's.

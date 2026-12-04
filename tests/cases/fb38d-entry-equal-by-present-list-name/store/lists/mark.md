@@ -1,0 +1,2 @@
+- approved: the owner said yes (was: yes)
+- asked: asked the owner

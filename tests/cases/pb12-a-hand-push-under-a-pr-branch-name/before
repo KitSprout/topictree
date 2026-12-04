@@ -1,0 +1,4 @@
+printf '\nA line by hand.\n' >>"$1/README.md"
+git -C "$1" checkout -q -b tmp
+git -C "$1" -c user.name=Agent -c user.email=agent@example.invalid commit -q --no-verify -am 'by hand'
+git -C "$1" checkout -q dev

@@ -1,0 +1,3 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+grep -c required "$1/topictree.yaml" || true
+echo "the remote's head: $(git -C "$2" log -1 --format=%s dev)"

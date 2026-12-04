@@ -1,0 +1,2 @@
+{"args": ["add", "note", "--topic", "home"], "text": "The boiler pressure is fine."}
+{"args": ["add", "note", "--topic", "home"], "text": "The filter was changed."}

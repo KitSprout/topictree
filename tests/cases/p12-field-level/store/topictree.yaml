@@ -1,0 +1,15 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+tree:
+  levels: [group, part]
+fields:
+  group: {type: list}
+  part: {type: number}
+  size: {type: number}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}
+

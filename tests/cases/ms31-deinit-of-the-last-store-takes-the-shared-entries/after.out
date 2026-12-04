@@ -1,0 +1,9 @@
+no config file lines
+skills: 
+{
+  "permissions": {
+    "allow": [],
+    "ask": [],
+    "deny": []
+  }
+}

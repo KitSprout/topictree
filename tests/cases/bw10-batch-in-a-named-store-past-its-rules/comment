@@ -1,0 +1,1 @@
+A batch given --store in a session shown that store's rules runs each write in its scratch worktree without holding it again, and what each write prints names the store.

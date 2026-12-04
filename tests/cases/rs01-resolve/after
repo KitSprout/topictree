@@ -1,0 +1,8 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+git -C "$1" status --porcelain
+tail -n 1 "$1/pages/ups.md"
+tail -n 1 "$1/.git/topictree/aside/1/files/pages/ups.md"
+TT_ENV=
+tt "$1" status | grep -A 1 "^set aside"
+tt "$1" status | grep -c "^behind the remote"

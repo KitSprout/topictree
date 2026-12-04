@@ -1,0 +1,21 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: fix
+host: nas
+test: yes
+ref: 20261115-090000-nas-d005
+---
+Only a trial.
+--- the commit's message
+fix nas-backup: A test note
+
+Only a trial.
+
+Corrects: 20261115-090000-nas-d005 A test note
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: fix
+Topic: nas-backup
+Written-by: topictree
+--- the remote
+the remote holds the commit

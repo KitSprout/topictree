@@ -1,0 +1,3 @@
+note: an interrupted combination with the remote waits; the next write or topictree sync finishes it.
+note: 1 commit on the remote is not taken in, because this store folder's own commits (1) wait to be pushed; topictree sync, or the next write, takes it in.
+No problems.

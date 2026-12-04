@@ -1,0 +1,6 @@
+proposed pe481a2
+Nothing is written yet: this change needs the user's confirmation (renaming Devices/nas.md to Devices/storage-server.md takes the route of operations.rename, ask).
+Devices/nas.md -> Devices/storage-server.md (renamed)
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm pe481a2 'Devices/nas.md -> Devices/storage-server.md (renamed)'
+If they decline: topictree discard pe481a2. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

@@ -1,0 +1,3 @@
+git -C "$2" for-each-ref --format="remote: %(refname)" refs/heads
+grep "^pushed" "$1/.git/topictree/pr/20261127-093000-nas-0000"
+git -C "$2" show topictree/20261127-093000-nas-0000:docs/guide.md | tail -n 1

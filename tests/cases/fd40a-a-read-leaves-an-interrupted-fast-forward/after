@@ -1,0 +1,3 @@
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+test -f "$1/.git/topictree/placing" && echo "the mark stays"
+[ "$(cat "$1/.git/topictree/base-dev")" = "$(git -C "$2" rev-parse dev)" ] && echo "the remote head is remembered"

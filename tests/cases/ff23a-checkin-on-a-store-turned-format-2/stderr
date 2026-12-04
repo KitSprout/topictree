@@ -1,0 +1,1 @@
+topictree: topictree.yaml has no format: 3; this TopicTree reads format 3 only (a store is converted outside it). topictree checkin topictree.yaml checks in a repaired topictree.yaml, which the user confirms. Nothing written.

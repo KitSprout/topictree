@@ -1,0 +1,7 @@
+cat >>"$1/tasks/2026-11-21 Replace the filter.md" <<'P'
+- 2026-11-22 [shop](https://example.com/filter), [open](obsidian://open?vault=home), `[[not a link]]`
+
+```
+[[inside code]]
+```
+P

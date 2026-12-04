@@ -1,0 +1,8 @@
+line 1, topictree checkbox Q5 --section '## Steps':
+tasks/2026-11-20 Fix the door.md
+@@ line 16
+ - [ ] Buy hinges
++- [ ] Oil the lock
+Added checkbox 20261120-090000-nas-0a01/x/c3d53941 to Q5 (tasks/2026-11-20 Fix the door.md); made in the batch.
+batch --dry-run: 1 write would land as 1 commit; nothing is written. The files the batch changes:
+  M tasks/2026-11-20 Fix the door.md

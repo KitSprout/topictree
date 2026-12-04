@@ -1,0 +1,24 @@
+#!/bin/sh
+# git; when the store folder's first push fails, the owner amends the
+# folder's last commit with a file of their own
+self=$(cd "$(dirname "$0")" && pwd)
+real=
+IFS=:
+for d in $PATH; do
+	[ "$d" = "$self" ] && continue
+	[ -x "$d/git" ] && { real="$d/git"; break; }
+done
+unset IFS
+if [ "$1" = push ] && [ "$2" = -q ] && [ "$3" = origin ]; then
+	"$real" "$@"
+	rc=$?
+	gd=$("$real" rev-parse --absolute-git-dir 2>/dev/null)
+	if [ "$rc" -ne 0 ] && [ -n "$gd" ] && [ ! -f "$gd/amended" ]; then
+		touch "$gd/amended"
+		printf 'Owner data that must survive\n' > unrelated-owner.txt
+		"$real" add unrelated-owner.txt
+		GIT_AUTHOR_DATE=2026-11-27T10:00:00+08:00 GIT_COMMITTER_DATE=2026-11-27T10:00:00+08:00 "$real" -c core.hooksPath=/dev/null -c user.name=Owner -c user.email=owner@example.com commit -q --amend --no-edit --reset-author
+	fi
+	exit "$rc"
+fi
+exec "$real" "$@"

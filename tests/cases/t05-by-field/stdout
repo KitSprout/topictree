@@ -1,0 +1,17 @@
+2026-10-15 note 20261015-080000-nas-d002  ups: Replaced the UPS battery.
+2026-11-10 task 20261110-110000-nas-c001 [done]  nas-backup: Choose the pool for the nightly backup
+2026-11-10 note 20261110-120000-nas-d006  media: Archived the old music library.
+2026-11-11 task 20261110-110000-nas-c001/2026-11-11/1  nas-backup: - 2026-11-11 Asked which pool the backup should use.
+2026-11-11 task 20261111-100000-nas-c004 [monitoring]  ups: Wait for the vendor's firmware for the UPS
+2026-11-11 note 20261111-120000-nas-d001  nas-backup: Set the backup job to stop when the UPS is on battery.
+2026-11-12 task 20261110-110000-nas-c001/2026-11-12/1  nas-backup: - 2026-11-12 The second pool it is.
+2026-11-12 note 20261112-130000-nas-d003  ups: Labelled the breakers.
+2026-11-13 task 20261113-090000-mac-c005 [todo]  wifi-mesh: Measure the signal in the office
+2026-11-14 task 20261113-090000-mac-c005/2026-11-14/1  wifi-mesh: - 2026-11-14 Measured two rooms; the office is left.
+2026-11-15 note 20261115-090000-nas-d005 (test)  nas-backup: A test note.
+
+counted: 7; without a main topic: 0; topic not in the tree: 0; test records left out: 1
+by room:
+  living-room  1  50.0%
+  office       1  50.0%
+  (none)       5

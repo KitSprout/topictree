@@ -1,0 +1,13 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  mark: {type: list, kinds: [task]}
+kinds:
+  task:
+    entries:
+      - upper: "## Log"
+        start: "- {date} {title} [{mark}]"
+paths:
+  'tasks/': {kind: task}
+  'lists/': {kind: list}

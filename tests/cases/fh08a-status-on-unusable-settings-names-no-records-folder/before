@@ -1,0 +1,2 @@
+mkdir -p "$1/records" && printf "x
+" >"$1/records/draft.md"

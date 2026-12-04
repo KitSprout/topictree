@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../after-lib.sh"
+echo "HEAD: $(git -C "$1" log -1 --format=%s)"
+[ -z "$(git -C "$1" status --porcelain)" ] && echo "nothing staged or changed" || git -C "$1" status --porcelain
+grep -c required "$1/topictree.yaml" || true
+echo "the remote's head: $(git -C "$2" log -1 --format=%s dev)"

@@ -1,0 +1,1 @@
+A check-in (TopicTree's commit of a hand edit) runs its prepare-commit-msg and post-commit hooks with the commit's identity in git's config.

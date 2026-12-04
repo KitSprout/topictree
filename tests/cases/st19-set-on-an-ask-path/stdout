@@ -1,0 +1,11 @@
+proposed pe3d27d
+Nothing is written yet: this change needs the user's confirmation (the route of Devices/nas.md is ask).
+Devices/nas.md
+@@ line 4
+ topic: storage
++created: 2026-11-01
+ ---
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm pe3d27d 'Devices/nas.md
++created: 2026-11-01'
+If they decline: topictree discard pe3d27d. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

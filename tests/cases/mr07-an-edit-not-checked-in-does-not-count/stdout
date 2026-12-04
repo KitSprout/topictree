@@ -1,0 +1,2 @@
+gh was called with: pr list --repo github.com/example/store --base dev
+gh ran in the store folder

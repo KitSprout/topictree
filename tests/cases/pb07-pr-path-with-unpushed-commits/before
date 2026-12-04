@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" sync off >/dev/null
+printf '\nA step before.\n' >>"$1/Plans/roadmap.md"
+git -C "$1" add Plans/roadmap.md
+hand_commit owner "$1" >/dev/null
+printf '\nThen retire the old pool.\n' >>"$1/Plans/roadmap.md"

@@ -1,0 +1,1 @@
+printf 'format: 3\npaths: [\n' >"$1/topictree.yaml"

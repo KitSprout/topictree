@@ -1,0 +1,20 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+detail: true
+tree:
+  levels: [group, domain, part]
+fields:
+  hour: {type: number, min: 0, max: 24, pending: "~", kinds: [note]}
+  product: {type: list, many: true, kinds: [note, task]}
+  customer: {type: list, kinds: [note]}
+states:
+  - todo: open
+  - review: open
+  - done: closed-done
+  - void: closed-cancelled
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}

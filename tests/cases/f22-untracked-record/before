@@ -1,0 +1,12 @@
+# A record file that no commit holds is not a record yet.
+mkdir -p "$1/records/2026-11/16"
+cat >"$1/records/2026-11/16/20261116-080000-nas-0001.md" <<'REC'
+---
+id: 20261116-080000-nas-0001
+time: 2026-11-16T08:00:00
+kind: note
+host: nas
+topic: ups
+---
+A note that no commit holds.
+REC

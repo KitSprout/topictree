@@ -1,0 +1,13 @@
+Tasks/Replace the battery.md
+@@ line 5
+ topic: power
++status: waiting
++owner:
++  - owner
+ ---
+@@ line 19
+ About 180 W.
++
++### 2026-11-16 Ordered the battery
++Arrives Friday.
+Recorded waiting for 20261101-090000-nas-0a01 as 20261101-090000-nas-0a01/2026-11-16/1 (Tasks/Replace the battery.md); pushed.

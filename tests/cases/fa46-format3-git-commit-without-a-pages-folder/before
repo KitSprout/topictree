@@ -1,0 +1,1 @@
+mkdir -p "$1/pages" && printf "# Home\n\nThe house.\n" >"$1/pages/home.md"

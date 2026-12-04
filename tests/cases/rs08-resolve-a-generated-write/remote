@@ -1,0 +1,4 @@
+git -C "$1" pull -q "$2" dev &&
+	awk '{ print } /^Checked the UPS\.$/ { print ""; print "### 10:00 Machine B was here" }' "$1/Daily/2026/11/2026-11-15.md" >"$1/t.tmp" && mv "$1/t.tmp" "$1/Daily/2026/11/2026-11-15.md" &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -a -m "machine B: an entry" &&
+	git -C "$1" push -q "$2" dev

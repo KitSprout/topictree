@@ -1,0 +1,6 @@
+glab was called with: mr view 7
+glab ran in the store folder
+
+note: the host's command did not say which branch this merge request goes into; the checks below take it to be dev, the branch this machine writes to.
+
+topictree's checks (advisory, for the user before the merge): pass. 0 commit(s) checked against dev.

@@ -1,0 +1,2 @@
+sed "s/^- hall: by the door$/- entrance: by the door (was: hall)/" "$1/lists/room.md" >"$1/room.tmp" && mv "$1/room.tmp" "$1/lists/room.md" &&
+	sed "s/^room: hall$/room: entrance/" "$1/devices/nas.md" >"$1/nas.tmp" && mv "$1/nas.tmp" "$1/devices/nas.md"

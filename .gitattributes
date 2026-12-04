@@ -1,0 +1,3 @@
+# Keep LF line endings on every checkout, including Git for Windows with
+# core.autocrlf=true: a CR after "#!/bin/sh" stops the scripts from running.
+* text=auto eol=lf

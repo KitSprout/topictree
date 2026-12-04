@@ -1,0 +1,5 @@
+git -C "$1" pull -q "$2" dev &&
+	mkdir -p "$1/docs" && printf 'from the Mac\n' >"$1/docs/new.md" &&
+	git -C "$1" add docs/new.md &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -m "docs: a new file" &&
+	git -C "$1" push -q "$2" dev

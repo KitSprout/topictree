@@ -1,0 +1,2 @@
+echo "home: $(git -C "$(dirname "$1")/home-store.git" log -2 --format=%s dev | tr "\n" "|")"
+echo "personal: $(git -C "$2" log -1 --format=%s dev)"

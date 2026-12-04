@@ -1,0 +1,1 @@
+topictree: batch: line 2 is not valid JSON for a write (unexpected EOF): each line is one object, {"args": [<the command and its arguments>], "text": <its text, if any>}. Nothing written.

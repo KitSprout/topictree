@@ -1,0 +1,21 @@
+#!/bin/sh
+# git, with a hand commit to the task made right after topictree writes the
+# renumbered page's blob
+self=$(cd "$(dirname "$0")" && pwd)
+real=
+IFS=:
+for d in $PATH; do
+	[ "$d" = "$self" ] && continue
+	[ -x "$d/git" ] && { real="$d/git"; break; }
+done
+unset IFS
+[ "$1" = hash-object ] || exec "$real" "$@"
+out=$("$real" "$@") || exit $?
+gd=$("$real" rev-parse --absolute-git-dir 2>/dev/null)
+if [ -n "$gd" ] && [ -f "$gd/../tasks/2026-11-27 Sweep the porch.md" ] && [ ! -f "$gd/raced" ] && "$real" rev-parse -q --verify refs/remotes/origin/dev >/dev/null 2>&1; then
+	touch "$gd/raced"
+	printf 'an edit by hand\n' >> "tasks/2026-11-27 Sweep the porch.md"
+	"$real" add "tasks/2026-11-27 Sweep the porch.md" >/dev/null 2>&1
+	GIT_AUTHOR_DATE=2026-11-27T10:00:00+08:00 GIT_COMMITTER_DATE=2026-11-27T10:00:00+08:00 "$real" -c user.name=owner -c user.email=owner@example.com commit -qm "An edit of the task" >/dev/null 2>&1
+fi
+printf '%s\n' "$out"

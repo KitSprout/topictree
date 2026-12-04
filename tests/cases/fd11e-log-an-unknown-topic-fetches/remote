@@ -1,0 +1,6 @@
+git -C "$1" pull -q "$2" dev
+mkdir -p "$1/records/2026-11/26"
+printf -- '---\nid: 20261126-080000-mac-0002\ntime: 2026-11-26T08:00:00\nkind: topic\nhost: mac\nslug: porch\nunder: home\n---\nThe porch by the door.\n' >"$1/records/2026-11/26/20261126-080000-mac-0002.md"
+git -C "$1" add -A
+git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -m "topic add porch: The porch by the door"
+git -C "$1" push -q "$2" dev

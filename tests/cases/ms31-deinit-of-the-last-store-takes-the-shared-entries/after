@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+config
+echo "skills: $(ls "$R/claude/skills" 2>/dev/null | tr "\n" " ")"
+cat "$R/claude/settings.json"

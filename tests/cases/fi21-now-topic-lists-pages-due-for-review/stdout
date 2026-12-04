@@ -1,0 +1,25 @@
+== home: the home  [area]
+
+Decisions in force (1):
+- 20261121-090000-nas-0002  2026-11-21
+  Service the boiler every autumn.
+
+Open tasks (2):
+- 20261101-080000-nas-0004  2026-11-01  page devices/nas.md
+  nas
+  - [ ] Add a disk  (20261101-080000-nas-0004/x/1fce9834)
+- 20261121-100000-nas-0003  2026-11-21  page tasks/2026-11-21 Replace the filter.md
+  Replace the filter
+
+Pages to review (2):
+- 20261101-080000-nas-0004  2026-11-01  page devices/nas.md  next_review 2026-11-15 (due 12 days ago)
+  nas
+- 20251001-080000-nas-0005  2025-10-01  page devices/old/router.md  next_review 2026-11-27 (due today)
+  router
+
+Page <store>/topics/home.md (not checked in yet). The decisions above override it.
+
+# Home
+> Read this page through topictree now home: the decisions in force shown there override it.
+
+The house and what is in it.

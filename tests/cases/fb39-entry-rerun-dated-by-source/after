@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../after-lib.sh"
+echo "The owner said yes" | TT_ENV="TT_TEST_NOW=2026-11-28T01:30:00Z" tt "$1" entry Q6 | tail -1

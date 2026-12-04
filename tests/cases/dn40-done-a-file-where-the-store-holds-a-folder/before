@@ -1,0 +1,2 @@
+mv "$1/Legal" "$1/Legal.aside"
+printf 'now a file\n' >"$1/Legal"

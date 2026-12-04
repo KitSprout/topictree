@@ -1,0 +1,25 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+kinds:
+  device:
+    path: '{title}.md'
+  manual:
+    path: '{title}.md'
+paths:
+  'records/': {kind: record}
+  'records/old/': {kind: excluded}
+  'lists/': {kind: list}
+  'lists/extra/': {kind: device}
+  'pages/': {kind: page}
+  'pages/drafts/': {kind: excluded}
+  'tasks/': {kind: task}
+  'tasks/manuals/': {kind: manual}
+  'tasks/scratch/': {kind: excluded}
+  'devices/': {kind: device}
+  'devices/images/': {kind: asset}
+  'devices/raw/': {kind: excluded, route: main}
+  '_attachments/': {kind: asset}
+  '_attachments/manuals/': {kind: manual}
+  '_attachments/tmp/': {kind: excluded}
+  'tasks/done/': {write: frozen, route: pr}

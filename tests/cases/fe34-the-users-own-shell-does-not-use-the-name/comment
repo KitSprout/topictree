@@ -1,0 +1,1 @@
+A config folder's name names only commits made in a Claude Code session; a call outside Claude Code (no CLAUDECODE, the user's own shell) commits as 0.8.0.

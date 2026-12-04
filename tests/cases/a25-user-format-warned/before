@@ -1,0 +1,12 @@
+mkdir -p "$1/records/2026-11/16" &&
+	cat >"$1/records/2026-11/16/20261116-080000-nas-f001.md" <<'REC' &&
+---
+id: 20261116-080000-nas-f001
+time: 2026-11-16T08:00:00
+kind: note
+host: nas
+topic: nosuch
+---
+A note on a topic the store does not have.
+REC
+	git -C "$1" add records

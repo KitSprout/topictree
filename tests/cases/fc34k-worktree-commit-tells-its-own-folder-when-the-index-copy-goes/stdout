@@ -1,0 +1,3 @@
+warning: committed, but git's index could not take the commit (its copy is gone); git --literal-pathspecs -C <store>.worktrees/docs reset -q -- devices/nas.md puts those paths right. Tell the user.
+Committed on nas/docs: Check in nas
+Next: topictree git -w docs push, then topictree pr create docs.

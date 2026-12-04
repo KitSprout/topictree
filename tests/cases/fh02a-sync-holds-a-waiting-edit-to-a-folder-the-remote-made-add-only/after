@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../after-lib.sh"
+echo "the remote: $(git -C "$2" log -1 --format=%s dev)"
+git -C "$2" show dev:devices/nas.md | tail -n 1

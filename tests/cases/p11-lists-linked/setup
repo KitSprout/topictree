@@ -1,0 +1,6 @@
+#!/bin/sh
+# The lists folder is a symbolic link to a folder with a valid list file.
+printf 'format: 3\nowners: [owner@example.com]\ntimezone: Asia/Taipei\npaths:\n  records/: {kind: record}\n  pages/: {kind: page}\n  lists/: {kind: list}\n  tasks/: {kind: task}\n' >"$1/topictree.yaml"
+mkdir -p "$1/elsewhere"
+printf -- '- home: The house.\n' >"$1/elsewhere/area.md"
+ln -s elsewhere "$1/lists"

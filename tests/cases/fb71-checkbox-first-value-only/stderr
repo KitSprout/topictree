@@ -1,0 +1,1 @@
+topictree: a checkbox shows only whether it is open, done or dropped, so --set state takes todo there, not 'waiting'; a step that needs a richer state is a task of its own (topictree add task). Nothing written.

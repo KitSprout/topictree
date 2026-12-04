@@ -1,0 +1,1 @@
+echo $(($(date +%s) - 70)) >"$1/.git/topictree/last-fetch"
