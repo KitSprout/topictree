@@ -8,7 +8,7 @@
 
 每台機器需要 git 2.38 以上、一個 POSIX shell（Windows 上用 Git for Windows 附的 Git Bash），以及一個能讓非互動式的 `git push` 推到資料 repo 的憑證。TopicTree 自己的 git 不讀取 `GIT_CONFIG_GLOBAL`、`GIT_SSH_COMMAND`、`GIT_ASKPASS` 或環境中其他的 git 設定，這樣任何 session 都無法把它導向別的設定或程式：憑證必須來自資料庫資料夾自己的金鑰（步驟 3）、資料庫資料夾自己的 git 設定，或使用者或系統的 git 設定檔。
 
-**新的資料庫。** 在還沒有 `topictree.yaml` 的 repo 裡，加上 `--owner` 執行 `init`，它會加入寫有 `format: 3` 的 `topictree.yaml`，以及四個起始的 `paths` 項目：`records/`、`pages/`（主題頁）、`lists/` 和 `tasks/`（資料夾本身要等放入第一個檔案時才會出現），並 push。在全新的空資料 repo 上，分支還沒有任何 commit，這就是分支的第一個 commit。程式 repo `template/` 資料夾裡的起始檔案（`README.md`、`docs/procedures.md`、`.gitattributes`）是資料庫自己的文件，TopicTree 的訊息會指向它們：由使用者在 `init` 之前或之後 commit。主題樹還沒有任何值：第一次使用 `--topic` 之前，用 `topictree value add area <value>` 加入最上層的值（`area` 是新資料庫的最上層；一行定義從 stdin 傳入），由使用者確認。
+**新的資料庫。** 在還沒有 `topictree.yaml` 的 repo 裡，加上 `--owner` 執行 `init`，它會加入寫有 `format: 3` 的 `topictree.yaml`，以及四個起始的 `paths` 項目：`records/`、`pages/`（主題頁）、`lists/` 和 `tasks/`（資料夾本身要等放入第一個檔案時才會出現），並 push。在全新的空資料 repo 上，分支還沒有任何 commit，這就是分支的第一個 commit。程式 repo 的 `template/` 資料夾包含資料庫自己的 README、README 連結的程序和 `.gitattributes`。由使用者在 `init` 之前或之後 commit 這些檔案。主題樹還沒有任何值：第一次使用 `--topic` 之前，用 `topictree value add area <value>` 加入最上層的值（`area` 是新資料庫的最上層；一行定義從 stdin 傳入），由使用者確認。
 
 **設定無法使用時。** 設定無法使用時（沒有 `format: 3`、沒有 `topictree.yaml`，或沒有 owners），仍可執行的有：`status` 和 `check`，它們會指出問題所在；`help` 和 `version`；`setup claude`；安全模式下的 `sync`，它只以快轉納入遠端，並 push 已經做好的 commit；以及修復用的 `topictree checkin topictree.yaml`，由使用者確認。`identity`、`scan`、`worktree`、`sync off` 和 `sync on`，以及只讀取的 `topictree git` 指令也可以執行。其他指令都會用一行訊息拒絕。在設定可以使用之前，hook 會拒絕助手的 commit 和它的 push；使用者自己的 commit 會通過，但附上警告。設定不是有效的 YAML 時，只有寫入的指令會停下。
 
@@ -80,7 +80,7 @@
 - **寫入模式**，每個資料夾各自設定：`edit`（任何變更）；`append`（加在檔案內文末尾的文字會寫入，其他任何變更都會變成由使用者確認的提案）；`add-only`（只能新增檔案）；`frozen`（手動修改檔案內文會變成提案，TopicTree 自己寫進內文的內容會被拒絕，frontmatter 可以變）。紀錄資料夾預設只能新增，除非它那一項設了 `write: edit`：這時紀錄可以手動修改並 check in，但它的 `id`、`time`、`kind`、`host` 和指向維持不變，而決定的 `## Words` 只能由使用者自己的 commit 修改。
 - 沒有任何一項涵蓋到的東西（README、文件）都屬於資料庫自己：TopicTree 不檢查它們的內容，只依路徑接受，套用下面的路由。
 
-資料 repo 的 README 完整說明格式，以及如何不用 TopicTree 手動讀寫資料；它的 `docs/procedures.md` 收錄只需要 git 就能完成的程序。
+資料庫的 README 完整說明格式和手動讀寫資料的方法。TopicTree 的外洩警示會指向這份 README 的 Procedures 一節。那一節連結到使用 git 維護的程序，包括如何從歷史中移除外洩資料，以及如何在分支改寫後重設資料庫資料夾。
 
 ## 指令
 

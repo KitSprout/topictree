@@ -472,12 +472,12 @@ State.alertLeak:
     --no-renames
     --diff-filter=A
     \x00
-    the message of commit %s (by %s), which arrived from the remote, holds a line that looks like %s (line %d). A message changes only with the history: taking the line out is the user's decision, by the data repository's docs/procedures.md. Tell the user.
-    %s brought a line that looks like %s to %s. The files no longer hold it, but the history does: taking it out there is the user's decision, by the data repository's docs/procedures.md. Tell the user.
+    the message of commit %s (by %s), which arrived from the remote, holds a line that looks like %s (line %d). A message changes only with the history: taking the line out is the user's decision.
+    %s brought a line that looks like %s to %s. The files no longer hold it, but the history does: taking it out there is the user's decision.
     %s brings a line that looks like %s: %s line %d. 
     topictree checkin
     .md
-    It stands in a decision's Words, which no repair changes: only taking it out of the history removes it, which is the user's decision, by the data repository's docs/procedures.md. Tell the user.
+    It stands in a decision's Words, which no repair changes: only taking it out of the history removes it, which is the user's decision.
     Take the line out with topictree repair 
     , the whole corrected file on stdin (a proposal the user confirms). 
     Take the line out by editing the page and checking it in: 
@@ -5368,7 +5368,7 @@ lastUsableSettings:
 laterRoute:
      A later record does it: topictree 
 leakHistory:
-    The history keeps the line: taking it out there is the user's decision, by the data repository's docs/procedures.md. Tell the user.
+    The history keeps the line: taking it out there is the user's decision.
 leakLine:
     \r
     \n
@@ -5381,6 +5381,8 @@ leakLines:
     ---
     ## 
     Words
+leakProcedure:
+     See the Procedures section of the store's README. Tell the user.
 leftOut:
      pending
      invalid

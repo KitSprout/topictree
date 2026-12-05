@@ -57,7 +57,7 @@ Each machine needs git 2.38 or later and a POSIX shell (on Windows, Git Bash fro
 curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 ```
 
-Options go after `sh -s --`, for example `… | sh -s -- --dir /usr/local/bin`; `TOPICTREE_INSTALL_DIR` also sets the folder.
+Options go after `sh -s --`, for example `… | sh -s -- --dir /usr/local/bin`; `TOPICTREE_INSTALL_DIR` also sets the folder. Run `which -a topictree` to see the installed copies on your PATH in search order.
 
 <details>
 <summary><b>By hand</b>: download the file for your system from Releases</summary>
@@ -85,11 +85,11 @@ On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil
 
 ## Quick start
 
-**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder. They describe the store's format, and TopicTree's messages refer to them:
+**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder. The store's README describes the format and links to maintenance instructions in its Procedures section. TopicTree's messages refer to that section.
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
-cp -R <this repository>/template/. /tmp/notes-seed/      # README.md, docs/procedures.md, .gitattributes
+cp -R <this repository>/template/. /tmp/notes-seed/      # the store README, its linked procedures, and .gitattributes
 git -C /tmp/notes-seed add -A
 git -C /tmp/notes-seed commit -m 'The store format files'
 git -C /tmp/notes-seed push

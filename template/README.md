@@ -346,4 +346,7 @@ One folder per machine, on storage that survives reboots, shared by every assist
 - The user's own commits (an author e-mail listed under `owners`) pass every route. An assistant's plain git commit is held to the routes and the format in a machine's store folder; in a worktree it goes through a pull request, and the user's merge is the confirmation.
 - Pull requests are merged by the user, with a merge commit, never squash or rebase, so that each commit and its lines stay in the history. TopicTree never merges.
 - AI-written contributions: each pull request description, issue or comment an assistant writes in this repository ends with one line, `🤖 Written by an AI assistant (<product>).`, or `🤖 Written with an AI assistant (<product>).` when the user wrote it together with the assistant; assistants get this rule from `topictree settings`, and `topictree pr` notes a description without it. Their commits keep their product's usual attribution.
-- Procedures that need only git are in `docs/procedures.md`: taking a leak out of history; resetting a machine's store folder; cutting a machine off; removing test records.
+
+## Procedures
+
+Follow the procedures for removing a leak from history, resetting a store folder after a branch rewrite, cutting a machine off, or removing test records. [docs/procedures.md](docs/procedures.md)

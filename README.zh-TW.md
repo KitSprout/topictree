@@ -59,7 +59,7 @@
 curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 ```
 
-選項放在 `sh -s --` 後面，例如 `… | sh -s -- --dir /usr/local/bin`；也可以用 `TOPICTREE_INSTALL_DIR` 指定資料夾。
+選項放在 `sh -s --` 後面，例如 `… | sh -s -- --dir /usr/local/bin`；也可以用 `TOPICTREE_INSTALL_DIR` 指定資料夾。執行 `which -a topictree` 可依搜尋順序列出 PATH 上的所有副本。
 
 <details>
 <summary><b>手動安裝</b>：從 Releases 下載你的系統用的檔案</summary>
@@ -87,11 +87,11 @@ install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
 
 ## 快速開始
 
-**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去。它們說明資料庫的格式，TopicTree 的訊息也會指向它們：
+**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去。資料庫 README 說明格式，並在 Procedures 一節連結到維護程序。TopicTree 的訊息會指向這一節。
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
-cp -R <this repository>/template/. /tmp/notes-seed/      # README.md, docs/procedures.md, .gitattributes
+cp -R <this repository>/template/. /tmp/notes-seed/      # 資料庫 README、它連結的程序和 .gitattributes
 git -C /tmp/notes-seed add -A
 git -C /tmp/notes-seed commit -m 'The store format files'
 git -C /tmp/notes-seed push
