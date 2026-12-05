@@ -1,0 +1,1 @@
+topictree: pass the entry (its first line is the entry's title, then its text) on stdin through a quoted heredoc: topictree ... <<'EOF' (text) EOF. Nothing written.

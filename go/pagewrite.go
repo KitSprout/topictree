@@ -481,7 +481,11 @@ func entryLine(sto *Store, k *PageKind, sec EntrySection, in entryInput, pageDat
 	}
 	line = strings.TrimRight(fillHolders(sec.Start, vals), " ")
 	if _, ok := lt.matchLine(line); !ok {
-		return "", nil, fmt.Sprintf("the entry's line as written, '%s', does not read back as an entry of the template '%s'; change its title", line, sec.Start)
+		hint := "check the values given for its fields"
+		if uses(sec.Start, "title") {
+			hint = "change its title"
+		}
+		return "", nil, fmt.Sprintf("the entry's line as written, '%s', does not read back as an entry of the template '%s'; %s", line, sec.Start, hint)
 	}
 	return line, vals, ""
 }
@@ -1330,6 +1334,13 @@ func addEntry(id string, o *wopts, text string) {
 			die("%s. Nothing written.", why)
 		}
 		sec := k.Entries[si]
+		if op == "entry" && uses(sec.Start, "title") && strings.TrimSpace(text) == "" {
+			const what = "entry (its first line is the entry's title, then its text)"
+			if replay == nil && stdinIsTerminal() {
+				die("pass the %s on stdin through a quoted heredoc: topictree ... <<'EOF' (text) EOF. Nothing written.", what)
+			}
+			die("the %s is empty. Nothing written.", what)
+		}
 		in := entryInput{date: o.val["--date"], hm: o.val["--time"], vals: map[string]string{}, page: id}
 		in.title, in.body = splitEntryText(sec, text)
 		if asTodo {

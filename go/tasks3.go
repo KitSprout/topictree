@@ -94,13 +94,13 @@ func cmdAdd3(args []string) {
 // page, a progress entry on a task without a state change, and with
 // --after-close an entry on a closed task.
 func cmdEntry3(args []string) {
-	const usage = "topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close], with the entry's text on stdin (its first line is the entry's title)"
+	const usage = "topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close], with text on stdin when the entry line holds {title} (the first line is the title)"
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		die("usage: %s. Nothing written.", usage)
 	}
-	o := parseWrite("topictree entry", append(append([]string{}, entryOptions...), "--after-close"), ", and the entry's text on stdin", args[1:])
+	o := parseWrite("topictree entry", append(append([]string{}, entryOptions...), "--after-close"), ", and optional text on stdin for entries without a title", args[1:])
 	noMore(o, 0, usage)
-	addEntry(args[0], o, readNFC("entry (its first line is the entry's title, then its text)"))
+	addEntry(args[0], o, norm0(optionalText()))
 }
 
 // ownState says whether a page, as HEAD holds it, is not a task and its kind

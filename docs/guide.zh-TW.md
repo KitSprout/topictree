@@ -115,6 +115,7 @@
 
 - `topictree add task --title '<text>'` 在任務資料夾建立一個任務頁，除非該種類的 `path` 另有指定，否則命名為 `<date> <title>`；`--set state=<s>` 指定它的起始狀態（否則是第一個未完成狀態），`--parent <task>` 指定它的上層任務，stdin 傳入的文字（如果有）是它的內文。
 - 狀態用 `topictree update <task> --set state=<s>` 變更，它的文字從 stdin 傳入（必填）：這段文字會連同狀態，寫成任務條目段落裡的一個條目，在同一個 commit 裡完成。`--set owner=`、`recheck=` 和 `blocked_by=` 與它一起寫進頁面。用這個指令關閉任務時，會清除 `recheck` 和 `owner`，除非在同一個指令中提供該欄位，或關閉狀態需要該欄位。資料庫的狀態，以及每個狀態需要的欄位（在常用的那一組裡，`waiting` 需要 owner 或 `blocked_by`，`monitoring` 需要 `recheck` 日期），都列在 `topictree settings` 裡。`deferred` 不需要任何欄位：延到某一天的任務以那一天為它的 `recheck`，沒有日期的延後也是 `deferred`，只是沒有 `recheck`。
+- 條目範本含有 `{title}` 時，`topictree entry <page id>` 會把 stdin 的第一行當作標題。範本省略 `{title}` 時，指令選項會填好條目起始行，stdin 可傳入內文。沒有內文時請用 `</dev/null`。指令會依頁面格式檢查條目。只有任務條目會用 `Already` 檢查是否已有相同條目，而且任務條目範本必須保留 `{title}`。
 - `topictree entry <task>` 加入一個不變更狀態的條目。
 - **不會改變任何東西的寫入不會進行**，任何時候都一樣：一個條目的日期、文字（忽略空白，區分大小寫）和欄位都與任務已有的某個條目相同時，會印出 `Already: <task> holds this entry (…); nothing written.`；要求已關閉的任務改成它本來就是的關閉狀態時，會印出 `Already: <task> is <state> already, so the text was not added.`，並列出接下來的兩種做法（結案後補記一筆條目，或重新開啟任務）：兩者都以 exit 0 結束。只要腳本依來源為它的條目標日期（`--date`），而且任務的狀態自那之後沒有改變，對同一個來源再執行一次也不會重複寫入任何東西：任務重新開啟後再重複一次的關閉是新的變更，會再寫入一次它的條目。
 - **關閉之後**，遲來的回覆或修補要透過 `topictree entry <task> --after-close`：條目的標題以標記 `(after close)` 開頭，狀態不變。對已關閉的任務，其他不變更狀態的條目都會被拒絕。在已關閉的任務上，最後一個沒有這個標記的條目就是關閉條目。

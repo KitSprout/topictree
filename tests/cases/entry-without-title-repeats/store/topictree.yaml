@@ -1,0 +1,15 @@
+format: 3
+owners: [owner@example.invalid]
+timezone: UTC
+kinds:
+  journal:
+    path: '{date}.md'
+    id: date
+    topic: none
+    entries:
+      - upper: "## Measurements"
+        start: "- {date} {hour}"
+fields:
+  hour: {type: number, kinds: [journal]}
+paths:
+  'Journal/': {kind: journal}

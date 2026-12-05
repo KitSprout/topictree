@@ -201,7 +201,8 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree add <kind> [--title '<text>'] [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--series <letters>] [--set <key>=<value>]…
                                           a new page of a kind the store declares, its text on stdin if any (read to its end: with none, give </dev/null); --title is needed where the kind's path or template holds {title}
   topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close]
-                                          an entry, its text on stdin (the first line is its title); on a task, an entry that changes no state;
+                                          an entry, its text on stdin; when the entry line holds {title}, the first line is its title;
+                                          for a line without {title}, stdin is optional body text (with none, give </dev/null); on a task, an entry that changes no state;
                                           --after-close: a late entry on a closed task, marked (after close); an entry equal to one the task holds is not written ("Already")
   topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <key>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>]
                                           a task's state, with its text on stdin, written as an entry; asking a closed task for the state it has writes nothing ("Already")
