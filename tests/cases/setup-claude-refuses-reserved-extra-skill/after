@@ -1,0 +1,12 @@
+set -eu
+R=$(dirname "$1")
+TT="$(dirname "$0")/../../bin/topictree"
+export TT_STORE_DIR="$1" CLAUDE_CONFIG_DIR="$R/claude"
+test ! -e "$R/claude/skills"
+for name in topictree topictree-calendar; do
+	mv "$1/skills/base" "$1/skills/$name"
+	if sh "$TT" setup claude --skills 2>"$R/refused"; then exit 1; fi
+	grep 'reserved skill folder name' "$R/refused"
+	test ! -e "$R/claude/skills"
+	mv "$1/skills/$name" "$1/skills/base"
+done

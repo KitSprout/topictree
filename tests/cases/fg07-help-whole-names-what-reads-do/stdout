@@ -1,4 +1,4 @@
-topictree 0.10.0. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. A text that is optional is read to the end of stdin: with none, give </dev/null. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
+topictree 0.11.0. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. A text that is optional is read to the end of stdin: with none, give </dev/null. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
   topictree now [<topic>]                 open tasks by state; with a topic: its decisions in force, its open tasks and its page
   topictree log <topic> [--all]           notes, fixes, page check-ins and task entries (the last 30)
   topictree topic list                    the store's tree: its closed values and the open topics under them
@@ -49,15 +49,20 @@ topictree 0.10.0. Text goes on stdin, best through a quoted heredoc, which keeps
   topictree sync off | sync on             this store folder's automatic sync: off keeps writes here (topictree sync pushes them) and reading commands off the network
   topictree batch [--dry-run]              several writes, one JSON line each on stdin: {"args": ["entry", "<page id>"], "text": "<its text>"}; add, entry, update, checkbox, fix, refile, topic and anchor, each run with its own checks and committed in a scratch worktree;
                                           when all pass, their commits land together and one push follows; a refused line, or a write that needs the user's confirmation, lands nothing; --dry-run lands nothing
-  topictree status [--json] | status <proposal id>   the store folder: what waits to be pushed, proposed, set aside or not checked in, and the repair list's count
+  topictree status [--json] | status <proposal id>   the store folder: what waits to be pushed, proposed, set aside or not checked in, and the repair list's count; whether Claude Code's skills need setup
   topictree version [--source]
   topictree help [<command>…]             this text, or the entries of one command; help add <kind> also prints that kind of this store
   topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
                                           sets up a store folder on this machine and saves its path; a new store needs --owner; a second store is saved beside the first by the name: of its topictree.yaml;
-                                          --primary makes it the store a command that names none works in; a store with a name gets a short command, tt and its name's first letter (--cmd chooses another), and tt is the primary store's
+                                          --primary makes it the store a command that names none works in; a store with a name gets a short command, tt and its name's first letter (--cmd chooses another), and tt works in the primary or only store
   topictree deinit                         takes the store off this machine: refused while its store folder holds work the remote lacks; takes it out of the config file, removes its short command, skill and permission entries
                                           (with the last store, what the stores share too) and prints what is left to delete by hand
-  topictree setup claude | setup key        Claude Code's skill and permission entries for this store folder; the store folder's GitHub key
+  topictree setup claude [--check | --skills]   assemble the Claude Code skills and set permissions for this machine's stores; --check shows changes, --skills writes skill files only
+  topictree setup key                     the store folder's GitHub key
+  topictree skill list                    list the shipped policy templates and the store's copies and bases
+  topictree skill copy <template>         copy a template and save its base in the store for checkin
+  topictree skill diff <template>         compare the saved base and the store's copy with the shipped template
+  topictree skill rebase <template>       accept the shipped base and update the copy's marker for checkin
   topictree rules                          the store's rules for assistants (the file rules: in topictree.yaml names) and its about lines, as of the store folder's commit; always exits 0
   topictree identity [<name> | --remove]   the commit name of the Claude Code config folder in use (<name>@topictree.invalid)
   topictree worktree add <name> | worktree list | worktree remove <name> [--force]   hand changes on a branch beside the store folder
@@ -70,5 +75,5 @@ topictree 0.10.0. Text goes on stdin, best through a quoted heredoc, which keeps
   --set <key>=<value> sets a field the store declares; <key>= clears it; a task's state is always --set state=<s>, whatever the store calls its state field. --test marks a record written only for testing.
   TOPICTREE_JOB=<name> names the job a write is made by (job: in its record, Job: in its commit).
   TOPICTREE_LOCK_WAIT=<seconds> sets how long a write and sync wait for the store folder's lock (30). TOPICTREE_GH, TOPICTREE_GH_CONFIG, TOPICTREE_GLAB, TOPICTREE_GLAB_CONFIG and TOPICTREE_GLAB_CREATE set gh's and glab's paths, config folders and glab's extra mr create options.
-  CLAUDE_CONFIG_DIR names the Claude Code config folder that setup claude, identity and the skill's refresh use (~/.claude when unset).
+  CLAUDE_CONFIG_DIR names the Claude Code config folder that setup claude, status and identity use (~/.claude when unset).
 Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.

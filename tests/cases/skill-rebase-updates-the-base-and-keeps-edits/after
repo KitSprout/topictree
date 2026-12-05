@@ -1,0 +1,3 @@
+set -eu
+test "$(sed -n '1p' "$1/skills/base/decisions.md")" = 'when: The user decides something or corrects how you work or a rule.'
+cat "$1/skills/decisions.md"

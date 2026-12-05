@@ -1,0 +1,8 @@
+Claude Code: wrote the skill <run>/claude/skills/home-calendar.
+Claude Code: wrote the skill <run>/claude/skills/personal-calendar.
+Claude Code: wrote the skill <run>/claude/skills/topictree-home.
+Claude Code: wrote the skill <run>/claude/skills/topictree-personal.
+Claude Code: removed the skill <run>/claude/skills/calendar.
+Claude Code: wrote the skill <run>/claude/skills/topictree.
+Claude Code: permission entries would change in <run>/claude/settings.json. Run topictree setup claude to update them.
+A new Claude Code session loads the skill.

@@ -1,0 +1,3 @@
+topictree.yaml:29: unknown key 'weekly' in reminders. Fix: remove it, or use one of: topic_page.
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

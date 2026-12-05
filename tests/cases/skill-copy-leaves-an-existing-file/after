@@ -1,0 +1,3 @@
+set -eu
+test ! -e "$1/skills/base"
+cat "$1/skills/decisions.md"

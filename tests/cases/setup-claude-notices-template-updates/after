@@ -1,0 +1,4 @@
+set -eu
+test ! -e "$(dirname "$1")/claude/skills"
+tail -n 1 "$1/skills/decisions.md"
+cat "$1/skills/base/decisions.md"

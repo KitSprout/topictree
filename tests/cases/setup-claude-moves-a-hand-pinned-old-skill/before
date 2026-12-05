@@ -1,0 +1,7 @@
+set -eu
+R=$(dirname "$1")
+D="$R/claude/skills/topictree"
+mkdir -p "$D" "$1/skills/calendar"
+printf 'topictree 99.0.0\n' >"$D/VERSION"
+printf 'My original skill.\n' >"$D/SKILL.md"
+printf '# Calendar\n' >"$1/skills/calendar/SKILL.md"

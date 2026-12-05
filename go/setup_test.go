@@ -32,6 +32,18 @@ func stdoutOf(t *testing.T, input string, f func()) string {
 	return <-done
 }
 
+func testSkillStore(t *testing.T) string {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("APPDATA", t.TempDir())
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, settingsFile), []byte("format: 3\nowners: [owner@example.invalid]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 // fe06: format 3's init, in a terminal on a machine
 // with Claude Code's config folder, asks [y/N]; y does what topictree setup
 // claude does, and N changes nothing there and says how to set it up later
@@ -44,7 +56,7 @@ func TestInitClaude3AsksInATerminal(t *testing.T) {
 	old := stdinTerminal
 	stdinTerminal = func() bool { return true }
 	defer func() { stdinTerminal = old }()
-	store := "/data/store"
+	store := testSkillStore(t)
 	for _, c := range []struct {
 		answer string
 		set    bool
@@ -81,18 +93,19 @@ func TestInitClaude3NeverAsksAnAgent(t *testing.T) {
 		t.Setenv(v, "")
 	}
 	t.Setenv("CLAUDECODE", "1")
-	out := stdoutOf(t, "y\n", func() { initClaude3("/data/store") })
+	store := testSkillStore(t)
+	out := stdoutOf(t, "y\n", func() { initClaude3(store) })
 	if strings.Contains(out, "[y/N]") || !strings.Contains(out, notSetUp) || exists(filepath.Join(d, "settings.json")) {
 		t.Errorf("an agent's init asked or set up: %q", out)
 	}
 	t.Setenv("CLAUDECODE", "")
-	_ = stdoutOf(t, "", func() { claudeSetup(d, "/data/store", "topictree setup claude", rulesFor("/data/store")) })
+	_ = stdoutOf(t, "", func() { claudeSetup(d, skillStores(store), machineRules(store), "") })
 	t.Setenv("CLAUDECODE", "1")
 	for _, gone := range []string{"SKILL.md", "VERSION"} { // either file
 		if err := os.Remove(filepath.Join(d, "skills", "topictree", gone)); err != nil {
 			t.Fatal(err)
 		}
-		if out := stdoutOf(t, "", func() { initClaude3("/data/store") }); !strings.Contains(out, notSetUp) {
+		if out := stdoutOf(t, "", func() { initClaude3(store) }); !strings.Contains(out, notSetUp) {
 			t.Errorf("a skill without %s was taken as set up: %q", gone, out)
 		}
 	}

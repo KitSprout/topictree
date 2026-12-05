@@ -663,8 +663,9 @@ func said(notes []string) {
 
 // pageReminder says that a topic the record names has a page.
 func pageReminder(d *draft) {
-	pages := headSettings().Pages // HEAD's: pages/ in format 2; format 3's from paths
-	if pages == "" {
+	cfg := headSettings()
+	pages := cfg.Pages
+	if !cfg.TopicPageReminder || pages == "" {
 		return
 	}
 	for _, t := range append([]string{d.one["topic"]}, d.many["also"]...) {

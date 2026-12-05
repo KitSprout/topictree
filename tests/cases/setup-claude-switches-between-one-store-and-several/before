@@ -1,0 +1,14 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+set -eu
+register_store "$1"
+mkdir -p "$R/claude" "$1/skills/calendar"
+printf '# Personal calendar
+' >"$1/skills/calendar/SKILL.md"
+sh "$TT" setup claude --skills >/dev/null
+test -f "$R/claude/skills/calendar/SKILL.md"
+test -f "$R/claude/skills/topictree/decisions.md"
+new_store home "$R/home-store"
+mkdir -p "$R/home-store/skills/calendar"
+printf '# Home calendar
+' >"$R/home-store/skills/calendar/SKILL.md"
+sh "$TT" checkin --store home skills/calendar/SKILL.md >/dev/null

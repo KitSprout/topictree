@@ -14,7 +14,7 @@ import (
 // name. Claude Code asks the user before each of them runs (their ask
 // entries).
 
-const setupUsage = "topictree setup claude | setup key"
+const setupUsage = "topictree setup claude [--check | --skills] | setup key"
 const identityUsage = "topictree identity [<name> | --remove]"
 
 // reCommitName is a commit name a Claude config folder may give TopicTree:
@@ -22,19 +22,37 @@ const identityUsage = "topictree identity [<name> | --remove]"
 var reCommitName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 
 func cmdSetup(args []string) {
-	if len(args) != 1 {
-		die("usage: %s", setupUsage)
-	}
-	switch args[0] {
-	case "claude":
-		st.setup() // a store folder init set up: its paths go into the entries
-		d := claudeConfigFolder("topictree setup claude", "Nothing changed.")
-		claudeSetup(d, st.copy, "topictree setup claude", machineRules(st.copy))
-	case "key":
+	switch {
+	case len(args) == 1 && args[0] == "key":
 		st.setup()
 		st.setupKey()
-	default:
+	case len(args) > 0 && args[0] == "claude":
+		mode := ""
+		if len(args) == 2 && (args[1] == "--check" || args[1] == "--skills") {
+			mode = args[1]
+		} else if len(args) != 1 {
+			die("usage: %s", setupUsage)
+		}
+		stores := skillStores("")
+		copy := ""
+		if len(stores) == 0 || os.Getenv(storeDirEnv) != "" || callStore.given {
+			copy = copyPath()
+			if !isStoreFolder(copy) {
+				die("no TopicTree store folder at %s; run: topictree init --host <name> --remote <url> --branch <branch>", copy)
+			}
+			stores = skillStores(copy)
+		} else {
+			copy = stores[0].dir
+			if c := chooseStore(); c.err == "" {
+				copy = c.dir
+			}
+		}
+		d := claudeConfigFolder("topictree setup claude", "Nothing changed.")
+		claudeSetup(d, stores, machineRules(copy), mode)
+	case len(args) == 1:
 		die("topictree setup does not take %s; usage: %s", args[0], setupUsage)
+	default:
+		die("usage: %s", setupUsage)
 	}
 }
 

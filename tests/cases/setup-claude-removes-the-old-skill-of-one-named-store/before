@@ -1,0 +1,10 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1" || exit 1
+D="$R/claude/skills"
+mkdir -p "$D/topictree-personal" "$D/topictree-archive"
+printf 'topictree 0.10.0
+' >"$D/topictree-personal/VERSION"
+printf '# Old store skill
+' >"$D/topictree-personal/SKILL.md"
+printf '# Store-owned skill
+' >"$D/topictree-archive/SKILL.md"

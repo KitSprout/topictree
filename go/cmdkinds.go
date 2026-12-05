@@ -230,6 +230,11 @@ func printKinds(w io.Writer, st *Store) {
 			fmt.Fprintln(w, "  - "+r)
 		}
 	}
+	skill := "shared"
+	if s.OwnSkill {
+		skill = "own"
+	}
+	fmt.Fprintf(w, "skills: %s\nskill: %s\nreminders: {topic_page: %t}\n", s.Skills, skill, s.TopicPageReminder)
 	// What the store is for and what stays out of it, in its own words.
 	if len(s.About) > 0 {
 		fmt.Fprintln(w, "About this store (from its settings):")

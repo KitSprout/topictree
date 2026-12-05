@@ -1,0 +1,534 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+type installedSkill struct {
+	exists, ours, pinned bool
+	version              string
+}
+
+func inspectInstalledSkill(root, name string) installedSkill {
+	dir := filepath.Join(root, name)
+	if _, err := os.Lstat(dir); os.IsNotExist(err) {
+		return installedSkill{}
+	}
+	s := installedSkill{exists: true}
+	b, err := readSkillFile(root, name+"/VERSION")
+	if err != nil {
+		return s
+	}
+	fields := strings.Fields(string(b))
+	if len(fields) >= 2 && fields[0] == "topictree" {
+		s.ours, s.version = true, fields[1]
+	}
+	if name == sharedSkill {
+		_, err := os.Lstat(filepath.Join(dir, skillSources))
+		s.pinned = os.IsNotExist(err) && (!s.ours || versionLess(version, s.version))
+	}
+	return s
+}
+
+func (s installedSkill) protected() bool {
+	return s.exists && (!s.ours || s.pinned || versionLess(version, s.version))
+}
+
+func priorSkills(root string) map[string]skillSourceRecord {
+	out := make(map[string]skillSourceRecord)
+	if b, err := readSkillFile(root, sharedSkill+"/"+skillSources); err == nil {
+		var recorded map[string]skillSourceRecord
+		if json.Unmarshal(b, &recorded) == nil {
+			for name, r := range recorded {
+				if skillFolderName(name) {
+					out[name] = r
+				}
+			}
+		}
+	}
+	entries, _ := os.ReadDir(root)
+	for _, e := range entries {
+		n := e.Name()
+		if n == sharedSkill || !e.IsDir() || !skillFolderName(n) {
+			continue
+		}
+		if b, err := readSkillFile(root, n+"/"+skillSources); err == nil {
+			var r skillSourceRecord
+			if json.Unmarshal(b, &r) == nil && r.Store != "" && r.Sources != nil && inspectInstalledSkill(root, n).ours {
+				out[n] = r
+			}
+		}
+	}
+	return out
+}
+
+func sameSkill(root string, p *skillPlan, current skillSourceRecord) bool {
+	if current.Store != p.manifest.Store || !maps.Equal(current.Sources, p.manifest.Sources) || len(current.Files) == 0 {
+		return false
+	}
+	dir, err := skillPath(root, p.name, true)
+	if err != nil {
+		return false
+	}
+	n := 0
+	err = filepath.WalkDir(dir, func(path string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if rel == skillSources {
+			return nil
+		}
+		n++
+		if !e.Type().IsRegular() || current.Files[rel] == "" {
+			return fmt.Errorf("unexpected skill file %s", path)
+		}
+		info, err := e.Info()
+		if err != nil {
+			return err
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if current.Files[rel] != skillHash(b) || p.files[rel].executable != (info.Mode()&0o111 != 0) {
+			return fmt.Errorf("changed skill file %s", path)
+		}
+		return nil
+	})
+	return err == nil && n == len(current.Files)
+}
+
+func skillsDiffer(d string, plan skillLayout) bool {
+	root, err := skillPath(d, "skills", true)
+	if err != nil {
+		return true
+	}
+	prior := priorSkills(root)
+	for name, p := range plan.folders {
+		if !sameSkill(root, p, prior[name]) {
+			return true
+		}
+	}
+	for name, known := range obsoleteSkills(root, prior, plan.folders) {
+		if known && inspectInstalledSkill(root, name).exists {
+			return true
+		}
+	}
+	return false
+}
+
+// Older TopicTree releases wrote a two-file skill for each named store,
+// including a machine's only named store.
+func legacyStoreSkill(root, name string, state installedSkill) bool {
+	if !state.ours || !versionLess(state.version, splitSkillsAt) {
+		return false
+	}
+	entries, err := os.ReadDir(filepath.Join(root, name))
+	return err == nil && len(entries) == 2 &&
+		entries[0].Name() == "SKILL.md" && entries[0].Type().IsRegular() &&
+		entries[1].Name() == "VERSION" && entries[1].Type().IsRegular()
+}
+
+// The bool says whether the folder was recorded by setup, or is a recognized
+// skill from before the recorded layout.
+func obsoleteSkills(root string, prior map[string]skillSourceRecord, want map[string]*skillPlan) map[string]bool {
+	old := make(map[string]bool)
+	for name := range prior {
+		if want[name] == nil {
+			old[name] = true
+		}
+	}
+	entries, _ := os.ReadDir(root)
+	for _, e := range entries {
+		name := e.Name()
+		if suffix, ok := strings.CutPrefix(name, sharedSkill+"-"); ok && storeNameOK(suffix) && want[name] == nil {
+			old[name] = old[name] || legacyStoreSkill(root, name, inspectInstalledSkill(root, name))
+		}
+	}
+	return old
+}
+
+func protectedSkillMessages(root, name string, s installedSkill, stores []skillStore) []string {
+	dir := filepath.Join(root, name)
+	switch {
+	case s.pinned:
+		lines := []string{fmt.Sprintf("Claude Code: left the hand-pinned old skill %s as it is.", dir)}
+		for _, store := range stores {
+			if store.OwnSkill || store.hasPolicy() {
+				continue
+			}
+			label := "Run"
+			opt := store.templateOpt(len(stores) > 1)
+			if opt != "" {
+				label = "For store " + store.name + ", run"
+			}
+			lines = append(lines,
+				fmt.Sprintf("  %s topictree skill copy <template>%s once for each template you changed, then bring your edits into those copies.", label, opt),
+				fmt.Sprintf("  Move your other policy files into %s/ with a when: line, or set skill: own in %s for a complete skill.", store.Skills, settingsFile))
+		}
+		return append(lines, fmt.Sprintf("  Move %s aside and run topictree setup claude again.", dir))
+	case !s.ours:
+		return []string{fmt.Sprintf("Claude Code: left %s as it is: topictree did not write it; move it aside and run topictree setup claude again if TopicTree should install there.", dir)}
+	default:
+		return []string{fmt.Sprintf("Claude Code: kept the skill %s, which topictree %s wrote, newer than this topictree %s; a newer topictree writes it again.", dir, s.version, version)}
+	}
+}
+
+func (s skillStore) hasPolicy() bool {
+	root, err := skillPath(s.dir, s.Skills, true)
+	if err != nil {
+		return false
+	}
+	entries, _ := os.ReadDir(root)
+	for _, e := range entries {
+		name := e.Name()
+		if !e.Type().IsRegular() || strings.HasPrefix(name, ".") || s.Skills+"/"+name == s.Rules {
+			continue
+		}
+		if name == "description.md" || contains(templates, strings.TrimSuffix(name, ".md")) && strings.HasSuffix(name, ".md") {
+			return true
+		}
+		if b, err := readSkillFile(root, name); err == nil && skillWhen(b) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// updateSkills builds the desired files before touching any installed folder.
+func updateSkills(d string, plan skillLayout, check bool) error {
+	root, err := skillPath(d, "skills", true)
+	if err != nil {
+		return err
+	}
+	prior := priorSkills(root)
+	next := make(map[string]skillSourceRecord)
+	changes := make(map[string]map[string][]byte)
+	names := slices.Sorted(maps.Keys(plan.folders))
+	for _, name := range names {
+		p := plan.folders[name]
+		state := inspectInstalledSkill(root, name)
+		if state.protected() {
+			said(protectedSkillMessages(root, name, state, plan.stores))
+			if old, ok := prior[name]; ok {
+				next[name] = old
+			}
+			continue
+		}
+		files, err := p.assemble(len(plan.stores) > 1)
+		if err != nil {
+			return err
+		}
+		if sameSkill(root, p, prior[name]) {
+			next[name] = prior[name]
+			continue
+		}
+		record := p.manifest
+		record.Files = make(map[string]string)
+		for path, b := range files {
+			record.Files[path] = skillHash(b)
+		}
+		next[name] = record
+		changes[name] = files
+	}
+
+	// Write the shared manifest after the other folders have been installed
+	// or removed. A protected shared folder cannot hold their entries yet.
+	sharedProtected := inspectInstalledSkill(root, sharedSkill).protected()
+	for _, name := range names {
+		if name == sharedSkill || changes[name] == nil {
+			continue
+		}
+		files := changes[name]
+		if sharedProtected {
+			files[skillSources] = skillSourcesText(next[name])
+		}
+		if err := putSkill(root, name, files, plan.folders[name].files, check); err != nil {
+			return err
+		}
+	}
+	old := obsoleteSkills(root, prior, plan.folders)
+	for _, name := range slices.Sorted(maps.Keys(old)) {
+		state := inspectInstalledSkill(root, name)
+		if !state.exists {
+			continue
+		}
+		dir := filepath.Join(root, name)
+		if state.protected() || !old[name] {
+			if state.ours && !state.protected() {
+				say("Claude Code: left %s as it is: setup has no record of installing it; move it aside if it is no longer used.", dir)
+			} else {
+				said(protectedSkillMessages(root, name, state, plan.stores))
+			}
+			if record, ok := prior[name]; ok {
+				next[name] = record
+			}
+			continue
+		}
+		if check {
+			say("Claude Code: would remove the skill %s.", dir)
+		} else if err := os.RemoveAll(dir); err != nil {
+			return err
+		} else {
+			say("Claude Code: removed the skill %s.", dir)
+		}
+	}
+	if files := changes[sharedSkill]; files != nil {
+		files[skillSources] = skillSourcesText(next)
+		if err := putSkill(root, sharedSkill, files, plan.folders[sharedSkill].files, check); err != nil {
+			return err
+		}
+	} else if !sharedProtected {
+		path := filepath.Join(root, sharedSkill, skillSources)
+		b := skillSourcesText(next)
+		if old, err := readSkillFile(root, sharedSkill+"/"+skillSources); err != nil || string(old) != string(b) {
+			if check {
+				say("Claude Code: would update %s.", path)
+			} else if err := writeAtomic(path, b, 0o644); err != nil {
+				return err
+			}
+		}
+	}
+	if !check && !sharedProtected {
+		for _, name := range names {
+			if name != sharedSkill && !inspectInstalledSkill(root, name).protected() {
+				path, err := skillPath(root, name+"/"+skillSources, false)
+				if err == nil {
+					_ = os.Remove(path)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func skillSourcesText(v any) []byte {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		panic(err)
+	}
+	return append(b, '\n')
+}
+
+func putSkill(root, name string, files map[string][]byte, inputs map[string]skillInput, check bool) error {
+	dir := filepath.Join(root, name)
+	if check {
+		say("Claude Code: would write the skill %s.", dir)
+		return nil
+	}
+	if inspectInstalledSkill(root, name).protected() {
+		return fmt.Errorf("%s changed during setup; run topictree setup claude again", dir)
+	}
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.MkdirTemp(root, ".topictree-")
+	if err != nil {
+		return err
+	}
+	keep := false
+	defer func() {
+		if !keep {
+			_ = os.RemoveAll(tmp)
+		}
+	}()
+	fresh := filepath.Join(tmp, "new")
+	for path, b := range files {
+		target := filepath.Join(fresh, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		mode := os.FileMode(0o644)
+		if inputs[path].executable {
+			mode = 0o755
+		}
+		if err := os.WriteFile(target, b, mode); err != nil {
+			return err
+		}
+	}
+	backup := filepath.Join(tmp, "old")
+	had := inspectInstalledSkill(root, name).exists
+	if had {
+		if err := os.Rename(dir, backup); err != nil {
+			return err
+		}
+	}
+	if err := os.Rename(fresh, dir); err != nil {
+		if had {
+			if restore := os.Rename(backup, dir); restore != nil {
+				keep = true
+				return fmt.Errorf("%w; the previous skill is in %s: %v", err, backup, restore)
+			}
+		}
+		return err
+	}
+	say("Claude Code: wrote the skill %s.", dir)
+	return nil
+}
+
+func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) {
+	// Setup is machine-wide even when init or an explicit option named a store.
+	scope := printStore
+	printStore = ""
+	defer func() { printStore = scope }()
+	f := filepath.Join(d, "settings.json")
+	check, skillsOnly := mode == "--check", mode == "--skills"
+	if !check {
+		unlock, err := lockSettings(f)
+		if err != nil {
+			die("could not lock Claude Code's setup at %s: %v. Nothing was added.", f, err)
+		}
+		defer unlock()
+	}
+	if !skillsOnly {
+		if err := mergeable(f); err != nil {
+			die("could not add TopicTree's permission entries to %s: %v. Nothing was added.", f, err)
+		}
+	}
+	plan, err := planSkills(stores)
+	if err == nil {
+		err = updateSkills(d, plan, check)
+	}
+	if err != nil {
+		die("could not set up Claude Code's skills: %v", err)
+	}
+	switch {
+	case check:
+		if !hasRules(f, r) {
+			say("Claude Code: would update permission entries in %s.", f)
+		}
+	case skillsOnly:
+		if !hasRules(f, r) {
+			say("Claude Code: permission entries would change in %s. Run topictree setup claude to update them.", f)
+		}
+	default:
+		added, backup, err := mergeSettingsLocked(f, r)
+		switch {
+		case err != nil:
+			die("could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.", f, err)
+		case len(added) == 0:
+			say("Claude Code: %s already holds TopicTree's permission entries; nothing changed there.", f)
+		default:
+			say("Claude Code: added to the permissions lists of %s:", f)
+			for _, a := range added {
+				say("  %s", a)
+			}
+			if backup != "" {
+				say("The file as it was is kept in %s; to undo, remove these entries or copy that file back.", backup)
+			} else {
+				say("The file is new; to undo, delete it.")
+			}
+		}
+	}
+	for _, s := range plan.stores {
+		if !s.OwnSkill {
+			s.printTemplateUpdates(len(stores) > 1)
+		}
+	}
+	if !check {
+		say("A new Claude Code session loads the skill.")
+	}
+}
+
+// skillStatus compares source and installed hashes without rendering any skill.
+func skillStatus(copy string) []string {
+	d := claudeDir()
+	hasClaude := d != "" && isDir(d)
+	stores := skillStores(copy)
+	var lines []string
+	var plan skillLayout
+	var err error
+	if hasClaude {
+		plan, err = planSkills(stores)
+		if root, rootErr := skillPath(d, "skills", true); rootErr == nil {
+			if state := inspectInstalledSkill(root, sharedSkill); state.pinned {
+				lines = append(lines, protectedSkillMessages(root, sharedSkill, state, plan.stores)...)
+			}
+		}
+	} else {
+		for _, store := range stores {
+			if cfg, err := skillStoreSettings(store.dir); err == nil {
+				plan.stores = append(plan.stores, skillStore{store, cfg})
+			}
+		}
+	}
+	for _, s := range plan.stores {
+		if s.OwnSkill {
+			continue
+		}
+		for _, name := range templates {
+			t, err := s.readTemplate(name)
+			if err == nil && (t.version == "" || versionLess(version, t.version)) {
+				if notice := t.notice(s.templateOpt(len(stores) > 1)); notice != "" {
+					lines = append(lines, notice)
+				}
+			}
+		}
+	}
+	if hasClaude && (err != nil || skillsDiffer(d, plan)) {
+		lines = append(lines, "Claude Code: skills differ from the store files or this binary; run topictree setup claude.")
+	}
+	return lines
+}
+
+// removeStoreSkills runs under Claude Code's setup lock, which also protects
+// the inventory shared by setup and deinit.
+func removeStoreSkills(d, store, storeName string, last bool) {
+	root, err := skillPath(d, "skills", true)
+	if err != nil {
+		return
+	}
+	prior := priorSkills(root)
+	names := make(map[string]bool)
+	for n, r := range prior {
+		if n != sharedSkill && filepath.Clean(r.Store) == filepath.Clean(store) {
+			names[n] = true
+		}
+	}
+	if storeName != "" {
+		n := sharedSkill + "-" + storeName
+		if state := inspectInstalledSkill(root, n); legacyStoreSkill(root, n, state) {
+			names[n] = true
+		}
+	}
+	if last {
+		names[sharedSkill] = true
+	}
+	changed := false
+	for _, n := range slices.Sorted(maps.Keys(names)) {
+		state := inspectInstalledSkill(root, n)
+		if !state.exists || state.protected() {
+			continue
+		}
+		dir := filepath.Join(root, n)
+		if err := os.RemoveAll(dir); err != nil {
+			say("Claude Code: could not remove the skill %s: %v.", dir, err)
+			continue
+		}
+		delete(prior, n)
+		changed = true
+		if n == sharedSkill {
+			say("Claude Code: removed the skill %s (no store is left on this machine; topictree setup claude writes it again).", dir)
+		} else {
+			say("Claude Code: removed the skill %s.", dir)
+		}
+	}
+	shared := inspectInstalledSkill(root, sharedSkill)
+	if changed && shared.exists && !shared.protected() && prior[sharedSkill].Files != nil {
+		path := filepath.Join(root, sharedSkill, skillSources)
+		if err := writeAtomic(path, skillSourcesText(prior), 0o644); err != nil {
+			say("Claude Code: could not update %s: %v.", path, err)
+		}
+	}
+}

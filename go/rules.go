@@ -13,21 +13,13 @@ import (
 	"strings"
 )
 
-// Claude Code's setup for TopicTree, done by the program after the user's
-// yes: topictree setup claude, or init's question in a terminal.
-// It writes the personal skill <Claude config folder>/skills/topictree from
-// the text built into this binary (go/assistant), and merges a static set of
-// entries into the permissions lists of the user's settings.json. Nothing else
-// in that file changes; it is backed up first. An agent never edits these
-// files by hand.
-
-//go:embed assistant/SKILL.md assistant/stops.md assistant/folder.md assistant/rules.md
+//go:embed assistant/core/*.md assistant/templates/*.md
 var assistantFS embed.FS
 
 // assistantRules are the rules every store shares, for any agent:
 // printed by topictree settings and written into the skill's description.
 func assistantRules() []string {
-	b, _ := assistantFS.ReadFile("assistant/rules.md")
+	b, _ := assistantFS.ReadFile("assistant/core/description.md")
 	var out []string
 	for _, l := range strings.Split(string(b), "\n") {
 		if strings.HasPrefix(l, "- ") {
@@ -35,23 +27,6 @@ func assistantRules() []string {
 		}
 	}
 	return out
-}
-
-// skillFiles are the skill's files as they are written, SKILL.md with the
-// shared rules in its description.
-func skillFiles() map[string][]byte {
-	files := map[string][]byte{}
-	for _, n := range []string{"SKILL.md", "stops.md", "folder.md"} {
-		b, _ := assistantFS.ReadFile("assistant/" + n)
-		files[n] = b
-	}
-	var rules []string
-	for i, r := range assistantRules() {
-		rules = append(rules, fmt.Sprintf("(%d) %s", i+1, r))
-	}
-	desc := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace("Rules in every TopicTree store: " + strings.Join(rules, " "))
-	files["SKILL.md"] = bytes.Replace(files["SKILL.md"], []byte("{{rules}}"), []byte(desc), 1)
-	return files
 }
 
 // permissionRules are entries of Claude Code's permissions lists.
@@ -145,35 +120,16 @@ func initClaude3(copy string) {
 	if d == "" || !isDir(d) {
 		return // no Claude Code on this machine
 	}
-	if skillWhole(filepath.Join(d, "skills", "topictree")) && hasRules(filepath.Join(d, "settings.json"), machineRules(copy)) && storeSkillsWhole(d) {
+	stores := skillStores(copy)
+	r := machineRules(copy)
+	if plan, err := planSkills(stores); err == nil && !skillsDiffer(d, plan) && hasRules(filepath.Join(d, "settings.json"), r) {
 		return
 	}
 	if stdinTerminal() && !agentShell() && askClaude(d) {
-		claudeSetup(d, copy, "topictree setup claude", machineRules(copy))
+		claudeSetup(d, stores, r, "")
 		return
 	}
 	say("%s", notSetUp)
-}
-
-// skillOurs says whether a skill folder is one topictree wrote: its VERSION
-// file names topictree.
-func skillOurs(dir string) bool {
-	b, err := os.ReadFile(filepath.Join(dir, "VERSION"))
-	return err == nil && strings.HasPrefix(string(b), "topictree ")
-}
-
-// skillWhole says whether TopicTree's skill is there as it writes it: its
-// folder topictree's, and every file of it present.
-func skillWhole(dir string) bool {
-	if !skillOurs(dir) {
-		return false
-	}
-	for n := range skillFiles() {
-		if fi, err := os.Lstat(filepath.Join(dir, n)); err != nil || !fi.Mode().IsRegular() {
-			return false
-		}
-	}
-	return true
 }
 
 // hasRules says whether a settings file holds every entry of r.
@@ -215,114 +171,6 @@ func hasRules(path string, r permissionRules) bool {
 		}
 	}
 	return true
-}
-
-// claudeSetup writes the personal skill and merges the entries r into the
-// config folder's settings.json, saying what it did and how to undo it; again
-// names the command that sets it up (for a skill folder left alone). A
-// settings.json the merge cannot take is refused before the skill is written.
-func claudeSetup(d, copy, again string, r permissionRules) {
-	dir := filepath.Join(d, "skills", "topictree")
-	f := filepath.Join(d, "settings.json")
-	unlock, err := lockSettings(f)
-	if err != nil {
-		die("could not add TopicTree's permission entries to %s: %v. Nothing was added.", f, err)
-	}
-	defer unlock()
-	if err := mergeable(f); err != nil {
-		die("could not add TopicTree's permission entries to %s: %v. Nothing was added.", f, err)
-	}
-	// A skill a newer topictree wrote is kept, as the start-up refresh keeps
-	// it: its rules follow that version.
-	newer := ""
-	if b, err := os.ReadFile(filepath.Join(dir, "VERSION")); err == nil {
-		if f := strings.Fields(string(b)); len(f) >= 2 && f[0] == "topictree" && versionLess(version, f[1]) {
-			newer = f[1]
-		}
-	}
-	if newer != "" {
-		say("Claude Code: kept the personal skill %s, which topictree %s wrote, newer than this topictree %s; a newer topictree writes it again.", dir, newer, version)
-	} else {
-		if err := writeSkill(dir, false, again); err != nil {
-			die("could not write the skill %s: %v", dir, err)
-		}
-		say("Claude Code: wrote the personal skill %s (topictree %s); every session lists it, with the rules shared by every store.", dir, version)
-	}
-	writeStoreSkills(d)
-	added, backup, err := mergeSettingsLocked(f, r)
-	switch {
-	case err != nil:
-		die("could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.", f, err)
-	case len(added) == 0:
-		say("Claude Code: %s already holds TopicTree's permission entries; nothing changed there.", f)
-	default:
-		say("Claude Code: added to the permissions lists of %s:", f)
-		for _, a := range added {
-			say("  %s", a)
-		}
-		if backup != "" {
-			say("The file as it was is kept in %s; to undo, remove these entries or copy that file back.", backup)
-		} else {
-			say("The file is new; to undo, delete it.")
-		}
-	}
-	say("A new Claude Code session loads the skill.")
-}
-
-// writeSkill writes the skill's files into dir and its VERSION file last. A
-// folder that topictree did not write (no VERSION file) is left alone; again
-// names the command to run once it is moved aside.
-func writeSkill(dir string, refresh bool, again string) error {
-	if isDir(dir) && !skillOurs(dir) {
-		return fmt.Errorf("the folder exists and topictree did not write it (it has no VERSION file naming topictree); move it aside and run %s again", again)
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	for n, b := range skillFiles() {
-		if err := writeAtomic(filepath.Join(dir, n), b, 0o644); err != nil {
-			return err
-		}
-	}
-	return writeAtomic(filepath.Join(dir, "VERSION"), []byte("topictree "+version+"\n"), 0o644)
-}
-
-// refreshSkill rewrites the skill that topictree wrote when an older version
-// wrote it, so that its rules follow the installed version; it never touches
-// a newer one, nor a folder topictree did not write.
-func refreshSkill() {
-	d := claudeDir()
-	if d == "" {
-		return
-	}
-	dir := filepath.Join(d, "skills", "topictree")
-	b, err := os.ReadFile(filepath.Join(dir, "VERSION"))
-	if err != nil {
-		return
-	}
-	f := strings.Fields(string(b))
-	if len(f) < 2 || f[0] != "topictree" || !versionLess(f[1], version) {
-		return
-	}
-	if err := writeSkill(dir, true, "topictree setup claude"); err != nil {
-		fmt.Fprintf(os.Stderr, "note: could not refresh the skill %s to topictree %s: %v\n", dir, version, err)
-		return
-	}
-	fmt.Fprintf(os.Stderr, "note: refreshed the skill %s from topictree %s to %s.\n", dir, f[1], version)
-	// The permissions setup claude wrote for the older version may lack this
-	// version's ask entries; only setup claude, which the user approves, adds
-	// them, so the note says so.
-	if js, err := os.ReadFile(filepath.Join(d, "settings.json")); err == nil && strings.Contains(string(js), `"Bash(topictree *)"`) {
-		var lack []string
-		for _, a := range rulesFor("").Ask {
-			if !strings.Contains(string(js), strconv.Quote(a)) {
-				lack = append(lack, a)
-			}
-		}
-		if len(lack) > 0 {
-			fmt.Fprintf(os.Stderr, "note: Claude Code's permissions lack this version's ask entries (%s), so those commands run without asking the user; topictree setup claude adds them. Tell the user.\n", strings.Join(lack, ", "))
-		}
-	}
 }
 
 // ---- the merge into settings.json

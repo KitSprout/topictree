@@ -1,3 +1,2 @@
-Claude Code: wrote the personal skill <run>/claude/skills/topictree (topictree 0.10.0); every session lists it, with the rules shared by every store.
 Claude Code: <run>/claude/settings.json already holds TopicTree's permission entries; nothing changed there.
 A new Claude Code session loads the skill.

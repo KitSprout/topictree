@@ -273,8 +273,6 @@ func (s *State) setup() {
 		}
 	} else {
 		s.refreshBinary()
-		refreshSkill()
-		refreshStoreSkills()
 		placementNote(s.copy)
 	}
 	s.host, _ = git("config", "--local", "--get", "topictree.host")

@@ -1,0 +1,22 @@
+set -eu
+R=$(dirname "$1")
+mkdir -p "$R/claude" "$1/policy/base" "$1/policy/calendar/reference"
+printf '
+skills: policy
+' >>"$1/topictree.yaml"
+printf 'when: When the user decides.
+
+Work with the review schedule.
+' >"$1/policy/decisions.md"
+printf 'when: When the user schedules a review.
+' >"$1/policy/reviews.txt"
+printf 'when: An older decision.
+' >"$1/policy/base/decisions.md"
+printf 'Follow the review calendar.
+' >"$1/policy/description.md"
+printf '# Calendar
+' >"$1/policy/calendar/SKILL.md"
+printf 'Review steps.
+' >"$1/policy/calendar/reference/steps.md"
+printf '#!/bin/sh\n' >"$1/policy/calendar/reference/run.sh"
+chmod +x "$1/policy/calendar/reference/run.sh"

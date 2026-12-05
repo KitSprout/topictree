@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -512,8 +513,13 @@ func statusJSON() {
 	} else if why := loadStore(workSource()).unusable(); why != "" {
 		unusable = jsonString(why)
 	}
-	fmt.Printf(`{"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s}`+"\n",
+	fmt.Printf(`{"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s`,
 		jsonString(st.branch), jsonString(auto), since, pending, st.seen3().n, syncStopJSON(), unusable)
+	if notices := skillStatus(st.copy); len(notices) > 0 {
+		b, _ := json.Marshal(notices)
+		fmt.Printf(`,"skill_notices":%s`, b)
+	}
+	fmt.Println("}")
 }
 
 // openReadNamed is openRead for a read that names a topic: a name the store

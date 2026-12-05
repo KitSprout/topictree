@@ -1,0 +1,11 @@
+set -eu
+mkdir -p "$(dirname "$1")/claude" "$1/skills/base"
+printf '<!-- topictree template decisions 0.10.0 -->
+when: At a review.
+Keep our local copy.
+' >"$1/skills/decisions.md"
+printf 'when: This used to be the shipped guidance.
+' >"$1/skills/base/decisions.md"
+printf '<!-- topictree template topics 99.0.0 -->
+when: At a future review.
+' >"$1/skills/topics.md"

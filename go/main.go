@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	version     = "0.10.0"
+	version     = "0.11.0"
 	trailer     = "Written-by: topictree"
 	pointerHead = "> Read this page through topictree now "
 	pointerTail = ": the decisions in force shown there override it."
@@ -48,8 +48,7 @@ func run(args []string) (code int) {
 				panic(r)
 			}
 			if rulesCall && e.code != 0 {
-				// a skill's live line that fails aborts the whole skill: rules
-				// says why on standard output and exits 0
+				// The rules command reports why it could not read on standard output.
 				fmt.Println("topictree: " + e.msg)
 				e.code = 0
 			} else if e.msg != "" {
@@ -101,6 +100,8 @@ func dispatch(cmd string, rest []string) {
 		cmdInit(rest)
 	case "setup":
 		cmdSetup(rest)
+	case "skill":
+		cmdSkill(rest)
 	case "identity":
 		cmdIdentity(rest)
 	case "fix":
@@ -237,15 +238,20 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree sync off | sync on             this store folder's automatic sync: off keeps writes here (topictree sync pushes them) and reading commands off the network
   topictree batch [--dry-run]              several writes, one JSON line each on stdin: {"args": ["entry", "<page id>"], "text": "<its text>"}; add, entry, update, checkbox, fix, refile, topic and anchor, each run with its own checks and committed in a scratch worktree;
                                           when all pass, their commits land together and one push follows; a refused line, or a write that needs the user's confirmation, lands nothing; --dry-run lands nothing
-  topictree status [--json] | status <proposal id>   the store folder: what waits to be pushed, proposed, set aside or not checked in, and the repair list's count
+  topictree status [--json] | status <proposal id>   the store folder: what waits to be pushed, proposed, set aside or not checked in, and the repair list's count; whether Claude Code's skills need setup
   topictree version [--source]
   topictree help [<command>…]             this text, or the entries of one command; help add <kind> also prints that kind of this store
   topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
                                           sets up a store folder on this machine and saves its path; a new store needs --owner; a second store is saved beside the first by the name: of its topictree.yaml;
-                                          --primary makes it the store a command that names none works in; a store with a name gets a short command, tt and its name's first letter (--cmd chooses another), and tt is the primary store's
+                                          --primary makes it the store a command that names none works in; a store with a name gets a short command, tt and its name's first letter (--cmd chooses another), and tt works in the primary or only store
   topictree deinit                         takes the store off this machine: refused while its store folder holds work the remote lacks; takes it out of the config file, removes its short command, skill and permission entries
                                           (with the last store, what the stores share too) and prints what is left to delete by hand
-  topictree setup claude | setup key        Claude Code's skill and permission entries for this store folder; the store folder's GitHub key
+  topictree setup claude [--check | --skills]   assemble the Claude Code skills and set permissions for this machine's stores; --check shows changes, --skills writes skill files only
+  topictree setup key                     the store folder's GitHub key
+  topictree skill list                    list the shipped policy templates and the store's copies and bases
+  topictree skill copy <template>         copy a template and save its base in the store for checkin
+  topictree skill diff <template>         compare the saved base and the store's copy with the shipped template
+  topictree skill rebase <template>       accept the shipped base and update the copy's marker for checkin
   topictree rules                          the store's rules for assistants (the file rules: in topictree.yaml names) and its about lines, as of the store folder's commit; always exits 0
   topictree identity [<name> | --remove]   the commit name of the Claude Code config folder in use (<name>@topictree.invalid)
   topictree worktree add <name> | worktree list | worktree remove <name> [--force]   hand changes on a branch beside the store folder
@@ -258,7 +264,7 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   --set <key>=<value> sets a field the store declares; <key>= clears it; a task's state is always --set state=<s>, whatever the store calls its state field. --test marks a record written only for testing.
   TOPICTREE_JOB=<name> names the job a write is made by (job: in its record, Job: in its commit).
   TOPICTREE_LOCK_WAIT=<seconds> sets how long a write and sync wait for the store folder's lock (30). TOPICTREE_GH, TOPICTREE_GH_CONFIG, TOPICTREE_GLAB, TOPICTREE_GLAB_CONFIG and TOPICTREE_GLAB_CREATE set gh's and glab's paths, config folders and glab's extra mr create options.
-  CLAUDE_CONFIG_DIR names the Claude Code config folder that setup claude, identity and the skill's refresh use (~/.claude when unset).
+  CLAUDE_CONFIG_DIR names the Claude Code config folder that setup claude, status and identity use (~/.claude when unset).
 Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.`
 
 // help prints every command, or, given words, only the entries whose command
@@ -483,6 +489,7 @@ func cmdStatus(args []string) {
 	if l := storesLine(); l != "" {
 		say("%s", l)
 	}
+	said(skillStatus(st.copy))
 	if b, err := os.ReadFile(st.tt("binary-version")); err == nil {
 		if f := strings.Fields(string(b)); len(f) > 0 && f[0] != version {
 			say("the store folder's hooks run topictree %s, not this call's %s (a session started before an update or after a rollback keeps the newer one); topictree init installs this call's version", f[0], version)

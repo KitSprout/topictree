@@ -1,0 +1,17 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+set -eu
+D="$R/claude/skills"
+test ! -e "$D/calendar"
+test ! -e "$D/topictree/decisions.md"
+test -f "$D/topictree-home/decisions.md"
+test -f "$D/topictree-personal/decisions.md"
+cat "$D/personal-calendar/SKILL.md" "$D/home-calendar/SKILL.md"
+sh "$TT" deinit --store home >"$R/deinit"
+grep 'removed the skill .*home-calendar' "$R/deinit"
+test ! -e "$D/home-calendar"
+test ! -e "$D/topictree-home"
+sh "$TT" setup claude --skills >/dev/null
+test ! -e "$D/personal-calendar"
+test ! -e "$D/topictree-personal"
+test -f "$D/topictree/decisions.md"
+cat "$D/calendar/SKILL.md"

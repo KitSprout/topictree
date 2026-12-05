@@ -1,0 +1,4 @@
+set -eu
+mkdir -p "$1/skills"
+printf 'Keep this copy.
+' >"$1/skills/decisions.md"

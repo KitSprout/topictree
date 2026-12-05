@@ -141,7 +141,8 @@ func TestHelpForms(t *testing.T) {
 		{"git worktree", "  topictree git "},
 		{"worktree remove", "  topictree worktree add "},
 		{"sync off", "  topictree sync off "},
-		{"setup key", "  topictree setup claude "},
+		{"setup key", "  topictree setup key "},
+		{"skill copy", "  topictree skill copy "},
 		{"discard", "  topictree confirm "},
 		{"add task", "  topictree add task "},
 		{"add note", "  topictree add note "},
@@ -181,7 +182,7 @@ func TestHelpForms(t *testing.T) {
 // and topictree/<id> branches aside).
 func TestDocsNameKnownCommands(t *testing.T) {
 	var docs []string
-	for _, g := range []string{"../README*.md", "../docs/*.md", "assistant/*.md", "../template/*.md", "../template/docs/*.md"} {
+	for _, g := range []string{"../README*.md", "../docs/*.md", "assistant/core/*.md", "assistant/templates/*.md", "../template/*.md", "../template/docs/*.md"} {
 		m, _ := filepath.Glob(g)
 		docs = append(docs, m...)
 	}

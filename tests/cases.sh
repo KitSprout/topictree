@@ -254,6 +254,10 @@ run_case() {
 				esac
 			done <"$c/env"
 		fi
+		# Short commands made by init belong to the case.
+		TT_TEST_LINK_DIR=${TT_TEST_LINK_DIR:-"$W/$name/links"}
+		mkdir -p "$TT_TEST_LINK_DIR"
+		export TT_TEST_LINK_DIR
 		# TT_STORE_DIR names the case's store folder; an env file that sets it
 		# empty leaves the store to TopicTree's config file (several stores).
 		TT_STORE_DIR="${TT_STORE_DIR-$s}" $TSH "$TT" "$@" >"$W/$name/stdout.raw" 2>"$W/$name/stderr.raw" <"$in"

@@ -3,14 +3,25 @@ allow: Read(/<store>/**)
 allow: Edit(/<store>/**)
 allow: Read(/<store>.worktrees/**)
 allow: Edit(/<store>.worktrees/**)
+allow: Bash(tt *)
 ask: Bash(topictree confirm *)
 ask: Bash(topictree init *)
 ask: Bash(topictree setup *)
 ask: Bash(topictree identity *)
 ask: Bash(topictree deinit *)
+ask: Bash(tt confirm *)
+ask: Bash(tt init *)
+ask: Bash(tt setup *)
+ask: Bash(tt identity *)
+ask: Bash(tt deinit *)
 deny: Read(/<store>.key/**)
 deny: Edit(/<store>.key/**)
+.sources
 SKILL.md
 VERSION
+decisions.md
 folder.md
+notes-tasks.md
 stops.md
+topic-pages.md
+topics.md

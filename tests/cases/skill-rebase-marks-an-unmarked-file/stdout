@@ -1,0 +1,3 @@
+skills/decisions.md: no template marker: base unknown, no update notices; topictree skill rebase decisions adds them.
+Set the base of skills/decisions.md to 0.11.0.
+Run topictree checkin skills/decisions.md skills/base/decisions.md to check them in.

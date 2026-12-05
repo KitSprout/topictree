@@ -53,7 +53,7 @@
 
 每台機器需要 git 2.38 或更新版本，以及 POSIX shell（Windows 上用 Git for Windows 的 Git Bash）。
 
-**一條指令。** 下載這個系統用的程式和 Release 的 `SHA256SUMS`，校驗檔案後放進 `~/.local/bin`（`--dir <資料夾>` 指定其他資料夾，`--version <標籤>` 指定其他 Release）。需要 `curl` 或 `wget`，以及 `sha256sum` 或 `shasum`；除了那個檔案什麼都不寫，也不會要求 root 權限。再執行一次就是更新。
+**一條指令。** 下載這個系統用的程式和 Release 的 `SHA256SUMS`，校驗檔案後放進 `~/.local/bin`（`--dir <資料夾>` 指定其他資料夾，`--version <標籤>` 指定其他 Release）。需要 `curl` 或 `wget`，以及 `sha256sum` 或 `shasum`；替換執行檔後，如果已設定資料庫和 Claude Code，會嘗試更新個人 skill。再執行一次就是更新。[離線安裝](docs/guide.zh-TW.md#離線安裝)
 
 ```
 curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
@@ -140,7 +140,7 @@ topictree log ups      # 這個主題的筆記和任務紀錄
 topictree setup claude
 ```
 
-它會寫入個人 skill `~/.claude/skills/topictree/`（有設定 `CLAUDE_CONFIG_DIR` 時寫在那裡），並在備份既有檔案後，把 TopicTree 的權限項目加進 Claude Code 的 `settings.json`；它會印出加入了什麼，以及如何還原。新增或搬移資料庫資料夾時，以及更新後提示說缺少權限項目時，要再執行一次。不需要安裝 plugin。助手 session 做的寫入會標上那個 session。
+它會將個人 skill 安裝到 `~/.claude/skills/`（有設定 `CLAUDE_CONFIG_DIR` 時寫在那裡），並在備份既有檔案後，把 TopicTree 的權限項目加進 Claude Code 的 `settings.json`；它會印出加入了什麼，以及如何還原。新增或搬移資料庫時，或 `topictree status` 提示 skill 過期、安裝程式提示需要更新權限時，請再執行一次。不需要安裝 plugin。助手 session 做的寫入會標上那個 session。
 
 ## 文件
 

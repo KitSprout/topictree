@@ -40,7 +40,9 @@ unset XDG_CONFIG_HOME
 # suite; the tests that need them set their own.
 unset TT_STORE_DIR TOPICTREE_COPY TOPICTREE_GH TOPICTREE_GH_CONFIG TOPICTREE_GLAB TOPICTREE_GLAB_CONFIG TOPICTREE_GLAB_CREATE
 CLAUDE_CONFIG_DIR="$W/no-claude"
-export CLAUDE_CONFIG_DIR
+TT_TEST_LINK_DIR="$W/links"
+mkdir -p "$TT_TEST_LINK_DIR"
+export CLAUDE_CONFIG_DIR TT_TEST_LINK_DIR
 git config --global user.name hand
 git config --global user.email hand@example.invalid
 TOK="ghp_ABCDEFGHIJKLMNOPQRSTUV0123"
@@ -597,7 +599,7 @@ esac
 OUT=$($TSH "$TT" init --dir "$W/S16" --host s16 --remote "$W/remote.git" --branch dev 2>&1 </dev/null)
 RC=$?
 show S16
-[ "$RC" = 0 ] && grep -q -x "store_dir=$W/S16" "$CF" && has "Saved the store folder's path in $CF" && ! has "Claude Code" && ok "S16a init --dir saves the store folder's path in TopicTree's config file, and asks nothing about Claude Code without a terminal" || no "S16a ($RC)"
+[ "$RC" = 0 ] && grep -q -x "store_dir=$W/S16" "$CF" && has "Saved the store folder's path in $CF" && [ -x "$TT_TEST_LINK_DIR/tt" ] && ! has "Claude Code" && ok "S16a init --dir gives the unnamed store tt and saves the store folder's path in TopicTree's config file, and asks nothing about Claude Code without a terminal" || no "S16a ($RC)"
 OUT=$(TT_STALE=999999 $TSH "$TT" status 2>&1 </dev/null)
 RC=$?
 [ "$RC" = 0 ] && has "store folder: $W/S16 (from store_dir in $CF)" && ok "S16b a later call finds the saved path, and status says where it came from" || no "S16b ($RC)"
@@ -617,7 +619,7 @@ RC=$?
 show S16
 [ "$RC" = 0 ] && [ -f "$CC/skills/topictree/SKILL.md" ] && [ -f "$CC/skills/topictree/stops.md" ] && grep -q -x "topictree $VER" "$CC/skills/topictree/VERSION" &&
 	grep -q '"Bash(git status)"' "$CC/settings.json" && grep -q '"defaultMode": "auto"' "$CC/settings.json" && grep -q '"model": "opus"' "$CC/settings.json" &&
-	grep -q '"Bash(topictree confirm \*)"' "$CC/settings.json" && grep -q -F "\"Read(/$W/S16.key/**)\"" "$CC/settings.json" &&
+	grep -q '"Bash(topictree confirm \*)"' "$CC/settings.json" && grep -q '"Bash(tt \*)"' "$CC/settings.json" && grep -q -F "\"Read(/$W/S16.key/**)\"" "$CC/settings.json" &&
 	[ -f "$CC/settings.json.topictree-backup-20261124-150000" ] && has "added to the permissions lists of $CC/settings.json:" && has "  ask: Bash(topictree confirm *)" && has "  ask: Bash(topictree setup *)" &&
 	ok "S16f setup claude writes the personal skill and merges TopicTree's entries into settings.json, keeping the rest, after a backup" || no "S16f ($RC)"
 grep -q '^description: "Use before .*Rules in every TopicTree store: (1) ' "$CC/skills/topictree/SKILL.md" && ! grep -q '{{rules}}' "$CC/skills/topictree/SKILL.md" && ok "S16g the skill's description says when to use it first, then the shared rules" || no "S16g"
@@ -628,22 +630,29 @@ printf 'topictree 0.0.1\n' >"$CC/skills/topictree/VERSION"
 printf 'old\n' >"$CC/skills/topictree/SKILL.md"
 OUT=$(CLAUDE_CONFIG_DIR="$CC" TT_STALE=999999 $TSH "$TT" topic list 2>&1 </dev/null)
 RC=$?
-[ "$RC" = 0 ] && has "note: refreshed the skill $CC/skills/topictree from topictree 0.0.1 to $VER." && grep -q -x "topictree $VER" "$CC/skills/topictree/VERSION" && grep -q '^name: topictree$' "$CC/skills/topictree/SKILL.md" && ok "S16i a call refreshes the skill an older version wrote" || no "S16i ($RC)"
-printf 'topictree 99.0.0\n' >"$CC/skills/topictree/VERSION"
-OUT=$(CLAUDE_CONFIG_DIR="$CC" TT_STALE=999999 $TSH "$TT" topic list 2>&1 </dev/null)
-! has "refreshed" && grep -q -x "topictree 99.0.0" "$CC/skills/topictree/VERSION" && ok "S16j and leaves a newer version's skill alone" || no "S16j"
+[ "$RC" = 0 ] && grep -q -x "topictree 0.0.1" "$CC/skills/topictree/VERSION" && grep -q -x old "$CC/skills/topictree/SKILL.md" &&
+	ok "S16i an ordinary call leaves the installed skill alone" || no "S16i ($RC)"
+OUT=$(CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" status 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && has "skills differ from the store files or this binary; run topictree setup claude" &&
+	ok "S16j status names the stale skill" || no "S16j ($RC)"
+OUT=$(CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" setup claude --skills 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && grep -q -x "topictree $VER" "$CC/skills/topictree/VERSION" && grep -q '^name: topictree$' "$CC/skills/topictree/SKILL.md" &&
+	ok "S16 setup updates the stale skill explicitly" || no "S16 explicit update ($RC)"
 mkdir -p "$W/claude16b/skills/topictree"
 printf 'mine\n' >"$W/claude16b/skills/topictree/SKILL.md"
 OUT=$(CLAUDE_CONFIG_DIR="$W/claude16b" $TSH "$TT" setup claude 2>&1 </dev/null)
 RC=$?
-[ "$RC" = 1 ] && has "topictree did not write it" && grep -q -x mine "$W/claude16b/skills/topictree/SKILL.md" && [ ! -e "$W/claude16b/settings.json" ] && ok "S16k a skill folder topictree did not write is left alone, and settings.json is not touched" || no "S16k ($RC)"
+[ "$RC" = 0 ] && has "topictree did not write it" && grep -q -x mine "$W/claude16b/skills/topictree/SKILL.md" && [ -f "$W/claude16b/settings.json" ] &&
+	ok "S16k setup leaves a skill folder it did not write and still sets permissions" || no "S16k ($RC)"
 printf '[1]\n' >"$W/claude16b/settings.json"
 rm -rf "$W/claude16b/skills"
 OUT=$(CLAUDE_CONFIG_DIR="$W/claude16b" $TSH "$TT" setup claude 2>&1 </dev/null)
 RC=$?
 [ "$RC" = 1 ] && has "is not a JSON object" && [ "$(cat "$W/claude16b/settings.json")" = "[1]" ] && ok "S16l a settings.json that is not an object is refused and left as it is" || no "S16l ($RC)"
 OUT=$(TT_STALE=999999 $TSH "$TT" settings 2>&1 </dev/null)
-[ "$(printf '%s\n' "$OUT" | grep -A1 '^Store ' | sed -n 2p)" = "Rules for assistants (every store):" ] && [ "$(printf '%s\n' "$OUT" | grep -c '^  - ')" -ge 3 ] && has "exactly as typed" && has "Written by an AI assistant" && ok "S16m settings prints the rules every store shares, after its first line" || no "S16m"
+[ "$(printf '%s\n' "$OUT" | grep -A1 '^Store ' | sed -n 2p)" = "Rules for assistants (every store):" ] && [ "$(printf '%s\n' "$OUT" | grep -c '^  - ')" -ge 3 ] && has "exactly as typed" && has "Written by an AI assistant" && has "skills: skills" && has "skill: shared" && has "reminders: {topic_page: true}" && ok "S16m settings prints the rules every store shares, after its first line" || no "S16m"
 rm -f "$CF"
 OUT=$(env -u TT_STORE_DIR TOPICTREE_COPY="$W/A" TT_STALE=0 $TSH "$TT" status 2>&1 </dev/null)
 RC=$?
@@ -653,13 +662,12 @@ RC=$?
 [ "$RC" = 0 ] && has "store folder: " && ! has "$W/nowhere" && ok "S16o with TT_STORE_DIR set, a TOPICTREE_COPY beside it changes nothing" || no "S16o"
 t A status
 [ "$RC" = 0 ] && ! has "old name" && ok "S16p no note when only the new name is set" || no "S16p"
-# The skill's core loads whole and stays in the session; the rarer cases are
-# reference files beside it. The core was 11,781 bytes after the split;
-# the room above it is for two more lines, so growth beyond it is a
-# decision, not a drift.
-SK="$BASE/../go/assistant"
-n=$(wc -c <"$SK/SKILL.md" | tr -d ' ')
-[ "$n" -lt 12300 ] && ok "S16q the skill's core stays short ($n bytes)" || no "S16q ($n bytes)"
+# Each core and template file loads on its own and has the same size budget.
+for f in "$BASE"/../go/assistant/core/*.md "$BASE"/../go/assistant/templates/*.md; do
+	n=$(wc -c <"$f" | tr -d ' ')
+	[ "$n" -lt 12300 ] && ok "S16 skill file ${f#*/assistant/} fits the budget ($n bytes)" || no "S16 ${f#*/assistant/} ($n bytes)"
+done
+SK="$CC/skills/topictree"
 miss=
 for f in $(sed -n 's/.*](\([a-z-]*\.md\)).*/\1/p' "$SK/SKILL.md" | sort -u); do
 	[ -f "$SK/$f" ] || miss="$miss $f"
@@ -2657,7 +2665,7 @@ fi
 
 
 echo "== S71 install.sh: the file for this system, checked against SHA256SUMS, then put in place (needs curl for file:// URLs)"
-if command -v curl >/dev/null 2>&1 && { command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1; }; then
+if command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1; then
 	mkdir -p "$W/rel71" "$W/bad71"
 	cp "$BIN"/topictree-* "$W/rel71/"
 	if command -v sha256sum >/dev/null 2>&1; then
@@ -2665,16 +2673,64 @@ if command -v curl >/dev/null 2>&1 && { command -v sha256sum >/dev/null 2>&1 || 
 	else
 		(cd "$W/rel71" && shasum -a 256 topictree-* >SHA256SUMS)
 	fi
-	OUT=$(TT_DOWNLOAD_BASE="file://$W/rel71" $TSH "$BASE/../install.sh" --dir "$W/inst71" 2>&1 </dev/null)
+fi
+if [ -f "$W/rel71/SHA256SUMS" ]; then
+	if command -v curl >/dev/null 2>&1; then
+		OUT=$(TT_DOWNLOAD_BASE="file://$W/rel71" $TSH "$BASE/../install.sh" --dir "$W/inst71" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 0 ] && [ -x "$W/inst71/topictree" ] && "$W/inst71/topictree" version | grep -q "^topictree $VER " && has "is not on the PATH" &&
+			ok "S71a install.sh downloads, checks and installs the file for this system, and says when the folder is not on the PATH" || no "S71a ($RC)"
+		cp "$W/rel71/SHA256SUMS" "$W/bad71/"
+		for f in "$W"/rel71/topictree-*; do printf 'not the program\n' >"$W/bad71/${f##*/}"; done
+		OUT=$(TT_DOWNLOAD_BASE="file://$W/bad71" $TSH "$BASE/../install.sh" --dir "$W/inst71b" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 1 ] && has "does not match its checksum" && has "nothing installed" && [ ! -e "$W/inst71b" ] &&
+			ok "S71b a file that does not match its checksum is refused and nothing is written" || no "S71b ($RC)"
+	fi
+	OUT=$($TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
 	RC=$?
-	[ "$RC" = 0 ] && [ -x "$W/inst71/topictree" ] && "$W/inst71/topictree" version | grep -q "^topictree $VER " && has "is not on the PATH" &&
-		ok "S71a install.sh downloads, checks and installs the file for this system, and says when the folder is not on the PATH" || no "S71a ($RC)"
-	cp "$W/rel71/SHA256SUMS" "$W/bad71/"
-	for f in "$W"/rel71/topictree-*; do printf 'not the program\n' >"$W/bad71/${f##*/}"; done
-	OUT=$(TT_DOWNLOAD_BASE="file://$W/bad71" $TSH "$BASE/../install.sh" --dir "$W/inst71b" 2>&1 </dev/null)
+	[ "$RC" = 0 ] && [ -x "$W/inst71local/topictree" ] && has "Run topictree setup claude" &&
+		ok "S71d offline install works without a saved store or Claude Code" || no "S71d ($RC)"
+	OUT=$(TT_STORE_DIR="$W/A" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
 	RC=$?
-	[ "$RC" = 1 ] && has "does not match its checksum" && has "nothing installed" && [ ! -e "$W/inst71b" ] &&
-		ok "S71b a file that does not match its checksum is refused and nothing is written" || no "S71b ($RC)"
+	[ "$RC" = 0 ] && has "Run topictree setup claude" &&
+		ok "S71e offline install works when Claude Code's folder is missing" || no "S71e ($RC)"
+	mkdir -p "$W/claude71"
+	printf '{"model":"custom"}\n' >"$W/claude71/settings.json"
+	OUT=$(TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71" TT_DOWNLOAD_BASE="file://$W/missing-rel71" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 0 ] && [ -f "$W/claude71/skills/topictree/.sources" ] && [ "$(cat "$W/claude71/settings.json")" = '{"model":"custom"}' ] && has "permission entries would change" &&
+		ok "S71f offline install uses the folder, updates skills, and leaves permissions alone" || no "S71f ($RC)"
+	if command -v curl >/dev/null 2>&1; then
+		mkdir -p "$W/claude71download"
+		OUT=$(TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71download" TT_DOWNLOAD_BASE="file://$W/rel71" $TSH "$BASE/../install.sh" --dir "$W/inst71download" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 0 ] && [ -f "$W/claude71download/skills/topictree/.sources" ] && [ ! -e "$W/claude71download/settings.json" ] &&
+			ok "S71g downloaded install updates skills only" || no "S71g ($RC)"
+	fi
+	rm -rf "$W/claude71/skills"
+	printf 'blocked\n' >"$W/claude71/skills"
+	OUT=$(TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 0 ] && [ -x "$W/inst71local/topictree" ] && [ "$(printf '%s\n' "$OUT" | grep -c 'Run topictree setup claude')" = 1 ] &&
+		ok "S71h the installer reports a failed skill setup and keeps the installed binary" || no "S71h ($RC)"
+	mkdir -p "$W/badlocal71"
+	cp "$W/rel71/SHA256SUMS" "$W/badlocal71/"
+	for f in "$W"/rel71/topictree-*; do printf 'not the program\n' >"$W/badlocal71/${f##*/}"; done
+	OUT=$($TSH "$BASE/../install.sh" --from "$W/badlocal71" --dir "$W/inst71local" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "does not match its checksum" && "$W/inst71local/topictree" version | grep -q "^topictree $VER " &&
+		ok "S71i a bad offline checksum leaves the installed binary in place" || no "S71i ($RC)"
+	cp -R "$W/rel71" "$W/nosums71"
+	rm "$W/nosums71/SHA256SUMS"
+	OUT=$($TSH "$BASE/../install.sh" --from "$W/nosums71" --dir "$W/inst71nosums" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "could not read $W/nosums71/SHA256SUMS" && [ ! -e "$W/inst71nosums" ] &&
+		ok "S71 offline install requires the checksum file" || no "S71 missing checksums ($RC)"
+	OUT=$($TSH "$BASE/../install.sh" --from 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "--from needs a folder" && ok "S71j a missing local folder argument is refused" || no "S71j ($RC)"
+
 	OUT=$($TSH "$BASE/../install.sh" --dir 2>&1 </dev/null)
 	RC=$?
 	[ "$RC" = 1 ] && has "--dir needs a folder" && ok "S71c a missing option value is refused" || no "S71c ($RC)"

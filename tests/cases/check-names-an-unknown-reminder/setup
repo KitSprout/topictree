@@ -1,0 +1,1 @@
+printf '\nreminders: {weekly: false}\n' >>"$1/topictree.yaml"

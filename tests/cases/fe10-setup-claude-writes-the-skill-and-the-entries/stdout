@@ -1,15 +1,21 @@
-Claude Code: wrote the personal skill <run>/claude/skills/topictree (topictree 0.10.0); every session lists it, with the rules shared by every store.
+Claude Code: wrote the skill <run>/claude/skills/topictree.
 Claude Code: added to the permissions lists of <run>/claude/settings.json:
   allow: Bash(topictree *)
   allow: Read(/<store>/**)
   allow: Edit(/<store>/**)
   allow: Read(/<store>.worktrees/**)
   allow: Edit(/<store>.worktrees/**)
+  allow: Bash(tt *)
   ask: Bash(topictree confirm *)
   ask: Bash(topictree init *)
   ask: Bash(topictree setup *)
   ask: Bash(topictree identity *)
   ask: Bash(topictree deinit *)
+  ask: Bash(tt confirm *)
+  ask: Bash(tt init *)
+  ask: Bash(tt setup *)
+  ask: Bash(tt identity *)
+  ask: Bash(tt deinit *)
   deny: Read(/<store>.key/**)
   deny: Edit(/<store>.key/**)
 The file is new; to undo, delete it.

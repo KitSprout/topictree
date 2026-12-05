@@ -1,0 +1,7 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+set -eu
+test -x "$R/links/tt"
+test -x "$R/links/ttp"
+test -f "$R/claude/skills/topictree/decisions.md"
+test ! -e "$R/claude/skills/topictree-personal"
+cat "$R/claude/skills/topictree-archive/SKILL.md"

@@ -1,0 +1,7 @@
+set -eu
+mkdir -p "$1/skills"
+printf '<!-- topictree template decisions 0.10.0 -->
+when: At a review.
+' >"$1/skills/decisions.md"
+printf 'when: In other cases.
+' >"$1/skills/topics.md"

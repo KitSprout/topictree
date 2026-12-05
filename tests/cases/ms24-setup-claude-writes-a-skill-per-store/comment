@@ -1,1 +1,1 @@
-setup claude on a machine with named stores writes a thin skill per store, topictree-<name>, whose body is the live line that prints that store's rules, and the permission entries of every store's folder.
+Setup installs the shared core and each named store's policy and situation table, with permissions for both stores.

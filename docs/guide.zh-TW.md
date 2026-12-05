@@ -35,35 +35,59 @@
 
 **Commit 名稱。** TopicTree 以資料庫的 `author` 名義 commit；資料庫沒有設定時，以 `TopicTree <host> <<host>@topictree.invalid>` 名義。在 Claude Code 裡，`topictree identity <name>` 為目前使用的設定資料夾（`CLAUDE_CONFIG_DIR`，或 `~/.claude`；這個資料夾必須已經存在）取一個專屬的名稱，由 1 到 40 個小寫字母、數字和連字號組成，以字母開頭：TopicTree 在它的 session 裡做的 commit 會帶有 `<name> <<name>@topictree.invalid>`，這樣就能分辨每個帳號的寫入。`topictree identity` 印出這個名稱，`--remove` 把它拿掉。名稱存在 TopicTree 的設定檔裡。
 
+### 離線安裝
+
+在可以連網的機器上，從 Release 頁面下載，或執行 `gh release download --pattern 'topictree-*' --pattern SHA256SUMS --dir release`。把 `install.sh`、符合離線機器系統與架構的執行檔，以及同一個 Release 的 `SHA256SUMS` 帶過去。將執行檔與檢查碼檔放在同一個資料夾，再執行下面的指令。[Releases](https://github.com/KitSprout/topictree/releases)
+
+```sh
+sh install.sh --from ./release
+```
+
+安裝程式會先用 `SHA256SUMS` 驗證執行檔，再替換原有的檔案。預設裝到 `~/.local/bin`，可用 `--dir <folder>` 指定其他位置。在 Windows 上請用 Git Bash 執行。
+
 ## 一台機器上的多個資料庫
 
 一台機器可以放好幾個資料庫，每個資料庫有自己的資料庫資料夾，例如一個個人資料庫和一個家庭資料庫。每個資料庫在自己的 `topictree.yaml` 裡為自己取名稱：`name: <name>`（小寫字母、數字和連字號，以字母開頭，最多 30 個字元），這樣它在每台機器上都是同一個名稱；它的 `about` 幾行說明它放什麼。
 
 - 對設定裡取了名稱的資料庫執行 `topictree init --dir <folder> …`，會把 `store.<name>=<folder>` 存進 TopicTree 的設定檔，放在已經存下的資料庫旁邊。第二個資料庫需要名稱；一個名稱或一個資料夾只存一次；`init` 絕不會把已存下的資料庫從設定檔裡拿掉：它會在變更任何東西之前拒絕，並說明接下來怎麼做。只有資料夾已經不再是資料庫資料夾的已存資料庫才會被取代，`init` 也會說明這一點。
 - 其中一個資料庫是主要資料庫：沒有指名資料庫的指令就在它裡面執行。`topictree init … --primary` 讓這個資料庫成為主要資料庫（設定檔裡的 `primary=<name>`）。只有一個資料庫的機器不需要設定。有兩個以上的資料庫卻沒有主要資料庫時，沒有指名資料庫的指令會被拒絕。
-- 每個有名稱的資料庫都有一個短指令，是 `init` 在程式旁邊建立的、指向 `topictree` 的連結：`tt` 加上資料庫名稱的第一個字母（`home` 是 `tth`，`personal` 是 `ttp`），或是 `--cmd <word>` 指定的字。`tth <command> …` 就是 `topictree <command> … --store home`，而 `tt` 是主要資料庫的指令。另一個資料庫、那裡已有的檔案，或 PATH 上另一個程式已經使用的字會被拒絕。`setup claude` 會加入每個指令的權限項目，就像 `topictree` 的一樣：允許 `Bash(tth *)`，並對 `topictree` 會詢問的那些指令同樣詢問。在 Windows 上，建立符號連結需要多數使用者沒有的權限，所以這個指令是硬連結，`topictree` 更新後它仍指向舊程式：更新後再執行一次 `init`。
+- 每個有名稱的資料庫都有一個短指令，是 `init` 在程式旁邊建立的、指向 `topictree` 的連結：`tt` 加上資料庫名稱的第一個字母（`home` 是 `tth`，`personal` 是 `ttp`），或是 `--cmd <word>` 指定的字。`tth <command> …` 就是 `topictree <command> … --store home`，而 `tt` 用於主要資料庫或唯一的資料庫。沒有名稱的資料庫使用 `tt`。另一個資料庫、那裡已有的檔案，或 PATH 上另一個程式已經使用的字會被拒絕。`setup claude` 會加入每個指令的權限項目，就像 `topictree` 的一樣：允許 `Bash(tth *)`，並對 `topictree` 會詢問的那些指令同樣詢問。在 Windows 上，建立符號連結需要多數使用者沒有的權限，所以這個指令是硬連結，`topictree` 更新後它仍指向舊程式：更新後再執行一次 `init`。
 - 在指令名稱之後加 `--store <name>` 指名資料庫：`topictree add note --topic boiler --store home`。放在指令名稱之前會被拒絕，這樣比對指令名稱的權限項目總是看得到這個指令。`--store all` 會在每個資料庫裡依序執行一個讀取指令（`now`、`log`、`find`、`topic list`、`settings`、`check`、`status`），每個資料庫前面有一行說明是哪個資料庫；寫入或 `--json` 只指名一個資料庫。
 - 有兩個以上的資料庫時，寫入的最後一句會說明寫進了哪個資料庫，TopicTree 印出的每個指令都帶有 `--store <name>`，提案也會記住它是在哪個資料庫裡建立的：在別的資料庫執行 `confirm`、`discard` 或 `status <id>`，會說明是哪個資料庫存著它。`topictree status` 會說明它顯示的是哪個資料庫，以及這台機器上的其他資料庫。因為資料庫缺少某個主題、頁面種類或 id 而拒絕時，會說明是哪個資料庫有它，附上它的 `--store`，並且不建議在這個資料庫 `topic add`。
 - 資料庫把給助手的規則放在自己 repository 的一個檔案裡，由 `topictree.yaml` 的 `rules: <path>` 指定（一個短檔案：最多約 200 行）。修改這個檔案需要使用者確認，就像修改設定一樣。`topictree rules --store <name>` 會印出這個資料庫的 `about` 幾行，以及資料庫資料夾目前 commit 上的規則；它不 fetch，而且一定以 0 結束，印不出來時會說明原因。
-- 在 Claude Code 的 session 裡（有設定 `CLAUDE_CODE_SESSION_ID`），寫入一個有規則檔的資料庫會被拒絕，直到這個 session 看過這些規則在寫入所依據的 commit 上的樣子為止，透過 `topictree rules` 或這個資料庫的 skill。拒絕的訊息會印出這些規則，之後就算看過了，可以重做這次寫入。session 之外的呼叫（腳本、排程 job、終端機）不受限制，使用者的 `confirm` 也不受限制。subagent 與呼叫它的 session 共用同一個 session。
+- 在 Claude Code 的 session 裡（有設定 `CLAUDE_CODE_SESSION_ID`），寫入一個有規則檔的資料庫會被拒絕，直到這個 session 看過這些規則在寫入所依據的 commit 上的樣子為止，透過 `topictree rules`。拒絕的訊息會印出這些規則，之後就算看過了，可以重做這次寫入。session 之外的呼叫（腳本、排程 job、終端機）不受限制，使用者的 `confirm` 也不受限制。subagent 與呼叫它的 session 共用同一個 session。
 - 存錯資料庫的紀錄，TopicTree 不會搬移。資料庫設定寫了 `remove_records: true` 時，`topictree repair <id> --remove` 會移除它，成為使用者確認的提案（git 歷史仍保留它）；沒有這個設定時，沒有任何 TopicTree 指令會移除有效的紀錄，只有使用者自己的 commit 可以。
 - 每個資料庫資料夾有自己的鎖、同步狀態、提案和 worktree，所以寫入一個資料庫，既不會等待也不會碰到另一個。
 
 ## 搭配 Claude Code
 
-`topictree setup claude`（或在有 Claude Code 設定資料夾的機器上，於終端機回答 `init` 的詢問「要」）會為 TopicTree 設定好 Claude Code。由助手執行時，`init` 在那裡什麼都不變更，只印出由 `setup claude` 來做這件事。所有變更都由程式自己完成，助手不會手動修改這些檔案。它在 Claude Code 的設定資料夾（`CLAUDE_CONFIG_DIR`，或 `~/.claude`）裡：
+`topictree setup claude` 為機器上存下的所有資料庫安裝個人 skill 並加入權限項目。請先啟動 Claude Code 一次，建立它的設定資料夾（`CLAUDE_CONFIG_DIR` 或 `~/.claude`）。在終端機執行 `init` 時，它會詢問是否一併設定。助手執行 `init` 時，會印出要由使用者核准的設定指令。
 
-- 寫入個人 skill `skills/topictree/`（`SKILL.md`、`stops.md`、`folder.md` 和 `VERSION`），內容來自程式內建的文字。Claude Code 每個 session 開始時都會列出它的描述，描述開頭就是每個資料庫共通的規則；其餘內容在使用 skill 時才載入。較新版本的 `topictree` 第一次有用到資料庫資料夾的呼叫，會改寫舊版本寫的 skill；針對任務或資料庫自己的種類執行 `help add <kind>` 也會，因為它會讀取資料庫；`version`、`help`、`help <command>`、`help add note`、`help add decision`、`scan` 和 `identity` 不會。不是 `topictree` 寫的資料夾不會動。
+- 只有一個資料庫時，`skills/topictree/` 放共用的核心說明、該資料庫的政策，以及連到各政策檔的情境表。有多個資料庫時，核心說明放在 `skills/topictree/`，各資料庫的描述、政策與情境表分別放在 `skills/topictree-<name>/`。
+- `setup claude --check` 顯示將變更的項目。`setup claude --skills` 更新 skill，並在權限需要更新時提示執行完整設定。`status` 用安裝時寫入的 `.sources` 清單判斷 skill 是否需要重新設定。資料庫政策變更後，各機器在執行 setup 時更新。安裝程式替換執行檔後會嘗試只更新 skill。手動替換執行檔後，請執行 `topictree setup claude`。
+- Claude Code 在每個 session 開始時列出 skill 描述。描述超過 1,536 個字元時，setup 會提醒它在清單中會被截短。設定完成後，開啟新的 session 來使用已安裝的 skill。
 - 依資料庫資料夾的路徑，在 `settings.json` 的 `permissions` 清單裡加入下列項目，檔案的其他內容都不變：
   - allow `Bash(topictree *)`，以及資料庫資料夾和它的 worktree 資料夾的 `Read`、`Edit`：`topictree` 執行時、讀取和修改這個資料夾時都不跳提示；
   - ask `Bash(topictree confirm *)`、`Bash(topictree init *)`、`Bash(topictree setup *)`、`Bash(topictree identity *)` 和 `Bash(topictree deinit *)`：確認，以及每一個會變更這台機器設定的指令，只要單獨寫成一個指令，每次都會詢問使用者（第一次設定時還沒有任何項目，由 Claude Code 自己的權限模式判斷）；
   - deny 金鑰資料夾的 `Read` 和 `Edit`。
 
-  在有多個資料庫的機器上，這些項目涵蓋 TopicTree 設定檔裡存下的每個資料庫資料夾，而每個有名稱的資料庫各有一個自己的 skill `skills/topictree-<name>/`：它的描述說明是哪個資料庫以及它的 `--store <name>`，內容只有一行即時執行的指令 `` !`topictree rules --store <name>` ``，所以每次使用這個 skill 都會印出這個資料庫目前的規則，不會有過時的副本。
-
-  已經存在的項目不會重複加入。修改既有的檔案前，`setup claude` 會先把它複製成 `settings.json.topictree-backup-<date>-<time>`；它會印出加入的每個項目和備份的路徑（它新建立的檔案不需要備份：要還原時刪掉即可）。它需要 Claude Code 的設定資料夾已經存在。要還原時，刪掉那些項目，或把備份檔複製回去；要移除 skill，刪掉 `skills/topictree/`。這些項目取決於資料庫資料夾的路徑和版本：新增或搬移資料庫資料夾，或是新版本加入了項目時，需要再執行 `setup claude`。
+  已存在的項目不會重複加入。修改既有檔案前，setup 會先備份到 `settings.json.topictree-backup-<date>-<time>`。要還原權限，移除印出的項目或還原備份。新增或搬移資料庫，或安裝程式提示權限需要更新時，請再執行 setup。
 
 允許規則只涵蓋單獨執行的 `topictree`：前面設了變數的呼叫（`NAME=value topictree …`），或與其他指令串在一起的呼叫，在預設權限模式下都會交給使用者確認。這些規則作用於 Claude Code 自己的工具，不作用於 git 或其他程式。手動修改不能碰的地方（只能新增的紀錄資料夾裡的紀錄、隱藏檔、排除的路徑），由 `topictree checkin` 和 commit 檢查擋下；清單檔的修改會變成提案。
+
+### 資料庫政策與其他 skill
+
+資料庫的 `skills/` 資料夾由資料庫管理，也可在 `topictree.yaml` 用 `skills:` 指定路徑。內建政策範本有 `decisions`、`notes-tasks`、`topics` 與 `topic-pages`。資料庫裡同名的檔案優先。新增政策檔時，第一行寫 `when: <情境>`，就會在情境表多一列。資料庫要補充的描述放在 `description.md`，現行規則仍放在 `rules:` 指定的檔案。
+
+- `topictree skill list` 會列出範本、使用情境，以及資料庫副本所依據的基準。
+- `topictree skill copy <template>` 建立帶有版本標記的副本，並將原始範本存到 `skills/base/`。請一併 check in 這兩個檔案。沒有標記的副本仍會用作資料庫政策，setup 和 status 會提示其基準未知。
+- Setup 提示範本有更新時，執行 `topictree skill diff <template>`，查看存下的基準和你的副本與內建範本各有哪些差異。修改副本後，用 `topictree skill rebase <template>` 更新標記和基準。它會保留你的修改，也可以為既有副本加上第一個標記。請一併 check in 副本與基準。若存下的基準比目前的執行檔更新，請先升級執行檔，再查看差異。
+
+其他 skill 放在各自有 `SKILL.md` 的子資料夾裡。只有一個資料庫時，安裝名稱沿用資料夾名稱。有多個資料庫時，安裝名稱以資料庫名稱加上連字號開頭。`base`、`topictree` 和 `topictree-*` 是保留名稱。Setup 將範本的基準保留在資料庫中。要用完整的自訂 skill，請設定 `skill: own`，並把它的 `SKILL.md` 與支援檔案放在資料庫的 skill 資料夾。Setup 會安裝這個 skill，取代該資料庫原本組裝的 skill。
+
+**升級手動修改過的個人 skill。** 手動固定的舊 skill 的 `VERSION` 可能只寫了版本號，或寫的是較新的執行檔版本。如果 setup 或 status 提示有這種 skill，對每個改過的內建範本執行 `topictree skill copy`，把改動移到副本裡。將其他政策檔移入資料庫的 skill 資料夾並加上 `when:` 行，也可以用 `skill: own` 安裝完整的自訂 skill。如果資料庫已有移過去的政策，便可略過複製。將訊息指出的舊資料夾移到一旁，再執行 `topictree setup claude`。若有其他方式安裝、setup 無法替換的資料夾，也會列出。
+
+在 `topictree.yaml` 設定 `reminders: {topic_page: false}`，即可關閉寫入紀錄後的主題頁提醒。預設開啟。`topictree settings` 會顯示 skill 資料夾、skill 模式與提醒設定。
 
 ## 資料庫裡有什麼
 
@@ -98,7 +122,7 @@
 | 同步 | `sync`、`sync off`、`sync on`、`resolve`、`resolve --drop <n>` |
 | 檢查 | `check [--full]`、`check -w <worktree>`、`check file`、`check --staged`、`check changes`、`scan`、`repair <id or path>` |
 | 分支 | `worktree add\|list\|remove`、`git [-w <worktree>] <command>`、`pr create\|list\|view\|drop` |
-| 設定 | `init`、`setup claude`、`setup key`、`identity`、`version` |
+| 設定 | `init`、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
 
 - 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`，否則在 stdin 一直開著的地方（例如某些助理的 shell）會一直等待。
 - `--set <key>=<value>` 設定資料庫宣告的欄位，`<key>=` 則清空它；狀態一律寫成 `--set state=<s>`，不論資料庫把它的狀態欄位叫什麼。
@@ -211,14 +235,14 @@
 `topictree deinit` 讓機器離開一個資料庫；在有多個資料庫的機器上，用 `--store <name>` 指名是哪一個。每次執行時 Claude Code 都會詢問使用者（它的詢問項目）。
 
 1. 只要資料庫資料夾裡還有刪掉它就會遺失的東西，它就會拒絕，什麼都不變更：還沒推送的 commit、等待中的提案、`resolve` 擱置的 commit、中斷的寫入或同步、資料庫資料夾裡沒有 commit 的修改、有 commit 不在遠端任何分支上的分支（包括還沒推送的 pull request 分支），或是有沒有 commit 的修改、或有 commit 不在遠端任何分支上的 worktree。`topictree status` 和 `topictree worktree list` 會列出它們：先逐一推送、確認或捨棄、重做後丟棄，或 check in。等待使用者合併的 pull request 分支已經在遠端，不會擋住它。
-2. 它把這個資料庫從 TopicTree 的設定檔拿掉（如果它是主要資料庫，連同 `primary` 那一行），並移除它的短指令、它的 skill `skills/topictree-<name>/`，以及它在 Claude Code `settings.json` 裡的權限項目：它路徑的 `Read`、`Edit` 和 deny 項目，以及它短指令的項目，修改前先備份檔案。各資料庫共用的部分（`Bash(topictree *)` 和詢問項目、skill `skills/topictree/`、`tt`）會留到機器的最後一個資料庫離開時；那時 `deinit` 也會移除它們，之後再執行 `setup claude` 會重新寫入。
+2. 它把這個資料庫從 TopicTree 的設定檔拿掉（如果它是主要資料庫，連同 `primary` 那一行），並移除它的短指令、它的 skill `skills/topictree-<name>/`、其他 skill，以及它在 Claude Code `settings.json` 裡的權限項目：它路徑的 `Read`、`Edit` 和 deny 項目，以及它短指令的項目，修改前先備份檔案。各資料庫共用的部分（`Bash(topictree *)` 和詢問項目、skill `skills/topictree/`、`tt`）會留到機器的最後一個資料庫離開時；那時 `deinit` 也會移除它們，之後再執行 `setup claude` 會重新寫入。從多個資料庫變成只剩一個時，執行 setup，以單一資料庫的名稱配置安裝剩下的政策與其他 skill。
 3. 它不刪除任何資料夾，並印出留給使用者的事：刪掉資料庫資料夾、它的 worktree 資料夾 `<store folder>.worktrees/` 和金鑰資料夾 `<store folder>.key/`；在 GitHub 上，從 repository 的設定移除這個資料庫資料夾的 deploy key。等待使用者合併的 pull request 會留下來，由使用者在 host 上合併或關閉（`topictree pr drop topictree/<id>` 只是讓資料庫資料夾忘掉這個分支）。
 
 先手動刪掉的資料庫資料夾，`deinit` 一樣會把它從設定檔和 Claude Code 的設定裡拿掉。之前搬移過的資料庫資料夾，會留下舊路徑的 `Read` 和 `Edit` 的 `allow` 項目：由使用者從 `settings.json` 移除（助手不修改這個檔案），或把備份 `settings.json.topictree-backup-<date>-<time>` 複製回去；備份保存的是當時的檔案，所以複製回去會丟掉之後所有的變更，不論是不是 TopicTree 做的。
 
 ## 執行成本
 
-- **Session 開始時（Claude Code，執行過 `topictree setup claude`）：** 不執行任何 hook。個人 skill 的描述（含共通規則）和其他 skill 一起列出；`SKILL.md`（安裝後約 13 KB，含共通規則）只在使用 skill 時載入，`stops.md` 和 `folder.md` 只在遇到它們的情況時才讀。
+- **Session 開始時（Claude Code，執行過 `topictree setup claude`）：** Claude Code 會列出已安裝的 skill 描述。使用 skill 時載入 `SKILL.md`，並在遇到對應情境時讀取連結的政策與參考檔。
 - **讀取指令：** 讀取資料庫資料夾；不連網路，除非上次 fetch 已超過一分鐘（這時 fetch 一次）。
 - **寫入指令：** 一次 fetch、一次 commit、一次 push。它在變更前後各讀一次資料庫，pre-commit hook 和 push 前的檢查會再讀；讀取的時間隨紀錄數增加，而拒收規則的掃描只涵蓋之前沒掃過的文字。
 - 不呼叫模型，沒有背景行程，兩次呼叫之間什麼都不執行。

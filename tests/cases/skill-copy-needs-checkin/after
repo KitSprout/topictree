@@ -1,0 +1,4 @@
+set -eu
+head -n 1 "$1/skills/decisions.md"
+tail -n +2 "$1/skills/decisions.md" | cmp - "$1/skills/base/decisions.md"
+git -C "$1" status --short --untracked-files=all

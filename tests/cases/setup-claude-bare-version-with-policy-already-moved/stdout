@@ -1,0 +1,6 @@
+Claude Code: left the hand-pinned old skill <run>/claude/skills/topictree as it is.
+  Move <run>/claude/skills/topictree aside and run topictree setup claude again.
+Claude Code: wrote the skill <run>/claude/skills/calendar.
+Claude Code: permission entries would change in <run>/claude/settings.json. Run topictree setup claude to update them.
+skills/decisions.md: no template marker: base unknown, no update notices; topictree skill rebase decisions adds them.
+A new Claude Code session loads the skill.

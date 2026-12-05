@@ -1,0 +1,4 @@
+set -eu
+printf '
+reminders: {topic_page: false}
+' >>"$1/topictree.yaml"

@@ -54,7 +54,7 @@ var (
 
 // The keys of topictree.yaml, by place. The surface listing prints them.
 var (
-	topKeys      = []string{"owners", "format", "timezone", "language", "name", "rules", "remove_records", "about", "lists", "tree", "detail", "fields", "kinds", "kind_key", "todo", "states", "paths", "operations", "default_route", "refuse", "sync", "author", "trailers", "host"}
+	topKeys      = []string{"owners", "format", "timezone", "language", "name", "rules", "skills", "skill", "reminders", "remove_records", "about", "lists", "tree", "detail", "fields", "kinds", "kind_key", "todo", "states", "paths", "operations", "default_route", "refuse", "sync", "author", "trailers", "host"}
 	gone2TopKeys = []string{"lists", "todo"} // format 2's: read to name them (key-gone)
 	treeKeys     = []string{"levels"}
 	stateKeys    = []string{"category", "needs"}
@@ -63,6 +63,7 @@ var (
 	opKeys       = []string{"delete", "rename", "move"}
 	refuseKeys   = []string{"secrets", "personal_data", "allow", "add"}
 	authorKeys   = []string{"name", "email"}
+	reminderKeys = []string{"topic_page"}
 
 	idSources   = []string{"frontmatter", "date"}
 	topicRoles  = []string{"required", "optional", "none"}
@@ -215,6 +216,10 @@ type Settings struct {
 	MailLines   map[int]bool    // the lines of owners' entries and of author.email, where an e-mail address is meant
 	Problems    []Problem
 	Warnings    []Problem // format 3: what is accepted with a warning, which no count holds
+
+	Skills            string // the store folder that holds the assistant's skill files
+	OwnSkill          bool   // skill: own installs a complete skill from that folder
+	TopicPageReminder bool
 }
 
 func defaultStates() []StateValue {
@@ -240,18 +245,20 @@ func defaultStateNeeds(state string) [][]string {
 
 func defaultSettings() *Settings {
 	s := &Settings{
-		Language:    "en",
-		Lists:       "lists/",
-		Records:     "records/",
-		Pages:       "pages/",
-		Levels:      []string{"area"},
-		States:      defaultStates(),
-		Operations:  map[string]string{"delete": "ask", "rename": "ask", "move": "ask"},
-		Refuse:      map[string]bool{"secrets": true, "personal_data": false}, // personal data only where a store turns it on
-		Sync:        "merge",
-		LeftOut:     map[string]bool{},
-		MailLines:   map[int]bool{},
-		RefuseLines: map[int]bool{},
+		Language:          "en",
+		Skills:            "skills",
+		TopicPageReminder: true,
+		Lists:             "lists/",
+		Records:           "records/",
+		Pages:             "pages/",
+		Levels:            []string{"area"},
+		States:            defaultStates(),
+		Operations:        map[string]string{"delete": "ask", "rename": "ask", "move": "ask"},
+		Refuse:            map[string]bool{"secrets": true, "personal_data": false}, // personal data only where a store turns it on
+		Sync:              "merge",
+		LeftOut:           map[string]bool{},
+		MailLines:         map[int]bool{},
+		RefuseLines:       map[int]bool{},
 	}
 	s.Zone, s.Loc = machineZone()
 	s.ZoneNote = "topictree.yaml names none"
@@ -667,6 +674,27 @@ func (l *loader) top(root *yaml.Node) {
 				l.add(v.Line, "value", "rules", t, "a file's path in the store", "a path such as AGENTS.md: relative, without .. or a hidden part, not topictree.yaml", "the store has no rules file")
 			}
 		}
+	}
+	if v := get("skills"); v != nil {
+		if t, ok := l.text(v, "skills", "skills/ is used"); ok {
+			t = strings.TrimSuffix(t, "/")
+			if insidePath(t) && !strings.EqualFold(strings.SplitN(t, "/", 2)[0], ".git") && t != settingsFile {
+				s.Skills = t
+			} else {
+				l.add(v.Line, "value", "skills", t, "a folder's path in the store", "a relative path such as skills", "skills/ is used")
+			}
+		}
+	}
+	if v := get("skill"); v != nil {
+		t, ok := l.choice(v, "skill", []string{"shared", "own"}, "the shared skill is used")
+		s.OwnSkill = ok && t == "own"
+	}
+	if v := get("reminders"); v != nil && l.mapping(v, "reminders", "the topic-page reminder stays on") {
+		l.each(v, "reminders", reminderKeys, false, func(key string, k, val *yaml.Node) {
+			if t, ok := l.choice(val, "reminders."+key, truthValues, "the topic-page reminder stays on"); ok {
+				s.TopicPageReminder = t == "true"
+			}
+		})
 	}
 	if v := get("remove_records"); v != nil {
 		if t, ok := l.text(v, "remove_records", "no record is removed"); ok {
