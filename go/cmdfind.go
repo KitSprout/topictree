@@ -23,7 +23,7 @@ var (
 	findFlags        = []string{"--json", "--text"} // and format 3's --test, which the hint leaves out so format 2's stays as it was
 	findParts        = []string{"record", "page", "entry", "checkbox"}
 	// --by's own words: what each groups by.
-	byWords = []string{"topic", "kind", "state", "day", "week", "month", "quarter", "year", "also", "detail"}
+	byWords = []string{"topic", "kind", "state", "page", "day", "week", "month", "quarter", "year", "also", "detail"}
 	periods = []string{"day", "week", "month", "quarter", "year"}
 
 	reDay     = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
@@ -35,7 +35,7 @@ var (
 // byKey is one --by key: what its table groups by.
 type byKey struct {
 	arg   string // as given; its table's name
-	what  string // topic, kind, state, period, also, detail, level or field
+	what  string // topic, kind, state, page, period, also, detail, level or field
 	level int    // a tree level, 1 at the top
 	field *Field
 }
@@ -58,6 +58,7 @@ type findQuery struct {
 	text     bool
 	test     bool              // find --test: the test records only (format 3's tests)
 	numbered map[string]string // a word that is a task's number: the task's id, lower case
+	source   source            // for page kinds whose template declares a title
 }
 
 // parseFind reads find's arguments; it knows nothing of the store yet.
@@ -397,6 +398,7 @@ func cmdFind(args []string) {
 	sto := openReadNamed(q.topic)
 	s, c := sto.Settings, sto.Cat
 	q.check(s)
+	q.source = sto.from
 	q.numberWords(c)
 	var node *TreeNode
 	if q.topic != "" {

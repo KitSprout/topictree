@@ -19,9 +19,12 @@ import (
 // a table of shares its share, in tenths of a percent.
 type totalsRow struct {
 	Value string
-	None  bool // the row of the items without a value
+	Title string
+	Path  string // for a page whose kind has no title
+	None  bool   // the row of the items without a value
 	Count int
 	Share int
+	Sums  []*totalsSum
 }
 
 // totalsTable is the table of one --by key.
@@ -111,6 +114,11 @@ func (q *findQuery) one(it *Item, k byKey) (string, int) {
 		return "", holdsNone
 	case "kind":
 		return it.Kind, holdsValue
+	case "page":
+		if it.Page != nil {
+			return it.Page.Path, holdsValue
+		}
+		return "", holdsNone
 	case "state":
 		st, ok := q.stateOf(it)
 		switch {
@@ -192,16 +200,40 @@ func (q *findQuery) several(it *Item, k byKey) (values []string, state int) {
 	return values, holdsValue
 }
 
-// rowsOf turns counts into rows: periods in order of time, anything else the
+// rowsOf totals each group. Periods are in order of time, anything else the
 // largest count first and then by value.
-func rowsOf(counts map[string]int, byTime bool) []totalsRow {
+func (q *findQuery) rowsOf(groups map[string][]*Item, k byKey) []totalsRow {
 	var rows []totalsRow
-	for v, n := range counts {
-		rows = append(rows, totalsRow{Value: v, Count: n})
+	titled := map[*PageKind]bool{}
+	for v, items := range groups {
+		r := totalsRow{Value: v, Count: len(items), Sums: sumFields(items, q.sums)}
+		if k.what == "page" {
+			pg := items[0].Page
+			if pg.ID != "" {
+				r.Value = pg.ID
+			}
+			k := pg.Kind
+			hasTitle, checked := titled[k]
+			if !checked {
+				hasTitle = uses(k.Path, "title") || k.Builtin && k.Template == ""
+				if !hasTitle && k.Template != "" && q.source != nil {
+					if b, err := q.source.bytes(k.Template); err == nil {
+						hasTitle = uses(string(b), "title")
+					}
+				}
+				titled[k] = hasTitle
+			}
+			if hasTitle {
+				r.Title = pg.Title
+			} else if pg.ID != "" {
+				r.Path = pg.Path
+			}
+		}
+		rows = append(rows, r)
 	}
 	sort.Slice(rows, func(i, j int) bool {
 		a, b := rows[i], rows[j]
-		if !byTime && a.Count != b.Count {
+		if k.what != "period" && a.Count != b.Count {
 			return a.Count > b.Count
 		}
 		return naturalLess(a.Value, b.Value)
@@ -278,14 +310,15 @@ func (q *findQuery) totals(items []*Item) *Totals {
 		tb := &totalsTable{Key: k.arg, Number: k.what == "field" && k.field.Type == "number"}
 		tb.Shares = !(k.what == "also" || k.what == "detail" || (k.what == "field" && k.field.Many))
 		tb.Involved = !tb.Shares || k.what == "level"
-		counts, involved, none := map[string]int{}, map[string]int{}, 0
+		groups, involved := map[string][]*Item{}, map[string][]*Item{}
+		var none []*Item
 		for _, it := range counted {
 			if tb.Shares {
 				switch v, state := q.one(it, k); state {
 				case holdsValue:
-					counts[v]++
+					groups[v] = append(groups[v], it)
 				case holdsNone:
-					none++
+					none = append(none, it)
 				case holdsPending:
 					tb.Pending++
 				case holdsInvalid:
@@ -295,7 +328,7 @@ func (q *findQuery) totals(items []*Item) *Totals {
 			if tb.Involved {
 				vs, state := q.several(it, k)
 				for _, v := range vs {
-					involved[v]++
+					involved[v] = append(involved[v], it)
 				}
 				switch state {
 				case holdsPending:
@@ -305,18 +338,25 @@ func (q *findQuery) totals(items []*Item) *Totals {
 				}
 			}
 		}
-		tb.Rows = rowsOf(counts, k.what == "period")
+		tb.Rows = q.rowsOf(groups, k)
 		share(tb.Rows)
-		if none > 0 {
-			tb.Rows = append(tb.Rows, totalsRow{None: true, Count: none})
+		if len(none) > 0 {
+			tb.Rows = append(tb.Rows, totalsRow{None: true, Count: len(none), Sums: sumFields(none, q.sums)})
 		}
-		tb.InvolvedRows = rowsOf(involved, false)
+		tb.InvolvedRows = q.rowsOf(involved, k)
 		t.Tables = append(t.Tables, tb)
 	}
-	for _, f := range q.sums {
+	t.Sums = sumFields(counted, q.sums)
+	return t
+}
+
+// sumFields sums the same fields for a row or for all counted items.
+func sumFields(items []*Item, fields []*Field) []*totalsSum {
+	var sums []*totalsSum
+	for _, f := range fields {
 		ts := &totalsSum{Field: f.Name}
 		sum, scale := new(big.Rat), 0
-		for _, it := range counted {
+		for _, it := range items {
 			fv := fieldOf(it, f)
 			switch {
 			case fv == nil || contains(it.Inherited, f.Name): // never an inherited copy
@@ -338,9 +378,9 @@ func (q *findQuery) totals(items []*Item) *Totals {
 			}
 		}
 		ts.Sum = plainNumber(sum.FloatString(scale))
-		t.Sums = append(t.Sums, ts)
+		sums = append(sums, ts)
 	}
-	return t
+	return sums
 }
 
 func percent(tenths int) string { return strconv.Itoa(tenths/10) + "." + strconv.Itoa(tenths%10) }
@@ -365,6 +405,12 @@ func printRows(w io.Writer, rows []totalsRow, shares bool) {
 		if r.None {
 			return "(none)"
 		}
+		if r.Title != "" {
+			return r.Value + "  " + r.Title
+		}
+		if r.Path != "" {
+			return r.Value + "  " + r.Path
+		}
 		return r.Value
 	}
 	for _, r := range rows {
@@ -382,6 +428,12 @@ func printRows(w io.Writer, rows []totalsRow, shares bool) {
 		line := fmt.Sprintf("  %s%s  %*d", name(r), strings.Repeat(" ", wide-len([]rune(name(r)))), digits, r.Count)
 		if shares && !r.None {
 			line += fmt.Sprintf("  %*s", marks, percent(r.Share)+"%")
+		}
+		for i, s := range r.Sums {
+			if i == 0 && shares && r.None {
+				line += strings.Repeat(" ", marks+2)
+			}
+			line += "  " + s.Field + " " + s.text()
 		}
 		fmt.Fprintln(w, line)
 	}
@@ -401,7 +453,11 @@ func (t *Totals) printText(w io.Writer) {
 			}
 		}
 		if tb.Involved && (len(tb.InvolvedRows) > 0 || !tb.Shares) {
-			fmt.Fprintf(w, "involved, by %s (one item may appear under several values):\n", tb.Key)
+			note := "one item may appear under several values"
+			if len(t.Sums) > 0 {
+				note += "; sums count such an item under each value"
+			}
+			fmt.Fprintf(w, "involved, by %s (%s):\n", tb.Key, note)
 			printRows(w, tb.InvolvedRows, false)
 			if out != "" && !tb.Shares {
 				fmt.Fprintln(w, "  left out: "+out)
@@ -409,12 +465,47 @@ func (t *Totals) printText(w io.Writer) {
 		}
 	}
 	for _, s := range t.Sums {
-		line := "sum of " + s.Field + ": " + s.Sum
-		if out := leftOut(s.Pending, s.Invalid); out != "" {
-			line += " (left out: " + out + ")"
-		}
-		fmt.Fprintln(w, line)
+		fmt.Fprintln(w, "sum of "+s.Field+": "+s.text())
 	}
+}
+
+func (s *totalsSum) text() string {
+	if out := leftOut(s.Pending, s.Invalid); out != "" {
+		return s.Sum + " (left out: " + out + ")"
+	}
+	return s.Sum
+}
+
+func (r totalsRow) json(value func(string) string, shares bool) string {
+	v, sh := "null", "null"
+	if !r.None {
+		v, sh = value(r.Value), percent(r.Share)
+	}
+	row := fmt.Sprintf(`{"value":%s,"count":%d`, v, r.Count)
+	if shares {
+		row += `,"share":` + sh
+	}
+	if r.Title != "" {
+		row += `,"title":` + jsonText(r.Title)
+	}
+	if r.Path != "" {
+		row += `,"path":` + jsonText(r.Path)
+	}
+	var sums, left []string
+	for _, s := range r.Sums {
+		field := jsonText(s.Field)
+		sums = append(sums, field+":"+jsonText(s.Sum))
+		if s.Pending > 0 || s.Invalid > 0 {
+			left = append(left, fmt.Sprintf(`%s:{"pending":%d,"invalid":%d}`, field, s.Pending, s.Invalid))
+		}
+	}
+	if len(sums) > 0 {
+		row += `,"sums":{` + strings.Join(sums, ",") + "}"
+	}
+	if len(left) > 0 {
+		row += `,"sums_left_out":{` + strings.Join(left, ",") + "}"
+	}
+	return row + "}"
 }
 
 // json writes the totals as the JSON contract has them.
@@ -429,18 +520,14 @@ func (t *Totals) json() string {
 		if tb.Shares {
 			var rows []string
 			for _, r := range tb.Rows {
-				if r.None {
-					rows = append(rows, fmt.Sprintf(`{"value":null,"count":%d,"share":null}`, r.Count))
-				} else {
-					rows = append(rows, fmt.Sprintf(`{"value":%s,"count":%d,"share":%s}`, value(r.Value), r.Count, percent(r.Share)))
-				}
+				rows = append(rows, r.json(value, true))
 			}
 			groups = append(groups, key+"["+strings.Join(rows, ",")+"]")
 		}
 		if tb.Involved {
 			var rows []string
 			for _, r := range tb.InvolvedRows {
-				rows = append(rows, fmt.Sprintf(`{"value":%s,"count":%d}`, value(r.Value), r.Count))
+				rows = append(rows, r.json(value, false))
 			}
 			involved = append(involved, key+"["+strings.Join(rows, ",")+"]")
 		}

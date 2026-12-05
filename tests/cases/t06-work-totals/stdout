@@ -7,25 +7,25 @@
 
 counted: 6; without a main topic: 0; topic not in the tree: 0; test records left out: 0
 by group:
-  hardware  4  66.7%
-  software  2  33.3%
-involved, by group (one item may appear under several values):
-  software  1
+  hardware  4  66.7%  hour 6.5 (left out: 1 pending)
+  software  2  33.3%  hour 0 (left out: 1 invalid)
+involved, by group (one item may appear under several values; sums count such an item under each value):
+  software  1  hour 1.5
 by domain:
-  sensor  3  50.0%
-  tool    2  33.3%
-  power   1  16.7%
-involved, by domain (one item may appear under several values):
-  tool  1
-involved, by detail (one item may appear under several values):
-  imu  2
-  tof  1
-involved, by product (one item may appear under several values):
-  a1  3
-  b2  2
+  sensor  3  50.0%  hour 3.5 (left out: 1 pending)
+  tool    2  33.3%  hour 0 (left out: 1 invalid)
+  power   1  16.7%  hour 3
+involved, by domain (one item may appear under several values; sums count such an item under each value):
+  tool  1  hour 1.5
+involved, by detail (one item may appear under several values; sums count such an item under each value):
+  imu  2  hour 2 (left out: 1 pending)
+  tof  1  hour 0 (left out: 1 pending)
+involved, by product (one item may appear under several values; sums count such an item under each value):
+  a1  3  hour 2 (left out: 1 pending)
+  b2  2  hour 3 (left out: 1 pending)
 by customer:
-  acme    2  66.7%
-  globex  1  33.3%
-  (none)  2
+  acme    2  66.7%  hour 2 (left out: 1 pending)
+  globex  1  33.3%  hour 3
+  (none)  2         hour 1.5
   left out: 1 invalid
 sum of hour: 6.5 (left out: 1 pending, 1 invalid)
