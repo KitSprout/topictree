@@ -1,0 +1,5 @@
+update
+task-2026-11-02/2026-11-05/1
+--set
+hour=3
+--was-pending

@@ -7,4 +7,5 @@ when: Writing or updating a topic page, another page, an entry, a checkbox or an
 - An attachment is checked in with `topictree checkin <path>`; write its key text and path into its page or a note, so `topictree find` finds it.
 - "A topic's page" is in the topic-pages folder; pages of the kinds the store declares are other pages. Where the user's words could mean either, say in one line which one you wrote.
 - In a page's entry sections, add entries; change one only when the user asks. A section the store protects changes only by the user's hand.
+- Fill a pending entry field with `topictree update <entry id> --set <field>=<value> --was <old value>` (or `--was-pending`).
 - To store a pointer to an entry or a checkbox (in a task's `blocked_by`, say), first give it an id that stays: `topictree anchor <id>`.

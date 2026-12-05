@@ -1,0 +1,17 @@
+format: 3
+owners: [owner@example.invalid]
+timezone: UTC
+fields:
+  hour: {type: number, pending: "~", kinds: [task]}
+  source: {type: text, kinds: [task]}
+kinds:
+  task:
+    path: '{date} {title}.md'
+    id: date
+    entries:
+      - upper: "## Log"
+        start: "- {date} {title} [{hour}]"
+paths:
+  'tasks/': {kind: task}
+  'tasks/2026-11-02 Append.md': {write: append}
+  'tasks/2026-11-03 Frozen.md': {write: frozen}

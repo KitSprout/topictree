@@ -114,7 +114,7 @@ sh install.sh --from ./release
 |---|---|
 | 讀取 | `now [<topic>]`（依狀態列出未完成的任務；指定主題時，列出它有效的決定、未完成的任務和頁面）、`topic list`（主題樹）、`log <topic>`、`find`（紀錄、頁面、條目和核取方塊，可篩選並附總計；`--json` 給程式用）、`settings`、`status` |
 | 紀錄 | `add decision`、`add note`、`fix`、`refile`、`topic add`、`topic update`、`topic rename`、`topic merge` |
-| 任務與頁面 | `add task`、`add <kind>`、`entry <page id>`（已關閉的任務用 `--after-close`）、`update <id>`（任務的狀態連同它的文字、核取方塊的狀態、頁面的欄位）、`checkbox <page id>`、`anchor <entry or checkbox id>` |
+| 任務與頁面 | `add task`、`add <kind>`、`entry <page id>`（已關閉的任務用 `--after-close`）、`update <id>`（任務的狀態連同它的文字、核取方塊的狀態、頁面的欄位或條目的欄位）、`checkbox <page id>`、`anchor <entry or checkbox id>` |
 | 清單 | `value add <field or list file> <value>`（某個欄位清單或主題樹的一個值） |
 | 批次 | `batch [--dry-run]`：一次多筆紀錄、任務與頁面的寫入，從 stdin 每筆一行 JSON，全部一起落地或全都不寫（見下方「Job 與腳本」） |
 | 手動修改 | `checkin <path>…` check in 在資料庫資料夾裡直接修改的內容：頁面、`topictree.yaml`、清單檔、資料庫自己的檔案 |
@@ -163,6 +163,9 @@ sh install.sh --from ./release
 - **不會改變任何東西的寫入不會進行**，任何時候都一樣：一個條目的日期、文字（忽略空白，區分大小寫）和欄位都與任務已有的某個條目相同時，會印出 `Already: <task> holds this entry (…); nothing written.`；要求已關閉的任務改成它本來就是的關閉狀態時，會印出 `Already: <task> is <state> already, so the text was not added.`，並列出接下來的兩種做法（結案後補記一筆條目，或重新開啟任務）：兩者都以 exit 0 結束。只要腳本依來源為它的條目標日期（`--date`），而且任務的狀態自那之後沒有改變，對同一個來源再執行一次也不會重複寫入任何東西：任務重新開啟後再重複一次的關閉是新的變更，會再寫入一次它的條目。
 - **關閉之後**，遲來的回覆或修補要透過 `topictree entry <task> --after-close`：條目的標題以標記 `(after close)` 開頭，狀態不變。對已關閉的任務，其他不變更狀態的條目都會被拒絕。在已關閉的任務上，最後一個沒有這個標記的條目就是關閉條目。
 - 手動關閉、沒有關閉條目的任務，會在下一次帶文字執行 `update <task> --set state=<that closed state>` 時得到它。
+- `topictree update <entry id> --set <field>=<value> --was <old value>` 變更條目起始行範本中由資料庫宣告的一個欄位，已關閉任務的條目也可以更新。指令會拒絕變更 `{date}`、`{time}`、`{title}` 及起始行範本以外的欄位。使用不穩定的 ID（例如 `<page id>/<date>/<n>`）時，必須加上 `--was` 或 `--was-pending`。若 ID 有錨點，這兩個選項可省略。用 `--was-pending` 比對欄位設定的待填文字，例如 `topictree update <entry id> --set hour=3 --was-pending`。shell 可能把未加引號的 `~` 展開成家目錄。
+- 舊值會以此次寫入所依據的 commit 為準來比對。同一天的兩筆條目仍可能有相同的舊值，因此請核對指令輸出及 commit 訊息所列的修改前後兩行。要撤銷變更，請設回原值，並用 `--was` 指定剛寫入的值。`edit` 頁面依寫入路由處理，`append` 頁面就地修改時須經確認，`frozen` 頁面則拒絕這項變更。
+- 更新最後一筆條目時，可能與另一台機器在它後面新增條目的變更發生衝突。同步停止且 `topictree resolve` 將更新擱置後，重新執行更新指令會在新的基準上再比對一次舊值。變更欄位也會改變任務條目用來判斷 `Already` 的比對值。再用原本的欄位值執行原先的 `entry` 指令，會新增第二筆條目。
 - 核取方塊：`topictree checkbox <page id>` 加入一個未完成的核取方塊（它的那一行從 stdin 傳入）；`topictree update <checkbox id> --set state=<s>` 把它關閉、丟棄或重新打開，不需要文字；核取方塊只分未完成、完成、丟棄三種，所以它接受資料庫中各類的第一個狀態（預設為 `todo`、`done`、`dropped`）。
 
 `topictree git` 在資料庫資料夾或 worktree 裡執行一小組 git 指令（`status`、`log`、`show`、`diff`、`branch`、`worktree list`、`fetch`、`commit`、`push`、`pull`、`merge`），參數依每個指令的清單重新組成；其他任何指令都會被拒絕。

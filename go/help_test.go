@@ -160,8 +160,8 @@ func TestHelpForms(t *testing.T) {
 			t.Errorf("help %s: got %q, want an entry starting %q", c.words, out, c.want)
 		}
 	}
-	if out := helpEntries(lines, []string{"update"}); len(out) < 4 {
-		t.Errorf("help update: %d lines, want its four forms", len(out))
+	if out := helpEntries(lines, []string{"update"}); !strings.Contains(strings.Join(out, "\n"), updateEntryUsage) {
+		t.Errorf("help update: missing the entry form in %q", out)
 	}
 	// Words from an option group or the description are no command.
 	for _, w := range [][]string{{"--amends"}, {"now", "open"}} {
