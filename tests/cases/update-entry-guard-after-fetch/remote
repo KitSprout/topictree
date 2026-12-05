@@ -1,0 +1,6 @@
+set -e
+page='tasks/2026-11-01 Count.md'
+sed 's/Measured \[~\]/Measured [4]/' "$1/$page" >"$1/new"
+mv "$1/new" "$1/$page"
+git -C "$1" -c user.name=Editor -c user.email=owner@example.invalid commit -qm 'Fill the reading' -- "$page"
+git -C "$1" push -q "$2" dev

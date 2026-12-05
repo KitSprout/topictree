@@ -434,43 +434,14 @@ func entryLine(sto *Store, k *PageKind, sec EntrySection, in entryInput, pageDat
 			}
 		default:
 			f := s.Field(h)
-			v, ok := in.vals[h]
-			if f != nil && f.Pending != nil && v == *f.Pending {
-				ok = false // the field's pending text, given as a value: the same as not giving it
+			v, why := entryValue(sto, f, in.vals[h])
+			if why != "" {
+				return "", nil, why
 			}
-			switch {
-			case ok && v != "":
-				if f != nil {
-					switch f.Type {
-					case "number", "date", "time":
-						if valueOfType(f.Type, v) == "" || (f.Type == "date" && !realDate(v)) {
-							return "", nil, fmt.Sprintf("--set %s: '%s' is not %s", h, v, aKind(f.Type))
-						}
-					case "list":
-						if lf := sto.Lists.Fields[h]; lf != nil {
-							lv := lf.Lookup(v)
-							switch {
-							case lv == nil:
-								return "", nil, fmt.Sprintf("--set %s: '%s' is not a value of %s", h, v, lf.Path)
-							case lv.Retired:
-								return "", nil, fmt.Sprintf("--set %s: '%s' is retired in %s: it takes no new entries", h, lv.Name, lf.Path)
-							}
-							v = lv.Name
-						}
-					case "link":
-						if !isLink(v) {
-							return "", nil, fmt.Sprintf("--set %s: '%s' is not a link", h, v)
-						}
-					}
-				}
-				vals[h] = v
-			case f != nil && f.Pending != nil:
-				vals[h] = *f.Pending
-			case lt.typ[h] != "":
+			if v == "" && lt.typ[h] != "" && (f == nil || f.Pending == nil) {
 				return "", nil, fmt.Sprintf("the entry's line, '%s', holds {%s}, %s: give it with --set %s=<value>", sec.Start, h, aKind(lt.typ[h]), h)
-			default:
-				vals[h] = ""
 			}
+			vals[h] = v
 		}
 	}
 	if in.date != "" && !contains(names, "date") {
@@ -488,6 +459,41 @@ func entryLine(sto *Store, k *PageKind, sec EntrySection, in entryInput, pageDat
 		return "", nil, fmt.Sprintf("the entry's line as written, '%s', does not read back as an entry of the template '%s'; %s", line, sec.Start, hint)
 	}
 	return line, vals, ""
+}
+
+// entryValue checks a supplied line field and gives its spelling for writing.
+func entryValue(sto *Store, f *Field, v string) (string, string) {
+	if f == nil {
+		return v, ""
+	}
+	if f.Pending != nil && (v == "" || v == *f.Pending) {
+		return *f.Pending, ""
+	}
+	if v == "" {
+		return "", ""
+	}
+	switch f.Type {
+	case "number", "date", "time":
+		if valueOfType(f.Type, v) == "" || (f.Type == "date" && !realDate(v)) {
+			return "", fmt.Sprintf("--set %s: '%s' is not %s", f.Name, v, aKind(f.Type))
+		}
+	case "list":
+		if lf := sto.Lists.Fields[f.Name]; lf != nil {
+			lv := lf.Lookup(v)
+			switch {
+			case lv == nil:
+				return "", fmt.Sprintf("--set %s: '%s' is not a value of %s", f.Name, v, lf.Path)
+			case lv.Retired:
+				return "", fmt.Sprintf("--set %s: '%s' is retired in %s: it takes no new entries", f.Name, lv.Name, lf.Path)
+			}
+			v = lv.Name
+		}
+	case "link":
+		if !isLink(v) {
+			return "", fmt.Sprintf("--set %s: '%s' is not a link", f.Name, v)
+		}
+	}
+	return v, ""
 }
 
 // pageLines splits a page's content into its lines, without the empty one a
@@ -859,8 +865,7 @@ func readsClean(pg *PageFile) bool {
 
 // noArchive refuses a generated write into a frozen or add-only folder:
 // TopicTree's generated writes never go into such a file's body; a hand
-// edit there is checked in with checkin, for the user's confirmation. update,
-// which changes labels only, does not call this.
+// edit there is checked in with checkin, for the user's confirmation.
 func noArchive(sto *Store, p string) {
 	noBodyWrite3(sto.Settings, p)
 }

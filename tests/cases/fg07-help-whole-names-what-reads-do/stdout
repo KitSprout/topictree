@@ -19,6 +19,8 @@ topictree 0.10.0. Text goes on stdin, best through a quoted heredoc, which keeps
   topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <key>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>]
                                           a task's state, with its text on stdin, written as an entry; asking a closed task for the state it has writes nothing ("Already")
   topictree update <checkbox id> --set state=<s>   a checkbox closed, dropped or reopened; it takes no text
+  topictree update <entry id> --set <field>=<value> [--was <old value> | --was-pending]
+                                          changes a field in the entry line; an unstable id requires --was or --was-pending
   topictree update <id> [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--set <key>=<value>]…   a page's fields; <key>= clears one; no text
   topictree update <task> --renumber      a task whose number another machine took meanwhile gets a new one; given alone
   topictree checkbox <page id> [--section '<heading>']   an open checkbox, its one line on stdin
