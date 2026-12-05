@@ -146,8 +146,8 @@ func (s *State) writeFiles(j *fileJob) {
 	sto.mustWrite()
 	phase = "build"
 	set := j.build(sto, base, j)
-	// The change is checked as any write is: each file it writes passes the
-	// rules, and the store holds no problem after it that it does not hold now.
+	// Each changed file passes the rules and has no disallowed topic links.
+	// The change also leaves the store with no new problems.
 	over := &overSource{base: base, put: map[string][]byte{}, gone: map[string]bool{}}
 	blobs := map[string][]byte{} // path -> content; nil for a file that goes
 	for _, o := range set.ops {
@@ -181,13 +181,16 @@ func (s *State) writeFiles(j *fileJob) {
 	case side != nil:
 		if a := sideAt(over); a != nil {
 			afterSet = a.s
-			bad, scoped = scopedIntroduced(side, a, paths)
+			before, after, ok := scopedChangeProblems(side, a, paths)
+			if ok {
+				bad, scoped = writeProblems(before, after, paths), true
+			}
 		}
 	}
 	if !scoped {
 		after := loadStore(over)
 		afterSet = after.Settings
-		bad = introduced(loadStore(base).Problems, after.Problems)
+		bad = writeProblems(loadStore(base).Problems, after.Problems, paths)
 	}
 	for _, p := range paths {
 		if blobs[p] == nil {
@@ -198,7 +201,7 @@ func (s *State) writeFiles(j *fileJob) {
 		}
 	}
 	if len(bad) > 0 {
-		die("the change would bring a problem: %s Nothing written.", bad[0].plain())
+		refuseWriteProblem(bad[0])
 	}
 	// Format 3: a file of an add-only folder takes no write of TopicTree's
 	// own, so it is refused before anything is proposed; a record is

@@ -903,6 +903,9 @@ func pageSets(sto *Store, k *PageKind, o *wopts, in *pageInput, cmd string, note
 	for _, a := range o.sets {
 		f := keys[a.key]
 		todoKey := k.Name == s.TodoKind && contains(todoPageKeys, a.key)
+		if (todoKey && a.key == "owner") || manyListField(f) {
+			rejectCommaSet(a.key, a.value)
+		}
 		switch {
 		case a.value == "":
 			die("--set %s= clears a key, and a new page has nothing to clear. Nothing written.", a.key)
@@ -1036,7 +1039,7 @@ func addPage(kind string, o *wopts, text string, asTodo bool) {
 		t := strings.TrimSpace(o.val["--topic"])
 		switch {
 		case k.Topic == "none" && (o.has["--topic"] || o.has["--also"] || o.has["--detail"]):
-			die("the kind '%s' takes no topic (topic: none in %s), so --topic, --also and --detail do not go with it. Nothing written.", k.Name, settingsFile)
+			die(topiclessKind+" --topic, --also and --detail do not go with it. Nothing written.", k.Name)
 		case k.Topic == "required" && t == "":
 			die("%s needs --topic <t>: %s page names its main topic, a node of the store's tree (topictree topic list prints it). Nothing written.", cmd, aKind(k.Name))
 		case strings.Contains(t, ","):
@@ -1233,8 +1236,8 @@ var entryOptions = []string{"--section '<heading>'", "--time <hh>:<mm>", "--date
 
 // addEntry is entry <page id>, and update <task> --set state=<s>: an entry
 // appended to a section of the page, and for a task the state the entry sets,
-// written into the page's state field in the same commit, with owner, recheck
-// and blocked_by when they are given.
+// written into the page's state field in the same commit. A close clears
+// each of owner and recheck when the command omits it and the state does not need it.
 func addEntry(id string, o *wopts, text string) {
 	// entry <id> on any page, update <task> --set state=<s>
 	op := "entry"
@@ -1361,6 +1364,9 @@ func addEntry(id string, o *wopts, text string) {
 		roleCleared := map[string]bool{}
 		for _, a := range o.sets {
 			if state != "" && contains(todoPageKeys, a.key) {
+				if a.key == "owner" {
+					rejectCommaSet(a.key, a.value)
+				}
 				at := -1
 				for i := range role {
 					if role[i].key == a.key {
@@ -1444,12 +1450,30 @@ func addEntry(id string, o *wopts, text string) {
 				}
 			}
 		}
+		var cleared []string
 		if state != "" {
 			var changes []keyChange
 			if pg.State != state {
 				changes = append(changes, keyChange{key: s.TodoState, values: []string{state}})
 			}
 			changes = append(changes, role...)
+			if state != pg.stateOrFirst(s) && isClosed(stateCategory(s, state)) {
+				for _, field := range []struct {
+					key      string
+					required bool
+				}{{"recheck", state == "monitoring"}, {"owner", state == "waiting"}} {
+					hv := pg.FM.Header[field.key]
+					if field.required || hv == nil || hasSet(o, field.key) {
+						continue
+					}
+					changes = append(changes, keyChange{key: field.key})
+					value := hv.Text
+					if len(hv.Items) > 0 {
+						value = joinList(hv.Items)
+					}
+					cleared = append(cleared, strings.TrimSpace(field.key+" "+value))
+				}
+			}
 			if len(changes) > 0 {
 				was := strings.Count(content, "\n")
 				if content, why = rewriteKeys(base, pg.Path, content, changes, "topictree update"); why != "" {
@@ -1556,7 +1580,10 @@ func addEntry(id string, o *wopts, text string) {
 		set.title, set.body = verb+": "+lead+summary(pg.Title), text
 		set.done = fmt.Sprintf("Recorded %s for %s as %s (%s)", state, id, eid, pg.Path)
 		if repair {
-			set.done += ": its closing entry, which the close by hand left out"
+			set.done += ": its closing entry, which the close by hand left out; nothing was cleared automatically"
+		}
+		if len(cleared) > 0 {
+			set.done += fmt.Sprintf("; cleared: %s", strings.Join(cleared, ", "))
 		}
 		return set
 	}})

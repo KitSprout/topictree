@@ -428,16 +428,37 @@ func scopedProblems(ps []Problem, paths []string) []Problem {
 // change reaches topictree.yaml or a list file, which the whole store's
 // comparison checks.
 func scopedIntroduced(b, a *scopeSide, changed []string) (bad []Problem, ok bool) {
+	before, after, ok := scopedChangeProblems(b, a, changed)
+	return introduced(before, after), ok
+}
+
+func scopedChangeProblems(b, a *scopeSide, changed []string) (before, after []Problem, ok bool) {
 	if b == nil || a == nil || settingsChange(changed, b.s, a.s) {
-		return nil, false
+		return nil, nil, false
 	}
 	set, ok := affected(b, a, changed)
 	if !ok {
-		return nil, false
+		return nil, nil, false
 	}
-	before := scopedProblems(b.store(set).Problems, set)
-	after := scopedProblems(a.store(set).Problems, set)
-	return introduced(before, after), true
+	return scopedProblems(b.store(set).Problems, set), scopedProblems(a.store(set).Problems, set), true
+}
+
+// writeProblems also reports disallowed topic links left in the changed files.
+func writeProblems(before, after []Problem, changed []string) []Problem {
+	var previous []Problem
+	for _, p := range before {
+		if p.Code != pageTopicDisallowed || !contains(changed, p.Path) {
+			previous = append(previous, p)
+		}
+	}
+	return introduced(previous, after)
+}
+
+func refuseWriteProblem(p Problem) {
+	if p.Code == pageTopicDisallowed {
+		die("the change would leave a problem: %s Nothing written.", p.plain())
+	}
+	die("the change would bring a problem: %s Nothing written.", p.plain())
 }
 
 // changedBetween lists the files that differ between two of git's trees (a

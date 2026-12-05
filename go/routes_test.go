@@ -135,6 +135,7 @@ var routeRows = []struct {
 	{"rec-derived-minute", []any{fixed("blocked_by")}, "", "file"},
 	{"rec-derived-anchor", []any{fixed("blocked_by")}, "", "file"},
 	{"rec-more", nil, "note", "file"},
+	{pageTopicDisallowed, []any{fixed("journal"), fixed("also")}, "journal", "file"},
 }
 
 func TestRoutes(t *testing.T) {

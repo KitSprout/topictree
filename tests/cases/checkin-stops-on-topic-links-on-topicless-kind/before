@@ -1,0 +1,1 @@
+printf '\n%s\n' '### 09:30 An update' >>"$1/journal/2026-12-01.md"

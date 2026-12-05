@@ -1,0 +1,12 @@
+format: 3
+owners: [owner@example.com]
+kinds:
+  journal:
+    path: '{date}.md'
+    id: date
+    topic: none
+    entries:
+      - start: '### {time} {title}'
+paths:
+  'journal/': {kind: journal}
+  'lists/': {kind: list}

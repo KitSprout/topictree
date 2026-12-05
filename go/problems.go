@@ -150,6 +150,11 @@ func routeOfProblem(code, kind, key string) string {
 // value, a topic, a page kind, a state or a tree level.
 const nameForm = "lowercase letters and digits, with hyphens only between them"
 
+const (
+	pageTopicDisallowed = "page-topic-none"
+	topiclessKind       = "the kind '%[1]s' takes no topic (topic: none in topictree.yaml), so"
+)
+
 // problemText holds every problem's wording: what is wrong, then how to fix
 // it. Both take the same arguments, by number. The surface listing prints this
 // table, so a new problem or a changed wording shows in its diff.
@@ -394,7 +399,7 @@ var problemText = map[string][2]string{
 	"page-no-date-id-field": {"%[1]s page takes its id from its date, and this one has none: it sits outside the kind's path, and its date field %[2]s holds no date.", "fill in %[2]s, or move the page to where the kind's path points."},
 	// pages: keys and values
 	"page-no-topic":     {"the frontmatter has no topic, which %[1]s page needs.", "add topic: with a value of the tree (topictree topic list prints them) or an open topic (topictree find --kind topic lists them)."},
-	"page-topic-none":   {"%[1]s page has no main topic, so topic: is not read.", "remove topic:, or change the kind's topic in topictree.yaml."},
+	pageTopicDisallowed: {topiclessKind + " %[2]s: does not go with it.", "remove %[2]s:, or change the kind's topic in topictree.yaml."},
 	"page-detail-child": {"detail: '%[1]s' is not a child of the page's topic '%[2]s'.", "name the topic's own children, or correct the topic."},
 	"page-state":        {"%[1]s: '%[2]s' is not a state of this store (%[3]s).", "write one of them."},
 	"page-needs":        {"the task page is %[1]s and has no %[2]s.", "add %[3]s to its frontmatter."},

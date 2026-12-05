@@ -124,6 +124,13 @@ func TestRecordProblems(t *testing.T) {
 			map[string]string{settingsFile: "format: 3\nowners: [o@example.com]\ntimezone: Asia/Taipei\npaths:\n  'records/': {kind: record}\n  'lists/': {kind: list}\n", "lists/area.md": "- storage: Disks.\n"},
 			map[string][3]string{a1: {"todo", "topic: storage\n", "A todo"}, a2: {"progress", "ref: " + a1 + "\n", "Progress."}}, nil,
 			[]string{"00a1:4 rec-todo3", "00a2:4 rec-todo3"}},
+		{"topic links on a kind that takes no topic",
+			map[string]string{
+				settingsFile:    head3 + folders3 + "  'journal/': {kind: journal}\nkinds:\n  journal: {path: '{date}.md', id: date, topic: none}\n",
+				"lists/area.md": "- storage: Disks.\n",
+			}, nil,
+			map[string]string{"journal/2026-12-01.md": "---\ntopic: storage\nalso: [storage]\ndetail:\n---\n# Journal\n"},
+			[]string{"2026-12-01:2 page-topic-none", "2026-12-01:3 page-topic-none", "2026-12-01:4 page-topic-none"}},
 		{"files that are not records", smallStore, map[string][3]string{a1: note("")},
 			map[string]string{"records/readme.md": "x\n", "records/2026-11/10/notes.txt": "x\n", "records/2026-11/10/deep/" + a2 + ".md": "x\n", "records/.keep": "", "records/2026-11/.DS_Store": "x"},
 			[]string{"00a2:1 rec-path", "readme:1 rec-path"}},
@@ -247,8 +254,12 @@ func TestRecordProblems(t *testing.T) {
 			}
 			for _, p := range c.Problems {
 				produced[p.Code] = true
-				if p.Stops || !strings.HasPrefix(p.Path, "records/") || strings.Contains(p.Msg+p.Fix, "%!") {
-					t.Errorf("a record's problem stops no writing command, names its file and has every argument: %+v", p)
+				folder := "records/"
+				if p.Code == pageTopicDisallowed {
+					folder = "journal/"
+				}
+				if p.Stops || !strings.HasPrefix(p.Path, folder) || strings.Contains(p.Msg+p.Fix, "%!") {
+					t.Errorf("a problem names its file, has every argument and allows writes elsewhere: %+v", p)
 				}
 			}
 		})

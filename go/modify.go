@@ -540,6 +540,9 @@ func setFields(id string, keys []string, given map[string][]string, cleared map[
 			// A value is written under its present name, and a retired one is
 			// refused, as every writing command does.
 			for i, v := range given[key] {
+				if key == "also" || key == "detail" || (todo && key == "owner") || manyListField(s.Field(key)) {
+					rejectCommaSet(key, v)
+				}
 				given[key][i] = presentName(sto, key, v, &notes)
 			}
 			// A task's parent: a task page, written by its id, never itself or

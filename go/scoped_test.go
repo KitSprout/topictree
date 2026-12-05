@@ -745,7 +745,7 @@ func checkinAgainstWhole(t *testing.T, label string, base source, ch scopeChange
 	if fmt.Sprint(g) != fmt.Sprint(w) {
 		t.Errorf("%s: tasks closed without an entry:\nscoped: %v\nwhole store: %v", label, g, w)
 	}
-	gb, wb := problemLinesOf(checkinIntroduced(side, base, over)), problemLinesOf(introduced(loadStore(base).Problems, want.Problems))
+	gb, wb := problemLinesOf(checkinProblems(side, base, over)), problemLinesOf(writeProblems(loadStore(base).Problems, want.Problems, changed))
 	if strings.Join(gb, "\n") != strings.Join(wb, "\n") {
 		t.Errorf("%s: the problems it brings:\nscoped:\n  %s\nwhole store:\n  %s", label, strings.Join(gb, "\n  "), strings.Join(wb, "\n  "))
 	}

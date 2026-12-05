@@ -667,9 +667,8 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		if ps := after.Settings.Problems; len(ps) > 0 {
 			die("the %s given still has a problem: %s Nothing written.", settingsFile, ps[0].plain())
 		}
-	} else if bad := checkinIntroduced(side, base, over); len(bad) > 0 {
-		// What the change brings, not what the files already held.
-		die("the change would bring a problem: %s Nothing written.", bad[0].plain())
+	} else if bad := checkinProblems(side, base, over); len(bad) > 0 {
+		refuseWriteProblem(bad[0])
 	}
 	var changes []nameStatus
 	touchesSettings := false
@@ -852,18 +851,17 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 	s.finish(doneLine(files))
 }
 
-// checkinIntroduced gives the problems a check-in brings: by the scoped check
-// where the store before it was read scoped, else by the whole store before
-// and after.
-func checkinIntroduced(side *scopeSide, base source, over *overSource) []Problem {
+// checkinProblems checks the changed files and what they affect.
+func checkinProblems(side *scopeSide, base source, over *overSource) []Problem {
+	paths := laid(over)
 	if side != nil {
 		if a := sideAt(over); a != nil {
-			if bad, ok := scopedIntroduced(side, a, laid(over)); ok {
-				return bad
+			if before, after, ok := scopedChangeProblems(side, a, paths); ok {
+				return writeProblems(before, after, paths)
 			}
 		}
 	}
-	return introduced(loadStore(base).Problems, loadStore(over).Problems)
+	return writeProblems(loadStore(base).Problems, loadStore(over).Problems, paths)
 }
 
 // shownChange is a change as a successful write prints it: the whole of it
