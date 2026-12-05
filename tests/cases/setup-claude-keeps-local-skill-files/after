@@ -1,0 +1,9 @@
+set -eu
+D="$(dirname "$1")/claude/skills/topictree"
+test ! -e "$D/retired.md"
+test -L "$D/local-link"
+cat "$D/SKILL.md" "$D/local-link"
+if grep -E 'local-link|local notes' "$D/.sources"; then exit 1; fi
+R=$(dirname "$1")
+TT="$(dirname "$0")/../../bin/topictree"
+TT_STORE_DIR="$1" CLAUDE_CONFIG_DIR="$R/claude" sh "$TT" setup claude --check

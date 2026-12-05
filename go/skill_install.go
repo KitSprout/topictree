@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -72,41 +73,32 @@ func sameSkill(root string, p *skillPlan, current skillSourceRecord) bool {
 	if current.Store != p.manifest.Store || !maps.Equal(current.Sources, p.manifest.Sources) || len(current.Files) == 0 {
 		return false
 	}
-	dir, err := skillPath(root, p.name, true)
-	if err != nil {
+	if current.Files["VERSION"] == "" || (p.core || p.policy) && current.Files["SKILL.md"] == "" {
 		return false
 	}
-	n := 0
-	err = filepath.WalkDir(dir, func(path string, e os.DirEntry, err error) error {
-		if err != nil || e.IsDir() {
-			return err
+	for rel := range p.files {
+		if current.Files[rel] == "" {
+			return false
 		}
-		rel, err := filepath.Rel(dir, path)
+	}
+	for rel, hash := range current.Files {
+		if !insidePath(rel) {
+			return false
+		}
+		file, err := skillPath(root, p.name+"/"+rel, false)
 		if err != nil {
-			return err
+			return false
 		}
-		rel = filepath.ToSlash(rel)
-		if rel == skillSources {
-			return nil
+		info, err := os.Lstat(file)
+		if err != nil || !info.Mode().IsRegular() || p.files[rel].executable != (info.Mode()&0o111 != 0) {
+			return false
 		}
-		n++
-		if !e.Type().IsRegular() || current.Files[rel] == "" {
-			return fmt.Errorf("unexpected skill file %s", path)
+		b, err := os.ReadFile(file)
+		if err != nil || hash != skillHash(b) {
+			return false
 		}
-		info, err := e.Info()
-		if err != nil {
-			return err
-		}
-		b, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if current.Files[rel] != skillHash(b) || p.files[rel].executable != (info.Mode()&0o111 != 0) {
-			return fmt.Errorf("changed skill file %s", path)
-		}
-		return nil
-	})
-	return err == nil && n == len(current.Files)
+	}
+	return true
 }
 
 func skillsDiffer(d string, plan skillLayout) bool {
@@ -254,7 +246,7 @@ func updateSkills(d string, plan skillLayout, check bool) error {
 		if sharedProtected {
 			files[skillSources] = skillSourcesText(next[name])
 		}
-		if err := putSkill(root, name, files, plan.folders[name].files, check); err != nil {
+		if err := putSkill(root, name, files, plan.folders[name].files, prior[name].Files, check); err != nil {
 			return err
 		}
 	}
@@ -286,7 +278,7 @@ func updateSkills(d string, plan skillLayout, check bool) error {
 	}
 	if files := changes[sharedSkill]; files != nil {
 		files[skillSources] = skillSourcesText(next)
-		if err := putSkill(root, sharedSkill, files, plan.folders[sharedSkill].files, check); err != nil {
+		if err := putSkill(root, sharedSkill, files, plan.folders[sharedSkill].files, prior[sharedSkill].Files, check); err != nil {
 			return err
 		}
 	} else if !sharedProtected {
@@ -321,13 +313,117 @@ func skillSourcesText(v any) []byte {
 	return append(b, '\n')
 }
 
-func putSkill(root, name string, files map[string][]byte, inputs map[string]skillInput, check bool) error {
+// keepLocalSkillFiles carries local files into the staged skill without
+// following links. The old folder stays intact until the replacement succeeds.
+// An empty fresh path lists the files for a setup check.
+func keepLocalSkillFiles(from, fresh, installed string, managed map[string]string) ([]string, error) {
+	managedDirs := make(map[string]bool)
+	for rel := range managed {
+		for parent := path.Dir(rel); parent != "." && parent != "/"; parent = path.Dir(parent) {
+			managedDirs[parent] = true
+		}
+	}
+	type folderMode struct {
+		path string
+		mode os.FileMode
+	}
+	var folders []folderMode
+	var local []string
+	err := filepath.WalkDir(from, func(file string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(from, file)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(fresh, rel)
+		rel = filepath.ToSlash(rel)
+		original := filepath.Join(installed, filepath.FromSlash(rel))
+		conflict := func() error {
+			return fmt.Errorf("local skill file %s would be overwritten. Move it aside and run topictree setup claude again", original)
+		}
+		if entry.IsDir() {
+			if fresh == "" {
+				return nil
+			}
+			info, err := entry.Info()
+			if err != nil {
+				return err
+			}
+			folders = append(folders, folderMode{target, info.Mode()})
+			if !managedDirs[rel] {
+				if err := os.MkdirAll(target, 0o755); err != nil {
+					if os.IsExist(err) {
+						return conflict()
+					}
+					return fmt.Errorf("could not preserve local skill folder %s: %w", original, err)
+				}
+			}
+			return nil
+		}
+		if _, ok := managed[rel]; ok || entry.Type().IsRegular() && (rel == "VERSION" || rel == skillSources) {
+			return nil
+		}
+		local = append(local, rel)
+		if fresh == "" {
+			return nil
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return fmt.Errorf("could not preserve local skill file %s: %w", original, err)
+		}
+		if entry.Type()&os.ModeSymlink != 0 {
+			link, readErr := os.Readlink(file)
+			if readErr != nil {
+				return readErr
+			}
+			err = os.Symlink(link, target)
+		} else {
+			err = os.Link(file, target)
+		}
+		if os.IsExist(err) {
+			return conflict()
+		}
+		if err != nil {
+			return fmt.Errorf("could not preserve local skill file %s: %w", original, err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, folder := range slices.Backward(folders) {
+		info, err := os.Lstat(folder.path)
+		if err == nil && info.IsDir() {
+			err = os.Chmod(folder.path, folder.mode)
+		}
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+	}
+	return local, nil
+}
+
+func putSkill(root, name string, files map[string][]byte, inputs map[string]skillInput, managed map[string]string, check bool) error {
 	dir := filepath.Join(root, name)
+	state := inspectInstalledSkill(root, name)
 	if check {
+		if state.exists {
+			local, err := keepLocalSkillFiles(dir, "", dir, managed)
+			if err != nil {
+				return err
+			}
+			if len(local) > 0 {
+				say("Claude Code: would keep local files in %s:", dir)
+				for _, rel := range local {
+					say("  %s", rel)
+				}
+			}
+		}
 		say("Claude Code: would write the skill %s.", dir)
 		return nil
 	}
-	if inspectInstalledSkill(root, name).protected() {
+	if state.protected() {
 		return fmt.Errorf("%s changed during setup; run topictree setup claude again", dir)
 	}
 	if err := os.MkdirAll(root, 0o755); err != nil {
@@ -358,14 +454,22 @@ func putSkill(root, name string, files map[string][]byte, inputs map[string]skil
 		}
 	}
 	backup := filepath.Join(tmp, "old")
-	had := inspectInstalledSkill(root, name).exists
-	if had {
+	state = inspectInstalledSkill(root, name)
+	if state.protected() {
+		return fmt.Errorf("%s changed during setup; run topictree setup claude again", dir)
+	}
+	var local []string
+	if state.exists {
 		if err := os.Rename(dir, backup); err != nil {
 			return err
 		}
+		local, err = keepLocalSkillFiles(backup, fresh, dir, managed)
 	}
-	if err := os.Rename(fresh, dir); err != nil {
-		if had {
+	if err == nil {
+		err = os.Rename(fresh, dir)
+	}
+	if err != nil {
+		if state.exists {
 			if restore := os.Rename(backup, dir); restore != nil {
 				keep = true
 				return fmt.Errorf("%w; the previous skill is in %s: %v", err, backup, restore)
@@ -374,6 +478,12 @@ func putSkill(root, name string, files map[string][]byte, inputs map[string]skil
 		return err
 	}
 	say("Claude Code: wrote the skill %s.", dir)
+	if len(local) > 0 {
+		say("Claude Code: kept local files in %s:", dir)
+		for _, rel := range local {
+			say("  %s", rel)
+		}
+	}
 	return nil
 }
 

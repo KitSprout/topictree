@@ -116,7 +116,7 @@ func TestPageProblems(t *testing.T) {
 			"Tasks/blocked.md":    "---\nid: 20261114-090000-nas-0036\nstatus: waiting\nblocked_by: 20261114-090000-nas-0034\nowner: [owner]\n---\n# Blocked by a page\n",
 			"Tasks/nowhere.md":    "---\nid: 20261114-090000-nas-0037\nblocked_by: 20261114-090000-nas-ffff\n---\n# Blocked by nothing\n",
 		}, []string{"Daily/2026-11-14.md:2 page-topic-none", "Memos/bad-topic.md:3 rec-node", "Memos/no-topic.md:1 page-no-topic",
-			"Tasks/monitoring.md:4 rec-date", "Tasks/nowhere.md:3 rec-ref-page", "Tasks/odd-state.md:3 page-state",
+			"Tasks/monitoring.md:1 page-needs", "Tasks/monitoring.md:4 rec-date", "Tasks/nowhere.md:3 rec-ref-page", "Tasks/odd-state.md:3 page-state",
 			"Tasks/waiting.md:1 page-needs"}},
 		{"entries and checkboxes", map[string]string{
 			settingsFile: byPath, "lists/area.md": lists,

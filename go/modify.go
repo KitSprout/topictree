@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -77,34 +78,30 @@ func pageScalar(v string) string {
 	return yamlScalar(v)
 }
 
-// commented says whether a key's lines may hold a comment: a line that
-// starts with a hash, or a hash after a blank outside a quoted value. A quote
-// opens a value only at the start of a line or after a blank, as YAML reads
-// it; inside double quotes a backslash escapes the next character, inside
-// single quotes a doubled quote stands for one.
+// commented checks the key's lines with YAML's scalar and comment rules.
+// If the lines cannot be read in isolation, rewriting them is unsafe.
 func commented(lines []string) bool {
-	for _, l := range lines {
-		var quote byte
-		prev := byte(' ')
-		for i := 0; i < len(l); i++ {
-			c := l[i]
-			switch {
-			case quote == '"' && c == '\\':
-				i++
-			case quote == '"' && c == '"', quote == '\'' && c == '\'' && !(i+1 < len(l) && l[i+1] == '\''):
-				quote = 0
-			case quote == '\'' && c == '\'':
-				i++ // a doubled single quote
-			case quote != 0:
-			case c == '#' && (prev == ' ' || prev == '\t'):
-				return true
-			case (c == '"' || c == '\'') && (prev == ' ' || prev == '\t'):
-				quote = c
-			}
-			prev = c
-		}
+	text := strings.Join(lines, "\n") + "\n"
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+		return true
 	}
-	return false
+	if doc.Kind == 0 {
+		return strings.HasPrefix(strings.TrimSpace(text), "#")
+	}
+	var hasComment func(*yaml.Node) bool
+	hasComment = func(n *yaml.Node) bool {
+		if n.HeadComment != "" || n.LineComment != "" || n.FootComment != "" {
+			return true
+		}
+		for _, child := range n.Content {
+			if hasComment(child) {
+				return true
+			}
+		}
+		return false
+	}
+	return hasComment(&doc)
 }
 
 // keyLines writes a key with its values; no line for a key that is cleared.

@@ -191,7 +191,7 @@ func cmdSkill(args []string) {
 		}
 		say("Set the base of %s to %s.", t.path, version)
 	}
-	say("Run topictree checkin %s %s to check them in.", t.path, t.basePath)
+	say("Run topictree checkin %s to check them in.", shellWords([]string{t.path, t.basePath}))
 }
 
 func (t templateCopy) save(root string) error {

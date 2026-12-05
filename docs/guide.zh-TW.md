@@ -51,7 +51,7 @@ sh install.sh --from ./release
 
 - 對設定裡取了名稱的資料庫執行 `topictree init --dir <folder> …`，會把 `store.<name>=<folder>` 存進 TopicTree 的設定檔，放在已經存下的資料庫旁邊。第二個資料庫需要名稱；一個名稱或一個資料夾只存一次；`init` 絕不會把已存下的資料庫從設定檔裡拿掉：它會在變更任何東西之前拒絕，並說明接下來怎麼做。只有資料夾已經不再是資料庫資料夾的已存資料庫才會被取代，`init` 也會說明這一點。
 - 其中一個資料庫是主要資料庫：沒有指名資料庫的指令就在它裡面執行。`topictree init … --primary` 讓這個資料庫成為主要資料庫（設定檔裡的 `primary=<name>`）。只有一個資料庫的機器不需要設定。有兩個以上的資料庫卻沒有主要資料庫時，沒有指名資料庫的指令會被拒絕。
-- 每個有名稱的資料庫都有一個短指令，是 `init` 在程式旁邊建立的、指向 `topictree` 的連結：`tt` 加上資料庫名稱的第一個字母（`home` 是 `tth`，`personal` 是 `ttp`），或是 `--cmd <word>` 指定的字。`tth <command> …` 就是 `topictree <command> … --store home`，而 `tt` 用於主要資料庫或唯一的資料庫。沒有名稱的資料庫使用 `tt`。另一個資料庫、那裡已有的檔案，或 PATH 上另一個程式已經使用的字會被拒絕。`setup claude` 會加入每個指令的權限項目，就像 `topictree` 的一樣：允許 `Bash(tth *)`，並對 `topictree` 會詢問的那些指令同樣詢問。在 Windows 上，建立符號連結需要多數使用者沒有的權限，所以這個指令是硬連結，`topictree` 更新後它仍指向舊程式：更新後再執行一次 `init`。
+- 每個有名稱的資料庫都有一個短指令，是 `init` 在程式旁邊建立的、指向 `topictree` 的連結：`tt` 加上資料庫名稱的第一個字母（`home` 是 `tth`，`personal` 是 `ttp`），或是 `--cmd <word>` 指定的字。`tth <command> …` 就是 `topictree <command> … --store home`，而 `tt` 用於主要資料庫或唯一的資料庫。沒有名稱的資料庫使用 `tt`。另一個資料庫、那裡已有的檔案，或 PATH 上另一個程式已經使用的字會被拒絕。`setup claude` 會為 PATH 上指向 TopicTree 的短指令加入權限項目。它會允許 `Bash(tth *)` 等項目，並在 `topictree` 會詢問時同樣詢問。在 Windows 上，建立符號連結需要多數使用者沒有的權限，所以這個指令是硬連結，`topictree` 更新後它仍指向舊程式：更新後再執行一次 `init`。
 - 在指令名稱之後加 `--store <name>` 指名資料庫：`topictree add note --topic boiler --store home`。放在指令名稱之前會被拒絕，這樣比對指令名稱的權限項目總是看得到這個指令。`--store all` 會在每個資料庫裡依序執行一個讀取指令（`now`、`log`、`find`、`topic list`、`settings`、`check`、`status`），每個資料庫前面有一行說明是哪個資料庫；寫入或 `--json` 只指名一個資料庫。
 - 有兩個以上的資料庫時，寫入的最後一句會說明寫進了哪個資料庫，TopicTree 印出的每個指令都帶有 `--store <name>`，提案也會記住它是在哪個資料庫裡建立的：在別的資料庫執行 `confirm`、`discard` 或 `status <id>`，會說明是哪個資料庫存著它。`topictree status` 會說明它顯示的是哪個資料庫，以及這台機器上的其他資料庫。因為資料庫缺少某個主題、頁面種類或 id 而拒絕時，會說明是哪個資料庫有它，附上它的 `--store`，並且不建議在這個資料庫 `topic add`。
 - 資料庫把給助手的規則放在自己 repository 的一個檔案裡，由 `topictree.yaml` 的 `rules: <path>` 指定（一個短檔案：最多約 200 行）。修改這個檔案需要使用者確認，就像修改設定一樣。`topictree rules --store <name>` 會印出這個資料庫的 `about` 幾行，以及資料庫資料夾目前 commit 上的規則；它不 fetch，而且一定以 0 結束，印不出來時會說明原因。
@@ -85,7 +85,7 @@ sh install.sh --from ./release
 
 其他 skill 放在各自有 `SKILL.md` 的子資料夾裡。只有一個資料庫時，安裝名稱沿用資料夾名稱。有多個資料庫時，安裝名稱以資料庫名稱加上連字號開頭。`base`、`topictree` 和 `topictree-*` 是保留名稱。Setup 將範本的基準保留在資料庫中。要用完整的自訂 skill，請設定 `skill: own`，並把它的 `SKILL.md` 與支援檔案放在資料庫的 skill 資料夾。Setup 會安裝這個 skill，取代該資料庫原本組裝的 skill。
 
-**升級手動修改過的個人 skill。** 手動固定的舊 skill 的 `VERSION` 可能只寫了版本號，或寫的是較新的執行檔版本。如果 setup 或 status 提示有這種 skill，對每個改過的內建範本執行 `topictree skill copy`，把改動移到副本裡。將其他政策檔移入資料庫的 skill 資料夾並加上 `when:` 行，也可以用 `skill: own` 安裝完整的自訂 skill。如果資料庫已有移過去的政策，便可略過複製。將訊息指出的舊資料夾移到一旁，再執行 `topictree setup claude`。若有其他方式安裝、setup 無法替換的資料夾，也會列出。
+**升級手動修改過的個人 skill。** 手動固定的舊 skill 的 `VERSION` 可能只寫了版本號，或寫的是較新的執行檔版本。如果 setup 或 status 提示有這種 skill，對每個改過的內建範本執行 `topictree skill copy`，把改動移到副本裡。將其他政策檔移入資料庫的 skill 資料夾並加上 `when:` 行，也可以用 `skill: own` 安裝完整的自訂 skill。如果資料庫已有移過去的政策，便可略過複製。將訊息指出的舊資料夾移到一旁，再執行 `topictree setup claude`。若有其他方式安裝、setup 無法替換的資料夾，也會列出。替換受管理的 skill 時，setup 會保留並列出 `.sources` 清單未記錄的本機檔案。如果新檔案會覆蓋其中之一，請先將該本機檔案移到一旁，再執行 setup。
 
 在 `topictree.yaml` 設定 `reminders: {topic_page: false}`，即可關閉寫入紀錄後的主題頁提醒。預設開啟。`topictree settings` 會顯示 skill 資料夾、skill 模式與提醒設定。
 
@@ -130,7 +130,7 @@ sh install.sh --from ./release
 - 拒絕時會指出哪裡有問題，以及正確的寫法。寫入的指令拒絕的是它自己的變更會帶進來的東西，而不是資料庫原本就有的內容。
 - 決定、筆記、修正或重新歸檔，如果與過去 24 小時內（依資料庫的當地時間）在同一個主題上寫入的同種類、同文字的紀錄重複（修正或重新歸檔：針對同一筆紀錄），會以 `already recorded as <id>` 拒絕（exit 1），這樣重複的呼叫不會寫入兩次。用同樣的字描述的新事件，要在文字裡寫出區別它的地方，例如時間或不同之處。
 - 給 `topictree find` 的字如果是某個任務的編號（`T12`），也會找到用 id 指向那個任務的項目，例如欄位裡寫著那個 id 的筆記。
-- `find --by page` 依頁面分組頁面、條目和核取方塊，紀錄則歸在 `(none)` 那一列。每個頁面列顯示頁面的 ID 和標題（若有），不需要標題的種類則顯示路徑。若層級或欄位也叫 `page`，請用 `level:page` 或 `field:page`。每個 `--by` 各產生一張表。每個 `--sum <field>` 除了提供整體總和，也為各列加總並計算略過的待填和無效值。涉及多個值的表格會把同一項目算入它的每個值。
+- `find --by page` 依頁面分組頁面、條目和核取方塊，紀錄則歸在 `(none)` 那一列。每個頁面列會顯示頁面的 ID（若有），並以第一個一級標題作為標題。頁面沒有一級標題時會顯示路徑。若層級或欄位也叫 `page`，請用 `level:page` 或 `field:page`。每個 `--by` 各產生一張表。每個 `--sum <field>` 除了提供整體總和，也為各列加總並計算略過的待填和無效值。涉及多個值的表格會把同一項目算入它的每個值。
 - `--test` 把一筆紀錄標記為只為測試而寫；`topictree find --test` 列出這類紀錄。
 - `now <topic>` 會標出主題頁裡最舊的 `as of <yyyy>-<mm>-<dd>` 日期超過 90 天的每一行，標記為 `[old: as of <date>, <n> days]`，並在上方加一行說明有幾行；只有輸出帶這些標記，不會因為日期而拒絕或詢問。
 - **頁面的複查日期。** 資料庫為頁面宣告 `next_review` 日期欄位後，`now <topic>` 會在「Pages to review」下列出該主題中已到期的頁面，最早到期的排在前面，並標出各自已到期多久。`topictree find --where 'next_review<=today'` 會列出整個資料庫裡已到期的頁面。複查完後，用 `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` 設定下次複查日期，用 `--set next_review=` 清除。

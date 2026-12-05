@@ -71,6 +71,9 @@ func readSkillFile(root, rel string) ([]byte, error) {
 
 func skillStoreSettings(dir string) (*Settings, error) {
 	b, err := readSkillFile(dir, settingsFile)
+	if os.IsNotExist(err) {
+		return defaultSettings(), nil
+	}
 	if err != nil {
 		return nil, err
 	}

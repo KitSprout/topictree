@@ -60,7 +60,6 @@ type findQuery struct {
 	text      bool
 	test      bool              // find --test: the test records only (format 3's tests)
 	numbered  map[string]string // a word that is a task's number: the task's id, lower case
-	source    source            // for page kinds whose template declares a title
 }
 
 // parseFind reads find's arguments; it knows nothing of the store yet.
@@ -351,7 +350,7 @@ func (q *findQuery) matches(it *Item, node *TreeNode, s *Settings) bool {
 			// A task's number also finds what names the task by its id,
 			// such as a note whose field holds the id.
 			if tid := q.numbered[w]; tid != "" && !found {
-				found = id == tid
+				found = id == tid || it.Todo && (strings.EqualFold(it.BlockedBy, tid) || strings.EqualFold(it.ParentID, tid))
 				for _, h := range hay {
 					found = found || strings.Contains(h, tid)
 				}
@@ -402,7 +401,6 @@ func cmdFind(args []string) {
 	sto := openReadNamed(q.topic)
 	s, c := sto.Settings, sto.Cat
 	q.check(s)
-	q.source = sto.from
 	q.prepareWhere(c)
 	q.numberWords(c)
 	var node *TreeNode

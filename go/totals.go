@@ -204,7 +204,6 @@ func (q *findQuery) several(it *Item, k byKey) (values []string, state int) {
 // largest count first and then by value.
 func (q *findQuery) rowsOf(groups map[string][]*Item, k byKey) []totalsRow {
 	var rows []totalsRow
-	titled := map[*PageKind]bool{}
 	for v, items := range groups {
 		r := totalsRow{Value: v, Count: len(items), Sums: sumFields(items, q.sums)}
 		if k.what == "page" {
@@ -212,18 +211,7 @@ func (q *findQuery) rowsOf(groups map[string][]*Item, k byKey) []totalsRow {
 			if pg.ID != "" {
 				r.Value = pg.ID
 			}
-			k := pg.Kind
-			hasTitle, checked := titled[k]
-			if !checked {
-				hasTitle = uses(k.Path, "title") || k.Builtin && k.Template == ""
-				if !hasTitle && k.Template != "" && q.source != nil {
-					if b, err := q.source.bytes(k.Template); err == nil {
-						hasTitle = uses(string(b), "title")
-					}
-				}
-				titled[k] = hasTitle
-			}
-			if hasTitle {
+			if pg.hasHeading {
 				r.Title = pg.Title
 			} else if pg.ID != "" {
 				r.Path = pg.Path

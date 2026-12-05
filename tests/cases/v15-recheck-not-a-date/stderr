@@ -1,1 +1,2 @@
-topictree: the change would bring a problem: tasks/2026-11-16 Wait for the battery recall notice.md:5: recheck: 'soon' is not a date, <yyyy>-<mm>-<dd>. Fix: correct it. Nothing written.
+topictree: the task is monitoring and has no recheck. Fix: give it in the same command: --set recheck=<yyyy>-<mm>-<dd>.
+Nothing written.

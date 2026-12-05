@@ -165,7 +165,7 @@ func TestSkillFiles(t *testing.T) {
 		}
 	}
 	root := t.TempDir()
-	if err := putSkill(root, sharedSkill, files, nil, false); err != nil {
+	if err := putSkill(root, sharedSkill, files, nil, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(root, sharedSkill, "VERSION")); string(b) != "topictree "+version+"\n" {
@@ -174,7 +174,7 @@ func TestSkillFiles(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(root, "unowned"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := putSkill(root, "unowned", files, nil, false); err == nil {
+	if err := putSkill(root, "unowned", files, nil, nil, false); err == nil {
 		t.Errorf("a folder without VERSION was written over")
 	}
 }

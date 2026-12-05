@@ -1,0 +1,5 @@
+set -eu
+D="$(dirname "$1")/claude"
+test -s "$D/skills/topictree/SKILL.md"
+test -s "$D/settings.json"
+printf '%s\n' 'Skill and permissions installed.'

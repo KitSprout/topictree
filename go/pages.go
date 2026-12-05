@@ -47,6 +47,8 @@ type PageFile struct {
 	Date  string
 	Title string // its first level-one heading, else its file's name
 
+	hasHeading bool
+
 	State, StateLine           string // the todo kind's state field, as written, and its line
 	Owner                      []string
 	Recheck, BlockedBy         string
@@ -556,6 +558,7 @@ func (c *Catalog) readPage(rel string) *PageFile {
 		}
 		if strings.HasPrefix(l, "# ") && strings.TrimSpace(l[2:]) != "" {
 			pg.Title = strings.TrimSpace(l[2:])
+			pg.hasHeading = true
 			break
 		}
 	}

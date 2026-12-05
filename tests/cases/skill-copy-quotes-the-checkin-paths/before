@@ -1,0 +1,3 @@
+printf '
+skills: assistant files
+' >>"$1/topictree.yaml"

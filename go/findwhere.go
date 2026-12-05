@@ -1,8 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"math/big"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -12,6 +14,7 @@ type whereFilter struct {
 	arg, op, value   string
 	field            *Field
 	taskKey          bool
+	task             *whereFilter
 	number           *big.Rat
 	pending, invalid int
 }
@@ -51,6 +54,50 @@ func splitWhere(arg string, keys []string) (key, op, value string) {
 	return
 }
 
+func (q *findQuery) whereIncludesKind(kind string) bool {
+	return len(q.kinds) == 0 || contains(q.kinds, kind)
+}
+
+func (q *findQuery) whereIncludesPage() bool {
+	return len(q.parts) == 0 || slices.ContainsFunc(q.parts, func(part string) bool { return part != "record" })
+}
+
+// whereIncludesField says whether a declared field applies to a selected kind.
+// skipTask leaves out the task kind when it has its own key of that name.
+func (q *findQuery) whereIncludesField(s *Settings, f *Field, skipTask bool) bool {
+	includes := func(kind string) bool {
+		return q.whereIncludesKind(kind) && (f.Kinds == nil || contains(f.Kinds, kind))
+	}
+	if len(q.parts) == 0 || contains(q.parts, "record") {
+		for _, kind := range recordKinds3 {
+			if includes(kind) {
+				return true
+			}
+		}
+	}
+	if q.whereIncludesPage() {
+		for _, k := range s.Kinds {
+			if !(skipTask && k.Name == s.TodoKind) && includes(k.Name) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func taskWhereField(key string) *Field {
+	f := &Field{Name: key}
+	switch key {
+	case "owner":
+		f.Type, f.Many = "list", true
+	case "recheck":
+		f.Type = "date"
+	case "blocked_by":
+		f.Type = "link"
+	}
+	return f
+}
+
 func (q *findQuery) prepareWhere(c *Catalog) {
 	if len(q.whereArgs) == 0 {
 		return
@@ -58,46 +105,56 @@ func (q *findQuery) prepareWhere(c *Catalog) {
 	s := c.S
 	keys := whereKeys(s)
 	splitKeys := append(append([]string{}, keys...), "state", s.TodoState)
+	taskSelected := s.TodoKind != "" && q.whereIncludesKind(s.TodoKind) && q.whereIncludesPage()
 	day, _ := today(s)
 	for _, arg := range q.whereArgs {
 		key, op, value := splitWhere(arg, splitKeys)
+		field := s.Field(key)
 		switch {
 		case key == "" || (op == ":" && value != "none" && value != "pending"):
 			die("find: --where '%s' needs a field comparison, <key>:none or <key>:pending", arg)
-		case key == "state" || key == s.TodoState:
+		case (key == "state" || key == s.TodoState) &&
+			(field == nil || !q.whereIncludesField(s, field, key == s.TodoState)):
 			die("find: --where '%s' names the state; use --state", arg)
 		case !contains(keys, key):
 			die("find: --where '%s' names an unknown field; the keys: %s", arg, joinList(keys))
 		}
-		w := whereFilter{arg: arg, op: op, value: value, field: s.Field(key)}
-		if w.field == nil || (contains(todoPageKeys, key) && len(q.kinds) == 1 && q.kinds[0] == s.TodoKind) {
-			w.taskKey = true
-			w.field = &Field{Name: key}
-			switch key {
-			case "owner":
-				w.field.Type, w.field.Many = "list", true
-			case "recheck":
-				w.field.Type = "date"
-			case "blocked_by":
-				w.field.Type = "link"
+		w := whereFilter{arg: arg, op: op, value: value, field: field}
+		if field == nil || (contains(todoPageKeys, key) && taskSelected) {
+			task := w
+			task.field, task.taskKey = taskWhereField(key), true
+			if field == nil || !q.whereIncludesField(s, field, true) {
+				w = task
+			} else {
+				w.task = &task
 			}
 		}
-		w.prepare(c, day)
+		if w.task != nil {
+			if err := w.task.prepare(c, day); err != nil {
+				die("%s (task field). Use --kind to narrow the query.", err)
+			}
+		}
+		if err := w.prepare(c, day); err != nil {
+			if w.task != nil {
+				die("%s (declared field). Use --kind to narrow the query.", err)
+			}
+			die("%s", err)
+		}
 		q.where = append(q.where, w)
 	}
 }
 
-func (w *whereFilter) prepare(c *Catalog, day string) {
+func (w *whereFilter) prepare(c *Catalog, day string) error {
 	f := w.field
 	switch {
 	case w.op == ":":
-		return
+		return nil
 	case w.value == "":
-		die("find: --where '%s' needs a value; use %s:none or %s:pending", w.arg, f.Name, f.Name)
+		return fmt.Errorf("find: --where '%s' needs a value; use %s:none or %s:pending", w.arg, f.Name, f.Name)
 	case f.Pending != nil && w.value == *f.Pending:
-		die("find: --where '%s' uses the pending text; use %s:pending", w.arg, f.Name)
+		return fmt.Errorf("find: --where '%s' uses the pending text; use %s:pending", w.arg, f.Name)
 	case w.op != "=" && w.op != "!=" && f.Type != "date" && f.Type != "number":
-		die("find: --where '%s' cannot order the %s field '%s'; use = or !=", w.arg, f.Type, f.Name)
+		return fmt.Errorf("find: --where '%s' cannot order the %s field '%s'; use = or !=", w.arg, f.Type, f.Name)
 	}
 	valid := true
 	switch f.Type {
@@ -108,7 +165,7 @@ func (w *whereFilter) prepare(c *Catalog, day string) {
 		}
 		lv := lf.Lookup(w.value)
 		if lv == nil {
-			die("find: --where '%s': '%s' is not a value of %s", w.arg, w.value, lf.Path)
+			return fmt.Errorf("find: --where '%s': '%s' is not a value of %s", w.arg, w.value, lf.Path)
 		}
 		w.value = lv.Name
 	case "number":
@@ -127,8 +184,9 @@ func (w *whereFilter) prepare(c *Catalog, day string) {
 		w.value, valid = r.typed(f, w.value, 0, c.L)
 	}
 	if !valid {
-		die("find: --where '%s' needs a %s value for '%s'", w.arg, f.Type, f.Name)
+		return fmt.Errorf("find: --where '%s' needs a %s value for '%s'", w.arg, f.Type, f.Name)
 	}
+	return nil
 }
 
 // values reads what an item holds under the filter's key. The built-in task
@@ -208,7 +266,11 @@ func (w *whereFilter) compare(value string) bool {
 }
 
 func (w *whereFilter) matches(it *Item, c *Catalog, inherit bool) bool {
-	one, many, state := w.values(it, c, inherit)
+	f := w
+	if w.task != nil && it.Kind == c.S.TodoKind {
+		f = w.task
+	}
+	one, many, state := f.values(it, c, inherit)
 	if w.op == ":" {
 		return (w.value == "none" && state == holdsNone) || (w.value == "pending" && state == holdsPending)
 	}
@@ -222,11 +284,11 @@ func (w *whereFilter) matches(it *Item, c *Catalog, inherit bool) bool {
 		w.invalid++
 		return false
 	}
-	if !w.field.Many {
-		return w.compare(one) != (w.op == "!=")
+	if !f.field.Many {
+		return f.compare(one) != (w.op == "!=")
 	}
 	for _, v := range many {
-		if w.compare(v) {
+		if f.compare(v) {
 			return w.op != "!="
 		}
 	}

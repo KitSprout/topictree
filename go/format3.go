@@ -438,8 +438,9 @@ func (s *Settings) rules3(p string) rules3 {
 		}
 	}
 	if out.Kind == "asset" && !out.Closed {
-		_, parent := s.kindAbove(out.KindAt)
-		kindLen = len(parent)
+		if kind, parent := s.kindAbove(out.KindAt); s.PageKind(kind) != nil {
+			kindLen = len(parent)
+		}
 	}
 	for _, r := range s.Paths {
 		covers := r.Path == p || (strings.HasSuffix(r.Path, "/") && strings.HasPrefix(p, r.Path))

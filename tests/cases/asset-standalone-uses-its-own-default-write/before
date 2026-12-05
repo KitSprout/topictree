@@ -1,0 +1,2 @@
+printf 'Updated guide.
+' >>"$1/docs/assets/guide.txt"

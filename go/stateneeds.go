@@ -29,7 +29,7 @@ func (s *Settings) missingStateNeeds(state string, pg *PageFile) [][]string {
 		case "owner":
 			return len(pg.Owner) > 0
 		case "recheck":
-			return pg.Recheck != ""
+			return realDate(pg.Recheck)
 		case "blocked_by":
 			return s.namesItem(pg.BlockedBy)
 		default:

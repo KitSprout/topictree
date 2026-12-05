@@ -758,6 +758,9 @@ func machineRules(copy string) permissionRules {
 	sort.Strings(words)
 	words = append([]string{primaryCmd}, words...)
 	for _, w := range words {
+		if path, err := exec.LookPath(w); err != nil || !isOurs(path) {
+			continue
+		}
 		one := shortCmdEntries(w)
 		add(&r.Allow, one.Allow)
 		add(&r.Ask, one.Ask)

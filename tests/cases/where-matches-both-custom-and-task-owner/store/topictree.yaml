@@ -1,0 +1,14 @@
+format: 3
+owners: [owner@example.invalid]
+timezone: UTC
+fields:
+  owner: {type: text, kinds: [day]}
+  state: {type: text, kinds: [day]}
+  label: {type: text, kinds: [day]}
+kinds:
+  task: {id: date, topic: none}
+  day: {path: '{date}.md', id: date, topic: none}
+paths:
+  'days/': {kind: day}
+  'tasks/': {kind: task}
+  'lists/': {kind: list}

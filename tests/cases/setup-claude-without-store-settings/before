@@ -1,0 +1,3 @@
+set -eu
+mkdir -p "$(dirname "$1")/claude"
+rm "$1/topictree.yaml"

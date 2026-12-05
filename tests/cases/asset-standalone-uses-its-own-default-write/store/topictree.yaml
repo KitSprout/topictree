@@ -1,0 +1,6 @@
+format: 3
+owners: [owner@example.invalid]
+timezone: UTC
+paths:
+  'docs/': {write: frozen}
+  'docs/assets/': {kind: asset}

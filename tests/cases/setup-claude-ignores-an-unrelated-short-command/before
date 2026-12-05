@@ -1,0 +1,12 @@
+set -eu
+. "$(dirname "$0")/../../stores-lib.sh"
+mkdir -p "$R/other"
+printf '#!/bin/sh
+exit 0
+' >"$R/other/tt"
+chmod +x "$R/other/tt"
+PATH="$R/other:$PATH"
+export PATH
+register_store "$1"
+test ! -e "$R/links/tt"
+mkdir -p "$R/claude"

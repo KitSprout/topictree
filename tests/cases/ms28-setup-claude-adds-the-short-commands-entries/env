@@ -7,3 +7,4 @@ TZ=Asia/Taipei
 TT_STORE_DIR=
 TT_TEST_LINK_DIR=<run>/links
 TOPICTREE_GH=gh-stand-in
+PATH=<run>/links:/usr/bin:/bin

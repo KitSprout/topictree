@@ -2073,9 +2073,6 @@ binaryName:
     windows
     topictree.exe
     topictree
-blankEscapes:
-    \\
-    \\[]()
 boxLines:
       
     - [ ] 
@@ -3209,7 +3206,7 @@ cmdSkill:
     %s
     could not rebase %s: %v
     Set the base of %s to %s.
-    Run topictree checkin %s %s to check them in.
+    Run topictree checkin %s to check them in.
 cmdStatus:
     --json
     usage: topictree status [--json] | topictree status <proposal id>
@@ -3474,6 +3471,9 @@ commands:
     deinit
     batch
     skill
+commented:
+    \n
+    #
 commitArgs:
     --
     '%s' is not a path inside the tree
@@ -4225,15 +4225,11 @@ findQuery.prepareWhere:
     find: --where '%s' needs a field comparison, <key>:none or <key>:pending
     find: --where '%s' names the state; use --state
     find: --where '%s' names an unknown field; the keys: %s
-    owner
-    list
-    recheck
-    date
-    blocked_by
-    link
+    %s (task field). Use --kind to narrow the query.
+    %s (declared field). Use --kind to narrow the query.
+    %s
 findQuery.rowsOf:
     page
-    title
     period
 findQuery.several:
     level
@@ -4255,6 +4251,10 @@ findQuery.totals:
     also
     detail
     level
+findQuery.whereIncludesField:
+    record
+findQuery.whereIncludesPage:
+    record
 findValueOptions:
     --date
     --part
@@ -5339,6 +5339,13 @@ keepIndex:
     -q
     --verify
     HEAD^{commit}
+keepLocalSkillFiles:
+    .
+    /
+    local skill file %s would be overwritten. Move it aside and run topictree setup claude again
+    could not preserve local skill folder %s: %w
+    VERSION
+    could not preserve local skill file %s: %w
 keyExtent:
     :
     "
@@ -5508,6 +5515,8 @@ linkCheck:
     \n  
 linkDir:
     TT_TEST_LINK_DIR
+linkEscape:
+    \\[]()<>`
 linkFiles.fromDisk:
     .
 linkFiles.look:
@@ -5520,11 +5529,7 @@ linksIn:
      \t
     ```
     ~~~
-     
-    |
-    #
-    <
-    >
+    |#
     //
     #?
 listFields:
@@ -7791,6 +7796,8 @@ pushOutput:
     %s
      
 putSkill:
+    Claude Code: would keep local files in %s:
+      %s
     Claude Code: would write the skill %s.
     %s changed during setup; run topictree setup claude again
     .topictree-
@@ -7798,6 +7805,7 @@ putSkill:
     old
     %w; the previous skill is in %s: %v
     Claude Code: wrote the skill %s.
+    Claude Code: kept local files in %s:
 quoteAll:
     "
     , 
@@ -7842,8 +7850,6 @@ reBox:
     ^\\[(.)\\](?:[ \\t]+(.*))?$
 reCmdWord:
     ^[a-z][a-z0-9-]{0,19}$
-reCodeSpan:
-    (`+)[^`]*?(`+)
 reCommitLead:
     ^commit [0-9a-f]+: 
 reCommitName:
@@ -8480,8 +8486,9 @@ sameChange:
     ^
     \x00
 sameSkill:
-    unexpected skill file %s
-    changed skill file %s
+    VERSION
+    SKILL.md
+    /
 sampleValue:
     date
     2000-01-01
@@ -9174,6 +9181,13 @@ taskPath:
     {date} {title}.md
 taskState:
     state
+taskWhereField:
+    owner
+    list
+    recheck
+    date
+    blocked_by
+    link
 tempIdent:
     GIT_AUTHOR_NAME=topictree
     GIT_AUTHOR_EMAIL=topictree@topictree.invalid
@@ -9379,6 +9393,8 @@ truthValues:
     false
 unchangeable:
     add-only
+unescapeLink:
+    \\
 unknownName3:
      Automatic sync is off for this store folder, so the remote was not asked; topictree sync takes in what it holds.
 unreadFolders3:
@@ -9916,7 +9932,7 @@ config.go: fmt os path/filepath strings time
 hooks.go: fmt os path/filepath runtime sort strings
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings
-findwhere.go: math/big regexp strings
+findwhere.go: fmt math/big regexp slices strings
 format3.go: fmt go.yaml.in/yaml/v3 io os path/filepath regexp sort strings
 git.go: bytes context errors fmt os os/exec strconv strings time unicode/utf8
 gitcmd.go: fmt os os/exec regexp sort strings
@@ -9928,7 +9944,7 @@ lists.go: sort strconv strings
 listwrite.go: errors fmt io io/fs os path path/filepath sort strings
 lookups.go: sort strconv strings unicode
 main.go: fmt io os os/exec path/filepath strconv strings time
-modify.go: fmt golang.org/x/text/unicode/norm maps sort strings
+modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strings
 names.go: regexp strings
 pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp sort strconv strings unicode/utf8
 pagewrite.go: fmt golang.org/x/text/unicode/norm reflect strings time unicode/utf8
@@ -9948,7 +9964,7 @@ resolve.go: fmt os path/filepath sort strconv strings time
 scancache.go: crypto/sha1 encoding/hex os path/filepath sort strconv strings
 settings.go: errors fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm io os regexp strconv strings time time/tzdata unicode
 setup.go: os path/filepath regexp sort strings
-skill_install.go: encoding/json fmt maps os path/filepath slices strings
+skill_install.go: encoding/json fmt maps os path path/filepath slices strings
 skill_templates.go: bytes fmt os path/filepath strings
 skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
 source.go: fmt golang.org/x/text/unicode/norm os path sort strconv strings time
