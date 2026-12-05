@@ -221,8 +221,9 @@ func (l *loader) paths3(v *yaml.Node) {
 // folders3 checks the paths entries against each other and gives the kinds
 // their folders: each built-in folder kind but asset, and each store kind, has
 // at most one folder; inside the records, topic-pages and
-// lists folders no entry sets a kind, and inside a page kind's or an asset
-// folder only excluded; a store kind with a folder takes a
+// lists folders no entry sets a kind. Inside a page kind's folder an entry
+// may set asset or excluded, and inside an asset folder only excluded.
+// A store kind with a folder takes a
 // file-name pattern inside it, one without a folder neither a pattern
 // nor a template, and is found by kind_key. Then the task kind is made.
 func (l *loader) folders3(keyWritten bool, state string) {
@@ -245,8 +246,12 @@ func (l *loader) folders3(keyWritten bool, state string) {
 			case outer == "record" || outer == "list" || outer == "page":
 				l.add(r.Line, "path-in-own", r.Path, r.Kind, at, fixed(folderPhrase(outer)))
 				r.Closed = true
-			case r.Kind != "excluded":
-				l.add(r.Line, "path-in-kind", r.Path, r.Kind, at, fixed(folderPhrase(outer)))
+			case r.Kind != "excluded" && (r.Kind != "asset" || outer == "asset"):
+				allowed := "kind: excluded"
+				if outer != "asset" {
+					allowed = "kind: asset or kind: excluded"
+				}
+				l.add(r.Line, "path-in-kind", r.Path, r.Kind, at, fixed(folderPhrase(outer)), fixed(allowed))
 				r.Closed = true
 			}
 		}
@@ -402,9 +407,10 @@ func (s *Settings) kindAbove(p string) (kind, at string) {
 // rules3 is what format 3's paths entries say of one path: each key from the
 // deepest entry that writes it, and where it comes from ("" for a
 // default). A closed entry stands for excluded, as far down as no deeper
-// entry sets a kind. write is taken only from the entry that gives the kind
-// and those under it, so that a write above a records folder does not change
-// it; without one, the kind's default holds.
+// entry sets a kind. Write is taken from the entry that gives the kind and
+// those under it. An asset can also take write from the entries above it,
+// as far up as the containing kind's folder. With no write, the kind's
+// default holds.
 type rules3 struct {
 	Kind, KindAt   string
 	Write, WriteAt string
@@ -430,6 +436,10 @@ func (s *Settings) rules3(p string) rules3 {
 		if !r.Closed && r.Route != "" && n > routeLen {
 			routeLen, out.Route, out.RouteAt = n, r.Route, r.Path
 		}
+	}
+	if out.Kind == "asset" && !out.Closed {
+		_, parent := s.kindAbove(out.KindAt)
+		kindLen = len(parent)
 	}
 	for _, r := range s.Paths {
 		covers := r.Path == p || (strings.HasSuffix(r.Path, "/") && strings.HasPrefix(p, r.Path))

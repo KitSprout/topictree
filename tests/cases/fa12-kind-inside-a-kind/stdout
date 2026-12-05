@@ -2,9 +2,8 @@ topictree.yaml:7: kinds.manual.path: no paths entry gives the kind a folder, and
 topictree.yaml:11: paths: 'records/old/' sets kind excluded inside 'records/', the records folder, where no entry sets a kind. Fix: remove its kind, or move the folder out; until then nothing under it is read, but what a deeper entry gives a kind of its own.
 topictree.yaml:13: paths: 'lists/extra/' sets kind device inside 'lists/', the lists folder, where no entry sets a kind. Fix: remove its kind, or move the folder out; until then nothing under it is read, but what a deeper entry gives a kind of its own.
 topictree.yaml:15: paths: 'pages/drafts/' sets kind excluded inside 'pages/', the topic-pages folder, where no entry sets a kind. Fix: remove its kind, or move the folder out; until then nothing under it is read, but what a deeper entry gives a kind of its own.
-topictree.yaml:17: paths: 'tasks/manuals/' sets kind manual inside 'tasks/', the task folder, where an entry may set only kind: excluded. Fix: remove its kind, or write kind: excluded; until then nothing under it is read, but what a deeper entry gives a kind of its own.
-topictree.yaml:20: paths: 'devices/images/' sets kind asset inside 'devices/', the folder of the kind device, where an entry may set only kind: excluded. Fix: remove its kind, or write kind: excluded; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+topictree.yaml:17: paths: 'tasks/manuals/' sets kind manual inside 'tasks/', the task folder, where an entry may set only kind: asset or kind: excluded. Fix: remove its kind, or write kind: asset or kind: excluded; until then nothing under it is read, but what a deeper entry gives a kind of its own.
 topictree.yaml:23: paths: '_attachments/manuals/' sets kind manual inside '_attachments/', the asset folder, where an entry may set only kind: excluded. Fix: remove its kind, or write kind: excluded; until then nothing under it is read, but what a deeper entry gives a kind of its own.
 Missing list files, each read as an empty list: lists/area.md, lists/owner.md.
-7 problems in 1 file.
-topictree.yaml has 7 problems that stop writing commands until they are fixed.
+6 problems in 1 file.
+topictree.yaml has 6 problems that stop writing commands until they are fixed.

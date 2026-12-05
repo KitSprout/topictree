@@ -279,7 +279,7 @@ var problemText = map[string][2]string{
 	"path-kind-file":     {"paths: '%[1]s' gives the kind %[2]s to a single file; a kind is given to a folder.", "end the path with / to name a folder, or write kind: excluded to leave the one file out; until then the file is not read."},
 	"path-settings":      {"paths: '%[1]s' gives a kind to topictree.yaml, which is TopicTree's own.", "remove its kind; until then the entry is not applied."},
 	"path-in-own":        {"paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where no entry sets a kind.", "remove its kind, or move the folder out; " + untilClosed3 + "."},
-	"path-in-kind":       {"paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where an entry may set only kind: excluded.", "remove its kind, or write kind: excluded; " + untilClosed3 + "."},
+	"path-in-kind":       {"paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where an entry may set only %[5]s.", "remove its kind, or write %[5]s; " + untilClosed3 + "."},
 	"path-kind-twice":    {"paths: '%[1]s' gives the kind %[2]s a second folder; it has '%[3]s' already.", "keep one folder for the kind; " + untilClosed3 + "."},
 	"path-hidden":        {"paths: '%[1]s' gives the kind %[2]s to a hidden folder, where TopicTree reads no record, page or list file.", "give the folder a name that does not start with a dot; " + untilClosed3 + "."},
 	"records-write":      {"paths: '%[1]s' sets write: %[2]s in the records folder, %[3]s, which takes add-only (its default) or edit.", "write write: add-only or write: edit there, or take the write: key out."},

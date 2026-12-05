@@ -163,6 +163,7 @@
 ## 手動修改
 
 - **在資料庫資料夾裡**：頁面、任務頁、`topictree.yaml`、清單檔或資料庫自己的檔案直接修改，再用 `topictree checkin <path>…` check in（主題頁要加 `--why '<one line>'`）。多個路徑合成一個 commit，依其中最嚴格的路由處理；`topictree.yaml` 和清單檔要等使用者確認，除非更嚴格的路由把它們送去 pull request 或拒絕它們。`checkin` 拒絕只能新增的紀錄資料夾裡的紀錄，那裡的紀錄只能透過各自的指令變更。
+- 任務資料夾或自訂頁面種類的資料夾可以包含 `asset` 資料夾。每個資產資料夾都要用實際路徑各寫一個 `paths` 項目。未指定的 `write` 和 `route` 會沿用上層設定。用 `topictree checkin` 納入資產檔案。裡面的 Markdown 會當成資產，更深一層的種類只能指定為 `excluded`。
 - **在 worktree 裡**，處理較大的修改，或資料庫資料夾的路由擋下的內容：`topictree worktree add <name>` 從遠端上設定的分支建立一個分支，放在 `<store folder>.worktrees/<name>`；`topictree git -w <name> commit` 和 `push` 用來 commit 和 push；`topictree check -w <name>` 檢查整個分支；`topictree pr create <name>` 開出 pull request，標題、一個空行和說明從 stdin 傳入；使用者合併後，`topictree worktree remove <name>` 移除 worktree 和已合併的分支，遠端上的也一起移除。`topictree pr view <number>` 會附上 TopicTree 對該 pull request 各個 commit 的檢查結果，作為給使用者在合併前參考的建議判斷。
 
 ## 檢查、警示與修復

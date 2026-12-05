@@ -1,0 +1,1 @@
+printf '%s\n' 'A revised note.' >>"$1/devices/manuals/readme.md"

@@ -447,6 +447,7 @@ Settings.recordAddOnly:
     add-only
 Settings.rules3:
     /
+    asset
     edit
     record
     add-only
@@ -5565,8 +5566,10 @@ loader.folders3:
     list
     page
     path-in-own
-    path-in-kind
     asset
+    kind: excluded
+    kind: asset or kind: excluded
+    path-in-kind
     path-kind-twice
     task
     frozen
@@ -7286,8 +7289,8 @@ problemText:
     paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where no entry sets a kind.
     remove its kind, or move the folder out; 
     path-in-kind
-    paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where an entry may set only kind: excluded.
-    remove its kind, or write kind: excluded; 
+    paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where an entry may set only %[5]s.
+    remove its kind, or write %[5]s; 
     path-kind-twice
     paths: '%[1]s' gives the kind %[2]s a second folder; it has '%[3]s' already.
     keep one folder for the kind; 
@@ -10069,8 +10072,8 @@ path-hidden (stops writing)
     paths: '%[1]s' gives the kind %[2]s to a hidden folder, where TopicTree reads no record, page or list file.
     Fix: give the folder a name that does not start with a dot; until then nothing under it is read, but what a deeper entry gives a kind of its own.
 path-in-kind (stops writing)
-    paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where an entry may set only kind: excluded.
-    Fix: remove its kind, or write kind: excluded; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+    paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where an entry may set only %[5]s.
+    Fix: remove its kind, or write %[5]s; until then nothing under it is read, but what a deeper entry gives a kind of its own.
 path-in-own (stops writing)
     paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where no entry sets a kind.
     Fix: remove its kind, or move the folder out; until then nothing under it is read, but what a deeper entry gives a kind of its own.
