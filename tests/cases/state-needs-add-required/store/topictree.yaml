@@ -1,0 +1,17 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  report: {type: text, pending: '~', kinds: [task]}
+  note_only: {type: text, kinds: [note]}
+kinds:
+  task: {id: date}
+paths:
+  'tasks/': {kind: task}
+  'lists/': {kind: list}
+states:
+  - todo: open
+  - deferred: {category: open, needs: [recheck]}
+  - waiting: {category: open, needs: []}
+  - assigned: {category: open, needs: [[owner, blocked_by], report]}
+  - done: {category: closed-done, needs: [recheck]}

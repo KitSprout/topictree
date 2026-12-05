@@ -1,0 +1,28 @@
+proposed p470e92
+Nothing is written yet: this change needs the user's confirmation (topictree.yaml is the store's settings).
+tasks/2026-11-12 Plan the work.md
+@@ line 3
+ state: deferred
++recheck: 2026-11-28
+ ---
+tasks/2026-11-13 Await a reply.md
+@@ line 3
+ state: deferred
++recheck: 2026-11-28
+ ---
+topictree.yaml
+@@ line 12
+   'lists/': {kind: list}
++states:
++  - todo: open
++  - deferred: {category: open, needs: [recheck]}
++  - done: closed-done
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p470e92 'tasks/2026-11-12 Plan the work.md (+1 -0 lines)
+tasks/2026-11-13 Await a reply.md (+1 -0 lines)
+topictree.yaml (+4 -0 lines)
++recheck: 2026-11-28
++recheck: 2026-11-28
++states:
+(3 more changed lines; topictree status p470e92 shows the whole change)'
+If they decline: topictree discard p470e92. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

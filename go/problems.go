@@ -260,12 +260,13 @@ var problemText = map[string][2]string{
 	"kind-value-twice":  {"kinds.%[1]s.kind_value: '%[2]s' is already the value of kind '%[3]s'.", "give each kind its own value; until then kind '%[1]s' is left out."},
 	"kind-name-value":   {"kinds.%[1]s: its own name, the value that marks its pages, is already the value of kind '%[2]s'.", "give it a kind_value of its own; until then kind '%[1]s' is left out."},
 	// states
-	"state-entry":    {"states: an entry is one value and its category, such as - todo: open.", "write each entry so; until then the default states are used."},
+	"state-entry":    {"states: an entry names one state and its category, with optional needs.", "write - todo: open or - deferred: {category: open, needs: [recheck]}; until then the default states are used."},
 	"state-name":     {"states: '%[1]s' is not a state name of " + nameForm + ".", "rename it; until then the default states are used."},
 	"state-word":     {"states: '%[1]s' is a category's name, so it cannot name a state.", "rename the state; until then the default states are used."},
 	"state-category": {"states: '%[1]s' is not open, closed-done or closed-cancelled.", "write one of them; until then the default states are used."},
 	"state-twice":    {"states names '%[1]s' twice.", "name each state once; until then the default states are used."},
 	"state-missing":  {"states has no %[1]s value.", "add one; until then the default states are used."},
+	"state-need-key": {"%[1]s: '%[2]s' is not a key on task pages.", "name owner, recheck, blocked_by or a declared field allowed on task pages; until then the default states are used."},
 	// paths
 	"path-form":     {"paths: '%[1]s' is not a folder ending with / or a file inside the store.", "write a path from the store's top folder; until then the entry is not applied."},
 	"path-wildcard": {"paths: '%[1]s' holds a wildcard; an entry names a folder, ending with /, or one exact file.", "name the folder or the file; until then the entry is not applied."},

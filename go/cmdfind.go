@@ -19,7 +19,7 @@ import (
 // line per item, or with --json one document; --by and --sum add the totals.
 
 var (
-	findValueOptions = []string{"--date", "--part", "--kind", "--topic", "--state", "--by", "--sum"}
+	findValueOptions = []string{"--date", "--part", "--kind", "--topic", "--state", "--where", "--by", "--sum"}
 	findFlags        = []string{"--json", "--text"} // and format 3's --test, which the hint leaves out so format 2's stays as it was
 	findParts        = []string{"record", "page", "entry", "checkbox"}
 	// --by's own words: what each groups by.
@@ -42,22 +42,24 @@ type byKey struct {
 
 // findQuery is what a find call asks for.
 type findQuery struct {
-	words    []string
-	date     string
-	from, to string // the days --date covers, both included
-	parts    []string
-	kinds    []string
-	topic    string
-	state    string
-	byArgs   []string
-	sumArgs  []string
-	by       []byKey
-	sums     []*Field
-	notes    []string // what find says before its output
-	json     bool
-	text     bool
-	test     bool              // find --test: the test records only (format 3's tests)
-	numbered map[string]string // a word that is a task's number: the task's id, lower case
+	words     []string
+	date      string
+	from, to  string // the days --date covers, both included
+	parts     []string
+	kinds     []string
+	topic     string
+	state     string
+	whereArgs []string
+	where     []whereFilter
+	byArgs    []string
+	sumArgs   []string
+	by        []byKey
+	sums      []*Field
+	notes     []string // what find says before its output
+	json      bool
+	text      bool
+	test      bool              // find --test: the test records only (format 3's tests)
+	numbered  map[string]string // a word that is a task's number: the task's id, lower case
 }
 
 // parseFind reads find's arguments; it knows nothing of the store yet.
@@ -90,6 +92,8 @@ func parseFind(args []string) *findQuery {
 			case "--state":
 				once(a, q.state, "one state or one category")
 				q.state = v
+			case "--where":
+				q.whereArgs = append(q.whereArgs, v)
 			case "--by":
 				if !contains(q.byArgs, v) {
 					q.byArgs = append(q.byArgs, v)
@@ -397,6 +401,7 @@ func cmdFind(args []string) {
 	sto := openReadNamed(q.topic)
 	s, c := sto.Settings, sto.Cat
 	q.check(s)
+	q.prepareWhere(c)
 	q.numberWords(c)
 	var node *TreeNode
 	if q.topic != "" {
@@ -409,8 +414,13 @@ func cmdFind(args []string) {
 	}
 	var items []*Item
 	for _, it := range c.Items {
-		if q.matches(it, node, s) {
+		if q.matches(it, node, s) && q.matchesWhere(it, c) {
 			items = append(items, it)
+		}
+	}
+	for _, f := range q.where {
+		if out := leftOut(f.pending, f.invalid); out != "" {
+			fmt.Fprintf(os.Stderr, "topictree: find: --where %s left out: %s\n", f.arg, out)
 		}
 	}
 	var totals *Totals
@@ -418,7 +428,7 @@ func cmdFind(args []string) {
 		totals = q.totals(items)
 	}
 	if q.json {
-		printFindJSON(os.Stdout, items, totals, s, q.text)
+		printFindJSON(os.Stdout, items, totals, s, q.text, q.whereArgs)
 		return
 	}
 	printFindText(os.Stdout, items, totals, q.text)
@@ -679,7 +689,7 @@ func itemKeysJSON(it *Item, s *Settings, v map[string]string) {
 
 // printFindJSON writes the contract: one document with version, items and
 // totals, one item per line.
-func printFindJSON(w io.Writer, items []*Item, totals *Totals, s *Settings, withText bool) {
+func printFindJSON(w io.Writer, items []*Item, totals *Totals, s *Settings, withText bool, where []string) {
 	fmt.Fprintln(w, `{"version":1,"items":[`)
 	for i, it := range items {
 		end := ","
@@ -692,5 +702,9 @@ func printFindJSON(w io.Writer, items []*Item, totals *Totals, s *Settings, with
 	if totals != nil {
 		t = totals.json()
 	}
-	fmt.Fprintln(w, `],"totals":`+t+`,"sync_stop":`+syncStopJSON()+`}`)
+	query := ""
+	if len(where) > 0 {
+		query = `,"query":{"where":` + jsonList(where) + `}`
+	}
+	fmt.Fprintln(w, `],"totals":`+t+`,"sync_stop":`+syncStopJSON()+query+`}`)
 }

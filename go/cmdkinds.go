@@ -33,11 +33,7 @@ var stateRule = []string{
 	"an outside party, a result or an event → monitoring; the user said not now → deferred; otherwise → todo.",
 }
 
-const (
-	stateRuleDeferred = `Dropped for a stated time ("not this year") is deferred, not dropped.`
-	needWaiting       = "waiting needs owner or blocked_by (an item id)"
-	needMonitoring    = "monitoring needs recheck, the day to look again (choose one when none is given)"
-)
+const stateRuleDeferred = `Dropped for a stated time ("not this year") is deferred, not dropped.`
 
 // column gives the width of a block's first column: wide enough for every
 // name, and at least as wide as the built-in kinds' column.
@@ -387,15 +383,14 @@ func printKinds(w io.Writer, st *Store) {
 		fmt.Fprintln(w, "  "+stateRuleDeferred)
 	}
 	var needs []string
-	if has["waiting"] {
-		needs = append(needs, needWaiting)
+	for _, sv := range s.States {
+		what := "none"
+		if len(sv.Needs) > 0 {
+			what = needsText(sv.Needs, needName)
+		}
+		needs = append(needs, fmt.Sprintf("%s (%s)", sv.Value, what))
 	}
-	if has["monitoring"] {
-		needs = append(needs, needMonitoring)
-	}
-	if len(needs) > 0 {
-		fmt.Fprintln(w, "  "+strings.Join(needs, "; ")+".")
-	}
+	fmt.Fprintf(w, "  Needs: %s\n", strings.Join(needs, " · "))
 	owner := st.Lists.Owner
 	values := "no values"
 	if len(owner.Values) > 0 {

@@ -1,0 +1,2 @@
+sed 's/^report: Complete$/report: "~"/' "$1/tasks/2026-11-14 Write the report.md" >"$1/task.tmp"
+mv "$1/task.tmp" "$1/tasks/2026-11-14 Write the report.md"

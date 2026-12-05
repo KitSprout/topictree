@@ -1072,12 +1072,6 @@ func addPage(kind string, o *wopts, text string, asTodo bool) {
 			if in.state == "" {
 				in.state = firstOpen(s)
 			}
-			switch {
-			case in.state == "waiting" && len(in.owner) == 0 && !s.namesItem(in.blocked):
-				die("the task is waiting and has no owner or blocked_by naming an item. Fix: give it in the same command: --set owner=<name> or --set blocked_by=<item id>.\nNothing written.")
-			case in.state == "monitoring" && in.recheck == "":
-				die("the task is monitoring and has no recheck. Fix: give it in the same command: --set recheck=<yyyy>-<mm>-<dd>.\nNothing written.")
-			}
 			if v := strings.TrimSpace(o.val["--parent"]); o.has["--parent"] {
 				p := parentTask(sto, v, "--parent")
 				if ps := p.stateOrFirst(s); isClosed(stateCategory(s, ps)) {
@@ -1141,6 +1135,7 @@ func addPage(kind string, o *wopts, text string, asTodo bool) {
 		// No second open task of a topic and title, the title as the page
 		// holds it (its # heading, which a template may write)
 		if asTodo {
+			refuseMissingTaskNeeds(s, pg, in.state, true)
 			if twin := openTwin(sto, in.topic, pg.Title); twin != nil {
 				die("%s (%s) is an open task with this topic and title; a second is not added. Close that one first, or give this one a title of its own. Nothing written.", taskName(s, twin), twin.Path)
 			}
@@ -1458,20 +1453,17 @@ func addEntry(id string, o *wopts, text string) {
 			}
 			changes = append(changes, role...)
 			if state != pg.stateOrFirst(s) && isClosed(stateCategory(s, state)) {
-				for _, field := range []struct {
-					key      string
-					required bool
-				}{{"recheck", state == "monitoring"}, {"owner", state == "waiting"}} {
-					hv := pg.FM.Header[field.key]
-					if field.required || hv == nil || hasSet(o, field.key) {
+				for _, key := range []string{"recheck", "owner"} {
+					hv := pg.FM.Header[key]
+					if hv == nil || hasSet(o, key) || s.stateNeedsKey(state, key) {
 						continue
 					}
-					changes = append(changes, keyChange{key: field.key})
+					changes = append(changes, keyChange{key: key})
 					value := hv.Text
 					if len(hv.Items) > 0 {
 						value = joinList(hv.Items)
 					}
-					cleared = append(cleared, strings.TrimSpace(field.key+" "+value))
+					cleared = append(cleared, strings.TrimSpace(key+" "+value))
 				}
 			}
 			if len(changes) > 0 {
@@ -1483,12 +1475,7 @@ func addEntry(id string, o *wopts, text string) {
 			}
 			// What the state needs, on the page's values as they then stand.
 			if now := parsedPage(base, pg.Path, content); now != nil {
-				switch {
-				case state == "waiting" && len(now.Owner) == 0 && !s.namesItem(now.BlockedBy):
-					die("the task is waiting and has no owner or blocked_by naming an item. Fix: give it in the same command: --set owner=<name> or --set blocked_by=<item id>.\nNothing written.")
-				case state == "monitoring" && now.Recheck == "":
-					die("the task is monitoring and has no recheck. Fix: give it in the same command: --set recheck=<yyyy>-<mm>-<dd>.\nNothing written.")
-				}
+				refuseMissingTaskNeeds(s, now, state, false)
 			}
 			// Closing a page leaves its open checkboxes as they are, and says so.
 			if isClosed(stateCategory(s, state)) {

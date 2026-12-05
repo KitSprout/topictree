@@ -1,0 +1,7 @@
+cat >>"$1/topictree.yaml" <<'EOF'
+states:
+  - todo: open
+  - deferred: open
+  - assigned: {category: open, needs: [note_only]}
+  - done: closed-done
+EOF

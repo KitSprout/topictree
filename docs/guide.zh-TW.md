@@ -108,12 +108,31 @@
 - 給 `topictree find` 的字如果是某個任務的編號（`T12`），也會找到用 id 指向那個任務的項目，例如欄位裡寫著那個 id 的筆記。
 - `--test` 把一筆紀錄標記為只為測試而寫；`topictree find --test` 列出這類紀錄。
 - `now <topic>` 會標出主題頁裡最舊的 `as of <yyyy>-<mm>-<dd>` 日期超過 90 天的每一行，標記為 `[old: as of <date>, <n> days]`，並在上方加一行說明有幾行；只有輸出帶這些標記，不會因為日期而拒絕或詢問。
-- **頁面的複查日期**：資料庫在 `fields:` 裡宣告一個名叫 `next_review` 的日期欄位（只給想複查的頁面種類），`now <topic>` 就會在「Pages to review」下列出這個主題裡 `next_review` 已到的頁面，最早的排前面，每行標出到期多久（`next_review 2026-11-15 (due 12 days ago)`）。每個頁面可以不填這個欄位；其他地方都不會列出它。複查完後，用 `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` 設下一次的日期，用 `--set next_review=` 移除。
+- **頁面的複查日期。** 資料庫為頁面宣告 `next_review` 日期欄位後，`now <topic>` 會在「Pages to review」下列出該主題中已到期的頁面，最早到期的排在前面，並標出各自已到期多久。`topictree find --where 'next_review<=today'` 會列出整個資料庫裡已到期的頁面。複查完後，用 `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` 設定下次複查日期，用 `--set next_review=` 清除。
+
+### 依欄位篩選
+
+可重複指定 `--where`，項目必須符合每個條件。宣告的欄位和任務的 `owner`、`recheck`、`blocked_by` 都可使用 `key=value` 或 `key!=value`。欄位有多個值時，只要其中一個值相等就符合等於條件，所有值都不同才符合不等於條件。日期和數字也可用 `<`、`<=`、`>`、`>=` 比較。在 shell 裡請用引號包住篩選條件。`today` 是資料庫時區的當天。
+
+用 `key:none` 找出未填值的項目，用 `key:pending` 找出填了欄位待定文字的項目。比較時會回報略過的待定值和無效值數量。要依頁面的欄位值篩選其條目或核取方塊，請指定 `--part entry` 或 `--part checkbox`。
+
+請把筆記的原始日期存入宣告的日期欄位，例如將 `original_date` 宣告為 `type: date`，再用 `--where 'original_date=2026-11-15'` 查詢。`--date` 讀取的是紀錄本身的時間。
 
 ## 任務
 
 - `topictree add task --title '<text>'` 在任務資料夾建立一個任務頁，除非該種類的 `path` 另有指定，否則命名為 `<date> <title>`；`--set state=<s>` 指定它的起始狀態（否則是第一個未完成狀態），`--parent <task>` 指定它的上層任務，stdin 傳入的文字（如果有）是它的內文。
-- 狀態用 `topictree update <task> --set state=<s>` 變更，它的文字從 stdin 傳入（必填）：這段文字會連同狀態，寫成任務條目段落裡的一個條目，在同一個 commit 裡完成。`--set owner=`、`recheck=` 和 `blocked_by=` 與它一起寫進頁面。用這個指令關閉任務時，會清除 `recheck` 和 `owner`，除非在同一個指令中提供該欄位，或關閉狀態需要該欄位。資料庫的狀態，以及每個狀態需要的欄位（在常用的那一組裡，`waiting` 需要 owner 或 `blocked_by`，`monitoring` 需要 `recheck` 日期），都列在 `topictree settings` 裡。`deferred` 不需要任何欄位：延到某一天的任務以那一天為它的 `recheck`，沒有日期的延後也是 `deferred`，只是沒有 `recheck`。
+- 用 `topictree update <task> --set state=<s>` 變更狀態，並從 stdin 傳入必填的文字。TopicTree 會在同一個 commit 寫入條目和狀態。`--set owner=`、`recheck=` 和 `blocked_by=` 可在同一個指令更新頁面。關閉任務時會清除 `recheck` 和 `owner`，除非指令提供該欄位，或關閉狀態的 `needs` 包含該欄位。
+- `topictree settings` 會列出每個狀態需要的欄位。在 `topictree.yaml` 的 `states` 下宣告這些要求。`needs` 裡逐一列出的欄位都須填寫，內層清單則至少須填其中一個。可指定 `owner`、`recheck`、填有項目 ID 的 `blocked_by`，或已宣告且可用於任務頁面的欄位。
+
+  ```yaml
+  states:
+    - todo: open
+    - deferred: {category: open, needs: [recheck]}
+    - waiting: {category: open, needs: [[owner, blocked_by]]}
+    - done: closed-done
+  ```
+
+  省略 `needs` 會保留預設要求。`waiting` 需要 `owner` 或 `blocked_by`，`monitoring` 需要 `recheck`。`needs: []` 會移除該狀態的預設要求。若設定新增的要求有既有任務尚未符合，請先在這些頁面補上欄位，再連同 `topictree.yaml` 一起 check in。
 - `topictree entry <task>` 加入一個不變更狀態的條目。
 - **不會改變任何東西的寫入不會進行**，任何時候都一樣：一個條目的日期、文字（忽略空白，區分大小寫）和欄位都與任務已有的某個條目相同時，會印出 `Already: <task> holds this entry (…); nothing written.`；要求已關閉的任務改成它本來就是的關閉狀態時，會印出 `Already: <task> is <state> already, so the text was not added.`，並列出接下來的兩種做法（結案後補記一筆條目，或重新開啟任務）：兩者都以 exit 0 結束。只要腳本依來源為它的條目標日期（`--date`），而且任務的狀態自那之後沒有改變，對同一個來源再執行一次也不會重複寫入任何東西：任務重新開啟後再重複一次的關閉是新的變更，會再寫入一次它的條目。
 - **關閉之後**，遲來的回覆或修補要透過 `topictree entry <task> --after-close`：條目的標題以標記 `(after close)` 開頭，狀態不變。對已關閉的任務，其他不變更狀態的條目都會被拒絕。在已關閉的任務上，最後一個沒有這個標記的條目就是關閉條目。

@@ -1,0 +1,2 @@
+topictree: the task is deferred and has no recheck. Fix: give it in the same command: --set recheck=<yyyy>-<mm>-<dd>.
+Nothing written.

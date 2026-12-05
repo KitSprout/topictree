@@ -96,7 +96,7 @@ func TestSettingsDefaults(t *testing.T) {
 	if s.Trailers != "" || s.Host != "" || s.TodoKind != "" {
 		t.Errorf("trailers, host and the todo kind are not written: %q %q %q", s.Trailers, s.Host, s.TodoKind)
 	}
-	if got := fmt.Sprint(s.States); got != "[{todo open} {waiting open} {deferred open} {monitoring open} {done closed-done} {dropped closed-cancelled}]" {
+	if got := fmt.Sprint(s.States); got != "[{todo open []} {waiting open [[owner blocked_by]]} {deferred open []} {monitoring open [[recheck]]} {done closed-done []} {dropped closed-cancelled []}]" {
 		t.Errorf("default states: %s", got)
 	}
 }
@@ -201,7 +201,7 @@ host: gitlab
 	if s.TodoKind != "task" || s.TodoState != "status" {
 		t.Errorf("the task kind and its state field: %q %q", s.TodoKind, s.TodoState)
 	}
-	if fmt.Sprint(s.States) != "[{todo open} {blocked open} {done closed-done} {void closed-cancelled}]" {
+	if fmt.Sprint(s.States) != "[{todo open []} {blocked open []} {done closed-done []} {void closed-cancelled []}]" {
 		t.Errorf("states keep their order: %v", s.States)
 	}
 	if fmt.Sprint(s.Paths) != "[{records/ record   false 39} {_meta/lists/ list   false 40} {Tasks/ task   false 41} {Daily/ day   false 42} {topictree.yaml  pr  false 43} {Private/ excluded   false 44} {Private/shared/  main frozen false 45}]" {
@@ -535,6 +535,7 @@ func TestSettingsProblems(t *testing.T) {
 		{"a state twice", head3 + "states:\n  - todo: open\n  - todo: closed-done\n", []string{"6 state-twice"}, nil},
 		{"no open state", head3 + "states:\n  - done: closed-done\n", []string{"4 state-missing"}, nil},
 		{"no closed-done state", head3 + "states:\n  - todo: open\n  - void: closed-cancelled\n", []string{"4 state-missing"}, nil},
+		{"a state needs an unknown field", head3 + "states:\n  - todo: {category: open, needs: [unknown]}\n  - done: closed-done\n", []string{"5 state-need-key"}, nil},
 
 		{"a field without a type", head3 + "fields:\n  customer:\n  other: {}\n", []string{"5 field-no-type", "6 field-no-type"},
 			func(t *testing.T, s *Settings) {

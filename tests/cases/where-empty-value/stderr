@@ -1,0 +1,2 @@
+1 format problem in 1 file; topictree check lists them.
+topictree: find: --where 'next_review=' needs a value; use next_review:none or next_review:pending

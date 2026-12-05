@@ -108,12 +108,31 @@ The data repository's README describes the format in full, and how to read and w
 - A word given to `topictree find` that is a task's number (`T12`) also finds what names that task by its id, such as a note whose field holds the id.
 - `--test` marks a record as written only for testing; `topictree find --test` lists such records.
 - `now <topic>` marks each line of the topic page whose oldest `as of <yyyy>-<mm>-<dd>` date is more than 90 days old, `[old: as of <date>, <n> days]`, under a header line that counts them; only the output carries the marks, and nothing is refused or asked over a date.
-- **A page's review date**: a store that declares a date field named `next_review` (in `fields:`, for the kinds it wants reviewed) has `now <topic>` list, under "Pages to review", the topic's pages whose `next_review` has come, the earliest first, each with how long ago it came (`next_review 2026-11-15 (due 12 days ago)`). The field is optional on each page; nothing else lists it. After a review, `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` sets the next date, and `--set next_review=` takes it away.
+- **A page's review date.** When a store declares a date field named `next_review` for pages, `now <topic>` lists the topic's due pages under "Pages to review", earliest first, and shows how long each has been due. `topictree find --where 'next_review<=today'` lists due pages across the store. After a review, `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` sets the next date, and `--set next_review=` clears it.
+
+### Filter by field
+
+Repeat `--where` to require every filter. Use `key=value` or `key!=value` with a declared field or the task keys `owner`, `recheck`, and `blocked_by`. For a field with several values, equality matches any equal value and inequality requires all its values to differ. Dates and numbers also support `<`, `<=`, `>`, and `>=`. Quote the filter in the shell. Use `today` for the current day in the store's time zone.
+
+Use `key:none` for missing values and `key:pending` for the field's pending text. Comparisons report how many pending and invalid values they skipped. To match a page's fields on its entries or checkboxes, give `--part entry` or `--part checkbox`.
+
+Store a note's original date in a declared date field, such as `original_date` with `type: date`, and query it with `--where 'original_date=2026-11-15'`. The `--date` option reads the record's timestamp.
 
 ## Tasks
 
 - `topictree add task --title '<text>'` makes a task page in the task folder, named `<date> <title>` unless the kind's `path` says otherwise; `--set state=<s>` gives its starting state (the first open state otherwise), `--parent <task>` its parent, and the text on stdin, if any, is its body.
-- A state changes with `topictree update <task> --set state=<s>`, its text on stdin (required): the text is written as an entry in the task's entry section, with the state, in one commit. `--set owner=`, `recheck=` and `blocked_by=` go into the page beside it. Closing a task with this command clears `recheck` and `owner` unless the same command supplies them or the closed state requires them. The store's states, and the fields each needs (in the usual set, `waiting` needs an owner or a `blocked_by`, `monitoring` a `recheck` day), are in `topictree settings`. `deferred` needs no field: a task put off to a stated day takes that day as its `recheck`, and a task put off with no date is deferred without one.
+- Change a state with `topictree update <task> --set state=<s>` and put the required text on stdin. TopicTree writes the entry and the state in one commit. `--set owner=`, `recheck=` and `blocked_by=` update the page in that command. Closing a task clears `recheck` and `owner` unless the command supplies them or the closed state's needs include them.
+- `topictree settings` lists the fields each state needs. Declare them under `states` in `topictree.yaml`. Each key in `needs` is required, and a nested list requires at least one of its keys. Use `owner`, `recheck`, `blocked_by` with an item ID, or a declared field allowed on task pages.
+
+  ```yaml
+  states:
+    - todo: open
+    - deferred: {category: open, needs: [recheck]}
+    - waiting: {category: open, needs: [[owner, blocked_by]]}
+    - done: closed-done
+  ```
+
+  Omitting `needs` keeps the defaults. `waiting` needs `owner` or `blocked_by`, and `monitoring` needs `recheck`. `needs: []` removes a state's default requirements. If a settings change adds a requirement that existing tasks lack, supply the missing values on those pages and include them with `topictree.yaml` in the same check-in.
 - `topictree entry <task>` adds an entry that changes no state.
 - **A write that would change nothing is not made**, at any time: an entry whose date, text (spaces ignored, letter case counted) and fields equal those of an entry the task holds prints `Already: <task> holds this entry (…); nothing written.`, and asking a closed task for the closed state it has prints `Already: <task> is <state> already, so the text was not added.`, naming the two ways on (an entry after the close, or reopening the task): both exit 0. A script that runs again over the same source writes nothing twice, as long as it dates its entries by their source (`--date`) and the task's state has not changed since: a close repeated after the task was reopened is a new change, and writes its entry again.
 - **After the close**, a late answer or a repair goes through `topictree entry <task> --after-close`: the entry's title starts with the marker `(after close)`, and the state does not change. Any other entry without a state change on a closed task is refused. On a closed task, the last entry without the marker is the closing entry.

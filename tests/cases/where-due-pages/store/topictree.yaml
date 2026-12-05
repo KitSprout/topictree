@@ -1,0 +1,19 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  next_review: {type: date, pending: '~', kinds: [day]}
+  client: {type: list, many: true, kinds: [day]}
+  amount: {type: number, kinds: [day]}
+kinds:
+  day:
+    path: '{date}.md'
+    id: date
+    topic: none
+    entries:
+      - upper: '## Log'
+        start: '### {time} {title}'
+    checkboxes: ['## Steps']
+paths:
+  'days/': {kind: day}
+  'lists/': {kind: list}

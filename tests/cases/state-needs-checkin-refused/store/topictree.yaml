@@ -1,0 +1,11 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  report: {type: text, pending: '~', kinds: [task]}
+  note_only: {type: text, kinds: [note]}
+kinds:
+  task: {id: date}
+paths:
+  'tasks/': {kind: task}
+  'lists/': {kind: list}

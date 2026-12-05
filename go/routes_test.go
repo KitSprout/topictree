@@ -135,6 +135,7 @@ var routeRows = []struct {
 	{"rec-derived-minute", []any{fixed("blocked_by")}, "", "file"},
 	{"rec-derived-anchor", []any{fixed("blocked_by")}, "", "file"},
 	{"rec-more", nil, "note", "file"},
+	{"state-need-key", []any{fixed("states.todo.needs"), "source"}, "", "file"},
 	{pageTopicDisallowed, []any{fixed("journal"), fixed("also")}, "journal", "file"},
 }
 
