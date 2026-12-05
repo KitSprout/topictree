@@ -1,0 +1,13 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+set -eu
+D="$R/claude/skills"
+cat "$D/topictree-personal/checklist.md"
+mv "$D/topictree-personal/checklist.md" "$R/local-checklist.md"
+if ! sh "$TT" setup claude --skills >"$R/retry.out"; then
+	cat "$R/retry.out"
+	exit 1
+fi
+grep -F '"checklist.md":' "$D/topictree/.sources" | wc -l | tr -d ' '
+test ! -e "$D/topictree-home/.sources"
+test ! -e "$D/topictree-personal/.sources"
+cat "$D/topictree-home/checklist.md" "$D/topictree-personal/checklist.md"

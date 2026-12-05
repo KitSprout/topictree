@@ -1,0 +1,15 @@
+set -eu
+C=$(dirname "$0")
+R=$(dirname "$1")
+D="$R/claude/skills/topictree"
+TT="$C/../../bin/topictree"
+[ "$(cat "$D/VERSION")" = "$(sh "$TT" version | awk 'NR == 1 {print $1, $2}')" ]
+test -f "$D/.sources"
+test -f "$D/decisions.md"
+test ! -e "$D/rules.md"
+for f in SKILL.md folder.md stops.md; do
+	test -s "$D/$f"
+	if cmp -s "$C/installed/$f" "$D/$f"; then exit 1; fi
+done
+cat "$D/local.md"
+TT_STORE_DIR="$1" CLAUDE_CONFIG_DIR="$R/claude" sh "$TT" setup claude --check

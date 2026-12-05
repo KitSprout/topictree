@@ -15,6 +15,7 @@ type whereFilter struct {
 	field            *Field
 	taskKey          bool
 	task             *whereFilter
+	incompatible     bool
 	number           *big.Rat
 	pending, invalid int
 }
@@ -129,16 +130,18 @@ func (q *findQuery) prepareWhere(c *Catalog) {
 				w.task = &task
 			}
 		}
-		if w.task != nil {
-			if err := w.task.prepare(c, day); err != nil {
-				die("%s (task field). Use --kind to narrow the query.", err)
+		err := w.prepare(c, day)
+		if w.task == nil {
+			if err != nil {
+				die("%s", err)
 			}
-		}
-		if err := w.prepare(c, day); err != nil {
-			if w.task != nil {
-				die("%s (declared field). Use --kind to narrow the query.", err)
+		} else {
+			taskErr := w.task.prepare(c, day)
+			if err != nil && taskErr != nil {
+				die("%s (task field). Use --kind to narrow the query.", taskErr)
 			}
-			die("%s", err)
+			w.incompatible = err != nil
+			w.task.incompatible = taskErr != nil
 		}
 		q.where = append(q.where, w)
 	}
@@ -269,6 +272,9 @@ func (w *whereFilter) matches(it *Item, c *Catalog, inherit bool) bool {
 	f := w
 	if w.task != nil && it.Kind == c.S.TodoKind {
 		f = w.task
+	}
+	if f.incompatible {
+		return false
 	}
 	one, many, state := f.values(it, c, inherit)
 	if w.op == ":" {

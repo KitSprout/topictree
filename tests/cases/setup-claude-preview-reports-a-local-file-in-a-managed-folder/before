@@ -1,0 +1,13 @@
+set -eu
+R=$(dirname "$1")
+TT="$(dirname "$0")/../../bin/topictree"
+export TT_STORE_DIR="$1" CLAUDE_CONFIG_DIR="$R/claude"
+mkdir -p "$CLAUDE_CONFIG_DIR" "$1/skills/references"
+printf '\nskill: own\n' >>"$1/topictree.yaml"
+printf '# Store skill\n' >"$1/skills/SKILL.md"
+printf 'Managed reference.\n' >"$1/skills/references/managed.md"
+sh "$TT" setup claude --skills >/dev/null
+printf 'Local reference.\n' >"$CLAUDE_CONFIG_DIR/skills/topictree/references/local.md"
+rm "$1/skills/references/managed.md"
+rmdir "$1/skills/references"
+printf 'Replacement file.\n' >"$1/skills/references"

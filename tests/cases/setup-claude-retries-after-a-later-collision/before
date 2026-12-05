@@ -1,0 +1,9 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+set -eu
+register_store "$1"
+new_store home "$R/home-store"
+mkdir -p "$R/claude" "$1/skills" "$R/home-store/skills"
+sh "$TT" setup claude --skills >/dev/null
+printf 'Local checklist.\n' >"$R/claude/skills/topictree-personal/checklist.md"
+printf 'when: Reviewing the home store.\n\nHome checklist.\n' >"$R/home-store/skills/checklist.md"
+printf 'when: Reviewing the personal store.\n\nPersonal checklist.\n' >"$1/skills/checklist.md"

@@ -12,8 +12,8 @@ import (
 )
 
 type installedSkill struct {
-	exists, ours, pinned bool
-	version              string
+	exists, ours, pinned, noSources bool
+	version                         string
 }
 
 func inspectInstalledSkill(root, name string) installedSkill {
@@ -27,18 +27,31 @@ func inspectInstalledSkill(root, name string) installedSkill {
 		return s
 	}
 	fields := strings.Fields(string(b))
-	if len(fields) >= 2 && fields[0] == "topictree" {
+	if len(fields) >= 2 && strings.HasPrefix(string(b), "topictree ") {
 		s.ours, s.version = true, fields[1]
 	}
-	if name == sharedSkill {
-		_, err := os.Lstat(filepath.Join(dir, skillSources))
-		s.pinned = os.IsNotExist(err) && (!s.ours || versionLess(version, s.version))
-	}
+	_, err = os.Lstat(filepath.Join(dir, skillSources))
+	s.noSources = os.IsNotExist(err)
+	s.pinned = name == sharedSkill && s.noSources && (!s.ours || versionLess(version, s.version))
 	return s
 }
 
 func (s installedSkill) protected() bool {
 	return s.exists && (!s.ours || s.pinned || versionLess(version, s.version))
+}
+
+// Legacy skills name their writer in VERSION and have no file inventory.
+func (s installedSkill) legacyFiles(name string) []string {
+	if !s.noSources || !s.ours || !versionLess(s.version, splitSkillsAt) {
+		return nil
+	}
+	if name == sharedSkill {
+		return []string{"SKILL.md", "VERSION", "folder.md", "rules.md", "stops.md"}
+	}
+	if suffix, ok := strings.CutPrefix(name, sharedSkill+"-"); ok && storeNameOK(suffix) {
+		return []string{"SKILL.md", "VERSION"}
+	}
+	return nil
 }
 
 func priorSkills(root string) map[string]skillSourceRecord {
@@ -235,17 +248,15 @@ func updateSkills(d string, plan skillLayout, check bool) error {
 		changes[name] = files
 	}
 
-	// Write the shared manifest after the other folders have been installed
-	// or removed. A protected shared folder cannot hold their entries yet.
+	// Each replacement carries its record until the shared manifest is written.
+	// If setup stops partway through, the next call can still find that record.
 	sharedProtected := inspectInstalledSkill(root, sharedSkill).protected()
 	for _, name := range names {
 		if name == sharedSkill || changes[name] == nil {
 			continue
 		}
 		files := changes[name]
-		if sharedProtected {
-			files[skillSources] = skillSourcesText(next[name])
-		}
+		files[skillSources] = skillSourcesText(next[name])
 		if err := putSkill(root, name, files, plan.folders[name].files, prior[name].Files, check); err != nil {
 			return err
 		}
@@ -313,16 +324,22 @@ func skillSourcesText(v any) []byte {
 	return append(b, '\n')
 }
 
-// keepLocalSkillFiles carries local files into the staged skill without
-// following links. The old folder stays intact until the replacement succeeds.
-// An empty fresh path lists the files for a setup check.
-func keepLocalSkillFiles(from, fresh, installed string, managed map[string]string) ([]string, error) {
-	managedDirs := make(map[string]bool)
-	for rel := range managed {
+func skillFileParents[V any](files map[string]V) map[string]bool {
+	dirs := make(map[string]bool)
+	for rel := range files {
 		for parent := path.Dir(rel); parent != "." && parent != "/"; parent = path.Dir(parent) {
-			managedDirs[parent] = true
+			dirs[parent] = true
 		}
 	}
+	return dirs
+}
+
+// keepLocalSkillFiles carries local files into the staged skill without
+// following links. The old folder stays intact until the replacement succeeds.
+// An empty fresh path checks for collisions and lists local files without writing.
+func keepLocalSkillFiles(from, fresh, installed string, managed map[string]string, legacy []string, incoming map[string][]byte) ([]string, error) {
+	managedDirs := skillFileParents(managed)
+	incomingDirs := skillFileParents(incoming)
 	type folderMode struct {
 		path string
 		mode os.FileMode
@@ -343,6 +360,21 @@ func keepLocalSkillFiles(from, fresh, installed string, managed map[string]strin
 		conflict := func() error {
 			return fmt.Errorf("local skill file %s would be overwritten. Move it aside and run topictree setup claude again", original)
 		}
+		if !entry.IsDir() {
+			if _, ok := managed[rel]; ok || entry.Type().IsRegular() && (rel == "VERSION" || rel == skillSources || contains(legacy, rel)) {
+				return nil
+			}
+			if incomingDirs[rel] {
+				return conflict()
+			}
+		}
+		if !entry.IsDir() || !managedDirs[rel] {
+			for target := rel; target != "."; target = path.Dir(target) {
+				if _, incomingFile := incoming[target]; incomingFile {
+					return conflict()
+				}
+			}
+		}
 		if entry.IsDir() {
 			if fresh == "" {
 				return nil
@@ -360,9 +392,6 @@ func keepLocalSkillFiles(from, fresh, installed string, managed map[string]strin
 					return fmt.Errorf("could not preserve local skill folder %s: %w", original, err)
 				}
 			}
-			return nil
-		}
-		if _, ok := managed[rel]; ok || entry.Type().IsRegular() && (rel == "VERSION" || rel == skillSources) {
 			return nil
 		}
 		local = append(local, rel)
@@ -409,7 +438,7 @@ func putSkill(root, name string, files map[string][]byte, inputs map[string]skil
 	state := inspectInstalledSkill(root, name)
 	if check {
 		if state.exists {
-			local, err := keepLocalSkillFiles(dir, "", dir, managed)
+			local, err := keepLocalSkillFiles(dir, "", dir, managed, state.legacyFiles(name), files)
 			if err != nil {
 				return err
 			}
@@ -463,7 +492,7 @@ func putSkill(root, name string, files map[string][]byte, inputs map[string]skil
 		if err := os.Rename(dir, backup); err != nil {
 			return err
 		}
-		local, err = keepLocalSkillFiles(backup, fresh, dir, managed)
+		local, err = keepLocalSkillFiles(backup, fresh, dir, managed, state.legacyFiles(name), files)
 	}
 	if err == nil {
 		err = os.Rename(fresh, dir)

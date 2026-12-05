@@ -614,7 +614,7 @@ RC=$?
 CC="$W/claude16"
 mkdir -p "$CC"
 printf '{\n  "model": "opus",\n  "permissions": {\n    "allow": ["Bash(git status)"],\n    "defaultMode": "auto"\n  }\n}\n' >"$CC/settings.json"
-OUT=$(CLAUDE_CONFIG_DIR="$CC" TT_TEST_NOW=2026-11-24T15:00:00Z $TSH "$TT" setup claude 2>&1 </dev/null)
+OUT=$(PATH="$TT_TEST_LINK_DIR:$PATH" CLAUDE_CONFIG_DIR="$CC" TT_TEST_NOW=2026-11-24T15:00:00Z $TSH "$TT" setup claude 2>&1 </dev/null)
 RC=$?
 show S16
 [ "$RC" = 0 ] && [ -f "$CC/skills/topictree/SKILL.md" ] && [ -f "$CC/skills/topictree/stops.md" ] && grep -q -x "topictree $VER" "$CC/skills/topictree/VERSION" &&
@@ -623,7 +623,7 @@ show S16
 	[ -f "$CC/settings.json.topictree-backup-20261124-150000" ] && has "added to the permissions lists of $CC/settings.json:" && has "  ask: Bash(topictree confirm *)" && has "  ask: Bash(topictree setup *)" &&
 	ok "S16f setup claude writes the personal skill and merges TopicTree's entries into settings.json, keeping the rest, after a backup" || no "S16f ($RC)"
 grep -q '^description: "Use before .*Rules in every TopicTree store: (1) ' "$CC/skills/topictree/SKILL.md" && ! grep -q '{{rules}}' "$CC/skills/topictree/SKILL.md" && ok "S16g the skill's description says when to use it first, then the shared rules" || no "S16g"
-OUT=$(CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" setup claude 2>&1 </dev/null)
+OUT=$(PATH="$TT_TEST_LINK_DIR:$PATH" CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" setup claude 2>&1 </dev/null)
 RC=$?
 [ "$RC" = 0 ] && has "already holds TopicTree's permission entries; nothing changed there" && [ "$(ls "$CC" | grep -c topictree-backup)" = 1 ] && ok "S16h a second setup claude adds nothing and makes no second backup" || no "S16h ($RC)"
 printf 'topictree 0.0.1\n' >"$CC/skills/topictree/VERSION"

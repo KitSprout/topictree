@@ -1,0 +1,4 @@
+set -eu
+D="$(dirname "$1")/claude/skills/topictree"
+test -L "$D/local-link"
+cat "$D/SKILL.md" "$D/local-link" "$D/retired.md"

@@ -4225,9 +4225,8 @@ findQuery.prepareWhere:
     find: --where '%s' needs a field comparison, <key>:none or <key>:pending
     find: --where '%s' names the state; use --state
     find: --where '%s' names an unknown field; the keys: %s
-    %s (task field). Use --kind to narrow the query.
-    %s (declared field). Use --kind to narrow the query.
     %s
+    %s (task field). Use --kind to narrow the query.
 findQuery.rowsOf:
     page
     period
@@ -5147,7 +5146,14 @@ insidePath:
     .git
 inspectInstalledSkill:
     /VERSION
-    topictree
+    topictree 
+installedSkill.legacyFiles:
+    SKILL.md
+    VERSION
+    folder.md
+    rules.md
+    stops.md
+    -
 introduced:
     \x00
 isAncestor:
@@ -5340,11 +5346,10 @@ keepIndex:
     --verify
     HEAD^{commit}
 keepLocalSkillFiles:
-    .
-    /
     local skill file %s would be overwritten. Move it aside and run topictree setup claude again
-    could not preserve local skill folder %s: %w
     VERSION
+    .
+    could not preserve local skill folder %s: %w
     could not preserve local skill file %s: %w
 keyExtent:
     :
@@ -8722,6 +8727,9 @@ singleKeys:
     under
     op
     page
+skillFileParents:
+    .
+    /
 skillFirstLine:
     \n
     \r

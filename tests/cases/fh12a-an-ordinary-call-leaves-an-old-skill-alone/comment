@@ -1,0 +1,1 @@
+An ordinary call no longer refreshes an installed skill: an old skill from 0.8.0 stays as it is and nothing is said on stderr; topictree status and topictree setup claude deal with it.

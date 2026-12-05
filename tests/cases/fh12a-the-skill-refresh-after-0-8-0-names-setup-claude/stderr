@@ -1,2 +1,0 @@
-note: refreshed the skill <run>/claude/skills/topictree from topictree 0.8.0 to 0.10.0.
-note: Claude Code's permissions lack this version's ask entries (Bash(topictree init *), Bash(topictree setup *), Bash(topictree identity *), Bash(topictree deinit *)), so those commands run without asking the user; topictree setup claude adds them. Tell the user.

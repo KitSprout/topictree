@@ -1,0 +1,5 @@
+set -eu
+sed 's/owner: {type: text,/owner: {type: number,/' "$1/topictree.yaml" >"$1/settings.tmp"
+mv "$1/settings.tmp" "$1/topictree.yaml"
+sed 's/^owner: alice$/owner: 1/' "$1/days/2026-11-14.md" >"$1/day.tmp"
+mv "$1/day.tmp" "$1/days/2026-11-14.md"
