@@ -208,8 +208,9 @@ func TestRecordProblems(t *testing.T) {
 			a1: {"note", "topic: sensor\ndetail: [imu, power, gyro]\n", "A note."},
 			a2: {"note", "topic: imu\n", "A note."},
 			a3: {"topic", "slug: probe\nunder: sensor\n", "A probe."},
-			a4: {"note", "topic: probe\n", "Under an open topic at the detail level."}}, nil,
-			[]string{"00a1:7 rec-node", "00a1:7 rec-detail-child", "00a2:6 rec-topic-level", "00a4:6 rec-topic-level"}},
+			a4: {"note", "topic: probe\n", "Under an open topic at the detail level."},
+			a5: {"topic", "slug: drift\nunder: imu\n", "Below the detail level."}}, nil,
+			[]string{"00a1:7 rec-node", "00a1:7 rec-detail-child", "00a2:6 rec-topic-level", "00a4:6 rec-topic-level", "00a5:7 rec-under-level"}},
 		{"detail where the store has none", smallStore, map[string][3]string{a1: note("detail: [network]\n")}, nil, []string{"00a1:7 rec-detail-off"}},
 		{"pointers", smallStore, map[string][3]string{
 			a1:                         {"note", "topic: storage", "A note."},

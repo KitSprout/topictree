@@ -56,7 +56,8 @@ type findQuery struct {
 	notes    []string // what find says before its output
 	json     bool
 	text     bool
-	test     bool // find --test: the test records only (format 3's tests)
+	test     bool              // find --test: the test records only (format 3's tests)
+	numbered map[string]string // a word that is a task's number: the task's id, lower case
 }
 
 // parseFind reads find's arguments; it knows nothing of the store yet.
@@ -342,6 +343,14 @@ func (q *findQuery) matches(it *Item, node *TreeNode, s *Settings) bool {
 			for _, h := range hay {
 				found = found || strings.Contains(h, w)
 			}
+			// A task's number also finds what names the task by its id,
+			// such as a note whose field holds the id.
+			if tid := q.numbered[w]; tid != "" && !found {
+				found = id == tid
+				for _, h := range hay {
+					found = found || strings.Contains(h, tid)
+				}
+			}
 			if !found {
 				return false
 			}
@@ -388,6 +397,7 @@ func cmdFind(args []string) {
 	sto := openReadNamed(q.topic)
 	s, c := sto.Settings, sto.Cat
 	q.check(s)
+	q.numberWords(c)
 	var node *TreeNode
 	if q.topic != "" {
 		if node = c.resolve(q.topic); node == nil {
@@ -412,6 +422,25 @@ func cmdFind(args []string) {
 		return
 	}
 	printFindText(os.Stdout, items, totals, q.text)
+}
+
+// numberWords finds the words that are a task's number, as written or in
+// upper case, and keeps the task's id for each.
+func (q *findQuery) numberWords(c *Catalog) {
+	if serialField(c.S) == nil {
+		return
+	}
+	for _, w := range q.words {
+		for _, v := range once([]string{w, strings.ToUpper(w)}) {
+			if pages := pagesNumbered(c, v); len(pages) == 1 && pages[0].ID != "" {
+				if q.numbered == nil {
+					q.numbered = map[string]string{}
+				}
+				q.numbered[w] = strings.ToLower(pages[0].ID)
+				break
+			}
+		}
+	}
 }
 
 // shownID is an item's id as a list shows it; a page without one shows its

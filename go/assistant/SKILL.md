@@ -15,6 +15,8 @@ Moved the printer to a reserved address; the old static setting kept failing aft
 EOF
 ```
 
+A command whose text is optional reads stdin to its end, so with no text it takes `</dev/null`; in a shell whose stdin stays open it would wait.
+
 Run topictree as a command of its own: no `VAR=` in front, no `;`, `&&`, `|` or `echo $?` around it. Only that form is covered by the machine's allow rule; any other form asks the user. The Bash tool reports a non-zero exit code by itself.
 
 Only the session working with the user writes. A subagent may read (`now`, `topic list`, `log`, `find`, `settings`; reads never commit, push or delete) and passes on any note or stop a read printed; tell a subagent that runs topictree to run it on its own, as above.

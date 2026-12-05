@@ -53,6 +53,7 @@ func linksIn(text string) []pageLink {
 			continue
 		}
 		l = reCodeSpan.ReplaceAllStringFunc(l, func(s string) string { return strings.Repeat(" ", len(s)) })
+		l = blankEscapes(l)
 		for _, m := range reWikiIn.FindAllStringSubmatch(l, -1) {
 			name := m[1]
 			if k := strings.Index(name, "|"); k >= 0 {
@@ -87,6 +88,25 @@ func linksIn(text string) []pageLink {
 		}
 	}
 	return out
+}
+
+// blankEscapes blanks a backslash and the bracket, parenthesis or backslash
+// it escapes: Markdown reads such a character as text, so it neither opens
+// nor closes a link. Other escapes stay, as a link's path may hold them.
+func blankEscapes(l string) string {
+	if !strings.Contains(l, `\`) {
+		return l
+	}
+	b := []byte(l)
+	for i := 0; i+1 < len(b); i++ {
+		if b[i] == '\\' {
+			if strings.IndexByte(`\[]()`, b[i+1]) >= 0 {
+				b[i], b[i+1] = ' ', ' '
+			}
+			i++
+		}
+	}
+	return string(b)
 }
 
 // linkFiles is the set of files a link may answer to.

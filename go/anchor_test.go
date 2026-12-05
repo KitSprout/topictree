@@ -64,6 +64,47 @@ func TestKeyExtent(t *testing.T) {
 	if _, _, n := keyExtent([]string{"topic: a", "topic: b"}, "topic"); n != 2 {
 		t.Errorf("a key written twice is counted %d times, want 2", n)
 	}
+	// A key that YAML would read as another type is written in quotes, as
+	// keyLines writes it; it is found that way too, in either kind of quote.
+	quoted := strings.Split("id: 20261105-090000-nas-0b01\n\"no\": T3\n'on': x\nstate: todo", "\n")
+	for _, c := range []struct {
+		key         string
+		from, to, n int
+	}{
+		{"no", 1, 2, 1},
+		{"on", 2, 3, 1},
+		{"state", 3, 4, 1},
+	} {
+		from, to, n := keyExtent(quoted, c.key)
+		if from != c.from || to != c.to || n != c.n {
+			t.Errorf("keyExtent(%s) in quotes = %d, %d, %d; want %d, %d, %d", c.key, from, to, n, c.from, c.to, c.n)
+		}
+	}
+	if _, _, n := keyExtent([]string{"no: T1", "\"no\": T2"}, "no"); n != 2 {
+		t.Errorf("a key written once plain and once in quotes is counted %d times, want 2", n)
+	}
+}
+
+func TestCommented(t *testing.T) {
+	for l, want := range map[string]bool{
+		"ref: a":                   false,
+		"ref: a # why":             true,
+		"ref: a\t# why":            true,
+		"# a line of its own":      true,
+		"  # indented":             true,
+		"ref: a#b":                 false, // a hash inside a word is text
+		`ref: "MR #12"`:            false, // inside quotes, as keyLines writes it
+		`ref: 'MR #12'`:            false,
+		`ref: 'it''s #3'`:          false, // a doubled single quote stays inside
+		`ref: "a \" #b"`:           false, // an escaped double quote stays inside
+		`ref: "MR #12" # a remark`: true,
+		`  - "item #1"`:            false,
+		`ref: don't #1`:            true, // a quote inside a word opens nothing
+	} {
+		if got := commented([]string{l}); got != want {
+			t.Errorf("commented(%q) = %v, want %v", l, got, want)
+		}
+	}
 }
 
 func TestKeyLines(t *testing.T) {

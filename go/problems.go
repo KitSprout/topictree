@@ -59,7 +59,7 @@ var (
 var (
 	problemKeys = map[string]string{
 		"rec-topic-list": "topic", "rec-topic-level": "topic", "rec-detail-off": "detail", "rec-detail-child": "detail",
-		"rec-also-top": "also", "rec-names": "names", "rec-cycle": "under",
+		"rec-also-top": "also", "rec-names": "names", "rec-cycle": "under", "rec-under-level": "under",
 		"rec-blocked": "blocked_by", "rec-no-text": textKey, "rec-topic-lines": textKey,
 	}
 	keyedByArgument = []string{"rec-missing", "rec-shape", "rec-link", "rec-node", "rec-ref", "rec-ref-form", "rec-ref-kind",
@@ -338,6 +338,7 @@ var problemText = map[string][2]string{
 	"rec-detail-off":   {"detail is not turned on in this store.", "remove detail:, or set detail: true in topictree.yaml."},
 	"rec-detail-child": {"detail: '%[1]s' is not a child of the record's topic '%[2]s'.", "name the topic's own children, or correct the topic."},
 	"rec-topic-level":  {"topic: '%[1]s' sits at the detail level or below it.", "name a node above the detail level in topic:; a value of the detail level goes in detail:."},
+	"rec-under-level":  {"under: '%[1]s' sits at the detail level or below it, so a topic under it could not be named by any record.", "hang the topic under a node above the detail level."},
 	"rec-also-top":     {"also: on a topic names top-level values only, and '%[1]s' is not one.", "name a value of the tree's top level."},
 	"rec-names":        {"names: '%[1]s' holds characters outside ASCII.", "write other spellings in ASCII letters, digits and punctuation."},
 	"rec-slug":         {"slug: '%[1]s' is not a topic name of " + nameForm + ".", "rename it; until then the record is not applied."},

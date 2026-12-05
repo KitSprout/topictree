@@ -525,3 +525,24 @@ func TestHiddenFilesInDeclaredPaths(t *testing.T) {
 		t.Error("a declared path's files are TopicTree's, its hidden ones the store's own")
 	}
 }
+
+func TestLinksInEscapes(t *testing.T) {
+	for text, want := range map[string][]string{
+		`see \[a](nope)`:            nil, // an escaped bracket opens no link
+		`see [b\](nope)`:            nil,
+		`see [c]\(nope)`:            nil,
+		`see \[\[nope]]`:            nil,
+		`see \\[d](real.md)`:        {"real.md"}, // an escaped backslash, then a link
+		`see [e](my\_file.md)`:      {`my\_file.md`},
+		"see `[f](code.md)`":        nil,
+		`see [g](real.md) and \[h]`: {"real.md"},
+	} {
+		var got []string
+		for _, l := range linksIn(text) {
+			got = append(got, l.target)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("linksIn(%q) = %q, want %q", text, got, want)
+		}
+	}
+}

@@ -100,11 +100,12 @@
 | 分支 | `worktree add\|list\|remove`、`git [-w <worktree>] <command>`、`pr create\|list\|view\|drop` |
 | 設定 | `init`、`setup claude`、`setup key`、`identity`、`version` |
 
-- 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。
+- 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`，否則在 stdin 一直開著的地方（例如某些助理的 shell）會一直等待。
 - `--set <key>=<value>` 設定資料庫宣告的欄位，`<key>=` 則清空它；狀態一律寫成 `--set state=<s>`，不論資料庫把它的狀態欄位叫什麼。
 - 結束碼：0 完成並已 push（印出「Already: …」、沒有東西需要寫入時也是 0）；1 被拒絕，或保留為提案、或放在 pull request 分支上，設定的分支上什麼都沒寫入；3 已寫入這個資料庫資料夾、尚未 push（下一次寫入或 `topictree sync` 會 push；讀取不會），或 pull request 分支已 commit、尚未 push（由 `topictree sync` push）；對 `setup key` 而言，表示金鑰還在等著加到 GitHub 上。
 - 拒絕時會指出哪裡有問題，以及正確的寫法。寫入的指令拒絕的是它自己的變更會帶進來的東西，而不是資料庫原本就有的內容。
 - 決定、筆記、修正或重新歸檔，如果與過去 24 小時內（依資料庫的當地時間）在同一個主題上寫入的同種類、同文字的紀錄重複（修正或重新歸檔：針對同一筆紀錄），會以 `already recorded as <id>` 拒絕（exit 1），這樣重複的呼叫不會寫入兩次。用同樣的字描述的新事件，要在文字裡寫出區別它的地方，例如時間或不同之處。
+- 給 `topictree find` 的字如果是某個任務的編號（`T12`），也會找到用 id 指向那個任務的項目，例如欄位裡寫著那個 id 的筆記。
 - `--test` 把一筆紀錄標記為只為測試而寫；`topictree find --test` 列出這類紀錄。
 - `now <topic>` 會標出主題頁裡最舊的 `as of <yyyy>-<mm>-<dd>` 日期超過 90 天的每一行，標記為 `[old: as of <date>, <n> days]`，並在上方加一行說明有幾行；只有輸出帶這些標記，不會因為日期而拒絕或詢問。
 - **頁面的複查日期**：資料庫在 `fields:` 裡宣告一個名叫 `next_review` 的日期欄位（只給想複查的頁面種類），`now <topic>` 就會在「Pages to review」下列出這個主題裡 `next_review` 已到的頁面，最早的排前面，每行標出到期多久（`next_review 2026-11-15 (due 12 days ago)`）。每個頁面可以不填這個欄位；其他地方都不會列出它。複查完後，用 `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` 設下一次的日期，用 `--set next_review=` 移除。

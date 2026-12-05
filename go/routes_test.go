@@ -103,6 +103,7 @@ var routeRows = []struct {
 	{"rec-names", nil, "topic", "topic"},
 	{"rec-slug", nil, "topic", "file"},
 	{"rec-cycle", nil, "topic", "topic"},
+	{"rec-under-level", nil, "topic", "topic"},
 	{"rec-name-twice", nil, "topic", "file"},
 	// pointers, states and values
 	{"rec-ref", []any{fixed("ref")}, "fix", "file"},

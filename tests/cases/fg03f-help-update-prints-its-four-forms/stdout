@@ -1,4 +1,4 @@
-topictree 0.10.0. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
+topictree 0.10.0. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. A text that is optional is read to the end of stdin: with none, give </dev/null. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
   topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <key>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>]
                                           a task's state, with its text on stdin, written as an entry; asking a closed task for the state it has writes nothing ("Already")
   topictree update <checkbox id> --set state=<s>   a checkbox closed, dropped or reopened; it takes no text

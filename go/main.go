@@ -186,7 +186,7 @@ func short(s string, n int) string {
 // starts "  topictree <form>"; its further lines start with six spaces or
 // more. topictree help <words> prints the entries whose form starts with the
 // words, and TestHelpComplete holds it to every command and option.
-const helpText = `topictree %s. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
+const helpText = `topictree %s. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. A text that is optional is read to the end of stdin: with none, give </dev/null. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
   topictree now [<topic>]                 open tasks by state; with a topic: its decisions in force, its open tasks and its page
   topictree log <topic> [--all]           notes, fixes, page check-ins and task entries (the last 30)
   topictree topic list                    the store's tree: its closed values and the open topics under them
@@ -197,9 +197,9 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<kind>,…'] [--set <key>=<value>]… [--test]
                                           the statement, then ## Words, ## Premises, ## Overrides (--allow only after the user saw the refused part of their words and said yes)
   topictree add task --title '<text>' [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--series <letters>] [--set state=<s>] [--set <key>=<value>]…
-                                          a new task page, its text on stdin if any; --set state= gives its starting state
+                                          a new task page, its text on stdin if any (read to its end: with none, give </dev/null); --set state= gives its starting state
   topictree add <kind> [--title '<text>'] [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--series <letters>] [--set <key>=<value>]…
-                                          a new page of a kind the store declares, its text on stdin if any; --title is needed where the kind's path or template holds {title}
+                                          a new page of a kind the store declares, its text on stdin if any (read to its end: with none, give </dev/null); --title is needed where the kind's path or template holds {title}
   topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close]
                                           an entry, its text on stdin (the first line is its title); on a task, an entry that changes no state;
                                           --after-close: a late entry on a closed task, marked (after close); an entry equal to one the task holds is not written ("Already")
@@ -215,8 +215,8 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree fix <note id> [--set <key>=<value>]… [--test]   the correction of a note, on stdin
   topictree refile <decision or note id> --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]   why it is filed there, on stdin
   topictree topic add <slug> --under <node> [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--set <key>=<value>]… [--test]   its one-line description on stdin
-  topictree topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]   each option replaces only its own key; a new description on stdin if any
-  topictree topic rename|merge <from> <to> [--set <key>=<value>]… [--test]   keeps the lineage and moves the topic's page; a new one-line description on stdin if any
+  topictree topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]   each option replaces only its own key; a new description on stdin if any (read to its end: with none, give </dev/null)
+  topictree topic rename|merge <from> <to> [--set <key>=<value>]… [--test]   keeps the lineage and moves the topic's page; a new one-line description on stdin if any (read to its end: with none, give </dev/null)
   topictree value add <field or list file> <value>   a new value of a list, its one-line definition on stdin; the user confirms it
   topictree value add <tree's list file> <value> [--under <closed value>]   a new value of the tree, the same way
   topictree anchor <entry id or checkbox id> [--fingerprint <fingerprint>]   a mark at the end of the item's first line, which gives it an id that stays where it is; an entry named by its place needs its fingerprint (find --json)

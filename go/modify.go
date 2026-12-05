@@ -37,12 +37,19 @@ func continuation(l string) bool {
 	return l == "-" || strings.HasPrefix(l, "- ")
 }
 
-// keyExtent finds a key written at the left margin of a frontmatter: its
+// keyExtent finds a key written at the left margin of a frontmatter, plain or
+// in quotes (as keyLines writes a key YAML would read as another type): its
 // lines, from and up to, and how many times the key stands there.
 func keyExtent(head []string, key string) (from, to, n int) {
 	from = -1
+	forms := []string{key + ":", `"` + key + `":`, "'" + key + "':"}
 	for i, l := range head {
-		rest, ok := strings.CutPrefix(l, key+":")
+		rest, ok := "", false
+		for _, f := range forms {
+			if rest, ok = strings.CutPrefix(l, f); ok {
+				break
+			}
+		}
 		if !ok || (rest != "" && rest[0] != ' ' && rest[0] != '\t') {
 			continue
 		}
@@ -68,12 +75,30 @@ func pageScalar(v string) string {
 }
 
 // commented says whether a key's lines may hold a comment: a line that
-// starts with a hash, or a hash after a blank. A hash inside a quoted value
-// reads the same here; the change is then left to an edit of the file.
+// starts with a hash, or a hash after a blank outside a quoted value. A quote
+// opens a value only at the start of a line or after a blank, as YAML reads
+// it; inside double quotes a backslash escapes the next character, inside
+// single quotes a doubled quote stands for one.
 func commented(lines []string) bool {
 	for _, l := range lines {
-		if t := strings.TrimSpace(l); strings.HasPrefix(t, "#") || strings.Contains(l, " #") || strings.Contains(l, "\t#") {
-			return true
+		var quote byte
+		prev := byte(' ')
+		for i := 0; i < len(l); i++ {
+			c := l[i]
+			switch {
+			case quote == '"' && c == '\\':
+				i++
+			case quote == '"' && c == '"', quote == '\'' && c == '\'' && !(i+1 < len(l) && l[i+1] == '\''):
+				quote = 0
+			case quote == '\'' && c == '\'':
+				i++ // a doubled single quote
+			case quote != 0:
+			case c == '#' && (prev == ' ' || prev == '\t'):
+				return true
+			case (c == '"' || c == '\'') && (prev == ' ' || prev == '\t'):
+				quote = c
+			}
+			prev = c
 		}
 	}
 	return false

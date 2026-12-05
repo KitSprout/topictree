@@ -1,0 +1,7 @@
+tasks/2026-11-20 Fix the door.md
+@@ line 6
+ q: Q5
+-ref: "MR #12"
++ref: "MR #13"
+ ---
+Changed ref on 20261120-090000-nas-0a01 (tasks/2026-11-20 Fix the door.md); pushed.

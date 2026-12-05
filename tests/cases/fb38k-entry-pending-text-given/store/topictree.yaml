@@ -1,0 +1,12 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+fields:
+  hour: {type: number, pending: "~", kinds: [task]}
+kinds:
+  task:
+    entries:
+      - upper: "## Log"
+        start: "- {date} {title} [{hour}]"
+paths:
+  'tasks/': {kind: task}

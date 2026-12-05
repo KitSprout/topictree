@@ -435,6 +435,9 @@ func entryLine(sto *Store, k *PageKind, sec EntrySection, in entryInput, pageDat
 		default:
 			f := s.Field(h)
 			v, ok := in.vals[h]
+			if f != nil && f.Pending != nil && v == *f.Pending {
+				ok = false // the field's pending text, given as a value: the same as not giving it
+			}
 			switch {
 			case ok && v != "":
 				if f != nil {
