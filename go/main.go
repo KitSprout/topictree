@@ -191,8 +191,9 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree log <topic> [--all]           notes, fixes, page check-ins and task entries (the last 30)
   topictree topic list                    the store's tree: its closed values and the open topics under them
   topictree settings                      what the store declares: its kinds, fields, topic tree and states, and each folder's kind, write mode and route with the paths entry it comes from
-  topictree find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--by <key>]… [--sum <field>]… [--json] [--text] [--test]
+  topictree find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--json] [--text] [--test]
                                           the store's records, pages, entries and checkboxes, filtered; a word matches an item's text, its values or its whole id; --by page groups by the containing page; --sum adds overall and per-group sums; --test: what was written only for testing
+                                          every --where filter must match: use key=value, key!=value, key:none or key:pending; dates and numbers also take <, <=, > and >=, as in --where 'next_review<=today'
   topictree add note --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]   what was done and why
   topictree add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<kind>,…'] [--set <key>=<value>]… [--test]
                                           the statement, then ## Words, ## Premises, ## Overrides (--allow only after the user saw the refused part of their words and said yes)

@@ -668,6 +668,9 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 			die("the %s given still has a problem: %s Nothing written.", settingsFile, ps[0].plain())
 		}
 	} else if bad := checkinProblems(side, base, over); len(bad) > 0 {
+		if over.put[settingsFile] != nil {
+			refuseSettingsNeeds(after, bad)
+		}
 		refuseWriteProblem(bad[0])
 	}
 	var changes []nameStatus

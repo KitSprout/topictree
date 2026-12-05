@@ -1,0 +1,10 @@
+cat >>"$1/topictree.yaml" <<'EOF'
+states:
+  - todo: open
+  - deferred: {category: open, needs: [recheck]}
+  - done: closed-done
+EOF
+for page in "$1"/tasks/*.md; do
+    awk '{print} /^state: deferred$/ {print "recheck: 2026-11-28"}' "$page" >"$1/task.tmp" || exit 1
+    mv "$1/task.tmp" "$page" || exit 1
+done

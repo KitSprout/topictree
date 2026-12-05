@@ -1,0 +1,2 @@
+1 format problem in 1 file; topictree check lists them.
+topictree: find: --where 'client<other' cannot order the list field 'client'; use = or !=

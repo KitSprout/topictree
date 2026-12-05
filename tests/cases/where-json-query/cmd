@@ -1,0 +1,6 @@
+find
+--where
+client=old-acme
+--where
+amount<0
+--json

@@ -1,0 +1,2 @@
+1 format problem in 1 file; topictree check lists them.
+topictree: find: --where 'missing=foo' names an unknown field; the keys: next_review, client, amount, owner, recheck, blocked_by

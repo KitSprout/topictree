@@ -97,8 +97,8 @@ func TestFindArguments(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--limit", "5"}, "find: unknown option --limit; it takes --date, --part, --kind, --topic, --state, --by, --sum, --json and --text"},
-		{[]string{"-x"}, "find: unknown option -x; it takes --date, --part, --kind, --topic, --state, --by, --sum, --json and --text"},
+		{[]string{"--limit", "5"}, "find: unknown option --limit; it takes --date, --part, --kind, --topic, --state, --where, --by, --sum, --json and --text"},
+		{[]string{"-x"}, "find: unknown option -x; it takes --date, --part, --kind, --topic, --state, --where, --by, --sum, --json and --text"},
 		{[]string{"--kind"}, "find: --kind needs a value"},
 		{[]string{"word", "--sum"}, "find: --sum needs a value"},
 		{[]string{"--date", "2026-11", "--date", "2026-12"}, "find: give --date once; it takes one day, range, month, quarter or year"},
@@ -233,6 +233,7 @@ func listed(t *testing.T, c *Catalog, args ...string) []*Item {
 	t.Helper()
 	q := parseFind(args)
 	q.check(c.S)
+	q.prepareWhere(c)
 	var node *TreeNode
 	if q.topic != "" {
 		if node = c.resolve(q.topic); node == nil {
@@ -241,11 +242,33 @@ func listed(t *testing.T, c *Catalog, args ...string) []*Item {
 	}
 	var out []*Item
 	for _, it := range c.Items {
-		if q.matches(it, node, c.S) {
+		if q.matches(it, node, c.S) && q.matchesWhere(it, c) {
 			out = append(out, it)
 		}
 	}
 	return out
+}
+
+func TestFindWhereTaskKeys(t *testing.T) {
+	c := catalogOf(t, map[string]string{
+		settingsFile:     head3 + folders3 + "  'tasks/': {kind: task}\n",
+		"lists/owner.md": "- partner: Partner (was: spouse)\n",
+	}, nil, map[string]string{
+		"tasks/2026-11-10 Plan the work.md":  "---\nid: " + a1 + "\nowner: [partner]\nrecheck: 2026-11-11\nblocked_by: " + a2 + "\n---\n# Plan the work\n\n## Log\n- 2026-11-10 Planned the work\n",
+		"tasks/2026-11-11 Start the work.md": "---\nid: " + a2 + "\n---\n# Start the work\n",
+	})
+	for _, row := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--where", "owner=spouse", "--where", "recheck>=2026-11-11", "--where", "blocked_by=" + a2}, "a1"},
+		{[]string{"--part", "entry", "--where", "owner=spouse"}, "a1e"},
+		{[]string{"--part", "page", "--where", "blocked_by:none"}, "a2"},
+	} {
+		if got := ids(listed(t, c, row.args...)); got != row.want {
+			t.Errorf("find %v: got %q, want %q", row.args, got, row.want)
+		}
+	}
 }
 
 func TestFindFilters(t *testing.T) {
@@ -333,7 +356,7 @@ func TestFindJSON(t *testing.T) {
 	q := parseFind([]string{"--by", "group", "--by", "customer", "--by", "product", "--by", "detail", "--by", "state", "--sum", "hour"})
 	q.check(c.S)
 	var b bytes.Buffer
-	printFindJSON(&b, c.Items, q.totals(c.Items), c.S, true)
+	printFindJSON(&b, c.Items, q.totals(c.Items), c.S, true, nil)
 	var doc struct {
 		Version int               `json:"version"`
 		Items   []json.RawMessage `json:"items"`
@@ -405,12 +428,12 @@ func TestFindJSON(t *testing.T) {
 	// without --text the key is there and null; without totals they are null;
 	// with no kept sync stop, so is sync_stop
 	b.Reset()
-	printFindJSON(&b, c.Items[:1], nil, c.S, false)
+	printFindJSON(&b, c.Items[:1], nil, c.S, false, nil)
 	if !strings.Contains(b.String(), `"text":null,"after_close":null,"closing":null}`) || !strings.HasSuffix(b.String(), "],\"totals\":null,\"sync_stop\":null}\n") {
 		t.Errorf("%s", b.String())
 	}
 	b.Reset()
-	printFindJSON(&b, nil, nil, c.S, false)
+	printFindJSON(&b, nil, nil, c.S, false, nil)
 	if b.String() != "{\"version\":1,\"items\":[\n],\"totals\":null,\"sync_stop\":null}\n" {
 		t.Errorf("no items: %q", b.String())
 	}

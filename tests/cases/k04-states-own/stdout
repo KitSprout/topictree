@@ -31,7 +31,7 @@ Fields: none
 Tree: area (lists/area.md is missing): no values
 States (task pages in tasks/, state field state)
   open: todo, review, waiting · closed-done: done, shipped
-  waiting needs owner or blocked_by (an item id).
+  Needs: todo (none) · review (none) · waiting (owner or blocked_by naming an item) · done (none) · shipped (none)
   Owner values (lists/owner.md is missing): no values
 Folders (from paths; each rule names the entry it comes from when that is another)
   records/  kind record: records; write add-only (the kind's default); route main (no route written)

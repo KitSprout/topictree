@@ -1,0 +1,3 @@
+topictree.yaml:15: states.assigned.needs: 'note_only' is not a key on task pages. Fix: name owner, recheck, blocked_by or a declared field allowed on task pages; until then the default states are used.
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

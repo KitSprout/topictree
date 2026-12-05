@@ -31,7 +31,7 @@ States (no task folder, so no task pages: a paths entry such as 'tasks/': {kind:
   Which state: someone on the owner list must answer or decide, or another item must finish → waiting;
   an outside party, a result or an event → monitoring; the user said not now → deferred; otherwise → todo.
   Dropped for a stated time ("not this year") is deferred, not dropped.
-  waiting needs owner or blocked_by (an item id); monitoring needs recheck, the day to look again (choose one when none is given).
+  Needs: todo (none) · waiting (owner or blocked_by naming an item) · deferred (none) · monitoring (recheck) · done (none) · dropped (none)
   Owner values (lists/owner.md is missing): no values
 Folders (from paths; each rule names the entry it comes from when that is another)
   none

@@ -1,0 +1,6 @@
+add
+task
+--title
+A new task
+--set
+state=deferred

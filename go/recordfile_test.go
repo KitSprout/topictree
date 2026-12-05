@@ -274,6 +274,12 @@ func TestRecordProblems(t *testing.T) {
 	if len(missing) > 0 {
 		t.Errorf("no row produces these problems: %v", missing)
 	}
+	t.Run("a state needs a field allowed only on notes", func(t *testing.T) {
+		s := load(t, head3+folders3+"fields:\n  source: {type: text, kinds: [note]}\nstates:\n  - todo: {category: open, needs: [source]}\n  - done: closed-done\n")
+		if got := recFound(s.Problems); len(got) != 1 || !strings.HasSuffix(got[0], " state-need-key") || !s.Problems[0].Stops {
+			t.Errorf("a state requiring a key unavailable on tasks should stop writes: %v", s.Problems)
+		}
+	})
 }
 
 // What the range of a number field says.

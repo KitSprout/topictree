@@ -1279,12 +1279,8 @@ func (c *Catalog) pageItems(pg *PageFile) {
 		}
 		it.Category = stateCategory(s, it.State)
 		it.Owner, it.Recheck, it.BlockedBy = pg.Owner, pg.Recheck, pg.BlockedBy
-		switch {
-		case it.Category == "":
-		case it.State == "waiting" && len(it.Owner) == 0 && !s.namesItem(it.BlockedBy):
-			r.add(1, "page-needs", fixed("waiting"), fixed("owner or blocked_by naming an item"), fixed("owner: or blocked_by:"))
-		case it.State == "monitoring" && it.Recheck == "":
-			r.add(1, "page-needs", fixed("monitoring"), fixed("recheck"), fixed("recheck: <yyyy>-<mm>-<dd>"))
+		if missing := s.missingStateNeeds(it.State, pg); len(missing) > 0 {
+			r.add(1, "page-needs", fixed(it.State), fixed(needsText(missing, needName)), fixed(needsText(missing, needFrontmatter)))
 		}
 		it.Problems = r.Problems
 	}
