@@ -2,58 +2,88 @@
 
 [English](development.md) | **繁體中文**
 
-說明程式 repo 的結構、建置、測試與發布。安裝與使用 `topictree` 請看 [README](../README.zh-TW.md)。
+說明程式 repo 的結構、建置、測試與發布，以及一項變更除了程式碼之外還要更新什麼。安裝與使用 `topictree` 請看 [README](../README.zh-TW.md)；如何提出變更、發 pull request 前的檢查和 push 前的隱私檢查，請看 [CONTRIBUTING.zh-TW.md](../CONTRIBUTING.zh-TW.md)。
 
 ## Repo 結構
 
-- `go/`：Go 原始碼、拒收規則（`patterns.txt`，編譯進程式）、給助手的文字（`assistant/`，編譯進程式：每個資料庫共通的規則 `rules.md`，以及 `topictree setup claude` 寫入的 Claude Code skill：`SKILL.md` 和它的參考檔）、vendor 進來的模組（`vendor/`，屬於原始碼的一部分）、單元測試和 `build.sh`。
-- `tests/`：測試用的啟動程式（`bin/topictree`，執行 repo 的 `bin/` 裡這台機器用的執行檔）、腳本測試（`test.sh`）、案例測試（`cases.sh`，每個案例在 `cases/` 底下一個資料夾，共用的範例資料庫在 `stores/`），以及腳本測試和單元測試共用的拒收規則樣本。
+- `go/`：Go 原始碼、拒收規則（`patterns.txt`，編譯進程式）、給助手的文字（`assistant/`，編譯進程式）、vendor 進來的模組（`vendor/`，屬於原始碼的一部分）、單元測試和 `build.sh`。
+  - `assistant/core/`：skill 的機制部分（`SKILL.md`、`folder.md`、`stops.md`）和它的描述（`description.md`）；描述裡 `- ` 開頭的各行也是每個資料庫共通的規則（`topictree settings` 會印出）。
+  - `assistant/templates/`：政策範本（`decisions.md`、`notes-tasks.md`、`topics.md`、`topic-pages.md`），各以 `when:` 那一行開頭；以及 `description.md`，skill 描述中的政策部分。資料庫可以把範本複製到自己的 `skills/` 資料夾（`topictree skill copy`）；`topictree setup claude` 會把核心、資料庫的政策檔和它自己的檔案組成要安裝的 skill。
+- `tests/`：測試用的啟動程式（`bin/topictree`，執行 repo 的 `bin/` 裡這台機器用的執行檔）、腳本測試（`test.sh`，也測試 `install.sh`）、案例測試（`cases.sh`，每個案例在 `cases/` 底下一個資料夾，共用的範例資料庫在 `stores/`），以及腳本測試和單元測試共用的拒收規則樣本。
 - `template/`：資料 repo 的起始檔案（母本）：`.gitattributes`、`README.md`（格式說明，以及如何手動讀寫資料庫）和資料庫 README 的 Procedures 一節所連結的維護程序。資料 repo 會保留一份副本，讓它在沒有 TopicTree 時仍然看得懂；發布的版本若改了 `template/`，就到資料 repo 開一個 pull request 更新那份副本。資料庫的 `topictree.yaml` 由 `topictree init` 寫入。
 - `.github/workflows/release.yml`：發布 Release 時，從它的標籤建置五個執行檔，把它們和 `SHA256SUMS` 附到 Release 上。
-- `.github/workflows/pages.yml`：發布 Release 時，把它的 `install.sh` 放上 GitHub Pages，網址是 `https://kitsprout.github.io/topictree/install.sh`。
-- `install.sh`：從 Release 一條指令安裝 `topictree` 指令（見 README 的「安裝」）。由 Pages 提供；repo 的 Pages 來源設為「GitHub Actions」（Settings → Pages）。
-- `docs/`：給使用 TopicTree 的人看的使用指南（`guide.md` 和 `guide.zh-TW.md`）和本文件。
-- 與根目錄 `README.md` 並列的 `README.zh-TW.md`、與 `guide.md` 並列的 `guide.zh-TW.md`，以及與本文件並列的 `development.zh-TW.md`：它們的繁體中文翻譯。
+- `.github/workflows/pages.yml` 把已發布標籤中的 `install.sh` 放上 GitHub Pages。
+- `.github/pull_request_template.md`：新 pull request 的檢查清單。
+- `install.sh`：從 Release，或從存有 Release 檔案的本機資料夾（`--from <folder>`），一條指令安裝 `topictree` 指令（見 README 的「安裝」）。由 Pages 提供；repo 的 Pages 來源設為「GitHub Actions」（Settings → Pages）。
+- `docs/`：給使用 TopicTree 的人看的使用指南（`guide.md`）和本文件。
+- `CONTRIBUTING.md`：如何提出變更。
+- 翻譯：與根目錄 `README.md` 並列的 `README.zh-TW.md`、與 `CONTRIBUTING.md` 並列的 `CONTRIBUTING.zh-TW.md`、與 `guide.md` 並列的 `guide.zh-TW.md`，以及與本文件並列的 `development.zh-TW.md`。
 
 ## 分支
 
 - `main`：已發布的版本線。合併進 `main` 並不會發布任何東西。
-- 其他每項變更都放在自己的分支，開 pull request 合併進 `main`，由擁有者合併。較大的變更可以把數個 pull request 集中在一個整合分支（`feat/<名稱>`），完成並審查後一次合併進 `main`。
+- 其他每項變更都放在自己的分支，開 pull request 合併進 `main`，由擁有者合併。較大的變更可以把數個 pull request 集中在一個整合分支（`feat/<name>`），完成並審查後一次合併進 `main`。
 - pull request 合併後，它的分支會自動刪除。
+
+## 變更要一併更新的地方
+
+一個 pull request 包含它的程式碼、測試，以及下表中這項變更波及的所有地方；不留到之後再補。
+
+| 變更涉及… | 也要更新 |
+|---|---|
+| 任何行為 | 一個案例（`tests/cases/<name>/`）或單元測試，變更前失敗、變更後通過 |
+| 指令、選項或訊息 | 更新 `go/main.go` 中受影響的說明和案例輸出。CLI 有變更時，在兩份使用指南、根目錄的兩份 README、`template/`、`go/assistant/`、兩份貢獻指南和 `.github/pull_request_template.md` 搜尋舊寫法。若 `TestHelpForms` 有檢查變更的寫法，也要更新。 |
+| 原始碼檔案或程式介面 | 將新增的頂層正式 Go 原始碼檔案登錄到 `go/surface_test.go` 的 `formatTwoFiles`。收錄的文字、匯入項目、設定鍵或預設值，或問題的屬性有變時，重新產生 `go/testdata/surface.txt` 並檢查差異。 |
+| 問題代碼 | 更新 `go/problems.go` 及適用的測試，包括設定（`TestSettingsProblems`）、清單（`TestListProblems`）、頁面（`TestPageProblems`）或紀錄（`TestRecordProblems` 及適用時的 `TestRepairRouteSentences`）。代碼、措辭或阻擋寫入的行為有變時，更新介面清單。 |
+| 拒收規則（`go/patterns.txt`） | 在 `tests/patterns-samples.txt` 加入應拒收和相近但應放行的範例（`TestPatternSamples`、`TestScanSpans` 和 `tests/test.sh`）。重新命名標籤時，決定如何處理既有 `refuse.allow` 設定和決策的 `allow` 值，分別用舊值測試，並在 `template/README.md` 和 Release 說明記載任何遷移步驟。 |
+| 使用者看到或要做的事 | 更新 `docs/guide.md` 和 `docs/guide.zh-TW.md`。安裝或初次使用有變時，也更新 `README.md` 和 `README.zh-TW.md`。 |
+| 資料庫設定、預設值或檔案格式 | 更新 `template/README.md` 的資料庫參考說明。 |
+| 警示或復原程序 | 視情況更新 `template/docs/procedures.md`，並檢查 `go/copy.go`、`go/assistant/core/` 和兩份使用指南中的相關指引。 |
+| skill（`go/assistant/`） | 新增或重新命名隨程式提供的檔案時，更新適用的清單（`go/skills.go` 中的 `templates` 或 `addCore`）、安裝後的連結和測試資料。每個檔案都須符合 `tests/test.sh` 的大小限制，且每個政策範本都要保留 `when:` 那一行。確認組合後的 `description` 和 `when_to_use` 合計不超過 1,536 個字元，並記下範本變更，供 Release 說明使用。 |
+| Claude 權限項目 | `topictree setup claude` 會補上缺少的項目並保留既有項目。新增時，請使用者執行該指令。移除或替換時，在 Release 說明中列出 `settings.json` 裡要清理的確切清單和項目，並在舊項目仍存在的情況下測試升級步驟。 |
+| `template/` | 在 Release 說明中記載變更，並在發布後開 pull request 更新各資料 repo 的副本。 |
+| `install.sh` | 更新 `tests/test.sh` 的安裝測試並以 `TSH=dash` 執行。視需要更新根目錄兩份 README 的安裝段落。 |
+| repo 的建置、測試或發布方式 | 更新 `docs/development.md` 和 `docs/development.zh-TW.md`。檢查項目有變時，也更新 `CONTRIBUTING.md` 和 `CONTRIBUTING.zh-TW.md`。 |
+| Go 建置映像檔或最低 Go 版本 | 更換映像檔時，更新「建置」一節與 `.github/workflows/release.yml` 的映像檔標籤。提高最低版本時，更新 `go/go.mod` 的 `go` 指示，並確認建置映像檔符合要求。 |
+| Go 相依套件 | 變更相依套件需求後，執行 `(cd go && go mod tidy && go mod vendor)`，並讓 `go/go.mod`、`go/go.sum` 與 `go/vendor/` 保持同步，供使用 vendor 的建置使用。 |
+| 發布的目標平台或資產名稱 | 視需要更新 `go/build.sh`、`install.sh`、`tests/bin/topictree`、`tests/test.sh` 中的執行檔數量和安裝檢查、`.github/workflows/release.yml`，以及根目錄兩份 README 的資產表。 |
+
+`go/main.go` 的版本號只在發布用的 pull request 裡改（見發布）。
 
 ## 建置
 
-執行檔不 commit。測試執行的是 repo 的 `bin/` 資料夾（git 忽略）裡的執行檔，它們必須與 `go/` 的原始碼一致；兩套測試都會先檢查這一點（比對 `topictree version --source` 和 `go/build.sh --sum`）。只要改了 `go/` 的原始碼（`_test.go` 檔和 `testdata/` 除外，校驗和不包含它們），就要建置全部執行檔。已安裝 Go 時：
+測試執行 git 忽略的 `bin/` 資料夾中的執行檔。兩套 shell 測試都會比對 `topictree version --source` 和 `go/build.sh --sum`，不一致時記為測試失敗並繼續執行。校驗和依路徑順序計算，納入各檔案相對於 `go/` 的路徑及內容，包括 `go/go.mod`、`go/go.sum`、`go/patterns.txt`、頂層非測試的 `go/*.go`，以及 `go/assistant/` 和 `go/vendor/` 下的每個一般檔案。這些輸入有變時要重新建置，建置方式（`go/build.sh`）或工具鏈有變時也要重新建置，因為校驗和未涵蓋後兩者。已安裝 Go 時，在 repo 根目錄建置所有目標。
 
 ```
 sh go/build.sh bin
 ```
 
-或使用官方 Go 映像檔，原始碼以唯讀方式掛載，執行檔由主機寫入：
+要用官方 Go 映像檔建置，請以唯讀方式掛載原始碼，並在本機寫出執行檔。
 
 ```
 docker run --rm -v "$PWD/go":/src:ro golang:1.27.3 sh /src/build.sh --tar > /tmp/topictree-bin.tar
 mkdir -p bin && tar -xf /tmp/topictree-bin.tar -C bin
 ```
 
-release workflow 也在同一個映像檔裡，用同樣的方式從標籤建置 Release 的執行檔；相同的原始碼和 Go 版本會產生相同的位元組，所以除非這次變更就是要升級 Go，否則請用這個版本（即上面的映像檔標籤）；要升級時，`.github/workflows/release.yml` 也要一起改。
+release workflow 使用這個映像檔從標籤建置。要重現相同的執行檔，請使用相同的原始碼、Go 工具鏈、建置環境和旗標，包括 `GOFLAGS` 等從環境沿用的設定。
 
 ## 測試
 
-- 在 `go/` 裡：`go vet ./...` 和 `go test -race ./...`。單元測試中，`TestHelpComplete` 要求 help 涵蓋程式解析的每個指令和選項，`TestDocsNameKnownCommands` 要求文件（README、`docs/`、skill、`template/`）只寫存在的指令。
-- 介面清單 `go/testdata/surface.txt` 列出程式的每個指令、選項、鍵和訊息，讓新增的名稱會出現在 diff 裡；變更後用 `TT_UPDATE_SURFACE=1 go test -run TestSurface .` 重新產生。
-- 腳本測試 `sh tests/test.sh` 和案例測試 `sh tests/cases.sh [<案例>…]`：一個範例資料庫、一個指令，以及它必須產生的輸出，詳見 `tests/cases.sh` 開頭的說明。兩者也能透過 `TSH` 在其他 POSIX shell 下執行，例如 `TSH="bash --posix"` 或 `TSH=dash`。
-
+- 在 `go/` 執行 `go vet ./...` 和 `go test -race ./...`。比對快速路徑與整個資料庫結果的測試會抽樣測試資料庫、變體和隨機步驟。`TT_FULL_TESTS=1 go test -timeout 60m .` 會跑全部的資料庫、變體和步驟，需要好幾分鐘。
+- `TestHelpComplete` 檢查指令條目，以及有限的原始碼掃描找到的選項是否出現在說明的任一處，並設有例外。`TestDocsNameKnownCommands` 檢查行內程式碼及程式碼區塊中 `topictree` 後的第一個指令詞，也會在一般文字中查找特定的停用寫法。它會掃描根目錄的 README，以及 `docs/`、`template/`、`template/docs/`、`go/assistant/core/` 和 `go/assistant/templates/` 裡的 Markdown 檔案。請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例。
+- `go/testdata/surface.txt` 收錄說明、設定鍵與預設值、問題的屬性、`formatTwoFiles` 中的字串常值和匯入項目，以及較早期檔案中的部分字串，限於 `case` 或相等、不等比較式中的字串。用 `(cd go && TT_UPDATE_SURFACE=1 go test -run TestSurface .)` 從根目錄重新產生，並檢查差異。
+- 用 `sh tests/test.sh` 執行腳本測試，用 `sh tests/cases.sh [-j <n>] [<case>…]` 執行案例。範例資料庫、指令和預期輸出詳見 `tests/cases.sh` 開頭。`TSH="bash --posix"` 或 `TSH=dash` 會更換執行啟動程式與安裝腳本的 shell。測試主腳本或案例輔助腳本有變更時，直接用另一種 shell 執行，因為案例測試主腳本以 `sh` 執行輔助腳本與平行執行程式。
+- 發布前，擁有者也會在 Linux 上用 bash、`bash --posix`、dash 和 busybox sh 跑單元測試（`go vet`、`go test -race`）、案例測試和腳本測試。
 
 ## 發布
 
-1. 在分支上把新版本號寫進 `go/main.go`，以及會印出版本的案例的預期輸出（`grep -rl 'topictree <舊版本>' tests/cases`），重新建置執行檔並跑測試；合併進 `main` 的 pull request 由擁有者合併。
-2. 擁有者從 `main` 發布一個 GitHub Release，標籤是 `v` 加上 `go/main.go` 裡的版本號，例如 `v1.2.3`。
-3. release workflow 檢查標籤與 `go/main.go` 是否一致，從標籤建置五個執行檔，確認每個都帶有標籤原始碼的校驗和，再把它們和 `SHA256SUMS` 附到 Release 上。標籤不一致、建置或檢查失敗，或上傳失敗時，workflow 會失敗，什麼都不附。
-4. `topictree` 指令從 Release 附的檔案安裝（見 README 的「安裝」）；pages workflow 把標籤上的 `install.sh` 放上 GitHub Pages。用 `topictree setup claude` 設定過的機器，第一次以較新版本執行會用到資料庫資料夾的指令，或針對任務或資料庫自己的種類執行會讀取資料庫的 `help add <kind>` 時，就會拿到新的 skill（`version`、`help`、`help <command>`、`help add note`、`help add decision`、`scan` 和 `identity` 不算）；只有 `go/main.go` 的版本比寫入 skill 的版本高時才會重寫，所以每個改到 skill 的 Release 都要提高版本號。新增權限項目的 Release 要在說明裡寫明：由 `setup claude` 加入。
+1. 在發布用的分支中更新 `go/main.go` 的版本號，並用 `grep -rFn '<old version>' tests/cases` 搜尋測試資料。更新使用當前執行檔版本號的預期結果，包括範本標記和 rebase 輸出，並保留測試資料中的歷史版本號。重新產生並檢查 `go/testdata/surface.txt`、重新建置和執行測試，再由擁有者將 pull request 合併進 `main`。
+2. 擁有者從 `main` 發布 GitHub Release，標籤是 `v` 加上 `go/main.go` 的版本號。Release 說明應請使用者依更新表移除淘汰的權限項目，新增或替換時重新執行 `topictree setup claude`，用 `topictree skill diff <template>` 檢查他們已複製的範本有何變更，並在 `template/` 有變時更新其副本。設定時會以已知且已儲存的基底為準回報範本變更，複製過的政策會繼續生效，直到資料庫擁有者檢查並編輯它。
+3. workflow 會檢查標籤、建置五個執行檔並檢查各自內含的原始碼校驗和。這個階段若失敗，會在上傳前停止。`gh release upload --clobber` 會先刪除要替換的資產，且沒有回復機制，因此上傳失敗可能造成資產缺漏或不一致。擁有者先將資產下載到空資料夾，確認五個預期的執行檔齊全，且都列在 `SHA256SUMS` 中，再於該處執行 `sha256sum -c SHA256SUMS`，確認後才引導使用者使用該 Release。驗證失敗時，擁有者對同一個標籤重跑資產 workflow 以替換整組資產，再重新下載並驗證。
+4. Pages workflow 會發布標籤中的 `install.sh`。從 Release 資產安裝執行檔後，`install.sh` 會嘗試用 `topictree setup claude --skills` 只更新 skill，需要一個資料庫和已存在的 Claude Code 設定資料夾。更新失敗時，安裝腳本會回報、保留執行檔，並以成功狀態結束。設定過程可能保留受保護的 skill，包括來自較新版本的 skill。若更新失敗，請解決回報的問題後重試 `topictree setup claude --skills`。以其他方式升級後，用 `topictree status` 檢查 skill 是否有差異，再執行同一個指令更新 skill。
 
 ## 慣例
 
-- **翻譯。** 根目錄的 `README.md`、`docs/guide.md` 和本文件，旁邊各有一份繁體中文翻譯（`.zh-TW.md`）；兩者不一致時以英文版為準。修改任一份時，在同一個 pull request 裡同步修改另一份。
-- **每次 push 前：** 任何檔案都不能含個人資料、金鑰、密碼、私有主機名稱或機器識別資訊。拒收規則守護的是資料庫的資料，不是這個 repo。
-
+- **翻譯。** 根目錄的 `README.md`、`CONTRIBUTING.md`、`docs/guide.md` 和本文件，旁邊各有一份繁體中文翻譯（`.zh-TW.md`）；兩者不一致時以英文版為準。修改任一份時，在同一個 pull request 裡同步修改另一份。
+- **公開文件**只描述目前的狀態，不寫歷史或計畫；README 不寫版本號。「TopicTree」是產品名，`topictree` 是指令。
+- **每次 push 前：** 做 [CONTRIBUTING.zh-TW.md](../CONTRIBUTING.zh-TW.md#隱私與安全) 裡的隱私檢查。拒收規則守護的是資料庫的資料，不是這個 repo。
