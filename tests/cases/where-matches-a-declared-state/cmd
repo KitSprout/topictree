@@ -1,0 +1,5 @@
+find
+--kind
+day
+--where
+state=active

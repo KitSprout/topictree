@@ -1,0 +1,2 @@
+settings=$(TT_STORE_DIR="$1" sh bin/topictree settings) || exit
+printf '%s\n' "$settings" | sed -n '/^  devices\/manuals\/ *kind asset/p; /^  tasks\/attachments\/ *kind asset/p'

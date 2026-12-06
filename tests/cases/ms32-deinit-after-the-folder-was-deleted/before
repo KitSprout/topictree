@@ -3,5 +3,5 @@ register_store "$1"
 new_store home "$R/home-store"
 register_store "$1" --primary
 mkdir -p "$R/claude"
-sh "$TT" setup claude >/dev/null 2>&1
+PATH="$TT_TEST_LINK_DIR:$PATH" sh "$TT" setup claude >/dev/null 2>&1
 rm -rf "$R/home-store"

@@ -1,0 +1,5 @@
+set -eu
+R=$(dirname "$1")
+test ! -e "$R/claude/skills"
+test ! -e "$R/claude/settings.json"
+echo unchanged

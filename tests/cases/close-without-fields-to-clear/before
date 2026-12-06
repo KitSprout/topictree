@@ -1,0 +1,5 @@
+sed -i.bak '/^recheck:/d; /^owner:/d' "$1/tasks/2026-12-01 Seal the window.md"
+rm "$1/tasks/2026-12-01 Seal the window.md.bak"
+git -C "$1" add -- 'tasks/2026-12-01 Seal the window.md'
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -qm 'Remove scheduling fields'
+git -C "$1" push -q origin HEAD:dev

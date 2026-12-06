@@ -1,0 +1,27 @@
+Claude Code: updated the skill <run>/claude/skills/topictree (topictree 0.10.0 -> 0.11.0):
+  added    .sources
+  added    decisions.md (template decisions)
+  added    notes-tasks.md (template notes-tasks)
+  added    topic-pages.md (template topic-pages)
+  added    topics.md (template topics)
+  changed  SKILL.md
+  changed  VERSION
+  changed  folder.md
+  changed  stops.md
+  kept     local.md (not TopicTree's)
+  kept     rules.md (not TopicTree's)
+Claude Code: added to the permissions lists of <run>/claude/settings.json:
+  allow: Bash(topictree *)
+  allow: Read(/<store>/**)
+  allow: Edit(/<store>/**)
+  allow: Read(/<store>.worktrees/**)
+  allow: Edit(/<store>.worktrees/**)
+  ask: Bash(topictree confirm *)
+  ask: Bash(topictree init *)
+  ask: Bash(topictree setup *)
+  ask: Bash(topictree identity *)
+  ask: Bash(topictree deinit *)
+  deny: Read(/<store>.key/**)
+  deny: Edit(/<store>.key/**)
+The file is new; to undo, delete it.
+A new Claude Code session loads the skill.

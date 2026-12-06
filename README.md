@@ -51,13 +51,13 @@ It keeps what you decide, what is still to do and what you have learned as Markd
 
 Each machine needs git 2.38 or later and a POSIX shell (on Windows, Git Bash from Git for Windows).
 
-**One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or `wget`, and `sha256sum` or `shasum`, writes nothing else and never asks for root. Run it again to update.
+**One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or `wget`, and `sha256sum` or `shasum`. After replacing the binary, it tries to update Claude Code's personal skills if a store and Claude Code are set up. Run it again to update. [Installing without network access](docs/guide.md#installing-without-network-access)
 
 ```
 curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 ```
 
-Options go after `sh -s --`, for example `… | sh -s -- --dir /usr/local/bin`; `TOPICTREE_INSTALL_DIR` also sets the folder.
+Options go after `sh -s --`, for example `… | sh -s -- --dir /usr/local/bin`; `TOPICTREE_INSTALL_DIR` also sets the folder. Run `which -a topictree` to see the installed copies on your PATH in search order.
 
 <details>
 <summary><b>By hand</b>: download the file for your system from Releases</summary>
@@ -85,11 +85,11 @@ On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil
 
 ## Quick start
 
-**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder. They describe the store's format, and TopicTree's messages refer to them:
+**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder. The store's README describes the format and links to maintenance instructions in its Procedures section. TopicTree's messages refer to that section.
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
-cp -R <this repository>/template/. /tmp/notes-seed/      # README.md, docs/procedures.md, .gitattributes
+cp -R <this repository>/template/. /tmp/notes-seed/      # the store README, its linked procedures, and .gitattributes
 git -C /tmp/notes-seed add -A
 git -C /tmp/notes-seed commit -m 'The store format files'
 git -C /tmp/notes-seed push
@@ -138,7 +138,7 @@ After `init`, run once (in a terminal, `init` offers to do it; Claude Code's con
 topictree setup claude
 ```
 
-It writes a personal skill, `~/.claude/skills/topictree/` (in `CLAUDE_CONFIG_DIR` when that is set), and adds TopicTree's permission entries to Claude Code's `settings.json`, after backing up an existing file; it prints what it added and how to undo it. Run it again for a new or moved store folder, and after an update whose note says permission entries are missing. No plugin is needed. Writes made by an assistant session are marked with that session.
+It installs personal skills under `~/.claude/skills/` (in `CLAUDE_CONFIG_DIR` when that is set) and adds TopicTree's permission entries to Claude Code's `settings.json`, after backing up an existing file; it prints what it added and how to undo it. Run it again after adding or moving a store, when `topictree status` reports stale skills, or when the installer reports that permissions need updating. No plugin is needed. Writes made by an assistant session are marked with that session.
 
 ## Documentation
 

@@ -1,0 +1,2 @@
+set -eu
+sh "$(dirname "$0")/../setup-claude-refuses-to-overwrite-a-local-skill-file/before" "$1"

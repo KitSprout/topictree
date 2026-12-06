@@ -63,7 +63,7 @@ paths:
 		`  room                    list, required, pending "?": no values (lists/room.md)`,
 		`Tree: area (lists/area.md is missing): no values`,
 		`  open: open-now, monitoring · closed-done: done`,
-		`  monitoring needs recheck, the day to look again (choose one when none is given).`,
+		`  Needs: open-now (none) · monitoring (recheck) · done (none)`,
 		`  Owner values (lists/owner.md): lead, old-lead (retired)`,
 	)
 	for _, not := range []string{"Which state:", "Dropped for a stated time", "waiting needs"} {

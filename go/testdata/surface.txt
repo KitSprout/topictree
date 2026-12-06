@@ -80,6 +80,7 @@ Catalog.openTopics:
     [[
     rec-link
     rec-cycle
+    rec-under-level
     also
     rec-node
     rec-also-top
@@ -96,13 +97,7 @@ Catalog.pageItems:
     detail
     page
     parent
-    waiting
     page-needs
-    owner or blocked_by naming an item
-    owner: or blocked_by:
-    monitoring
-    recheck
-    recheck: <yyyy>-<mm>-<dd>
     time
     -
     date
@@ -129,11 +124,11 @@ Catalog.pageItems:
     closed-cancelled
     page-checkbox
 Catalog.pageKeys:
-    also
     date
     id
     none
     topic
+    also
     detail
     owner
     recheck
@@ -143,7 +138,6 @@ Catalog.pageKeys:
     page-no-id
     a single value
     page-id
-    page-topic-none
     required
     page-no-topic
     page-state
@@ -429,6 +423,11 @@ Settings.inRecords:
 Settings.kindAbove:
     excluded
     /
+Settings.missingStateNeeds:
+    owner
+    recheck
+    blocked_by
+    value
 Settings.namesItem:
     #^
     #
@@ -447,6 +446,7 @@ Settings.recordAddOnly:
     add-only
 Settings.rules3:
     /
+    asset
     edit
     record
     add-only
@@ -471,12 +471,12 @@ State.alertLeak:
     --no-renames
     --diff-filter=A
     \x00
-    the message of commit %s (by %s), which arrived from the remote, holds a line that looks like %s (line %d). A message changes only with the history: taking the line out is the user's decision, by the data repository's docs/procedures.md. Tell the user.
-    %s brought a line that looks like %s to %s. The files no longer hold it, but the history does: taking it out there is the user's decision, by the data repository's docs/procedures.md. Tell the user.
+    the message of commit %s (by %s), which arrived from the remote, holds a line that looks like %s (line %d). A message changes only with the history: taking the line out is the user's decision.
+    %s brought a line that looks like %s to %s. The files no longer hold it, but the history does: taking it out there is the user's decision.
     %s brings a line that looks like %s: %s line %d. 
     topictree checkin
     .md
-    It stands in a decision's Words, which no repair changes: only taking it out of the history removes it, which is the user's decision, by the data repository's docs/procedures.md. Tell the user.
+    It stands in a decision's Words, which no repair changes: only taking it out of the history removes it, which is the user's decision.
     Take the line out with topictree repair 
     , the whole corrected file on stdin (a proposal the user confirms). 
     Take the line out by editing the page and checking it in: 
@@ -589,7 +589,6 @@ State.checkIn:
     %s: the task is closed (%s: %s) and no entry is added to it; %s. Nothing written.
     the %s given cannot be used either: %s Nothing written.
     the %s given still has a problem: %s Nothing written.
-    the change would bring a problem: %s Nothing written.
     %s. Nothing written.
     id: 
     id: <given when the page is written>
@@ -1586,7 +1585,6 @@ State.writeFiles:
     rename
     move
     %v. Nothing written.
-    the change would bring a problem: %s Nothing written.
     add
     %s: the write would go into the protected section '%s', where TopicTree writes nothing: only the user changes a protected section. Nothing written.
     status
@@ -1755,12 +1753,9 @@ Store.unusable:
      names no owners. Fix: add owners: with the e-mail commit identities of the people who commit to this store by hand.
 Totals.json:
     :
-    {"value":null,"count":%d,"share":null}
-    {"value":%s,"count":%d,"share":%s}
     [
     ,
     ]
-    {"value":%s,"count":%d}
     %s{"pending":%d,"invalid":%d}
     %s:{"sum":%s,"pending":%d,"invalid":%d}
     {
@@ -1770,11 +1765,11 @@ Totals.printText:
     counted: %d; without a main topic: %d; topic not in the tree: %d; test records left out: %d\n
     by %s:\n
       left out: 
-    involved, by %s (one item may appear under several values):\n
+    one item may appear under several values
+    ; sums count such an item under each value
+    involved, by %s (%s):\n
     sum of 
     : 
-     (left out: 
-    )
 aKind:
     aeiouAEIOU
     an 
@@ -1814,8 +1809,11 @@ addEntry:
     --after-close goes with a closed task, and %s is open (%s): topictree entry %s adds its entry. Nothing written.
     --set state: '%s' is not a state of this store (%s). Fix: write one of them; free text goes in the entry's text.\nNothing written.
     Already: %s is %s already, so the text was not added. To add it as an entry written after the close: topictree entry %s --after-close; to reopen the task: topictree update %s --set state=%s, with the text on stdin.
-    an entry's title that starts with '%s' is the mark of an entry written after a task's close: only topictree entry <task> --after-close writes it. Nothing written.
     title
+    entry (its first line is the entry's title, then its text)
+    pass the %s on stdin through a quoted heredoc: topictree ... <<'EOF' (text) EOF. Nothing written.
+    the %s is empty. Nothing written.
+    an entry's title that starts with '%s' is the mark of an entry written after a task's close: only topictree entry <task> --after-close writes it. Nothing written.
     the entry line '%s' holds no {title}, so the mark of an entry written after the close has no place in it. Nothing written.
      
     the entry's title ends in ' ^%s', which would be read as the entry's anchor: write the title without it; topictree anchor gives an entry its anchor. Nothing written.
@@ -1828,12 +1826,9 @@ addEntry:
     --set %s is a field of the page, and with a state change --set takes the entry's own fields and owner, recheck and blocked_by: change %s with a second topictree update %s --set %s=%s. Nothing written.
     Changed %s on %s (%s); its entry stands already (%s)
     Already: %s holds this entry (%s, %s); nothing written.
+    recheck
     \n
     topictree update
-    waiting
-    the task is waiting and has no owner or blocked_by naming an item. Fix: give it in the same command: --set owner=<name> or --set blocked_by=<item id>.\nNothing written.
-    monitoring
-    the task is monitoring and has no recheck. Fix: give it in the same command: --set recheck=<yyyy>-<mm>-<dd>.\nNothing written.
     checkbox
     open
     note: %s still holds 1 open checkbox, which closing the page leaves as it is.
@@ -1852,7 +1847,8 @@ addEntry:
     closed-cancelled
     drop 
     Recorded %s for %s as %s (%s)
-    : its closing entry, which the close by hand left out
+    : its closing entry, which the close by hand left out; nothing was cleared automatically
+    ; cleared: %s
 addOnlyOf:
     add-only
 addPage:
@@ -1885,7 +1881,7 @@ addPage:
     none
     --also
     --detail
-    the kind '%s' takes no topic (topic: none in %s), so --topic, --also and --detail do not go with it. Nothing written.
+     --topic, --also and --detail do not go with it. Nothing written.
     required
     %s needs --topic <t>: %s page names its main topic, a node of the store's tree (topictree topic list prints it). Nothing written.
     ,
@@ -1896,10 +1892,6 @@ addPage:
     --state
     --set state: '%s' is not a state of this store; its states are %s. Nothing written.
     , 
-    waiting
-    the task is waiting and has no owner or blocked_by naming an item. Fix: give it in the same command: --set owner=<name> or --set blocked_by=<item id>.\nNothing written.
-    monitoring
-    the task is monitoring and has no recheck. Fix: give it in the same command: --set recheck=<yyyy>-<mm>-<dd>.\nNothing written.
     the parent %s is closed (%s), and a new task does not go under a closed one: reopen it first (topictree update %s --set state=%s, with the text on stdin), or leave --parent out. Nothing written.
     --series
     --series goes with a number field (type: serial), and this store declares none for the kind '%s'. Nothing written.
@@ -2036,9 +2028,12 @@ assetNote:
     file
     Markdown files in asset folders that carry %s:, not read as pages there: %s.\n
 assistantRules:
-    assistant/rules.md
+    assistant/core/description.md
     \n
     - 
+assistantText:
+    assistant/
+    /
 authorKeys:
     name
     email
@@ -2250,6 +2245,7 @@ byWords:
     topic
     kind
     state
+    page
     day
     week
     month
@@ -2338,20 +2334,24 @@ change.restores:
     -p
     :
 changeBox:
+    --topic
+    --also
+    --detail
+    --parent
     --section
-    --time
     --date
-    --test
+    --time
+    --was
+    --was-pending
     %s does not go with a checkbox: a checkbox holds its own text and nothing else. Nothing written.
+    state
+    --set state is given twice, and a task holds one state. Nothing written.
+    a checkbox changes only its state: topictree update %s --set state=<s>. Nothing written.
+    --set state= would clear the state, and a checkbox always shows one: give the state it moves to. Nothing written.
     --set does not go with a checkbox: a checkbox holds its own text and nothing else. Nothing written.
     a checkbox holds its own text and nothing else, so a command on a checkbox takes no text on stdin. Nothing written.
-    update
-    no page has the id that %s starts with; topictree find --part checkbox lists the checkboxes. Nothing written.
-    checkbox
-    %s names an entry, which is no checkbox: topictree update <checkbox id> --set state=<s> changes a checkbox, and topictree update <task> --set state=<s> a task. Nothing written.
     checkbox %s holds a symbol topictree does not read ('[%s]'): correct the line in the file and check it in with topictree checkin %s. Nothing written.
     %s carries an anchor that an earlier item of its page carries too, so its id moves with the page: give it a mark of its own by editing the line in the file, and check the page in with topictree checkin %s. Nothing written.
-    --state
     state: '%s' is not a state of this store (%s). Fix: write one of them.\nNothing written.
     open
     closed-done
@@ -2361,6 +2361,7 @@ changeBox:
     the line of checkbox %s is not read as a checkbox. Nothing written.
     \n
     %s would no longer be read as a page. Nothing written.
+    checkbox
     the checkbox would not read back as written. Nothing written.
     note: 1 item under it is still open, and stays as it is.
     note: %d items under it are still open, and stay as they are.
@@ -2370,6 +2371,29 @@ changeBox:
     ): 
     Closed checkbox %s as %s (%s)
     Reopened checkbox %s (%s)
+changeEntry:
+    --was
+    --was-pending
+    usage: %s. Nothing written.
+    an entry field update takes its value from --set and takes no text on stdin. Nothing written.
+    the line of entry %s does not match its template: correct it by hand and check it in with topictree checkin %s. Nothing written.
+    cannot read the line of entry %s. Nothing written.
+    --set %s: topictree update changes only a field placeholder of the entry line; its template is %q. Nothing written.
+    --was-pending: the field %s has no pending text. Nothing written.
+    entry %s has an unstable id; give --was <old value> or --was-pending. Nothing written.
+    entry %s holds %s=%q, but %s expected %q. Nothing written.
+    --set %s: an entry field holds no control characters. Nothing written.
+    %s. Nothing written.
+    --set %s: the changed line would not read back with the requested field value. Its template is %q. Nothing written.
+    Already: entry %s holds %s=%q; nothing written.
+    \n
+    %s would no longer be read as a page. Nothing written.
+    entry
+    the changed line would no longer be read as the same entry. Nothing written.
+    change
+    update entry %s%s: %s
+    Before: %s\nAfter: %s
+    Changed %s on entry %s (%s)
 changedNotAdded:
     diff-tree
     --no-commit-id
@@ -2487,18 +2511,19 @@ claudeDir:
     CLAUDE_CONFIG_DIR
     .claude
 claudeSetup:
-    skills
-    topictree
     settings.json
+    --check
+    --skills
+    could not lock Claude Code's setup at %s: %v. Nothing was added.
     could not add TopicTree's permission entries to %s: %v. Nothing was added.
-    VERSION
-    Claude Code: kept the personal skill %s, which topictree %s wrote, newer than this topictree %s; a newer topictree writes it again.
-    could not write the skill %s: %v
-    Claude Code: wrote the personal skill %s (topictree %s); every session lists it, with the rules shared by every store.
-    could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.
+    could not set up Claude Code's skills: %v
+    could not preview TopicTree's permission entries in %s: %v. Nothing changed.
+    Claude Code: could not preview permission entries in %s (%v). Run topictree setup claude to update those permissions.
     Claude Code: %s already holds TopicTree's permission entries; nothing changed there.
+    Claude Code: would add to the permissions lists of %s:
+    Run topictree setup claude to update those permissions.
+    could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.
     Claude Code: added to the permissions lists of %s:
-      %s
     The file as it was is kept in %s; to undo, remove these entries or copy that file back.
     The file is new; to undo, delete it.
     A new Claude Code session loads the skill.
@@ -2716,19 +2741,19 @@ cmdDiscard:
     usage: topictree discard <proposal id> (topictree status lists the proposals). Nothing written.
     Discarded proposal %s (%s); nothing was written.
 cmdEntry3:
-    topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close], with the entry's text on stdin (its first line is the entry's title)
+    topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close], with text on stdin when the entry line holds {title} (the first line is the title)
     -
     usage: %s. Nothing written.
     topictree entry
     --after-close
-    , and the entry's text on stdin
-    entry (its first line is the entry's title, then its text)
+    , and optional text on stdin for entries without a title
 cmdFile:
     windows
     .exe
 cmdFind:
     find: --topic '%s' is not in this store's tree; topictree settings prints the tree's values, and topictree find --kind topic lists the open topics%s
     topictree: 
+    topictree: find: --where %s left out: %s\n
 cmdFix:
     topictree fix
      <id of the note> <<'EOF' (the correction: a summary line, then more lines if needed) EOF
@@ -3153,12 +3178,36 @@ cmdScan:
 cmdSettings:
     settings takes no arguments; see topictree help
 cmdSetup:
-    usage: %s
+    key
     claude
+    --check
+    --skills
+    usage: %s
+    no TopicTree store folder at %s; run: topictree init --host <name> --remote <url> --branch <branch>
     topictree setup claude
     Nothing changed.
-    key
     topictree setup does not take %s; usage: %s
+cmdSkill:
+    list
+    copy
+    diff
+    rebase
+    usage: %s
+    no skill template '%s'; topictree skill list lists the templates.
+    could not read the store's skill settings: %v
+    could not read %s: %v
+    shipped
+    copied, base 
+    copied, base unknown
+    %s (%s): %s
+    %s already exists; no copy was written.
+    could not copy %s: %v
+    Copied %s to %s and saved its base in %s.
+    %s has no copy; run topictree skill copy %s.
+    %s
+    could not rebase %s: %v
+    Set the base of %s to %s.
+    Run topictree checkin %s to check them in.
 cmdStatus:
     --json
     usage: topictree status [--json] | topictree status <proposal id>
@@ -3327,27 +3376,26 @@ cmdUpdate:
     --section '<heading>'
     --date <yyyy>-<mm>-<dd>
     --time <hh>:<mm>
+    --was <old value>
+    --was-pending
     --renumber
     topictree update
     , and a state change's text on stdin
     --renumber goes alone: topictree update <task> --renumber. Nothing written.
+    --was
+    --was and --was-pending go with an entry's field: %s. Nothing written.
     state
     --set state is given twice, and a task holds one state. Nothing written.
+    --set state= would clear the state, and a task always holds one: give the state it moves to. Nothing written.
     --topic
     --also
     --detail
     --parent
+    %s does not go with a state change, which writes the entry and the state: change it with a second topictree update %s %s <value>. Nothing written.
+    --state
     --section
     --date
     --time
-    %s does not go with a checkbox: a checkbox holds its own text and nothing else. Nothing written.
-    a checkbox changes only its state: topictree update %s --set state=<s>. Nothing written.
-    --set state= would clear the state, and a checkbox always shows one: give the state it moves to. Nothing written.
-    progress
-    close
-    --state
-    --set state= would clear the state, and a task always holds one: give the state it moves to. Nothing written.
-    %s does not go with a state change, which writes the entry and the state: change it with a second topictree update %s %s <value>. Nothing written.
     %s goes with a state change (--set state=<s>), whose entry it places. Nothing written.
     a text goes with a state change (--set state=<s>); an entry without one is added with topictree entry %s. Nothing written.
     ,
@@ -3423,10 +3471,10 @@ commands:
     rules
     deinit
     batch
+    skill
 commented:
+    \n
     #
-     #
-    \t#
 commitArgs:
     --
     '%s' is not a path inside the tree
@@ -3713,6 +3761,7 @@ decodeObject:
     text after the object
 defaultSettings:
     en
+    skills
     lists/
     records/
     pages/
@@ -3725,6 +3774,12 @@ defaultSettings:
     personal_data
     merge
     topictree.yaml names none
+defaultStateNeeds:
+    waiting
+    owner
+    blocked_by
+    monitoring
+    recheck
 defaultStates:
     todo
     open
@@ -3742,17 +3797,19 @@ definitionOK:
     ()
     the definition may not end with (retired) or with a (was: …) group: a list file reads those as the value's own marks. Nothing written.
 deinitClaude:
-    Claude Code: removed the skill %s.
     Read(
     Edit(
-    skills
-    topictree
-    Claude Code: removed the skill %s (no store is left on this machine; topictree setup claude writes it again).
     settings.json
     note: could not take the store's permission entries out of %s (%v); the user removes them.
     Claude Code: took out of the permissions lists of %s:
       %s
     The file as it was is kept in %s.
+describeSkillUpdate:
+    added
+    changed
+    removed
+    kept
+     (not TopicTree's)
 dieAt:
     TT_TEST_DIE
 dirOf:
@@ -3774,6 +3831,7 @@ dispatch:
     unknown command '%s'; see topictree help
     init
     setup
+    skill
     identity
     fix
     refile
@@ -3884,7 +3942,7 @@ earlierVersion:
     cat-file
     -p
     :
-editSettingsLocked:
+editPermissionEntries:
     it is not a JSON object (%v)
     permissions
     its permissions is not a JSON object (%v)
@@ -3893,6 +3951,7 @@ editSettingsLocked:
     deny
     its permissions.%s is not a list (%v)
     : 
+editSettingsLocked:
       
     .topictree-backup-
     20060102-150405
@@ -3905,6 +3964,9 @@ elsewhereNote:
     kind
      Store %s declares the kind '%s': if the page belongs there, give %s after the command word.
      Store %s holds %s: give %s after the command word.
+embeddedSkillInput:
+    assistant/
+    /
 encodeKept:
     0
     1
@@ -3944,23 +4006,28 @@ entryLine:
     title
     date
     time
+    the entry's line, '%s', holds {%s}, %s: give it with --set %s=<value>
+    the entry's line, '%s', holds no {date}, so --date has nowhere to go
+    the entry's line, '%s', holds no {time}, so --time has nowhere to go
+     
+    check the values given for its fields
+    change its title
+    the entry's line as written, '%s', does not read back as an entry of the template '%s'; %s
+entryOptions:
+    --section '<heading>'
+    --time <hh>:<mm>
+    --date <yyyy>-<mm>-<dd>
+    --set <key>=<value>
+entryValue:
     number
+    date
+    time
     --set %s: '%s' is not %s
     list
     --set %s: '%s' is not a value of %s
     --set %s: '%s' is retired in %s: it takes no new entries
     link
     --set %s: '%s' is not a link
-    the entry's line, '%s', holds {%s}, %s: give it with --set %s=<value>
-    the entry's line, '%s', holds no {date}, so --date has nowhere to go
-    the entry's line, '%s', holds no {time}, so --time has nowhere to go
-     
-    the entry's line as written, '%s', does not read back as an entry of the template '%s'; change its title
-entryOptions:
-    --section '<heading>'
-    --time <hh>:<mm>
-    --date <yyyy>-<mm>-<dd>
-    --set <key>=<value>
 errLocked:
     locked
 factsReader.fields:
@@ -4144,16 +4211,33 @@ findQuery.check:
     find: --sum '%s' is not a number field; the number fields: %s
 findQuery.matches:
     refile
+findQuery.matchesWhere:
+    entry
+    checkbox
 findQuery.one:
     topic
     level
     kind
+    page
     state
     period
     field
     not_recorded
     pending
     invalid
+findQuery.prepareWhere:
+    state
+    :
+    none
+    pending
+    find: --where '%s' needs a field comparison, <key>:none or <key>:pending
+    find: --where '%s' names the state; use --state
+    find: --where '%s' names an unknown field; the keys: %s
+    %s
+    %s (task field). Use --kind to narrow the query.
+findQuery.rowsOf:
+    page
+    period
 findQuery.several:
     level
     also
@@ -4174,17 +4258,17 @@ findQuery.totals:
     also
     detail
     level
-    period
-    pending
-    invalid
-    value
-    .
+findQuery.whereIncludesField:
+    record
+findQuery.whereIncludesPage:
+    record
 findValueOptions:
     --date
     --part
     --kind
     --topic
     --state
+    --where
     --by
     --sum
 finding.refusedFor:
@@ -4607,11 +4691,6 @@ hasRemote:
     remote
     get-url
     origin
-hasRules:
-    permissions
-    allow
-    ask
-    deny
 headSettings:
     HEAD
 headSource:
@@ -4771,7 +4850,7 @@ helpKind:
     no kind '%s' in this store; topictree settings lists them
     \n
 helpText:
-    topictree %s. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.\n  topictree now [<topic>]                 open tasks by state; with a topic: its decisions in force, its open tasks and its page\n  topictree log <topic> [--all]           notes, fixes, page check-ins and task entries (the last 30)\n  topictree topic list                    the store's tree: its closed values and the open topics under them\n  topictree settings                      what the store declares: its kinds, fields, topic tree and states, and each folder's kind, write mode and route with the paths entry it comes from\n  topictree find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--by <key>]… [--sum <field>]… [--json] [--text] [--test]\n                                          the store's records, pages, entries and checkboxes, filtered; a word matches an item's text, its values or its whole id; --by and --sum add totals; --test: what was written only for testing\n  topictree add note --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]   what was done and why\n  topictree add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<kind>,…'] [--set <key>=<value>]… [--test]\n                                          the statement, then ## Words, ## Premises, ## Overrides (--allow only after the user saw the refused part of their words and said yes)\n  topictree add task --title '<text>' [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--series <letters>] [--set state=<s>] [--set <key>=<value>]…\n                                          a new task page, its text on stdin if any; --set state= gives its starting state\n  topictree add <kind> [--title '<text>'] [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--series <letters>] [--set <key>=<value>]…\n                                          a new page of a kind the store declares, its text on stdin if any; --title is needed where the kind's path or template holds {title}\n  topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close]\n                                          an entry, its text on stdin (the first line is its title); on a task, an entry that changes no state;\n                                          --after-close: a late entry on a closed task, marked (after close); an entry equal to one the task holds is not written ("Already")\n  topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <key>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>]\n                                          a task's state, with its text on stdin, written as an entry; asking a closed task for the state it has writes nothing ("Already")\n  topictree update <checkbox id> --set state=<s>   a checkbox closed, dropped or reopened; it takes no text\n  topictree update <id> [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--set <key>=<value>]…   a page's fields; <key>= clears one; no text\n  topictree update <task> --renumber      a task whose number another machine took meanwhile gets a new one; given alone\n  topictree checkbox <page id> [--section '<heading>']   an open checkbox, its one line on stdin\n  topictree checkin <path>… [--why '<one line>'] [--set <key>=<value>]… [--test]\n                                          checks in what was edited by hand in the store folder (pages, topictree.yaml, list files, the store's own files); a topic page needs --why, and --set and --test go to its change record\n                                          (by the strictest route among the paths: committed and pushed, proposed, or "pr topictree/<id>": a branch for a pull request)\n  topictree fix <note id> [--set <key>=<value>]… [--test]   the correction of a note, on stdin\n  topictree refile <decision or note id> --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]   why it is filed there, on stdin\n  topictree topic add <slug> --under <node> [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--set <key>=<value>]… [--test]   its one-line description on stdin\n  topictree topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]   each option replaces only its own key; a new description on stdin if any\n  topictree topic rename|merge <from> <to> [--set <key>=<value>]… [--test]   keeps the lineage and moves the topic's page; a new one-line description on stdin if any\n  topictree value add <field or list file> <value>   a new value of a list, its one-line definition on stdin; the user confirms it\n  topictree value add <tree's list file> <value> [--under <closed value>]   a new value of the tree, the same way\n  topictree anchor <entry id or checkbox id> [--fingerprint <fingerprint>]   a mark at the end of the item's first line, which gives it an id that stays where it is; an entry named by its place needs its fingerprint (find --json)\n  topictree repair <id or path> | repair <path> --remove   a record check lists, repaired in place: the whole corrected file on stdin; --remove for a file in the records folder that is no record,\n                                          or for a record where the store's settings say remove_records: true\n  topictree confirm <id> '<text>' | discard <id>   a proposal: a write that needs the user's confirmation is kept and prints the confirm command, to run once the user agrees\n  topictree resolve [--drop <n>]           after a sync stopped on a conflict: sets aside this store folder's unpushed commits that changed the conflicting file, pushes the rest, prints this store folder's versions to redo;\n                                          --drop <n> drops what resolve set aside, once it is redone\n  topictree check [--full]                 the store's problems, each with its fix; --full, run by hand, also reads every file: broken internal links, pages citing a replaced decision, and the store's index compared with one built from every file (a difference is named and the index built again)\n  topictree check -w|--worktree <worktree>   a branch checked as a whole against the configured branch\n  topictree check file <repository path> <file on disk>   one file, as it would stand in the store\n  topictree check --staged [-w|--worktree <worktree>]   what is staged, held to the commit check, every problem listed\n  topictree check changes [--date <when>] [--json]   the commits that changed a frozen text, or a record by hand\n  topictree scan [--json]                  where a text on stdin meets the refusal patterns: line, start, end, label and kind, never the text\n  topictree sync                           fetch, combine (topictree.yaml's sync: merge or rebase), check and push now; the first line names the outcome\n  topictree sync off | sync on             this store folder's automatic sync: off keeps writes here (topictree sync pushes them) and reading commands off the network\n  topictree batch [--dry-run]              several writes, one JSON line each on stdin: {"args": ["entry", "<page id>"], "text": "<its text>"}; add, entry, update, checkbox, fix, refile, topic and anchor, each run with its own checks and committed in a scratch worktree;\n                                          when all pass, their commits land together and one push follows; a refused line, or a write that needs the user's confirmation, lands nothing; --dry-run lands nothing\n  topictree status [--json] | status <proposal id>   the store folder: what waits to be pushed, proposed, set aside or not checked in, and the repair list's count\n  topictree version [--source]\n  topictree help [<command>…]             this text, or the entries of one command; help add <kind> also prints that kind of this store\n  topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]\n                                          sets up a store folder on this machine and saves its path; a new store needs --owner; a second store is saved beside the first by the name: of its topictree.yaml;\n                                          --primary makes it the store a command that names none works in; a store with a name gets a short command, tt and its name's first letter (--cmd chooses another), and tt is the primary store's\n  topictree deinit                         takes the store off this machine: refused while its store folder holds work the remote lacks; takes it out of the config file, removes its short command, skill and permission entries\n                                          (with the last store, what the stores share too) and prints what is left to delete by hand\n  topictree setup claude | setup key        Claude Code's skill and permission entries for this store folder; the store folder's GitHub key\n  topictree rules                          the store's rules for assistants (the file rules: in topictree.yaml names) and its about lines, as of the store folder's commit; always exits 0\n  topictree identity [<name> | --remove]   the commit name of the Claude Code config folder in use (<name>@topictree.invalid)\n  topictree worktree add <name> | worktree list | worktree remove <name> [--force]   hand changes on a branch beside the store folder\n  topictree git [-w|--worktree <worktree>] status|log|show|diff|branch|fetch|commit|push|pull|merge|help | git worktree list\n                                          the only git in the store folder: commit takes -m|--message '<summary>' and -- <paths>; in the store folder push and pull run a sync, and merge works in a worktree\n  topictree pr create <worktree or topictree/<id>> | pr list | pr view <number> | pr drop topictree/<id>   pull requests through gh, or merge requests through glab in a store whose host is gitlab; create takes the title, a blank line and the description on stdin; the user merges\n  Reading commands (now, log, find, topic list, settings, check, check changes) fetch when the last fetch is more than a minute old, or at once for a topic not held yet, and take in what is a fast-forward; they never commit, push or delete.\n  --store <name>, after the command word, names one of this machine's stores (status lists them); without it a command works in the primary store, or in the machine's only store.\n  --store all runs a reading command (now, log, find, topic list, settings, check, status) in each store, one after another.\n  --set <key>=<value> sets a field the store declares; <key>= clears it; a task's state is always --set state=<s>, whatever the store calls its state field. --test marks a record written only for testing.\n  TOPICTREE_JOB=<name> names the job a write is made by (job: in its record, Job: in its commit).\n  TOPICTREE_LOCK_WAIT=<seconds> sets how long a write and sync wait for the store folder's lock (30). TOPICTREE_GH, TOPICTREE_GH_CONFIG, TOPICTREE_GLAB, TOPICTREE_GLAB_CONFIG and TOPICTREE_GLAB_CREATE set gh's and glab's paths, config folders and glab's extra mr create options.\n  CLAUDE_CONFIG_DIR names the Claude Code config folder that setup claude, identity and the skill's refresh use (~/.claude when unset).\nExit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.
+    topictree %s. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. A text that is optional is read to the end of stdin: with none, give </dev/null. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.\n  topictree now [<topic>]                 open tasks by state; with a topic: its decisions in force, its open tasks and its page\n  topictree log <topic> [--all]           notes, fixes, page check-ins and task entries (the last 30)\n  topictree topic list                    the store's tree: its closed values and the open topics under them\n  topictree settings                      what the store declares: its kinds, fields, topic tree and states, and each folder's kind, write mode and route with the paths entry it comes from\n  topictree find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--json] [--text] [--test]\n                                          the store's records, pages, entries and checkboxes, filtered; a word matches an item's text, its values or its whole id; --by page groups by the containing page; --sum adds overall and per-group sums; --test: what was written only for testing\n                                          every --where filter must match: use key=value, key!=value, key:none or key:pending; dates and numbers also take <, <=, > and >=, as in --where 'next_review<=today'\n  topictree add note --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]   what was done and why\n  topictree add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<kind>,…'] [--set <key>=<value>]… [--test]\n                                          the statement, then ## Words, ## Premises, ## Overrides (--allow only after the user saw the refused part of their words and said yes)\n  topictree add task --title '<text>' [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--series <letters>] [--set state=<s>] [--set <key>=<value>]…\n                                          a new task page, its text on stdin if any (read to its end: with none, give </dev/null); --set state= gives its starting state\n  topictree add <kind> [--title '<text>'] [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--series <letters>] [--set <key>=<value>]…\n                                          a new page of a kind the store declares, its text on stdin if any (read to its end: with none, give </dev/null); --title is needed where the kind's path or template holds {title}\n  topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close]\n                                          an entry, its text on stdin; when the entry line holds {title}, the first line is its title;\n                                          for a line without {title}, stdin is optional body text (with none, give </dev/null); on a task, an entry that changes no state;\n                                          --after-close: a late entry on a closed task, marked (after close); an entry equal to one the task holds is not written ("Already")\n  topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <key>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>]\n                                          a task's state, with its text on stdin, written as an entry; asking a closed task for the state it has writes nothing ("Already")\n  topictree update <checkbox id> --set state=<s>   a checkbox closed, dropped or reopened; it takes no text\n  topictree update <entry id> --set <field>=<value> [--was <old value> | --was-pending]\n                                          changes a field in the entry line; an unstable id requires --was or --was-pending\n  topictree update <id> [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--set <key>=<value>]…   a page's fields; <key>= clears one; no text\n  topictree update <task> --renumber      a task whose number another machine took meanwhile gets a new one; given alone\n  topictree checkbox <page id> [--section '<heading>']   an open checkbox, its one line on stdin\n  topictree checkin <path>… [--why '<one line>'] [--set <key>=<value>]… [--test]\n                                          checks in what was edited by hand in the store folder (pages, topictree.yaml, list files, the store's own files); a topic page needs --why, and --set and --test go to its change record\n                                          (by the strictest route among the paths: committed and pushed, proposed, or "pr topictree/<id>": a branch for a pull request)\n  topictree fix <note id> [--set <key>=<value>]… [--test]   the correction of a note, on stdin\n  topictree refile <decision or note id> --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]   why it is filed there, on stdin\n  topictree topic add <slug> --under <node> [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--set <key>=<value>]… [--test]   its one-line description on stdin\n  topictree topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]   each option replaces only its own key; a new description on stdin if any (read to its end: with none, give </dev/null)\n  topictree topic rename|merge <from> <to> [--set <key>=<value>]… [--test]   keeps the lineage and moves the topic's page; a new one-line description on stdin if any (read to its end: with none, give </dev/null)\n  topictree value add <field or list file> <value>   a new value of a list, its one-line definition on stdin; the user confirms it\n  topictree value add <tree's list file> <value> [--under <closed value>]   a new value of the tree, the same way\n  topictree anchor <entry id or checkbox id> [--fingerprint <fingerprint>]   a mark at the end of the item's first line, which gives it an id that stays where it is; an entry named by its place needs its fingerprint (find --json)\n  topictree repair <id or path> | repair <path> --remove   a record check lists, repaired in place: the whole corrected file on stdin; --remove for a file in the records folder that is no record,\n                                          or for a record where the store's settings say remove_records: true\n  topictree confirm <id> '<text>' | discard <id>   a proposal: a write that needs the user's confirmation is kept and prints the confirm command, to run once the user agrees\n  topictree resolve [--drop <n>]           after a sync stopped on a conflict: sets aside this store folder's unpushed commits that changed the conflicting file, pushes the rest, prints this store folder's versions to redo;\n                                          --drop <n> drops what resolve set aside, once it is redone\n  topictree check [--full]                 the store's problems, each with its fix; --full, run by hand, also reads every file: broken internal links, pages citing a replaced decision, and the store's index compared with one built from every file (a difference is named and the index built again)\n  topictree check -w|--worktree <worktree>   a branch checked as a whole against the configured branch\n  topictree check file <repository path> <file on disk>   one file, as it would stand in the store\n  topictree check --staged [-w|--worktree <worktree>]   what is staged, held to the commit check, every problem listed\n  topictree check changes [--date <when>] [--json]   the commits that changed a frozen text, or a record by hand\n  topictree scan [--json]                  where a text on stdin meets the refusal patterns: line, start, end, label and kind, never the text\n  topictree sync                           fetch, combine (topictree.yaml's sync: merge or rebase), check and push now; the first line names the outcome\n  topictree sync off | sync on             this store folder's automatic sync: off keeps writes here (topictree sync pushes them) and reading commands off the network\n  topictree batch [--dry-run]              several writes, one JSON line each on stdin: {"args": ["entry", "<page id>"], "text": "<its text>"}; add, entry, update, checkbox, fix, refile, topic and anchor, each run with its own checks and committed in a scratch worktree;\n                                          when all pass, their commits land together and one push follows; a refused line, or a write that needs the user's confirmation, lands nothing; --dry-run lands nothing\n  topictree status [--json] | status <proposal id>   the store folder: what waits to be pushed, proposed, set aside or not checked in, and the repair list's count; whether Claude Code's skills need setup\n  topictree version [--source]\n  topictree help [<command>…]             this text, or the entries of one command; help add <kind> also prints that kind of this store\n  topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]\n                                          sets up a store folder on this machine and saves its path; a new store needs --owner; a second store is saved beside the first by the name: of its topictree.yaml;\n                                          --primary makes it the store a command that names none works in; a store with a name gets a short command, tt and its name's first letter (--cmd chooses another), and tt works in the primary or only store\n  topictree deinit                         takes the store off this machine: refused while its store folder holds work the remote lacks; takes it out of the config file, removes its short command, skill and permission entries\n                                          (with the last store, what the stores share too) and prints what is left to delete by hand\n  topictree setup claude [--check | --skills]   assemble the Claude Code skills and set permissions for this machine's stores; --check shows changes, --skills writes skill files only\n  topictree setup key                     the store folder's GitHub key\n  topictree skill list                    list the shipped policy templates and the store's copies and bases\n  topictree skill copy <template>         copy a template and save its base in the store for checkin\n  topictree skill diff <template>         compare the saved base and the store's copy with the shipped template\n  topictree skill rebase <template>       accept the shipped base and update the copy's marker for checkin\n  topictree rules                          the store's rules for assistants (the file rules: in topictree.yaml names) and its about lines, as of the store folder's commit; always exits 0\n  topictree identity [<name> | --remove]   the commit name of the Claude Code config folder in use (<name>@topictree.invalid)\n  topictree worktree add <name> | worktree list | worktree remove <name> [--force]   hand changes on a branch beside the store folder\n  topictree git [-w|--worktree <worktree>] status|log|show|diff|branch|fetch|commit|push|pull|merge|help | git worktree list\n                                          the only git in the store folder: commit takes -m|--message '<summary>' and -- <paths>; in the store folder push and pull run a sync, and merge works in a worktree\n  topictree pr create <worktree or topictree/<id>> | pr list | pr view <number> | pr drop topictree/<id>   pull requests through gh, or merge requests through glab in a store whose host is gitlab; create takes the title, a blank line and the description on stdin; the user merges\n  Reading commands (now, log, find, topic list, settings, check, check changes) fetch when the last fetch is more than a minute old, or at once for a topic not held yet, and take in what is a fast-forward; they never commit, push or delete.\n  --store <name>, after the command word, names one of this machine's stores (status lists them); without it a command works in the primary store, or in the machine's only store.\n  --store all runs a reading command (now, log, find, topic list, settings, check, status) in each store, one after another.\n  --set <key>=<value> sets a field the store declares; <key>= clears it; a task's state is always --set state=<s>, whatever the store calls its state field. --test marks a record written only for testing.\n  TOPICTREE_JOB=<name> names the job a write is made by (job: in its record, Job: in its commit).\n  TOPICTREE_LOCK_WAIT=<seconds> sets how long a write and sync wait for the store folder's lock (30). TOPICTREE_GH, TOPICTREE_GH_CONFIG, TOPICTREE_GLAB, TOPICTREE_GLAB_CONFIG and TOPICTREE_GLAB_CREATE set gh's and glab's paths, config folders and glab's extra mr create options.\n  CLAUDE_CONFIG_DIR names the Claude Code config folder that setup claude, status and identity use (~/.claude when unset).\nExit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.
 hiddenPath:
     /
     .
@@ -5022,10 +5101,7 @@ indexStands:
     -z
     --no-renames
 initClaude3:
-    skills
-    topictree
     settings.json
-    topictree setup claude
     %s
 initGH:
     gitlab
@@ -5057,6 +5133,7 @@ initPlan.save:
     note: could not save store %s's command in %s (%v).
     <command> … works in the primary store
     <command> … works in store 
+    <command> … works in the only store
     primary
     note: could not save the primary store in %s (%v).
     Store %s is this machine's primary store now, in place of %s: a command that names no store works in it.
@@ -5070,6 +5147,15 @@ insidePath:
     .
     ..
     .git
+inspectInstalledSkill:
+    /VERSION
+    topictree 
+installedSkill.legacyFiles:
+    SKILL.md
+    VERSION
+    folder.md
+    stops.md
+    -
 introduced:
     \x00
 isAncestor:
@@ -5261,8 +5347,18 @@ keepIndex:
     -q
     --verify
     HEAD^{commit}
+keepLocalSkillFiles:
+    local skill file %s would be overwritten. Move it aside and run topictree setup claude again
+    VERSION
+    .
+    could not preserve local skill folder %s: %w
+    could not preserve local skill file %s: %w
 keyExtent:
     :
+    "
+    ":
+    '
+    ':
 keyHolds:
     time
     the local time the record was written
@@ -5362,7 +5458,7 @@ lastUsableSettings:
 laterRoute:
      A later record does it: topictree 
 leakHistory:
-    The history keeps the line: taking it out there is the user's decision, by the data repository's docs/procedures.md. Tell the user.
+    The history keeps the line: taking it out there is the user's decision.
 leakLine:
     \r
     \n
@@ -5375,10 +5471,15 @@ leakLines:
     ---
     ## 
     Words
+leakProcedure:
+     See the Procedures section of the store's README. Tell the user.
 leftOut:
      pending
      invalid
     , 
+legacyStoreSkill:
+    SKILL.md
+    VERSION
 lineBreakChars:
     
      
@@ -5421,6 +5522,8 @@ linkCheck:
     \n  
 linkDir:
     TT_TEST_LINK_DIR
+linkEscape:
+    \\[]()<>`
 linkFiles.fromDisk:
     .
 linkFiles.look:
@@ -5433,11 +5536,7 @@ linksIn:
      \t
     ```
     ~~~
-     
-    |
-    #
-    <
-    >
+    |#
     //
     #?
 listFields:
@@ -5560,8 +5659,10 @@ loader.folders3:
     list
     page
     path-in-own
-    path-in-kind
     asset
+    kind: excluded
+    kind: asset or kind: excluded
+    path-in-kind
     path-kind-twice
     task
     frozen
@@ -5740,16 +5841,30 @@ loader.series:
     closed
     empty
     at least one series, such as Q: open
+loader.stateNeeds:
+    shape
+    a list
+    an entry of %s
+    empty
+    one or more alternative keys
+    a key
+    name a key or list its alternatives
+    state-need-key
 loader.states:
     the default states are used
     shape
     states
     a list
     write one - value: category line per state
+    task
     state-entry
     state-name
     state-word
     state-twice
+    states.
+    category
+    needs
+    .needs
     state-category
     open
     closed-done
@@ -5789,9 +5904,22 @@ loader.top:
     the store has no rules file
     a file's path in the store
     a path such as AGENTS.md: relative, without .. or a hidden part, not topictree.yaml
+    skills
+    skills/ is used
+    /
+    .git
+    a folder's path in the store
+    a relative path such as skills
+    skill
+    shared
+    own
+    the shared skill is used
+    reminders
+    the topic-page reminder stays on
+    reminders.
+    true
     remove_records
     no record is removed
-    true
     false
     true or false
     true, or false (the default)
@@ -5810,7 +5938,6 @@ loader.top:
     detail
     false is used
     detail-tree
-    states
     kinds
     no page kind is declared
     task
@@ -5820,6 +5947,7 @@ loader.top:
     todo
     write the task kind's keys under kinds: task:, its state field as state: <field>; until then the key is not read.
     no entry is applied
+    states
     operations
     ask is used for each
     operations.
@@ -5887,6 +6015,8 @@ makeCmd:
     note: could not make the command %s in %s (%v); %s works without it.
     topictree
     Made the command %s, %s to topictree in %s: %s %s.
+manyListField:
+    list
 mapBody:
      \t
 markOld:
@@ -5963,13 +6093,19 @@ namedPath:
     /
 naturalLess:
     0
+needFrontmatter:
+    recheck
+    recheck: <yyyy>-<mm>-<dd>
+    :
 needGit:
     git
     git is not installed; TopicTree needs git. Nothing written.
-needMonitoring:
-    monitoring needs recheck, the day to look again (choose one when none is given)
-needWaiting:
-    waiting needs owner or blocked_by (an item id)
+needName:
+    blocked_by
+    blocked_by naming an item
+needsText:
+    (
+    )
 nested3:
     /
 nestedList3:
@@ -6078,6 +6214,8 @@ numberOf:
     value
 numberOfID:
     value
+obsoleteSkills:
+    -
 oddModes:
     100755
     160000
@@ -6271,6 +6409,8 @@ pageText:
     \n
 pageTopic:
      
+pageTopicDisallowed:
+    page-topic-none
 pageTopicName:
     topic
 pagesCiting:
@@ -6325,6 +6465,7 @@ parseFind:
     one node
     --state
     one state or one category
+    --where
     --by
     --sum
     --json
@@ -6522,6 +6663,11 @@ planInit:
     store.
     store %s is saved on this machine at %s already, and a machine holds a store once; to use %s instead, take the other off first: topictree deinit --store %s.%s
     this machine's store at %s has no name, so a second store cannot be added beside it: its owner adds name: <name> to that store's %s (topictree checkin %s, which the user confirms), and topictree init --dir %s saves it by that name; then run this init again.%s
+planSkills:
+    the store at %s needs a name before its skill can be installed beside other stores
+    could not read the skill settings of the store at %s: %w
+    -
+    VERSION
 pointerHead:
     > Read this page through topictree now 
 pointerKinds:
@@ -6784,9 +6930,10 @@ printFindJSON:
     {"version":1,"items":[
     ,
     null
+    ,"query":{"where":
+    }
     ],"totals":
     ,"sync_stop":
-    }
 printFindText:
     \n
      \t
@@ -6882,6 +7029,9 @@ printKinds:
     Store %s: format %d, time zone %s, prose %s\n
     Rules for assistants (every store):
       - 
+    shared
+    own
+    skills: %s\nskill: %s\nreminders: {topic_page: %t}\n
     About this store (from its settings):
       
     secrets
@@ -6933,8 +7083,13 @@ printKinds:
     monitoring
     deferred
     dropped
+    none
+    %s (%s)
+      Needs: %s\n
     no values
       Owner values (%s): %s\n
+printPermissionEntries:
+      %s
 printProblems:
     Missing list files, each read as an empty list: %s.\n
     No problems.
@@ -6943,10 +7098,17 @@ printProblems:
     file
 printRows:
     (none)
+      
       %s%s  %*d
      
       %*s
     %
+printTemplateDiff:
+    --- %s
+    +++ shipped %s.md
+    (no differences)
+    (line endings differ)
+    %s
 printTree:
     %s takes no argument; topictree now <topic> shows one topic.
     %s%s - %s%s\n
@@ -6954,6 +7116,8 @@ printTree:
     %s%s: %s%s\n
     The store's tree has no values yet: %s holds none. A topic's home is a value of the tree; the user adds the first ones to that file.\n
     %s - %s%s\n
+priorSkills:
+    /
 problemKey:
     an entry of 
 problemKeys:
@@ -6969,6 +7133,7 @@ problemKeys:
     names
     rec-cycle
     under
+    rec-under-level
     rec-blocked
     blocked_by
     rec-no-text
@@ -7227,8 +7392,8 @@ problemText:
     kinds.%[1]s: its own name, the value that marks its pages, is already the value of kind '%[2]s'.
     give it a kind_value of its own; until then kind '%[1]s' is left out.
     state-entry
-    states: an entry is one value and its category, such as - todo: open.
-    write each entry so; until then the default states are used.
+    states: an entry names one state and its category, with optional needs.
+    write - todo: open or - deferred: {category: open, needs: [recheck]}; until then the default states are used.
     state-name
     states: '%[1]s' is not a state name of 
     rename it; until then the default states are used.
@@ -7244,6 +7409,9 @@ problemText:
     state-missing
     states has no %[1]s value.
     add one; until then the default states are used.
+    state-need-key
+    %[1]s: '%[2]s' is not a key on task pages.
+    name owner, recheck, blocked_by or a declared field allowed on task pages; until then the default states are used.
     path-form
     paths: '%[1]s' is not a folder ending with / or a file inside the store.
     write a path from the store's top folder; until then the entry is not applied.
@@ -7275,8 +7443,8 @@ problemText:
     paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where no entry sets a kind.
     remove its kind, or move the folder out; 
     path-in-kind
-    paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where an entry may set only kind: excluded.
-    remove its kind, or write kind: excluded; 
+    paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where an entry may set only %[5]s.
+    remove its kind, or write %[5]s; 
     path-kind-twice
     paths: '%[1]s' gives the kind %[2]s a second folder; it has '%[3]s' already.
     keep one folder for the kind; 
@@ -7447,6 +7615,9 @@ problemText:
     rec-topic-level
     topic: '%[1]s' sits at the detail level or below it.
     name a node above the detail level in topic:; a value of the detail level goes in detail:.
+    rec-under-level
+    under: '%[1]s' sits at the detail level or below it, so a topic under it could not be named by any record.
+    hang the topic under a node above the detail level.
     rec-also-top
     also: on a topic names top-level values only, and '%[1]s' is not one.
     name a value of the tree's top level.
@@ -7583,9 +7754,8 @@ problemText:
     page-no-topic
     the frontmatter has no topic, which %[1]s page needs.
     add topic: with a value of the tree (topictree topic list prints them) or an open topic (topictree find --kind topic lists them).
-    page-topic-none
-    %[1]s page has no main topic, so topic: is not read.
-    remove topic:, or change the kind's topic in topictree.yaml.
+     %[2]s: does not go with it.
+    remove %[2]s:, or change the kind's topic in topictree.yaml.
     page-detail-child
     detail: '%[1]s' is not a child of the page's topic '%[2]s'.
     page-state
@@ -7614,6 +7784,16 @@ proposalStatus:
     The change as it stands now:
     To confirm it, once the user agrees, run this command alone and exactly as it stands:
     To drop it: topictree discard %s
+protectedSkillMessages:
+    Claude Code: left the hand-pinned old skill %s as it is.
+    Run
+    For store 
+    , run
+      %s topictree skill copy <template>%s once for each template you changed, then bring your edits into those copies.
+      Move your other policy files into %s/ with a when: line, or set skill: own in %s for a complete skill.
+      Move %s aside and run topictree setup claude again.
+    Claude Code: left %s as it is: topictree did not write it; move it aside and run topictree setup claude again if TopicTree should install there.
+    Claude Code: kept the skill %s, which topictree %s wrote, newer than this topictree %s; a newer topictree writes it again.
 pushCheckedVar:
     TOPICTREE_PUSH_CHECKED
 pushOutput:
@@ -7623,6 +7803,12 @@ pushOutput:
     hint:
     %s
      
+putSkill:
+    %s changed during setup; run topictree setup claude again
+    .topictree-
+    new
+    old
+    %w; the previous skill is in %s: %v
 quoteAll:
     "
     , 
@@ -7667,8 +7853,6 @@ reBox:
     ^\\[(.)\\](?:[ \\t]+(.*))?$
 reCmdWord:
     ^[a-z][a-z0-9-]{0,19}$
-reCodeSpan:
-    (`+)[^`]*?(`+)
 reCommitLead:
     ^commit [0-9a-f]+: 
 reCommitName:
@@ -8024,23 +8208,6 @@ refiledKeys:
 refiledKinds:
     decision
     note
-refreshSkill:
-    skills
-    topictree
-    VERSION
-    topictree setup claude
-    note: could not refresh the skill %s to topictree %s: %v\n
-    note: refreshed the skill %s from topictree %s to %s.\n
-    settings.json
-    "Bash(topictree *)"
-    note: Claude Code's permissions lack this version's ask entries (%s), so those commands run without asking the user; topictree setup claude adds them. Tell the user.\n
-    , 
-refreshStoreSkills:
-    VERSION
-    topictree
-    SKILL.md
-    topictree 
-    \n
 refusalLines:
     rec-node
     topic
@@ -8056,6 +8223,27 @@ refuseKeys:
     personal_data
     allow
     add
+refuseMissingTaskNeeds:
+    give it in the same command:
+    owner
+    --set owner=<name>
+    recheck
+    --set recheck=<yyyy>-<mm>-<dd>
+    blocked_by
+    --set blocked_by=<item id>
+    supply the missing fields:
+    topictree update %s --set %s=<value> before changing state
+    --set %s=<value>
+    the task is %s and has no %s. Fix: %s %s.\nNothing written.
+refuseSettingsNeeds:
+    page-needs
+    %s in %s without %s: %s
+    task
+    the change would leave %s. Supply the missing values in the same checkin as topictree.yaml. Nothing written.
+    \n
+refuseWriteProblem:
+    the change would leave a problem: %s Nothing written.
+    the change would bring a problem: %s Nothing written.
 refused:
     see above
 refusedKindList:
@@ -8066,6 +8254,21 @@ registry:
     store_dir
     primary
     store.
+rejectCommaSet:
+    ,
+    --set
+    =
+    --set %s=<value>
+    give one --set per value: %s. Nothing written.
+reminderKeys:
+    topic_page
+removeStoreSkills:
+    skills
+    -
+    Claude Code: could not remove the skill %s: %v.
+    Claude Code: removed the skill %s (no store is left on this machine; topictree setup claude writes it again).
+    Claude Code: removed the skill %s.
+    Claude Code: could not update %s: %v.
 removedHistory:
     cat-file
     -e
@@ -8099,6 +8302,9 @@ repairRoute:
     .
     topic
     topic update 
+replaceEntryField:
+    {
+    }
 requiredKeys:
     decision
     topic
@@ -8282,6 +8488,10 @@ sameChange:
     -r
     ^
     \x00
+sameSkill:
+    VERSION
+    SKILL.md
+    /
 sampleValue:
     date
     2000-01-01
@@ -8381,9 +8591,6 @@ setFields:
     %s is a record, and topictree update changes pages: a record is corrected with topictree fix or refiled with topictree refile. Nothing written.
     .md
     %s names a topic page, and topictree update does not change topic pages: edit it by hand and check it in with topictree checkin %s --why '<why>'. Nothing written.
-    checkbox
-    %s names a checkbox, whose state alone changes: topictree update %s --set state=<s>. Nothing written.
-    %s names an entry, and topictree update changes a page's own fields: an entry's line is changed by editing the file and checking it in with topictree checkin %s. Nothing written.
     add-only
     also
     detail
@@ -8430,6 +8637,7 @@ setsUpItself:
     status
     init
     setup
+    skill
     identity
     discard
     worktree
@@ -8472,11 +8680,13 @@ settingsTrouble:
     %s is of format %s, newer than this topictree understands.
      names no owners.
 setupUsage:
-    topictree setup claude | setup key
+    topictree setup claude [--check | --skills] | setup key
 shapeOf:
     a list
     a map
     a single value
+sharedSkill:
+    topictree
 shellWords:
     -_./=:,@+
     '
@@ -8515,22 +8725,141 @@ singleKeys:
     under
     op
     page
-skillFiles:
+skillFileParents:
+    .
+    /
+skillFileSource:
+    assistant/templates/
+     (template %s)
+    .md
+     (store %s)
+skillFirstLine:
+    \n
+    \r
+skillFolderName:
+    /
+    .
+skillHash:
+    %x
+skillPath:
+    /
+    %s is not a plain folder
+    %s is not a plain file
+skillPlan.addCore:
     SKILL.md
-    stops.md
     folder.md
-    assistant/
+    stops.md
+    core
+    description.md
+skillPlan.assemble:
+    VERSION
+    SKILL.md
+    assistant/core/description.md
+    {{rules}}
     (%d) %s
-    \\
-    \\\\
-    "
-    \\"
     Rules in every TopicTree store: 
      
-    {{rules}}
-skillOurs:
+    assistant/templates/description.md
+    -
+    TopicTree store 
+    . Use before reading or writing it.
+    ## Situations\n\nRead each matching file before acting.\n\n| Situation | Read |\n| --- | --- |\n
+    folder.md
+    stops.md
+    .md
+    templates
+    %s needs a when: line
+    |
+    \\|
+    [
+    \\[
+    ]
+    \\]
+    | %s | [%s](%s) |\n
+    Choose the store first using [folder.md](folder.md). Read its `topictree-<name>` skill and the files for the situation before acting.\n
+    {{name}}
+    {{description}}
+    {{situations}}
+    \n
+    ---\nname: %s\ndescription: %s\n---\n\n# TopicTree store %s\n\nFollow the [TopicTree core skill](../topictree/SKILL.md). Use `--store %s` after the command word and run `topictree rules --store %s` before the session's first write.\n\n%s
+skillSourceSeparator:
+     <- 
+skillSources:
+    .sources
+skillSourcesText:
+      
+skillStatus:
+    skills
+    Claude Code: skills differ from the store files or this binary; run topictree setup claude.
+skillStore.addToLayout:
+    templates
+    description.md
+    .md
+    /
+    .
+    SKILL.md
+    base
+    -
+    %s is a reserved skill folder name
+    %s cannot be installed as a skill folder
+    %s would install a second skill named %s
+    version
+    %s is a reserved installed skill file name
+    skill.md
+    folder.md
+    stops.md
+    %s is a reserved file name; use skill: own for a complete skill
+    %s cannot be installed as a policy file
+    %s would install a second file named %s
+skillStore.hasPolicy:
+    .
+    /
+    description.md
+    .md
+skillStore.printTemplateUpdates:
+    %s: could not read the template copy or its base: %v.
+    %s
+    %s: the shipped template differs from base %s; topictree skill diff %s%s compares it with your copy.
+skillStore.readTemplate:
+    /
+    .md
+    /base/
+    templates
+skillStore.readWhole:
+    SKILL.md
     VERSION
+    %s is a reserved installed skill file name
+    base
+    %s cannot be installed as a skill file
+skillStore.templateOpt:
+     --store 
+skillUpdate.print:
+    Claude Code: the skill %s is unchanged.
+     (new)
+     (topictree %s -> %s)
+    Claude Code: would install the skill %s%s:
+    Claude Code: would update the skill %s%s:
+    Claude Code: installed the skill %s%s:
+    Claude Code: updated the skill %s%s:
+    added
+    would add
+    changed
+    would change
+    removed
+    would remove
+    kept
+    would keep
+      %-12s  %s%s
+      %-7s  %s%s
+skillUsage:
+    topictree skill list | skill copy <template> | skill diff <template> | skill rebase <template>
+skillVersion:
     topictree 
+    \n
+skillWhen:
+    when:
+skillsDiffer:
+    skills
 sourceKey:
     %s\x00%s\x00%s\n
     git 
@@ -8550,6 +8879,10 @@ splitRecord:
     \n
     ---
      \t
+splitSkillsAt:
+    0.11.0
+splitWhere:
+    !<>=:
 srcsum:
     dev
 stagedApart3:
@@ -8630,6 +8963,9 @@ stagedWhat:
 stagedWhere:
     topictree check --staged -w <worktree> lists every problem of what is staged
     topictree check --staged lists every problem of what is staged
+stateKeys:
+    category
+    needs
 stateRule:
     Which state: someone on the owner list must answer or decide, or another item must finish → waiting;
     an outside party, a result or an event → monitoring; the user said not now → deferred; otherwise → todo.
@@ -8641,8 +8977,9 @@ statusJSON:
     null
     last-fetch
     the data is in format %s, newer than this topictree understands (%d); update topictree.
-    {"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s}
-    \n
+    {"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s
+    ,"skill_notices":%s
+    }
 stopKind:
     stopped by the check before the push
     held back
@@ -8711,6 +9048,7 @@ storeCommands:
     setup
     rules
     deinit
+    skill
 storeDirEnv:
     TT_STORE_DIR
 storeHolds:
@@ -8764,19 +9102,6 @@ storeRules:
     %s's rules for assistants (%s at commit %s), which every write to it follows:\n
     \r\n
     note: %s holds %d lines, more than the %d a store's rules keep to; tell the user, whose store shortens it.\n
-storeSkill:
-    its commands carry --store %s after the command word (topictree <command> … --store %s)
-    its command is %s (%s <command> …, the same as topictree <command> … --store %s)
-    TopicTree store %s: use before reading or writing it; %s, and this skill prints its current rules for assistants.
-    ---\nname: topictree-
-    \ndescription: "
-    "\n---\n\n!`topictree rules --store 
-    `\n
-storeSkillDir:
-    skills
-    topictree-
-storeSkillWhole:
-    SKILL.md
 storeWhere:
      in 
      (primary)
@@ -8799,6 +9124,12 @@ subWords:
     setup
     check
     git
+    skill
+sumFields:
+    pending
+    invalid
+    value
+    .
 summary:
     .
     ..
@@ -8881,6 +9212,13 @@ taskPath:
     {date} {title}.md
 taskState:
     state
+taskWhereField:
+    owner
+    list
+    recheck
+    date
+    blocked_by
+    link
 tempIdent:
     GIT_AUTHOR_NAME=topictree
     GIT_AUTHOR_EMAIL=topictree@topictree.invalid
@@ -8888,6 +9226,24 @@ tempIdent:
     GIT_COMMITTER_NAME=topictree
     GIT_COMMITTER_EMAIL=topictree@topictree.invalid
     GIT_COMMITTER_DATE=1000000000 +0000
+templateBody:
+    \n
+templateCopy.notice:
+    %s: no template marker: base unknown, no update notices; topictree skill rebase %s%s adds them.
+    %s: base %s is newer than this topictree; upgrade to see the diff.
+    %s: %s is missing: base unknown, no update notices; topictree skill rebase %s%s restores the base.
+templateCopy.save:
+    <!-- topictree template %s %s -->\n
+    %w; could not restore %s: %v
+templateMarker:
+    <!-- topictree template 
+     
+     -->
+templates:
+    decisions
+    notes-tasks
+    topics
+    topic-pages
 textKey:
     (text)
 textOnStdin:
@@ -8925,6 +9281,9 @@ topKeys:
     language
     name
     rules
+    skills
+    skill
+    reminders
     remove_records
     about
     lists
@@ -8967,6 +9326,23 @@ topicSlug:
 topicSlugIn:
     /
     .md
+topiclessKind:
+    the kind '%[1]s' takes no topic (topic: none in topictree.yaml), so
+totalsRow.json:
+    null
+    {"value":%s,"count":%d
+    ,"share":
+    ,"title":
+    ,"path":
+    :
+    %s:{"pending":%d,"invalid":%d}
+    ,"sums":{
+    ,
+    }
+    ,"sums_left_out":{
+totalsSum.text:
+     (left out: 
+    )
 touches:
     rev-parse
     -q
@@ -9048,6 +9424,8 @@ truthValues:
     false
 unchangeable:
     add-only
+unescapeLink:
+    \\
 unknownName3:
      Automatic sync is off for this store folder, so the remote was not asked; topictree sync takes in what it holds.
 unreadFolders3:
@@ -9104,8 +9482,27 @@ untilClosed3:
     until then nothing under it is read, but what a deeper entry gives a kind of its own
 unusableAgentCommit:
     %s An agent's commit is refused while the settings cannot be used: topictree checkin %s checks in a repaired %s, which the user confirms; anything else waits until it loads
+updateEntryUsage:
+    topictree update <entry id> --set <field>=<value> [--was <old value> | --was-pending]
+updateItem:
+    update
+    no page has the id that %s starts with; topictree find --part checkbox lists the checkboxes. Nothing written.
+    no page has the id that %s starts with; topictree find --part entry lists the entries. Nothing written.
+    checkbox
+updateSkills:
+    skills
+    Claude Code: left %s as it is: setup has no record of installing it; move it aside if it is no longer used.
+    no longer in the skill layout for the configured stores
+    -
+    setup now uses the single-store skill layout
+    Claude Code: would remove the skill %s (%s).
+    Claude Code: removed the skill %s (%s).
+    /
+    changed
+    added
+    removed
 updateUsage:
-    topictree update <id> [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--set <key>=<value>]…; a task's state: topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <entry field>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>], with the text on stdin; a checkbox's state: topictree update <checkbox id> --set state=<s>; a number taken on the remote: topictree update <task> --renumber
+    topictree update <id> [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--set <key>=<value>]…; a task's state: topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <entry field>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>], with the text on stdin; a checkbox's state: topictree update <checkbox id> --set state=<s>; an entry's field: topictree update <entry id> --set <field>=<value> [--was <old value> | --was-pending]; a number taken on the remote: topictree update <task> --renumber
 usableSettings:
     log
     --first-parent
@@ -9150,7 +9547,7 @@ valueTarget3:
     .md
     owner.md
 version:
-    0.10.0
+    0.11.0
 viewOf:
     rev-parse
     -q
@@ -9182,12 +9579,55 @@ warnPrefix:
     topictree
 warnSettings:
     %s: warning: %s The format is not checked until it is fixed (topictree check lists the problems); leaks, add-only records, plain files and conflict markers still are.\n
+warnSkillDescription:
+    \r\n
+    \n
+    \n---
+    ---\n
+    yaml:"description"
+    yaml:"when_to_use"
+    Claude Code: %s's description is %d characters; the skill listing truncates it at %d.
 warnedKinds3:
     attachments
     inbox
     templates
     generated
     docs
+whereFilter.compare:
+    <
+    <=
+    >
+    >=
+whereFilter.matches:
+    :
+    none
+    pending
+    !=
+whereFilter.prepare:
+    :
+    find: --where '%s' needs a value; use %s:none or %s:pending
+    find: --where '%s' uses the pending text; use %s:pending
+    =
+    !=
+    date
+    number
+    find: --where '%s' cannot order the %s field '%s'; use = or !=
+    list
+    find: --where '%s': '%s' is not a value of %s
+    today
+    link
+    find: --where '%s' needs a %s value for '%s'
+whereFilter.values:
+    a map
+    owner
+    a list
+    recheck
+    blocked_by
+    not_recorded
+    pending
+    invalid
+whereOperator:
+    ^(?:!=|<=|>=|=|<|>|:)
 whoLine:
     Checked as an agent's commit: this shell is an agent's.
     Checked as the user's commit: the author, %s, is in owners, and this shell is not an agent's.
@@ -9438,19 +9878,6 @@ writeSettings:
     init 
     init
     the commit was refused
-writeSkill:
-    the folder exists and topictree did not write it (it has no VERSION file naming topictree); move it aside and run %s again
-    VERSION
-    topictree 
-    \n
-writeStoreSkills:
-    Claude Code: left %s as it is: topictree did not write it (it has no VERSION file naming topictree); move it aside and run topictree setup claude again for store %s's skill.
-    SKILL.md
-    VERSION
-    topictree 
-    \n
-    could not write the skill %s: %v
-    Claude Code: wrote the skill %s for store %s; using it prints the store's current rules.
 writtenAt:
     rev-list
     --reverse
@@ -9541,6 +9968,7 @@ config.go: fmt os path/filepath strings time
 hooks.go: fmt os path/filepath runtime sort strings
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings
+findwhere.go: fmt math/big regexp slices strings
 format3.go: fmt go.yaml.in/yaml/v3 io os path/filepath regexp sort strings
 git.go: bytes context errors fmt os os/exec strconv strings time unicode/utf8
 gitcmd.go: fmt os os/exec regexp sort strings
@@ -9552,7 +9980,7 @@ lists.go: sort strconv strings
 listwrite.go: errors fmt io io/fs os path path/filepath sort strings
 lookups.go: sort strconv strings unicode
 main.go: fmt io os os/exec path/filepath strconv strings time
-modify.go: fmt sort strings
+modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strings
 names.go: regexp strings
 pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp sort strconv strings unicode/utf8
 pagewrite.go: fmt golang.org/x/text/unicode/norm reflect strings time unicode/utf8
@@ -9566,13 +9994,17 @@ routes.go: fmt os sort strings
 rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings
 scoped.go: path/filepath sort strconv strings time
 gone2.go: 
-reads3.go: fmt os path/filepath strconv strings time
+reads3.go: encoding/json fmt os path/filepath strconv strings time
 refuse.go: go.yaml.in/yaml/v3 regexp sort strings
 resolve.go: fmt os path/filepath sort strconv strings time
 scancache.go: crypto/sha1 encoding/hex os path/filepath sort strconv strings
-settings.go: errors go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm io os regexp strconv strings time time/tzdata unicode
+settings.go: errors fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm io os regexp strconv strings time time/tzdata unicode
 setup.go: os path/filepath regexp sort strings
+skill_install.go: bytes encoding/json fmt maps os path path/filepath slices strings
+skill_templates.go: bytes fmt os path/filepath strings
+skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
 source.go: fmt golang.org/x/text/unicode/norm os path sort strconv strings time
+stateneeds.go: fmt strings
 store.go: crypto/sha256 encoding/hex fmt io os sort strings
 stores.go: crypto/sha256 encoding/hex fmt os os/exec path/filepath regexp runtime sort strings
 sync.go: bytes errors fmt os os/exec path/filepath regexp strconv strings time
@@ -9583,8 +10015,9 @@ write.go: fmt golang.org/x/text/unicode/norm os path/filepath sort strings time
 writes3.go: fmt go.yaml.in/yaml/v3 os os/signal path/filepath sort strings sync syscall
 
 == topictree.yaml: keys by place
-(top): owners format timezone language name rules remove_records about lists tree detail fields kinds kind_key todo states paths operations default_route refuse sync author trailers host
+(top): owners format timezone language name rules skills skill reminders remove_records about lists tree detail fields kinds kind_key todo states paths operations default_route refuse sync author trailers host
 tree: levels
+states[].<name>: category needs
 fields.<name>: type many kinds required pending min max list series
 kinds.<name>: path kind_value template id date topic entries checkboxes protected
 kinds.task: path kind_value template id date topic entries checkboxes protected state
@@ -9593,34 +10026,39 @@ paths.<path>: kind write route
 operations: delete rename move
 refuse: secrets personal_data allow add
 author: name email
+reminders: topic_page
 
 == topictree.yaml: the defaults
 format 3; language en; lists lists/; levels [area]; detail false; sync merge
-states [{todo open} {waiting open} {deferred open} {monitoring open} {done closed-done} {dropped closed-cancelled}]
+states [{todo open []} {waiting open [[owner blocked_by]]} {deferred open []} {monitoring open [[recheck]]} {done closed-done []} {dropped closed-cancelled []}]
 operations delete=ask rename=ask move=ask; refuse secrets=true personal_data=false
 todo kind ""; trailers ""; host ""; author "" ""; fields 0; kinds 0; paths 0
 
 == the help text
-topictree %s. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
+topictree %s. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. A text that is optional is read to the end of stdin: with none, give </dev/null. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
   topictree now [<topic>]                 open tasks by state; with a topic: its decisions in force, its open tasks and its page
   topictree log <topic> [--all]           notes, fixes, page check-ins and task entries (the last 30)
   topictree topic list                    the store's tree: its closed values and the open topics under them
   topictree settings                      what the store declares: its kinds, fields, topic tree and states, and each folder's kind, write mode and route with the paths entry it comes from
-  topictree find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--by <key>]… [--sum <field>]… [--json] [--text] [--test]
-                                          the store's records, pages, entries and checkboxes, filtered; a word matches an item's text, its values or its whole id; --by and --sum add totals; --test: what was written only for testing
+  topictree find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--json] [--text] [--test]
+                                          the store's records, pages, entries and checkboxes, filtered; a word matches an item's text, its values or its whole id; --by page groups by the containing page; --sum adds overall and per-group sums; --test: what was written only for testing
+                                          every --where filter must match: use key=value, key!=value, key:none or key:pending; dates and numbers also take <, <=, > and >=, as in --where 'next_review<=today'
   topictree add note --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]   what was done and why
   topictree add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<kind>,…'] [--set <key>=<value>]… [--test]
                                           the statement, then ## Words, ## Premises, ## Overrides (--allow only after the user saw the refused part of their words and said yes)
   topictree add task --title '<text>' [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--series <letters>] [--set state=<s>] [--set <key>=<value>]…
-                                          a new task page, its text on stdin if any; --set state= gives its starting state
+                                          a new task page, its text on stdin if any (read to its end: with none, give </dev/null); --set state= gives its starting state
   topictree add <kind> [--title '<text>'] [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--series <letters>] [--set <key>=<value>]…
-                                          a new page of a kind the store declares, its text on stdin if any; --title is needed where the kind's path or template holds {title}
+                                          a new page of a kind the store declares, its text on stdin if any (read to its end: with none, give </dev/null); --title is needed where the kind's path or template holds {title}
   topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close]
-                                          an entry, its text on stdin (the first line is its title); on a task, an entry that changes no state;
+                                          an entry, its text on stdin; when the entry line holds {title}, the first line is its title;
+                                          for a line without {title}, stdin is optional body text (with none, give </dev/null); on a task, an entry that changes no state;
                                           --after-close: a late entry on a closed task, marked (after close); an entry equal to one the task holds is not written ("Already")
   topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <key>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>]
                                           a task's state, with its text on stdin, written as an entry; asking a closed task for the state it has writes nothing ("Already")
   topictree update <checkbox id> --set state=<s>   a checkbox closed, dropped or reopened; it takes no text
+  topictree update <entry id> --set <field>=<value> [--was <old value> | --was-pending]
+                                          changes a field in the entry line; an unstable id requires --was or --was-pending
   topictree update <id> [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--set <key>=<value>]…   a page's fields; <key>= clears one; no text
   topictree update <task> --renumber      a task whose number another machine took meanwhile gets a new one; given alone
   topictree checkbox <page id> [--section '<heading>']   an open checkbox, its one line on stdin
@@ -9630,8 +10068,8 @@ topictree %s. Text goes on stdin, best through a quoted heredoc, which keeps it 
   topictree fix <note id> [--set <key>=<value>]… [--test]   the correction of a note, on stdin
   topictree refile <decision or note id> --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]   why it is filed there, on stdin
   topictree topic add <slug> --under <node> [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--set <key>=<value>]… [--test]   its one-line description on stdin
-  topictree topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]   each option replaces only its own key; a new description on stdin if any
-  topictree topic rename|merge <from> <to> [--set <key>=<value>]… [--test]   keeps the lineage and moves the topic's page; a new one-line description on stdin if any
+  topictree topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]   each option replaces only its own key; a new description on stdin if any (read to its end: with none, give </dev/null)
+  topictree topic rename|merge <from> <to> [--set <key>=<value>]… [--test]   keeps the lineage and moves the topic's page; a new one-line description on stdin if any (read to its end: with none, give </dev/null)
   topictree value add <field or list file> <value>   a new value of a list, its one-line definition on stdin; the user confirms it
   topictree value add <tree's list file> <value> [--under <closed value>]   a new value of the tree, the same way
   topictree anchor <entry id or checkbox id> [--fingerprint <fingerprint>]   a mark at the end of the item's first line, which gives it an id that stays where it is; an entry named by its place needs its fingerprint (find --json)
@@ -9650,15 +10088,20 @@ topictree %s. Text goes on stdin, best through a quoted heredoc, which keeps it 
   topictree sync off | sync on             this store folder's automatic sync: off keeps writes here (topictree sync pushes them) and reading commands off the network
   topictree batch [--dry-run]              several writes, one JSON line each on stdin: {"args": ["entry", "<page id>"], "text": "<its text>"}; add, entry, update, checkbox, fix, refile, topic and anchor, each run with its own checks and committed in a scratch worktree;
                                           when all pass, their commits land together and one push follows; a refused line, or a write that needs the user's confirmation, lands nothing; --dry-run lands nothing
-  topictree status [--json] | status <proposal id>   the store folder: what waits to be pushed, proposed, set aside or not checked in, and the repair list's count
+  topictree status [--json] | status <proposal id>   the store folder: what waits to be pushed, proposed, set aside or not checked in, and the repair list's count; whether Claude Code's skills need setup
   topictree version [--source]
   topictree help [<command>…]             this text, or the entries of one command; help add <kind> also prints that kind of this store
   topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
                                           sets up a store folder on this machine and saves its path; a new store needs --owner; a second store is saved beside the first by the name: of its topictree.yaml;
-                                          --primary makes it the store a command that names none works in; a store with a name gets a short command, tt and its name's first letter (--cmd chooses another), and tt is the primary store's
+                                          --primary makes it the store a command that names none works in; a store with a name gets a short command, tt and its name's first letter (--cmd chooses another), and tt works in the primary or only store
   topictree deinit                         takes the store off this machine: refused while its store folder holds work the remote lacks; takes it out of the config file, removes its short command, skill and permission entries
                                           (with the last store, what the stores share too) and prints what is left to delete by hand
-  topictree setup claude | setup key        Claude Code's skill and permission entries for this store folder; the store folder's GitHub key
+  topictree setup claude [--check | --skills]   assemble the Claude Code skills and set permissions for this machine's stores; --check shows changes, --skills writes skill files only
+  topictree setup key                     the store folder's GitHub key
+  topictree skill list                    list the shipped policy templates and the store's copies and bases
+  topictree skill copy <template>         copy a template and save its base in the store for checkin
+  topictree skill diff <template>         compare the saved base and the store's copy with the shipped template
+  topictree skill rebase <template>       accept the shipped base and update the copy's marker for checkin
   topictree rules                          the store's rules for assistants (the file rules: in topictree.yaml names) and its about lines, as of the store folder's commit; always exits 0
   topictree identity [<name> | --remove]   the commit name of the Claude Code config folder in use (<name>@topictree.invalid)
   topictree worktree add <name> | worktree list | worktree remove <name> [--force]   hand changes on a branch beside the store folder
@@ -9671,7 +10114,7 @@ topictree %s. Text goes on stdin, best through a quoted heredoc, which keeps it 
   --set <key>=<value> sets a field the store declares; <key>= clears it; a task's state is always --set state=<s>, whatever the store calls its state field. --test marks a record written only for testing.
   TOPICTREE_JOB=<name> names the job a write is made by (job: in its record, Job: in its commit).
   TOPICTREE_LOCK_WAIT=<seconds> sets how long a write and sync wait for the store folder's lock (30). TOPICTREE_GH, TOPICTREE_GH_CONFIG, TOPICTREE_GLAB, TOPICTREE_GLAB_CONFIG and TOPICTREE_GLAB_CREATE set gh's and glab's paths, config folders and glab's extra mr create options.
-  CLAUDE_CONFIG_DIR names the Claude Code config folder that setup claude, identity and the skill's refresh use (~/.claude when unset).
+  CLAUDE_CONFIG_DIR names the Claude Code config folder that setup claude, status and identity use (~/.claude when unset).
 Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.
 
 == problems: code, whether it stops writing commands, what is wrong, how to fix it
@@ -10006,8 +10449,8 @@ page-too-large (stops writing)
     not read: the file holds %[1]s bytes, and a page holds at most %[2]s.
     Fix: split the page into smaller ones; until then it is not read.
 page-topic-none (stops writing)
-    %[1]s page has no main topic, so topic: is not read.
-    Fix: remove topic:, or change the kind's topic in topictree.yaml.
+    the kind '%[1]s' takes no topic (topic: none in topictree.yaml), so %[2]s: does not go with it.
+    Fix: remove %[2]s:, or change the kind's topic in topictree.yaml.
 page-yaml (stops writing)
     the frontmatter is not valid YAML; the parser says: %[1]s.
     Fix: correct it; until then the page's keys are not read.
@@ -10024,8 +10467,8 @@ path-hidden (stops writing)
     paths: '%[1]s' gives the kind %[2]s to a hidden folder, where TopicTree reads no record, page or list file.
     Fix: give the folder a name that does not start with a dot; until then nothing under it is read, but what a deeper entry gives a kind of its own.
 path-in-kind (stops writing)
-    paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where an entry may set only kind: excluded.
-    Fix: remove its kind, or write kind: excluded; until then nothing under it is read, but what a deeper entry gives a kind of its own.
+    paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where an entry may set only %[5]s.
+    Fix: remove its kind, or write %[5]s; until then nothing under it is read, but what a deeper entry gives a kind of its own.
 path-in-own (stops writing)
     paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where no entry sets a kind.
     Fix: remove its kind, or move the folder out; until then nothing under it is read, but what a deeper entry gives a kind of its own.
@@ -10236,6 +10679,9 @@ rec-topic-lines (listed for repair)
 rec-topic-list (listed for repair)
     topic holds one value, not a list.
     Fix: keep the main topic in topic: and put the others in also:.
+rec-under-level (listed for repair)
+    under: '%[1]s' sits at the detail level or below it, so a topic under it could not be named by any record.
+    Fix: hang the topic under a node above the detail level.
 rec-unknown-key (listed for repair)
     '%[1]s' is neither a key of a %[2]s record nor a field declared for it.
     Fix: remove it, or declare the field in topictree.yaml; besides id, time, kind, host, session, job and test, a %[2]s record's keys are: %[3]s.
@@ -10282,14 +10728,17 @@ state-category (stops writing)
     states: '%[1]s' is not open, closed-done or closed-cancelled.
     Fix: write one of them; until then the default states are used.
 state-entry (stops writing)
-    states: an entry is one value and its category, such as - todo: open.
-    Fix: write each entry so; until then the default states are used.
+    states: an entry names one state and its category, with optional needs.
+    Fix: write - todo: open or - deferred: {category: open, needs: [recheck]}; until then the default states are used.
 state-missing (stops writing)
     states has no %[1]s value.
     Fix: add one; until then the default states are used.
 state-name (stops writing)
     states: '%[1]s' is not a state name of lowercase letters and digits, with hyphens only between them.
     Fix: rename it; until then the default states are used.
+state-need-key (stops writing)
+    %[1]s: '%[2]s' is not a key on task pages.
+    Fix: name owner, recheck, blocked_by or a declared field allowed on task pages; until then the default states are used.
 state-twice (stops writing)
     states names '%[1]s' twice.
     Fix: name each state once; until then the default states are used.

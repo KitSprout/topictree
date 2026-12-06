@@ -1,1 +1,1 @@
-topictree: find: unknown option --limit; it takes --date, --part, --kind, --topic, --state, --by, --sum, --json and --text
+topictree: find: unknown option --limit; it takes --date, --part, --kind, --topic, --state, --where, --by, --sum, --json and --text

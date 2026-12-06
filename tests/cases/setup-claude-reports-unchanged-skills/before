@@ -1,0 +1,7 @@
+set -eu
+R=$(dirname "$1")
+TT="$(dirname "$0")/../../bin/topictree"
+export TT_STORE_DIR="$1" CLAUDE_CONFIG_DIR="$R/claude"
+mkdir -p "$CLAUDE_CONFIG_DIR" "$1/skills/calendar"
+printf '# My calendar\n' >"$1/skills/calendar/SKILL.md"
+sh "$TT" setup claude >/dev/null

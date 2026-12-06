@@ -204,6 +204,13 @@ func parentOf(n *TreeNode) *TreeNode { return canon(n.Parent) }
 
 // depthOf gives a node's depth in the tree, 1 at the top level; 0 when its
 // chain does not reach a closed value.
+// belowDetail says whether a topic hung under a node would sit below the
+// tree's detail level, where no record can name it: not as its topic, which
+// stays above the detail level, nor as its detail, a child of its topic.
+func (c *Catalog) belowDetail(n *TreeNode) bool {
+	return c.S.Detail && depthOf(n) >= len(c.S.Levels)
+}
+
 func depthOf(n *TreeNode) int {
 	d := 0
 	for i := 0; n != nil && i < 1000; i++ {
@@ -463,6 +470,8 @@ func (c *Catalog) openTopics() {
 				}
 			case under(n, t.Node):
 				r.add(r.at("under"), "rec-cycle", raw)
+			case c.belowDetail(n):
+				r.add(r.at("under"), "rec-under-level", raw)
 			default:
 				t.Node.Parent, t.UnderRaw = n, ""
 				t.underBy = r
@@ -545,6 +554,8 @@ func (c *Catalog) openTopics() {
 		case t.Node.Parent != nil: // a later record gave the topic its home
 		case under(n, t.Node):
 			p.r.add(p.r.at("under"), "rec-cycle", p.raw)
+		case c.belowDetail(n):
+			p.r.add(p.r.at("under"), "rec-under-level", p.raw)
 		default:
 			t.Node.Parent, t.UnderRaw, t.underBy = n, "", p.r
 		}

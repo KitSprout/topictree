@@ -1,0 +1,15 @@
+Claude Code: updated the skill <run>/claude/skills/topictree (topictree 0.10.0 -> 0.11.0):
+  added    decisions.md (template decisions)
+  added    folder.md
+  added    notes-tasks.md (template notes-tasks)
+  added    review.md (store skills/review.md)
+  added    stops.md
+  added    topic-pages.md (template topic-pages)
+  added    topics.md (template topics)
+  changed  .sources
+  changed  SKILL.md
+  changed  VERSION
+  removed  retired.md (store skills/retired.md)
+  kept     local.md (not TopicTree's)
+Claude Code: <run>/claude/settings.json already holds TopicTree's permission entries; nothing changed there.
+A new Claude Code session loads the skill.

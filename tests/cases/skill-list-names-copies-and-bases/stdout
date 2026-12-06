@@ -1,0 +1,4 @@
+decisions (copied, base 0.10.0): The user decides something or corrects how you work or a rule.
+notes-tasks (shipped): The user asks to remember something, work worth remembering is done, or a task is set, updated or finished.
+topics (copied, base unknown): Filing something under a topic or changing the topic tree.
+topic-pages (shipped): Writing or updating a topic page, another page, an entry, a checkbox or an attachment.

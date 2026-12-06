@@ -1,6 +1,6 @@
-topictree 0.10.0. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
+topictree 0.11.0. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. A text that is optional is read to the end of stdin: with none, give </dev/null. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
   topictree add <kind> [--title '<text>'] [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--series <letters>] [--set <key>=<value>]…
-                                          a new page of a kind the store declares, its text on stdin if any; --title is needed where the kind's path or template holds {title}
+                                          a new page of a kind the store declares, its text on stdin if any (read to its end: with none, give </dev/null); --title is needed where the kind's path or template holds {title}
 This store's kind device (topictree settings prints every kind):
   device    folder devices/, new pages {title}.md; topic optional; id frontmatter
             entries under "## Log": - {date} {title}

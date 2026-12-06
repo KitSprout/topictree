@@ -47,6 +47,8 @@ type PageFile struct {
 	Date  string
 	Title string // its first level-one heading, else its file's name
 
+	hasHeading bool
+
 	State, StateLine           string // the todo kind's state field, as written, and its line
 	Owner                      []string
 	Recheck, BlockedBy         string
@@ -556,6 +558,7 @@ func (c *Catalog) readPage(rel string) *PageFile {
 		}
 		if strings.HasPrefix(l, "# ") && strings.TrimSpace(l[2:]) != "" {
 			pg.Title = strings.TrimSpace(l[2:])
+			pg.hasHeading = true
 			break
 		}
 	}
@@ -647,15 +650,15 @@ func (c *Catalog) pageKeys(pg *PageFile) {
 	quiet := pg.broken
 	// The keys the page reads: what keeps one from being read is said; any
 	// other key is the store's own.
-	read := []string{"also"}
+	var read []string
 	if pk.ID != "date" {
 		read = append(read, "id")
 	}
 	if pk.Topic != "none" {
-		read = append(read, "topic")
-	}
-	if s.Detail {
-		read = append(read, "detail")
+		read = append(read, "topic", "also")
+		if s.Detail {
+			read = append(read, "detail")
+		}
 	}
 	if pk.Name == s.TodoKind {
 		read = append(read, s.TodoState, "owner", "recheck", "blocked_by", "parent") // parent: TopicTree's own key on task pages
@@ -685,8 +688,10 @@ func (c *Catalog) pageKeys(pg *PageFile) {
 		}
 	}
 	if pk.Topic == "none" {
-		if r.has("topic") {
-			r.add(r.at("topic"), "page-topic-none", fixed(aKind(pk.Name)))
+		for _, key := range []string{"topic", "also", "detail"} {
+			if hv := r.Header[key]; hv != nil {
+				r.add(hv.Line, pageTopicDisallowed, fixed(pk.Name), fixed(key))
+			}
 		}
 	} else {
 		if v, _ := r.single("topic"); v != "" {
@@ -695,10 +700,10 @@ func (c *Catalog) pageKeys(pg *PageFile) {
 		if pk.Topic == "required" && !r.has("topic") && !quiet {
 			r.add(1, "page-no-topic", fixed(aKind(pk.Name)))
 		}
-	}
-	r.lists["also"], r.listAt["also"] = r.many("also")
-	if s.Detail {
-		r.lists["detail"], r.listAt["detail"] = r.many("detail")
+		r.lists["also"], r.listAt["also"] = r.many("also")
+		if s.Detail {
+			r.lists["detail"], r.listAt["detail"] = r.many("detail")
+		}
 	}
 	if pk.Name == s.TodoKind {
 		if v, line := r.single(s.TodoState); v != "" {
@@ -1277,12 +1282,8 @@ func (c *Catalog) pageItems(pg *PageFile) {
 		}
 		it.Category = stateCategory(s, it.State)
 		it.Owner, it.Recheck, it.BlockedBy = pg.Owner, pg.Recheck, pg.BlockedBy
-		switch {
-		case it.Category == "":
-		case it.State == "waiting" && len(it.Owner) == 0 && !s.namesItem(it.BlockedBy):
-			r.add(1, "page-needs", fixed("waiting"), fixed("owner or blocked_by naming an item"), fixed("owner: or blocked_by:"))
-		case it.State == "monitoring" && it.Recheck == "":
-			r.add(1, "page-needs", fixed("monitoring"), fixed("recheck"), fixed("recheck: <yyyy>-<mm>-<dd>"))
+		if missing := s.missingStateNeeds(it.State, pg); len(missing) > 0 {
+			r.add(1, "page-needs", fixed(it.State), fixed(needsText(missing, needName)), fixed(needsText(missing, needFrontmatter)))
 		}
 		it.Problems = r.Problems
 	}

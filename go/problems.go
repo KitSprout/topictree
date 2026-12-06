@@ -59,7 +59,7 @@ var (
 var (
 	problemKeys = map[string]string{
 		"rec-topic-list": "topic", "rec-topic-level": "topic", "rec-detail-off": "detail", "rec-detail-child": "detail",
-		"rec-also-top": "also", "rec-names": "names", "rec-cycle": "under",
+		"rec-also-top": "also", "rec-names": "names", "rec-cycle": "under", "rec-under-level": "under",
 		"rec-blocked": "blocked_by", "rec-no-text": textKey, "rec-topic-lines": textKey,
 	}
 	keyedByArgument = []string{"rec-missing", "rec-shape", "rec-link", "rec-node", "rec-ref", "rec-ref-form", "rec-ref-kind",
@@ -149,6 +149,11 @@ func routeOfProblem(code, kind, key string) string {
 // nameForm says what a name is, where a problem's wording needs it: a list
 // value, a topic, a page kind, a state or a tree level.
 const nameForm = "lowercase letters and digits, with hyphens only between them"
+
+const (
+	pageTopicDisallowed = "page-topic-none"
+	topiclessKind       = "the kind '%[1]s' takes no topic (topic: none in topictree.yaml), so"
+)
 
 // problemText holds every problem's wording: what is wrong, then how to fix
 // it. Both take the same arguments, by number. The surface listing prints this
@@ -255,12 +260,13 @@ var problemText = map[string][2]string{
 	"kind-value-twice":  {"kinds.%[1]s.kind_value: '%[2]s' is already the value of kind '%[3]s'.", "give each kind its own value; until then kind '%[1]s' is left out."},
 	"kind-name-value":   {"kinds.%[1]s: its own name, the value that marks its pages, is already the value of kind '%[2]s'.", "give it a kind_value of its own; until then kind '%[1]s' is left out."},
 	// states
-	"state-entry":    {"states: an entry is one value and its category, such as - todo: open.", "write each entry so; until then the default states are used."},
+	"state-entry":    {"states: an entry names one state and its category, with optional needs.", "write - todo: open or - deferred: {category: open, needs: [recheck]}; until then the default states are used."},
 	"state-name":     {"states: '%[1]s' is not a state name of " + nameForm + ".", "rename it; until then the default states are used."},
 	"state-word":     {"states: '%[1]s' is a category's name, so it cannot name a state.", "rename the state; until then the default states are used."},
 	"state-category": {"states: '%[1]s' is not open, closed-done or closed-cancelled.", "write one of them; until then the default states are used."},
 	"state-twice":    {"states names '%[1]s' twice.", "name each state once; until then the default states are used."},
 	"state-missing":  {"states has no %[1]s value.", "add one; until then the default states are used."},
+	"state-need-key": {"%[1]s: '%[2]s' is not a key on task pages.", "name owner, recheck, blocked_by or a declared field allowed on task pages; until then the default states are used."},
 	// paths
 	"path-form":     {"paths: '%[1]s' is not a folder ending with / or a file inside the store.", "write a path from the store's top folder; until then the entry is not applied."},
 	"path-wildcard": {"paths: '%[1]s' holds a wildcard; an entry names a folder, ending with /, or one exact file.", "name the folder or the file; until then the entry is not applied."},
@@ -274,7 +280,7 @@ var problemText = map[string][2]string{
 	"path-kind-file":     {"paths: '%[1]s' gives the kind %[2]s to a single file; a kind is given to a folder.", "end the path with / to name a folder, or write kind: excluded to leave the one file out; until then the file is not read."},
 	"path-settings":      {"paths: '%[1]s' gives a kind to topictree.yaml, which is TopicTree's own.", "remove its kind; until then the entry is not applied."},
 	"path-in-own":        {"paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where no entry sets a kind.", "remove its kind, or move the folder out; " + untilClosed3 + "."},
-	"path-in-kind":       {"paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where an entry may set only kind: excluded.", "remove its kind, or write kind: excluded; " + untilClosed3 + "."},
+	"path-in-kind":       {"paths: '%[1]s' sets kind %[2]s inside '%[3]s', the %[4]s, where an entry may set only %[5]s.", "remove its kind, or write %[5]s; " + untilClosed3 + "."},
 	"path-kind-twice":    {"paths: '%[1]s' gives the kind %[2]s a second folder; it has '%[3]s' already.", "keep one folder for the kind; " + untilClosed3 + "."},
 	"path-hidden":        {"paths: '%[1]s' gives the kind %[2]s to a hidden folder, where TopicTree reads no record, page or list file.", "give the folder a name that does not start with a dot; " + untilClosed3 + "."},
 	"records-write":      {"paths: '%[1]s' sets write: %[2]s in the records folder, %[3]s, which takes add-only (its default) or edit.", "write write: add-only or write: edit there, or take the write: key out."},
@@ -338,6 +344,7 @@ var problemText = map[string][2]string{
 	"rec-detail-off":   {"detail is not turned on in this store.", "remove detail:, or set detail: true in topictree.yaml."},
 	"rec-detail-child": {"detail: '%[1]s' is not a child of the record's topic '%[2]s'.", "name the topic's own children, or correct the topic."},
 	"rec-topic-level":  {"topic: '%[1]s' sits at the detail level or below it.", "name a node above the detail level in topic:; a value of the detail level goes in detail:."},
+	"rec-under-level":  {"under: '%[1]s' sits at the detail level or below it, so a topic under it could not be named by any record.", "hang the topic under a node above the detail level."},
 	"rec-also-top":     {"also: on a topic names top-level values only, and '%[1]s' is not one.", "name a value of the tree's top level."},
 	"rec-names":        {"names: '%[1]s' holds characters outside ASCII.", "write other spellings in ASCII letters, digits and punctuation."},
 	"rec-slug":         {"slug: '%[1]s' is not a topic name of " + nameForm + ".", "rename it; until then the record is not applied."},
@@ -393,7 +400,7 @@ var problemText = map[string][2]string{
 	"page-no-date-id-field": {"%[1]s page takes its id from its date, and this one has none: it sits outside the kind's path, and its date field %[2]s holds no date.", "fill in %[2]s, or move the page to where the kind's path points."},
 	// pages: keys and values
 	"page-no-topic":     {"the frontmatter has no topic, which %[1]s page needs.", "add topic: with a value of the tree (topictree topic list prints them) or an open topic (topictree find --kind topic lists them)."},
-	"page-topic-none":   {"%[1]s page has no main topic, so topic: is not read.", "remove topic:, or change the kind's topic in topictree.yaml."},
+	pageTopicDisallowed: {topiclessKind + " %[2]s: does not go with it.", "remove %[2]s:, or change the kind's topic in topictree.yaml."},
 	"page-detail-child": {"detail: '%[1]s' is not a child of the page's topic '%[2]s'.", "name the topic's own children, or correct the topic."},
 	"page-state":        {"%[1]s: '%[2]s' is not a state of this store (%[3]s).", "write one of them."},
 	"page-needs":        {"the task page is %[1]s and has no %[2]s.", "add %[3]s to its frontmatter."},

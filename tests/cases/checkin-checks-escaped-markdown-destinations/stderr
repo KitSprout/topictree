@@ -1,0 +1,4 @@
+topictree: the change would break internal links:
+  tasks/2026-11-21 Replace the filter.md line 13: [Missing](../docs/spec\[3\].md) points to no file in the store
+  tasks/2026-11-21 Replace the filter.md line 13: [Missing too](../docs/spec\`5\`.md) points to no file in the store
+Correct the links, in the same check-in for the files that link to a renamed or removed one, or keep the file. Nothing written.

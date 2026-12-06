@@ -2,9 +2,10 @@ tasks/Q443.md
 @@ line 4
  topic: home
 -state: waiting
+-owner: [ann]
 +state: done
- owner: [ann]
-@@ line 12
+ q: Q443
+@@ line 11
  - 2026-11-20 問了 [asked] (agent) msg-1
 +- 2026-11-26 要換 [answered] (ann) msg-2
-Recorded done for Q443 as 20261101-090000-nas-0a01/2026-11-26/1 (tasks/Q443.md); pushed.
+Recorded done for Q443 as 20261101-090000-nas-0a01/2026-11-26/1 (tasks/Q443.md); cleared: owner ann; pushed.

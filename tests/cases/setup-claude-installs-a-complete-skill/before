@@ -1,0 +1,10 @@
+mkdir -p "$(dirname "$1")/claude" "$1/skills/base"
+printf '
+skill: own
+' >>"$1/topictree.yaml"
+printf '# A complete skill
+' >"$1/skills/SKILL.md"
+printf 'A supporting file.
+' >"$1/skills/reference.md"
+printf 'when: Old base.
+' >"$1/skills/base/decisions.md"

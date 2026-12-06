@@ -1,15 +1,16 @@
 #!/bin/sh
 # Installs the topictree command from a GitHub Release of KitSprout/topictree:
-# the file for this system and the Release's SHA256SUMS are downloaded, the
-# file is checked against its checksum, and only then put in place. It writes
-# that one file and nothing else; it never asks for root.
+# the file for this system and the Release's SHA256SUMS are downloaded or
+# read from a local folder. The verified binary is put in place before it
+# updates Claude Code's personal skills. The installer never asks for root.
 #
 #   curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 #   curl -fsSL …/install.sh | sh -s -- --version v<version> --dir /usr/local/bin
 #
 # Options: --version <tag> (default: the latest Release), --dir <folder> (default:
-# $TOPICTREE_INSTALL_DIR, else ~/.local/bin). Needs curl or wget, and sha256sum
-# or shasum. On Windows it runs in Git Bash and writes topictree.exe.
+# $TOPICTREE_INSTALL_DIR, else ~/.local/bin), --from <folder> (local Release
+# files). Needs sha256sum or shasum, and curl or wget for downloads. On Windows
+# it runs in Git Bash and writes topictree.exe.
 set -eu
 
 # Everything runs from main, called on the last line: a download cut short
@@ -17,6 +18,7 @@ set -eu
 main() {
 	repo=KitSprout/topictree
 	version=latest
+	from=
 	dir=${TOPICTREE_INSTALL_DIR:-${HOME:-}/.local/bin}
 
 	say() { printf '%s\n' "$*"; }
@@ -37,12 +39,20 @@ main() {
 			dir=$2
 			shift 2
 			;;
+		--from)
+			[ $# -ge 2 ] && [ -n "$2" ] || die "--from needs a folder"
+			from=$2
+			case $from in
+			-*) from=./$from ;;
+			esac
+			shift 2
+			;;
 		-h | --help)
 			say "Installs the topictree command from a GitHub Release of $repo."
-			say "Options: --version <tag> (default: the latest Release), --dir <folder> (default: \$TOPICTREE_INSTALL_DIR, else ~/.local/bin)."
+			say "Options: --version <tag> (default: the latest Release), --dir <folder> (default: \$TOPICTREE_INSTALL_DIR, else ~/.local/bin), --from <folder> (local Release files)."
 			exit 0
 			;;
-		*) die "unknown option '$1' (the options are --version <tag> and --dir <folder>)" ;;
+		*) die "unknown option '$1' (the options are --version <tag>, --dir <folder> and --from <folder>)" ;;
 		esac
 	done
 	case $version in
@@ -70,25 +80,27 @@ main() {
 		name=topictree.exe
 	fi
 
-	if [ "$version" = latest ]; then
-		base=https://github.com/$repo/releases/latest/download
-	else
-		base=https://github.com/$repo/releases/download/$version
-	fi
-	# The test suite reads the files from a folder of its own.
-	base=${TT_DOWNLOAD_BASE:-$base}
-
-	# Only HTTPS, TLS 1.2 or later, as rustup asks of curl; the suite's folder is a file: URL.
-	if command -v curl >/dev/null 2>&1; then
-		if [ -n "${TT_DOWNLOAD_BASE:-}" ]; then
-			fetch() { curl -fsSL -o "$2" "$1"; }
+	if [ -z "$from" ]; then
+		if [ "$version" = latest ]; then
+			base=https://github.com/$repo/releases/latest/download
 		else
-			fetch() { curl --proto '=https' --tlsv1.2 -fsSL -o "$2" "$1"; }
+			base=https://github.com/$repo/releases/download/$version
 		fi
-	elif command -v wget >/dev/null 2>&1; then
-		fetch() { wget -q -O "$2" "$1"; }
-	else
-		die "neither curl nor wget is installed"
+		# The test suite reads the files from a folder of its own.
+		base=${TT_DOWNLOAD_BASE:-$base}
+
+		# Only HTTPS, TLS 1.2 or later, as rustup asks of curl; the suite's folder is a file: URL.
+		if command -v curl >/dev/null 2>&1; then
+			if [ -n "${TT_DOWNLOAD_BASE:-}" ]; then
+				fetch() { curl -fsSL -o "$2" "$1"; }
+			else
+				fetch() { curl --proto '=https' --tlsv1.2 -fsSL -o "$2" "$1"; }
+			fi
+		elif command -v wget >/dev/null 2>&1; then
+			fetch() { wget -q -O "$2" "$1"; }
+		else
+			die "neither curl nor wget is installed"
+		fi
 	fi
 	if command -v sha256sum >/dev/null 2>&1; then
 		sum() { sha256sum "$1" | cut -d' ' -f1; }
@@ -101,9 +113,15 @@ main() {
 	tmp=$(mktemp -d 2>/dev/null || mktemp -d -t topictree)
 	trap 'rm -f "$tmp/$asset" "$tmp/SHA256SUMS"; rmdir "$tmp" 2>/dev/null || :' EXIT
 
-	say "Downloading $asset ($version) from $repo …"
-	fetch "$base/$asset" "$tmp/$asset" || die "could not download $base/$asset"
-	fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || die "could not download $base/SHA256SUMS"
+	if [ -n "$from" ]; then
+		say "Reading $asset and SHA256SUMS from $from …"
+		cp "$from/$asset" "$tmp/$asset" || die "could not read $from/$asset"
+		cp "$from/SHA256SUMS" "$tmp/SHA256SUMS" || die "could not read $from/SHA256SUMS"
+	else
+		say "Downloading $asset ($version) from $repo …"
+		fetch "$base/$asset" "$tmp/$asset" || die "could not download $base/$asset"
+		fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || die "could not download $base/SHA256SUMS"
+	fi
 	want=$(awk -v f="$asset" '$2 == f || $2 == "*" f { print $1 }' "$tmp/SHA256SUMS")
 	[ -n "$want" ] || die "SHA256SUMS has no line for $asset; nothing installed"
 	got=$(sum "$tmp/$asset")
@@ -114,6 +132,14 @@ main() {
 	cp "$tmp/$asset" "$dir/.$name.new.$$" || die "cannot write in $dir"
 	mv -f "$dir/.$name.new.$$" "$dir/$name" || die "cannot put $name in $dir"
 	say "Installed $dir/$name: $("$dir/$name" version 2>/dev/null | head -n 1)"
+	skill_status=0
+	skill_output=$("$dir/$name" setup claude --skills 2>"$tmp/claude-setup.err" </dev/null) || skill_status=$?
+	[ -z "$skill_output" ] || say "$skill_output"
+	if [ "$skill_status" -ne 0 ]; then
+		say "Claude Code skill setup did not finish. Run topictree setup claude once Claude Code and the store are ready."
+	elif [ -s "$tmp/claude-setup.err" ]; then
+		cat "$tmp/claude-setup.err"
+	fi
 	case ":${PATH:-}:" in
 	*":$dir:"*) ;;
 	*) say "$dir is not on the PATH; add it, for example: export PATH=\"$dir:\$PATH\"" ;;

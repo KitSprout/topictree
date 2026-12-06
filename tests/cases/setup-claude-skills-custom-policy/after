@@ -1,0 +1,12 @@
+set -eu
+R=$(dirname "$1")
+D="$R/claude/skills/topictree"
+grep -F '| When the user schedules a review. | [reviews.txt](reviews.txt) |' "$D/SKILL.md"
+grep -F 'Work with the review schedule.' "$D/decisions.md"
+grep -F 'Follow the review calendar.' "$D/SKILL.md" >/dev/null
+test ! -e "$D/base"
+test -s "$D/.sources"
+test ! -e "$R/claude/settings.json"
+test -f "$R/claude/skills/calendar/reference/steps.md"
+test -x "$R/claude/skills/calendar/reference/run.sh"
+echo 'skill files only'

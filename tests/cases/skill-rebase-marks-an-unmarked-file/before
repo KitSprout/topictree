@@ -1,0 +1,4 @@
+mkdir -p "$1/skills"
+printf 'when: At a review.
+Keep the notes together.
+' >"$1/skills/decisions.md"

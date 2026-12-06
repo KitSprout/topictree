@@ -10,7 +10,12 @@ ask: Bash(topictree identity *)
 ask: Bash(topictree deinit *)
 deny: Read(/<store>.key/**)
 deny: Edit(/<store>.key/**)
+.sources
 SKILL.md
 VERSION
+decisions.md
 folder.md
+notes-tasks.md
 stops.md
+topic-pages.md
+topics.md

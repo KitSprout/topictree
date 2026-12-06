@@ -260,12 +260,12 @@ var storeCommands = map[string]bool{
 	"checkin": true, "add": true, "entry": true, "update": true, "checkbox": true, "anchor": true,
 	"resolve": true, "status": true, "confirm": true, "discard": true, "repair": true, "value": true,
 	"sync": true, "check": true, "git": true, "worktree": true, "pr": true, "setup": true, "rules": true,
-	"deinit": true,
+	"deinit": true, "skill": true,
 }
 
 // subWords are the commands whose next word, a sub-command or a kind, a
 // printed command keeps before --store.
-var subWords = map[string]bool{"add": true, "topic": true, "value": true, "sync": true, "pr": true, "worktree": true, "setup": true, "check": true, "git": true}
+var subWords = map[string]bool{"add": true, "topic": true, "value": true, "sync": true, "pr": true, "worktree": true, "setup": true, "check": true, "git": true, "skill": true}
 
 var rePrinted = regexp.MustCompile("(^|[\\s'\"`(])topictree ([a-z][a-z-]*)( [a-z][a-z-]*)?")
 
@@ -466,6 +466,9 @@ func (p initPlan) save(dir string) {
 			}
 			makeCmd(p.cmd, "<command> … works in store "+p.name)
 		}
+	}
+	if p.name == "" && isSaved("", dir) && primaryCmdFree() {
+		makeCmd(primaryCmd, "<command> … works in the only store")
 	}
 	stores, primary := registry()
 	if p.primary {
@@ -753,108 +756,16 @@ func machineRules(copy string) permissionRules {
 		words = append(words, w)
 	}
 	sort.Strings(words)
-	if len(words) > 0 {
-		words = append([]string{primaryCmd}, words...)
-	}
+	words = append([]string{primaryCmd}, words...)
 	for _, w := range words {
+		if path, err := exec.LookPath(w); err != nil || !isOurs(path) {
+			continue
+		}
 		one := shortCmdEntries(w)
 		add(&r.Allow, one.Allow)
 		add(&r.Ask, one.Ask)
 	}
 	return r
-}
-
-// storeSkillDir is the folder of a store's own skill.
-func storeSkillDir(d, name string) string { return filepath.Join(d, "skills", "topictree-"+name) }
-
-// storeSkill is a store's own skill: a short description that names the store
-// and how a command names it, and a body that is one live line, which prints
-// the store's rules as they stand whenever the skill is used, so that no copy
-// of them goes stale.
-func storeSkill(name string) []byte {
-	how := fmt.Sprintf("its commands carry --store %s after the command word (topictree <command> … --store %s)", name, name)
-	if w := storeCmdsOf()[name]; w != "" {
-		how = fmt.Sprintf("its command is %s (%s <command> …, the same as topictree <command> … --store %s)", w, w, name)
-	}
-	desc := fmt.Sprintf("TopicTree store %s: use before reading or writing it; %s, and this skill prints its current rules for assistants.", name, how)
-	return []byte("---\nname: topictree-" + name + "\ndescription: \"" + desc + "\"\n---\n\n!`topictree rules --store " + name + "`\n")
-}
-
-// storeSkillWhole says whether a store's skill is there as topictree writes it.
-func storeSkillWhole(d, name string) bool {
-	dir := storeSkillDir(d, name)
-	b, err := os.ReadFile(filepath.Join(dir, "SKILL.md"))
-	return err == nil && skillOurs(dir) && string(b) == string(storeSkill(name))
-}
-
-// writeStoreSkills writes the skill of each store of the machine that has a
-// name, and says what it wrote; a folder topictree did not write is left
-// alone, saying so.
-func writeStoreSkills(d string) {
-	stores, _ := registry()
-	for _, s := range stores {
-		if s.name == "" {
-			continue
-		}
-		dir := storeSkillDir(d, s.name)
-		if storeSkillWhole(d, s.name) {
-			continue
-		}
-		if isDir(dir) && !skillOurs(dir) {
-			say("Claude Code: left %s as it is: topictree did not write it (it has no VERSION file naming topictree); move it aside and run topictree setup claude again for store %s's skill.", dir, s.name)
-			continue
-		}
-		err := os.MkdirAll(dir, 0o755)
-		if err == nil {
-			err = writeAtomic(filepath.Join(dir, "SKILL.md"), storeSkill(s.name), 0o644)
-		}
-		if err == nil {
-			err = writeAtomic(filepath.Join(dir, "VERSION"), []byte("topictree "+version+"\n"), 0o644)
-		}
-		if err != nil {
-			die("could not write the skill %s: %v", dir, err)
-		}
-		say("Claude Code: wrote the skill %s for store %s; using it prints the store's current rules.", dir, s.name)
-	}
-}
-
-// storeSkillsWhole says whether every named store of the machine has its
-// skill.
-func storeSkillsWhole(d string) bool {
-	stores, _ := registry()
-	for _, s := range stores {
-		if s.name != "" && !storeSkillWhole(d, s.name) {
-			return false
-		}
-	}
-	return true
-}
-
-// refreshStoreSkills rewrites each store's skill that an older topictree
-// wrote, as refreshSkill does the shared one.
-func refreshStoreSkills() {
-	d := claudeDir()
-	if d == "" {
-		return
-	}
-	stores, _ := registry()
-	for _, s := range stores {
-		if s.name == "" {
-			continue
-		}
-		dir := storeSkillDir(d, s.name)
-		b, err := os.ReadFile(filepath.Join(dir, "VERSION"))
-		if err != nil {
-			continue
-		}
-		f := strings.Fields(string(b))
-		if len(f) < 2 || f[0] != "topictree" || !versionLess(f[1], version) {
-			continue
-		}
-		if writeAtomic(filepath.Join(dir, "SKILL.md"), storeSkill(s.name), 0o644) == nil {
-			_ = writeAtomic(filepath.Join(dir, "VERSION"), []byte("topictree "+version+"\n"), 0o644)
-		}
-	}
 }
 
 // ---- short commands
@@ -1164,11 +1075,6 @@ func deinitClaude(dir, name, word string, last bool) {
 	if d == "" || !isDir(d) {
 		return
 	}
-	if name != "" {
-		if sd := storeSkillDir(d, name); skillOurs(sd) && os.RemoveAll(sd) == nil {
-			say("Claude Code: removed the skill %s.", sd)
-		}
-	}
 	one := rulesFor(dir)
 	drop := permissionRules{Deny: one.Deny}
 	for _, a := range one.Allow {
@@ -1184,9 +1090,7 @@ func deinitClaude(dir, name, word string, last bool) {
 		drop.Allow, drop.Ask = append(drop.Allow, one.Allow...), append(drop.Ask, one.Ask...)
 		w := shortCmdEntries(primaryCmd)
 		drop.Allow, drop.Ask = append(drop.Allow, w.Allow...), append(drop.Ask, w.Ask...)
-		if sd := filepath.Join(d, "skills", "topictree"); skillOurs(sd) && os.RemoveAll(sd) == nil {
-			say("Claude Code: removed the skill %s (no store is left on this machine; topictree setup claude writes it again).", sd)
-		}
+
 	}
 	f := filepath.Join(d, "settings.json")
 	unlock, err := lockSettings(f)
@@ -1195,6 +1099,7 @@ func deinitClaude(dir, name, word string, last bool) {
 		return
 	}
 	defer unlock()
+	removeStoreSkills(d, dir, name, last)
 	gone, backup, err := editSettingsLocked(f, drop, true)
 	switch {
 	case err != nil:

@@ -1,0 +1,4 @@
+journal/2026-12-01.md:2: the kind 'journal' takes no topic (topic: none in topictree.yaml), so topic: does not go with it. Fix: remove topic:, or change the kind's topic in topictree.yaml.
+journal/2026-12-01.md:3: the kind 'journal' takes no topic (topic: none in topictree.yaml), so also: does not go with it. Fix: remove also:, or change the kind's topic in topictree.yaml.
+journal/2026-12-01.md:4: the kind 'journal' takes no topic (topic: none in topictree.yaml), so detail: does not go with it. Fix: remove detail:, or change the kind's topic in topictree.yaml.
+3 problems in 1 file.

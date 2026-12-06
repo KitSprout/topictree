@@ -3,6 +3,9 @@ Rules for assistants (every store):
   - A decision's ## Words section holds the user's own words exactly as typed, each passage in quote marks, and nothing without the user's own words is recorded as their decision.
   - A pull request, merge request, issue or comment you write in a store's repository ends with one line: 🤖 Written by an AI assistant (<product>). or 🤖 Written with an AI assistant (<product>).
   - In a store folder, records change only through topictree's commands (unless the records folder is write: edit), other files, list files among them, are checked in with topictree checkin, and topictree git is the only git you run there.
+skills: skills
+skill: shared
+reminders: {topic_page: true}
 
 Record kinds (built in)
   decision  topic, also; replaces or amends; allow
@@ -37,7 +40,7 @@ States (task pages in tasks/, state field status)
   Which state: someone on the owner list must answer or decide, or another item must finish → waiting;
   an outside party, a result or an event → monitoring; the user said not now → deferred; otherwise → todo.
   Dropped for a stated time ("not this year") is deferred, not dropped.
-  waiting needs owner or blocked_by (an item id); monitoring needs recheck, the day to look again (choose one when none is given).
+  Needs: todo (none) · waiting (owner or blocked_by naming an item) · deferred (none) · monitoring (recheck) · done (none) · dropped (none)
   Owner values (no lists folder): no values
 Folders (from paths; each rule names the entry it comes from when that is another)
   tasks/    kind task: task pages; write edit (the kind's default); route main (no route written)

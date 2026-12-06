@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -145,7 +146,16 @@ func TestSkillFiles(t *testing.T) {
 	if len(rs) != 3 {
 		t.Fatalf("%d shared rules, want 3", len(rs))
 	}
-	s := string(skillFiles()["SKILL.md"])
+	store := testSkillStore(t)
+	layout, err := planSkills(skillStores(store))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := layout.folders[sharedSkill].assemble(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(files["SKILL.md"])
 	if strings.Contains(s, "{{rules}}") || !strings.Contains(s, "(1) "+strings.NewReplacer(`"`, `\"`).Replace(rs[0])) {
 		t.Errorf("the description lacks the rules: %.400s", s)
 	}
@@ -154,15 +164,17 @@ func TestSkillFiles(t *testing.T) {
 			t.Errorf("a rule holds a double quote mark: %s", r)
 		}
 	}
-	dir := t.TempDir() + "/topictree"
-	if err := writeSkill(dir, false, "topictree setup claude"); err != nil {
+	root := t.TempDir()
+	if _, err := putSkill(root, layout.folders[sharedSkill], files, skillSourceRecord{}, false); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(dir + "/VERSION"); string(b) != "topictree "+version+"\n" {
+	if b, _ := os.ReadFile(filepath.Join(root, sharedSkill, "VERSION")); string(b) != "topictree "+version+"\n" {
 		t.Errorf("VERSION holds %q", b)
 	}
-	other := t.TempDir()
-	if err := writeSkill(other, false, "topictree setup claude"); err == nil {
+	if err := os.Mkdir(filepath.Join(root, "unowned"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := putSkill(root, newSkillPlan("unowned", ""), files, skillSourceRecord{}, false); err == nil {
 		t.Errorf("a folder without VERSION was written over")
 	}
 }

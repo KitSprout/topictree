@@ -1,0 +1,7 @@
+update entry task: hour
+
+Before: - 2026-11-05 Measured [~]  ^reading
+After: - 2026-11-05 Measured [3]  ^reading
+
+Op: update
+Written-by: topictree

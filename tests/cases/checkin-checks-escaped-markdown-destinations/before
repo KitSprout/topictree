@@ -1,0 +1,4 @@
+set -eu
+mkdir -p "$1/docs"
+touch "$1/docs/spec[1].md" "$1/docs/spec(2).md" "$1/docs/"'spec`4`.md'
+printf '%s\n' '- 2026-11-22 [Present](../docs/spec\[1\].md), [Also present](../docs/spec\(2\).md), [Missing](../docs/spec\[3\].md), [Present too](../docs/spec\`4\`.md), [Missing too](../docs/spec\`5\`.md), `[Ignored](../docs/ignored.md) \`, \[Not a link](../docs/ignored.md)' >>"$1/tasks/2026-11-21 Replace the filter.md"

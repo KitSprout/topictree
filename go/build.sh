@@ -32,8 +32,8 @@ srcsum() {
 	(
 		cd "$here"
 		{
-			LC_ALL=C ls go.mod go.sum patterns.txt ./*.go assistant/*.md | sed 's|^\./||' | grep -v '_test\.go$'
-			find vendor -type f
+			LC_ALL=C ls go.mod go.sum patterns.txt ./*.go | sed 's|^\./||' | grep -v '_test\.go$'
+			find assistant vendor -type f
 		} | LC_ALL=C sort | while IFS= read -r f; do
 			printf '%s\n' "$f"
 			cat "$f"

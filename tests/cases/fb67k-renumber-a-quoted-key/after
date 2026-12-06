@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+pushed "$1" "$2"
+git -C "$1" show HEAD:"tasks/2026-11-27 Sweep the porch.md" | grep "^\"no\":"
+git -C "$1" show HEAD:"tasks/2026-11-26 From the other machine.md" | grep "^\"no\":"

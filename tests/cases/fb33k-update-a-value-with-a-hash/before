@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../after-lib.sh"
+TT_ENV="TT_TEST_NOW=2026-11-27T01:00:00Z" tt "$1" update 20261120-090000-nas-0a01 --set "ref=MR #12" </dev/null >/dev/null 2>&1 || :

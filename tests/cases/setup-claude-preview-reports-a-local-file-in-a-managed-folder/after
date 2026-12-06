@@ -1,0 +1,3 @@
+set -eu
+D="$(dirname "$1")/claude/skills/topictree/references"
+cat "$D/managed.md" "$D/local.md"

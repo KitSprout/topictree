@@ -1,4 +1,5 @@
 Took the store at <store> out of <run>/home/Library/Application Support/topictree/config.
+Removed the command tt (<run>/links/tt).
 Claude Code: removed the skill <run>/claude/skills/topictree (no store is left on this machine; topictree setup claude writes it again).
 Claude Code: took out of the permissions lists of <run>/claude/settings.json:
   allow: Bash(topictree *)
@@ -6,11 +7,17 @@ Claude Code: took out of the permissions lists of <run>/claude/settings.json:
   allow: Edit(/<store>/**)
   allow: Read(/<store>.worktrees/**)
   allow: Edit(/<store>.worktrees/**)
+  allow: Bash(tt *)
   ask: Bash(topictree confirm *)
   ask: Bash(topictree init *)
   ask: Bash(topictree setup *)
   ask: Bash(topictree identity *)
   ask: Bash(topictree deinit *)
+  ask: Bash(tt confirm *)
+  ask: Bash(tt init *)
+  ask: Bash(tt setup *)
+  ask: Bash(tt identity *)
+  ask: Bash(tt deinit *)
   deny: Read(/<store>.key/**)
   deny: Edit(/<store>.key/**)
 The file as it was is kept in <run>/claude/settings.json.topictree-backup-20261127-013000.

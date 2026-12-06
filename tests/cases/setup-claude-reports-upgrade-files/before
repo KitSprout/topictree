@@ -1,0 +1,16 @@
+set -eu
+R=$(dirname "$1")
+TT="$(dirname "$0")/../../bin/topictree"
+export TT_STORE_DIR="$1" CLAUDE_CONFIG_DIR="$R/claude"
+mkdir -p "$CLAUDE_CONFIG_DIR" "$1/skills"
+cp "$1/topictree.yaml" "$R/settings-before"
+printf '\nskill: own\n' >>"$1/topictree.yaml"
+printf '# Old skill\n' >"$1/skills/SKILL.md"
+printf 'Old instructions.\n' >"$1/skills/retired.md"
+sh "$TT" setup claude >/dev/null
+cp "$R/settings-before" "$1/topictree.yaml"
+rm "$1/skills/SKILL.md" "$1/skills/retired.md"
+printf 'when: Reviewing a change.\n\nReview the change.\n' >"$1/skills/review.md"
+D="$CLAUDE_CONFIG_DIR/skills/topictree"
+printf 'topictree 0.10.0\n' >"$D/VERSION"
+printf 'My own notes.\n' >"$D/local.md"

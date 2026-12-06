@@ -1,0 +1,2 @@
+set -eu
+sh "$(dirname "$0")/../checkin-checks-escaped-markdown-destinations/before" "$1"

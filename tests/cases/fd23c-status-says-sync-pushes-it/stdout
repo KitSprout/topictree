@@ -1,4 +1,4 @@
-topictree 0.10.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
+topictree 0.11.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
 remote: origin is set
 automatic sync: off (writes stay in this store folder; topictree sync pushes them)
 last fetch: <seconds> s ago

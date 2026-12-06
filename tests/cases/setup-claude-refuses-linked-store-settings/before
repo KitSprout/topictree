@@ -1,0 +1,4 @@
+set -eu
+mkdir -p "$(dirname "$1")/claude"
+mv "$1/topictree.yaml" "$1/real-settings.yaml"
+ln -s real-settings.yaml "$1/topictree.yaml"

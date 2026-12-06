@@ -1,0 +1,2 @@
+CLAUDE_CONFIG_DIR=<run>/claude
+PATH=<run>/other:/usr/bin:/bin

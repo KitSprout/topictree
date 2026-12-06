@@ -94,13 +94,13 @@ func cmdAdd3(args []string) {
 // page, a progress entry on a task without a state change, and with
 // --after-close an entry on a closed task.
 func cmdEntry3(args []string) {
-	const usage = "topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close], with the entry's text on stdin (its first line is the entry's title)"
+	const usage = "topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close], with text on stdin when the entry line holds {title} (the first line is the title)"
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		die("usage: %s. Nothing written.", usage)
 	}
-	o := parseWrite("topictree entry", append(append([]string{}, entryOptions...), "--after-close"), ", and the entry's text on stdin", args[1:])
+	o := parseWrite("topictree entry", append(append([]string{}, entryOptions...), "--after-close"), ", and optional text on stdin for entries without a title", args[1:])
 	noMore(o, 0, usage)
-	addEntry(args[0], o, readNFC("entry (its first line is the entry's title, then its text)"))
+	addEntry(args[0], o, norm0(optionalText()))
 }
 
 // ownState says whether a page, as HEAD holds it, is not a task and its kind
@@ -150,17 +150,19 @@ func hasSet(o *wopts, key string) bool {
 
 // ---- update
 
-const updateUsage = "topictree update <id> [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--set <key>=<value>]…; a task's state: topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <entry field>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>], with the text on stdin; a checkbox's state: topictree update <checkbox id> --set state=<s>; a number taken on the remote: topictree update <task> --renumber"
+const updateEntryUsage = "topictree update <entry id> --set <field>=<value> [--was <old value> | --was-pending]"
 
-// cmdUpdate is topictree update: a page's fields, a task's state with its
-// entry, a checkbox's state, or a clashing number given anew.
+const updateUsage = "topictree update <id> [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--set <key>=<value>]…; a task's state: topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <entry field>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>], with the text on stdin; a checkbox's state: topictree update <checkbox id> --set state=<s>; an entry's field: topictree update <entry id> --set <field>=<value> [--was <old value> | --was-pending]; a number taken on the remote: topictree update <task> --renumber"
+
+// cmdUpdate changes a page's fields, a task's state with its entry, a
+// checkbox's state, or an entry's field. It can also replace a clashing number.
 func cmdUpdate(args []string) {
 	st.setup()
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		die("usage: %s. Nothing written.", updateUsage)
 	}
 	id := args[0]
-	takes := []string{"--topic <t>", "--also <t>,…", "--detail <d>,…", "--parent <task>", "--set <key>=<value>", "--section '<heading>'", "--date <yyyy>-<mm>-<dd>", "--time <hh>:<mm>", "--renumber"}
+	takes := []string{"--topic <t>", "--also <t>,…", "--detail <d>,…", "--parent <task>", "--set <key>=<value>", "--section '<heading>'", "--date <yyyy>-<mm>-<dd>", "--time <hh>:<mm>", "--was <old value>", "--was-pending", "--renumber"}
 	o := parseWrite("topictree update", takes, ", and a state change's text on stdin", args[1:])
 	noMore(o, 0, updateUsage)
 	if o.has["--renumber"] {
@@ -170,12 +172,19 @@ func cmdUpdate(args []string) {
 		renumber(id)
 		return
 	}
+	if id != pageOfItem(id) {
+		updateItem(id, o)
+		return
+	}
+	if o.has["--was"] || o.has["--was-pending"] {
+		die("--was and --was-pending go with an entry's field: %s. Nothing written.", updateEntryUsage)
+	}
 	state, hasState := "", false
 	var rest []setArg
 	own := false // a store kind's own field named state
 	for _, a := range o.sets {
 		if a.key == "state" {
-			own = !boxRef(id) && ownState(id)
+			own = ownState(id)
 			break
 		}
 	}
@@ -190,27 +199,6 @@ func cmdUpdate(args []string) {
 		state, hasState = a.value, true
 	}
 	o.sets = rest
-	if boxRef(id) {
-		// a checkbox: its state alone, and no text
-		for _, x := range []string{"--topic", "--also", "--detail", "--parent", "--section", "--date", "--time"} {
-			if o.has[x] {
-				die("%s does not go with a checkbox: a checkbox holds its own text and nothing else. Nothing written.", x)
-			}
-		}
-		if !hasState {
-			die("a checkbox changes only its state: topictree update %s --set state=<s>. Nothing written.", id)
-		}
-		if state == "" {
-			die("--set state= would clear the state, and a checkbox always shows one: give the state it moves to. Nothing written.")
-		}
-		sub := "progress"
-		if isClosed(stateCategory(headSettings(), state)) {
-			sub = "close"
-		}
-		o.val["--state"], o.has["--state"] = state, true
-		changeBox(id, sub, o)
-		return
-	}
 	if hasState {
 		if state == "" {
 			die("--set state= would clear the state, and a task always holds one: give the state it moves to. Nothing written.")

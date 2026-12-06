@@ -1,0 +1,36 @@
+Claude Code: would install the skill <run>/claude/skills/topictree (new):
+  would add     .sources
+  would add     SKILL.md
+  would add     VERSION
+  would add     decisions.md (store skills/decisions.md)
+  would add     folder.md
+  would add     notes-tasks.md (template notes-tasks)
+  would add     stops.md
+  would add     topic-pages.md (template topic-pages)
+  would add     topics.md (store skills/topics.md)
+Claude Code: would add to the permissions lists of <run>/claude/settings.json:
+  allow: Bash(topictree *)
+  allow: Read(/<store>/**)
+  allow: Edit(/<store>/**)
+  allow: Read(/<store>.worktrees/**)
+  allow: Edit(/<store>.worktrees/**)
+  ask: Bash(topictree confirm *)
+  ask: Bash(topictree init *)
+  ask: Bash(topictree setup *)
+  ask: Bash(topictree identity *)
+  ask: Bash(topictree deinit *)
+  deny: Read(/<store>.key/**)
+  deny: Edit(/<store>.key/**)
+skills/decisions.md: the shipped template differs from base 0.10.0; topictree skill diff decisions compares it with your copy.
+--- skills/base/decisions.md
++++ shipped decisions.md
+@@ line 1
+-when: This used to be the shipped guidance.
++when: The user decides something or corrects how you work or a rule.
++
++# Decisions
++
++- Record a decision with `topictree add decision --topic <t> [--also <t>,…] [--replaces <id> | --amends <id>]`. Follow the Words format in the core skill.
++- A correction of how you work, or of a rule, is a decision with the user's words.
++- When a new decision changes an earlier one, point to it with `--replaces` or `--amends`. An amendment falls with the decision it amends, so a replacement restates what should stay. If `topictree now` shows two decisions replacing the same one, ask the user which holds.
+skills/topics.md: base 99.0.0 is newer than this topictree; upgrade to see the diff.

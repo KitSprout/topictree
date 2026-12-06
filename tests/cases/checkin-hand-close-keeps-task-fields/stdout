@@ -1,0 +1,10 @@
+tasks/2026-12-01 Seal the window.md
+@@ line 3
+ id: 20261201-090000-0-0001
+-state: deferred
++state: done
+ recheck: 2026-12-10
+@@ line 11
+ - 2026-12-01 Measured the frame.
++- 2026-12-05 The window is sealed.
+Checked in tasks/2026-12-01 Seal the window.md; pushed.

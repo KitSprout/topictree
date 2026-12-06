@@ -1,0 +1,12 @@
+format: 3
+owners: [owner@example.invalid]
+timezone: UTC
+kind_key: type
+kinds:
+  device: {path: '{title}.md'}
+paths:
+  'devices/': {kind: device, write: add-only, route: ask}
+  'devices/manuals/': {kind: asset}
+  'devices/manuals/private/': {kind: excluded}
+  'tasks/': {kind: task, write: frozen, route: refused}
+  'tasks/attachments/': {kind: asset, write: edit, route: main}

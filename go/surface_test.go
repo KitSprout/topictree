@@ -68,8 +68,8 @@ func TestSurface(t *testing.T) {
 // permission rules, the test switches among them). A new source of format 2
 // is added here.
 var formatTwoFiles = []string{"batch.go", "catalog.go", "check.go", "cmdcheck.go", "cmdfind.go", "cmdkinds.go", "cmdread.go", "cmdwrite.go", "commit.go", "config.go", "hooks.go",
-	"copy.go", "done.go", "format3.go", "git.go", "gitcmd.go", "index.go", "indexfacts.go", "indexuse.go", "linkcheck.go", "lists.go", "listwrite.go", "lookups.go", "main.go", "modify.go", "names.go", "pages.go", "pagewrite.go", "pr.go", "prbranch.go", "problems.go", "proposal.go", "record.go", "recordfile.go", "routes.go", "rules.go", "scoped.go",
-	"gone2.go", "reads3.go", "refuse.go", "resolve.go", "scancache.go", "settings.go", "setup.go", "source.go", "store.go", "stores.go", "sync.go", "tasks3.go", "totals.go", "treecheck.go", "write.go", "writes3.go"}
+	"copy.go", "done.go", "findwhere.go", "format3.go", "git.go", "gitcmd.go", "index.go", "indexfacts.go", "indexuse.go", "linkcheck.go", "lists.go", "listwrite.go", "lookups.go", "main.go", "modify.go", "names.go", "pages.go", "pagewrite.go", "pr.go", "prbranch.go", "problems.go", "proposal.go", "record.go", "recordfile.go", "routes.go", "rules.go", "scoped.go",
+	"gone2.go", "reads3.go", "refuse.go", "resolve.go", "scancache.go", "settings.go", "setup.go", "skill_install.go", "skill_templates.go", "skills.go", "source.go", "stateneeds.go", "store.go", "stores.go", "sync.go", "tasks3.go", "totals.go", "treecheck.go", "write.go", "writes3.go"}
 
 // The listing must not go stale silently: a format 2 source that is not named
 // above would keep its texts out of it.
@@ -238,10 +238,10 @@ func surface(t *testing.T) string {
 	for _, k := range []struct {
 		place string
 		keys  []string
-	}{{"(top)", topKeys}, {"tree", treeKeys}, {"fields.<name>", fieldKeys3}, {"kinds.<name>", pageKindKeys},
+	}{{"(top)", topKeys}, {"tree", treeKeys}, {"states[].<name>", stateKeys}, {"fields.<name>", fieldKeys3}, {"kinds.<name>", pageKindKeys},
 		{"kinds.task", taskKindKeys3},
 		{"kinds.<name>.entries[]", entryKeys}, {"paths.<path>", pathKeys3},
-		{"operations", opKeys}, {"refuse", refuseKeys}, {"author", authorKeys}} {
+		{"operations", opKeys}, {"refuse", refuseKeys}, {"author", authorKeys}, {"reminders", reminderKeys}} {
 		fmt.Fprintf(&b, "%s: %s\n", k.place, strings.Join(k.keys, " "))
 	}
 

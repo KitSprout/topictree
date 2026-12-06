@@ -1,0 +1,1 @@
+grep -F "label: plain 'word # keep this note" "$1/days/2026-11-14.md"

@@ -3,7 +3,20 @@ topictree-home
 topictree-personal
 ---
 name: topictree-home
-description: "TopicTree store home: use before reading or writing it; its command is tth (tth <command> …, the same as topictree <command> … --store home), and this skill prints its current rules for assistants."
+description: "TopicTree store home. Use before reading or writing it. Use when the user decides something, sets or finishes a task, or corrects how you work, in any language. Use when the user asks to note or remember something, asks what was decided or is still open, or when work worth remembering is done."
 ---
 
-!`topictree rules --store home`
+# TopicTree store home
+
+Follow the [TopicTree core skill](../topictree/SKILL.md). Use `--store home` after the command word and run `topictree rules --store home` before the session's first write.
+
+## Situations
+
+Read each matching file before acting.
+
+| Situation | Read |
+| --- | --- |
+| The user decides something or corrects how you work or a rule. | [decisions.md](decisions.md) |
+| The user asks to remember something, work worth remembering is done, or a task is set, updated or finished. | [notes-tasks.md](notes-tasks.md) |
+| Writing or updating a topic page, another page, an entry, a checkbox or an attachment. | [topic-pages.md](topic-pages.md) |
+| Filing something under a topic or changing the topic tree. | [topics.md](topics.md) |

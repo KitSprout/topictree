@@ -1,0 +1,2 @@
+topictree: under: 'imu' sits at the detail level or below it, so a topic under it could not be named by any record. Fix: hang the topic under a node above the detail level.
+Nothing written.

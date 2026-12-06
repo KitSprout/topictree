@@ -1,0 +1,4 @@
+sed -i.bak 's/^state: deferred$/state: done/' "$1/tasks/2026-12-01 Seal the window.md"
+rm "$1/tasks/2026-12-01 Seal the window.md.bak"
+printf '%s
+' '- 2026-12-05 The window is sealed.' >>"$1/tasks/2026-12-01 Seal the window.md"

@@ -1,0 +1,14 @@
+set -eu
+R=$(dirname "$1")
+mkdir -p "$R/claude" "$1/skills"
+printf 'when: At a review.
+Old guidance.
+' >"$1/skills/reviews.md"
+TT="$(dirname "$0")/../../bin/topictree"
+export TT_STORE_DIR="$1" CLAUDE_CONFIG_DIR="$R/claude"
+sh "$TT" setup claude --skills >/dev/null
+sh "$TT" status >"$R/status-before"
+if grep -q 'skills differ' "$R/status-before"; then exit 1; fi
+printf 'when: At a review.
+New guidance.
+' >"$1/skills/reviews.md"

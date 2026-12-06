@@ -434,40 +434,14 @@ func entryLine(sto *Store, k *PageKind, sec EntrySection, in entryInput, pageDat
 			}
 		default:
 			f := s.Field(h)
-			v, ok := in.vals[h]
-			switch {
-			case ok && v != "":
-				if f != nil {
-					switch f.Type {
-					case "number", "date", "time":
-						if valueOfType(f.Type, v) == "" || (f.Type == "date" && !realDate(v)) {
-							return "", nil, fmt.Sprintf("--set %s: '%s' is not %s", h, v, aKind(f.Type))
-						}
-					case "list":
-						if lf := sto.Lists.Fields[h]; lf != nil {
-							lv := lf.Lookup(v)
-							switch {
-							case lv == nil:
-								return "", nil, fmt.Sprintf("--set %s: '%s' is not a value of %s", h, v, lf.Path)
-							case lv.Retired:
-								return "", nil, fmt.Sprintf("--set %s: '%s' is retired in %s: it takes no new entries", h, lv.Name, lf.Path)
-							}
-							v = lv.Name
-						}
-					case "link":
-						if !isLink(v) {
-							return "", nil, fmt.Sprintf("--set %s: '%s' is not a link", h, v)
-						}
-					}
-				}
-				vals[h] = v
-			case f != nil && f.Pending != nil:
-				vals[h] = *f.Pending
-			case lt.typ[h] != "":
-				return "", nil, fmt.Sprintf("the entry's line, '%s', holds {%s}, %s: give it with --set %s=<value>", sec.Start, h, aKind(lt.typ[h]), h)
-			default:
-				vals[h] = ""
+			v, why := entryValue(sto, f, in.vals[h])
+			if why != "" {
+				return "", nil, why
 			}
+			if v == "" && lt.typ[h] != "" && (f == nil || f.Pending == nil) {
+				return "", nil, fmt.Sprintf("the entry's line, '%s', holds {%s}, %s: give it with --set %s=<value>", sec.Start, h, aKind(lt.typ[h]), h)
+			}
+			vals[h] = v
 		}
 	}
 	if in.date != "" && !contains(names, "date") {
@@ -478,9 +452,48 @@ func entryLine(sto *Store, k *PageKind, sec EntrySection, in entryInput, pageDat
 	}
 	line = strings.TrimRight(fillHolders(sec.Start, vals), " ")
 	if _, ok := lt.matchLine(line); !ok {
-		return "", nil, fmt.Sprintf("the entry's line as written, '%s', does not read back as an entry of the template '%s'; change its title", line, sec.Start)
+		hint := "check the values given for its fields"
+		if uses(sec.Start, "title") {
+			hint = "change its title"
+		}
+		return "", nil, fmt.Sprintf("the entry's line as written, '%s', does not read back as an entry of the template '%s'; %s", line, sec.Start, hint)
 	}
 	return line, vals, ""
+}
+
+// entryValue checks a supplied line field and gives its spelling for writing.
+func entryValue(sto *Store, f *Field, v string) (string, string) {
+	if f == nil {
+		return v, ""
+	}
+	if f.Pending != nil && (v == "" || v == *f.Pending) {
+		return *f.Pending, ""
+	}
+	if v == "" {
+		return "", ""
+	}
+	switch f.Type {
+	case "number", "date", "time":
+		if valueOfType(f.Type, v) == "" || (f.Type == "date" && !realDate(v)) {
+			return "", fmt.Sprintf("--set %s: '%s' is not %s", f.Name, v, aKind(f.Type))
+		}
+	case "list":
+		if lf := sto.Lists.Fields[f.Name]; lf != nil {
+			lv := lf.Lookup(v)
+			switch {
+			case lv == nil:
+				return "", fmt.Sprintf("--set %s: '%s' is not a value of %s", f.Name, v, lf.Path)
+			case lv.Retired:
+				return "", fmt.Sprintf("--set %s: '%s' is retired in %s: it takes no new entries", f.Name, lv.Name, lf.Path)
+			}
+			v = lv.Name
+		}
+	case "link":
+		if !isLink(v) {
+			return "", fmt.Sprintf("--set %s: '%s' is not a link", f.Name, v)
+		}
+	}
+	return v, ""
 }
 
 // pageLines splits a page's content into its lines, without the empty one a
@@ -852,8 +865,7 @@ func readsClean(pg *PageFile) bool {
 
 // noArchive refuses a generated write into a frozen or add-only folder:
 // TopicTree's generated writes never go into such a file's body; a hand
-// edit there is checked in with checkin, for the user's confirmation. update,
-// which changes labels only, does not call this.
+// edit there is checked in with checkin, for the user's confirmation.
 func noArchive(sto *Store, p string) {
 	noBodyWrite3(sto.Settings, p)
 }
@@ -900,6 +912,9 @@ func pageSets(sto *Store, k *PageKind, o *wopts, in *pageInput, cmd string, note
 	for _, a := range o.sets {
 		f := keys[a.key]
 		todoKey := k.Name == s.TodoKind && contains(todoPageKeys, a.key)
+		if (todoKey && a.key == "owner") || manyListField(f) {
+			rejectCommaSet(a.key, a.value)
+		}
 		switch {
 		case a.value == "":
 			die("--set %s= clears a key, and a new page has nothing to clear. Nothing written.", a.key)
@@ -1033,7 +1048,7 @@ func addPage(kind string, o *wopts, text string, asTodo bool) {
 		t := strings.TrimSpace(o.val["--topic"])
 		switch {
 		case k.Topic == "none" && (o.has["--topic"] || o.has["--also"] || o.has["--detail"]):
-			die("the kind '%s' takes no topic (topic: none in %s), so --topic, --also and --detail do not go with it. Nothing written.", k.Name, settingsFile)
+			die(topiclessKind+" --topic, --also and --detail do not go with it. Nothing written.", k.Name)
 		case k.Topic == "required" && t == "":
 			die("%s needs --topic <t>: %s page names its main topic, a node of the store's tree (topictree topic list prints it). Nothing written.", cmd, aKind(k.Name))
 		case strings.Contains(t, ","):
@@ -1065,12 +1080,6 @@ func addPage(kind string, o *wopts, text string, asTodo bool) {
 		if asTodo {
 			if in.state == "" {
 				in.state = firstOpen(s)
-			}
-			switch {
-			case in.state == "waiting" && len(in.owner) == 0 && !s.namesItem(in.blocked):
-				die("the task is waiting and has no owner or blocked_by naming an item. Fix: give it in the same command: --set owner=<name> or --set blocked_by=<item id>.\nNothing written.")
-			case in.state == "monitoring" && in.recheck == "":
-				die("the task is monitoring and has no recheck. Fix: give it in the same command: --set recheck=<yyyy>-<mm>-<dd>.\nNothing written.")
 			}
 			if v := strings.TrimSpace(o.val["--parent"]); o.has["--parent"] {
 				p := parentTask(sto, v, "--parent")
@@ -1135,6 +1144,7 @@ func addPage(kind string, o *wopts, text string, asTodo bool) {
 		// No second open task of a topic and title, the title as the page
 		// holds it (its # heading, which a template may write)
 		if asTodo {
+			refuseMissingTaskNeeds(s, pg, in.state, true)
 			if twin := openTwin(sto, in.topic, pg.Title); twin != nil {
 				die("%s (%s) is an open task with this topic and title; a second is not added. Close that one first, or give this one a title of its own. Nothing written.", taskName(s, twin), twin.Path)
 			}
@@ -1230,8 +1240,8 @@ var entryOptions = []string{"--section '<heading>'", "--time <hh>:<mm>", "--date
 
 // addEntry is entry <page id>, and update <task> --set state=<s>: an entry
 // appended to a section of the page, and for a task the state the entry sets,
-// written into the page's state field in the same commit, with owner, recheck
-// and blocked_by when they are given.
+// written into the page's state field in the same commit. A close clears
+// each of owner and recheck when the command omits it and the state does not need it.
 func addEntry(id string, o *wopts, text string) {
 	// entry <id> on any page, update <task> --set state=<s>
 	op := "entry"
@@ -1324,6 +1334,13 @@ func addEntry(id string, o *wopts, text string) {
 			die("%s. Nothing written.", why)
 		}
 		sec := k.Entries[si]
+		if op == "entry" && uses(sec.Start, "title") && strings.TrimSpace(text) == "" {
+			const what = "entry (its first line is the entry's title, then its text)"
+			if replay == nil && stdinIsTerminal() {
+				die("pass the %s on stdin through a quoted heredoc: topictree ... <<'EOF' (text) EOF. Nothing written.", what)
+			}
+			die("the %s is empty. Nothing written.", what)
+		}
 		in := entryInput{date: o.val["--date"], hm: o.val["--time"], vals: map[string]string{}, page: id}
 		in.title, in.body = splitEntryText(sec, text)
 		if asTodo {
@@ -1358,6 +1375,9 @@ func addEntry(id string, o *wopts, text string) {
 		roleCleared := map[string]bool{}
 		for _, a := range o.sets {
 			if state != "" && contains(todoPageKeys, a.key) {
+				if a.key == "owner" {
+					rejectCommaSet(a.key, a.value)
+				}
 				at := -1
 				for i := range role {
 					if role[i].key == a.key {
@@ -1441,12 +1461,27 @@ func addEntry(id string, o *wopts, text string) {
 				}
 			}
 		}
+		var cleared []string
 		if state != "" {
 			var changes []keyChange
 			if pg.State != state {
 				changes = append(changes, keyChange{key: s.TodoState, values: []string{state}})
 			}
 			changes = append(changes, role...)
+			if state != pg.stateOrFirst(s) && isClosed(stateCategory(s, state)) {
+				for _, key := range []string{"recheck", "owner"} {
+					hv := pg.FM.Header[key]
+					if hv == nil || hasSet(o, key) || s.stateNeedsKey(state, key) {
+						continue
+					}
+					changes = append(changes, keyChange{key: key})
+					value := hv.Text
+					if len(hv.Items) > 0 {
+						value = joinList(hv.Items)
+					}
+					cleared = append(cleared, strings.TrimSpace(key+" "+value))
+				}
+			}
 			if len(changes) > 0 {
 				was := strings.Count(content, "\n")
 				if content, why = rewriteKeys(base, pg.Path, content, changes, "topictree update"); why != "" {
@@ -1456,12 +1491,7 @@ func addEntry(id string, o *wopts, text string) {
 			}
 			// What the state needs, on the page's values as they then stand.
 			if now := parsedPage(base, pg.Path, content); now != nil {
-				switch {
-				case state == "waiting" && len(now.Owner) == 0 && !s.namesItem(now.BlockedBy):
-					die("the task is waiting and has no owner or blocked_by naming an item. Fix: give it in the same command: --set owner=<name> or --set blocked_by=<item id>.\nNothing written.")
-				case state == "monitoring" && now.Recheck == "":
-					die("the task is monitoring and has no recheck. Fix: give it in the same command: --set recheck=<yyyy>-<mm>-<dd>.\nNothing written.")
-				}
+				refuseMissingTaskNeeds(s, now, state, false)
 			}
 			// Closing a page leaves its open checkboxes as they are, and says so.
 			if isClosed(stateCategory(s, state)) {
@@ -1553,7 +1583,10 @@ func addEntry(id string, o *wopts, text string) {
 		set.title, set.body = verb+": "+lead+summary(pg.Title), text
 		set.done = fmt.Sprintf("Recorded %s for %s as %s (%s)", state, id, eid, pg.Path)
 		if repair {
-			set.done += ": its closing entry, which the close by hand left out"
+			set.done += ": its closing entry, which the close by hand left out; nothing was cleared automatically"
+		}
+		if len(cleared) > 0 {
+			set.done += fmt.Sprintf("; cleared: %s", strings.Join(cleared, ", "))
 		}
 		return set
 	}})

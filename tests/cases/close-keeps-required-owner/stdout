@@ -1,0 +1,11 @@
+tasks/2026-12-01 Seal the window.md
+@@ line 3
+ id: 20261201-090000-0-0001
+-state: deferred
+-recheck: 2026-12-10
++state: waiting
+ owner: bob
+@@ line 10
+ - 2026-12-01 Measured the frame.
++- 2026-12-05 The window is sealed.
+Recorded waiting for 20261201-090000-0-0001 as 20261201-090000-0-0001/2026-12-05/1 (tasks/2026-12-01 Seal the window.md); cleared: recheck 2026-12-10; pushed.

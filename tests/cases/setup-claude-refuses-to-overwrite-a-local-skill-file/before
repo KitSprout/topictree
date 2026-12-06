@@ -1,0 +1,3 @@
+set -eu
+sh "$(dirname "$0")/../setup-claude-keeps-local-skill-files/before" "$1"
+printf '%s\n' 'A store copy.' >"$1/skills/local-link"

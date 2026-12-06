@@ -1,4 +1,4 @@
-Claude Code: kept the personal skill <run>/claude/skills/topictree, which topictree 9.0.0 wrote, newer than this topictree 0.10.0; a newer topictree writes it again.
+Claude Code: kept the skill <run>/claude/skills/topictree, which topictree 9.0.0 wrote, newer than this topictree 0.11.0; a newer topictree writes it again.
 Claude Code: added to the permissions lists of <run>/claude/settings.json:
   allow: Bash(topictree *)
   allow: Read(/<store>/**)

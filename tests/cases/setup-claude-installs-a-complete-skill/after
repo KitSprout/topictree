@@ -1,0 +1,6 @@
+set -eu
+D="$(dirname "$1")/claude/skills/topictree"
+test ! -e "$D/folder.md"
+test ! -e "$D/decisions.md"
+test ! -e "$D/base"
+cat "$D/SKILL.md" "$D/reference.md"

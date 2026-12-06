@@ -1,0 +1,5 @@
+set -eu
+R=$(dirname "$1")
+cmp "$R/settings-before" "$R/claude/settings.json"
+test -z "$(find "$R/claude" -name '*topictree-backup*' -print)"
+cat "$R/claude/skills/topictree/review.md"

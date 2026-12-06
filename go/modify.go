@@ -2,15 +2,19 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Modifications: TopicTree's own changes
 // of content that is already there. A todo page's state, written with its
 // entry (in pagewrite.go, addEntry); a checkbox closed, reopened or corrected;
-// set, which changes a page's frontmatter; anchor, which gives an entry or a
-// checkbox an id that stays where it is. Each is a generated write: built on
+// a page's frontmatter or an entry's line field; anchor, which gives an entry
+// or a checkbox an id that stays where it is. Each is a generated write built on
 // the store as HEAD holds it, checked, held by its page's route and its kind's
 // gate, and committed on HEAD.
 
@@ -37,12 +41,19 @@ func continuation(l string) bool {
 	return l == "-" || strings.HasPrefix(l, "- ")
 }
 
-// keyExtent finds a key written at the left margin of a frontmatter: its
+// keyExtent finds a key written at the left margin of a frontmatter, plain or
+// in quotes (as keyLines writes a key YAML would read as another type): its
 // lines, from and up to, and how many times the key stands there.
 func keyExtent(head []string, key string) (from, to, n int) {
 	from = -1
+	forms := []string{key + ":", `"` + key + `":`, "'" + key + "':"}
 	for i, l := range head {
-		rest, ok := strings.CutPrefix(l, key+":")
+		rest, ok := "", false
+		for _, f := range forms {
+			if rest, ok = strings.CutPrefix(l, f); ok {
+				break
+			}
+		}
 		if !ok || (rest != "" && rest[0] != ' ' && rest[0] != '\t') {
 			continue
 		}
@@ -67,16 +78,30 @@ func pageScalar(v string) string {
 	return yamlScalar(v)
 }
 
-// commented says whether a key's lines may hold a comment: a line that
-// starts with a hash, or a hash after a blank. A hash inside a quoted value
-// reads the same here; the change is then left to an edit of the file.
+// commented checks the key's lines with YAML's scalar and comment rules.
+// If the lines cannot be read in isolation, rewriting them is unsafe.
 func commented(lines []string) bool {
-	for _, l := range lines {
-		if t := strings.TrimSpace(l); strings.HasPrefix(t, "#") || strings.Contains(l, " #") || strings.Contains(l, "\t#") {
+	text := strings.Join(lines, "\n") + "\n"
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+		return true
+	}
+	if doc.Kind == 0 {
+		return strings.HasPrefix(strings.TrimSpace(text), "#")
+	}
+	var hasComment func(*yaml.Node) bool
+	hasComment = func(n *yaml.Node) bool {
+		if n.HeadComment != "" || n.LineComment != "" || n.FootComment != "" {
 			return true
 		}
+		for _, child := range n.Content {
+			if hasComment(child) {
+				return true
+			}
+		}
+		return false
 	}
-	return false
+	return hasComment(&doc)
 }
 
 // keyLines writes a key with its values; no line for a key that is cleared.
@@ -259,8 +284,7 @@ func presentName(sto *Store, key, v string, notes *[]string) string {
 	return lv.Name
 }
 
-// boxRef says whether an id has the form of a checkbox's or of an anchored
-// item's: what update takes for a checkbox's state, and anchor.
+// boxRef says whether an id has the form of a checkbox's or an anchored item's.
 func boxRef(id string) bool {
 	return strings.Contains(id, "/x/") || strings.Contains(id, "#^")
 }
@@ -302,7 +326,149 @@ func pageTopic(pg *PageFile) (string, []string) {
 	return "", nil
 }
 
-// ---- a checkbox closed, reopened or corrected
+// ---- updates of entries and checkboxes
+
+// updateItem resolves an entry or checkbox id on the same base used to write
+// the change. An anchor can name either kind of item.
+func updateItem(id string, o *wopts) {
+	text := strings.TrimSpace(optionalText())
+	st.writeFiles(&fileJob{op: "update", ids: []string{pageOfItem(id)}, build: func(sto *Store, base source, j *fileJob) *fileChangeSet {
+		pg, it := itemNamed(sto, id)
+		switch {
+		case pg == nil && boxRef(id):
+			die("no page has the id that %s starts with; topictree find --part checkbox lists the checkboxes. Nothing written.", id)
+		case pg == nil:
+			die("no page has the id that %s starts with; topictree find --part entry lists the entries. Nothing written.", id)
+		case it == nil:
+			noItem(pg, id)
+		case it.Part == "checkbox":
+			return changeBox(sto, base, pg, it, o, text)
+		}
+		return changeEntry(sto, base, pg, it, o, text)
+	}})
+}
+
+// changeEntry builds a change of a single field on the entry's first line.
+func changeEntry(sto *Store, base source, pg *PageFile, it *Item, o *wopts, text string) *fileChangeSet {
+	for opt := range o.has {
+		if opt != "--was" && opt != "--was-pending" {
+			die("usage: %s. Nothing written.", updateEntryUsage)
+		}
+	}
+	if len(o.sets) != 1 || (o.has["--was"] && o.has["--was-pending"]) {
+		die("usage: %s. Nothing written.", updateEntryUsage)
+	}
+	if text != "" {
+		die("an entry field update takes its value from --set and takes no text on stdin. Nothing written.")
+	}
+	if it.Invalid {
+		die("the line of entry %s does not match its template: correct it by hand and check it in with topictree checkin %s. Nothing written.", it.ID, shellWords([]string{pg.Path}))
+	}
+	at := it.Pos - 1
+	var e *entry
+	for _, found := range sto.Cat.findEntries(pg, mapBody(pg)) {
+		if found.start == at {
+			e = found
+			break
+		}
+	}
+	if e == nil {
+		die("cannot read the line of entry %s. Nothing written.", it.ID)
+	}
+	a := o.sets[0]
+	f := sto.Settings.Field(a.key)
+	current, found := e.caps[a.key]
+	if !found || f == nil || contains(lineHolders, a.key) {
+		die("--set %s: topictree update changes only a field placeholder of the entry line; its template is %q. Nothing written.", a.key, e.tmpl.src)
+	}
+	guard, expected := "", ""
+	switch {
+	case o.has["--was"]:
+		guard, expected = "--was", norm.NFC.String(o.val["--was"])
+	case o.has["--was-pending"]:
+		if f.Pending == nil {
+			die("--was-pending: the field %s has no pending text. Nothing written.", a.key)
+		}
+		guard, expected = "--was-pending", *f.Pending
+	case !it.IDStable:
+		die("entry %s has an unstable id; give --was <old value> or --was-pending. Nothing written.", it.ID)
+	}
+	if guard != "" && current != expected {
+		die("entry %s holds %s=%q, but %s expected %q. Nothing written.", it.ID, a.key, current, guard, expected)
+	}
+	outsideEntries(pg)
+	openGate(sto, base, pg.Kind)
+	noArchive(sto, pg.Path)
+	if hasControl(a.value) {
+		die("--set %s: an entry field holds no control characters. Nothing written.", a.key)
+	}
+	value, why := entryValue(sto, f, norm.NFC.String(a.value))
+	if why != "" {
+		die("%s. Nothing written.", why)
+	}
+	before := pg.Lines[at]
+	bare := replaceEntryField(e, a.key, value)
+	e.caps[a.key] = value
+	if caps, ok := e.tmpl.matchLine(bare); !ok || !maps.Equal(caps, e.caps) {
+		die("--set %s: the changed line would not read back with the requested field value. Its template is %q. Nothing written.", a.key, e.tmpl.src)
+	}
+	after := bare + before[len(e.first):]
+	if before == after {
+		say("Already: entry %s holds %s=%q; nothing written.", it.ID, a.key, value)
+		panic(exitErr{0, ""})
+	}
+	lines := append([]string{}, pg.Lines...)
+	lines[at] = after
+	content := strings.Join(lines, "\n")
+	back := parsedPage(base, pg.Path, content)
+	if back == nil || back.broken {
+		die("%s would no longer be read as a page. Nothing written.", pg.Path)
+	}
+	if nu := itemAt(back, "entry", it.Pos); nu == nil || nu.Invalid || nu.ID != it.ID ||
+		nu.Head != bare || nu.Text != bare+it.Text[len(it.Head):] || nu.AfterClose != it.AfterClose {
+		die("the changed line would no longer be read as the same entry. Nothing written.")
+	}
+	word, topics := pageTopic(pg)
+	old, _ := base.bytes(pg.Path)
+	return &fileChangeSet{
+		ops:    []fileOp{{path: pg.Path, op: "change", old: old, new: []byte(content)}},
+		title:  fmt.Sprintf("update entry %s%s: %s", pg.Kind.Name, word, a.key),
+		body:   fmt.Sprintf("Before: %s\nAfter: %s", before, after),
+		topics: topics,
+		done:   fmt.Sprintf("Changed %s on entry %s (%s)", a.key, it.ID, pg.Path),
+		show:   true,
+	}
+}
+
+// replaceEntryField copies the line with only its field captures replaced.
+// The last text placeholder can be absent along with the space before it.
+func replaceEntryField(e *entry, key, value string) string {
+	match := e.tmpl.full.FindStringSubmatchIndex(e.first)
+	var line strings.Builder
+	end := 0
+	for i, name := range e.tmpl.holders {
+		if name != key {
+			continue
+		}
+		lo, hi := match[2*i+2], match[2*i+3]
+		if lo < 0 {
+			if value == "" {
+				continue
+			}
+			marker := "{" + key + "}"
+			suffix := e.tmpl.src[strings.LastIndex(e.tmpl.src, marker)+len(marker):]
+			lo = len(e.first) - len(suffix)
+			line.WriteString(e.first[end:lo])
+			line.WriteByte(' ')
+			end = lo
+			hi = lo
+		}
+		line.WriteString(e.first[end:lo] + value)
+		end = hi
+	}
+	line.WriteString(e.first[end:])
+	return line.String()
+}
 
 // boxSymbol is the symbol a category is written with.
 func boxSymbol(category string) string {
@@ -315,108 +481,108 @@ func boxSymbol(category string) string {
 	return " "
 }
 
-// changeBox is update <checkbox id> --set state=<s>: the checkbox's symbol
-// changed, nothing else.
-func changeBox(id, sub string, o *wopts) {
-	for _, x := range []string{"--section", "--time", "--date", "--test"} {
+// changeBox builds an update of a checkbox's symbol.
+func changeBox(sto *Store, base source, pg *PageFile, it *Item, o *wopts, text string) *fileChangeSet {
+	id, s := it.ID, sto.Settings
+	for _, x := range []string{"--topic", "--also", "--detail", "--parent", "--section", "--date", "--time", "--was", "--was-pending"} {
 		if o.has[x] {
 			die("%s does not go with a checkbox: a checkbox holds its own text and nothing else. Nothing written.", x)
 		}
 	}
-	if len(o.sets) > 0 {
+	state, hasState := "", false
+	for _, a := range o.sets {
+		if a.key == "state" {
+			if hasState {
+				die("--set state is given twice, and a task holds one state. Nothing written.")
+			}
+			state, hasState = a.value, true
+		}
+	}
+	switch {
+	case !hasState:
+		die("a checkbox changes only its state: topictree update %s --set state=<s>. Nothing written.", id)
+	case state == "":
+		die("--set state= would clear the state, and a checkbox always shows one: give the state it moves to. Nothing written.")
+	case len(o.sets) > 1:
 		die("--set does not go with a checkbox: a checkbox holds its own text and nothing else. Nothing written.")
-	}
-	if strings.TrimSpace(optionalText()) != "" {
+	case text != "":
 		die("a checkbox holds its own text and nothing else, so a command on a checkbox takes no text on stdin. Nothing written.")
+	case it.Invalid:
+		die("checkbox %s holds a symbol topictree does not read ('[%s]'): correct the line in the file and check it in with topictree checkin %s. Nothing written.", id, it.Mark, shellWords([]string{pg.Path}))
+	case it.Anchor != "" && !it.IDStable:
+		// Its id is its place among the items that carry that anchor.
+		die("%s carries an anchor that an earlier item of its page carries too, so its id moves with the page: give it a mark of its own by editing the line in the file, and check the page in with topictree checkin %s. Nothing written.", id, shellWords([]string{pg.Path}))
 	}
-	st.writeFiles(&fileJob{op: "update", ids: []string{pageOfItem(id)}, build: func(sto *Store, base source, j *fileJob) *fileChangeSet {
-		s := sto.Settings
-		pg, it := itemNamed(sto, id)
-		switch {
-		case pg == nil:
-			die("no page has the id that %s starts with; topictree find --part checkbox lists the checkboxes. Nothing written.", id)
-		case it == nil:
-			noItem(pg, id)
-		case it.Part != "checkbox":
-			die("%s names an entry, which is no checkbox: topictree update <checkbox id> --set state=<s> changes a checkbox, and topictree update <task> --set state=<s> a task. Nothing written.", id)
-		case it.Invalid:
-			die("checkbox %s holds a symbol topictree does not read ('[%s]'): correct the line in the file and check it in with topictree checkin %s. Nothing written.", id, it.Mark, shellWords([]string{pg.Path}))
-		case it.Anchor != "" && !it.IDStable:
-			// Its id is its place among the items that carry that anchor.
-			die("%s carries an anchor that an earlier item of its page carries too, so its id moves with the page: give it a mark of its own by editing the line in the file, and check the page in with topictree checkin %s. Nothing written.", id, shellWords([]string{pg.Path}))
+	want := stateCategory(s, state) // the category to write
+	switch {
+	case want == "":
+		var all []string
+		for _, sv := range s.States {
+			all = append(all, sv.Value)
 		}
-		state := o.val["--state"]       // never empty: update refuses --set state= on a checkbox
-		want := stateCategory(s, state) // the category to write
-		switch {
-		case want == "":
-			var all []string
-			for _, sv := range s.States {
-				all = append(all, sv.Value)
-			}
-			die("state: '%s' is not a state of this store (%s). Fix: write one of them.\nNothing written.", state, joinList(all))
-		}
-		// a checkbox shows its category only: the first value of one
-		if first := firstOf(s, want); state != first {
-			takes := firstOf(s, "open")
-			if isClosed(want) {
-				takes = joinWords(firstOf(s, "closed-done"), firstOf(s, "closed-cancelled"))
-			}
-			die("a checkbox shows only whether it is open, done or dropped, so --set state takes %s there, not '%s'; a step that needs a richer state is a task of its own (topictree add task). Nothing written.", takes, state)
-		}
-		if it.Category == want {
-			die("checkbox %s is %s already. Nothing written.", id, firstOf(s, want))
-		}
-		oneText(pg, it)
-		outsideEntries(pg)
-		openGate(sto, base, pg.Kind)
-		noArchive(sto, pg.Path)
-		lines := append([]string{}, pg.Lines...)
-		at := it.Pos - 1
-		m := reListItem.FindStringSubmatchIndex(lines[at])
-		if m == nil || m[6] < 0 || len(lines[at]) < m[6]+3 || lines[at][m[6]] != '[' || lines[at][m[6]+2] != ']' {
-			die("the line of checkbox %s is not read as a checkbox. Nothing written.", id)
-		}
-		lines[at] = lines[at][:m[6]+1] + boxSymbol(want) + lines[at][m[6]+2:]
-		content := strings.Join(lines, "\n")
-		back := parsedPage(base, pg.Path, content)
-		if back == nil {
-			die("%s would no longer be read as a page. Nothing written.", pg.Path)
-		}
-		if nu := itemAt(back, "checkbox", it.Pos); nu == nil || nu.Category != want || nu.Fingerprint != it.Fingerprint {
-			die("the checkbox would not read back as written. Nothing written.")
-		}
-		set := &fileChangeSet{show: true}
-		// The items under it that are still open stay as they are.
+		die("state: '%s' is not a state of this store (%s). Fix: write one of them.\nNothing written.", state, joinList(all))
+	}
+	// a checkbox shows its category only: the first value of one
+	if first := firstOf(s, want); state != first {
+		takes := firstOf(s, "open")
 		if isClosed(want) {
-			open := 0
-			for _, x := range pg.items {
-				for up := x.parentBox; up != nil; up = up.parentBox {
-					if up == it && x.Category == "open" {
-						open++
-					}
+			takes = joinWords(firstOf(s, "closed-done"), firstOf(s, "closed-cancelled"))
+		}
+		die("a checkbox shows only whether it is open, done or dropped, so --set state takes %s there, not '%s'; a step that needs a richer state is a task of its own (topictree add task). Nothing written.", takes, state)
+	}
+	if it.Category == want {
+		die("checkbox %s is %s already. Nothing written.", id, firstOf(s, want))
+	}
+	oneText(pg, it)
+	outsideEntries(pg)
+	openGate(sto, base, pg.Kind)
+	noArchive(sto, pg.Path)
+	lines := append([]string{}, pg.Lines...)
+	at := it.Pos - 1
+	m := reListItem.FindStringSubmatchIndex(lines[at])
+	if m == nil || m[6] < 0 || len(lines[at]) < m[6]+3 || lines[at][m[6]] != '[' || lines[at][m[6]+2] != ']' {
+		die("the line of checkbox %s is not read as a checkbox. Nothing written.", id)
+	}
+	lines[at] = lines[at][:m[6]+1] + boxSymbol(want) + lines[at][m[6]+2:]
+	content := strings.Join(lines, "\n")
+	back := parsedPage(base, pg.Path, content)
+	if back == nil {
+		die("%s would no longer be read as a page. Nothing written.", pg.Path)
+	}
+	if nu := itemAt(back, "checkbox", it.Pos); nu == nil || nu.Category != want || nu.Fingerprint != it.Fingerprint {
+		die("the checkbox would not read back as written. Nothing written.")
+	}
+	set := &fileChangeSet{show: true}
+	// The items under it that are still open stay as they are.
+	if isClosed(want) {
+		open := 0
+		for _, x := range pg.items {
+			for up := x.parentBox; up != nil; up = up.parentBox {
+				if up == it && x.Category == "open" {
+					open++
 				}
 			}
-			switch {
-			case open == 1:
-				set.notes = append(set.notes, "note: 1 item under it is still open, and stays as it is.")
-			case open > 1:
-				set.notes = append(set.notes, fmt.Sprintf("note: %d items under it are still open, and stay as they are.", open))
-			}
 		}
-		word, topics := pageTopic(pg)
-		old, _ := base.bytes(pg.Path)
-		set.ops = []fileOp{{path: pg.Path, op: "change", old: old, new: []byte(content)}}
-		set.topics = topics
-		// update checkbox <kind> <topic> (<state>): its text
-		set.title = "update checkbox " + pg.Kind.Name + word + " (" + firstOf(s, want) + "): " + summary(it.Head)
-		switch want {
-		case "closed-done", "closed-cancelled":
-			set.done = fmt.Sprintf("Closed checkbox %s as %s (%s)", it.ID, firstOf(s, want), pg.Path)
-		default:
-			set.done = fmt.Sprintf("Reopened checkbox %s (%s)", it.ID, pg.Path)
+		switch {
+		case open == 1:
+			set.notes = append(set.notes, "note: 1 item under it is still open, and stays as it is.")
+		case open > 1:
+			set.notes = append(set.notes, fmt.Sprintf("note: %d items under it are still open, and stay as they are.", open))
 		}
-		return set
-	}})
+	}
+	word, topics := pageTopic(pg)
+	old, _ := base.bytes(pg.Path)
+	set.ops = []fileOp{{path: pg.Path, op: "change", old: old, new: []byte(content)}}
+	set.topics = topics
+	// update checkbox <kind> <topic> (<state>): its text
+	set.title = "update checkbox " + pg.Kind.Name + word + " (" + firstOf(s, want) + "): " + summary(it.Head)
+	switch want {
+	case "closed-done", "closed-cancelled":
+		set.done = fmt.Sprintf("Closed checkbox %s as %s (%s)", it.ID, firstOf(s, want), pg.Path)
+	default:
+		set.done = fmt.Sprintf("Reopened checkbox %s (%s)", it.ID, pg.Path)
+	}
+	return set
 }
 
 // joinWords joins the words that are there with "or".
@@ -436,8 +602,8 @@ func joinWords(ws ...string) string {
 // (where parent is a task's own key and the number field never changes).
 func setFields(id string, keys []string, given map[string][]string, cleared map[string]bool) {
 	const op = "update"
-	// The pages it names: the page, an item's page, and the parent given.
-	ids := []string{id, pageOfItem(id)}
+	// The pages it names: the page and the parent given.
+	ids := []string{id}
 	if len(given["parent"]) > 0 {
 		ids = append(ids, given["parent"][0])
 	}
@@ -453,12 +619,6 @@ func setFields(id string, keys []string, given map[string][]string, cleared map[
 			}
 		}
 		if pg == nil {
-			if host, it := itemNamed(sto, id); it != nil {
-				if it.Part == "checkbox" {
-					die("%s names a checkbox, whose state alone changes: topictree update %s --set state=<s>. Nothing written.", id, id)
-				}
-				die("%s names an entry, and topictree update changes a page's own fields: an entry's line is changed by editing the file and checking it in with topictree checkin %s. Nothing written.", id, shellWords([]string{host.Path}))
-			}
 			pg = pageNamed(sto, id)
 		}
 		k := pg.Kind
@@ -515,6 +675,9 @@ func setFields(id string, keys []string, given map[string][]string, cleared map[
 			// A value is written under its present name, and a retired one is
 			// refused, as every writing command does.
 			for i, v := range given[key] {
+				if key == "also" || key == "detail" || (todo && key == "owner") || manyListField(s.Field(key)) {
+					rejectCommaSet(key, v)
+				}
 				given[key][i] = presentName(sto, key, v, &notes)
 			}
 			// A task's parent: a task page, written by its id, never itself or

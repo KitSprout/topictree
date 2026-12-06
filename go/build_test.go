@@ -105,7 +105,7 @@ func TestBuildChecksumCoversTheVendoredSource(t *testing.T) {
 		f.WriteString("\n// changed\n")
 		f.Close()
 	})
-	skill := filepath.Join(dir, "assistant", "SKILL.md")
+	skill := filepath.Join(dir, "assistant", "core", "SKILL.md")
 	change(skill, "a changed assistant text", func() {
 		f, _ := os.OpenFile(skill, os.O_APPEND|os.O_WRONLY, 0o644)
 		f.WriteString("\nchanged\n")

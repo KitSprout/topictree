@@ -1,0 +1,4 @@
+set -eu
+mkdir -p "$1/skills/base"
+printf '<!-- topictree template decisions 0.10.0 -->\nwhen: Our review.\nOur policy.\n' >"$1/skills/decisions.md"
+printf 'when: The prior guidance.\n' >"$1/skills/base/decisions.md"

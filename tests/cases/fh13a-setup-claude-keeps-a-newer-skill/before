@@ -1,2 +1,3 @@
 R=$(dirname "$1")
 mkdir -p "$R/claude/skills/topictree" && printf 'topictree 9.0.0\n' >"$R/claude/skills/topictree/VERSION" && printf 'newer\n' >"$R/claude/skills/topictree/SKILL.md"
+printf '{}\n' >"$R/claude/skills/topictree/.sources"

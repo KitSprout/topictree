@@ -25,7 +25,6 @@ var (
 	reWikiIn   = regexp.MustCompile(`!?\[\[([^\[\]]+?)\]\]`)
 	reMdLinkIn = regexp.MustCompile(`!?\[[^\[\]]*\]\(\s*(<[^<>]*>|[^()\s]+)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)`)
 	reScheme   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
-	reCodeSpan = regexp.MustCompile("(`+)[^`]*?(`+)")
 )
 
 // pageLink is one internal link of a file.
@@ -52,41 +51,99 @@ func linksIn(text string) []pageLink {
 			fence = t[:3]
 			continue
 		}
-		l = reCodeSpan.ReplaceAllStringFunc(l, func(s string) string { return strings.Repeat(" ", len(s)) })
-		for _, m := range reWikiIn.FindAllStringSubmatch(l, -1) {
-			name := m[1]
-			if k := strings.Index(name, "|"); k >= 0 {
-				name = name[:k]
+		masked := maskLinkSyntax(l)
+		for _, m := range reWikiIn.FindAllStringSubmatchIndex(masked, -1) {
+			start, end := m[2], m[3]
+			if k := strings.IndexAny(masked[start:end], "|#"); k >= 0 {
+				end = start + k
 			}
-			if k := strings.Index(name, "#"); k >= 0 {
-				name = name[:k]
-			}
-			if name = strings.TrimSpace(name); name == "" {
+			name := strings.TrimSpace(unescapeLink(l[start:end]))
+			if name == "" {
 				continue // [[#heading]]: a place in the same file
 			}
-			out = append(out, pageLink{i + 1, m[0], name, true})
+			out = append(out, pageLink{i + 1, l[m[0]:m[1]], name, true})
 		}
-		for _, m := range reMdLinkIn.FindAllStringSubmatch(l, -1) {
-			p := m[1]
-			if strings.HasPrefix(p, "<") {
-				p = strings.TrimSuffix(strings.TrimPrefix(p, "<"), ">")
+		for _, m := range reMdLinkIn.FindAllStringSubmatchIndex(masked, -1) {
+			start, end := m[2], m[3]
+			if masked[start] == '<' && masked[end-1] == '>' {
+				start++
+				end--
 			}
-			if reScheme.MatchString(p) || strings.HasPrefix(p, "#") || strings.HasPrefix(p, "//") {
-				continue // external, or a place in the same file
+			p := unescapeLink(l[start:end])
+			if reScheme.MatchString(p) || strings.HasPrefix(p, "//") {
+				continue // external
 			}
 			if k := strings.IndexAny(p, "#?"); k >= 0 {
 				p = p[:k]
 			}
-			if d, err := url.PathUnescape(p); err == nil {
-				p = d
-			}
 			if p == "" {
 				continue
 			}
-			out = append(out, pageLink{i + 1, m[0], p, false})
+			if d, err := url.PathUnescape(p); err == nil {
+				p = d
+			}
+			out = append(out, pageLink{i + 1, l[m[0]:m[1]], p, false})
 		}
 	}
 	return out
+}
+
+// maskLinkSyntax hides code spans and escaped delimiters without moving the
+// byte offsets of the original link text.
+func maskLinkSyntax(l string) string {
+	b := []byte(l)
+	for i := 0; i < len(l); i++ {
+		switch {
+		case linkEscape(l, i):
+			b[i], b[i+1] = '_', '_'
+			i++
+		case l[i] == '`':
+			start := i
+			for i+1 < len(l) && l[i+1] == '`' {
+				i++
+			}
+			for end := i + 1; end < len(l); {
+				j := strings.IndexByte(l[end:], '`')
+				if j < 0 {
+					break
+				}
+				j += end
+				end = j + 1
+				for end < len(l) && l[end] == '`' {
+					end++
+				}
+				// Backslashes inside code are literal. Only a run of the
+				// same length as the opener ends the span.
+				if end-j == i-start+1 {
+					for k := start; k < end; k++ {
+						b[k] = ' '
+					}
+					i = end - 1
+					break
+				}
+			}
+		}
+	}
+	return string(b)
+}
+
+func linkEscape(s string, i int) bool {
+	// Other backslashes can be literal parts of a store path.
+	return s[i] == '\\' && i+1 < len(s) && strings.ContainsRune("\\[]()<>`", rune(s[i+1]))
+}
+
+func unescapeLink(s string) string {
+	if !strings.Contains(s, "\\") {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if linkEscape(s, i) {
+			i++
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }
 
 // linkFiles is the set of files a link may answer to.

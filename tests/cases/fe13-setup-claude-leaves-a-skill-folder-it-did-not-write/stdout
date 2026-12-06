@@ -1,0 +1,16 @@
+Claude Code: left <run>/claude/skills/topictree as it is: topictree did not write it; move it aside and run topictree setup claude again if TopicTree should install there.
+Claude Code: added to the permissions lists of <run>/claude/settings.json:
+  allow: Bash(topictree *)
+  allow: Read(/<store>/**)
+  allow: Edit(/<store>/**)
+  allow: Read(/<store>.worktrees/**)
+  allow: Edit(/<store>.worktrees/**)
+  ask: Bash(topictree confirm *)
+  ask: Bash(topictree init *)
+  ask: Bash(topictree setup *)
+  ask: Bash(topictree identity *)
+  ask: Bash(topictree deinit *)
+  deny: Read(/<store>.key/**)
+  deny: Edit(/<store>.key/**)
+The file is new; to undo, delete it.
+A new Claude Code session loads the skill.

@@ -116,7 +116,7 @@ func TestPageProblems(t *testing.T) {
 			"Tasks/blocked.md":    "---\nid: 20261114-090000-nas-0036\nstatus: waiting\nblocked_by: 20261114-090000-nas-0034\nowner: [owner]\n---\n# Blocked by a page\n",
 			"Tasks/nowhere.md":    "---\nid: 20261114-090000-nas-0037\nblocked_by: 20261114-090000-nas-ffff\n---\n# Blocked by nothing\n",
 		}, []string{"Daily/2026-11-14.md:2 page-topic-none", "Memos/bad-topic.md:3 rec-node", "Memos/no-topic.md:1 page-no-topic",
-			"Tasks/monitoring.md:4 rec-date", "Tasks/nowhere.md:3 rec-ref-page", "Tasks/odd-state.md:3 page-state",
+			"Tasks/monitoring.md:1 page-needs", "Tasks/monitoring.md:4 rec-date", "Tasks/nowhere.md:3 rec-ref-page", "Tasks/odd-state.md:3 page-state",
 			"Tasks/waiting.md:1 page-needs"}},
 		{"entries and checkboxes", map[string]string{
 			settingsFile: byPath, "lists/area.md": lists,
@@ -523,5 +523,26 @@ func TestHiddenFilesInDeclaredPaths(t *testing.T) {
 	s := load(t, head3+"paths:\n  'Archive/': {route: ask}\n")
 	if !ownPath("Archive/notes.txt", s, nil) || ownPath("Archive/.cache/notes.txt", s, nil) || ownPath("Archive/.DS_Store", s, nil) {
 		t.Error("a declared path's files are TopicTree's, its hidden ones the store's own")
+	}
+}
+
+func TestLinksInEscapes(t *testing.T) {
+	for text, want := range map[string][]string{
+		`see \[a](nope)`:            nil, // an escaped bracket opens no link
+		`see [b\](nope)`:            nil,
+		`see [c]\(nope)`:            nil,
+		`see \[\[nope]]`:            nil,
+		`see \\[d](real.md)`:        {"real.md"}, // an escaped backslash, then a link
+		`see [e](my\_file.md)`:      {`my\_file.md`},
+		"see `[f](code.md)`":        nil,
+		`see [g](real.md) and \[h]`: {"real.md"},
+	} {
+		var got []string
+		for _, l := range linksIn(text) {
+			got = append(got, l.target)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("linksIn(%q) = %q, want %q", text, got, want)
+		}
 	}
 }

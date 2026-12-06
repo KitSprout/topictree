@@ -1,0 +1,32 @@
+Claude Code: installed the skill <run>/claude/skills/calendar (new):
+  added    SKILL.md (store policy/calendar/SKILL.md)
+  added    VERSION
+  added    reference/run.sh (store policy/calendar/reference/run.sh)
+  added    reference/steps.md (store policy/calendar/reference/steps.md)
+Claude Code: installed the skill <run>/claude/skills/topictree (new):
+  added    .sources
+  added    SKILL.md
+  added    VERSION
+  added    decisions.md (store policy/decisions.md)
+  added    folder.md
+  added    notes-tasks.md (template notes-tasks)
+  added    reviews.txt (store policy/reviews.txt)
+  added    stops.md
+  added    topic-pages.md (template topic-pages)
+  added    topics.md (template topics)
+Claude Code: would add to the permissions lists of <run>/claude/settings.json:
+  allow: Bash(topictree *)
+  allow: Read(/<store>/**)
+  allow: Edit(/<store>/**)
+  allow: Read(/<store>.worktrees/**)
+  allow: Edit(/<store>.worktrees/**)
+  ask: Bash(topictree confirm *)
+  ask: Bash(topictree init *)
+  ask: Bash(topictree setup *)
+  ask: Bash(topictree identity *)
+  ask: Bash(topictree deinit *)
+  deny: Read(/<store>.key/**)
+  deny: Edit(/<store>.key/**)
+Run topictree setup claude to update those permissions.
+policy/decisions.md: no template marker: base unknown, no update notices; topictree skill rebase decisions adds them.
+A new Claude Code session loads the skill.

@@ -103,6 +103,7 @@ var routeRows = []struct {
 	{"rec-names", nil, "topic", "topic"},
 	{"rec-slug", nil, "topic", "file"},
 	{"rec-cycle", nil, "topic", "topic"},
+	{"rec-under-level", nil, "topic", "topic"},
 	{"rec-name-twice", nil, "topic", "file"},
 	// pointers, states and values
 	{"rec-ref", []any{fixed("ref")}, "fix", "file"},
@@ -134,6 +135,8 @@ var routeRows = []struct {
 	{"rec-derived-minute", []any{fixed("blocked_by")}, "", "file"},
 	{"rec-derived-anchor", []any{fixed("blocked_by")}, "", "file"},
 	{"rec-more", nil, "note", "file"},
+	{"state-need-key", []any{fixed("states.todo.needs"), "source"}, "", "file"},
+	{pageTopicDisallowed, []any{fixed("journal"), fixed("also")}, "journal", "file"},
 }
 
 func TestRoutes(t *testing.T) {

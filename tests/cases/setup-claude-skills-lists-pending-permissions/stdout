@@ -1,0 +1,8 @@
+Claude Code: updated the skill <run>/claude/skills/topictree:
+  added    review.md (store skills/review.md)
+  changed  .sources
+  changed  SKILL.md
+Claude Code: would add to the permissions lists of <run>/claude/settings.json:
+  ask: Bash(topictree deinit *)
+Run topictree setup claude to update those permissions.
+A new Claude Code session loads the skill.

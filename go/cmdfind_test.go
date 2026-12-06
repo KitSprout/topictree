@@ -97,8 +97,8 @@ func TestFindArguments(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--limit", "5"}, "find: unknown option --limit; it takes --date, --part, --kind, --topic, --state, --by, --sum, --json and --text"},
-		{[]string{"-x"}, "find: unknown option -x; it takes --date, --part, --kind, --topic, --state, --by, --sum, --json and --text"},
+		{[]string{"--limit", "5"}, "find: unknown option --limit; it takes --date, --part, --kind, --topic, --state, --where, --by, --sum, --json and --text"},
+		{[]string{"-x"}, "find: unknown option -x; it takes --date, --part, --kind, --topic, --state, --where, --by, --sum, --json and --text"},
 		{[]string{"--kind"}, "find: --kind needs a value"},
 		{[]string{"word", "--sum"}, "find: --sum needs a value"},
 		{[]string{"--date", "2026-11", "--date", "2026-12"}, "find: give --date once; it takes one day, range, month, quarter or year"},
@@ -135,9 +135,9 @@ func TestFindAgainstTheStore(t *testing.T) {
 	}{
 		{[]string{"--kind", "memo"}, "find: --kind 'memo' is not a kind of this store; the kinds: decision, note, fix, topic, change, refile, day"},
 		{[]string{"--state", "started"}, "find: --state 'started' is not a state of this store (todo, waiting, deferred, monitoring, done, dropped) or a category (open, closed-done, closed-cancelled)"},
-		{[]string{"--by", "size"}, "find: --by 'size' is not topic, kind, state, day, week, month, quarter, year, also or detail, a level of the tree (group, kind, detail) or a declared field (hour, year, tag)"},
-		{[]string{"--by", "field:group"}, "find: --by 'field:group' is not topic, kind, state, day, week, month, quarter, year, also or detail, a level of the tree (group, kind, detail) or a declared field (hour, year, tag)"},
-		{[]string{"--by", "level:hour"}, "find: --by 'level:hour' is not topic, kind, state, day, week, month, quarter, year, also or detail, a level of the tree (group, kind, detail) or a declared field (hour, year, tag)"},
+		{[]string{"--by", "size"}, "find: --by 'size' is not topic, kind, state, page, day, week, month, quarter, year, also or detail, a level of the tree (group, kind, detail) or a declared field (hour, year, tag)"},
+		{[]string{"--by", "field:group"}, "find: --by 'field:group' is not topic, kind, state, page, day, week, month, quarter, year, also or detail, a level of the tree (group, kind, detail) or a declared field (hour, year, tag)"},
+		{[]string{"--by", "level:hour"}, "find: --by 'level:hour' is not topic, kind, state, page, day, week, month, quarter, year, also or detail, a level of the tree (group, kind, detail) or a declared field (hour, year, tag)"},
 		{[]string{"--sum", "tag"}, "find: --sum 'tag' is not a number field; the number fields: hour, year"},
 		{[]string{"--sum", "area"}, "find: --sum 'area' is not a number field; the number fields: hour, year"},
 	} {
@@ -178,7 +178,7 @@ func TestFindAgainstTheStore(t *testing.T) {
 	}
 	// Without detail, detail is not one of --by's words.
 	plain := load(t, head3+folders3)
-	if got := stopsWith(func() { parseFind([]string{"--by", "detail"}).check(plain) }); got != "find: --by 'detail' is not topic, kind, state, day, week, month, quarter, year or also, a level of the tree (area) or a declared field (none)" {
+	if got := stopsWith(func() { parseFind([]string{"--by", "detail"}).check(plain) }); got != "find: --by 'detail' is not topic, kind, state, page, day, week, month, quarter, year or also, a level of the tree (area) or a declared field (none)" {
 		t.Errorf("%q", got)
 	}
 	if got := stopsWith(func() { parseFind([]string{"--sum", "hour"}).check(plain) }); got != "find: --sum 'hour' is not a number field; this store declares none" {
@@ -233,6 +233,7 @@ func listed(t *testing.T, c *Catalog, args ...string) []*Item {
 	t.Helper()
 	q := parseFind(args)
 	q.check(c.S)
+	q.prepareWhere(c)
 	var node *TreeNode
 	if q.topic != "" {
 		if node = c.resolve(q.topic); node == nil {
@@ -241,11 +242,33 @@ func listed(t *testing.T, c *Catalog, args ...string) []*Item {
 	}
 	var out []*Item
 	for _, it := range c.Items {
-		if q.matches(it, node, c.S) {
+		if q.matches(it, node, c.S) && q.matchesWhere(it, c) {
 			out = append(out, it)
 		}
 	}
 	return out
+}
+
+func TestFindWhereTaskKeys(t *testing.T) {
+	c := catalogOf(t, map[string]string{
+		settingsFile:     head3 + folders3 + "  'tasks/': {kind: task}\n",
+		"lists/owner.md": "- partner: Partner (was: spouse)\n",
+	}, nil, map[string]string{
+		"tasks/2026-11-10 Plan the work.md":  "---\nid: " + a1 + "\nowner: [partner]\nrecheck: 2026-11-11\nblocked_by: " + a2 + "\n---\n# Plan the work\n\n## Log\n- 2026-11-10 Planned the work\n",
+		"tasks/2026-11-11 Start the work.md": "---\nid: " + a2 + "\n---\n# Start the work\n",
+	})
+	for _, row := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--where", "owner=spouse", "--where", "recheck>=2026-11-11", "--where", "blocked_by=" + a2}, "a1"},
+		{[]string{"--part", "entry", "--where", "owner=spouse"}, "a1e"},
+		{[]string{"--part", "page", "--where", "blocked_by:none"}, "a2"},
+	} {
+		if got := ids(listed(t, c, row.args...)); got != row.want {
+			t.Errorf("find %v: got %q, want %q", row.args, got, row.want)
+		}
+	}
 }
 
 func TestFindFilters(t *testing.T) {
@@ -333,7 +356,7 @@ func TestFindJSON(t *testing.T) {
 	q := parseFind([]string{"--by", "group", "--by", "customer", "--by", "product", "--by", "detail", "--by", "state", "--sum", "hour"})
 	q.check(c.S)
 	var b bytes.Buffer
-	printFindJSON(&b, c.Items, q.totals(c.Items), c.S, true)
+	printFindJSON(&b, c.Items, q.totals(c.Items), c.S, true, nil)
 	var doc struct {
 		Version int               `json:"version"`
 		Items   []json.RawMessage `json:"items"`
@@ -393,10 +416,10 @@ func TestFindJSON(t *testing.T) {
 	}
 	// A task's entry is counted only with --part entry, never beside its page.
 	want := `{"count":8,"without_topic":1,"unknown_topic":0,"test_left_out":1,` +
-		`"groups":{"group":[{"value":"software","count":4,"share":57.1},{"value":"hardware","count":3,"share":42.9},{"value":null,"count":1,"share":null}],` +
-		`"customer":[{"value":"acme","count":2,"share":50.0},{"value":"globex","count":2,"share":50.0},{"value":null,"count":3,"share":null}],` +
-		`"state":[{"value":"done","count":1,"share":100.0},{"value":null,"count":6,"share":null}]},` +
-		`"involved":{"group":[{"value":"hardware","count":1},{"value":"software","count":1}],"product":[{"value":"a1","count":2},{"value":"b2","count":1}],"detail":[{"value":"imu","count":2},{"value":"tof","count":1}]},` +
+		`"groups":{"group":[{"value":"software","count":4,"share":57.1,"sums":{"hour":"0"},"sums_left_out":{"hour":{"pending":0,"invalid":1}}},{"value":"hardware","count":3,"share":42.9,"sums":{"hour":"0.75"},"sums_left_out":{"hour":{"pending":1,"invalid":0}}},{"value":null,"count":1,"share":null,"sums":{"hour":"0"}}],` +
+		`"customer":[{"value":"acme","count":2,"share":50.0,"sums":{"hour":"0.25"},"sums_left_out":{"hour":{"pending":1,"invalid":0}}},{"value":"globex","count":2,"share":50.0,"sums":{"hour":"0.5"}},{"value":null,"count":3,"share":null,"sums":{"hour":"0"}}],` +
+		`"state":[{"value":"done","count":1,"share":100.0,"sums":{"hour":"0"}},{"value":null,"count":6,"share":null,"sums":{"hour":"0.75"},"sums_left_out":{"hour":{"pending":1,"invalid":1}}}]},` +
+		`"involved":{"group":[{"value":"hardware","count":1,"sums":{"hour":"0"}},{"value":"software","count":1,"sums":{"hour":"0"},"sums_left_out":{"hour":{"pending":1,"invalid":0}}}],"product":[{"value":"a1","count":2,"sums":{"hour":"0.25"},"sums_left_out":{"hour":{"pending":1,"invalid":0}}},{"value":"b2","count":1,"sums":{"hour":"0"},"sums_left_out":{"hour":{"pending":1,"invalid":0}}}],"detail":[{"value":"imu","count":2,"sums":{"hour":"0.25"},"sums_left_out":{"hour":{"pending":1,"invalid":0}}},{"value":"tof","count":1,"sums":{"hour":"0"},"sums_left_out":{"hour":{"pending":1,"invalid":0}}}]},` +
 		`"sums":{"hour":{"sum":0.75,"pending":1,"invalid":1}},` +
 		`"left_out":{"group":{"pending":0,"invalid":0},"customer":{"pending":0,"invalid":1},"product":{"pending":1,"invalid":1},"detail":{"pending":0,"invalid":0},"state":{"pending":0,"invalid":1}}}`
 	if got := q.totals(c.Items).json(); got != want {
@@ -405,12 +428,12 @@ func TestFindJSON(t *testing.T) {
 	// without --text the key is there and null; without totals they are null;
 	// with no kept sync stop, so is sync_stop
 	b.Reset()
-	printFindJSON(&b, c.Items[:1], nil, c.S, false)
+	printFindJSON(&b, c.Items[:1], nil, c.S, false, nil)
 	if !strings.Contains(b.String(), `"text":null,"after_close":null,"closing":null}`) || !strings.HasSuffix(b.String(), "],\"totals\":null,\"sync_stop\":null}\n") {
 		t.Errorf("%s", b.String())
 	}
 	b.Reset()
-	printFindJSON(&b, nil, nil, c.S, false)
+	printFindJSON(&b, nil, nil, c.S, false, nil)
 	if b.String() != "{\"version\":1,\"items\":[\n],\"totals\":null,\"sync_stop\":null}\n" {
 		t.Errorf("no items: %q", b.String())
 	}
@@ -425,27 +448,27 @@ func TestFindTotalsText(t *testing.T) {
 	q.totals(c.Items).printText(&b)
 	want := `counted: 8; without a main topic: 1; topic not in the tree: 0; test records left out: 1
 by group:
-  software  4  57.1%
-  hardware  3  42.9%
-  (none)    1
-involved, by group (one item may appear under several values):
-  hardware  1
-  software  1
+  software  4  57.1%  hour 0 (left out: 1 invalid)
+  hardware  3  42.9%  hour 0.75 (left out: 1 pending)
+  (none)    1         hour 0
+involved, by group (one item may appear under several values; sums count such an item under each value):
+  hardware  1  hour 0
+  software  1  hour 0 (left out: 1 pending)
 by customer:
-  acme    2  50.0%
-  globex  2  50.0%
-  (none)  3
+  acme    2  50.0%  hour 0.25 (left out: 1 pending)
+  globex  2  50.0%  hour 0.5
+  (none)  3         hour 0
   left out: 1 invalid
-involved, by product (one item may appear under several values):
-  a1  2
-  b2  1
+involved, by product (one item may appear under several values; sums count such an item under each value):
+  a1  2  hour 0.25 (left out: 1 pending)
+  b2  1  hour 0 (left out: 1 pending)
   left out: 1 pending, 1 invalid
 by month:
-  2026-11  8  100.0%
+  2026-11  8  100.0%  hour 0.75 (left out: 1 pending, 1 invalid)
 by kind:
-  note   5  62.5%
-  task   2  25.0%
-  topic  1  12.5%
+  note   5  62.5%  hour 0.75 (left out: 1 pending, 1 invalid)
+  task   2  25.0%  hour 0
+  topic  1  12.5%  hour 0
 sum of hour: 0.75 (left out: 1 pending, 1 invalid)
 `
 	if b.String() != want {

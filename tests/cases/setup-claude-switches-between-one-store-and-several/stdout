@@ -1,0 +1,49 @@
+Claude Code: installed the skill <run>/claude/skills/home-calendar (new):
+  added    SKILL.md (store skills/calendar/SKILL.md)
+  added    VERSION
+Claude Code: installed the skill <run>/claude/skills/personal-calendar (new):
+  added    SKILL.md (store skills/calendar/SKILL.md)
+  added    VERSION
+Claude Code: installed the skill <run>/claude/skills/topictree-home (new):
+  added    SKILL.md
+  added    VERSION
+  added    decisions.md (template decisions)
+  added    notes-tasks.md (template notes-tasks)
+  added    topic-pages.md (template topic-pages)
+  added    topics.md (template topics)
+Claude Code: installed the skill <run>/claude/skills/topictree-personal (new):
+  added    SKILL.md
+  added    VERSION
+  added    decisions.md (template decisions)
+  added    notes-tasks.md (template notes-tasks)
+  added    topic-pages.md (template topic-pages)
+  added    topics.md (template topics)
+Claude Code: removed the skill <run>/claude/skills/calendar (no longer in the skill layout for the configured stores).
+Claude Code: updated the skill <run>/claude/skills/topictree:
+  changed  .sources
+  changed  SKILL.md
+  removed  decisions.md (template decisions)
+  removed  notes-tasks.md (template notes-tasks)
+  removed  topic-pages.md (template topic-pages)
+  removed  topics.md (template topics)
+Claude Code: would add to the permissions lists of <run>/claude/settings.json:
+  allow: Bash(topictree *)
+  allow: Read(/<run>/home-store/**)
+  allow: Edit(/<run>/home-store/**)
+  allow: Read(/<run>/home-store.worktrees/**)
+  allow: Edit(/<run>/home-store.worktrees/**)
+  allow: Read(/<store>/**)
+  allow: Edit(/<store>/**)
+  allow: Read(/<store>.worktrees/**)
+  allow: Edit(/<store>.worktrees/**)
+  ask: Bash(topictree confirm *)
+  ask: Bash(topictree init *)
+  ask: Bash(topictree setup *)
+  ask: Bash(topictree identity *)
+  ask: Bash(topictree deinit *)
+  deny: Read(/<run>/home-store.key/**)
+  deny: Edit(/<run>/home-store.key/**)
+  deny: Read(/<store>.key/**)
+  deny: Edit(/<store>.key/**)
+Run topictree setup claude to update those permissions.
+A new Claude Code session loads the skill.

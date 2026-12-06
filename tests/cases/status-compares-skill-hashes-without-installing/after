@@ -1,0 +1,3 @@
+set -eu
+R=$(dirname "$1")
+tail -n 1 "$R/claude/skills/topictree/reviews.md"

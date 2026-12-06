@@ -19,13 +19,13 @@ These procedures need only git, plus `topictree` where a step names it. Each one
 
 ## Resetting a machine's store folder
 
-When the remote branch was rewritten, `topictree sync` stops and prints these steps for the store folder it runs in; `topictree init` refuses to reuse such a store folder. With the user's OK, and while no session is writing to it:
+Use these steps whenever the store's configured branch has been rewritten. `topictree sync` stops and prints steps for the store folder it runs in. `topictree init` requires an empty folder for the replacement. With the user's approval, and while no session is writing to the old folder:
 
-1. List what the store folder has not pushed: `topictree status` gives the count, and `git -C <store folder> log --name-only <last remote commit it saw>..HEAD` the commits and their files.
+1. Before moving the store folder or removing any worktree, check for unpushed work. Run `topictree status` for the count and `git -C <store folder> log --name-status <last remote commit it saw>..HEAD` for the commits and the paths they changed. Run `git -C <store folder> status --short` for work that is still uncommitted.
 2. List its worktrees (`topictree worktree list`), note any work there that is not on the remote, then the user removes them (`git -C <store folder> worktree remove <path>`: `topictree worktree remove` stops on the rewritten remote, as TopicTree's other commands do, and an assistant runs no plain git that changes the store folder). A branch made before the rewrite carries the removed history and is not pushed again.
 3. Move the store folder aside, with the folders beside it (`<store folder>.worktrees/`, `<store folder>.key/`).
 4. Run `topictree init --host <the same name> --remote <repository URL> --branch <branch>` into the now empty folder. If the store folder had a key of its own, move its key folder back and run `topictree setup key` once more, which reuses the key.
-5. Write again, with `topictree`, whatever step 1 listed that the remote does not hold.
+5. Use `topictree` to redo the work from steps 1 and 2 that the rewritten branch lacks.
 
 The moved-aside folder, and any other clone, still hold the old history: list them for the user, who decides when they go.
 

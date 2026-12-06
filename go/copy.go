@@ -273,8 +273,6 @@ func (s *State) setup() {
 		}
 	} else {
 		s.refreshBinary()
-		refreshSkill()
-		refreshStoreSkills()
 		placementNote(s.copy)
 	}
 	s.host, _ = git("config", "--local", "--get", "topictree.host")
@@ -422,9 +420,11 @@ func inIndex(path string) bool {
 
 func exists(path string) bool { _, err := os.Stat(path); return err == nil }
 
-// The words every leak's ALERT ends with: taking a line out of the history is
-// the user's decision.
-const leakHistory = "The history keeps the line: taking it out there is the user's decision, by the data repository's docs/procedures.md. Tell the user."
+// Removing a leak from history is the user's decision.
+const (
+	leakProcedure = " See the Procedures section of the store's README. Tell the user."
+	leakHistory   = "The history keeps the line: taking it out there is the user's decision." + leakProcedure
+)
 
 // standingLeak finds a leaked line in a file as a revision holds it, by the
 // hashes kept of it: its line there, and whether it stands in a decision's
@@ -485,9 +485,9 @@ func (s *State) alertLeak(l leak, rev string) {
 	}
 	switch {
 	case l.path == "":
-		text = fmt.Sprintf("the message of commit %s (by %s), which arrived from the remote, holds a line that looks like %s (line %d). A message changes only with the history: taking the line out is the user's decision, by the data repository's docs/procedures.md. Tell the user.", short(l.commit, 7), l.author, aKind(l.kind), l.line)
+		text = fmt.Sprintf("the message of commit %s (by %s), which arrived from the remote, holds a line that looks like %s (line %d). A message changes only with the history: taking the line out is the user's decision.", short(l.commit, 7), l.author, aKind(l.kind), l.line) + leakProcedure
 	case line == 0:
-		text = fmt.Sprintf("%s brought a line that looks like %s to %s. The files no longer hold it, but the history does: taking it out there is the user's decision, by the data repository's docs/procedures.md. Tell the user.", who, aKind(l.kind), l.path)
+		text = fmt.Sprintf("%s brought a line that looks like %s to %s. The files no longer hold it, but the history does: taking it out there is the user's decision.", who, aKind(l.kind), l.path) + leakProcedure
 	default:
 		text = fmt.Sprintf("%s brings a line that looks like %s: %s line %d. ", who, aKind(l.kind), l.path, line)
 		hs := headSettings()
@@ -495,7 +495,7 @@ func (s *State) alertLeak(l leak, rev string) {
 		slug := strings.TrimSuffix(strings.TrimPrefix(l.path, hs.Pages), ".md")
 		switch {
 		case hs.inRecords(l.path) && words:
-			text += "It stands in a decision's Words, which no repair changes: only taking it out of the history removes it, which is the user's decision, by the data repository's docs/procedures.md. Tell the user."
+			text += "It stands in a decision's Words, which no repair changes: only taking it out of the history removes it, which is the user's decision." + leakProcedure
 		case hs.inRecords(l.path):
 			text += "Take the line out with topictree repair " + l.path + ", the whole corrected file on stdin (a proposal the user confirms). " + leakHistory
 		case hs.Pages != "" && strings.HasPrefix(l.path, hs.Pages) && strings.HasSuffix(l.path, ".md") && slugOK(slug):

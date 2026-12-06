@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"regexp"
@@ -53,14 +54,16 @@ var (
 
 // The keys of topictree.yaml, by place. The surface listing prints them.
 var (
-	topKeys      = []string{"owners", "format", "timezone", "language", "name", "rules", "remove_records", "about", "lists", "tree", "detail", "fields", "kinds", "kind_key", "todo", "states", "paths", "operations", "default_route", "refuse", "sync", "author", "trailers", "host"}
+	topKeys      = []string{"owners", "format", "timezone", "language", "name", "rules", "skills", "skill", "reminders", "remove_records", "about", "lists", "tree", "detail", "fields", "kinds", "kind_key", "todo", "states", "paths", "operations", "default_route", "refuse", "sync", "author", "trailers", "host"}
 	gone2TopKeys = []string{"lists", "todo"} // format 2's: read to name them (key-gone)
 	treeKeys     = []string{"levels"}
+	stateKeys    = []string{"category", "needs"}
 	pageKindKeys = []string{"path", "kind_value", "template", "id", "date", "topic", "entries", "checkboxes", "protected"}
 	entryKeys    = []string{"start", "upper", "lower"}
 	opKeys       = []string{"delete", "rename", "move"}
 	refuseKeys   = []string{"secrets", "personal_data", "allow", "add"}
 	authorKeys   = []string{"name", "email"}
+	reminderKeys = []string{"topic_page"}
 
 	idSources   = []string{"frontmatter", "date"}
 	topicRoles  = []string{"required", "optional", "none"}
@@ -142,8 +145,12 @@ func (k *PageKind) Value() string {
 	return k.Name
 }
 
-// StateValue is one state value with its category.
-type StateValue struct{ Value, Category string }
+// StateValue is one state with its category and the fields it requires.
+// Each group in Needs requires at least one of its keys.
+type StateValue struct {
+	Value, Category string
+	Needs           [][]string
+}
 
 // PathRule is one entry of paths: a folder (ending with /) or one exact file.
 // Closed marks an entry that has a problem: until it is repaired nothing under
@@ -209,27 +216,49 @@ type Settings struct {
 	MailLines   map[int]bool    // the lines of owners' entries and of author.email, where an e-mail address is meant
 	Problems    []Problem
 	Warnings    []Problem // format 3: what is accepted with a warning, which no count holds
+
+	Skills            string // the store folder that holds the assistant's skill files
+	OwnSkill          bool   // skill: own installs a complete skill from that folder
+	TopicPageReminder bool
 }
 
 func defaultStates() []StateValue {
-	return []StateValue{{"todo", "open"}, {"waiting", "open"}, {"deferred", "open"}, {"monitoring", "open"},
-		{"done", "closed-done"}, {"dropped", "closed-cancelled"}}
+	return []StateValue{
+		{Value: "todo", Category: "open"},
+		{Value: "waiting", Category: "open", Needs: defaultStateNeeds("waiting")},
+		{Value: "deferred", Category: "open"},
+		{Value: "monitoring", Category: "open", Needs: defaultStateNeeds("monitoring")},
+		{Value: "done", Category: "closed-done"},
+		{Value: "dropped", Category: "closed-cancelled"},
+	}
+}
+
+func defaultStateNeeds(state string) [][]string {
+	switch state {
+	case "waiting":
+		return [][]string{{"owner", "blocked_by"}}
+	case "monitoring":
+		return [][]string{{"recheck"}}
+	}
+	return nil
 }
 
 func defaultSettings() *Settings {
 	s := &Settings{
-		Language:    "en",
-		Lists:       "lists/",
-		Records:     "records/",
-		Pages:       "pages/",
-		Levels:      []string{"area"},
-		States:      defaultStates(),
-		Operations:  map[string]string{"delete": "ask", "rename": "ask", "move": "ask"},
-		Refuse:      map[string]bool{"secrets": true, "personal_data": false}, // personal data only where a store turns it on
-		Sync:        "merge",
-		LeftOut:     map[string]bool{},
-		MailLines:   map[int]bool{},
-		RefuseLines: map[int]bool{},
+		Language:          "en",
+		Skills:            "skills",
+		TopicPageReminder: true,
+		Lists:             "lists/",
+		Records:           "records/",
+		Pages:             "pages/",
+		Levels:            []string{"area"},
+		States:            defaultStates(),
+		Operations:        map[string]string{"delete": "ask", "rename": "ask", "move": "ask"},
+		Refuse:            map[string]bool{"secrets": true, "personal_data": false}, // personal data only where a store turns it on
+		Sync:              "merge",
+		LeftOut:           map[string]bool{},
+		MailLines:         map[int]bool{},
+		RefuseLines:       map[int]bool{},
 	}
 	s.Zone, s.Loc = machineZone()
 	s.ZoneNote = "topictree.yaml names none"
@@ -646,6 +675,27 @@ func (l *loader) top(root *yaml.Node) {
 			}
 		}
 	}
+	if v := get("skills"); v != nil {
+		if t, ok := l.text(v, "skills", "skills/ is used"); ok {
+			t = strings.TrimSuffix(t, "/")
+			if insidePath(t) && !strings.EqualFold(strings.SplitN(t, "/", 2)[0], ".git") && t != settingsFile {
+				s.Skills = t
+			} else {
+				l.add(v.Line, "value", "skills", t, "a folder's path in the store", "a relative path such as skills", "skills/ is used")
+			}
+		}
+	}
+	if v := get("skill"); v != nil {
+		t, ok := l.choice(v, "skill", []string{"shared", "own"}, "the shared skill is used")
+		s.OwnSkill = ok && t == "own"
+	}
+	if v := get("reminders"); v != nil && l.mapping(v, "reminders", "the topic-page reminder stays on") {
+		l.each(v, "reminders", reminderKeys, false, func(key string, k, val *yaml.Node) {
+			if t, ok := l.choice(val, "reminders."+key, truthValues, "the topic-page reminder stays on"); ok {
+				s.TopicPageReminder = t == "true"
+			}
+		})
+	}
 	if v := get("remove_records"); v != nil {
 		if t, ok := l.text(v, "remove_records", "no record is removed"); ok {
 			switch t {
@@ -700,9 +750,6 @@ func (l *loader) top(root *yaml.Node) {
 			}
 		}
 	}
-	if v := get("states"); v != nil {
-		l.states(v)
-	}
 	// Page kinds and fields name each other, so the kinds' names come first,
 	// then the fields, then the kinds in full, then the folders.
 	kindsNode := get("kinds")
@@ -736,6 +783,9 @@ func (l *loader) top(root *yaml.Node) {
 	if kindKey != nil {
 		l.keyLine = lines["kind_key"]
 		l.kindKey(kindKey)
+	}
+	if v := get("states"); v != nil {
+		l.states(v)
 	}
 	if v := get("operations"); v != nil && l.mapping(v, "operations", "ask is used for each") {
 		l.each(v, "operations", opKeys, false, func(key string, k, val *yaml.Node) {
@@ -917,6 +967,14 @@ func (l *loader) states(v *yaml.Node) {
 		l.add(l.keyLine, "shape", "states", "a list", shapeOf(v), "write one - value: category line per state", until)
 		return
 	}
+	problemsBefore := len(l.s.Problems)
+	task := &PageKind{Name: "task", Builtin: true}
+	allowed := append([]string{}, todoPageKeys...)
+	for _, f := range pageFields(task, l.s) {
+		if l.s.TodoKind != "" || f.Name != taskState {
+			allowed = append(allowed, f.Name)
+		}
+	}
 	var out []StateValue
 	seen := map[string]bool{}
 	for _, item := range v.Content {
@@ -927,8 +985,8 @@ func (l *loader) states(v *yaml.Node) {
 			l.add(item.Line, "state-entry")
 			return
 		}
-		k, c := item.Content[0], item.Content[1]
-		if !l.forms(k) || !l.forms(c) || k.Kind != yaml.ScalarNode || c.Kind != yaml.ScalarNode {
+		k, decl := item.Content[0], item.Content[1]
+		if !l.forms(k) || !l.forms(decl) || k.Kind != yaml.ScalarNode {
 			l.add(item.Line, "state-entry")
 			return
 		}
@@ -942,12 +1000,40 @@ func (l *loader) states(v *yaml.Node) {
 		case seen[k.Value]:
 			l.add(k.Line, "state-twice", k.Value)
 			return
-		case !contains(categories, c.Value):
-			l.add(c.Line, "state-category", c.Value)
+		}
+		st := StateValue{Value: k.Value, Needs: defaultStateNeeds(k.Value)}
+		category := decl
+		switch decl.Kind {
+		case yaml.ScalarNode:
+		case yaml.MappingNode:
+			category = nil
+			place := "states." + k.Value
+			l.each(decl, place, stateKeys, true, func(key string, _, val *yaml.Node) {
+				switch key {
+				case "category":
+					category = val
+				case "needs":
+					st.Needs = l.stateNeeds(val, place+".needs", allowed, until)
+				}
+			})
+		default:
+			l.add(item.Line, "state-entry")
 			return
 		}
+		switch {
+		case category == nil || category.Kind != yaml.ScalarNode:
+			l.add(decl.Line, "state-entry")
+			return
+		case !contains(categories, category.Value):
+			l.add(category.Line, "state-category", category.Value)
+			return
+		}
+		st.Category = category.Value
 		seen[k.Value] = true
-		out = append(out, StateValue{k.Value, c.Value})
+		out = append(out, st)
+	}
+	if len(l.s.Problems) != problemsBefore {
+		return
 	}
 	for _, need := range []string{"open", "closed-done"} {
 		found := false
@@ -960,6 +1046,46 @@ func (l *loader) states(v *yaml.Node) {
 		}
 	}
 	l.s.States = out
+}
+
+func (l *loader) stateNeeds(v *yaml.Node, place string, allowed []string, until string) [][]string {
+	if v.Kind != yaml.SequenceNode {
+		l.add(v.Line, "shape", place, "a list", shapeOf(v), fixList, until)
+		return nil
+	}
+	var needs [][]string
+	entry := fmt.Sprintf("an entry of %s", place)
+	for _, item := range v.Content {
+		if !l.forms(item) {
+			continue
+		}
+		alternatives := []*yaml.Node{item}
+		if item.Kind == yaml.SequenceNode {
+			alternatives = item.Content
+			if len(alternatives) == 0 {
+				l.add(item.Line, "empty", entry, "one or more alternative keys", until)
+				continue
+			}
+		}
+		var keys []string
+		for _, node := range alternatives {
+			if node != item && !l.forms(node) {
+				continue
+			}
+			switch {
+			case node.Kind != yaml.ScalarNode:
+				l.add(node.Line, "shape", entry, "a key", shapeOf(node), "name a key or list its alternatives", until)
+			case !contains(allowed, node.Value):
+				l.add(node.Line, "state-need-key", fixed(place), node.Value)
+			case !contains(keys, node.Value):
+				keys = append(keys, node.Value)
+			}
+		}
+		if len(keys) > 0 {
+			needs = append(needs, keys)
+		}
+	}
+	return needs
 }
 
 // kindNames notes the names written under kinds:, so that a field may name a

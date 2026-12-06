@@ -141,6 +141,26 @@ func once(vs []string) []string {
 
 // ---- the store's part: --set, names, rules
 
+func manyListField(f *Field) bool {
+	return f != nil && f.Many && f.Type == "list"
+}
+
+// rejectCommaSet gives the repeated --set syntax for a list or tree field.
+func rejectCommaSet(key, value string) {
+	if !strings.Contains(value, ",") {
+		return
+	}
+	var args []string
+	for _, part := range splitList(value) {
+		args = append(args, "--set", key+"="+part)
+	}
+	hint := fmt.Sprintf("--set %s=<value>", key)
+	if len(args) > 0 {
+		hint = shellWords(args)
+	}
+	die("give one --set per value: %s. Nothing written.", hint)
+}
+
 // setKeys lists the keys --set takes on a record kind: the fields declared
 // for the kind.
 func setKeys(kind string, s *Settings) []string {
@@ -175,6 +195,9 @@ func applySets(d *draft, o *wopts, s *Settings, fresh bool) {
 				takes = "it takes none on a " + d.Kind + " in this store"
 			}
 			die("--set %s: '%s' is not a key --set takes on a %s; %s. Nothing written.", a.key, a.key, d.Kind, takes)
+		}
+		if manyListField(s.Field(a.key)) {
+			rejectCommaSet(a.key, a.value)
 		}
 		if !contains(order, a.key) {
 			order = append(order, a.key)
@@ -640,8 +663,9 @@ func said(notes []string) {
 
 // pageReminder says that a topic the record names has a page.
 func pageReminder(d *draft) {
-	pages := headSettings().Pages // HEAD's: pages/ in format 2; format 3's from paths
-	if pages == "" {
+	cfg := headSettings()
+	pages := cfg.Pages
+	if !cfg.TopicPageReminder || pages == "" {
 		return
 	}
 	for _, t := range append([]string{d.one["topic"]}, d.many["also"]...) {

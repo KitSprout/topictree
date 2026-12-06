@@ -130,7 +130,7 @@ func TestUnderInTimeOrder(t *testing.T) {
 		t.Errorf("an under: that names nothing leaves the earlier home")
 	}
 	var b bytes.Buffer
-	printFindJSON(&b, c.Items, nil, c.S, false)
+	printFindJSON(&b, c.Items, nil, c.S, false, nil)
 	for _, want := range []string{`"under":"nowhere"`, `"under":"storage"`, `"under":"parent"`, `"slug":"loop","from":[]`} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("the JSON lacks %s:\n%s", want, b.String())
@@ -209,7 +209,7 @@ func TestFieldsThatCannotBeRead(t *testing.T) {
 		t.Errorf("problems:\n got %v\nwant %v", got, want)
 	}
 	var b bytes.Buffer
-	printFindJSON(&b, c.Items, nil, c.S, false)
+	printFindJSON(&b, c.Items, nil, c.S, false, nil)
 	for _, want := range []string{
 		`"memo":{"state":"invalid","value":null,"raw":"a\tb"}`,
 		`"tag":{"state":"invalid","value":null,"raw":["urgent","[nested]"]}`,

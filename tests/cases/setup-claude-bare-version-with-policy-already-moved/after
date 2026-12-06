@@ -1,0 +1,14 @@
+set -eu
+R=$(dirname "$1")
+D="$R/claude/skills/topictree"
+cat "$D/VERSION" "$D/SKILL.md"
+test ! -e "$D/.sources"
+test -f "$R/claude/skills/calendar/SKILL.md"
+TT_STORE_DIR="$1" CLAUDE_CONFIG_DIR="$R/claude" sh "$(dirname "$0")/../../bin/topictree" status >"$R/status"
+grep 'left the hand-pinned' "$R/status"
+grep 'Move .* aside and run topictree setup claude again' "$R/status"
+if grep -q 'Run topictree skill copy' "$R/status"; then exit 1; fi
+grep 'no template marker' "$R/status"
+mv "$D" "$R/hand-pinned"
+TT_STORE_DIR="$1" CLAUDE_CONFIG_DIR="$R/claude" sh "$(dirname "$0")/../../bin/topictree" setup claude --skills >/dev/null
+cat "$D/decisions.md"

@@ -2,18 +2,22 @@
 
 **English** | [繁體中文](development.zh-TW.md)
 
-How the program repository is laid out, built, tested and released. Installing and using `topictree` is in the [README](../README.md).
+How the program repository is laid out, built, tested and released, and what a change must update beside its code. Installing and using `topictree` is in the [README](../README.md); how to propose a change, the checks before a pull request and the privacy check before a push are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Layout
 
-- `go/`: the Go source, the refusal patterns (`patterns.txt`, compiled in), the texts for assistants (`assistant/`, compiled in: the rules every store shares, `rules.md`, and the Claude Code skill that `topictree setup claude` writes, `SKILL.md` with its reference files), the vendored modules (`vendor/`, part of the source), the unit tests and `build.sh`.
-- `tests/`: the tests' launcher (`bin/topictree`, which runs the binary for the machine from the repository's `bin/`), the scripted suite (`test.sh`), the cases (`cases.sh`, with one folder per case under `cases/` and the example stores they share under `stores/`) and the pattern samples the suite shares with the unit tests.
-- `template/`: the starting files of a data repository, the master copy: `.gitattributes`, `README.md` (the format, and how to read and write a store by hand) and `docs/procedures.md`. A data repository keeps a copy so that it stays readable without TopicTree; after a release that changes `template/`, a pull request there brings the copy up to date. A store's `topictree.yaml` is written by `topictree init`.
+- `go/`: the Go source, the refusal patterns (`patterns.txt`, compiled in), the texts for assistants (`assistant/`, compiled in), the vendored modules (`vendor/`, part of the source), the unit tests and `build.sh`.
+  - `assistant/core/`: the skill's mechanics (`SKILL.md`, `folder.md`, `stops.md`) and its description (`description.md`), whose `- ` lines are also the rules every store shares (`topictree settings` prints them).
+  - `assistant/templates/`: the policy templates (`decisions.md`, `notes-tasks.md`, `topics.md`, `topic-pages.md`), each opening with its `when:` line, and `description.md`, the policy part of the skill's description. A store may copy a template into its own `skills/` folder (`topictree skill copy`); `topictree setup claude` assembles the core, the store's policy files and its own files into the skills it installs.
+- `tests/`: the tests' launcher (`bin/topictree`, which runs the binary for the machine from the repository's `bin/`), the scripted suite (`test.sh`, which also tests `install.sh`), the cases (`cases.sh`, with one folder per case under `cases/` and the example stores they share under `stores/`) and the pattern samples the suite shares with the unit tests.
+- `template/`: the starting files of a data repository, the master copy: `.gitattributes`, `README.md` (the format, and how to read and write a store by hand) and the maintenance procedures linked from the Procedures section of the store's README. A data repository keeps a copy so that it stays readable without TopicTree; after a release that changes `template/`, a pull request there brings the copy up to date. A store's `topictree.yaml` is written by `topictree init`.
 - `.github/workflows/release.yml`: when a Release is published, builds the five binaries from its tag and attaches them and their `SHA256SUMS` to it.
-- `.github/workflows/pages.yml`: when a Release is published, puts its `install.sh` on GitHub Pages, at `https://kitsprout.github.io/topictree/install.sh`.
-- `install.sh`: the one-command install of the `topictree` command from a Release (the README, "Install"). Pages serves it; the repository's Pages source is "GitHub Actions" (Settings, Pages).
-- `docs/`: the guide for people who use TopicTree (`guide.md` and `guide.zh-TW.md`) and this file.
-- `README.zh-TW.md` beside the root `README.md`, `guide.zh-TW.md` beside `guide.md`, and `development.zh-TW.md` beside this file: their Traditional Chinese translations.
+- `.github/workflows/pages.yml` publishes the released tag's `install.sh` on GitHub Pages.
+- `.github/pull_request_template.md`: the checklist a new pull request starts from.
+- `install.sh`: the one-command install of the `topictree` command from a Release, or from a local folder holding a Release's files (`--from <folder>`; the README, "Install"). Pages serves it; the repository's Pages source is "GitHub Actions" (Settings, Pages).
+- `docs/`: the guide for people who use TopicTree (`guide.md`) and this file.
+- `CONTRIBUTING.md`: how to propose a change.
+- Translations: `README.zh-TW.md` beside the root `README.md`, `CONTRIBUTING.zh-TW.md` beside `CONTRIBUTING.md`, `guide.zh-TW.md` beside `guide.md`, and `development.zh-TW.md` beside this file.
 
 ## Branches
 
@@ -21,39 +25,65 @@ How the program repository is laid out, built, tested and released. Installing a
 - Every other change goes on a branch of its own with a pull request into `main`, which the owner merges. A larger change may gather several pull requests on an integration branch (`feat/<name>`), which goes into `main` once it is complete and reviewed.
 - A pull request's branch is deleted automatically when the request is merged.
 
+## What a change updates
+
+A pull request holds its code, its tests and everything below that the change reaches; none of it is left for later.
+
+| When the change touches… | It also updates |
+|---|---|
+| any behaviour | a case (`tests/cases/<name>/`) or a unit test that fails before the change and passes after it |
+| a command, option or message | Update affected help in `go/main.go` and case output. For CLI changes, search both guides, both root READMEs, `template/`, `go/assistant/`, both contributor guides and `.github/pull_request_template.md` for old forms, and update `TestHelpForms` where it pins a changed form. |
+| source files or the program surface | Register new top-level production Go files in `formatTwoFiles` in `go/surface_test.go`. Regenerate `go/testdata/surface.txt` and review the diff for changes to captured text, imports, settings keys or defaults, or problem metadata. |
+| a problem code | Update `go/problems.go` and the applicable tests for settings (`TestSettingsProblems`), lists (`TestListProblems`), pages (`TestPageProblems`) or records (`TestRecordProblems` and `TestRepairRouteSentences` where relevant). Refresh the surface listing when codes, wording or write-blocking behaviour change. |
+| the refusal patterns (`go/patterns.txt`) | Add refused and nearby accepted examples to `tests/patterns-samples.txt` (`TestPatternSamples`, `TestScanSpans` and `tests/test.sh`). When renaming a label, decide how to handle existing `refuse.allow` settings and decision `allow` values, test both with old values, and document any migration in `template/README.md` and the Release notes. |
+| what a user sees or does | Update `docs/guide.md` and `docs/guide.zh-TW.md`, plus `README.md` and `README.zh-TW.md` when installation or first use changes. |
+| store settings, defaults or file formats | Update the store reference in `template/README.md`. |
+| alerts or recovery procedures | Update `template/docs/procedures.md` as applicable and check the references in `go/copy.go`, `go/assistant/core/` and both user guides. |
+| the skill (`go/assistant/`) | When adding or renaming a shipped file, update the applicable list (`templates` or `addCore` in `go/skills.go`), installed links and fixtures. Keep each file within the `tests/test.sh` budget and each policy template's `when:` line. Check that the assembled `description` and `when_to_use` together fit 1,536 characters and note template changes for the Release notes. |
+| Claude permission entries | `topictree setup claude` adds missing entries and preserves existing ones. For additions, tell users to run it. For removals or replacements, name the exact `settings.json` lists and entries to clean up in the Release notes and test the upgrade steps with the old entries present. |
+| `template/` | Note changes for the Release notes and open a pull request to update each data repository's copy after release. |
+| `install.sh` | Update the install tests in `tests/test.sh` and run them with `TSH=dash`. Update the Install section in both root READMEs as needed. |
+| how the repository is built, tested or released | Update `docs/development.md` and `docs/development.zh-TW.md`, plus `CONTRIBUTING.md` and `CONTRIBUTING.zh-TW.md` when the checks change. |
+| the Go build image or minimum Go version | Update the image tag under Building and in `.github/workflows/release.yml` when changing the image. If raising the minimum, update the `go` directive in `go/go.mod` and check that the build image meets it. |
+| Go dependencies | Run `(cd go && go mod tidy && go mod vendor)` after changing requirements, and keep `go/go.mod`, `go/go.sum` and `go/vendor/` in sync for the vendored build. |
+| release targets or asset names | Update `go/build.sh`, `install.sh`, `tests/bin/topictree`, the binary count and install checks in `tests/test.sh`, `.github/workflows/release.yml` and both root README asset tables as applicable. |
+
+The version in `go/main.go` changes only in the release pull request (Releasing).
+
 ## Building
 
-The binaries are not committed. The tests run the ones in the repository's `bin/` folder (ignored by git), which must match the source in `go/`; both suites check it first (`topictree version --source` against `go/build.sh --sum`). After changing the source in `go/` (anything but the `_test.go` files and `testdata/`, which the checksum leaves out), build all of them, with Go installed:
+Tests run binaries from the git-ignored `bin/` folder. Both shell suites compare `topictree version --source` with `go/build.sh --sum` and count a mismatch as a test failure while continuing. In path order, the checksum hashes paths relative to `go/` and file contents for `go/go.mod`, `go/go.sum`, `go/patterns.txt`, top-level non-test `go/*.go` files and every regular file under `go/assistant/` and `go/vendor/`. Rebuild after changes to these inputs, and after changes to the build recipe (`go/build.sh`) or toolchain, which the checksum does not cover. With Go installed, build all targets from the repository root.
 
 ```
 sh go/build.sh bin
 ```
 
-or in the official Go image, with the source mounted read-only and the binaries written by the host:
+To build in the official Go image, mount the source read-only and write the binaries locally.
 
 ```
 docker run --rm -v "$PWD/go":/src:ro golang:1.27.3 sh /src/build.sh --tar > /tmp/topictree-bin.tar
 mkdir -p bin && tar -xf /tmp/topictree-bin.tar -C bin
 ```
 
-The release workflow builds the Release's binaries the same way, in the same image, from the tag; the same source and Go version give the same bytes, so use that version (the image tag above) unless the change is meant to move Go forward, and then change it in `.github/workflows/release.yml` too.
+The release workflow uses this image to build from the tag. To reproduce its binaries, match the source, Go toolchain, build environment and flags, including inherited settings such as `GOFLAGS`.
 
 ## Testing
 
-- In `go/`: `go vet ./...` and `go test -race ./...`. The tests that hold a fast path to the whole store's answer (the scoped check, the lookups, a page read alone, the index) run on a fixed sample of the example stores, of their variants and of random steps; `TT_FULL_TESTS=1 go test -timeout 60m .` runs every store, variant and step, which takes several minutes. Among the unit tests, `TestHelpComplete` holds the help to every command and option the parsers take, and `TestDocsNameKnownCommands` holds the documents (the READMEs, `docs/`, the skill, `template/`) to commands that exist.
-- The surface listing, `go/testdata/surface.txt`, names every command, option, key and message of the program, so that a new name shows in a diff; `TT_UPDATE_SURFACE=1 go test -run TestSurface .` writes it again after a change.
-- The scripted suite, `sh tests/test.sh`, and the cases, `sh tests/cases.sh [<case>…]`: an example store, a command and the output it must give, as the header of `tests/cases.sh` describes. Both also run under other POSIX shells through `TSH`, such as `TSH="bash --posix"` or `TSH=dash`.
-
+- In `go/`, run `go vet ./...` and `go test -race ./...`. Tests comparing fast paths with whole-store results sample stores, variants and random steps. `TT_FULL_TESTS=1 go test -timeout 60m .` runs every store, variant and step, which takes several minutes.
+- `TestHelpComplete` checks command entries and looks anywhere in help for options found by a limited source scan, with exceptions. `TestDocsNameKnownCommands` checks the first `topictree` command word in code spans and blocks and selected retired forms in prose too. It scans root READMEs and Markdown files in `docs/`, `template/`, `template/docs/`, `go/assistant/core/` and `go/assistant/templates/`. Review subcommands and options yourself, including examples in both contributor guides and the PR template.
+- `go/testdata/surface.txt` captures help, settings keys and defaults, problem metadata, string literals and imports from `formatTwoFiles`, and only `case` and equality or inequality comparison strings from earlier files. Regenerate it from the root with `(cd go && TT_UPDATE_SURFACE=1 go test -run TestSurface .)` and review the diff.
+- Run the scripted suite with `sh tests/test.sh` and cases with `sh tests/cases.sh [-j <n>] [<case>…]`. The header of `tests/cases.sh` describes the example stores, commands and expected outputs. `TSH="bash --posix"` or `TSH=dash` changes the shell for the launcher and installer. Run a changed harness or case helper directly under the alternate shell, since the case harness invokes helpers and parallel runners with `sh`.
+- Before a release, the owner runs the unit tests (`go vet`, `go test -race`), the cases and the scripted suite on Linux as well, under bash, `bash --posix`, dash and busybox sh.
 
 ## Releasing
 
-1. On a branch, set the new version in `go/main.go` and the expected outputs of the cases that print it (`grep -rl 'topictree <old version>' tests/cases`), rebuild the binaries and run the tests; the pull request into `main` is merged by the owner.
-2. The owner publishes a GitHub Release from `main` whose tag is `v` followed by the version in `go/main.go`, such as `v1.2.3`.
-3. The release workflow checks that the tag matches `go/main.go`, builds the five binaries from the tag, checks that each carries the tag's source checksum, and attaches them and their `SHA256SUMS` to the Release. When the tag differs, the build or a check fails, or the upload fails, it fails and attaches nothing.
-4. The `topictree` command is installed from the Release's assets (the README, "Install"); the pages workflow puts the tag's `install.sh` on GitHub Pages. A machine set up with `topictree setup claude` gets the new skill at its first call of a newer version that uses the store folder, or at a `help add <kind>` for a task or a store's own kind, which reads the store (`version`, `help`, `help <command>`, `help add note`, `help add decision`, `scan` and `identity` do not); the skill is rewritten only when the version in `go/main.go` is higher than the one that wrote it, so every Release that changes the skill raises the version. A Release that adds permission entries says so in its notes: `setup claude` adds them.
+1. Set the new version in `go/main.go` on a release branch and search fixtures with `grep -rFn '<old version>' tests/cases`. Update expectations that use the running binary's version, including template markers and rebase output, and preserve historical fixture versions. Regenerate and review `go/testdata/surface.txt`, rebuild, and run the tests before the owner merges the pull request into `main`.
+2. The owner publishes a GitHub Release from `main` with a tag of `v` plus the version in `go/main.go`. Its notes tell users to remove obsolete permission entries as specified in the update table and rerun `topictree setup claude` for additions or replacements, review changes to templates they copied with `topictree skill diff <template>`, and update their copy of `template/` when it changes. Setup reports template changes against a known saved base and keeps copied policy in force until the store owner reviews and edits it.
+3. The workflow checks the tag, builds five binaries and checks their embedded source checksums. A failure at this stage stops before upload. `gh release upload --clobber` deletes replaced assets before uploading and has no rollback, so a failed upload can leave assets missing or mismatched. Before directing users to the release, the owner downloads the assets into an empty folder, checks that all five expected binaries are present and listed in `SHA256SUMS`, and runs `sha256sum -c SHA256SUMS` there. If verification fails, the owner reruns the asset workflow for the same tag to replace the entire set, then downloads and verifies it again.
+4. The Pages workflow publishes the tag's `install.sh`. After installing the binary from the release assets, `install.sh` attempts a skills-only refresh with `topictree setup claude --skills`, which requires a store and an existing Claude Code config folder. If refresh fails, the installer reports it, keeps the binary and exits successfully. Setup can leave protected skills, including those from newer versions, in place. If refresh fails, resolve the reported problem and retry `topictree setup claude --skills`. After other upgrade methods, check `topictree status` for skill differences and run the same command to refresh the skills.
 
 ## Conventions
 
-- **Translations.** The root `README.md`, `docs/guide.md` and this file each have a Traditional Chinese translation beside them (`.zh-TW.md`); where they differ, the English one is correct. A change to one is made to the other in the same pull request.
-- **Before each push:** no file holds personal data, keys, passwords, private host names or machine identifiers. The refusal patterns guard a store's data, not this repository.
-
+- **Translations.** The root `README.md`, `CONTRIBUTING.md`, `docs/guide.md` and this file each have a Traditional Chinese translation beside them (`.zh-TW.md`); where they differ, the English one is correct. A change to one is made to the other in the same pull request.
+- **Published documents** describe the current state only, with no history or plans; the README names no version. "TopicTree" is the product, `topictree` the command.
+- **Before each push:** the privacy check in [CONTRIBUTING.md](../CONTRIBUTING.md#privacy-and-security). The refusal patterns guard a store's data, not this repository.

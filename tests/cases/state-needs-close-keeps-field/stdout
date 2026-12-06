@@ -1,0 +1,12 @@
+tasks/2026-11-12 Plan the work.md
+@@ line 2
+ ---
+-state: todo
++state: done
+ recheck: 2026-11-28
+@@ line 6
+ # Plan the work
++
++## Log
++- 2026-11-27 Finished the work.
+Recorded done for task-2026-11-12 as task-2026-11-12/2026-11-27/1 (tasks/2026-11-12 Plan the work.md); pushed.
