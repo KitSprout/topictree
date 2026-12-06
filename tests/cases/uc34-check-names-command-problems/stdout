@@ -1,0 +1,4 @@
+<run>/home/Library/Application Support/topictree/commands.yaml:1: command 'publish' also appears in commands.yaml; both entries are refused. Fix: rename or remove one entry.
+commands.yaml:1: command 'publish' also appears in <run>/home/Library/Application Support/topictree/commands.yaml; both entries are refused. Fix: rename or remove one entry.
+commands.yaml:4: command 'draft' is refused: write exactly one of run and sh. Fix: correct the command entry.
+3 problems in 2 files.

@@ -1,0 +1,8 @@
+set -eu
+config="$(dirname "$1")/home/Library/Application Support/topictree"
+mkdir -p "$config"
+cat >"$config/commands.yaml" <<'YAML'
+publish:
+  about: Publish from the local file.
+  sh: touch launched
+YAML

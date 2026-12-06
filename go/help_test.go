@@ -167,6 +167,7 @@ func TestHelpForms(t *testing.T) {
 	for _, c := range []struct{ word, phrase string }{
 		{"confirm", "proposed write or user-defined command"},
 		{"status", "command proposals"},
+		{"check", "repository and local commands files"},
 		{"batch", "user-defined commands are refused"},
 		{"help", "topictree help <word>"},
 		{"setup claude", "ask rule for edits to the local commands.yaml"},

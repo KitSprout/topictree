@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	version     = "0.11.0"
+	version     = "0.12.0"
 	trailer     = "Written-by: topictree"
 	pointerHead = "> Read this page through topictree now "
 	pointerTail = ": the decisions in force shown there override it."
@@ -239,7 +239,7 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree confirm <id> '<text>' | discard <id>   confirm or drop a proposed write or user-defined command; run the printed confirm command once the user agrees
   topictree resolve [--drop <n>]           after a sync stopped on a conflict: sets aside this store folder's unpushed commits that changed the conflicting file, pushes the rest, prints this store folder's versions to redo;
                                           --drop <n> drops what resolve set aside, once it is redone
-  topictree check [--full]                 the store's problems, including checkout line endings, each with its fix. --full, run by hand, also reads every file to find broken internal links and pages citing a replaced decision, and to compare the store's index with a full rebuild. It reports any difference and rebuilds the index.
+  topictree check [--full]                 the store's problems, including checkout line endings and problems in repository and local commands files, each with its fix. --full, run by hand, also reads every file to find broken internal links and pages citing a replaced decision, and to compare the store's index with a full rebuild. It reports any difference and rebuilds the index.
   topictree check -w|--worktree <worktree>   a branch checked as a whole against the configured branch
   topictree check file <repository path> <file on disk>   one file, as it would stand in the store
   topictree check --staged [-w|--worktree <worktree>]   what is staged, held to the commit check, every problem listed

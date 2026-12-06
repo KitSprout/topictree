@@ -2,16 +2,59 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 )
+
+const checkLocalCommandsEnv = "_TOPICTREE_CHECK_LOCAL_COMMANDS"
+
+// checkLocalCommands is shared by the checks in an all-store call so they
+// resolve collisions against the same copy of the local file.
+type checkLocalCommands struct {
+	Path      string
+	Text      []byte
+	ReadError string
+}
+
+func snapshotLocalCommands() checkLocalCommands {
+	path, text, err := readLocalCommandsFile()
+	snapshot := checkLocalCommands{Path: path, Text: []byte(text)}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		snapshot.ReadError = err.Error()
+	}
+	return snapshot
+}
+
+func (snapshot checkLocalCommands) parse() commandFile {
+	if snapshot.ReadError != "" {
+		return unreadableCommands(snapshot.Path, errors.New(snapshot.ReadError))
+	}
+	return parseCommandFile(string(snapshot.Text), nil, "local", snapshot.Path, "")
+}
+
+func commandsForCheck() commandSet {
+	agent := runByAgent()
+	if os.Getenv(checkLocalCommandsEnv) != "1" {
+		return loadCommands(agent)
+	}
+	var snapshot checkLocalCommands
+	if err := json.NewDecoder(io.LimitReader(os.Stdin, 2*maxCommandsSize)).Decode(&snapshot); err != nil {
+		die("cannot read the local commands snapshot: %v", err)
+	}
+	local := snapshot.parse()
+	local.problems = nil // The parent prints them together after the store checks.
+	return loadCommandsWithLocal(agent, local)
+}
 
 // check, in its three forms: the store's problems; a worktree's branch as a
 // whole; one file as it would stand in the store. Each prints one line per
@@ -104,6 +147,19 @@ func storeCheck(full bool) {
 	}
 	for _, p := range ps {
 		lines = append(lines, p.String())
+	}
+	commands := commandsForCheck()
+	settings := sto.Settings
+	settingsUnreadable := settings.Missing || settings.NotPlain != "" || settings.FormatBad ||
+		slices.ContainsFunc(settings.Problems, commandsSettingsUnreadable)
+	// Settings validation already reports why an unreadable settings file
+	// could not supply a commands path.
+	for _, p := range commands.Problems {
+		if slices.Contains(settings.Problems, p) || (settingsUnreadable && slices.Contains(commands.settingsReadProblems, p)) {
+			continue
+		}
+		ps = append(ps, p)
+		lines = append(lines, escapeDisplay(p.String()))
 	}
 	if sto.Lists != nil {
 		missing = sto.Lists.missing()

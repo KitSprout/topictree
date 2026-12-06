@@ -1,4 +1,4 @@
-topictree 0.11.0. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. A text that is optional is read to the end of stdin: with none, give </dev/null. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
+topictree 0.12.0. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. A text that is optional is read to the end of stdin: with none, give </dev/null. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
   topictree now [<topic>]                 open tasks by state; with a topic: its decisions in force, its open tasks and its page
   topictree log <topic> [--all]           notes, fixes, page check-ins and task entries (the last 30)
   topictree topic list                    the store's tree: its closed values and the open topics under them
@@ -41,7 +41,7 @@ topictree 0.11.0. Text goes on stdin, best through a quoted heredoc, which keeps
   topictree confirm <id> '<text>' | discard <id>   confirm or drop a proposed write or user-defined command; run the printed confirm command once the user agrees
   topictree resolve [--drop <n>]           after a sync stopped on a conflict: sets aside this store folder's unpushed commits that changed the conflicting file, pushes the rest, prints this store folder's versions to redo;
                                           --drop <n> drops what resolve set aside, once it is redone
-  topictree check [--full]                 the store's problems, including checkout line endings, each with its fix. --full, run by hand, also reads every file to find broken internal links and pages citing a replaced decision, and to compare the store's index with a full rebuild. It reports any difference and rebuilds the index.
+  topictree check [--full]                 the store's problems, including checkout line endings and problems in repository and local commands files, each with its fix. --full, run by hand, also reads every file to find broken internal links and pages citing a replaced decision, and to compare the store's index with a full rebuild. It reports any difference and rebuilds the index.
   topictree check -w|--worktree <worktree>   a branch checked as a whole against the configured branch
   topictree check file <repository path> <file on disk>   one file, as it would stand in the store
   topictree check --staged [-w|--worktree <worktree>]   what is staged, held to the commit check, every problem listed

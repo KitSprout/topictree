@@ -1,0 +1,3 @@
+if [ -e "$1/launched" ] || [ -e "$(dirname "$1")/home/Library/Application Support/topictree/launched" ]; then
+	echo 'A user-defined command ran.'
+fi

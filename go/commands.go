@@ -46,11 +46,12 @@ type cmdArg struct {
 type cmdExample struct{ Run, About string }
 
 type commandSet struct {
-	Cmds        map[string]*userCommand
-	Unavailable map[string]*userCommand // valid definitions refused on this OS
-	Refused     map[string]string
-	Problems    []Problem
-	DiskDiff    map[string]string // new, changed or removed relative to HEAD
+	Cmds                 map[string]*userCommand
+	Unavailable          map[string]*userCommand // valid definitions refused on this OS
+	Refused              map[string]string
+	Problems             []Problem
+	DiskDiff             map[string]string // new, changed or removed relative to HEAD
+	settingsReadProblems []Problem
 }
 
 func isBuiltinWord(w string) bool { return commands[w] }
@@ -70,15 +71,20 @@ type commandDefinition struct {
 }
 
 type commandFile struct {
-	path        string
-	definitions map[string]*commandDefinition
-	problems    []Problem
-	unreadable  bool
+	path               string
+	definitions        map[string]*commandDefinition
+	problems           []Problem
+	unreadable         bool
+	settingsUnreadable bool
 }
 
 // loadCommands runs in the selected store's folder. The other version of the
 // repository file contributes differences, while the local file is read once.
 func loadCommands(agent bool) commandSet {
+	return loadCommandsWithLocal(agent, readLocalCommands())
+}
+
+func loadCommandsWithLocal(agent bool, local commandFile) commandSet {
 	head := readRepositoryCommands(true)
 	disk := readRepositoryCommands(false)
 	active, other := disk, head
@@ -91,6 +97,11 @@ func loadCommands(agent bool) commandSet {
 	}
 	if other.unreadable && !slices.Contains(set.Problems, other.problems[0]) {
 		set.Problems = append(set.Problems, other.problems...)
+	}
+	for _, file := range []commandFile{active, other} {
+		if file.settingsUnreadable {
+			set.settingsReadProblems = append(set.settingsReadProblems, file.problems...)
+		}
 	}
 	if !head.unreadable && !disk.unreadable {
 		for word, d := range disk.definitions {
@@ -107,7 +118,6 @@ func loadCommands(agent bool) commandSet {
 		}
 	}
 
-	local := readLocalCommands()
 	set.Problems = append(set.Problems, local.problems...)
 	for _, f := range []commandFile{active, local} {
 		for word, entry := range f.definitions {
@@ -181,6 +191,20 @@ func unreadableCommands(path string, err error) commandFile {
 	}
 }
 
+func unreadableCommandSettings(err error) commandFile {
+	file := unreadableCommands(settingsFile, err)
+	file.settingsUnreadable = true
+	return file
+}
+
+func commandsSettingsUnreadable(p Problem) bool {
+	switch p.Code {
+	case "yaml", "documents", "top", "format-not3":
+		return true
+	}
+	return false
+}
+
 func readRepositoryCommands(committed bool) commandFile {
 	commit := ""
 	read := func(path string, limit int64) (string, error) { return commandsDiskRead(".", path, limit) }
@@ -197,20 +221,20 @@ func readRepositoryCommands(committed bool) commandFile {
 	}
 	text, err := read(settingsFile, maxListSize)
 	if err != nil {
-		return unreadableCommands(settingsFile, err)
+		return unreadableCommandSettings(err)
 	}
 	s := defaultSettings()
 	decodeSettings(s, normalizeText([]byte(text)))
 	for _, p := range s.Problems {
-		switch p.Code {
-		case "commands-unreadable":
+		if p.Code == "commands-unreadable" {
 			return commandFile{path: settingsFile, problems: []Problem{p}, unreadable: true}
-		case "yaml", "documents", "top", "format-not3":
-			return unreadableCommands(settingsFile, errors.New(p.Msg))
+		}
+		if commandsSettingsUnreadable(p) {
+			return unreadableCommandSettings(errors.New(p.Msg))
 		}
 	}
 	if s.FormatBad || s.NewerFormat != "" {
-		return unreadableCommands(settingsFile, errors.New("the settings format is invalid"))
+		return unreadableCommandSettings(errors.New("the settings format is invalid"))
 	}
 	path := s.CommandsPath()
 	text, err = read(path, maxCommandsSize)
@@ -218,16 +242,21 @@ func readRepositoryCommands(committed bool) commandFile {
 }
 
 func readLocalCommands() commandFile {
-	path := localCommandsFile()
+	path, text, err := readLocalCommandsFile()
+	return parseCommandFile(text, err, "local", path, "")
+}
+
+func readLocalCommandsFile() (path, text string, err error) {
+	path = localCommandsFile()
 	if path == "" {
-		return commandFile{}
+		return "", "", os.ErrNotExist
 	}
 	// The user's config folder is a system-provided base. Check TopicTree's
 	// own folder as well as the file before opening anything under it.
 	dir, file := filepath.Split(path)
 	dir = filepath.Clean(dir)
-	text, err := commandsDiskRead(filepath.Dir(dir), filepath.Base(dir)+"/"+file, maxCommandsSize)
-	return parseCommandFile(text, err, "local", path, "")
+	text, err = commandsDiskRead(filepath.Dir(dir), filepath.Base(dir)+"/"+file, maxCommandsSize)
+	return path, text, err
 }
 
 // These readers stand in for the disk and Git in loader tests.

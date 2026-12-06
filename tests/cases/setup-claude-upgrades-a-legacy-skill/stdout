@@ -1,4 +1,4 @@
-Claude Code: updated the skill <run>/claude/skills/topictree (topictree 0.10.0 -> 0.11.0):
+Claude Code: updated the skill <run>/claude/skills/topictree (topictree 0.10.0 -> 0.12.0):
   added    .sources
   added    decisions.md (template decisions)
   added    notes-tasks.md (template notes-tasks)

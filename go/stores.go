@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -563,6 +565,16 @@ func runAll(cmd string, rest []string) int {
 	if err != nil {
 		die("cannot run topictree once per store: %v. Nothing written.", err)
 	}
+	var localProblems []Problem
+	var localSnapshot []byte
+	if cmd == "check" && (len(rest) == 0 || (len(rest) == 1 && rest[0] == "--full")) {
+		local := snapshotLocalCommands()
+		localProblems = local.parse().problems
+		localSnapshot, err = json.Marshal(local)
+		if err != nil {
+			die("cannot share the local commands file with the store checks: %v", err)
+		}
+	}
 	code := 0
 	for i, s := range stores {
 		if i > 0 {
@@ -583,6 +595,10 @@ func runAll(cmd string, rest []string) int {
 		c := exec.Command(self, args...)
 		c.Env = append(os.Environ(), storeDirEnv+"="+s.dir)
 		c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+		if localSnapshot != nil {
+			c.Env = append(c.Env, checkLocalCommandsEnv+"=1")
+			c.Stdin = bytes.NewReader(localSnapshot)
+		}
 		if err := c.Run(); err != nil {
 			n := 1
 			if ee, ok := err.(*exec.ExitError); ok {
@@ -592,6 +608,15 @@ func runAll(cmd string, rest []string) int {
 				code = n
 			}
 		}
+	}
+	if len(localProblems) > 0 {
+		fmt.Println("\n== local commands")
+		var lines []string
+		for _, p := range localProblems {
+			lines = append(lines, escapeDisplay(p.String()))
+		}
+		printProblems(os.Stdout, lines, localProblems, nil)
+		code = max(code, 1)
 	}
 	return code
 }

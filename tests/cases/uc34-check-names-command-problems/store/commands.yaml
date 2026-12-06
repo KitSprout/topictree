@@ -1,0 +1,8 @@
+publish:
+  about: Publish the pages.
+  sh: touch launched
+draft:
+  about: Missing an action.
+inspect:
+  about: Inspect the pages.
+  sh: touch launched
