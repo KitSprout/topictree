@@ -15,10 +15,11 @@ import (
 )
 
 const (
-	commandDepthVar = "TOPICTREE_DEPTH"
-	commandStoreVar = "TOPICTREE_STORE"
-	commandByVar    = "TOPICTREE_BY"
-	maxCommandDepth = 5
+	commandDepthVar    = "TOPICTREE_DEPTH"
+	commandStoreVar    = "TOPICTREE_STORE"
+	commandStoreDirVar = "TOPICTREE_STORE_DIR"
+	commandByVar       = "TOPICTREE_BY"
+	maxCommandDepth    = 5
 )
 
 // splitCommandArgs takes only the store options before the child's arguments.
@@ -173,18 +174,15 @@ func buildLaunch(c *userCommand, child []string, storeDir string) (launch, error
 		return l, nil
 	}
 	var err error
-	if pathOverridden && !filepath.IsAbs(program) {
-		l.Program, err = lookOnCommandPath(program, l.PathUsed)
-	} else {
+	if filepath.IsAbs(program) {
 		l.Program, err = exec.LookPath(program)
+	} else {
+		l.Program, err = lookUpCommandProgram(program, storeDir, l.PathUsed, pathOverridden)
 	}
 	if err != nil {
 		return l, commandLaunchError{err}
 	}
-	l.Program, err = filepath.Abs(l.Program)
-	if err != nil {
-		return l, commandLaunchError{err}
-	}
+	l.Program = filepath.Clean(l.Program)
 	return l, nil
 }
 
@@ -221,6 +219,32 @@ func checkLaunchPath(base, path string, folder bool) error {
 	}
 	_, err := commandPathInfo(base, filepath.ToSlash(path), folder)
 	return err
+}
+
+// Search from the store root in both the initial call and confirmation.
+func lookUpCommandProgram(program, storeDir, path string, pathOverridden bool) (_ string, err error) {
+	previous, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	if previous != storeDir {
+		if err := os.Chdir(storeDir); err != nil {
+			return "", err
+		}
+		defer func() {
+			if restoreErr := os.Chdir(previous); err == nil {
+				err = restoreErr
+			}
+		}()
+	}
+	if pathOverridden {
+		return lookOnCommandPath(program, path)
+	}
+	resolved, err := exec.LookPath(program)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Abs(resolved)
 }
 
 // Like exec.LookPath, refuse a program found through a relative PATH entry.
@@ -289,7 +313,7 @@ func commandEnvKey(key string) string {
 
 func childEnv(l launch, depth int, by, session string) []string {
 	overrides := append(slices.Clone(l.Env),
-		commandStoreVar+"="+l.Store, "TOPICTREE_STORE_DIR="+l.StoreDir,
+		commandStoreVar+"="+l.Store, commandStoreDirVar+"="+l.StoreDir,
 		"TOPICTREE_COMMAND="+l.Word, "TOPICTREE_COMMAND_FILE="+l.File,
 		commandDepthVar+"="+strconv.Itoa(depth), commandByVar+"="+by)
 	skip := map[string]bool{ownCommitVar: true, confirmedVar: true, pushCheckedVar: true, commitCheckedVar: true}

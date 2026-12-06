@@ -164,7 +164,7 @@ sh install.sh --from ./release
 | `cwd` | 相對於資料庫根目錄且已存在的一般資料夾，本機定義同樣以資料庫根目錄為基準。預設為資料庫根目錄。 |
 | `os` | 由 `darwin`、`linux`、`windows` 中擇一或多個，不可重複。省略時適用於所有平台。 |
 
-`run` 的相對程式路徑以資料庫根目錄為基準，本機定義則以本機設定資料夾為基準。`cwd` 只改變子行程啟動的目錄。相對程式路徑和 `cwd` 都須留在各自的基準目錄內，且路徑不可經過符號連結或目錄接合點。只有程式名稱時，會從 `PATH` 尋找。
+`run` 的相對程式路徑以資料庫根目錄為基準，本機定義則以本機設定資料夾為基準。`cwd` 只改變子行程啟動的目錄。相對程式路徑和 `cwd` 都須留在各自的基準目錄內，且路徑不可經過符號連結或目錄接合點。只有程式名稱時，TopicTree 以資料庫根目錄為基準在 `PATH` 尋找，提出及確認指令提案時亦同。
 
 在 Windows 上，`sh` 項目需要 `PATH` 上有 POSIX `sh`，例如 Git for Windows 的 shell。若要執行 shell 或批次腳本，需在 `run` 中指定直譯器。Windows 執行檔以交叉編譯建置，啟動行為已在 Unix 上驗證。
 
@@ -188,7 +188,7 @@ publish:
 
 立即執行時，子行程沿用 stdin、stdout 和 stderr。結束碼直接傳回，含義依子行程的慣例。找不到或無法啟動程式時傳回 127，包括相對路徑指向的程式不存在時。相對路徑無效或含有符號連結時會拒絕執行，並傳回 1。在 Unix 上因訊號終止時傳回 128 加上訊號編號。TopicTree 自己的診斷會寫到 stderr，並以 `topictree:` 開頭。立即執行時會使用資料庫目前的 checkout，無須鎖定資料庫，也不會 fetch 或執行整體資料庫檢查。建立和取用提案時會執行一般的資料庫設定檢查並取得鎖，啟動子行程前會釋放鎖。
 
-TopicTree 將 `TOPICTREE_STORE` 設為所選資料庫的名稱（未命名時為空）、`TOPICTREE_STORE_DIR` 設為它的絕對路徑、`TOPICTREE_COMMAND` 設為指令名稱，並將 `TOPICTREE_COMMAND_FILE` 設為來源檔案的路徑。`TOPICTREE_DEPTH` 從 1 開始，深度 5 的子行程不能再啟動另一個自訂指令。`TOPICTREE_BY` 的值為 `agent` 或 `job:<name>`，使用者直接呼叫時為空。巢狀呼叫 TopicTree 預設沿用所選資料庫，即使由使用者確認後才執行，也會保留原本的助手或 job 身分。巢狀寫入依各自的路由與檢查執行。`confirm` 和 `discard` 必須在自訂指令之外執行，`batch` 只接受它支援的內建寫入指令。
+TopicTree 將 `TOPICTREE_STORE` 設為所選資料庫的名稱（未命名時為空）、`TOPICTREE_STORE_DIR` 設為它的絕對路徑、`TOPICTREE_COMMAND` 設為指令名稱，並將 `TOPICTREE_COMMAND_FILE` 設為來源檔案的路徑。`TOPICTREE_DEPTH` 從 1 開始，深度 5 的子行程不能再啟動另一個自訂指令。`TOPICTREE_BY` 的值為 `agent` 或 `job:<name>`，使用者直接呼叫時為空。巢狀呼叫 TopicTree 預設沿用繼承的資料庫絕對路徑，即使指令變更設定檔的位置也是如此。明確指定 `--store` 時，則會從巢狀呼叫的設定檔選取資料庫。巢狀呼叫會保留原本的助手或 job 身分，即使由使用者確認後才執行也一樣。巢狀寫入依各自的路由與檢查執行。`confirm` 和 `discard` 必須在自訂指令之外執行，`batch` 只接受它支援的內建寫入指令。
 
 #### 誰會被詢問，以及使用哪份檔案
 
@@ -214,9 +214,9 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 執行 `topictree commands` 可查看指令名稱、來源檔案、`ask`、簡介、支援的作業系統、拒絕原因及檔案問題。列出這些問題時，結束碼仍為 0。加上 `--store <name>` 可查看其他資料庫。清單與詳細說明採用和執行時相同的解析方式，會指出正在使用哪個版本的資料庫定義。標記指出磁碟上相對於 HEAD 新增、變更或移除的項目。任一版本無法讀取時，會回報問題，且不據此推斷差異。顯示定義時，終端機控制字元和雙向文字控制字元會以跳脫形式呈現。
 
-`topictree check` 也會回報指令檔問題。它檢查的現行定義與 `topictree commands` 相同，遇到名稱衝突時會指出兩個檔案。這些問題會計入 `check` 的結果，使結束碼為 1，內建寫入指令仍可使用。使用 `--store all` 時，會將每個資料庫的指令檔與共用的本機指令檔比對。本機指令的定義錯誤只會列出一次，本機指令的 `cwd` 資料夾問題會列在受影響的資料庫下。
+`topictree check` 也會回報指令檔問題。它檢查的現行定義與 `topictree commands` 相同，遇到名稱衝突時會指出兩個檔案。由助手或 job 執行時，也會回報工作副本中 HEAD 沒有的定義問題，並標上 `[working copy]`。這些問題會計入 `check` 的結果，使結束碼為 1，內建寫入指令仍可使用。使用 `--store all` 時，會將每個資料庫的指令檔與共用的本機指令檔比對。本機指令的定義錯誤只會列出一次，本機指令的 `cwd` 資料夾問題會列在受影響的資料庫下。
 
-用 `topictree help <word>` 或 `topictree commands <word>` 查看詳細說明。`topictree help` 的末尾附上所選資料庫的指令摘要，並指出無法讀取的指令檔。沒有資料庫時也能查看內建說明。
+用 `topictree help <word>` 或 `topictree commands <word>` 查看詳細說明。明確指定資料庫或已登錄多個資料庫時，具名資料庫的指令用法和範例會在指令名稱後立刻加上 `--store <name>`。`topictree help` 的末尾附上所選資料庫的指令摘要，並指出無法讀取的指令檔。沒有資料庫時也能查看內建說明。
 
 ### 依欄位篩選
 

@@ -45,7 +45,7 @@ func (snapshot checkLocalCommands) parse() commandFile {
 func commandsForCheck() commandSet {
 	agent := runByAgent()
 	if os.Getenv(checkLocalCommandsEnv) != "1" {
-		return loadCommands(agent)
+		return loadCommandsWithLocal(agent, readLocalCommands(), true)
 	}
 	var snapshot checkLocalCommands
 	if err := json.NewDecoder(io.LimitReader(os.Stdin, 2*maxCommandsSize)).Decode(&snapshot); err != nil {
@@ -53,7 +53,7 @@ func commandsForCheck() commandSet {
 	}
 	local := snapshot.parse()
 	local.problems = nil // The parent prints parse problems after the store checks.
-	return loadCommandsWithLocal(agent, local)
+	return loadCommandsWithLocal(agent, local, true)
 }
 
 // check, in its three forms: the store's problems; a worktree's branch as a
@@ -159,6 +159,9 @@ func storeCheck(full bool) {
 			continue
 		}
 		ps = append(ps, p)
+		if commands.workingCopyProblems[p] {
+			p.Msg = fmt.Sprintf("[working copy] %s", p.Msg)
+		}
 		lines = append(lines, escapeDisplay(p.String()))
 	}
 	if sto.Lists != nil {

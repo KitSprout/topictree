@@ -20,7 +20,7 @@ unset CLAUDE_CODE_SESSION_ID
 # Whose a commit is depends on the shell that makes it: the suite runs outside an agent's shell and under no job's name, and a
 # test that needs one sets it.
 unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT AI_AGENT TOPICTREE_JOB TOPICTREE_LOCK_WAIT
-unset TOPICTREE_BY TOPICTREE_DEPTH TOPICTREE_STORE
+unset TOPICTREE_BY TOPICTREE_DEPTH TOPICTREE_STORE TOPICTREE_STORE_DIR
 unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_AUTHOR_DATE GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_COMMITTER_DATE
 SID=
 VER=$(sed -n 's/^\tversion *= *"\([^"]*\)".*/\1/p' "$BASE/../go/main.go")

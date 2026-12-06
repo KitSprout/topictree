@@ -55,8 +55,11 @@ recurse:
 write-note:
   about: Call a built-in write in the selected store.
   sh: |
+    set -e
     printf 'store: %s\n' "$TOPICTREE_STORE"
+    export HOME="$2" XDG_CONFIG_HOME="$2/Library/Application Support" APPDATA="$2/Library/Application Support"
     printf 'Added by the nested command.\n' | "$1" add note --topic home >/dev/null
+    printf 'Added with an explicit store.\n' | "$1" add note --store secondary --topic home >/dev/null
 compare-args:
   about: Compare the argument boundaries in both forms.
   sh: |

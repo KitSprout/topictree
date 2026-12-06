@@ -182,14 +182,9 @@ func chooseStore() chosenStore {
 		c.primary = c.name != "" && c.name == prim
 		return c
 	}
-	if name, ok := os.LookupEnv(commandStoreVar); !callStore.given && ok && commandDepth() >= 1 {
-		for _, s := range stores {
-			if s.name == name {
-				c.dir, c.from, c.name, c.primary = s.dir, commandStoreVar, s.name, s.name == prim
-				return c
-			}
-		}
-		c.err = fmt.Sprintf("the inherited store %q is no longer saved on this machine. Name a store with --store", name)
+	if d := os.Getenv(commandStoreDirVar); !callStore.given && d != "" && commandDepth() >= 1 {
+		c.dir, c.from, c.name = d, commandStoreDirVar, os.Getenv(commandStoreVar)
+		c.primary = c.name != "" && c.name == prim
 		return c
 	}
 	if callStore.given {

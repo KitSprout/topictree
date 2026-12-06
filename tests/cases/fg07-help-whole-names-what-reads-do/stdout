@@ -42,6 +42,7 @@ topictree 0.12.0. Text goes on stdin, best through a quoted heredoc, which keeps
   topictree resolve [--drop <n>]           after a sync stopped on a conflict: sets aside this store folder's unpushed commits that changed the conflicting file, pushes the rest, prints this store folder's versions to redo;
                                           --drop <n> drops what resolve set aside, once it is redone
   topictree check [--full]                 the store's problems, including checkout line endings and problems in repository and local commands files, each with its fix. --full, run by hand, also reads every file to find broken internal links and pages citing a replaced decision, and to compare the store's index with a full rebuild. It reports any difference and rebuilds the index.
+                                          for assistants and jobs, also reports working-copy command definition errors, marked [working copy]
   topictree check -w|--worktree <worktree>   a branch checked as a whole against the configured branch
   topictree check file <repository path> <file on disk>   one file, as it would stand in the store
   topictree check --staged [-w|--worktree <worktree>]   what is staged, held to the commit check, every problem listed
@@ -57,6 +58,7 @@ topictree 0.12.0. Text goes on stdin, best through a quoted heredoc, which keeps
                                           repository definitions come from HEAD for assistants and jobs, disk for the user; disk marks are relative to HEAD
   topictree help [<command>…]             this text and the store's user-defined commands, or the entries of one built-in; help add <kind> also prints that kind of this store
                                           topictree help <word> shows a user-defined command's help; the child's own --help goes to the child
+                                          custom command usage and examples include --store when a store is named or several stores are saved
   topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
                                           sets up a store folder on this machine and saves its path; a new store needs --owner; a second store is saved beside the first by the name: of its topictree.yaml;
                                           a new clone uses core.autocrlf=false and core.eol=lf.

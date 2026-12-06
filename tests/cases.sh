@@ -66,7 +66,7 @@ unset GIT_CONFIG GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_COUNT GIT_CONFIG
 # Whose a commit is depends on the shell that makes it: the cases run outside an agent's shell and under no job's name, and a
 # case that needs one sets it (its env file, its scripts).
 unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT AI_AGENT TOPICTREE_JOB TOPICTREE_LOCK_WAIT CLAUDE_CODE_SESSION_ID TZ
-unset TOPICTREE_BY TOPICTREE_DEPTH TOPICTREE_STORE
+unset TOPICTREE_BY TOPICTREE_DEPTH TOPICTREE_STORE TOPICTREE_STORE_DIR
 # The saved store path and Claude Code's folder are the machine's own: the
 # cases see neither (W is set below; these are exported once it is).
 unset TT_STORE_DIR TOPICTREE_COPY TOPICTREE_GH TOPICTREE_GH_CONFIG TOPICTREE_GLAB TOPICTREE_GLAB_CONFIG TOPICTREE_GLAB_CREATE
@@ -292,6 +292,20 @@ run_case() {
 		# the store's path differs per run; the expected files write it <store>
 		# and so does a commit's id, which the expected files write <commit>
 		awk -v s="$s" -v r="$W/$name" -v w="$W" '
+		function proposal_ids(line, output, start, end, following) {
+			while (match(line, /(^|[[:space:]])c[0-9a-f]+/)) {
+				start = RSTART + (substr(line, RSTART, 1) == "c" ? 0 : 1)
+				end = RSTART + RLENGTH
+				following = substr(line, end, 1)
+				output = output substr(line, 1, start - 1)
+				if (end - start == 13 && (following == "" || following ~ /[[:space:][:punct:]]/))
+					output = output "<proposal-id>"
+				else
+					output = output substr(line, start, end - start)
+				line = substr(line, end)
+			}
+			return output line
+		}
 		BEGIN {
 			configs[1] = w "/home/Library/Application Support"
 			configs[2] = w "/.config"
@@ -305,10 +319,7 @@ run_case() {
 			}
 			while (match($0, /commit [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]+/)) $0 = substr($0, 1, RSTART - 1) "commit <commit>" substr($0, RSTART + RLENGTH)
 			while (match($0, /"commit":"[0-9a-f]+"/)) $0 = substr($0, 1, RSTART - 1) "\"commit\":\"<commit>\"" substr($0, RSTART + RLENGTH)
-			while (match($0, /(^|[[:space:]])c[0-9a-f]{12}([[:space:][:punct:]]|$)/)) {
-				i = RSTART + (substr($0, RSTART, 1) == "c" ? 0 : 1)
-				$0 = substr($0, 1, i - 1) "<proposal-id>" substr($0, i + 13)
-			}
+			$0 = proposal_ids($0)
 			if (match($0, /\(source [0-9a-f]+\)/)) $0 = substr($0, 1, RSTART - 1) "(source <source>)" substr($0, RSTART + RLENGTH)
 			if (match($0, /^last fetch: [0-9]+ s ago$/)) $0 = "last fetch: <seconds> s ago"
 			while (match($0, /"seconds_since_fetch":[0-9]+/)) $0 = substr($0, 1, RSTART - 1) "\"seconds_since_fetch\":<seconds>" substr($0, RSTART + RLENGTH)

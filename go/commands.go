@@ -52,6 +52,7 @@ type commandSet struct {
 	Problems             []Problem
 	DiskDiff             map[string]string // new, changed or removed relative to HEAD
 	settingsReadProblems []Problem
+	workingCopyProblems  map[Problem]bool // additional diagnostics included by check
 }
 
 func isBuiltinWord(w string) bool { return commands[w] }
@@ -81,10 +82,10 @@ type commandFile struct {
 // loadCommands runs in the selected store's folder. The other version of the
 // repository file contributes differences, while the local file is read once.
 func loadCommands(agent bool) commandSet {
-	return loadCommandsWithLocal(agent, readLocalCommands())
+	return loadCommandsWithLocal(agent, readLocalCommands(), false)
 }
 
-func loadCommandsWithLocal(agent bool, local commandFile) commandSet {
+func loadCommandsWithLocal(agent bool, local commandFile, checkDraft bool) commandSet {
 	head := readRepositoryCommands(true)
 	disk := readRepositoryCommands(false)
 	active, other := disk, head
@@ -95,7 +96,14 @@ func loadCommandsWithLocal(agent bool, local commandFile) commandSet {
 		Cmds: map[string]*userCommand{}, Refused: map[string]string{}, DiskDiff: map[string]string{},
 		Unavailable: map[string]*userCommand{}, Problems: active.problems,
 	}
-	if other.unreadable && !slices.Contains(set.Problems, other.problems[0]) {
+	if agent && checkDraft && len(disk.problems) != 0 {
+		draftProblems := introduced(head.problems, disk.problems)
+		set.workingCopyProblems = make(map[Problem]bool, len(draftProblems))
+		for _, p := range draftProblems {
+			set.workingCopyProblems[p] = true
+		}
+		set.Problems = append(set.Problems, draftProblems...)
+	} else if other.unreadable && !slices.Contains(set.Problems, other.problems[0]) {
 		set.Problems = append(set.Problems, other.problems...)
 	}
 	for _, file := range []commandFile{active, other} {

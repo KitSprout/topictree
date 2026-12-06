@@ -160,15 +160,17 @@ func TestRunInheritsNamedAndUnnamedStores(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", config)
 	t.Setenv("APPDATA", config)
 	unnamed, main, secondary := t.TempDir(), t.TempDir(), t.TempDir()
+	parent := t.TempDir()
 	writeCommandTestFile(t, configFile(), "store_dir="+unnamed+"\nstore.main="+main+"\nstore.secondary="+secondary+"\nprimary=main\n")
-	for _, tc := range []struct{ depth, inherited, explicit, want string }{
-		{"0", "secondary", "", main},
-		{"1", "secondary", "", secondary},
-		{"1", "", "", unnamed},
-		{"1", "secondary", "main", main},
+	for _, tc := range []struct{ depth, inherited, path, explicit, want string }{
+		{"0", "secondary", parent, "", main},
+		{"1", "secondary", parent, "", parent},
+		{"1", "", unnamed, "", unnamed},
+		{"1", "secondary", parent, "main", main},
 	} {
 		t.Setenv("TOPICTREE_DEPTH", tc.depth)
 		t.Setenv("TOPICTREE_STORE", tc.inherited)
+		t.Setenv("TOPICTREE_STORE_DIR", tc.path)
 		callStore.name, callStore.given, chosenCache = tc.explicit, tc.explicit != "", nil
 		if c := chooseStore(); c.dir != tc.want || c.err != "" {
 			t.Errorf("depth %s, inherited %q, explicit %q: %+v, want %s", tc.depth, tc.inherited, tc.explicit, c, tc.want)

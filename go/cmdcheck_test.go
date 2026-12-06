@@ -10,6 +10,7 @@ import (
 func TestStoreCheckCommandProblems(t *testing.T) {
 	const invalid = "draft:\n  about: A command without an action.\n"
 	valid := commandEntry("publish", "Publish the pages")
+	badAsk := valid + "  aks: true\n"
 	for _, tc := range []struct {
 		name, disk, head, local, job string
 		want                         []string
@@ -22,6 +23,25 @@ func TestStoreCheckCommandProblems(t *testing.T) {
 		}},
 		{"job reads HEAD", valid + invalid, commandEntry("version", "Reserved"), valid, "preview", []string{
 			"commands.yaml:1: command 'version' is a built-in name. Fix: choose another command word.",
+			"commands.yaml:4: [working copy] command 'draft' is refused: write exactly one of run and sh.",
+			"2 problems in 1 file.",
+		}},
+		{"job detects an invalid edit to a valid command", badAsk, valid, "", "preview", []string{
+			`commands.yaml:1: [working copy] command 'publish' is refused: unknown key "aks".`,
+			"1 problem in 1 file.",
+		}},
+		{"job counts a shared definition problem once", invalid + badAsk, invalid + valid, "", "preview", []string{
+			"commands.yaml:1: command 'draft' is refused: write exactly one of run and sh.",
+			`commands.yaml:3: [working copy] command 'publish' is refused: unknown key "aks".`,
+			"2 problems in 1 file.",
+		}},
+		{"job counts a moved definition problem once", "\n" + invalid + badAsk, invalid + valid, "", "preview", []string{
+			"commands.yaml:1: command 'draft' is refused: write exactly one of run and sh.",
+			`commands.yaml:4: [working copy] command 'publish' is refused: unknown key "aks".`,
+			"2 problems in 1 file.",
+		}},
+		{"job marks an unreadable draft", "broken: [\n", valid, "", "preview", []string{
+			"commands.yaml:1: [working copy] commands could not be read: yaml:",
 			"1 problem in 1 file.",
 		}},
 		{"unreadable local file", "", "", "broken: [\n", "", []string{

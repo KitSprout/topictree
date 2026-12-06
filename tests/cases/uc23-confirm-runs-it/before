@@ -1,1 +1,8 @@
-sh "$(dirname "$0")/../uc20-agent-ask-proposes/propose" "$1"
+set -eu
+propose="$(dirname "$0")/../uc20-agent-ask-proposes/propose"
+caller="$(dirname "$1")/caller"
+mkdir -p "$caller/lookup"
+printf '#!/bin/sh\nexit 42\n' >"$caller/lookup/sh"
+chmod +x "$caller/lookup/sh"
+cd "$caller"
+sh "$propose" "$1" lookup:/bin:/usr/bin

@@ -223,11 +223,21 @@ func showUserCommandHelp(word string) bool {
 
 func helpUserCommand(c *userCommand) string {
 	var b strings.Builder
+	store := printStore
+	if callStore.given {
+		store = callStore.name
+	}
+	invocation := func(line string) string {
+		if store == "" {
+			return line
+		}
+		return fmt.Sprintf("%s %s %s%s", c.Word, storeOpt, store, strings.TrimPrefix(line, c.Word))
+	}
 	usage := c.Usage
 	if usage == "" {
 		usage = c.Word + " [args…]"
 	}
-	displayCommandLine(&b, "Usage: topictree %s", usage)
+	displayCommandLine(&b, "Usage: topictree %s", invocation(usage))
 	b.WriteByte('\n')
 	displayCommandLine(&b, "%s", c.About)
 	if c.Help != "" {
@@ -253,7 +263,7 @@ func helpUserCommand(c *userCommand) string {
 	if len(c.Examples) != 0 {
 		b.WriteString("\nExamples\n")
 		for _, example := range c.Examples {
-			line := "  topictree " + example.Run
+			line := "  topictree " + invocation(example.Run)
 			if example.About != "" {
 				line += " — " + example.About
 			}

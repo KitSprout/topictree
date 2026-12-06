@@ -1,1 +1,1 @@
-PATH=/bin:/usr/bin
+PATH=lookup:/bin:/usr/bin

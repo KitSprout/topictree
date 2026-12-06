@@ -168,8 +168,10 @@ func TestHelpForms(t *testing.T) {
 		{"confirm", "proposed write or user-defined command"},
 		{"status", "command proposals"},
 		{"check", "repository and local commands files"},
+		{"check", "working-copy command definition errors"},
 		{"batch", "user-defined commands are refused"},
 		{"help", "topictree help <word>"},
+		{"help", "usage and examples include --store"},
 		{"setup claude", "ask rule for edits to the local commands.yaml"},
 	} {
 		if out := helpEntries(lines, strings.Fields(c.word)); !strings.Contains(strings.Join(out, "\n"), c.phrase) {

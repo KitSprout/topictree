@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -114,6 +116,56 @@ File: repository commands.yaml
 Ask: false
 OS: all
 `, "help", "inspect")
+}
+
+func TestHelpUserCommandStore(t *testing.T) {
+	contents := commandEntry("publish", "Publish pages here") + `  usage: publish <target>
+  examples: [{run: publish -- blog}]
+` + commandEntry("inspect", "Inspect pages here")
+	for _, tc := range []struct {
+		name, store string
+		multi       bool
+	}{
+		{"explicit secondary", "secondary", true},
+		{"implicit primary", "", true},
+		{"explicit only store", "secondary", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			commandListStore(t, contents, contents)
+			root := os.Getenv(storeDirEnv)
+			t.Setenv(storeDirEnv, "")
+			cfg := "store.secondary=" + root + "\n"
+			if tc.multi {
+				primary := t.TempDir()
+				writeCommandTestFile(t, filepath.Join(primary, settingsFile), commandSettings)
+				writeCommandTestFile(t, filepath.Join(primary, defaultCommandsFile), contents)
+				cfg += "store.primary=" + primary + "\nprimary=primary\n"
+			}
+			writeCommandTestFile(t, configFile(), cfg)
+			var options []string
+			wantStore := "primary"
+			if tc.store != "" {
+				options = []string{"--store", tc.store}
+				wantStore = tc.store
+			}
+			for _, word := range []string{"help", "commands"} {
+				for _, tc := range []struct{ entry, tail string }{
+					{"publish", " <target>"},
+					{"inspect", " [args…]"},
+				} {
+					chosenCache, printStore = nil, ""
+					got := captureCommandOutput(t, word, append([]string{tc.entry}, options...)...)
+					invocation := "topictree " + tc.entry + " --store " + wantStore
+					if !strings.Contains(got, "Usage: "+invocation+tc.tail+"\n") {
+						t.Errorf("%s %s has no qualified usage:\n%s", word, tc.entry, got)
+					}
+					if tc.entry == "publish" && !strings.Contains(got, "  "+invocation+" -- blog\n") {
+						t.Errorf("%s %s has no qualified example:\n%s", word, tc.entry, got)
+					}
+				}
+			}
+		})
+	}
 }
 
 func TestEscapeDisplay(t *testing.T) {
