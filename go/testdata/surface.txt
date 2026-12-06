@@ -3819,9 +3819,6 @@ diskSource.allFiles:
     /
     dir
 diskSource.crlfKept:
-    ls-files
-    --eol
-    --
     i/crlf
     i/mixed
 diskSource.entries:
@@ -4028,6 +4025,12 @@ entryValue:
     --set %s: '%s' is retired in %s: it takes no new entries
     link
     --set %s: '%s' is not a link
+eolIndex.index:
+    ls-files
+    --eol
+    -z
+    \x00
+    \t
 errLocked:
     locked
 factsReader.fields:

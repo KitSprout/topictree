@@ -1,0 +1,2 @@
+samples/a[1].md:1: the file needs normalizing: CRLF line endings. Fix: save it without a byte order mark, with LF line endings, in NFC; until then TopicTree reads it as if it were.
+1 problem in 1 file.

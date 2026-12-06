@@ -222,6 +222,7 @@ sh install.sh --from ./release
 - 每段文字只依拒收規則掃描一次：結果存在資料庫資料夾的 git 資料夾裡（`.git/topictree/scan-cache`，不會 push），依文字內容、放行的種類和程式的原始碼記錄，之後讀到同樣的文字就沿用；兩種方式得到的結果相同。TopicTree 自己的 push 只在 push 前檢查一次，pre-push hook 不會再檢查同一段範圍。手動的 push 照樣完整檢查。
 - 從遠端來的 commit 不論內容都會納入。其中若有外洩內容，會發出 ALERT，指出檔案、行、commit，以及移除那一行的步驟；其他問題放進待修清單。
 - `topictree check` 列出資料庫的問題，每項附上修正方式；`status` 和每次同步都會印出清單的數量和前幾行。問題可以靠修改設定或清單、靠一筆取代該值的新紀錄，或靠 `topictree repair <id or path>`（修正後的完整檔案從 stdin 傳入）修復，後者需要使用者確認。
+- 若工作資料夾中已追蹤的檔案使用 CRLF 換行，`check` 在 git 索引的同一個檔案路徑也保留 CRLF 時會回報。
 - **內部連結**在每次寫入和 checkin 時檢查，範圍是這次寫入的 Markdown 檔案：wikilink（`[[name]]`，可帶 `|別名` 或 `#標題`，或嵌入的 `![[file.png]]`）依檔名在整個資料庫裡找，不分大小寫，和 Obsidian 的解讀一致；Markdown 連結（`[文字](路徑)`）依相對於所在檔案的路徑，照 git 記錄的檔名精確比對。這次改動新弄斷的連結會讓寫入被拒，並指出檔案和行號；原本就斷的連結只給警告。改名或刪除會列出連到舊檔案的檔案：頁面要在同一次 checkin 裡改好連結才放行，紀錄（從不就地修改）只給警告。資料庫資料夾裡有、但還沒 checkin 的檔案算存在。帶 scheme 的連結（`https:`、`obsidian:`）、`#anchor` 部分和程式碼都不檢查。`topictree check --full` 只靠手動執行，在 `check` 之外再列出資料庫裡所有斷掉的內部連結、有多個檔案符合的 wikilink 名稱、大小寫差異，以及各種頁面中引用已被取代決策的行；同步和 push 的檢查從不執行它，所以它也找得到 TopicTree 之外的修改弄斷的連結。
 - `topictree check --full` 另外把資料庫的索引（在 `.git/topictree/index/`，寫入時讀它而不讀每個檔案）和從每個檔案重建的索引比對，兩者不同時重建索引。寫入時若找不到索引，或索引是另一個版本留下的，就從每個檔案重建，並用一行說明。
 - `topictree check changes` 列出手動改過凍結內文或紀錄的 commit；`topictree scan` 指出 stdin 傳入的文字在哪裡符合拒收規則，但不印出符合的內容。

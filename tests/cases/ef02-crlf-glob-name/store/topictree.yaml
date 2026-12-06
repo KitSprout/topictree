@@ -1,0 +1,10 @@
+format: 3
+owners: [owner@example.com]
+kind_key: type
+kinds:
+  sample:
+    id: date
+    date: created
+    topic: none
+fields:
+  created: {type: date, kinds: [sample]}

@@ -63,6 +63,7 @@ const maxListSize = 1 << 20
 // call) is not a record or a page yet.
 type diskSource struct {
 	held map[string]bool
+	eol  *eolIndex
 }
 
 // recordsHeld is the records folder the last walk of the records read
@@ -72,17 +73,18 @@ var recordsHeld = "records/"
 
 // workSource is the working folder of the store folder the process is in.
 func workSource() source {
-	held := map[string]bool{}
+	d := diskSource{eol: &eolIndex{}}
 	out, err := git("ls-files", "-z")
 	if err != nil {
-		return diskSource{}
+		return d
 	}
+	d.held = map[string]bool{}
 	for _, p := range strings.Split(out, "\x00") {
 		if p != "" {
-			held[p] = true
+			d.held[p] = true
 		}
 	}
-	return diskSource{held: held}
+	return d
 }
 
 func kindOfMode(m os.FileMode) string {
@@ -160,15 +162,39 @@ func (d diskSource) allFiles() []string {
 	return out
 }
 
-// crlfKept asks git what its index holds for the file: a checkout that turns
+// eolIndex holds git's index line-ending fields, loaded on the first lookup.
+type eolIndex struct {
+	fields map[string]string
+}
+
+func (e *eolIndex) index(rel string) (field string, held bool) {
+	if e == nil {
+		e = &eolIndex{}
+	}
+	if e.fields == nil {
+		e.fields = map[string]string{}
+		if out, err := git("ls-files", "--eol", "-z"); err == nil {
+			for entry := range strings.SplitSeq(out, "\x00") {
+				meta, p, ok := strings.Cut(entry, "\t")
+				end := strings.IndexByte(meta, ' ')
+				if _, seen := e.fields[p]; ok && end >= 0 && !seen { // keep the first stage of an unmerged path
+					e.fields[p] = meta[:end]
+				}
+			}
+		}
+	}
+	field, held = e.fields[rel]
+	return field, held
+}
+
+// crlfKept checks what git's index holds for the file: a checkout that turns
 // LF into CRLF does not make the file one that needs normalizing.
 func (d diskSource) crlfKept(rel string) bool {
-	out, err := git("ls-files", "--eol", "--", rel)
-	if err != nil || out == "" {
+	field, held := d.eol.index(rel)
+	if !held {
 		return !crlfOnCommit(rel) // git does not hold it: what it would commit
 	}
-	info := strings.Fields(out)
-	return len(info) > 0 && (info[0] == "i/crlf" || info[0] == "i/mixed")
+	return field == "i/crlf" || field == "i/mixed"
 }
 
 // ---- git's index, or a commit's tree

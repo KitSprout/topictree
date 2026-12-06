@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+set -- "$1"/tasks/*.md
+[ "$#" -eq 30 ]
+for page do
+	awk '{ sub(/\r$/, ""); printf "%s\r\n", $0 }' "$page" > "$page.tmp"
+	mv "$page.tmp" "$page"
+done

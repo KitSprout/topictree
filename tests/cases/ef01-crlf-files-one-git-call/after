@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+awk '/built-in: git ls-files --eol/ { calls++ } END { print calls + 0 }' "$(dirname "$1")/git.trace"
