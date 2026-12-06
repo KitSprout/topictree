@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+# Refresh the same CRLF file under autocrlf=true to also exercise the sample
+# of tracked files that status omits.
+rm "$1/private.txt"
+git -C "$1" -c core.autocrlf=true checkout-index -u -- private.txt
+touch -t 200001010000 "$1/private.txt"
+git -C "$1" -c core.autocrlf=true update-index --refresh
+status=$(git -C "$1" status --porcelain)
+test -z "$status"
+endings=$(git -C "$1" ls-files --eol -- private.txt)
+printf '%s\n' "$endings" | awk '$1 == "i/lf" && $2 == "w/crlf" { found = 1 } END { exit !found }'
+TT_STORE_DIR="$1" sh bin/topictree check

@@ -1,14 +1,87 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
 )
+
+func TestGitBlobPrefetchBatchesUniqueIDs(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses a shell wrapper for Git")
+	}
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{"copy.md": "blob 0\n"}
+	var paths []string
+	for i := range 1001 {
+		p := fmt.Sprintf("blob-%04d.md", i)
+		paths = append(paths, p)
+		files[p] = fmt.Sprintf("blob %d\n", i)
+	}
+	paths = append(paths, "copy.md")
+	dir := storeIn(t, files)
+	gitIn(t, dir, "init", "-q")
+	gitIn(t, dir, "add", ".")
+	g, err := indexSource()
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := blobsRead
+	blobsRead = map[string][]byte{}
+	t.Cleanup(func() { blobsRead = previous })
+
+	wrapper := t.TempDir()
+	requests := filepath.Join(wrapper, "requests")
+	const script = `#!/bin/sh
+set -eu
+if [ "$1" = cat-file ] && [ "$2" = --batch ]; then
+	printf 'batch\n' >>"$TT_TEST_BATCH_REQUESTS"
+	tee -a "$TT_TEST_BATCH_REQUESTS" | "$TT_TEST_REAL_GIT" "$@"
+else
+	exec "$TT_TEST_REAL_GIT" "$@"
+fi
+`
+	if err := os.WriteFile(filepath.Join(wrapper, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TT_TEST_REAL_GIT", gitPath)
+	t.Setenv("TT_TEST_BATCH_REQUESTS", requests)
+	t.Setenv("PATH", wrapper+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	g.prefetch(paths)
+	for p, want := range files {
+		if b := g.files[p]; !b.read || string(b.data) != want {
+			t.Errorf("prefetched %s = %q, read = %t, want %q", p, b.data, b.read, want)
+		}
+	}
+	b, err := os.ReadFile(requests)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sizes []int
+	var blobIDs []string
+	for _, batch := range strings.Split(strings.TrimPrefix(string(b), "batch\n"), "batch\n") {
+		ids := strings.Fields(batch)
+		sizes = append(sizes, len(ids))
+		blobIDs = append(blobIDs, ids...)
+	}
+	if !reflect.DeepEqual(sizes, []int{1000, 1}) {
+		t.Errorf("batch sizes = %v, want [1000 1]", sizes)
+	}
+	duplicate := g.files["copy.md"].sha
+	if got := strings.Count(strings.Join(blobIDs, "\n"), duplicate); got != 1 {
+		t.Errorf("Git received the shared blob ID %d times, want once", got)
+	}
+}
 
 func checkGitBlobBatch(t *testing.T, files map[string]string, read func(*gitSource)) {
 	t.Helper()

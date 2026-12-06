@@ -22,7 +22,7 @@
    - `init` 會在資料庫資料夾的 hook 資料夾裝上 TopicTree 的 hook 呼叫行（`pre-commit` 和 `pre-push`）。如果資料庫在那裡已有自己的 hook 檔，或那個資料夾受版本控制、或與其他 repo 共用，它什麼都不寫，而是印出應透過資料庫自己的 hook 來源加入的確切內容。它從不設定 `core.hooksPath`，也不在資料庫資料夾裡寫入任何 git 身分。
    - 它會檢查 push 能否在不跳提示的情況下完成。在既有的資料庫資料夾上再執行時，除非 `--branch` 指定了別的分支，否則保留它原本的分支。
    - 在資料庫資料夾的路徑上，它接受新的或空的資料夾。那裡已經有一個不是 `init` 設定的 clone 時，只有在 `--remote` 寫明它的遠端時才會接手，這樣打錯路徑也不會把別的專案的 clone 變成資料庫。
-   - 新 clone 從第一次 checkout 就使用 `core.autocrlf=false`，讓資料庫資料夾保留 LF 檔案的換行，不受 Git 的使用者或系統設定影響。
+   - 新 clone 從第一次 checkout 就使用 `core.autocrlf=false` 和 `core.eol=lf`，讓資料庫資料夾保留 LF 換行，即使 Git 的使用者或系統設定啟用了換行轉換。Git 仍會遵循個別路徑的 `eol` 屬性。
 3. 資料庫資料夾的憑證：
    - **在 GitHub 上**，資料庫資料夾可以有自己的金鑰：`topictree setup key`（需要 OpenSSH 的 `ssh` 和 `ssh-keygen`）。它在資料庫資料夾旁邊產生一把 SSH 金鑰（`<store folder>.key/`，不在任何 repo 裡），印出公鑰和要加入公鑰的 repo 頁面，並以 exit 3 停下，直到 GitHub 接受這把金鑰為止。請手動在那個頁面加入一次，作為勾選「Allow write access」的 deploy key，然後再執行同一個指令：它會檢查這把金鑰能讀也能寫，確認後才讓資料庫資料夾改用它。在那之前，資料庫資料夾保留原本的憑證。GitHub 公布的主機金鑰已內建，而這把金鑰使用的 ssh 指令不讀取使用者自己的任何 ssh 設定。任何 session 都不會讀取或印出這把金鑰。
    - **在 GitLab 或其他主機上**，資料庫資料夾用機器已有的 git 登入來 fetch 和 push；`setup key` 在那裡會拒絕並說明原因。
@@ -224,7 +224,7 @@ sh install.sh --from ./release
 - 從遠端來的 commit 不論內容都會納入。其中若有外洩內容，會發出 ALERT，指出檔案、行、commit，以及移除那一行的步驟；其他問題放進待修清單。
 - `topictree check` 列出資料庫的問題，每項附上修正方式；`status` 和每次同步都會印出清單的數量和前幾行。問題可以靠修改設定或清單、靠一筆取代該值的新紀錄，或靠 `topictree repair <id or path>`（修正後的完整檔案從 stdin 傳入）修復，後者需要使用者確認。
 - 若工作資料夾中已追蹤的檔案使用 CRLF 換行，`check` 在 git 索引的同一個檔案路徑也保留 CRLF 時會回報。
-- 如果 `check` 找到已追蹤且有變更的檔案，將其中的 CRLF 轉成 LF 後和 Git 索引完全相同，就會對整個資料庫資料夾回報一次 `checkout-crlf`。若要修復用 `core.autocrlf=true` 做的 checkout，先另行保存其他尚未 commit 的變更，再到資料庫資料夾執行 `git -c core.autocrlf=false checkout -- .`，並再次執行 `topictree check`。換行變更應留在 commit 之外。
+- 如果 `check` 找到已追蹤的檔案，將其中的 CRLF 轉成 LF 後和 Git 索引完全相同，就會對整個資料庫資料夾回報一次 `checkout-crlf`。`check` 會檢查有變更的檔案，即使 Git 回報資料夾乾淨，也會抽查已追蹤的檔案。它會略過宣告為 `kind: excluded` 的路徑和 Git 屬性為 `eol=crlf` 的檔案。若要修復用 `core.autocrlf=true` 做的 checkout，先另行保存其他尚未 commit 的變更，再到資料庫資料夾執行 `git -c core.autocrlf=false checkout -- .`，並再次執行 `topictree check`。換行變更應留在 commit 之外。
 - **內部連結**在每次寫入和 checkin 時檢查，範圍是這次寫入的 Markdown 檔案：wikilink（`[[name]]`，可帶 `|別名` 或 `#標題`，或嵌入的 `![[file.png]]`）依檔名在整個資料庫裡找，不分大小寫，和 Obsidian 的解讀一致；Markdown 連結（`[文字](路徑)`）依相對於所在檔案的路徑，照 git 記錄的檔名精確比對。這次改動新弄斷的連結會讓寫入被拒，並指出檔案和行號；原本就斷的連結只給警告。改名或刪除會列出連到舊檔案的檔案：頁面要在同一次 checkin 裡改好連結才放行，紀錄（從不就地修改）只給警告。資料庫資料夾裡有、但還沒 checkin 的檔案算存在。帶 scheme 的連結（`https:`、`obsidian:`）、`#anchor` 部分和程式碼都不檢查。`topictree check --full` 只靠手動執行，在 `check` 之外再列出資料庫裡所有斷掉的內部連結、有多個檔案符合的 wikilink 名稱、大小寫差異，以及各種頁面中引用已被取代決策的行；同步和 push 的檢查從不執行它，所以它也找得到 TopicTree 之外的修改弄斷的連結。
 - `topictree check --full` 另外把資料庫的索引（在 `.git/topictree/index/`，寫入時讀它而不讀每個檔案）和從每個檔案重建的索引比對，兩者不同時重建索引。寫入時若找不到索引，或索引是另一個版本留下的，就從每個檔案重建，並用一行說明。
 - `topictree check changes` 列出手動改過凍結內文或紀錄的 commit；`topictree scan` 指出 stdin 傳入的文字在哪裡符合拒收規則，但不印出符合的內容。

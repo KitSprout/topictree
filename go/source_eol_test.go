@@ -137,3 +137,42 @@ func TestCRLFKeptOneGitCall(t *testing.T) {
 		t.Errorf("%d line-ending checks for %d files, want 1", got, len(paths))
 	}
 }
+
+func TestCRLFKeptBatchOmitsAttachments(t *testing.T) {
+	dir := eolTestRepo(t)
+	const attachment = "attachment.bin"
+	textPaths := []string{"page.md", "settings.yaml", "settings.yml"}
+	for _, rel := range append(textPaths, attachment) {
+		writeEOLTestFile(t, rel, "hello\r\n")
+	}
+	gitIn(t, dir, "add", ".")
+	writeEOLTestFile(t, ".gitattributes", attachment+" text\n")
+	trace := filepath.Join(dir, ".git", "trace")
+	t.Setenv("GIT_TRACE", trace)
+
+	s := workSource()
+	for _, rel := range textPaths {
+		if !s.crlfKept(rel) {
+			t.Errorf("CRLF lost for tracked %s", rel)
+		}
+	}
+	if s.crlfKept(attachment) {
+		t.Errorf("%s used its CRLF index entry instead of the text attribute", attachment)
+	}
+	b, err := os.ReadFile(trace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if !strings.Contains(line, "built-in: git ls-files --eol") {
+			continue
+		}
+		for _, pattern := range []string{"*.md", "*.yaml", "*.yml"} {
+			if !strings.Contains(line, pattern) {
+				t.Errorf("line-ending batch omits the %s pathspec: %s", pattern, line)
+			}
+		}
+		return
+	}
+	t.Error("no git ls-files --eol call in the trace")
+}

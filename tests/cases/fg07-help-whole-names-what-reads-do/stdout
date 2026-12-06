@@ -56,7 +56,7 @@ topictree 0.11.0. Text goes on stdin, best through a quoted heredoc, which keeps
   topictree help [<command>…]             this text, or the entries of one command; help add <kind> also prints that kind of this store
   topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
                                           sets up a store folder on this machine and saves its path; a new store needs --owner; a second store is saved beside the first by the name: of its topictree.yaml;
-                                          a new clone uses core.autocrlf=false.
+                                          a new clone uses core.autocrlf=false and core.eol=lf.
                                           --primary makes it the store a command that names none works in; a store with a name gets a short command, tt and its name's first letter (--cmd chooses another), and tt works in the primary or only store
   topictree deinit                         takes the store off this machine: refused while its store folder holds work the remote lacks; takes it out of the config file, removes its short command, skill and permission entries
                                           (with the last store, what the stores share too) and prints what is left to delete by hand

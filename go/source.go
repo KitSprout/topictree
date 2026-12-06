@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -173,7 +174,9 @@ func (e *eolIndex) index(rel string) (field string, held bool) {
 	}
 	if e.fields == nil {
 		e.fields = map[string]string{}
-		if out, err := git("ls-files", "--eol", "-z"); err == nil {
+		// Git reads working files for --eol, including attachments. Limit
+		// the scan to the text file extensions used by the store.
+		if out, err := git("ls-files", "--eol", "-z", "--", "*.md", "*.yaml", "*.yml"); err == nil {
 			for entry := range strings.SplitSeq(out, "\x00") {
 				meta, p, ok := strings.Cut(entry, "\t")
 				end := strings.IndexByte(meta, ' ')
@@ -192,7 +195,7 @@ func (e *eolIndex) index(rel string) (field string, held bool) {
 func (d diskSource) crlfKept(rel string) bool {
 	field, held := d.eol.index(rel)
 	if !held {
-		return !crlfOnCommit(rel) // git does not hold it: what it would commit
+		return !crlfOnCommit(rel) // untracked or outside the batch: what git would commit
 	}
 	return field == "i/crlf" || field == "i/mixed"
 }
@@ -361,7 +364,7 @@ func (g *gitSource) bytes(rel string) ([]byte, error) {
 	return b.data, nil
 }
 
-// readAll reads every plain file under a folder with one git call.
+// readAll reads the plain files under a folder in batches.
 func (g *gitSource) readAll(prefix string) {
 	var paths []string
 	for p := range g.files {
@@ -372,12 +375,12 @@ func (g *gitSource) readAll(prefix string) {
 	g.prefetch(paths)
 }
 
-// prefetch reads the plain files among the given paths with one git call, so
-// that a reader of many files (the records, the pages) starts no git process
-// for each.
+// prefetch reads each missing blob once and shares the bytes across paths.
+// Batches limit how much Git's response buffer holds at once.
 func (g *gitSource) prefetch(paths []string) {
 	var want []*gitBlob
 	var shas []string
+	seen := map[string]bool{}
 	for _, p := range paths {
 		b := g.files[p]
 		if b == nil || modeKind(b.mode) != "file" || b.read {
@@ -387,42 +390,49 @@ func (g *gitSource) prefetch(paths []string) {
 			b.data, b.read = data, true
 			continue
 		}
-		{
-			want = append(want, b)
+		want = append(want, b)
+		if !seen[b.sha] {
+			seen[b.sha] = true
 			shas = append(shas, b.sha)
 		}
 	}
-	if len(want) == 0 {
-		return
+	for batch := range slices.Chunk(shas, 1000) {
+		prefetchBatch(batch)
 	}
+	for _, b := range want {
+		if data, ok := blobsRead[b.sha]; ok {
+			b.data, b.read = data, true
+		}
+	}
+}
+
+func prefetchBatch(shas []string) {
 	o, _, err := gitCmd(0, []byte(strings.Join(shas, "\n")+"\n"), "cat-file", "--batch")
 	if err != nil {
 		return
 	}
-	for _, b := range want {
-		nl := strings.IndexByte(o, '\n')
-		if nl < 0 {
+	for _, sha := range shas {
+		header, body, ok := strings.Cut(o, "\n")
+		if !ok {
 			return
 		}
-		h := strings.Fields(o[:nl])
-		if len(h) != 3 {
+		h := strings.Fields(header)
+		if len(h) != 3 || h[0] != sha || h[1] != "blob" {
 			return
 		}
 		n, err := strconv.Atoi(h[2])
-		if err != nil || nl+1+n > len(o) {
+		if err != nil || n < 0 || n >= len(body) || body[n] != '\n' {
 			return
 		}
-		b.data, b.read = []byte(o[nl+1:nl+1+n]), true
-		blobsRead[b.sha] = b.data
-		o = strings.TrimPrefix(o[nl+1+n:], "\n")
+		blobsRead[sha] = []byte(body[:n])
+		o = body[n+1:]
 	}
 }
 
 func (g *gitSource) crlfKept(string) bool { return true }
 
-// prefetchAll reads ahead, with one git call, the files of git's index or of
-// a commit that a reader is about to read one by one; the working folder
-// needs no such call.
+// prefetchAll reads ahead the files of git's index or of a commit that a
+// reader is about to read one by one. The working folder needs no read-ahead.
 func prefetchAll(from source, paths []string) {
 	switch x := from.(type) {
 	case *gitSource:

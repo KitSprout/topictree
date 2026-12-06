@@ -19,7 +19,7 @@ These procedures need only git, plus `topictree` where a step names it. Each one
 
 ## Repairing a checkout with CRLF line endings
 
-`topictree check` reports `checkout-crlf` when it finds a tracked file changed only from LF in Git's index to CRLF in the store folder. Have the user save any other uncommitted edits separately. In the store folder, the user runs `git -c core.autocrlf=false checkout -- .` to restore the tracked files from the index, then checks `git status --short` and runs `topictree check` again. Leave the line-ending changes out of commits.
+`topictree check` reports `checkout-crlf` when it finds a tracked file whose CRLF bytes in the store folder match Git's index after conversion to LF. It checks modified files and samples tracked files even when Git reports a clean status, skipping paths declared `kind: excluded` and files with Git's `eol=crlf` attribute. Have the user save any other uncommitted edits separately. In the store folder, the user runs `git -c core.autocrlf=false checkout -- .` to restore the tracked files from the index, then checks `git status --short` and runs `topictree check` again. Leave the line-ending changes out of commits.
 
 ## Resetting a machine's store folder
 

@@ -245,7 +245,7 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree help [<command>…]             this text, or the entries of one command; help add <kind> also prints that kind of this store
   topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
                                           sets up a store folder on this machine and saves its path; a new store needs --owner; a second store is saved beside the first by the name: of its topictree.yaml;
-                                          a new clone uses core.autocrlf=false.
+                                          a new clone uses core.autocrlf=false and core.eol=lf.
                                           --primary makes it the store a command that names none works in; a store with a name gets a short command, tt and its name's first letter (--cmd chooses another), and tt works in the primary or only store
   topictree deinit                         takes the store off this machine: refused while its store folder holds work the remote lacks; takes it out of the config file, removes its short command, skill and permission entries
                                           (with the last store, what the stores share too) and prints what is left to delete by hand
@@ -696,7 +696,7 @@ func cmdInit(args []string) {
 		if br == "" {
 			br = "main"
 		}
-		if _, errOut, err := gitCmd(10*time.Minute, nil, "clone", "-c", "core.autocrlf=false", "-q", "-b", br, o.remote, st.copy); err != nil {
+		if _, errOut, err := gitCmd(10*time.Minute, nil, "clone", "-c", "core.autocrlf=false", "-c", "core.eol=lf", "-q", "-b", br, o.remote, st.copy); err != nil {
 			// A remote that holds no branch at all takes the store's first
 			// commit, the settings init writes.
 			heads, _, lerr := gitCmd(time.Minute, nil, "ls-remote", "--heads", "--", o.remote)
@@ -816,8 +816,8 @@ func cmdInit(args []string) {
 	}
 	// No identity goes into the folder's config: TopicTree sets its own on each
 	// commit, and the user's tools keep the user's.
-	for _, kv := range [][2]string{{"topictree.host", o.host}, {"core.autocrlf", "false"}, {"core.quotepath", "false"},
-		{"commit.gpgsign", "false"}} {
+	for _, kv := range [][2]string{{"topictree.host", o.host}, {"core.autocrlf", "false"}, {"core.eol", "lf"},
+		{"core.quotepath", "false"}, {"commit.gpgsign", "false"}} {
 		if _, err := git("config", "--local", kv[0], kv[1]); err != nil {
 			die("cannot configure the store folder: %v", err)
 		}

@@ -99,7 +99,7 @@ func storeCheck(full bool) {
 	// TopicTree's hook line in this store folder, where check runs: a missing one is
 	// reported with the exact line to add, never written back.
 	ps := append(append([]Problem{}, sto.Problems...), st.hookProblems()...)
-	if crlfCheckout() {
+	if crlfCheckout(sto.Settings) {
 		ps = append(ps, newProblem("", 0, "checkout-crlf"))
 	}
 	for _, p := range ps {
@@ -125,16 +125,23 @@ func storeCheck(full bool) {
 	}
 }
 
-// crlfCheckout looks for an unstaged CRLF-only change to a tracked file. The
-// porcelain record supplies the index blob and both file modes. Only a small
-// sample of modified files is read, and one match is enough for the store.
-func crlfCheckout() bool {
+// crlfCheckout looks for a CRLF-only difference from the index. Git can reuse
+// cached file stats after core.autocrlf changes, so sample the index as well
+// as the files status reports. One match is enough for the store.
+func crlfCheckout(settings *Settings) bool {
 	const maxFiles = 32
+	checked := map[string]bool{}
+	check := func(path, oid string) bool {
+		if checked[path] || settings.Unread(path) {
+			return false
+		}
+		checked[path] = true
+		return crlfCheckoutFile(path, oid)
+	}
 	out, err := git("--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--no-renames", "--untracked-files=no", "--ignore-submodules=all", "-z")
-	if err != nil || out == "" {
+	if err != nil {
 		return false
 	}
-	checked := 0
 	for entry := range strings.SplitSeq(out, "\x00") {
 		// Ordinary entries have kind, XY, submodule state, three modes,
 		// HEAD and index blob IDs, then the whole path.
@@ -146,19 +153,46 @@ func crlfCheckout() bool {
 		if indexMode != workMode || modeKind(indexMode) != "file" {
 			continue
 		}
-		if crlfCheckoutFile(filepath.FromSlash(fields[8]), fields[7]) {
+		if check(fields[8], fields[7]) {
 			return true
 		}
-		checked++
-		if checked == maxFiles {
+		if len(checked) == maxFiles {
+			return false
+		}
+	}
+	out, err = git("ls-files", "-s", "-z")
+	if err != nil {
+		return false
+	}
+	checkIndex := func(path, meta string) bool {
+		f := strings.Fields(meta)
+		return len(f) == 3 && f[2] == "0" && modeKind(f[0]) == "file" && check(path, f[1])
+	}
+	// Check the settings before the first paths in index order.
+	for entry := range strings.SplitSeq(out, "\x00") {
+		meta, path, ok := strings.Cut(entry, "\t")
+		if ok && path == settingsFile {
+			if checkIndex(path, meta) {
+				return true
+			}
 			break
+		}
+	}
+	for entry := range strings.SplitSeq(out, "\x00") {
+		if len(checked) == maxFiles {
+			break
+		}
+		meta, path, ok := strings.Cut(entry, "\t")
+		if ok && path != settingsFile && checkIndex(path, meta) {
+			return true
 		}
 	}
 	return false
 }
 
-func crlfCheckoutFile(path, indexBlob string) bool {
+func crlfCheckoutFile(rel, indexBlob string) bool {
 	const maxBytes = 1 << 20
+	path := filepath.FromSlash(rel)
 	fi, err := os.Lstat(path)
 	if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxBytes {
 		return false
@@ -183,7 +217,12 @@ func crlfCheckoutFile(path, indexBlob string) bool {
 	// Hash the exact LF bytes in this repository's object format. Git does
 	// not apply clean filters or write an object for this invocation.
 	oid, _, err := gitCmd(0, lf, "hash-object", "--stdin", "--no-filters")
-	return err == nil && strings.TrimSpace(oid) == indexBlob
+	if err != nil || strings.TrimSpace(oid) != indexBlob {
+		return false
+	}
+	// An explicit eol attribute can make CRLF the intended checkout.
+	attr, _ := git("check-attr", "-z", "eol", "--", rel)
+	return !strings.HasSuffix(attr, "\x00eol\x00crlf\x00")
 }
 
 // fullReport is check --full's part: every broken internal link, ambiguous
