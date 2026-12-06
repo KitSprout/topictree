@@ -251,6 +251,7 @@ func recordFiles(s *Settings) (files []string, ps []Problem) {
 	}
 	walk(dir)
 	sort.Strings(files)
+	prefetchAll(src, files)
 	return files, ps
 }
 

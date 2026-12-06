@@ -302,6 +302,7 @@ func (sto *Store) fileProblems() []Problem {
 	}
 	if kind, _ := src.stat(strings.TrimSuffix(s.Pages, "/")); s.Pages != "" && kind == "dir" {
 		ents, _ := src.entries(strings.TrimSuffix(s.Pages, "/"))
+		var pages []string
 		for _, e := range ents {
 			p := s.Pages + e.name
 			switch slug, isPage := strings.CutSuffix(e.name, ".md"); {
@@ -318,15 +319,19 @@ func (sto *Store) fileProblems() []Problem {
 			case !isPage || !slugOK(slug):
 				ps = append(ps, newProblem(p, 1, "page-name", fixed(s.Pages)))
 			default:
-				text, missing, notPlain := readPlain(p)
-				if missing || notPlain != "" {
-					continue
-				}
-				if first, _, _ := strings.Cut(text, "\n"); !strings.HasPrefix(first, "# ") || strings.TrimSpace(first[2:]) == "" {
-					ps = append(ps, newProblem(p, 1, "page-title"))
-				}
-				scan(p, text, pass, pass)
+				pages = append(pages, p)
 			}
+		}
+		prefetchAll(src, pages)
+		for _, p := range pages {
+			text, missing, notPlain := readPlain(p)
+			if missing || notPlain != "" {
+				continue
+			}
+			if first, _, _ := strings.Cut(text, "\n"); !strings.HasPrefix(first, "# ") || strings.TrimSpace(first[2:]) == "" {
+				ps = append(ps, newProblem(p, 1, "page-title"))
+			}
+			scan(p, text, pass, pass)
 		}
 	}
 	for path, needs := range unnormal {
