@@ -194,7 +194,6 @@ Catalog.pointers:
     rec-ref-kind
 Catalog.readPage:
     rule-plain
-    file
     page-too-large
     \n
     control
@@ -6651,14 +6650,6 @@ plainFile:
     %s is a symbolic link; only plain files belong in TopicTree
     %s is not a plain file; only plain files belong in TopicTree
     %s is not a folder
-plainIn:
-    /
-    link
-     is a symbolic link; only plain files belong in TopicTree
-    file
-     is not a plain file; only plain files belong in TopicTree
-    dir
-     is not a folder
 plainMessage:
     \n
     \n\nOp: 
@@ -8069,7 +8060,7 @@ readLookups.users:
     value
     page
     owner
-readPlain:
+readPlainLimited:
     ﻿
     a byte order mark
     \r
@@ -8994,6 +8985,14 @@ stagedWhat:
 stagedWhere:
     topictree check --staged -w <worktree> lists every problem of what is staged
     topictree check --staged lists every problem of what is staged
+statPlain:
+    /
+    link
+     is a symbolic link; only plain files belong in TopicTree
+    file
+     is not a plain file; only plain files belong in TopicTree
+    dir
+     is not a folder
 stateKeys:
     category
     needs

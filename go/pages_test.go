@@ -37,6 +37,59 @@ func pageFound(ps []Problem) []string {
 	return out
 }
 
+type countingPageSource struct {
+	source
+	stats int
+}
+
+func (s *countingPageSource) stat(rel string) (string, int64) {
+	s.stats++
+	return s.source.stat(rel)
+}
+
+func TestReadPageStatCount(t *testing.T) {
+	const rel = "tasks/x.md"
+	storeIn(t, map[string]string{
+		settingsFile: head3 + folders3 + "  'tasks/': {kind: task}\n",
+		rel:          "# Example task\n",
+	})
+	c := &Catalog{S: loadSettings()}
+	s := &countingPageSource{source: diskSource{}}
+	withSource(s, func() {
+		if pg := c.readPage(rel); pg == nil || pg.Title != "Example task" {
+			t.Fatalf("readPage(%q) = %+v, want the example task", rel, pg)
+		}
+	})
+	if s.stats > 3 {
+		t.Errorf("readPage(%q) called stat %d times, want at most 3", rel, s.stats)
+	}
+}
+
+func TestReadPageSymlinkParent(t *testing.T) {
+	const rel = "tasks/x.md"
+	storeIn(t, map[string]string{
+		settingsFile: head3 + folders3 + "  'tasks/': {kind: task}\n",
+		"real/x.md":  "# Example task\n",
+	})
+	c := &Catalog{S: loadSettings()}
+	if err := os.Symlink("real", "tasks"); err != nil {
+		t.Fatal(err)
+	}
+	if pg := c.readPage(rel); pg != nil {
+		t.Fatalf("readPage(%q) = %+v, want nil", rel, pg)
+	}
+	want := []Problem{{
+		Path: rel,
+		Line: 1,
+		Code: "rule-plain",
+		Msg:  "not read: tasks is a symbolic link; only plain files belong in TopicTree.",
+		Fix:  "put a plain file in its place.",
+	}}
+	if !reflect.DeepEqual(c.pageProblems, want) {
+		t.Errorf("page problems = %+v, want %+v", c.pageProblems, want)
+	}
+}
+
 // Every problem a page can have, each with the file and line it is reported
 // at. The topic pages' own (page-folder, page-name, page-title) are
 // TestFileRules'.

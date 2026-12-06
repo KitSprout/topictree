@@ -614,23 +614,31 @@ func crlfOnCommit(rel string) bool {
 // way, or something that is not a plain file in its place; "" when it is a
 // plain file or absent.
 func plainIn(rel string) string {
+	_, _, why := statPlain(rel)
+	return why
+}
+
+// statPlain checks every component of the path and gives the file's size.
+func statPlain(rel string) (size int64, missing bool, notPlain string) {
 	parts := strings.Split(rel, "/")
 	for i := range parts {
 		q := strings.Join(parts[:i+1], "/")
-		kind, _ := src.stat(q)
+		kind, size := src.stat(q)
 		last := i == len(parts)-1
 		switch {
 		case kind == "":
-			return ""
+			return 0, true, ""
 		case kind == "link":
-			return q + " is a symbolic link; only plain files belong in TopicTree"
+			return 0, false, q + " is a symbolic link; only plain files belong in TopicTree"
 		case last && kind != "file":
-			return q + " is not a plain file; only plain files belong in TopicTree"
+			return 0, false, q + " is not a plain file; only plain files belong in TopicTree"
 		case !last && kind != "dir":
-			return q + " is not a folder"
+			return 0, false, q + " is not a folder"
+		case last:
+			return size, false, ""
 		}
 	}
-	return ""
+	return 0, true, ""
 }
 
 // unnormal notes, per file read, what keeps it from being normalized: a byte
@@ -642,15 +650,23 @@ var unnormal = map[string][]string{}
 // through a symbolic link or anything that is not a plain file; notPlain then
 // says what stands in the way.
 func readPlain(rel string) (text string, missing bool, notPlain string) {
-	if why := plainIn(rel); why != "" {
-		return "", false, why
+	text, missing, notPlain, _ = readPlainLimited(rel, 0)
+	return text, missing, notPlain
+}
+
+// readPlainLimited reports the size of a file that exceeds limit without
+// reading it. A zero limit allows any size.
+func readPlainLimited(rel string, limit int64) (text string, missing bool, notPlain string, tooLarge int64) {
+	size, missing, notPlain := statPlain(rel)
+	if missing || notPlain != "" {
+		return "", missing, notPlain, 0
 	}
-	if kind, _ := src.stat(rel); kind == "" {
-		return "", true, ""
+	if limit > 0 && size > limit {
+		return "", false, "", size
 	}
 	b, err := src.bytes(rel)
 	if err != nil {
-		return "", true, ""
+		return "", true, "", 0
 	}
 	var needs []string
 	s := string(b)
@@ -668,7 +684,7 @@ func readPlain(rel string) (text string, missing bool, notPlain string) {
 	} else {
 		delete(unnormal, rel)
 	}
-	return normalizeText(b), false, ""
+	return normalizeText(b), false, "", 0
 }
 
 // plainDir: a path in the store that is a folder, with no symbolic link on
