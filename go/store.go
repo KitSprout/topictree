@@ -403,12 +403,15 @@ func (sto *Store) problemLines(w io.Writer) {
 
 // unusable says why the store's settings cannot be used at all; "" when they can.
 func (sto *Store) unusable() string {
-	s := sto.Settings
+	return unusableSettings(sto.Settings, sto.Root)
+}
+
+func unusableSettings(s *Settings, root string) string {
 	switch {
 	case s.NotPlain != "":
 		return s.NotPlain + ". It is not read."
 	case s.Missing:
-		return fmt.Sprintf("no %s at the top of %s. Every store needs one, with owners.", settingsFile, sto.Root)
+		return fmt.Sprintf("no %s at the top of %s. Every store needs one, with owners.", settingsFile, root)
 	case s.NewerFormat != "":
 		return fmt.Sprintf("the data is in format %s, newer than this topictree understands (%d); update topictree.", s.NewerFormat, newestFormat)
 	case s.NotFormat3:

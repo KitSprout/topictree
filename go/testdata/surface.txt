@@ -1746,11 +1746,6 @@ Store.todoMarks:
      (due)
       blocked by 
      (closed)
-Store.unusable:
-    . It is not read.
-    no %s at the top of %s. Every store needs one, with owners.
-    the data is in format %s, newer than this topictree understands (%d); update topictree.
-     names no owners. Fix: add owners: with the e-mail commit identities of the people who commit to this store by hand.
 Totals.json:
     :
     [
@@ -9001,12 +8996,11 @@ stateRule:
     an outside party, a result or an event → monitoring; the user said not now → deferred; otherwise → todo.
 stateRuleDeferred:
     Dropped for a stated time ("not this year") is deferred, not dropped.
-statusJSON:
+statusJSONFrom:
     on
     off
     null
     last-fetch
-    the data is in format %s, newer than this topictree understands (%d); update topictree.
     {"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s
     ,"skill_notices":%s
     }
@@ -9513,6 +9507,11 @@ untilClosed3:
     until then nothing under it is read, but what a deeper entry gives a kind of its own
 unusableAgentCommit:
     %s An agent's commit is refused while the settings cannot be used: topictree checkin %s checks in a repaired %s, which the user confirms; anything else waits until it loads
+unusableSettings:
+    . It is not read.
+    no %s at the top of %s. Every store needs one, with owners.
+    the data is in format %s, newer than this topictree understands (%d); update topictree.
+     names no owners. Fix: add owners: with the e-mail commit identities of the people who commit to this store by hand.
 updateEntryUsage:
     topictree update <entry id> --set <field>=<value> [--was <old value> | --was-pending]
 updateItem:
