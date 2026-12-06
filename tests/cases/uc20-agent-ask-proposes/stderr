@@ -1,0 +1,14 @@
+topictree: proposed <proposal-id>
+topictree: preview: "Preview the result"
+store "" "<store>"
+command "preview" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "echo asked; touch ran" "preview"
+cwd ".", stdin null
+PATH "/bin:/usr/bin"
+topictree confirm <proposal-id> 'store "" "<store>"
+command "preview" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "echo asked; touch ran" "preview"
+cwd ".", stdin null
+PATH "/bin:/usr/bin"'

@@ -11,7 +11,9 @@
 #   cmd       the command's arguments, one per line; <case> in an argument
 #             stands for the case's folder (a file the command is given), <run>
 #             for the case's own run folder (a folder the command makes), and
-#             <nl> for a line break (the text topictree confirm is given)
+#             <nl> for a line break; <proposal-id> and <proposal-text> take
+#             a command proposal's id and description saved by before in
+#             the run folder's proposal-id and proposal-text files
 #   env       optional: KEY=value lines set for the command; <case> in a value
 #             stands for the case's folder (a stand-in program the case holds),
 #             <run> for its run folder (a HOME or config folder of its own);
@@ -20,6 +22,7 @@
 #   stdout    the standard output expected, with the store's path written <store>
 #             and a commit's id written <commit> (after "commit ", and in the
 #             JSON key "commit"), and the binary's source id written <source>
+#             and a command proposal id written <proposal-id>
 #             and the seconds since the last fetch <seconds> (in status's lines
 #             and status --json's seconds_since_fetch)
 #   stderr    the standard error expected, the same way; the case's run folder
@@ -228,6 +231,19 @@ run_case() {
 	set --
 	while IFS= read -r a || [ -n "$a" ]; do
 		case $a in
+		'<proposal-id>'|'<proposal-text>')
+			field=${a#<}
+			field=${field%>}
+			if ! a=$(cat "$W/$name/$field"); then
+				F=$((F + 1))
+				echo "FAIL $name: before did not save $field"
+				return
+			fi
+			set -- "$@" "$a"
+			continue
+			;;
+		esac
+		case $a in
 		*'<case>'*) a="${a%%'<case>'*}$c${a#*'<case>'}" ;;
 		esac
 		case $a in
@@ -278,6 +294,10 @@ run_case() {
 			while ((i = index($0, r)) > 0) $0 = substr($0, 1, i - 1) "<run>" substr($0, i + length(r))
 			while (match($0, /commit [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]+/)) $0 = substr($0, 1, RSTART - 1) "commit <commit>" substr($0, RSTART + RLENGTH)
 			while (match($0, /"commit":"[0-9a-f]+"/)) $0 = substr($0, 1, RSTART - 1) "\"commit\":\"<commit>\"" substr($0, RSTART + RLENGTH)
+			while (match($0, /(^|[[:space:]])c[0-9a-f]{12}([[:space:][:punct:]]|$)/)) {
+				i = RSTART + (substr($0, RSTART, 1) == "c" ? 0 : 1)
+				$0 = substr($0, 1, i - 1) "<proposal-id>" substr($0, i + 13)
+			}
 			if (match($0, /\(source [0-9a-f]+\)/)) $0 = substr($0, 1, RSTART - 1) "(source <source>)" substr($0, RSTART + RLENGTH)
 			if (match($0, /^last fetch: [0-9]+ s ago$/)) $0 = "last fetch: <seconds> s ago"
 			while (match($0, /"seconds_since_fetch":[0-9]+/)) $0 = substr($0, 1, RSTART - 1) "\"seconds_since_fetch\":<seconds>" substr($0, RSTART + RLENGTH)

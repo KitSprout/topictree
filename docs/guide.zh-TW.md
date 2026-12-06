@@ -225,6 +225,16 @@ TopicTree 將 `TOPICTREE_STORE` 設為資料庫名稱（未命名時為空值）
 
 **沒有人在場的排程工作。** 寫入時給某個欄位一個清單裡還沒有的值，會被拒絕，拒絕訊息會指出 `topictree value add`。排程工作先寫入這一項但不帶那個欄位，並提議這個新值。提案會等使用者處理（`topictree status` 列出它）；使用者確認後，用 `topictree update <id> --set <field>=<value>` 在頁面或任務上補上這個欄位。那個欄位是必填時，排程工作把這一項留給使用者，並回報它。
 
+### 確認自訂指令
+
+用 `topictree <word> [args…]` 執行 `commands.yaml` 定義的指令。TopicTree 的 `--store <name>` 要緊接在指令名稱後面。用 `--` 標示傳給子程序的引數從哪裡開始。使用者自己下的指令會立即執行。助手或排程工作會讀取資料庫目前 commit 裡的指令定義，只有設定 `ask: true` 的指令才會先等待確認。能 push 到資料庫分支的人，都能提供會立即執行的指令。
+
+助手或排程工作執行 `ask: true` 的指令時，TopicTree 會在 stderr 印出 `topictree: proposed <id>`、實際要執行的內容，以及可以直接使用的 `topictree confirm <id> '<text>'`，然後以 exit 1 結束，完全不讀 stdin。提案存在資料庫 Git 目錄中的私人檔案。確認畫面會顯示執行檔、完整引數、工作目錄、PATH 和指令設定的環境變數。請勿把密碼等機密放進引數或環境變數的值。跳脫後的說明超過 7 行或 500 bytes 時，TopicTree 會拒絕建立提案。
+
+`topictree status` 列出待確認提案，`topictree status <id>` 顯示存下的執行內容。使用者同意後，執行印出的確認指令。TopicTree 會重新檢查指令定義與執行內容，取用提案一次，並把子程序的 stdin 接到空裝置。結束碼沿用子程序的值。提案已取用但無法啟動時，以 exit 127 結束。若指令定義或實際執行內容已變更，請助手重新提出該次呼叫。用 `topictree discard <id>` 可丟棄待確認的提案。
+
+助手的 `run` 若直接指定資料庫內的相對路徑程式，該程式必須與 HEAD 追蹤的檔案相同，確認時也會再檢查。確認畫面核准的是這次呼叫。Shell 指令、直譯器的引數及腳本的相依檔案仍可能讀到磁碟上的現況。子程序內不能呼叫 `confirm` 或 `discard`。這個確認流程依賴助手偵測，以及 Claude Code 對印出的確認指令的比對。`batch` 只接受下文列出的內建寫入指令。
+
 ## 同步，以及兩台機器改了同一個檔案時
 
 自動同步開啟時，寫入的指令會在寫入前 fetch 並整合遠端，寫入後 push；讀取的指令（`now`、`log`、`find`、`topic list`、`settings`、`check`）在上次 fetch 超過一分鐘時會 fetch，並納入可以快轉的部分；它們從不 commit、push 或刪除。`topictree sync off` 讓這個資料庫資料夾的寫入只留在本機、讀取不連網路，直到執行 `topictree sync` 或 `topictree sync on`；這個開關只屬於這個資料庫資料夾。`topictree status` 顯示在等待的東西。

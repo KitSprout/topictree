@@ -1,0 +1,16 @@
+command proposal <proposal-id>: preview
+made 2026-11-27T09:30:00 (just now), by "job:preview"
+"Preview the result"
+store "" "<store>"
+command "preview" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "echo asked; touch ran" "preview"
+cwd ".", stdin null
+PATH "/bin:/usr/bin"
+topictree confirm <proposal-id> 'store "" "<store>"
+command "preview" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "echo asked; touch ran" "preview"
+cwd ".", stdin null
+PATH "/bin:/usr/bin"'
+To drop it: topictree discard <proposal-id>

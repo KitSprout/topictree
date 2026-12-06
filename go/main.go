@@ -134,7 +134,7 @@ func dispatch(cmd string, rest []string) int {
 	case "status":
 		cmdStatus(rest)
 	case "confirm":
-		cmdConfirm(rest)
+		return cmdConfirm(rest)
 	case "discard":
 		cmdDiscard(rest)
 	case "repair":
@@ -230,7 +230,7 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree anchor <entry id or checkbox id> [--fingerprint <fingerprint>]   a mark at the end of the item's first line, which gives it an id that stays where it is; an entry named by its place needs its fingerprint (find --json)
   topictree repair <id or path> | repair <path> --remove   a record check lists, repaired in place: the whole corrected file on stdin; --remove for a file in the records folder that is no record,
                                           or for a record where the store's settings say remove_records: true
-  topictree confirm <id> '<text>' | discard <id>   a proposal: a write that needs the user's confirmation is kept and prints the confirm command, to run once the user agrees
+  topictree confirm <id> '<text>' | discard <id>   confirm or drop a proposed write or user-defined command; run the printed confirm command once the user agrees
   topictree resolve [--drop <n>]           after a sync stopped on a conflict: sets aside this store folder's unpushed commits that changed the conflicting file, pushes the rest, prints this store folder's versions to redo;
                                           --drop <n> drops what resolve set aside, once it is redone
   topictree check [--full]                 the store's problems, including checkout line endings, each with its fix. --full, run by hand, also reads every file to find broken internal links and pages citing a replaced decision, and to compare the store's index with a full rebuild. It reports any difference and rebuilds the index.
@@ -242,8 +242,8 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree sync                           fetch, combine (topictree.yaml's sync: merge or rebase), check and push now; the first line names the outcome
   topictree sync off | sync on             this store folder's automatic sync: off keeps writes here (topictree sync pushes them) and reading commands off the network
   topictree batch [--dry-run]              several writes, one JSON line each on stdin: {"args": ["entry", "<page id>"], "text": "<its text>"}; add, entry, update, checkbox, fix, refile, topic and anchor, each run with its own checks and committed in a scratch worktree;
-                                          when all pass, their commits land together and one push follows; a refused line, or a write that needs the user's confirmation, lands nothing; --dry-run lands nothing
-  topictree status [--json] | status <proposal id>   the store folder: what waits to be pushed, proposed, set aside or not checked in, and the repair list's count; whether Claude Code's skills need setup
+                                          when all pass, their commits land together and one push follows; a refused line, or a write that needs the user's confirmation, lands nothing; user-defined commands are refused; --dry-run lands nothing
+  topictree status [--json] | status <proposal id>   the store folder: commits to push, write and command proposals, work set aside or not checked in, the repair count and Claude Code skill setup
   topictree version [--source]
   topictree help [<command>…]             this text, or the entries of one command; help add <kind> also prints that kind of this store
   topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]

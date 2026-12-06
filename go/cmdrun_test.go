@@ -120,16 +120,16 @@ func TestChildEnv(t *testing.T) {
 		t.Fatal("inherited agent provenance should classify the caller")
 	}
 
-	l := launch{File: filepath.Join(t.TempDir(), "commands.yaml"), Env: []string{"LABEL=child"}}
+	dir := t.TempDir()
+	l := launch{File: filepath.Join(dir, "commands.yaml"), Env: []string{"LABEL=child"}, Store: "home", StoreDir: dir, Word: "preview"}
 	for _, v := range []string{"TOPICTREE_STORE", "TT_TEST_NOW", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AI_AGENT", "TOPICTREE_JOB"} {
 		f := parseCommandFile("preview:\n  about: Preview\n  run: [preview]\n  env: {"+v+": set}\n", nil, "repository", "commands.yaml", "")
 		if f.definitions["preview"].reason == "" {
 			t.Errorf("accepted reserved override %s", v)
 		}
 	}
-	store := chosenStore{name: "home", dir: filepath.Dir(l.File)}
 	got := map[string]string{}
-	for _, entry := range childEnv(l, "preview", store) {
+	for _, entry := range childEnv(l, commandDepth()+1, commandProvenance()) {
 		k, v, _ := strings.Cut(entry, "=")
 		if _, ok := got[k]; ok {
 			t.Fatalf("duplicate child environment variable %q", k)
@@ -142,7 +142,7 @@ func TestChildEnv(t *testing.T) {
 		}
 	}
 	for k, want := range map[string]string{
-		"LABEL": "child", "TOPICTREE_STORE": "home", "TOPICTREE_STORE_DIR": store.dir,
+		"LABEL": "child", "TOPICTREE_STORE": "home", "TOPICTREE_STORE_DIR": dir,
 		"TOPICTREE_COMMAND": "preview", "TOPICTREE_COMMAND_FILE": l.File,
 		"TOPICTREE_DEPTH": "4", "TOPICTREE_BY": "agent",
 	} {

@@ -1,0 +1,10 @@
+preview:
+  about: Preview the result
+  sh: echo asked; touch ran
+  ask: true
+plain:
+  about: Run without asking
+  sh: echo plain; touch ran
+nested:
+  about: Try to act on a proposal from a command
+  sh: '"$1" confirm "$2" ignored; "$1" discard "$2"'

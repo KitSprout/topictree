@@ -90,16 +90,29 @@ type launch struct {
 	Dir                   string
 	Env                   []string // entry overrides, sorted
 	PathUsed              string
+	StoreDir, Store, Word string
+	NullStdin             bool
 }
 
 func (l launch) describe() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s %s\nprogram %s\nargv", strconv.QuoteToASCII(l.Source), strconv.QuoteToASCII(l.File), strconv.QuoteToASCII(l.Program))
+	file := l.File
+	if l.Source == "repository" {
+		file, _ = filepath.Rel(l.StoreDir, l.File)
+	}
+	cwd, _ := filepath.Rel(l.StoreDir, l.Dir)
+	stdin := "inherited"
+	if l.NullStdin {
+		stdin = "null"
+	}
+	fmt.Fprintf(&b, "store %s %s\ncommand %s from %s %s\nprogram %s\nargv",
+		strconv.QuoteToASCII(l.Store), strconv.QuoteToASCII(l.StoreDir), strconv.QuoteToASCII(l.Word),
+		strconv.QuoteToASCII(l.Source), strconv.QuoteToASCII(file), strconv.QuoteToASCII(l.Program))
 	for _, arg := range l.Argv {
 		b.WriteByte(' ')
 		b.WriteString(strconv.QuoteToASCII(arg))
 	}
-	fmt.Fprintf(&b, "\ncwd %s\nPATH %s", strconv.QuoteToASCII(l.Dir), strconv.QuoteToASCII(l.PathUsed))
+	fmt.Fprintf(&b, "\ncwd %s, stdin %s\nPATH %s", strconv.QuoteToASCII(cwd), stdin, strconv.QuoteToASCII(l.PathUsed))
 	if len(l.Env) != 0 {
 		b.WriteString("\nenv")
 		for _, env := range l.Env {
@@ -115,7 +128,7 @@ type commandLaunchError struct{ error }
 func (e commandLaunchError) Unwrap() error { return e.error }
 
 func buildLaunch(c *userCommand, child []string, storeDir string) (launch, error) {
-	l := launch{Source: c.Source, File: c.File, PathUsed: os.Getenv("PATH")}
+	l := launch{Source: c.Source, File: c.File, PathUsed: os.Getenv("PATH"), StoreDir: storeDir, Word: c.Word}
 	if c.Source == "repository" {
 		l.File = filepath.Join(storeDir, filepath.FromSlash(c.File))
 	}
@@ -254,12 +267,22 @@ func commandEnvKey(key string) string {
 	return key
 }
 
-func childEnv(l launch, word string, store chosenStore) []string {
+func childEnv(l launch, depth int, by string) []string {
 	overrides := append(slices.Clone(l.Env),
-		commandStoreVar+"="+store.name, "TOPICTREE_STORE_DIR="+store.dir,
-		"TOPICTREE_COMMAND="+word, "TOPICTREE_COMMAND_FILE="+l.File,
-		commandDepthVar+"="+strconv.Itoa(commandDepth()+1), commandByVar+"="+commandProvenance())
+		commandStoreVar+"="+l.Store, "TOPICTREE_STORE_DIR="+l.StoreDir,
+		"TOPICTREE_COMMAND="+l.Word, "TOPICTREE_COMMAND_FILE="+l.File,
+		commandDepthVar+"="+strconv.Itoa(depth), commandByVar+"="+by)
 	skip := map[string]bool{ownCommitVar: true, confirmedVar: true, pushCheckedVar: true, commitCheckedVar: true}
+	if l.NullStdin {
+		// Use the proposal's provenance, including for nested writes and hooks.
+		for _, v := range agentVars {
+			skip[v] = true
+		}
+		skip["TOPICTREE_JOB"] = true
+		if job, ok := strings.CutPrefix(by, "job:"); ok {
+			overrides = append(overrides, "TOPICTREE_JOB="+job)
+		}
+	}
 	for _, entry := range overrides {
 		key, _, _ := strings.Cut(entry, "=")
 		skip[commandEnvKey(key)] = true
@@ -274,24 +297,27 @@ func childEnv(l launch, word string, store chosenStore) []string {
 	return append(env, overrides...)
 }
 
-func startLaunch(l launch, word string, store chosenStore) (int, error) {
+func startLaunch(l launch, depth int, by string) (int, error) {
 	cmd := exec.Command(l.Program)
-	cmd.Args, cmd.Dir, cmd.Env = l.Argv, l.Dir, childEnv(l, word, store)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	cmd.Args, cmd.Dir, cmd.Env = l.Argv, l.Dir, childEnv(l, depth, by)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if !l.NullStdin {
+		cmd.Stdin = os.Stdin // nil connects the child to the null device
+	}
 	signals := make(chan os.Signal, 2)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(signals)
 
 	if program := l.Argv[0]; relativeProgram(program) {
-		if err := checkLaunchPath(l.programBase(store.dir), program, false); err != nil {
+		if err := checkLaunchPath(l.programBase(l.StoreDir), program, false); err != nil {
 			return 1, fmt.Errorf("run program %q: %w", program, err)
 		}
 	}
-	cwd, err := filepath.Rel(store.dir, l.Dir)
+	cwd, err := filepath.Rel(l.StoreDir, l.Dir)
 	if err != nil {
 		return 1, err
 	}
-	if err := checkLaunchPath(store.dir, cwd, true); err != nil {
+	if err := checkLaunchPath(l.StoreDir, cwd, true); err != nil {
 		return 1, fmt.Errorf("cwd %q: %w", cwd, err)
 	}
 	if err := cmd.Start(); err != nil {
@@ -376,9 +402,6 @@ func runUserCommand(word string, args []string) int {
 	if commandDepth() >= maxCommandDepth {
 		return report(1, "%s: user-defined command nesting limit (%d) reached", word, maxCommandDepth)
 	}
-	if agent && c.Ask {
-		return report(1, "%s: this command asks for confirmation. Run it directly outside the agent or job", word)
-	}
 	l, err := buildLaunch(c, child, store.dir)
 	if err != nil {
 		var failure commandLaunchError
@@ -387,12 +410,17 @@ func runUserCommand(word string, args []string) int {
 		}
 		return report(1, "%s: %v", word, err)
 	}
+	l.Store = store.name
 	if agent {
 		if err := checkAgentProgram(c, store.dir, l.Program); err != nil {
 			return report(1, "%s: %v", word, err)
 		}
 	}
-	code, err := startLaunch(l, word, store)
+	if agent && c.Ask {
+		proposeCommand(c, l, child)
+		return 1
+	}
+	code, err := startLaunch(l, commandDepth()+1, commandProvenance())
 	if err != nil {
 		if code == 127 {
 			return report(code, "%s: cannot launch: %v", word, err)

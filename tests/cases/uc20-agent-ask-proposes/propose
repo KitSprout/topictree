@@ -1,0 +1,12 @@
+set -eu
+store=$1
+run=$(dirname "$store")
+tt=$(dirname "$0")/../../bin/topictree
+code=0
+PATH=/bin:/usr/bin TT_STORE_DIR="$store" TOPICTREE_JOB=preview TT_TEST_NOW=2026-11-27T01:30:00Z \
+    sh "$tt" preview 2>"$run/propose.err" || code=$?
+[ "$code" -eq 1 ]
+sed -n 's/^topictree: proposed //p' "$run/propose.err" >"$run/proposal-id"
+test -s "$run/proposal-id"
+sed -n '3,/^topictree confirm /{ /^topictree confirm /!p; }' "$run/propose.err" >"$run/proposal-text"
+test -s "$run/proposal-text"

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
+	"encoding/gob"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -25,6 +27,7 @@ import (
 // and its text, not the changed files: confirm and status <id> run that
 // command again on the store as it is then, and the text the
 // confirm call carries must be, word for word, the text of that result.
+// A user-defined command keeps a typed launch record in the same folder.
 
 // proposal is a kept write.
 type proposal struct {
@@ -145,12 +148,25 @@ func (s *State) saveProposal(p *proposal) {
 		b.WriteString("arg " + strconv.Quote(a) + "\n")
 	}
 	b.WriteString("text " + strconv.Quote(p.text) + "\n")
+	if err := s.saveProposalFile(p.id, []byte(b.String()), 0o644); err != nil {
+		die("cannot keep the proposal: %v. Nothing written.", err)
+	}
+}
+
+func (s *State) saveCommandProposal(p *commandProposal) error {
+	var b bytes.Buffer
+	// Gob keeps argv strings byte for byte, including non-UTF-8 input.
+	if err := gob.NewEncoder(&b).Encode(p); err != nil {
+		return err
+	}
+	return s.saveProposalFile(p.ID, b.Bytes(), 0o600)
+}
+
+func (s *State) saveProposalFile(id string, data []byte, mode os.FileMode) error {
 	if err := os.MkdirAll(s.proposalDir(), 0o755); err != nil {
-		die("cannot keep the proposal: %v. Nothing written.", err)
+		return err
 	}
-	if err := writeAtomic(filepath.Join(s.proposalDir(), p.id), []byte(b.String()), 0o644); err != nil {
-		die("cannot keep the proposal: %v. Nothing written.", err)
-	}
+	return writeAtomic(filepath.Join(s.proposalDir(), id), data, mode)
 }
 
 func (s *State) dropProposal(id string) {
@@ -159,16 +175,23 @@ func (s *State) dropProposal(id string) {
 	}
 }
 
-// proposals lists the kept writes of this store folder, oldest first.
-func (s *State) proposals() []*proposal {
+type proposalSummary struct {
+	id, made, job string
+	paths, args   []string
+}
+
+// proposals lists the kept proposals of this store folder, oldest first.
+func (s *State) proposals() []proposalSummary {
 	if s.gitDir == "" {
 		return nil
 	}
 	ents, _ := os.ReadDir(s.proposalDir())
-	var out []*proposal
+	var out []proposalSummary
 	for _, e := range ents {
 		if p := s.loadProposal(e.Name()); p != nil {
-			out = append(out, p)
+			out = append(out, proposalSummary{p.id, p.made, p.job, p.paths, p.args})
+		} else if p := s.loadCommandProposal(e.Name()); p != nil {
+			out = append(out, proposalSummary{id: p.ID, made: p.Made, paths: []string{"command"}, args: []string{"topictree", p.Word}})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -545,16 +568,18 @@ func (b *built) text() string {
 	}
 }
 
-// confirmCommand is the command that confirms a proposal, ready to run: its
+// confirmLine is the command that confirms a proposal, ready to run: its
 // id, then the change's text in single quotes, the form the user's phone was
 // shown to print in full.
-func confirmCommand(id, text string) string {
+func confirmLine(id, text string) string {
 	opt := ""
 	if printStore != "" {
 		opt = storeOpt + " " + printStore + " "
 	}
-	return "topictree confirm " + id + " " + opt + "'" + strings.ReplaceAll(text, "'", `'\''`) + "'"
+	return "topictree confirm " + id + " " + opt + "'" + escapeConfirmText(text) + "'"
 }
+
+func escapeConfirmText(text string) string { return strings.ReplaceAll(text, "'", `'\''`) }
 
 // builtSignal carries a change out of a kept write that is only built again.
 type builtSignal struct{ b *built }
@@ -596,7 +621,7 @@ func (s *State) gateBy(rt *routing, ops []fileOp, must string) {
 	case "confirm":
 		phase = "gate"
 		if text := b.text(); given != text {
-			die("the text given is not this proposal's text as it stands now, so nothing is confirmed. Show the user the change as it stands (topictree status %s prints it) and run exactly:\n%s\nNothing written.", b.id, confirmCommand(b.id, text))
+			die("the text given is not this proposal's text as it stands now, so nothing is confirmed. Show the user the change as it stands (topictree status %s prints it) and run exactly:\n%s\nNothing written.", b.id, confirmLine(b.id, text))
 		}
 		s.confirmed = b.id
 		phase = "commit"
@@ -629,7 +654,7 @@ func (s *State) gateBy(rt *routing, ops []fileOp, must string) {
 	said(gateNotes) // what the write warns of is said before the user confirms it, not only after
 	say("%s", b.diff())
 	say("Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):")
-	say("%s", confirmCommand(b.id, b.text()))
+	say("%s", confirmLine(b.id, b.text()))
 	say("If they decline: topictree discard %s. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.", b.id)
 	panic(exitErr{1, ""})
 }
@@ -691,7 +716,7 @@ const noProposal = "no proposal %s waits in this store folder; topictree status 
 // noProposalHere refuses a proposal id this store folder does not hold,
 // naming the store of this machine that holds it, if one does.
 func noProposalHere(id string) {
-	if reProposalID.MatchString(id) {
+	if reProposalID.MatchString(id) || reCommandProposalID.MatchString(id) {
 		stores, _ := registry()
 		here := chooseStore()
 		for _, s := range stores {
@@ -708,12 +733,16 @@ func noProposalHere(id string) {
 
 // cmdConfirm is topictree confirm <id> '<text>': it runs the kept write again
 // and commits it when the text is the change's text as it stands now. A
-// proposal that can no longer be made is dropped, saying why.
-func cmdConfirm(args []string) {
+// write proposal that can no longer be made is dropped, saying why. A kept
+// user-defined command is claimed before it runs.
+func cmdConfirm(args []string) int {
 	if len(args) != 2 {
 		die("topictree confirm takes a proposal's id and its text: run the command exactly as topictree printed it (topictree status <id> prints it again). Nothing written.")
 	}
 	st.setup()
+	if reCommandProposalID.MatchString(args[0]) {
+		return confirmCommand(args[0], args[1])
+	}
 	p := st.loadProposal(args[0])
 	if p == nil {
 		noProposalHere(args[0])
@@ -729,7 +758,7 @@ func cmdConfirm(args []string) {
 			panic(r)
 		}
 	}()
-	dispatch(p.args[0], p.args[1:])
+	return dispatch(p.args[0], p.args[1:])
 }
 
 // cmdDiscard is topictree discard <id>. It writes nothing into the store, so
@@ -739,6 +768,10 @@ func cmdDiscard(args []string) {
 		die("usage: topictree discard <proposal id> (topictree status lists the proposals). Nothing written.")
 	}
 	st.setup()
+	if reCommandProposalID.MatchString(args[0]) {
+		discardCommand(args[0])
+		return
+	}
 	p := st.loadProposal(args[0])
 	if p == nil {
 		noProposalHere(args[0])
@@ -761,6 +794,10 @@ func (s *State) madeLine(p *proposal) string {
 // the command that confirms it. Read-only.
 func proposalStatus(id string) {
 	st.setup()
+	if reCommandProposalID.MatchString(id) {
+		commandProposalStatus(id)
+		return
+	}
 	p := st.loadProposal(id)
 	if p == nil {
 		noProposalHere(id)
@@ -779,7 +816,7 @@ func proposalStatus(id string) {
 	say("The change as it stands now:")
 	say("%s", b.diff())
 	say("To confirm it, once the user agrees, run this command alone and exactly as it stands:")
-	say("%s", confirmCommand(p.id, b.text()))
+	say("%s", confirmLine(p.id, b.text()))
 	say("To drop it: topictree discard %s", p.id)
 }
 

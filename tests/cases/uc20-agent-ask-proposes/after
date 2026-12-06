@@ -1,0 +1,6 @@
+set -eu
+test ! -e "$1/ran"
+set -- "$1"/.git/topictree/proposals/c*
+test "$#" -eq 1
+test -f "$1"
+echo 'proposal waiting'

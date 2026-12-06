@@ -163,6 +163,15 @@ func TestHelpForms(t *testing.T) {
 	if out := helpEntries(lines, []string{"update"}); !strings.Contains(strings.Join(out, "\n"), updateEntryUsage) {
 		t.Errorf("help update: missing the entry form in %q", out)
 	}
+	for _, c := range []struct{ word, phrase string }{
+		{"confirm", "proposed write or user-defined command"},
+		{"status", "command proposals"},
+		{"batch", "user-defined commands are refused"},
+	} {
+		if out := helpEntries(lines, []string{c.word}); !strings.Contains(strings.Join(out, "\n"), c.phrase) {
+			t.Errorf("help %s: missing %q in %q", c.word, c.phrase, out)
+		}
+	}
 	// Words from an option group or the description are no command.
 	for _, w := range [][]string{{"--amends"}, {"now", "open"}} {
 		if out := helpEntries(lines, w); len(out) > 0 {

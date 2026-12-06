@@ -1,0 +1,356 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+const commandProposalEntry = "preview:\n  about: Preview the result\n  sh: echo run >> ran\n  ask: true\n"
+
+func commandProposalStore(t *testing.T, entry string) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("fixture uses a POSIX shell and Unix file modes")
+	}
+	store := t.TempDir()
+	writeCommandTestFile(t, filepath.Join(store, settingsFile), commandSettings)
+	writeCommandTestFile(t, filepath.Join(store, defaultCommandsFile), entry)
+	writeCommandTestFile(t, filepath.Join(store, ".git", "test-head"), entry)
+	if err := os.Mkdir(filepath.Join(store, ".git", "topictree"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
+
+// Each CLI call has its own state and lock, with a read-only HEAD fixture.
+func TestCommandProposalProcess(t *testing.T) {
+	store := os.Getenv("TT_COMMAND_PROPOSAL_TEST")
+	if store == "" {
+		return
+	}
+	t.Chdir(store)
+	st = &State{ready: true, copy: store, gitDir: filepath.Join(store, ".git")}
+	b, err := os.ReadFile(filepath.Join(store, ".git", "test-head"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stubCommandGit(t, map[string]string{defaultCommandsFile: string(b), settingsFile: commandSettings})
+	readCommands := commandsGit
+	commandsGit = func(args ...string) (string, error) {
+		if args[len(args)-1] == "script" {
+			switch {
+			case slices.Contains(args, "ls-tree"):
+				return "100755 blob " + commandTestCommit + "\tscript\x00", nil
+			case slices.Contains(args, "status"):
+				b, err := os.ReadFile(filepath.Join(store, "script"))
+				if string(b) != "#!/bin/sh\necho run >> ran\n" {
+					return " M script\x00", err
+				}
+				return "", err
+			}
+		}
+		return readCommands(args...)
+	}
+	t.Setenv(storeDirEnv, store)
+	t.Setenv("PATH", "/bin:/usr/bin")
+	t.Setenv("TOPICTREE_JOB", os.Getenv("TT_COMMAND_PROPOSAL_JOB"))
+	t.Setenv(commandDepthVar, os.Getenv("TT_COMMAND_PROPOSAL_DEPTH"))
+	for i, arg := range os.Args {
+		if arg == "--" {
+			os.Exit(run(os.Args[i+1:]))
+		}
+	}
+	t.Fatal("missing CLI arguments")
+}
+
+func commandProposalCall(t *testing.T, store, job, depth, input string, args ...string) *exec.Cmd {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+	cmd := exec.CommandContext(ctx, os.Args[0], append([]string{"-test.run=^TestCommandProposalProcess$", "--"}, args...)...)
+	cmd.Env = append(os.Environ(), "TT_COMMAND_PROPOSAL_TEST="+store, "TT_COMMAND_PROPOSAL_JOB="+job, "TT_COMMAND_PROPOSAL_DEPTH="+depth)
+	cmd.Stdin = strings.NewReader(input)
+	return cmd
+}
+
+func commandProposalResult(t *testing.T, cmd *exec.Cmd) (out, errOut string, code int) {
+	t.Helper()
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdout, err := cmd.Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || cmd.Err != nil || cmd.ProcessState.ExitCode() < 0 {
+			t.Fatalf("running %v: %v\n%s", cmd.Args, err, stderr.String())
+		}
+		code = exit.ExitCode()
+	}
+	return string(stdout), stderr.String(), code
+}
+
+func makeTestCommandProposal(t *testing.T, store string) (id, description string) {
+	t.Helper()
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	defer writer.Close()
+	if _, err := writer.WriteString("unread input"); err != nil {
+		t.Fatal(err)
+	}
+	cmd := commandProposalCall(t, store, "preview-job", "2", "", "preview")
+	cmd.Stdin = reader // stdin stays open throughout the proposal call
+	out, errOut, code := commandProposalResult(t, cmd)
+	first, rest, _ := strings.Cut(errOut, "\n")
+	id, ok := strings.CutPrefix(first, "topictree: proposed ")
+	if code != 1 || out != "" || !ok || !regexp.MustCompile(`^c[0-9a-f]{12}$`).MatchString(id) {
+		t.Fatalf("expected a proposal, got exit %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	_, command, ok := strings.Cut(rest, "topictree confirm "+id+" ")
+	if !ok {
+		t.Fatalf("missing confirm command: %s", errOut)
+	}
+	quoted := strings.TrimSuffix(command, "\n")
+	if len(quoted) < 2 || quoted[0] != '\'' || quoted[len(quoted)-1] != '\'' {
+		t.Fatalf("description is not single quoted: %q", quoted)
+	}
+	return id, strings.ReplaceAll(quoted[1:len(quoted)-1], `'\''`, "'")
+}
+
+func runTestCommandProposal(t *testing.T, store string, args ...string) (string, string, int) {
+	t.Helper()
+	return commandProposalResult(t, commandProposalCall(t, store, "", "", "confirmation input", args...))
+}
+
+func assertCommandRuns(t *testing.T, store string, want int) {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(store, "ran"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if got := strings.Count(string(b), "run\n"); got != want {
+		t.Fatalf("child ran %d times, want %d", got, want)
+	}
+}
+
+func TestCommandProposalFreshIDs(t *testing.T) {
+	store := commandProposalStore(t, commandProposalEntry)
+	first, text := makeTestCommandProposal(t, store)
+	second, other := makeTestCommandProposal(t, store)
+	if first == second || text != other {
+		t.Fatalf("two identical invocations produced (%s, %q) and (%s, %q)", first, text, second, other)
+	}
+	assertCommandRuns(t, store, 0)
+	if _, errOut, code := runTestCommandProposal(t, store, "confirm", first, text); code != 0 {
+		t.Fatalf("confirming first proposal: exit %d, %s", code, errOut)
+	}
+	assertCommandRuns(t, store, 1)
+	if _, errOut, code := runTestCommandProposal(t, store, "confirm", first, text); code != 1 || !strings.Contains(errOut, "no proposal "+first) {
+		t.Fatalf("reusing first proposal: exit %d, %s", code, errOut)
+	}
+	if out, errOut, code := runTestCommandProposal(t, store, "status", second); code != 0 || !strings.Contains(out, second) {
+		t.Fatalf("second proposal should still wait: exit %d, %s%s", code, out, errOut)
+	}
+}
+
+func TestConfirmCommandEntryChanged(t *testing.T) {
+	t.Run("committed metadata changed", func(t *testing.T) {
+		store := commandProposalStore(t, commandProposalEntry)
+		id, text := makeTestCommandProposal(t, store)
+		writeCommandTestFile(t, filepath.Join(store, ".git", "test-head"), strings.Replace(commandProposalEntry, "Preview the result", "New description", 1))
+		if _, errOut, code := runTestCommandProposal(t, store, "confirm", id, text); code != 1 || !strings.Contains(errOut, "changed") || !strings.Contains(errOut, "topictree preview") {
+			t.Fatalf("confirming changed entry: exit %d, %s", code, errOut)
+		}
+		assertCommandRuns(t, store, 0)
+	})
+	t.Run("disk-only edit", func(t *testing.T) {
+		store := commandProposalStore(t, commandProposalEntry)
+		id, text := makeTestCommandProposal(t, store)
+		writeCommandTestFile(t, filepath.Join(store, defaultCommandsFile), strings.Replace(commandProposalEntry, "echo run >> ran", "exit 24", 1))
+		if _, errOut, code := runTestCommandProposal(t, store, "confirm", id, text); code != 0 {
+			t.Fatalf("confirming HEAD after a disk edit: exit %d, %s", code, errOut)
+		}
+		assertCommandRuns(t, store, 1)
+	})
+}
+
+func raceTestCommandProposals(t *testing.T, againstConfirm bool) {
+	t.Helper()
+	store := commandProposalStore(t, commandProposalEntry)
+	id, text := makeTestCommandProposal(t, store)
+	args := [][]string{{"confirm", id, text}, {"discard", id}}
+	if againstConfirm {
+		args[1] = args[0]
+	}
+	type result struct {
+		errOut string
+		code   int
+	}
+	var commands []*exec.Cmd
+	for _, args := range args {
+		commands = append(commands, commandProposalCall(t, store, "", "", "", args...))
+	}
+	var stderr [2]bytes.Buffer
+	for i, cmd := range commands {
+		cmd.Stderr = &stderr[i]
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var results [2]result
+	for i, cmd := range commands {
+		err := cmd.Wait()
+		if err != nil && cmd.ProcessState == nil {
+			t.Fatal(err)
+		}
+		results[i] = result{stderr[i].String(), cmd.ProcessState.ExitCode()}
+	}
+	winner := -1
+	for i, r := range results {
+		switch {
+		case r.code == 0 && winner == -1:
+			winner = i
+		case r.code == 1 && strings.Contains(r.errOut, "no proposal "+id):
+		default:
+			t.Fatalf("expected one winner in the race: %+v", results)
+		}
+	}
+	if winner < 0 {
+		t.Fatalf("neither call won: %+v", results)
+	}
+	if winner == 0 || againstConfirm {
+		assertCommandRuns(t, store, 1)
+	} else {
+		assertCommandRuns(t, store, 0)
+	}
+}
+
+func TestConfirmDiscardRace(t *testing.T) { raceTestCommandProposals(t, false) }
+func TestConfirmTwiceRace(t *testing.T)   { raceTestCommandProposals(t, true) }
+
+func TestConfirmReleasesLockBeforeLaunch(t *testing.T) {
+	entry := strings.Replace(commandProposalEntry, "echo run >> ran", "touch started; while [ ! -f finish ]; do sleep 0.05; done", 1)
+	store := commandProposalStore(t, entry)
+	id, text := makeTestCommandProposal(t, store)
+	cmd := commandProposalCall(t, store, "", "", "", "confirm", id, text)
+	finish := filepath.Join(store, "finish")
+	t.Cleanup(func() { _ = os.WriteFile(finish, nil, 0o644) })
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	deadline := time.After(5 * time.Second)
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for !exists(filepath.Join(store, "started")) {
+		select {
+		case err := <-done:
+			t.Fatalf("confirm exited before the child started: %v", err)
+		case <-deadline:
+			t.Fatal("child did not start")
+		case <-tick.C:
+		}
+	}
+	unlock, err := lockFile(filepath.Join(store, ".git", "topictree", "lock"), 0)
+	if err != nil {
+		t.Fatalf("child started with the store lock held: %v", err)
+	}
+	unlock()
+	writeCommandTestFile(t, finish, "")
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCommandProposalFileMode(t *testing.T) {
+	store := commandProposalStore(t, commandProposalEntry)
+	id, _ := makeTestCommandProposal(t, store)
+	fi, err := os.Stat(filepath.Join(store, ".git", "topictree", "proposals", id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fi.Mode().Perm(); got != 0o600 {
+		t.Fatalf("proposal mode is %04o, want 0600", got)
+	}
+}
+
+func TestCommandProposalTooLong(t *testing.T) {
+	store := commandProposalStore(t, commandProposalEntry)
+	out, errOut, code := commandProposalResult(t, commandProposalCall(t, store, "preview-job", "", "", "preview", strings.Repeat("\u202e", 90)))
+	if code != 1 || out != "" || !strings.Contains(errOut, "too long") || strings.Contains(errOut, "proposed ") {
+		t.Fatalf("overlong escaped description: exit %d, %s%s", code, out, errOut)
+	}
+	assertCommandRuns(t, store, 0)
+}
+
+func TestConfirmGivesNullStdin(t *testing.T) {
+	entry := strings.Replace(commandProposalEntry, "echo run >> ran", `'test -c /dev/fd/0 && ! read -r line && echo "$TOPICTREE_BY:$TOPICTREE_DEPTH:$TOPICTREE_JOB"'`, 1)
+	store := commandProposalStore(t, entry)
+	id, text := makeTestCommandProposal(t, store)
+	out, errOut, code := runTestCommandProposal(t, store, "confirm", id, text)
+	if code != 0 || out != "job:preview-job:3:preview-job\n" {
+		t.Fatalf("expected null stdin and original provenance/depth: exit %d, %s%s", code, out, errOut)
+	}
+}
+
+func TestConfirmRechecksScript(t *testing.T) {
+	store := commandProposalStore(t, strings.Replace(commandProposalEntry, "sh: echo run >> ran", "run: [./script]", 1))
+	script := filepath.Join(store, "script")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho run >> ran\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	id, text := makeTestCommandProposal(t, store)
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexit 7\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, errOut, code := runTestCommandProposal(t, store, "confirm", id, text); code != 1 || !strings.Contains(errOut, "differs from HEAD") {
+		t.Fatalf("confirming dirty script: exit %d, %s", code, errOut)
+	}
+	assertCommandRuns(t, store, 0)
+	if _, errOut, code := runTestCommandProposal(t, store, "discard", id); code != 0 {
+		t.Fatalf("discarding rejected proposal: exit %d, %s", code, errOut)
+	}
+}
+
+func TestConfirmConsumesLaunchFailure(t *testing.T) {
+	store := commandProposalStore(t, commandProposalEntry)
+	program := filepath.Join(store, "broken")
+	if err := os.WriteFile(program, []byte("#!/missing-interpreter\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	entry := strings.Replace(commandProposalEntry, "sh: echo run >> ran", "run: ["+program+"]", 1)
+	writeCommandTestFile(t, filepath.Join(store, ".git", "test-head"), entry)
+	id, text := makeTestCommandProposal(t, store)
+	if _, errOut, code := runTestCommandProposal(t, store, "confirm", id, text+"wrong"); code != 1 || !strings.Contains(errOut, "does not match") {
+		t.Fatalf("confirming altered text: exit %d, %s", code, errOut)
+	}
+	if _, errOut, code := runTestCommandProposal(t, store, "confirm", id, text); code != 127 || !strings.Contains(errOut, "consumed, did not start") {
+		t.Fatalf("confirming a broken program: exit %d, %s", code, errOut)
+	}
+	if _, errOut, code := runTestCommandProposal(t, store, "confirm", id, text); code != 1 || !strings.Contains(errOut, "no proposal "+id) {
+		t.Fatalf("retrying the consumed proposal: exit %d, %s", code, errOut)
+	}
+}
+
+func TestStatusNeverLaunches(t *testing.T) {
+	store := commandProposalStore(t, commandProposalEntry)
+	id, text := makeTestCommandProposal(t, store)
+	writeCommandTestFile(t, filepath.Join(store, ".git", "test-head"), "")
+	out, errOut, code := runTestCommandProposal(t, store, "status", id)
+	if code != 0 || !strings.Contains(out, text) || !strings.Contains(out, "topictree confirm "+id) {
+		t.Fatalf("status should show the saved launch: exit %d, %s%s", code, out, errOut)
+	}
+	assertCommandRuns(t, store, 0)
+}

@@ -225,6 +225,16 @@ Several changes can share one confirmation. Values added to one list file, or fi
 
 **A job with nobody present.** A write that gives a field a value its list does not hold yet is refused, and the refusal names `topictree value add`. The job writes the item without that field and proposes the value. The proposal waits for the user (`topictree status` lists it); once they confirm it, `topictree update <id> --set <field>=<value>` sets the field on the page or task. Where the field is required, the job leaves the item for the user and reports it.
 
+### Confirming a user-defined command
+
+Run a command defined in `commands.yaml` with `topictree <word> [args…]`. Put TopicTree's `--store <name>` directly after the word. Use `--` there to start the arguments passed to the child. Your own call runs immediately. An assistant or a job reads repository commands from the store's current commit and runs immediately unless the entry has `ask: true`. Anyone who can push to the store's branch can supply commands that run immediately.
+
+For an assistant or job, `ask: true` prints `topictree: proposed <id>`, the resolved launch and a ready-to-run `topictree confirm <id> '<text>'` on stderr, then exits 1 without reading stdin. The proposal stays in a private file in the store's Git directory. The prompt includes the program, exact arguments, working folder, PATH and entry environment. Keep secrets out of arguments and entry environment values. TopicTree refuses a description that exceeds seven lines or 500 bytes after escaping.
+
+`topictree status` lists pending proposals, and `topictree status <id>` shows the saved launch. After the user agrees, run the printed confirmation. TopicTree checks the current entry and launch again, consumes the proposal once and starts the child with empty stdin from the null device. The child's exit code passes through. A launch that fails after consuming the proposal exits 127. If the entry or resolved launch has changed, ask the assistant to propose the call again. Use `topictree discard <id>` to drop a pending proposal.
+
+An assistant's directly named, store-relative program in `run` must match the tracked file at HEAD. TopicTree checks this again at confirmation. The prompt approves the invocation. Shell lines, interpreter arguments and script dependencies can still read live files. A user-defined command cannot call `confirm` or `discard` from inside the child. The approval relies on agent detection and Claude Code's matching of the printed confirmation command. `batch` only accepts the built-in writes listed below.
+
 ## Sync, and when two machines change the same file
 
 With automatic sync on, a writing command fetches and combines the remote before it writes and pushes after it; reading commands (`now`, `log`, `find`, `topic list`, `settings`, `check`) fetch when the last fetch is more than a minute old and take in what is a fast-forward; they never commit, push or delete. `topictree sync off` keeps this store folder's writes local and its reads off the network until `topictree sync` or `topictree sync on`; the switch is this store folder's own. `topictree status` shows what waits.

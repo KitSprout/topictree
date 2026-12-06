@@ -1,0 +1,1 @@
+test ! -e "$1/ran" && echo "command did not run"

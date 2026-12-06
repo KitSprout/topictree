@@ -66,12 +66,12 @@ func TestRunRechecksCwd(t *testing.T) {
 	if err := os.Symlink(t.TempDir(), l.Dir); err != nil {
 		t.Fatal(err)
 	}
-	if code, err := startLaunch(l, c.Word, chosenStore{dir: store}); code != 1 || err == nil || !strings.Contains(err.Error(), "cwd") {
+	if code, err := startLaunch(l, 1, ""); code != 1 || err == nil || !strings.Contains(err.Error(), "cwd") {
 		t.Fatalf("started in the replacement directory: %d, %v", code, err)
 	}
 }
 
-func TestRunAgentAskRefusesBeforeLaunch(t *testing.T) {
+func TestRunAgentAskLeavesAProposal(t *testing.T) {
 	keepCommandSelection(t)
 	store := commandTestStore(t, map[string]string{
 		"commands.yaml": "preview:\n  about: Preview the result\n  sh: exit 7\n  ask: true\n",
@@ -80,9 +80,19 @@ func TestRunAgentAskRefusesBeforeLaunch(t *testing.T) {
 	if code := runUserCommand("preview", nil); code != 7 {
 		t.Fatalf("direct call exited %d, want 7", code)
 	}
+	previous := st
+	st = &State{ready: true, copy: store, gitDir: filepath.Join(store, ".git")}
+	t.Cleanup(func() { st = previous })
+	if err := os.MkdirAll(st.tt(""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", "/bin:/usr/bin")
 	t.Setenv("CLAUDECODE", "1")
 	if code := runUserCommand("preview", nil); code != 1 {
 		t.Fatalf("agent call exited %d, want 1", code)
+	}
+	if got := st.proposals(); len(got) != 1 {
+		t.Fatalf("agent call left %d proposals, want 1", len(got))
 	}
 }
 
