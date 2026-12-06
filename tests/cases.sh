@@ -26,7 +26,9 @@
 #             and the seconds since the last fetch <seconds> (in status's lines
 #             and status --json's seconds_since_fetch)
 #   stderr    the standard error expected, the same way; the case's run folder
-#             is written <run> in both, where it is not the store's path
+#             is written <run> in both, where it is not the store's path. The
+#             runner's default user config folder in the local commands path
+#             is written <user-config>
 #   code      the exit status expected
 # Every command needs a copy that topictree init set up, so the runner makes one
 # of the store: its files are committed on a seed clone and pushed to a bare
@@ -289,9 +291,18 @@ run_case() {
 		[ -f "$W/$name/$f.raw" ] || continue
 		# the store's path differs per run; the expected files write it <store>
 		# and so does a commit's id, which the expected files write <commit>
-		awk -v s="$s" -v r="$W/$name" '{
+		awk -v s="$s" -v r="$W/$name" -v w="$W" '
+		BEGIN {
+			configs[1] = w "/home/Library/Application Support"
+			configs[2] = w "/.config"
+			configs[3] = w "/.appdata"
+		}
+		{
 			while ((i = index($0, s)) > 0) $0 = substr($0, 1, i - 1) "<store>" substr($0, i + length(s))
 			while ((i = index($0, r)) > 0) $0 = substr($0, 1, i - 1) "<run>" substr($0, i + length(r))
+			for (c in configs) {
+				if ((i = index($0, configs[c] "/topictree/commands.yaml")) > 0) $0 = substr($0, 1, i - 1) "<user-config>" substr($0, i + length(configs[c]))
+			}
 			while (match($0, /commit [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]+/)) $0 = substr($0, 1, RSTART - 1) "commit <commit>" substr($0, RSTART + RLENGTH)
 			while (match($0, /"commit":"[0-9a-f]+"/)) $0 = substr($0, 1, RSTART - 1) "\"commit\":\"<commit>\"" substr($0, RSTART + RLENGTH)
 			while (match($0, /(^|[[:space:]])c[0-9a-f]{12}([[:space:][:punct:]]|$)/)) {

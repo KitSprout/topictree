@@ -69,9 +69,10 @@ sh install.sh --from ./release
 - `setup claude --check` 預覽同樣的 skill 與權限變更，不會寫入任何檔案。`setup claude --skills` 更新 skill，逐一列出待更新的權限項目，並提示執行 `topictree setup claude` 套用。安裝程式替換執行檔後會執行只更新 skill 的設定，並印出結果。手動替換執行檔後，請執行 `topictree setup claude`。
 - `status` 用安裝時寫入的 `.sources` 清單判斷 skill 是否需要重新設定。資料庫政策變更後，各機器在執行 setup 時更新。
 - Claude Code 在每個 session 開始時列出 skill 描述。描述超過 1,536 個字元時，setup 會提醒它在清單中會被截短。設定完成後，開啟新的 session 來使用已安裝的 skill。
-- 依資料庫資料夾的路徑，在 `settings.json` 的 `permissions` 清單裡加入下列項目，檔案的其他內容都不變：
+- Setup 在 `settings.json` 的 `permissions` 清單裡加入下列項目：
   - allow `Bash(topictree *)`，以及資料庫資料夾和它的 worktree 資料夾的 `Read`、`Edit`：`topictree` 執行時、讀取和修改這個資料夾時都不跳提示；
   - ask `Bash(topictree confirm *)`、`Bash(topictree init *)`、`Bash(topictree setup *)`、`Bash(topictree identity *)` 和 `Bash(topictree deinit *)`：確認，以及每一個會變更這台機器設定的指令，只要單獨寫成一個指令，每次都會詢問使用者（第一次設定時還沒有任何項目，由 Claude Code 自己的權限模式判斷）；
+  - ask `Edit(<本機 commands.yaml 的絕對路徑>)`，涵蓋 TopicTree 個人設定檔 `config` 旁的檔案。Claude Code 的檔案編輯工具修改該檔案前會詢問使用者。子程序的寫入不在此規則範圍內。已設定過的機器可再執行 `topictree setup claude` 加入這條規則。
   - deny 金鑰資料夾的 `Read` 和 `Edit`。
 
   Setup 會逐一印出新增的權限項目，以及設定檔的完整路徑。已存在的項目不會重複加入。修改既有檔案前，setup 會先備份到 `settings.json.topictree-backup-<date>-<time>`。要還原權限，移除印出的項目或還原備份。如果設定檔是 setup 新建的，輸出會說明如何復原。新增或搬移資料庫，或安裝程式提示權限需要更新時，請再執行 setup。
@@ -286,7 +287,7 @@ TopicTree 將 `TOPICTREE_STORE` 設為資料庫名稱（未命名時為空值）
 `topictree deinit` 讓機器離開一個資料庫；在有多個資料庫的機器上，用 `--store <name>` 指名是哪一個。每次執行時 Claude Code 都會詢問使用者（它的詢問項目）。
 
 1. 只要資料庫資料夾裡還有刪掉它就會遺失的東西，它就會拒絕，什麼都不變更：還沒推送的 commit、等待中的提案、`resolve` 擱置的 commit、中斷的寫入或同步、資料庫資料夾裡沒有 commit 的修改、有 commit 不在遠端任何分支上的分支（包括還沒推送的 pull request 分支），或是有沒有 commit 的修改、或有 commit 不在遠端任何分支上的 worktree。`topictree status` 和 `topictree worktree list` 會列出它們：先逐一推送、確認或捨棄、重做後丟棄，或 check in。等待使用者合併的 pull request 分支已經在遠端，不會擋住它。
-2. 它把這個資料庫從 TopicTree 的設定檔拿掉（如果它是主要資料庫，連同 `primary` 那一行），並移除它的短指令、它的 skill `skills/topictree-<name>/`、其他 skill，以及它在 Claude Code `settings.json` 裡的權限項目：它路徑的 `Read`、`Edit` 和 deny 項目，以及它短指令的項目，修改前先備份檔案。各資料庫共用的部分（`Bash(topictree *)` 和詢問項目、skill `skills/topictree/`、`tt`）會留到機器的最後一個資料庫離開時；那時 `deinit` 也會移除它們，之後再執行 `setup claude` 會重新寫入。從多個資料庫變成只剩一個時，執行 setup，以單一資料庫的名稱配置安裝剩下的政策與其他 skill。
+2. 它把這個資料庫從 TopicTree 的設定檔拿掉（如果它是主要資料庫，連同 `primary` 那一行），並移除它的短指令、它的 skill `skills/topictree-<name>/`、其他 skill，以及它在 Claude Code `settings.json` 裡的權限項目：它路徑的 `Read`、`Edit` 和 deny 項目，以及它短指令的項目，修改前先備份檔案。最後一個資料庫執行 `deinit` 時，也會移除共用的權限項目（`Bash(topictree *)`、指令的詢問項目和本機 `commands.yaml` 的詢問規則）、共用的 skill `skills/topictree/` 和 `tt`。之後再執行 `setup claude` 會重新加入權限項目。從多個資料庫變成只剩一個時，執行 setup，以單一資料庫的名稱配置安裝剩下的政策與其他 skill。
 3. 它不刪除任何資料夾，並印出留給使用者的事：刪掉資料庫資料夾、它的 worktree 資料夾 `<store folder>.worktrees/` 和金鑰資料夾 `<store folder>.key/`；在 GitHub 上，從 repository 的設定移除這個資料庫資料夾的 deploy key。等待使用者合併的 pull request 會留下來，由使用者在 host 上合併或關閉（`topictree pr drop topictree/<id>` 只是讓資料庫資料夾忘掉這個分支）。
 
 先手動刪掉的資料庫資料夾，`deinit` 一樣會把它從設定檔和 Claude Code 的設定裡拿掉。之前搬移過的資料庫資料夾，會留下舊路徑的 `Read` 和 `Edit` 的 `allow` 項目：由使用者從 `settings.json` 移除（助手不修改這個檔案），或把備份 `settings.json.topictree-backup-<date>-<time>` 複製回去；備份保存的是當時的檔案，所以複製回去會丟掉之後所有的變更，不論是不是 TopicTree 做的。

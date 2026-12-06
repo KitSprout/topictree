@@ -1,0 +1,13 @@
+set -eu
+R=$(dirname "$1")
+TT="$(dirname "$0")/../../bin/topictree"
+export TT_STORE_DIR="$1" CLAUDE_CONFIG_DIR="$R/claude" HOME="$R/home"
+export XDG_CONFIG_HOME="$HOME/Library/Application Support" APPDATA="$HOME/Library/Application Support"
+D="$XDG_CONFIG_HOME/topictree"
+mkdir -p "$CLAUDE_CONFIG_DIR" "$D"
+printf 'inspect:\n  about: Inspect the pages\n  run: [inspect]\n' >"$R/commands-before"
+cp "$R/commands-before" "$D/commands.yaml"
+sh "$TT" setup claude >/dev/null
+F="$CLAUDE_CONFIG_DIR/settings.json"
+sed '/"Edit(.*\/topictree\/commands\.yaml)"/d; s/"Bash(topictree deinit \*)",/"Bash(topictree deinit *)"/' "$F" >"$R/settings-before"
+cp "$R/settings-before" "$F"

@@ -1,0 +1,10 @@
+set -eu
+R=$(dirname "$1")
+P="$R/home/Library/Application Support/topictree/commands.yaml"
+F="$R/claude/settings.json"
+cmp "$R/commands-before" "$P"
+cmp "$R/settings-before" "$F.topictree-backup-20261127-013000"
+grep -F "\"Edit(/$P)\"" "$F" | sed 's/^ *//'
+if grep -F "\"Write(/$P)\"" "$F"; then
+	exit 1
+fi

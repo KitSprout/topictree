@@ -142,6 +142,8 @@ topictree setup claude
 
 It installs personal skills under `~/.claude/skills/` (in `CLAUDE_CONFIG_DIR` when that is set) and adds TopicTree's permission entries to Claude Code's `settings.json`, after backing up an existing file; it prints what it added and how to undo it. Run it again after adding or moving a store, when `topictree status` reports stale skills, or when the installer reports that permissions need updating. No plugin is needed. Writes made by an assistant session are marked with that session.
 
+The setup adds a prompt for edits to your local `commands.yaml` by Claude Code's file-editing tools. If you already ran setup, run `topictree setup claude` again to add the rule.
+
 ## Documentation
 
 - [Guide](docs/guide.md): setting up a machine, every command, tasks, confirmations, sync, checks, and what TopicTree guarantees.

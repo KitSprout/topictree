@@ -58,12 +58,14 @@ func TestVersionLess(t *testing.T) {
 	}
 }
 
-// The permission entries depend on the store folder's path alone.
+// Permission entries include the store paths and the shared rules.
 func TestRulesFor(t *testing.T) {
+	isolateConfig(t)
 	r := rulesFor("/boot/topictree")
 	got := strings.Join(r.Allow, " ") + " | " + strings.Join(r.Ask, " ") + " | " + strings.Join(r.Deny, " ")
 	want := "Bash(topictree *) Read(//boot/topictree/**) Edit(//boot/topictree/**) Read(//boot/topictree.worktrees/**) Edit(//boot/topictree.worktrees/**)" +
-		" | Bash(topictree confirm *) Bash(topictree init *) Bash(topictree setup *) Bash(topictree identity *) Bash(topictree deinit *) | Read(//boot/topictree.key/**) Edit(//boot/topictree.key/**)"
+		" | Bash(topictree confirm *) Bash(topictree init *) Bash(topictree setup *) Bash(topictree identity *) Bash(topictree deinit *) Edit(" + rulePath(localCommandsFile()) + ")" +
+		" | Read(//boot/topictree.key/**) Edit(//boot/topictree.key/**)"
 	if got != want {
 		t.Errorf("rules:\n%s\nwant:\n%s", got, want)
 	}
@@ -81,6 +83,7 @@ func TestRulesFor(t *testing.T) {
 // The merge adds only what is missing, keeps every other member and the
 // members' order, backs the file up, and refuses a file that is not an object.
 func TestMergeSettings(t *testing.T) {
+	isolateConfig(t)
 	t.Setenv("TT_TEST_NOW", "2026-11-24T15:00:00Z")
 	dir := t.TempDir()
 	f := dir + "/settings.json"
@@ -93,8 +96,8 @@ func TestMergeSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(added) != 11 { // Bash(topictree *) was there already
-		t.Errorf("added %d entries, want 11: %v", len(added), added)
+	if len(added) != 12 { // Bash(topictree *) was there already
+		t.Errorf("added %d entries, want 12: %v", len(added), added)
 	}
 	if b, _ := os.ReadFile(backup); string(b) != orig || !strings.HasSuffix(backup, ".topictree-backup-20261124-150000") {
 		t.Errorf("backup %s holds %q", backup, b)
@@ -125,7 +128,7 @@ func TestMergeSettings(t *testing.T) {
 		t.Errorf("a second merge: %v %q %v", added, backup, err)
 	}
 	nf := dir + "/new/settings.json"
-	if added, backup, err := mergeSettings(nf, r); err != nil || len(added) != 12 || backup != "" {
+	if added, backup, err := mergeSettings(nf, r); err != nil || len(added) != 13 || backup != "" {
 		t.Errorf("a new file: %v %q %v", added, backup, err)
 	}
 	for _, bad := range []string{"[1]", "{\"permissions\": []}", "{\"permissions\": {\"allow\": \"x\"}}", "{} x"} {

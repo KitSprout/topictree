@@ -33,6 +33,7 @@ Claude Code: added to the permissions lists of <run>/claude/settings.json:
   ask: Bash(topictree setup *)
   ask: Bash(topictree identity *)
   ask: Bash(topictree deinit *)
+  ask: Edit(/<run>/home/Library/Application Support/topictree/commands.yaml)
   deny: Read(/<run>/home-store.key/**)
   deny: Edit(/<run>/home-store.key/**)
   deny: Read(/<store>.key/**)

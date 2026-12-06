@@ -144,6 +144,8 @@ topictree setup claude
 
 它會將個人 skill 安裝到 `~/.claude/skills/`（有設定 `CLAUDE_CONFIG_DIR` 時寫在那裡），並在備份既有檔案後，把 TopicTree 的權限項目加進 Claude Code 的 `settings.json`；它會印出加入了什麼，以及如何還原。新增或搬移資料庫時，或 `topictree status` 提示 skill 過期、安裝程式提示需要更新權限時，請再執行一次。不需要安裝 plugin。助手 session 做的寫入會標上那個 session。
 
+設定也會加入一條詢問規則，讓 Claude Code 的檔案編輯工具在修改你的本機 `commands.yaml` 前先詢問。若已設定過，再執行 `topictree setup claude` 就能加入這條規則。
+
 ## 文件
 
 - [使用指南](docs/guide.zh-TW.md)：設定機器、每個指令、任務、確認、同步、檢查，以及 TopicTree 保證什麼。

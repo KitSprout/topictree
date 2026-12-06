@@ -929,12 +929,14 @@ func shortCmdEntries(word string) permissionRules {
 	r := rulesFor("")
 	var out permissionRules
 	for _, a := range r.Allow {
-		if strings.HasPrefix(a, "Bash(topictree ") {
-			out.Allow = append(out.Allow, "Bash("+word+" "+strings.TrimPrefix(a, "Bash(topictree "))
+		if suffix, ok := strings.CutPrefix(a, "Bash(topictree "); ok {
+			out.Allow = append(out.Allow, "Bash("+word+" "+suffix)
 		}
 	}
 	for _, a := range r.Ask {
-		out.Ask = append(out.Ask, "Bash("+word+" "+strings.TrimPrefix(a, "Bash(topictree "))
+		if suffix, ok := strings.CutPrefix(a, "Bash(topictree "); ok {
+			out.Ask = append(out.Ask, "Bash("+word+" "+suffix)
+		}
 	}
 	return out
 }
@@ -1098,10 +1100,10 @@ func deinitClaude(dir, name, word string, last bool) {
 		drop.Allow, drop.Ask = append(drop.Allow, w.Allow...), append(drop.Ask, w.Ask...)
 	}
 	if last {
+		// The local commands Edit rule is shared by all stores.
 		drop.Allow, drop.Ask = append(drop.Allow, one.Allow...), append(drop.Ask, one.Ask...)
 		w := shortCmdEntries(primaryCmd)
 		drop.Allow, drop.Ask = append(drop.Allow, w.Allow...), append(drop.Ask, w.Ask...)
-
 	}
 	f := filepath.Join(d, "settings.json")
 	unlock, err := lockSettings(f)

@@ -8,6 +8,7 @@ ask: Bash(topictree init *)
 ask: Bash(topictree setup *)
 ask: Bash(topictree identity *)
 ask: Bash(topictree deinit *)
+ask: Edit(/<run>/home/Library/Application Support/topictree/commands.yaml)
 deny: Read(/<store>.key/**)
 deny: Edit(/<store>.key/**)
 opus

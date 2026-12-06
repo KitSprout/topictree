@@ -169,8 +169,9 @@ func TestHelpForms(t *testing.T) {
 		{"status", "command proposals"},
 		{"batch", "user-defined commands are refused"},
 		{"help", "topictree help <word>"},
+		{"setup claude", "ask rule for edits to the local commands.yaml"},
 	} {
-		if out := helpEntries(lines, []string{c.word}); !strings.Contains(strings.Join(out, "\n"), c.phrase) {
+		if out := helpEntries(lines, strings.Fields(c.word)); !strings.Contains(strings.Join(out, "\n"), c.phrase) {
 			t.Errorf("help %s: missing %q in %q", c.word, c.phrase, out)
 		}
 	}

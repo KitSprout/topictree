@@ -262,6 +262,7 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree deinit                         takes the store off this machine: refused while its store folder holds work the remote lacks; takes it out of the config file, removes its short command, skill and permission entries
                                           (with the last store, what the stores share too) and prints what is left to delete by hand
   topictree setup claude [--check | --skills]   assemble the Claude Code skills and set permissions for this machine's stores; --check shows changes, --skills writes skill files only
+                                          adds an ask rule for edits to the local commands.yaml
   topictree setup key                     the store folder's GitHub key
   topictree skill list                    list the shipped policy templates and the store's copies and bases
   topictree skill copy <template>         copy a template and save its base in the store for checkin

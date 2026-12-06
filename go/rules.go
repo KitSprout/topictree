@@ -45,13 +45,12 @@ func rulePath(copy string) string {
 	return "//" + strings.TrimPrefix(p, "/")
 }
 
-// rulesFor gives the entries for a store folder. They depend on its path
-// alone, so a change of the store's settings needs no new setup; what a hand
-// edit may not touch (records, list files, hidden files, excluded paths) is
-// refused by topictree checkin and the commit check.
+// rulesFor gives the entries for a store folder and the shared entries.
+// A change of the store's settings needs no new setup. The checkin and
+// commit checks enforce the store's editing rules.
 func rulesFor(copy string) permissionRules {
 	p, k, wt := rulePath(copy), rulePath(copy+".key"), rulePath(copy+".worktrees")
-	return permissionRules{
+	r := permissionRules{
 		Allow: []string{"Bash(topictree *)", "Read(" + p + "/**)", "Edit(" + p + "/**)", "Read(" + wt + "/**)", "Edit(" + wt + "/**)"},
 		// topictree confirm always asks the user, in every mode that asks; so do
 		// the commands that change Claude Code's settings, the saved store path
@@ -61,6 +60,12 @@ func rulesFor(copy string) permissionRules {
 		// The store folder's key is neither read nor edited by Claude's tools.
 		Deny: []string{"Read(" + k + "/**)", "Edit(" + k + "/**)"},
 	}
+	if file := localCommandsFile(); file != "" {
+		if path, err := filepath.Abs(file); err == nil {
+			r.Ask = append(r.Ask, "Edit("+rulePath(path)+")")
+		}
+	}
+	return r
 }
 
 // claudeDir is Claude Code's config folder: CLAUDE_CONFIG_DIR, else ~/.claude;

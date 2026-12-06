@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,6 +43,75 @@ func testSkillStore(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return dir
+}
+
+func TestRulesForLocalCommandsAsk(t *testing.T) {
+	isolateConfig(t)
+	path := localCommandsFile()
+	if !filepath.IsAbs(path) {
+		t.Fatalf("local commands path is relative: %q", path)
+	}
+	want := "Edit(" + rulePath(path) + ")"
+	r := rulesFor(t.TempDir())
+	if !slices.Contains(r.Ask, want) {
+		t.Errorf("ask entries %q do not include %q", r.Ask, want)
+	}
+	for _, list := range [][]string{r.Allow, r.Ask, r.Deny} {
+		if slices.Contains(list, "Write("+rulePath(path)+")") {
+			t.Errorf("unexpected Write entry for %q in %q", path, list)
+		}
+	}
+}
+
+func TestSetupCheckNamesLocalCommandsEntry(t *testing.T) {
+	store := testSkillStore(t)
+	keepCommandSelection(t)
+	t.Setenv(storeDirEnv, "")
+	dir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	if _, _, err := saveConfig("store_dir", store); err != nil {
+		t.Fatal(err)
+	}
+	want := "  ask: Edit(" + rulePath(localCommandsFile()) + ")\n"
+	out := captureCommandOutput(t, "setup", "claude", "--check")
+	if strings.Count(out, want) != 1 {
+		t.Errorf("setup --check did not report %q once:\n%s", want, out)
+	}
+	for _, path := range []string{filepath.Join(dir, "settings.json"), localCommandsFile()} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Errorf("setup --check: expected %s to be absent, got %v", path, err)
+		}
+	}
+}
+
+func TestDeinitLastStoreRemovesLocalCommandsEntry(t *testing.T) {
+	isolateConfig(t)
+	dir := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	path := localCommandsFile()
+	const commands = "inspect:\n  about: Inspect the pages\n  run: [inspect]\n"
+	writeCommandTestFile(t, path, commands)
+	f := filepath.Join(dir, "settings.json")
+	rule := "Edit(" + rulePath(path) + ")"
+	const customRule = "Bash(inspect *)"
+	shared := permissionRules{Ask: []string{rule}}
+	if _, _, err := mergeSettings(f, permissionRules{Ask: []string{rule, customRule}}); err != nil {
+		t.Fatal(err)
+	}
+	stdoutOf(t, "", func() { deinitClaude(t.TempDir(), "first", "first", false) })
+	if !hasRules(f, shared) {
+		t.Error("deinit removed the shared rule while a store remains")
+	}
+	out := stdoutOf(t, "", func() { deinitClaude(t.TempDir(), "last", "last", true) })
+	if hasRules(f, shared) || !strings.Contains(out, "  ask: "+rule+"\n") {
+		t.Errorf("last deinit did not remove and report %q:\n%s", rule, out)
+	}
+	if !hasRules(f, permissionRules{Ask: []string{customRule}}) {
+		t.Error("last deinit removed the unrelated ask rule")
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != commands {
+		t.Errorf("last deinit changed the local commands file: %q, %v", got, err)
+	}
 }
 
 // fe06: format 3's init, in a terminal on a machine

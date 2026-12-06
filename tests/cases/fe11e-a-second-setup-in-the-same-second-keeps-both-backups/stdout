@@ -10,6 +10,7 @@ Claude Code: added to the permissions lists of <run>/claude/settings.json:
   ask: Bash(topictree setup *)
   ask: Bash(topictree identity *)
   ask: Bash(topictree deinit *)
+  ask: Edit(/<run>/home/Library/Application Support/topictree/commands.yaml)
   deny: Read(/<store>.key/**)
   deny: Edit(/<store>.key/**)
 The file as it was is kept in <run>/claude/settings.json.topictree-backup-20261127-013000-2; to undo, remove these entries or copy that file back.
