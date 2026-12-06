@@ -72,7 +72,7 @@ sh install.sh --from ./release
 - Setup 在 `settings.json` 的 `permissions` 清單裡加入下列項目：
   - allow `Bash(topictree *)`，以及資料庫資料夾和它的 worktree 資料夾的 `Read`、`Edit`：`topictree` 執行時、讀取和修改這個資料夾時都不跳提示；
   - ask `Bash(topictree confirm *)`、`Bash(topictree init *)`、`Bash(topictree setup *)`、`Bash(topictree identity *)` 和 `Bash(topictree deinit *)`：確認，以及每一個會變更這台機器設定的指令，只要單獨寫成一個指令，每次都會詢問使用者（第一次設定時還沒有任何項目，由 Claude Code 自己的權限模式判斷）；
-  - ask `Edit(<本機 commands.yaml 的絕對路徑>)`，涵蓋 TopicTree 個人設定檔 `config` 旁的檔案。Claude Code 的檔案編輯工具修改該檔案前會詢問使用者。子程序的寫入不在此規則範圍內。已設定過的機器可再執行 `topictree setup claude` 加入這條規則。
+  - ask `Edit(<本機 commands.yaml 的絕對路徑>)`，適用於[編輯本機指令檔](#編輯指令檔)。
   - deny 金鑰資料夾的 `Read` 和 `Edit`。
 
   Setup 會逐一印出新增的權限項目，以及設定檔的完整路徑。已存在的項目不會重複加入。修改既有檔案前，setup 會先備份到 `settings.json.topictree-backup-<date>-<time>`。要還原權限，移除印出的項目或還原備份。如果設定檔是 setup 新建的，輸出會說明如何復原。新增或搬移資料庫，或安裝程式提示權限需要更新時，請再執行 setup。
@@ -142,13 +142,31 @@ sh install.sh --from ./release
 
 ### 自訂指令
 
-在資料庫的 `commands.yaml` 宣告自訂指令，或在 `topictree.yaml` 設定 `commands:` 指向 repo 裡的另一個路徑。TopicTree 個人設定檔 `config` 旁的本機 `commands.yaml` 適用於所有資料庫。指令名稱以小寫英文字母開頭，最多 20 個字元，可用小寫英文字母、數字和連字號。內建名稱一律執行內建指令。兩份檔案若宣告同一個名稱，TopicTree 會拒絕執行並指出兩份檔案。
+資料庫的指令檔預設為根目錄的 `commands.yaml`。可用 `topictree.yaml` 的 `commands:` 指定另一個相對於資料庫根目錄的可見路徑，位置須在排除的路徑和紀錄資料夾之外。TopicTree 個人設定檔 `config` 旁的本機 `commands.yaml` 適用於這台機器上的所有資料庫。兩份檔案都可省略，如有提供，須為不超過 256 KiB 的一般 YAML 檔案。
 
-執行 `topictree commands` 可查看指令名稱、來源檔案、是否需要確認、簡介及支援的作業系統。清單也會顯示拒絕原因和檔案問題，並以結束碼 0 結束。加上 `--store <name>` 可查看其他資料庫。清單與說明都採用執行時會使用的 repo 定義，並標出磁碟上相對於 HEAD 新增、變更或移除的項目。沒有資料庫時仍可查看內建說明。選定資料庫後，說明也會指出無法讀取的指令檔案。
+每份檔案將指令名稱對應到各自的定義。名稱以小寫英文字母開頭，最多 20 個字元，可用小寫英文字母、數字和連字號。內建名稱一律執行內建指令。兩份檔案若定義同一個名稱，TopicTree 會拒絕該自訂指令並指出兩份檔案。未知或重複的鍵、型別錯誤及其他無效欄位會使該項目停用。無法讀取或格式錯誤的檔案會整份停用。若無法讀取此次呼叫所用的資料庫指令檔或其設定，TopicTree 無法排除名稱衝突，因此也會擋下本機指令。內建指令仍可使用。
 
-用 `topictree help <word>` 或 `topictree commands <word>` 查看詳細說明。定義可以提供以指令名稱開頭的 `usage`、多行 `help`、含 `name`、`about` 與選填 `required` 的 `args`，以及含以指令名稱開頭的 `run` 與選填 `about` 的 `examples`。預設用法為 `<word> [args…]`。由子行程驗證傳入的引數，直接執行自訂指令時，`--help` 也會傳給子行程。
+#### 定義欄位
 
-每個項目都需要一行 `about`，以及 `run` 或 `sh` 其中一項。`run` 會把呼叫時的參數接到設定的參數清單後面。`sh` 可透過 `"$@"` 取得參數，並透過 `$0` 取得指令名稱。在 Windows 上，`sh` 項目需要 PATH 上有 POSIX `sh`，例如 Git for Windows 的 shell。若要在 Windows 上執行 shell 或批次腳本，請在 `run` 中指定直譯器。
+每個項目都必須有 `about`，並在 `run` 和 `sh` 中擇一。其他欄位皆可省略。
+
+| 欄位 | 用途 |
+| --- | --- |
+| `about` | 一行非空白文字，顯示在清單與說明中。 |
+| `run` | YAML 字串清單，第一項為程式，後面可接固定引數。TopicTree 直接執行程式，並將呼叫時的引數接在後面。 |
+| `sh` | 傳給 `sh -c` 的 POSIX shell 文字。Shell 透過 `$0` 取得指令名稱，透過 `"$@"` 取得引數。 |
+| `usage` | 以指令名稱開頭的一行文字。預設為 `<word> [args…]`。 |
+| `help` | 詳細說明，可寫成多行。 |
+| `args` | 引數清單，每項含 `name`、`about` 及選填的布林值 `required`（預設 `false`）。這些欄位用於說明，收到的引數由子行程自行驗證。 |
+| `examples` | 呼叫範例清單，每項有一行以指令名稱開頭的 `run` 和選填的 `about`。說明會自動補上 `topictree`。 |
+| `ask` | 設為 `true` 時，助手及 job 的呼叫會先提出這次呼叫供使用者確認。預設為 `false`。 |
+| `env` | 加到子行程環境的字串值對應表，可以覆寫 `PATH`。名稱須符合 `[A-Za-z_][A-Za-z0-9_]*`，且忽略大小寫後不得重複。`TOPICTREE_` 和 `TT_` 開頭的名稱，以及 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 和 `AI_AGENT` 皆為保留名稱，也不分大小寫。 |
+| `cwd` | 相對於資料庫根目錄且已存在的一般資料夾，本機定義同樣以資料庫根目錄為基準。預設為資料庫根目錄。 |
+| `os` | 由 `darwin`、`linux`、`windows` 中擇一或多個，不可重複。省略時適用於所有平台。 |
+
+`run` 的相對程式路徑以資料庫根目錄為基準，本機定義則以本機設定資料夾為基準。`cwd` 只改變子行程啟動的目錄。相對程式路徑和 `cwd` 都須留在各自的基準目錄內，且路徑不可經過符號連結或目錄接合點。只有程式名稱時，會從 `PATH` 尋找。
+
+在 Windows 上，`sh` 項目需要 `PATH` 上有 POSIX `sh`，例如 Git for Windows 的 shell。若要執行 shell 或批次腳本，需在 `run` 中指定直譯器。Windows 執行檔以交叉編譯建置，啟動行為已在 Unix 上驗證。
 
 ```yaml
 build-pages:
@@ -162,15 +180,41 @@ publish:
   sh: 'if [ "$#" -eq 0 ]; then set -- publish-site; fi; exec make "$@"'
 ```
 
-用 `topictree <word> [args…]` 執行自訂指令。`--store <name>` 或 `--store=<name>` 要緊接在指令名稱之後。可用 `--` 結束 TopicTree 的選項。例如以 `--store home -- --store assets` 呼叫 `build-pages` 時，TopicTree 使用 `home` 資料庫，並將 `--store assets` 傳給 `just`。資料庫的短指令已指定資料庫，再用 `--store` 選不同資料庫時會被拒絕。自訂指令一次只使用一個資料庫。
+以上例子中，`build-pages` 會把引數交給 `just build-pages` 的 recipe。以 `--watch` 呼叫 `check-js` 會執行 `npm run test -- --watch`，將 `--watch` 交給測試腳本。不帶引數呼叫 `publish` 會執行 `make publish-site`，帶 `preview` 則會執行 `make preview`。
 
-子行程預設在資料庫根目錄啟動。`cwd` 可指定相對於資料庫根目錄且已存在的一般資料夾。`run` 的相對程式路徑以資料庫根目錄為基準，本機定義則以本機設定檔所在的資料夾為基準。在這些資料夾內檢查的路徑必須留在各自的資料夾內，且不得經過符號連結。單純的程式名稱從 PATH 尋找。`os` 可將指令限制在清單中的 `darwin`、`linux` 或 `windows`。`env` 可為子行程設定環境變數，也可以覆寫 PATH。`TOPICTREE_` 和 `TT_` 開頭的名稱，以及 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 和 `AI_AGENT` 都是保留名稱。請勿將憑證放入定義或參數。
+#### 執行指令
 
-子行程沿用 stdin、stdout 和 stderr，它的結束碼會直接傳回。啟動失敗時傳回 127，在 Unix 上因訊號終止時則傳回 128 加上訊號編號。TopicTree 自己的診斷會寫到 stderr，並以 `topictree:` 開頭。執行時不會鎖定資料庫、fetch 或檢查資料庫。巢狀呼叫 TopicTree 會沿用所選的資料庫，並照該操作原有的規則執行。巢狀深度從 1 開始，在深度 5 再呼叫自訂指令會被拒絕。請在自訂指令之外直接執行 `confirm` 和 `discard`。
+用 `topictree <word> [args…]` 執行，或在資料庫的短指令後加上指令名稱。TopicTree 只會在第一個子行程引數之前解讀 `--store <name>` 或 `--store=<name>`。也可在那裡用 `--` 結束 TopicTree 的選項，這個 `--` 會被移除。以 `--store home -- --store assets` 呼叫 `check-js` 時，會選取 `home` 資料庫，並把 `--store assets` 交給測試腳本。若要沿用預設資料庫並把開頭的 `--store` 交給子行程，就在指令名稱後立刻加上 `--`。`--store all` 或與短指令衝突的資料庫會被拒絕。`--help` 會交給子行程。要查看 TopicTree 對該定義的說明，請用 `topictree help <word>`。
 
-TopicTree 將 `TOPICTREE_STORE` 設為資料庫名稱（未命名時為空值），`TOPICTREE_STORE_DIR` 設為資料庫的絕對路徑，`TOPICTREE_COMMAND` 設為指令名稱，`TOPICTREE_COMMAND_FILE` 設為定義檔的絕對路徑。`TOPICTREE_DEPTH` 記錄巢狀深度。`TOPICTREE_BY` 記錄 `agent`、`job:<name>` 或空值，巢狀呼叫會沿用其值。
+立即執行時，子行程沿用 stdin、stdout 和 stderr。結束碼直接傳回，含義依子行程的慣例。找不到或無法啟動程式時傳回 127，在 Unix 上因訊號終止時則傳回 128 加上訊號編號。TopicTree 自己的診斷會寫到 stderr，並以 `topictree:` 開頭。立即執行時會使用資料庫目前的 checkout，無須鎖定資料庫，也不會 fetch 或執行整體資料庫檢查。建立和取用提案時會執行一般的資料庫設定檢查並取得鎖，啟動子行程前會釋放鎖。
 
-使用者直接執行時，會讀取磁碟上的 repo 定義。助手和 job 執行時，會讀取 HEAD 已 commit 的定義。`run` 直接指定的資料庫相對程式路徑也必須與 HEAD 相同。`sh` 指令、直譯器參數及腳本依賴仍可讀取工作資料夾裡的檔案。腳本和直接執行的 Git 操作使用呼叫者的權限。能 push 到資料庫分支的人，可以改變每台機器從 commit 取得的自訂指令。助手或 job 呼叫 `ask: true` 的項目時，會建立提案供使用者確認。
+TopicTree 將 `TOPICTREE_STORE` 設為所選資料庫的名稱（未命名時為空）、`TOPICTREE_STORE_DIR` 設為它的絕對路徑、`TOPICTREE_COMMAND` 設為指令名稱，並將 `TOPICTREE_COMMAND_FILE` 設為來源檔案的路徑。`TOPICTREE_DEPTH` 從 1 開始，深度 5 的子行程不能再啟動另一個自訂指令。`TOPICTREE_BY` 的值為 `agent` 或 `job:<name>`，使用者直接呼叫時為空。巢狀呼叫 TopicTree 預設沿用所選資料庫，即使由使用者確認後才執行，也會保留原本的助手或 job 身分。巢狀寫入依各自的路由與檢查執行。`confirm` 和 `discard` 必須在自訂指令之外執行，`batch` 只接受它支援的內建寫入指令。
+
+#### 誰會被詢問，以及使用哪份檔案
+
+TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGENT` 辨識助手，透過 `TOPICTREE_JOB` 辨識 job，並從巢狀呼叫繼承的資訊辨識呼叫者。使用者自己下的指令即使設了 `ask: true` 也會立即執行。助手和 job 的呼叫也會立即執行，只有設了 `ask: true` 的項目才會先提出確認。
+
+使用者直接呼叫時，會使用磁碟上的 `commands:` 設定和資料庫指令定義，因此可在 check-in 前試用變更。助手和 job 則從同一個 HEAD 快照讀取兩者。若 `run` 直接指定資料庫內的相對程式路徑，該路徑須是在 HEAD 追蹤的一般檔案，而且 Git 不能回報該檔案有已暫存或未暫存的變更。確認時會再次檢查。兩類呼叫都從磁碟讀取本機檔案。
+
+當助手或 job 呼叫 `ask: true` 的項目時，TopicTree 會把 `topictree: proposed <id>`、實際要執行的呼叫及可直接執行的確認指令寫到 stderr，並以結束碼 1 結束。此時子行程尚未執行。TopicTree 不讀取 stdin，並將提案存為資料庫 Git 目錄裡的私有檔案。用 `topictree status` 列出待確認的提案，再用 `topictree status <id>` 核對提案和儲存的呼叫內容，然後交給使用者查看。確認文字包含來源、解析後的程式、確切的引數、工作目錄、PATH 和 `env` 覆寫值。請勿將機密放在 `env` 或引數裡，因為這些值會顯示並儲存。確認文字經跳脫處理後，超過七行或 500 位元組就會被拒絕。
+
+使用者同意後，照印出的樣子執行 `topictree confirm <id> '<text>'`。TopicTree 會重新檢查指令定義及呼叫內容，然後先取用提案，再將 stdin 接到空裝置並啟動子行程。如果定義或呼叫內容已變更，請重新提出這次呼叫。提案已取用但無法啟動時，確認會傳回 127。用 `topictree discard <id>` 可丟棄待確認的提案。
+
+`ask` 用來預防誤操作。它依賴助手偵測，並仰賴 Claude Code 的權限規則比對直接寫出的確認指令。未設定助手識別變數的工具可以立即執行指令，確認指令的其他寫法也可能不在 Claude Code 規則的範圍內。確認核准的是這次呼叫。腳本內容不在核准範圍內，shell 文字、直譯器的引數及腳本的相依檔案仍可讀取磁碟上的檔案。
+
+執行資料庫指令前沒有信任確認步驟。任何能 push 到資料庫分支的人，都可以提供新的指令，commit 納入後就能在各台機器執行，其中也包括對助手與 job 立即執行的指令。腳本使用呼叫者的權限執行。執行器不檢查腳本直接做的檔案或 Git 操作，會觸發已安裝的 Git hook 的操作仍會執行那些 hook。
+
+#### 編輯指令檔
+
+編輯資料庫指令檔後，用 `topictree checkin <path>` 檢入。變更需要確認，若有更嚴格的路由，會送到 pull request 分支或被拒絕。若變更了 `commands:` 的設定，新舊兩個檔案路徑都適用同一個規則。手動 commit 適用與設定檔編輯相同的路由規則。
+
+使用者可以直接編輯本機檔案。`topictree setup claude` 會為該檔案的絕對路徑加入 `Edit` 的 ask 規則，讓 Claude Code 的檔案編輯工具修改它之前先詢問。已完成設定的機器可再執行一次 setup 加入此規則。子行程的寫入及其他助手的編輯工具不在此規則的範圍內。
+
+#### 查看可用指令
+
+執行 `topictree commands` 可查看指令名稱、來源檔案、`ask`、簡介、支援的作業系統、拒絕原因及檔案問題。列出這些問題時，結束碼仍為 0。加上 `--store <name>` 可查看其他資料庫。清單與詳細說明採用和執行時相同的解析方式，會指出正在使用哪個版本的資料庫定義。標記指出磁碟上相對於 HEAD 新增、變更或移除的項目。任一版本無法讀取時，會回報問題，且不據此推斷差異。顯示定義時，終端機控制字元和雙向文字控制字元會以跳脫形式呈現。
+
+用 `topictree help <word>` 或 `topictree commands <word>` 查看詳細說明。`topictree help` 的末尾附上所選資料庫的指令摘要，並指出無法讀取的指令檔。沒有資料庫時也能查看內建說明。
 
 ### 依欄位篩選
 
@@ -216,7 +260,7 @@ TopicTree 將 `TOPICTREE_STORE` 設為資料庫名稱（未命名時為空值）
 - `pr`：變更放在它自己的分支上，開一個 pull request（在 GitLab 上是 merge request），由使用者合併。`checkin` 自己建立那個分支（`topictree/<id>`）、push 它、印出 `pr topictree/<id>`，並以 exit 1 結束（分支無法 push 時是 3：由 `topictree sync` push）；接著用 `topictree pr create topictree/<id>` 開出這個 pull request。對這類路徑的其他寫入都會被拒絕，並指出要用的 worktree。
 - `refused`：只有使用者可以改這個路徑。
 
-`topictree.yaml`、清單檔和資料庫指令檔的變更，即使沒有為它們寫路由，也需要使用者確認。紀錄的修復也一樣。資料庫若設有更嚴格的路由，仍依該路由處理。指令檔預設是資料庫根目錄的 `commands.yaml`，可在 `topictree.yaml` 中用 `commands:` 指定其他路徑。若變更移動了指令檔的設定路徑，新舊兩個路徑都適用確認規則。使用者自己的 commit（作者 e-mail 列在 `owners` 底下，並在助手執行或 job 之外建立）可以通過每一種路由。TopicTree 從不合併 pull request。
+`topictree.yaml`、清單檔和[資料庫指令檔](#編輯指令檔)的變更，即使沒有為它們寫路由，也需要使用者確認。紀錄的修復也一樣。資料庫若設有更嚴格的路由，仍依該路由處理。使用者自己的 commit（作者 e-mail 列在 `owners` 底下，並在助手執行或 job 之外建立）可以通過每一種路由。TopicTree 從不合併 pull request。
 
 資料夾的寫入模式會擋下它的路由放行的部分內容（見上面的「寫入模式」）。頁面種類可以保護某些段落（只有使用者可以修改）。
 
@@ -230,16 +274,6 @@ TopicTree 將 `TOPICTREE_STORE` 設為資料庫名稱（未命名時為空值）
 幾個變更可以共用一次確認。加進同一個清單檔的幾個值，或幾個檔案的改名，在一次編輯裡做完，用一個 `topictree checkin <path>…` check in（改名要列出新舊兩個路徑）：一個提案，一次確認。同一個清單檔的幾個 `topictree value add` 提案，可以一個接一個確認。同一個檔案的兩次 check-in 則不行：其中一個確認之後，另一個會被丟棄，因為它的檔案已經變了。
 
 **沒有人在場的排程工作。** 寫入時給某個欄位一個清單裡還沒有的值，會被拒絕，拒絕訊息會指出 `topictree value add`。排程工作先寫入這一項但不帶那個欄位，並提議這個新值。提案會等使用者處理（`topictree status` 列出它）；使用者確認後，用 `topictree update <id> --set <field>=<value>` 在頁面或任務上補上這個欄位。那個欄位是必填時，排程工作把這一項留給使用者，並回報它。
-
-### 確認自訂指令
-
-用 `topictree <word> [args…]` 執行 `commands.yaml` 定義的指令。TopicTree 的 `--store <name>` 要緊接在指令名稱後面。用 `--` 標示傳給子程序的引數從哪裡開始。使用者自己下的指令會立即執行。助手或排程工作會讀取資料庫目前 commit 裡的指令定義，只有設定 `ask: true` 的指令才會先等待確認。能 push 到資料庫分支的人，都能提供會立即執行的指令。
-
-助手或排程工作執行 `ask: true` 的指令時，TopicTree 會在 stderr 印出 `topictree: proposed <id>`、實際要執行的內容，以及可以直接使用的 `topictree confirm <id> '<text>'`，然後以 exit 1 結束，完全不讀 stdin。提案存在資料庫 Git 目錄中的私人檔案。確認畫面會顯示執行檔、完整引數、工作目錄、PATH 和指令設定的環境變數。請勿把密碼等機密放進引數或環境變數的值。跳脫後的說明超過 7 行或 500 bytes 時，TopicTree 會拒絕建立提案。
-
-`topictree status` 列出待確認提案，`topictree status <id>` 顯示存下的執行內容。使用者同意後，執行印出的確認指令。TopicTree 會重新檢查指令定義與執行內容，取用提案一次，並把子程序的 stdin 接到空裝置。結束碼沿用子程序的值。提案已取用但無法啟動時，以 exit 127 結束。若指令定義或實際執行內容已變更，請助手重新提出該次呼叫。用 `topictree discard <id>` 可丟棄待確認的提案。
-
-助手的 `run` 若直接指定資料庫內的相對路徑程式，該程式必須與 HEAD 追蹤的檔案相同，確認時也會再檢查。確認畫面核准的是這次呼叫。Shell 指令、直譯器的引數及腳本的相依檔案仍可能讀到磁碟上的現況。子程序內不能呼叫 `confirm` 或 `discard`。這個確認流程依賴助手偵測，以及 Claude Code 對印出的確認指令的比對。`batch` 只接受下文列出的內建寫入指令。
 
 ## 同步，以及兩台機器改了同一個檔案時
 
@@ -309,7 +343,7 @@ TopicTree 將 `TOPICTREE_STORE` 設為資料庫名稱（未命名時為空值）
 - 每個資料庫資料夾一把鎖，由作業系統在行程結束時釋放，所以絕不會殘留，也絕不會從仍在執行的持有者手中被搶走。
 - 中途被終止的呼叫，會由下一次寫入依照記錄進行中寫入的日誌完成或復原。
 - 每個 commit 只看 `git log` 就能讀出做了什麼、對什麼做，如資料 repo README 的「Commit messages」所述（除非資料庫設定了 `trailers: false`）。
-- 它只在資料庫資料夾設定的分支和它自己的分支上工作；從不改寫已 push 的 commit，從不強制 push，並在遠端分支被改寫時停下。
+- TopicTree 的資料庫寫入只在資料庫資料夾設定的分支和它自己的分支上執行。TopicTree 從不改寫已 push 的 commit，從不強制 push，並在遠端分支被改寫時停下。
 - 不會降級：舊版本的呼叫（在更新前就開始的 session）不會動資料庫資料夾裡較新版本的程式。
 - 它拒絕處理格式比它認得的更新的資料庫，以及設定裡沒有寫 `format: 3` 的資料庫（「設定一台機器」列出仍可執行的指令）。
 

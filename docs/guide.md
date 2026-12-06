@@ -72,7 +72,7 @@ A machine can hold several stores, each in a store folder of its own: a personal
 - Setup adds these entries to the `permissions` lists of `settings.json`:
   - allow `Bash(topictree *)`, `Read` and `Edit` of the store folder and of its worktrees folder: `topictree` runs, and the folder is read and edited, without a prompt;
   - ask `Bash(topictree confirm *)`, `Bash(topictree init *)`, `Bash(topictree setup *)`, `Bash(topictree identity *)` and `Bash(topictree deinit *)`: a confirmation, and every command that changes the machine's setup, asks the user each time it is written as a command of its own (the first setup, before any entry exists, is judged by Claude Code's own permission mode);
-  - ask `Edit(<absolute path to the local commands.yaml>)` for the file beside TopicTree's per-user `config`. Claude Code prompts before its file-editing tools change that file. Writes by subprocesses fall outside the rule. Run `topictree setup claude` to add the rule to an existing setup.
+  - ask `Edit(<absolute path to the local commands.yaml>)` for [edits to the local commands file](#editing-command-files);
   - deny `Read` and `Edit` of the key folder.
 
   Setup prints each permission entry it adds and the full path of the settings file. Existing entries are kept without duplication. Before changing an existing file, setup backs it up to `settings.json.topictree-backup-<date>-<time>`. To undo the permission changes, remove the printed entries or restore the backup. If setup created the file, its report tells you how to undo that. Run setup again after adding or moving a store or when the installer reports that permissions need updating.
@@ -142,13 +142,31 @@ The store's README describes the format and how to read and write the data by ha
 
 ### User-defined commands
 
-Define command words in the store's `commands.yaml`, or set `commands:` in `topictree.yaml` to use another repository path. The local `commands.yaml` beside TopicTree's per-user `config` applies to every store. Words start with a lowercase letter and contain up to 20 lowercase letters, digits, or hyphens. A built-in word always invokes the built-in. If both files define a word, TopicTree refuses the call and names both files.
+The repository file defaults to `commands.yaml` at the store root. Set `commands:` in `topictree.yaml` to use another visible path relative to the store root, outside excluded paths and the records folder. The local `commands.yaml` beside TopicTree's per-user `config` applies to every store on the machine. Each file is optional and must be a plain YAML file of at most 256 KiB.
 
-Run `topictree commands` to see the words, their source files, whether they ask, their descriptions and the operating systems that offer them. The listing includes refusals and file problems and exits 0. Add `--store <name>` to inspect another store. The listing and help use the same active repository definitions as execution. Disk marks identify entries that are new, changed or removed relative to HEAD. Built-in help is available without a store and reports unreadable commands files when a store is selected.
+Each file maps command words to definitions. A word starts with a lowercase ASCII letter and is at most 20 characters long, using lowercase ASCII letters, digits and hyphens. A built-in word always invokes the built-in. If both files define the same word, TopicTree refuses the custom command and names both files. Unknown or duplicate keys, wrong field types and other invalid fields disable the affected entry. An unreadable or malformed file is disabled as a whole. If the active repository file or its setting cannot be read, local commands are also held back because TopicTree cannot rule out a collision. Built-in commands remain available.
 
-Use `topictree help <word>` or `topictree commands <word>` for detailed help. A definition can supply `usage` beginning with the word, multiline `help`, `args` with `name`, `about` and optional `required`, and `examples` with `run` starting with the word and optional `about`. The default usage is `<word> [args…]`. The child validates its own arguments and receives `--help` when you pass it to the command itself.
+#### Definition fields
 
-Each entry needs a one-line `about` and one of `run` or `sh`. With `run`, TopicTree appends the call's arguments to the configured argument list. With `sh`, the arguments are available as `"$@"` and the word as `$0`. Windows `sh` entries need a POSIX `sh` on the PATH, such as Git for Windows' shell. To run a shell or batch script on Windows, name its interpreter in `run`.
+Each entry requires `about` and exactly one of `run` and `sh`. The other fields are optional.
+
+| Field | Meaning |
+| --- | --- |
+| `about` | One non-empty line shown in listings and help. |
+| `run` | A YAML list of strings beginning with the program, followed by any fixed arguments. TopicTree runs the program directly and appends the arguments from the call. |
+| `sh` | POSIX shell text passed to `sh -c`. The shell sees the command word as `$0` and the arguments as `"$@"`. |
+| `usage` | One line starting with the word. Defaults to `<word> [args…]`. |
+| `help` | Detailed help text, which may span several lines. |
+| `args` | A list with `name` and `about` for each argument and an optional `required` boolean (default `false`). These fields describe arguments in help. The child validates the arguments it receives. |
+| `examples` | A list of calls, each with a `run` line starting with the word and an optional `about`. Help supplies the `topictree` prefix. |
+| `ask` | `true` makes assistant and job calls propose the invocation for approval. Defaults to `false`. |
+| `env` | A map of string values added to the child's environment. It can override `PATH`. Names must match `[A-Za-z_][A-Za-z0-9_]*` and be unique regardless of case. `TOPICTREE_` and `TT_` prefixes and the names `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT` and `AI_AGENT` are reserved, regardless of case. |
+| `cwd` | An existing plain directory relative to the store root, even for a local definition. Defaults to the store root. |
+| `os` | A non-empty list of distinct values from `darwin`, `linux` and `windows`. The entry is offered everywhere when omitted. |
+
+A relative program path in `run` resolves from the store root for a repository definition and from the local config folder for a local definition. `cwd` only changes where the child starts. Relative program paths and `cwd` must stay inside their respective base directories and pass through plain directories, without symlinks or junctions. Bare program names are resolved on `PATH`.
+
+On Windows, `sh` entries need a POSIX `sh` on `PATH`, such as Git for Windows' shell. Name the interpreter in `run` to run a shell or batch script on Windows. The Windows binary is cross-built. Launch behavior has been verified on Unix.
 
 ```yaml
 build-pages:
@@ -162,15 +180,41 @@ publish:
   sh: 'if [ "$#" -eq 0 ]; then set -- publish-site; fi; exec make "$@"'
 ```
 
-Use `topictree <word> [args…]` to run an entry. Place `--store <name>` or `--store=<name>` directly after the word. An optional `--` ends TopicTree's options. For the `build-pages` entry, calling it with `--store home -- --store assets` selects TopicTree's `home` store and passes `--store assets` to `just`. A store's short command already names a store, and a different `--store` is refused. User-defined commands take one store.
+With these definitions, `build-pages` passes any arguments to the `just build-pages` recipe. Calling `check-js` with `--watch` runs `npm run test -- --watch`, which passes `--watch` to the test script. Calling `publish` with no arguments runs `make publish-site`, and calling it with `preview` runs `make preview`.
 
-The child starts in the store root by default. Set `cwd` to an existing plain directory relative to the store. A relative `run` program path resolves from the store root, or from the local config folder for a local definition. Paths checked within those folders must stay inside them and contain no symlinks. A bare program name is resolved on the PATH. `os` can limit an entry to a list of `darwin`, `linux`, and `windows`. `env` adds child environment variables, including a PATH override if needed. TopicTree reserves `TOPICTREE_` and `TT_` names, `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, and `AI_AGENT`. Keep credentials out of definitions and arguments.
+#### Running a command
 
-The child inherits stdin, stdout, and stderr. Its exit status passes through. A launch failure returns 127, and on Unix a signal returns 128 plus the signal number. TopicTree's own diagnostics begin with `topictree:` on stderr. The runner takes no store lock and does no fetch or store check. A nested TopicTree call inherits the selected store and follows the normal rules for its operation. Nesting starts at 1 and a further user-defined call at depth 5 is refused. Run `confirm` and `discard` directly outside user-defined commands.
+Use `topictree <word> [args…]` or a store's short command followed by the word. TopicTree takes `--store <name>` or `--store=<name>` only before the first child argument. An optional `--` at that point ends TopicTree's options and is consumed. For `check-js`, `--store home -- --store assets` selects the `home` store and passes `--store assets` to the test script. To keep the default store while passing a leading `--store` to the child, put `--` immediately after the word. `--store all` and a store that conflicts with the short command are refused. A child's `--help` goes to the child. Use `topictree help <word>` for TopicTree's help on the definition.
 
-TopicTree sets `TOPICTREE_STORE` to the store name (empty for an unnamed store), `TOPICTREE_STORE_DIR` to its absolute path, `TOPICTREE_COMMAND` to the word, and `TOPICTREE_COMMAND_FILE` to the definition's absolute path. `TOPICTREE_DEPTH` carries the nesting count. `TOPICTREE_BY` carries `agent`, `job:<name>`, or an empty value and is preserved in nested calls.
+An immediate run inherits stdin, stdout and stderr. The child's exit code passes through and follows the child's conventions. Failure to find or start the program returns 127, and on Unix termination by a signal returns 128 plus its number. TopicTree sends its own diagnostics to stderr with a `topictree:` prefix. An immediate run takes no store lock, does no fetch or general store check, and uses the store folder's current checkout. Creating and claiming a proposal use the usual store setup and lock, with the lock released before the child starts.
 
-Direct user calls read the repository definition on disk. Calls from assistants and jobs read the committed definitions at HEAD. When `run` directly names a store-relative program, those calls require it to match HEAD. `sh` lines, interpreter arguments, and script dependencies can still read working files. Scripts and direct Git operations run under the caller's permissions. People who can push to the store branch can change the committed commands available on every machine. An assistant or job call to an `ask: true` entry makes a proposal for the user to confirm.
+TopicTree sets `TOPICTREE_STORE` to the selected store's name (empty for an unnamed store), `TOPICTREE_STORE_DIR` to its absolute path, `TOPICTREE_COMMAND` to the word and `TOPICTREE_COMMAND_FILE` to the source file's path. `TOPICTREE_DEPTH` starts at 1. A child at depth 5 cannot launch another user-defined command. `TOPICTREE_BY` carries `agent`, `job:<name>` or an empty value for a direct user call. Nested TopicTree calls inherit the store by default and keep the original assistant or job identity, including after confirmation. Nested writes follow their own routes and checks. `confirm` and `discard` must run outside user-defined commands, and `batch` accepts only its built-in writes.
+
+#### Who is asked and which files are used
+
+TopicTree recognizes assistant calls through non-empty `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT` or `AI_AGENT`, jobs through `TOPICTREE_JOB`, and nested calls through inherited provenance. Your own call runs immediately even with `ask: true`. Assistants and jobs also run immediately unless the entry has `ask: true`.
+
+Your own calls use the `commands:` setting and repository definitions on disk, so you can try an edit before check-in. For assistants and jobs, both come from the same snapshot of HEAD. If `run` directly names a store-relative program, it must be a tracked plain file at HEAD and Git must report no staged or unstaged changes to it. TopicTree rechecks it at confirmation. Both kinds of caller read the local file from disk.
+
+For `ask: true`, an assistant or job call prints `topictree: proposed <id>`, the resolved invocation and a ready-to-run confirmation command on stderr, then exits 1. The child has yet to run. TopicTree leaves stdin unread and saves the proposal privately in the store's Git directory. Use `topictree status` to list pending proposals and `topictree status <id>` to verify the proposal and see the saved invocation before showing it to the user. The confirmation text includes the source, resolved program, exact arguments, working directory, PATH and `env` overrides. Keep secrets out of `env` and arguments because these values are shown and stored. TopicTree refuses an escaped confirmation description over seven lines or 500 bytes.
+
+After the user agrees, run the printed `topictree confirm <id> '<text>'` command exactly as shown. TopicTree rechecks the entry and invocation, then consumes the proposal before starting the child with stdin connected to the null device. If the entry or invocation changed, propose the call again. If the launch fails after the proposal is consumed, confirmation returns 127. Use `topictree discard <id>` to drop a pending proposal.
+
+`ask` is a safeguard against mistakes. It relies on agent detection and, in Claude Code, on the permission rule matching the confirmation as a direct command. A tool without agent markers can run an entry immediately, and other ways of invoking confirmation can fall outside the Claude Code rule. Approval covers the invocation. Script contents stay outside that approval, and shell lines, interpreter arguments and script dependencies can still read live files.
+
+Repository commands run without a trust step. Anyone who can push to the store branch can supply commands that run on any machine once the commit reaches its store, including commands that run immediately for assistants and jobs. Scripts run with the caller's permissions. The runner applies no checks to their direct file or Git operations. Installed Git hooks still apply to operations that invoke them.
+
+#### Editing command files
+
+Use `topictree checkin <path>` after editing the repository file. The change needs confirmation unless a stricter route sends it to a pull-request branch or refuses it. A change to the `commands:` setting puts both the old and new file paths under the same rule. Hand commits are subject to the same routing rules as settings edits.
+
+You can edit the local file directly. `topictree setup claude` adds an `Edit` ask rule for its absolute path, so Claude Code prompts before its file-editing tools change it. Rerun setup to add the rule to an existing installation. Subprocess writes and other assistants' editing tools fall outside this rule.
+
+#### Discovering commands
+
+Run `topictree commands` to see words, source files, `ask` values, descriptions, supported operating systems, refusals and file problems. The listing exits 0 even when it reports these problems. Add `--store <name>` to inspect another store. The listing and detailed help use the same resolver as execution and identify the active repository version. Marks show definitions that are new, changed or removed on disk relative to HEAD. When either version is unreadable, the output reports the problem without inferring changes from it. Displayed definitions escape terminal and bidirectional control characters.
+
+Use `topictree help <word>` or `topictree commands <word>` for detailed help. `topictree help` ends with the selected store's short summary and reports unreadable commands files. Built-in help is also available without a store.
 
 ### Filter by field
 
@@ -216,7 +260,7 @@ A store's settings give folders a route (`route` in a `paths` entry, `default_ro
 - `pr`: the change goes on a branch of its own for a pull request (a merge request on GitLab) that the user merges. `checkin` makes that branch itself (`topictree/<id>`), pushes it, prints `pr topictree/<id>` and exits 1 (3 when the branch could not be pushed: `topictree sync` pushes it); `topictree pr create topictree/<id>` then opens the request. Other writes to such a path are refused and name the worktree.
 - `refused`: only the user changes the path.
 
-Changes to `topictree.yaml`, list files, and the repository commands file need the user's confirmation even where no route is written for them, as do record repairs. A stricter route the store sets still applies. The commands file is `commands.yaml` at the store root unless `commands:` in `topictree.yaml` names another path. When a change moves the pointer, the confirmation rule covers both paths. The user's own commits (an author e-mail listed under `owners`, made outside assistant runs and jobs) pass every route. TopicTree never merges a pull request.
+Changes to `topictree.yaml`, list files, and the [repository commands file](#editing-command-files) need the user's confirmation even where no route is written for them, as do record repairs. A stricter route the store sets still applies. The user's own commits (an author e-mail listed under `owners`, made outside assistant runs and jobs) pass every route. TopicTree never merges a pull request.
 
 A folder's write mode holds back what its route lets through ("Write modes" above). A page kind can protect sections (only the user changes them).
 
@@ -230,16 +274,6 @@ A folder's write mode holds back what its route lets through ("Write modes" abov
 Several changes can share one confirmation. Values added to one list file, or files renamed, are made in one edit and checked in with one `topictree checkin <path>…` (a rename names both paths): one proposal, one confirmation. Separate `topictree value add` proposals for one list file can be confirmed one after another. Two check-ins of the same file cannot: once one is confirmed, the other is dropped, since its file has changed.
 
 **A job with nobody present.** A write that gives a field a value its list does not hold yet is refused, and the refusal names `topictree value add`. The job writes the item without that field and proposes the value. The proposal waits for the user (`topictree status` lists it); once they confirm it, `topictree update <id> --set <field>=<value>` sets the field on the page or task. Where the field is required, the job leaves the item for the user and reports it.
-
-### Confirming a user-defined command
-
-Run a command defined in `commands.yaml` with `topictree <word> [args…]`. Put TopicTree's `--store <name>` directly after the word. Use `--` there to start the arguments passed to the child. Your own call runs immediately. An assistant or a job reads repository commands from the store's current commit and runs immediately unless the entry has `ask: true`. Anyone who can push to the store's branch can supply commands that run immediately.
-
-For an assistant or job, `ask: true` prints `topictree: proposed <id>`, the resolved launch and a ready-to-run `topictree confirm <id> '<text>'` on stderr, then exits 1 without reading stdin. The proposal stays in a private file in the store's Git directory. The prompt includes the program, exact arguments, working folder, PATH and entry environment. Keep secrets out of arguments and entry environment values. TopicTree refuses a description that exceeds seven lines or 500 bytes after escaping.
-
-`topictree status` lists pending proposals, and `topictree status <id>` shows the saved launch. After the user agrees, run the printed confirmation. TopicTree checks the current entry and launch again, consumes the proposal once and starts the child with empty stdin from the null device. The child's exit code passes through. A launch that fails after consuming the proposal exits 127. If the entry or resolved launch has changed, ask the assistant to propose the call again. Use `topictree discard <id>` to drop a pending proposal.
-
-An assistant's directly named, store-relative program in `run` must match the tracked file at HEAD. TopicTree checks this again at confirmation. The prompt approves the invocation. Shell lines, interpreter arguments and script dependencies can still read live files. A user-defined command cannot call `confirm` or `discard` from inside the child. The approval relies on agent detection and Claude Code's matching of the printed confirmation command. `batch` only accepts the built-in writes listed below.
 
 ## Sync, and when two machines change the same file
 
@@ -309,7 +343,7 @@ A store folder deleted by hand first is taken out of the config file and Claude 
 - A lock per store folder that the operating system releases when the process ends, so it is never left behind and never taken from a live holder.
 - A call killed midway is finished or undone by the next write, from a journal that names the write in progress.
 - Every commit says, readable from `git log` alone, what was done and to what, as the data repository's README, "Commit messages", describes (unless the store sets `trailers: false`).
-- It works only on the store folder's configured branch and its own branches; it never rewrites a pushed commit, never forces a push, and stops when the remote branch has been rewritten.
+- TopicTree's store writes work only on the store folder's configured branch and its own branches. TopicTree never rewrites a pushed commit, never forces a push, and stops when the remote branch has been rewritten.
 - No downgrade: a call from an older version (a session that started before an update) leaves a newer version's program in the store folder alone.
 - It refuses a store in a newer format than it understands, and one whose settings do not say `format: 3` ("Setting up a machine" lists what still runs).
 

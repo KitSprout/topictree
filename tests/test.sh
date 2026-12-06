@@ -632,6 +632,10 @@ show S16
 	[ -f "$CC/settings.json.topictree-backup-20261124-150000" ] && has "added to the permissions lists of $CC/settings.json:" && has "  ask: Bash(topictree confirm *)" && has "  ask: Bash(topictree setup *)" &&
 	ok "S16f setup claude writes the personal skill and merges TopicTree's entries into settings.json, keeping the rest, after a backup" || no "S16f ($RC)"
 grep -q '^description: "Use before .*Rules in every TopicTree store: (1) ' "$CC/skills/topictree/SKILL.md" && ! grep -q '{{rules}}' "$CC/skills/topictree/SKILL.md" && ok "S16g the skill's description says when to use it first, then the shared rules" || no "S16g"
+SK="$CC/skills/topictree/SKILL.md"
+grep -q '^description: .*stdout.*exit codes.*help.*script data' "$SK" &&
+	grep -q -F 'topictree status <id>' "$SK" && grep -q -F 'Never call `confirm` from a script' "$SK" &&
+	! has 'the skill listing truncates it' && ok "S16g2 the installed skill distinguishes script data from write outcomes and explains how to verify a command proposal" || no "S16g2"
 OUT=$(PATH="$TT_TEST_LINK_DIR:$PATH" CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" setup claude 2>&1 </dev/null)
 RC=$?
 [ "$RC" = 0 ] && has "the skill $CC/skills/topictree is unchanged." && has "already holds TopicTree's permission entries; nothing changed there" && [ "$(ls "$CC" | grep -c topictree-backup)" = 1 ] && ok "S16h a second setup claude adds nothing and makes no second backup" || no "S16h ($RC)"
