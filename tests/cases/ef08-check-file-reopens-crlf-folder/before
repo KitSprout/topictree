@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+# Change the working attribute after the seed has stored CRLF in the index.
+printf '*.md text\n' >"$1/.gitattributes"

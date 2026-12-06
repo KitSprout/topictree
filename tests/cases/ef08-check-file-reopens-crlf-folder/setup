@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+mkdir -p "$1/archive"
+printf '# Area\r\n\r\n- read: A topic.\r\n' >"$1/archive/area.md"
+printf '*.md -text\n' >"$1/.gitattributes"
+# Make the check of the working settings load the EOL batch before the overlay.
+awk '{ printf "%s\r\n", $0 }' "$1/topictree.yaml" >"$1/topictree.yaml.tmp"
+mv "$1/topictree.yaml.tmp" "$1/topictree.yaml"

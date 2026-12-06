@@ -4091,14 +4091,6 @@ diskSource.eolField:
     -z
     --
     --literal-pathspecs
-diskSource.eolPathspecs:
-    *.md
-    *.yaml
-    *.yml
-    .
-    excluded
-    /
-    :(exclude,literal)
 dispatch:
     confirm
     discard
@@ -4302,6 +4294,13 @@ entryValue:
     --set %s: '%s' is retired in %s: it takes no new entries
     link
     --set %s: '%s' is not a link
+eolPathspecs:
+    *.md
+    *.yaml
+    *.yml
+    .
+    excluded
+    :(exclude,literal)
 eolTextPath:
     .md
     .yaml

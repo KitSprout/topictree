@@ -193,7 +193,7 @@ func TestCRLFKeptBatchOmitsExcludedFiles(t *testing.T) {
 		writeCommandTestFile(t, rel, "hello\r\n")
 	}
 	gitIn(t, dir, "add", ".")
-	// If either path misses the batch, the text attribute would convert CRLF to LF.
+	// The text attribute would convert CRLF to LF for untracked Markdown files.
 	writeEOLTestFile(t, ".gitattributes", "*.md text\n")
 	trace := filepath.Join(dir, ".git", "trace")
 	t.Setenv("GIT_TRACE", trace)
@@ -207,7 +207,7 @@ func TestCRLFKeptBatchOmitsExcludedFiles(t *testing.T) {
 			t.Errorf("readPlain(%q) = (%q, %v, %q)", public, text, missing, notPlain)
 		}
 	})
-	for _, rel := range []string{public, shared, "closed1/read.md"} {
+	for _, rel := range []string{public, "closed1/read.md"} {
 		if !s.crlfKept(rel) {
 			t.Errorf("CRLF lost for tracked %s", rel)
 		}
@@ -221,13 +221,86 @@ func TestCRLFKeptBatchOmitsExcludedFiles(t *testing.T) {
 	}
 	for line := range strings.SplitSeq(string(b), "\n") {
 		if strings.Contains(line, "built-in: git ls-files --eol") && strings.Contains(line, "*.md") {
-			for _, rel := range []string{private, hidden, "closed[1]/"} {
+			for _, rel := range []string{private, "archive/", "closed[1]/"} {
 				if !strings.Contains(line, ":(exclude,literal)"+rel) {
 					t.Errorf("line-ending batch did not exclude %s literally: %s", rel, line)
 				}
+			}
+			if strings.Contains(line, hidden) || strings.Contains(line, shared) {
+				t.Errorf("line-ending batch lists an archive file: %s", line)
 			}
 			return
 		}
 	}
 	t.Error("no batched git ls-files --eol call in the trace")
+}
+
+func eolGitCalls(t *testing.T, trace string) []string {
+	t.Helper()
+	b, err := os.ReadFile(trace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls []string
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if _, call, ok := strings.Cut(line, "built-in: git ls-files --eol "); ok {
+			calls = append(calls, call)
+		}
+	}
+	return calls
+}
+
+func TestCRLFKeptReopenedFolder(t *testing.T) {
+	dir := eolTestRepo(t)
+	const rel = "archive/shared/area.md"
+	writeEOLTestFile(t, settingsFile, head3+"paths:\n  archive/: {kind: excluded}\n  archive/shared/: {kind: list}\n")
+	writeCommandTestFile(t, rel, "# Area\r\n\r\n- read: A topic.\r\n")
+	gitIn(t, dir, "add", ".")
+	writeEOLTestFile(t, ".gitattributes", "*.md text\n")
+	trace := filepath.Join(dir, ".git", "trace")
+	t.Setenv("GIT_TRACE", trace)
+
+	sto := loadStore(workSource())
+	found := false
+	for _, p := range sto.Problems {
+		if p.Path == rel && p.Code == "normalize" && strings.Contains(p.plain(), "CRLF line endings") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no CRLF normalization problem for %s: %v", rel, sto.Problems)
+	}
+	if calls := eolGitCalls(t, trace); len(calls) != 2 || !strings.Contains(calls[0], "*.md") || !strings.HasSuffix(calls[1], "-- "+rel) {
+		t.Errorf("want one batch and one index lookup for %s, got %q", rel, calls)
+	}
+}
+
+func TestCRLFKeptBatchArgumentsStayBounded(t *testing.T) {
+	dir := eolTestRepo(t)
+	writeEOLTestFile(t, settingsFile, head3+"paths:\n  archive/: {kind: excluded}\n  archive/shared/: {kind: page}\n")
+	writeEOLTestFile(t, "page.md", "# Read\r\n")
+	writeCommandTestFile(t, "archive/hidden.md", "# Hidden\r\n")
+	gitIn(t, dir, "add", ".")
+	trace := filepath.Join(dir, ".git", "trace")
+	t.Setenv("GIT_TRACE", trace)
+
+	if !workSource().crlfKept("page.md") {
+		t.Fatal("CRLF lost for page.md")
+	}
+	const extraFiles = 100
+	for i := range extraFiles {
+		rel := fmt.Sprintf("archive/%s-%03d.md", strings.Repeat("long-name-", 8), i)
+		writeEOLTestFile(t, rel, "# Hidden\r\n")
+	}
+	gitIn(t, dir, "add", "archive/")
+	if !workSource().crlfKept("page.md") {
+		t.Fatal("CRLF lost for page.md after more excluded files were added")
+	}
+	calls := eolGitCalls(t, trace)
+	if len(calls) != 2 {
+		t.Fatalf("got %d line-ending lookups, want one batch per source", len(calls))
+	}
+	if calls[0] != calls[1] {
+		t.Errorf("batch arguments changed after adding %d excluded files (trace lengths %d and %d)", extraFiles, len(calls[0]), len(calls[1]))
+	}
 }

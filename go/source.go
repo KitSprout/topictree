@@ -163,7 +163,7 @@ func (d diskSource) allFiles() []string {
 	return out
 }
 
-// eolIndex holds git's index line-ending fields, loaded on the first lookup.
+// eolIndex holds git's index line-ending fields from the batch and individual lookups.
 type eolIndex struct {
 	fields map[string]string
 	loaded bool
@@ -178,9 +178,9 @@ func eolTextPath(rel string) bool {
 }
 
 // Git reads working-file contents for --eol. Limit the batch to store text
-// extensions and apply the working settings even if reading those settings
-// triggered the lookup.
-func (d diskSource) eolPathspecs() []string {
+// extensions and exclude paths from the working settings as written. Files
+// that the reader opens under a reopened path get individual lookups.
+func eolPathspecs() []string {
 	specs := []string{"*.md", "*.yaml", "*.yml"}
 	text, err := readDiskCommandsFile(".", settingsFile, maxListSize)
 	if os.IsNotExist(err) {
@@ -192,20 +192,7 @@ func (d diskSource) eolPathspecs() []string {
 	s := defaultSettings()
 	decodeSettings(s, normalizeText([]byte(text)))
 	for _, rule := range s.Paths {
-		if !rule.Closed && rule.Kind != "excluded" {
-			continue
-		}
-		// A more specific kind can reopen part of an excluded folder.
-		// In that case exclude only the tracked paths still unread there.
-		if strings.HasSuffix(rule.Path, "/") && slices.ContainsFunc(s.Paths, func(child PathRule) bool {
-			return child.Path != rule.Path && inFolder(child.Path, rule.Path) && child.Kind != "" && child.Kind != "excluded" && !child.Closed
-		}) {
-			for p := range d.held {
-				if inFolder(p, rule.Path) && eolTextPath(p) && s.Unread(p) {
-					specs = append(specs, ":(exclude,literal)"+p)
-				}
-			}
-		} else if strings.HasSuffix(rule.Path, "/") || d.held[rule.Path] {
+		if rule.Closed || rule.Kind == "excluded" {
 			specs = append(specs, ":(exclude,literal)"+rule.Path)
 		}
 	}
@@ -230,23 +217,27 @@ func readEOLFields(args ...string) map[string]string {
 }
 
 func (d diskSource) eolField(rel string) (field string, held bool) {
-	if !eolTextPath(rel) {
+	if !eolTextPath(rel) || (d.held != nil && !d.held[rel]) {
 		return "", false
 	}
-	if e := d.eol; e != nil && d.held != nil {
+	e := d.eol
+	if e != nil && d.held != nil {
 		if !e.loaded {
 			e.loaded = true
-			if specs := d.eolPathspecs(); specs != nil {
+			if specs := eolPathspecs(); specs != nil {
 				e.fields = readEOLFields(append([]string{"ls-files", "--eol", "-z", "--"}, specs...)...)
 			}
 		}
-		if e.fields != nil {
-			field, held = e.fields[rel]
-			return field, held
+		if field, held = e.fields[rel]; held {
+			return field, true
 		}
 	}
-	// Without a usable batch, check only the file already read by TopicTree.
+	// The batch can omit a path that the reader opens under a more specific
+	// rule or under proposed settings. Check only the file already read.
 	field, held = readEOLFields("--literal-pathspecs", "ls-files", "--eol", "-z", "--", rel)[rel]
+	if held && e != nil && e.fields != nil {
+		e.fields[rel] = field
+	}
 	return field, held
 }
 
