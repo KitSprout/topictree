@@ -1,0 +1,4 @@
+set -eu
+test ! -e "$1/ran"
+test -f "$1/.git/topictree/proposals/$(cat "$(dirname "$1")/proposal-id")"
+echo 'proposal still waiting'

@@ -11,7 +11,7 @@ import (
 // A Problem is one thing wrong in a store's file, in the form that names where
 // it is and how to repair it: <path>:<line>: <what is wrong> Fix: <how>
 type Problem struct {
-	Path     string // from the store's top folder
+	Path     string // from the store's top folder; empty for the store itself
 	Line     int    // a problem of a whole file is at line 1
 	Code     string // the problem's kind; problemText holds its wording
 	Msg      string
@@ -33,6 +33,9 @@ func (p Problem) String() string {
 // plain is the problem's line without a route: a file that is not stored yet
 // has none.
 func (p Problem) plain() string {
+	if p.Path == "" {
+		return fmt.Sprintf("%s: %s Fix: %s", p.Code, p.Msg, storeCmds(p.Fix))
+	}
 	return fmt.Sprintf("%s:%d: %s Fix: %s", p.Path, p.Line, p.Msg, storeCmds(p.Fix))
 }
 
@@ -159,10 +162,17 @@ const (
 // it. Both take the same arguments, by number. The surface listing prints this
 // table, so a new problem or a changed wording shows in its diff.
 var problemText = map[string][2]string{
+	// the store folder
+	"checkout-crlf": {"files in this store folder differ from Git's index only in line endings, as after a checkout with core.autocrlf=true.", "save any other uncommitted work first, including untracked files. Then run git rm --cached -r -q . followed by git -c core.autocrlf=false -c core.eol=lf reset --hard -q in the store folder."},
 	// topictree.yaml as a file
 	"settings-missing":   {"no such file; every store needs one, with owners.", "restore it; until then the commands that read or write records stop (check, status and sync still run)."},
 	"settings-not-plain": {"not read: %[1]s.", "put a plain file in its place; until then the commands that read or write records stop (check, status and sync still run)."},
 	"no-owners":          {"the file names no owners.", "add owners: with the e-mail commit identities of the people who commit to this store by hand; until then the commands that read or write records stop (check, status and sync still run)."},
+	// user-defined commands
+	"command-invalid":      {"command '%[1]s' is refused: %[2]s.", "correct the command entry."},
+	"command-builtin-name": {"command '%[1]s' is a built-in name.", "choose another command word."},
+	"command-collision":    {"command '%[1]s' also appears in %[2]s; both entries are refused.", "rename or remove one entry."},
+	"commands-unreadable":  {"commands could not be read: %[1]s.", "correct the setting or restore a readable, plain YAML commands file."},
 	// any file of TopicTree's
 	"normalize":     {"the file needs normalizing: %[1]s.", "save it without a byte order mark, with LF line endings, in NFC; until then TopicTree reads it as if it were."},
 	"rule-leak":     {"the line looks like %[1]s.", "take it out: nothing that looks like a key, password or personal contact detail is kept in the store."},
@@ -418,9 +428,13 @@ const kindKeyFix = "name the frontmatter key that holds a page's kind, such as t
 // which reads it, would name a record's header.
 var pageCodes = map[string]string{"rec-yaml": "page-yaml", "rec-header-form": "page-frontmatter-form", "rec-detail-child": "page-detail-child"}
 
-// repairOnly names the problems of topictree.yaml that do not stop writing
-// commands; the problems of list files never do.
-var repairOnly = map[string]bool{"field-no-type": true, "normalize": true, "rule-leak": true, "rule-conflict": true}
+// repairOnly names problems that are reported without stopping writing
+// commands. Problems of list files never stop them.
+var repairOnly = map[string]bool{
+	"checkout-crlf": true, "command-builtin-name": true, "command-collision": true,
+	"command-invalid": true, "commands-unreadable": true, "field-no-type": true,
+	"normalize": true, "rule-leak": true, "rule-conflict": true,
+}
 
 // writeFix holds, for the problems whose Fix is worded for a stored file, how
 // a writing command takes the repair; it takes the problem's arguments.

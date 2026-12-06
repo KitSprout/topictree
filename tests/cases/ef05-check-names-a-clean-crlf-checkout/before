@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+run=${1%/*}
+clone=$run/legacy
+git clone -q -c core.autocrlf=true -b dev "$run/remote.git" "$clone"
+# Give Git stable mtimes so it will reuse the stat information after init.
+touch -t 200001010000 "$clone/README.md" "$clone/topictree.yaml"
+git -C "$clone" update-index --refresh
+host=$(git -C "$1" config --local --get topictree.host)
+TT_STORE_DIR="$clone" sh bin/topictree init --host "$host" --remote "$run/remote.git" --branch dev
+test "$(git -C "$clone" config --local --get core.autocrlf)" = false
+test "$(git -C "$clone" config --local --get core.eol)" = lf
+endings=$(git -C "$clone" ls-files --eol)
+printf '%s\n' "$endings" | awk '$1 == "i/lf" && $2 == "w/crlf" { found++ } END { exit !(NR == 2 && found == 2) }' || {
+	printf 'expected two CRLF files with LF blobs:\n%s\n' "$endings"
+	exit 1
+}
+status=$(git -C "$clone" status --porcelain)
+if [ -n "$status" ]; then
+	printf 'expected a clean status:\n%s\n' "$status"
+	exit 1
+fi

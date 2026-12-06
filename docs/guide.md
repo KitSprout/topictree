@@ -22,6 +22,7 @@ Each machine needs git 2.38 or later, a POSIX shell (Git Bash, from Git for Wind
    - `init` installs TopicTree's hook line (`pre-commit` and `pre-push`) in the store folder's hook folder. Where the store has hook files of its own there, or the folder is tracked or shared by other repositories, it writes nothing and prints the exact lines to add through the store's own hook source. It never sets `core.hooksPath` and writes no git identity into the store folder.
    - It checks that a push works without a prompt. Run again on an existing store folder, it keeps its branch unless `--branch` names another.
    - At the store folder's path it takes a new or empty folder. A clone that is there already and that `init` did not set up is taken only when `--remote` names its remote, so a mistyped path does not turn another project's clone into a store.
+   - A new clone uses `core.autocrlf=false` and `core.eol=lf` from its first checkout to preserve LF line endings even when Git's user or system configuration enables conversion. Git still honors per-path `eol` attributes.
 3. The store folder's credential:
    - **On GitHub**, the store folder can have a key of its own: `topictree setup key` (it needs OpenSSH's `ssh` and `ssh-keygen`). It makes an SSH key beside the store folder (`<store folder>.key/`, outside any repository), prints the public key and the repository's page for adding it, and stops with exit 3 until GitHub accepts the key. Add it there by hand once, as a deploy key with "Allow write access" ticked, then run the same command again: it checks that the key can read and write, and only then points the store folder at it. Until then the store folder keeps the credential it had. GitHub's published host keys are built in, and the key's ssh command reads none of the user's own ssh configuration. No session reads or prints the key.
    - **On GitLab or another host**, the store folder fetches and pushes with the git login its machine already has; `setup key` refuses there and says so.
@@ -68,9 +69,10 @@ A machine can hold several stores, each in a store folder of its own: a personal
 - `setup claude --check` previews the same skill and permission changes without writing. `setup claude --skills` updates the skills, lists pending permission entries, and tells you to run `topictree setup claude` to apply them. The installer runs the skills-only setup after replacing the binary and prints its report. After replacing the binary by hand, run `topictree setup claude`.
 - `status` uses the installed `.sources` inventory to tell you when the skill needs setup. Store policy changes reach each machine's Claude Code when setup runs there.
 - Claude Code lists the descriptions at the start of each session. Setup reports descriptions over 1,536 characters, where the listing truncates them. Open a new session after setup to use the installed skills.
-- adds these entries to the `permissions` lists of `settings.json`, for the store folder's path, and changes nothing else in the file:
+- Setup adds these entries to the `permissions` lists of `settings.json`:
   - allow `Bash(topictree *)`, `Read` and `Edit` of the store folder and of its worktrees folder: `topictree` runs, and the folder is read and edited, without a prompt;
   - ask `Bash(topictree confirm *)`, `Bash(topictree init *)`, `Bash(topictree setup *)`, `Bash(topictree identity *)` and `Bash(topictree deinit *)`: a confirmation, and every command that changes the machine's setup, asks the user each time it is written as a command of its own (the first setup, before any entry exists, is judged by Claude Code's own permission mode);
+  - ask `Edit(<absolute path to the local commands.yaml>)` for [edits to the local commands file](#editing-command-files);
   - deny `Read` and `Edit` of the key folder.
 
   Setup prints each permission entry it adds and the full path of the settings file. Existing entries are kept without duplication. Before changing an existing file, setup backs it up to `settings.json.topictree-backup-<date>-<time>`. To undo the permission changes, remove the printed entries or restore the backup. If setup created the file, its report tells you how to undo that. Run setup again after adding or moving a store or when the installer reports that permissions need updating.
@@ -110,7 +112,7 @@ The store's README describes the format and how to read and write the data by ha
 
 ## Commands
 
-`topictree help` lists every command with its options, `topictree help <command>` only that command's lines, and `topictree help add <kind>` one kind of this store with the forms that fit it; `topictree settings` prints the store's kinds, fields and states. In short:
+`topictree help` lists the built-in commands and ends with a summary of the selected store's user-defined commands. `topictree help <command>` explains one command. `topictree help add <kind>` shows the forms for one kind this store declares. `topictree settings` prints the store's kinds, fields and states.
 
 | Group | Commands |
 |---|---|
@@ -119,7 +121,8 @@ The store's README describes the format and how to read and write the data by ha
 | Tasks and pages | `add task`, `add <kind>`, `entry <page id>` (`--after-close` on a closed task), `update <id>` (a task's state with its text, a checkbox's state, a page's fields or an entry's field), `checkbox <page id>`, `anchor <entry or checkbox id>` |
 | Lists | `value add <field or list file> <value>` (a value of a field's list or of the tree) |
 | Batches | `batch [--dry-run]`: several writes of records, tasks and pages, one JSON line each on stdin, landed together or not at all ("Jobs and scripts" below) |
-| Hand edits | `checkin <path>…` checks in what was edited in place in the store folder: pages, `topictree.yaml`, list files, the store's own files |
+| User-defined commands | `commands [<word>]` (list definitions and problems, or show detailed help for one word) |
+| Hand edits | `checkin <path>…` checks in what was edited in place in the store folder: pages, `topictree.yaml`, list files, the commands file, the store's own files |
 | Confirmations | `confirm <id> '<text>'`, `discard <id>`, `status <id>` |
 | Sync | `sync`, `sync off`, `sync on`, `resolve`, `resolve --drop <n>` |
 | Checks | `check [--full]`, `check -w <worktree>`, `check file`, `check --staged`, `check changes`, `scan`, `repair <id or path>` |
@@ -136,6 +139,84 @@ The store's README describes the format and how to read and write the data by ha
 - `--test` marks a record as written only for testing; `topictree find --test` lists such records.
 - `now <topic>` marks each line of the topic page whose oldest `as of <yyyy>-<mm>-<dd>` date is more than 90 days old, `[old: as of <date>, <n> days]`, under a header line that counts them; only the output carries the marks, and nothing is refused or asked over a date.
 - **A page's review date.** When a store declares a date field named `next_review` for pages, `now <topic>` lists the topic's due pages under "Pages to review", earliest first, and shows how long each has been due. `topictree find --where 'next_review<=today'` lists due pages across the store. After a review, `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` sets the next date, and `--set next_review=` clears it.
+
+### User-defined commands
+
+The repository file defaults to `commands.yaml` at the store root. Set `commands:` in `topictree.yaml` to use another visible path relative to the store root, outside excluded paths and the records folder. The local `commands.yaml` beside TopicTree's per-user `config` applies to every store on the machine. Each file is optional and must be a plain YAML file of at most 256 KiB.
+
+Each file maps command words to definitions. A word starts with a lowercase ASCII letter and is at most 20 characters long, using lowercase ASCII letters, digits and hyphens. A built-in word always invokes the built-in. If both files define the same word, TopicTree refuses the custom command and names both files. Unknown or duplicate keys, wrong field types and other invalid fields disable the affected entry. An unreadable or malformed file is disabled as a whole. If the active repository file or its setting cannot be read, local commands are also held back because TopicTree cannot rule out a collision. Built-in commands remain available.
+
+#### Definition fields
+
+Each entry requires `about` and exactly one of `run` and `sh`. The other fields are optional.
+
+| Field | Meaning |
+| --- | --- |
+| `about` | One non-empty line shown in listings and help. |
+| `run` | A YAML list of strings beginning with the program, followed by any fixed arguments. TopicTree runs the program directly and appends the arguments from the call. |
+| `sh` | POSIX shell text passed to `sh -c`. The shell sees the command word as `$0` and the arguments as `"$@"`. |
+| `usage` | One line starting with the word. Defaults to `<word> [args…]`. |
+| `help` | Detailed help text, which may span several lines. |
+| `args` | A list with `name` and `about` for each argument and an optional `required` boolean (default `false`). These fields describe arguments in help. The child validates the arguments it receives. |
+| `examples` | A list of calls, each with a `run` line starting with the word and an optional `about`. Help supplies the `topictree` prefix. |
+| `ask` | `true` makes assistant and job calls propose the invocation for approval. Defaults to `false`. |
+| `env` | A map of string values added to the child's environment. It can override `PATH`. Names must match `[A-Za-z_][A-Za-z0-9_]*` and be unique regardless of case. `TOPICTREE_` and `TT_` prefixes and the names `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_SESSION_ID` and `AI_AGENT` are reserved, regardless of case. |
+| `cwd` | An existing plain directory relative to the store root, even for a local definition. Defaults to the store root. |
+| `os` | A non-empty list of distinct values from `darwin`, `linux` and `windows`. The entry is offered everywhere when omitted. |
+
+A relative program path in `run` resolves from the store root for a repository definition and from the local config folder for a local definition. `cwd` only changes where the child starts. Relative program paths and `cwd` must stay inside their respective base directories and pass through plain directories, without symlinks or junctions. TopicTree searches `PATH` for bare program names from the store root, including when it proposes or confirms a command.
+
+On Windows, `sh` entries need a POSIX `sh` on `PATH`, such as Git for Windows' shell. Name the interpreter in `run` to run a shell or batch script on Windows. The Windows binary is cross-built. Launch behavior has been verified on Unix.
+
+```yaml
+build-pages:
+  about: Build the selected pages with just.
+  run: [just, build-pages]
+check-js:
+  about: Pass options to the npm test script.
+  run: [npm, run, test, --]
+publish:
+  about: Publish a make target, defaulting to publish-site.
+  sh: 'if [ "$#" -eq 0 ]; then set -- publish-site; fi; exec make "$@"'
+```
+
+With these definitions, `build-pages` passes any arguments to the `just build-pages` recipe. Calling `check-js` with `--watch` runs `npm run test -- --watch`, which passes `--watch` to the test script. Calling `publish` with no arguments runs `make publish-site`, and calling it with `preview` runs `make preview`.
+
+#### Running a command
+
+Use `topictree <word> [args…]` or a store's short command followed by the word. TopicTree takes `--store <name>` or `--store=<name>` only before the first child argument. An optional `--` at that point ends TopicTree's options and is consumed. For `check-js`, `--store home -- --store assets` selects the `home` store and passes `--store assets` to the test script. To keep the default store while passing a leading `--store` to the child, put `--` immediately after the word. `--store all` and a store that conflicts with the short command are refused. A child's `--help` goes to the child. Use `topictree help <word>` for TopicTree's help on the definition.
+
+An immediate run inherits stdin, stdout and stderr. The child's exit code passes through and follows the child's conventions. Failure to find or start the program returns 127, including when a relative executable is missing. Invalid relative paths and symlinks in those paths are refused with exit code 1. On Unix, termination by a signal returns 128 plus its number. TopicTree sends its own diagnostics to stderr with a `topictree:` prefix. An immediate run takes no store lock, does no fetch or general store check, and uses the store folder's current checkout. Creating and claiming a proposal use the usual store setup and lock, with the lock released before the child starts.
+
+TopicTree sets `TOPICTREE_STORE` to the selected store's name (empty for an unnamed store), `TOPICTREE_STORE_DIR` to its absolute path, `TOPICTREE_COMMAND` to the word and `TOPICTREE_COMMAND_FILE` to the source file's path. `TOPICTREE_DEPTH` starts at 1. A child at depth 5 cannot launch another user-defined command. `TOPICTREE_BY` carries `agent`, `job:<name>` or an empty value for a direct user call. Nested TopicTree calls use the inherited absolute store path by default, even if the command changes the config location. An explicit `--store` selects a store from the nested call's config. Nested calls keep the original assistant or job identity, including after confirmation. Nested writes follow their own routes and checks. `confirm` and `discard` must run outside user-defined commands, and `batch` accepts only its built-in writes.
+
+#### Who is asked and which files are used
+
+TopicTree recognizes assistant calls through non-empty `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT` or `AI_AGENT`, jobs through `TOPICTREE_JOB`, and nested calls through inherited provenance. Your own call runs immediately even with `ask: true`. Assistants and jobs also run immediately unless the entry has `ask: true`.
+
+Your own calls use the `commands:` setting and repository definitions on disk, so you can try an edit before check-in. For assistants and jobs, both come from the same snapshot of HEAD. If `run` directly names a store-relative program, it must be a tracked plain file at HEAD. Its bytes on disk must match the committed blob exactly, and Git must report no staged or unstaged changes to it. TopicTree rechecks it at confirmation. Both kinds of caller read the local file from disk.
+
+For `ask: true`, an assistant or job call prints `topictree: proposed <id>`, the resolved invocation and a ready-to-run confirmation command on stderr, then exits 1. The child has yet to run. TopicTree leaves stdin unread and saves the proposal privately in the store's Git directory. Use `topictree status` to list pending proposals and `topictree status <id>` to verify the proposal and see the saved invocation before showing it to the user. The confirmation text includes the source, resolved program, exact arguments, working directory, PATH and `env` overrides. Keep secrets out of `env` and arguments because these values are shown and stored. TopicTree refuses an escaped confirmation description over seven lines or 500 bytes.
+
+After the user agrees, run the printed `topictree confirm <id> '<text>'` command exactly as shown. TopicTree rechecks the entry and invocation, then consumes the proposal before starting the child with stdin connected to the null device. The child receives the proposing Claude Code session, which nested writes use for attribution and the store-rules check. If the entry or invocation changed, propose the call again. If the launch fails after the proposal is consumed, confirmation returns 127. Use `topictree discard <id>` to drop a pending proposal.
+
+`ask` is a safeguard against mistakes. It relies on agent detection and, in Claude Code, on the permission rule matching the confirmation as a direct command. A tool without agent markers can run an entry immediately, and other ways of invoking confirmation can fall outside the Claude Code rule. Approval covers the invocation. Script contents stay outside that approval, and shell lines, interpreter arguments and script dependencies can still read live files.
+
+Repository commands run without a trust step. Anyone who can push to the store branch can supply commands that run on any machine once the commit reaches its store, including commands that run immediately for assistants and jobs. Scripts run with the caller's permissions. The runner applies no checks to their direct file or Git operations. Installed Git hooks still apply to operations that invoke them.
+
+#### Editing command files
+
+Use `topictree checkin <path>` after editing the repository file. The change needs confirmation unless a stricter route sends it to a pull-request branch or refuses it. A change to the `commands:` setting puts both the old and new file paths under the same rule. Hand commits are subject to the same routing rules as settings edits.
+
+You can edit the local file directly. `topictree setup claude` adds an `Edit` ask rule for its absolute path, so Claude Code prompts before its file-editing tools change it. Rerun setup to add the rule to an existing installation. Subprocess writes and other assistants' editing tools fall outside this rule.
+
+#### Discovering commands
+
+Run `topictree commands` to see words, source files, `ask` values, descriptions, supported operating systems, refusals and file problems. The listing exits 0 even when it reports these problems. Add `--store <name>` to inspect another store. The listing and detailed help use the same resolver as execution and identify the active repository version. Marks show definitions that are new, changed or removed on disk relative to HEAD. When either version is unreadable, the output reports the problem without inferring changes from it. Displayed definitions escape terminal and bidirectional control characters.
+
+`topictree check` also reports commands file problems. It checks the same active definitions as `topictree commands` and names both files in a collision. For assistants and jobs, it also reports errors in the working-copy definitions, marked `[working copy]` when the same diagnostic does not appear at HEAD. These problems count toward `check`'s exit status of 1 and leave built-in writes available. With `--store all`, each repository is checked against the shared local file. Errors in the local definitions are listed once, and errors in local `cwd` directories appear under the affected stores.
+
+Use `topictree help <word>` or `topictree commands <word>` for detailed help. When you name a store explicitly or several stores are saved, usage and examples for a named store include `--store <name>` immediately after the command word. `topictree help` ends with the selected store's short summary and reports unreadable commands files. Built-in help is also available without a store.
 
 ### Filter by field
 
@@ -181,7 +262,7 @@ A store's settings give folders a route (`route` in a `paths` entry, `default_ro
 - `pr`: the change goes on a branch of its own for a pull request (a merge request on GitLab) that the user merges. `checkin` makes that branch itself (`topictree/<id>`), pushes it, prints `pr topictree/<id>` and exits 1 (3 when the branch could not be pushed: `topictree sync` pushes it); `topictree pr create topictree/<id>` then opens the request. Other writes to such a path are refused and name the worktree.
 - `refused`: only the user changes the path.
 
-Changes to `topictree.yaml` and to the list files need the user's confirmation even where no route is written for them (a stricter route the store sets for them, `pr` or `refused`, applies instead), and so does a repair of a record. The user's own commits (an author e-mail listed under `owners`, made outside an assistant's shell) pass every route. TopicTree never merges a pull request.
+Changes to `topictree.yaml`, list files, and the [repository commands file](#editing-command-files) need the user's confirmation even where no route is written for them, as do record repairs. A stricter route the store sets still applies. The user's own commits (an author e-mail listed under `owners`, made outside assistant runs and jobs) pass every route. TopicTree never merges a pull request.
 
 A folder's write mode holds back what its route lets through ("Write modes" above). A page kind can protect sections (only the user changes them).
 
@@ -190,7 +271,7 @@ A folder's write mode holds back what its route lets through ("Write modes" abov
 - A folder's writes go straight in when its route is `main`, or when it has no route and the store sets no `default_route`. A folder that a job writes to can take `route: main`.
 - `operations` gives deletes, renames and moves their route, `ask` for each unless set: `operations: {rename: main, move: main}` lets renames and moves go straight in.
 - A folder's write mode `edit` takes any change; `append` and `frozen` turn other changes into proposals.
-- Changes to `topictree.yaml` and to list files are always confirmed, or take a stricter route.
+- Changes to `topictree.yaml`, list files, and the repository commands file take the confirmation route or a stricter route.
 
 Several changes can share one confirmation. Values added to one list file, or files renamed, are made in one edit and checked in with one `topictree checkin <path>…` (a rename names both paths): one proposal, one confirmation. Separate `topictree value add` proposals for one list file can be confirmed one after another. Two check-ins of the same file cannot: once one is confirmed, the other is dropped, since its file has changed.
 
@@ -210,7 +291,7 @@ Changes that two machines made to different parts of one file are combined by gi
 
 ## Hand changes
 
-- **In the store folder**: a page, a task page, `topictree.yaml`, a list file or one of the store's own files is edited in place and checked in with `topictree checkin <path>…` (a topic page with `--why '<one line>'`). Several paths make one commit, by the strictest route among them; `topictree.yaml` and list files wait for the user's confirmation, unless a stricter route sends them to a pull request or refuses them. `checkin` refuses a record in an add-only records folder, whose records change only through their commands.
+- **In the store folder**: a page, a task page, `topictree.yaml`, a list file, the commands file or one of the store's own files is edited in place and checked in with `topictree checkin <path>…` (a topic page with `--why '<one line>'`). Several paths make one commit by the strictest route among them. Changes to `topictree.yaml`, list files, and the commands file wait for the user's confirmation unless a stricter route sends them to a pull request or refuses them. `checkin` refuses a record in an add-only records folder, whose records change only through their commands.
 - A task folder or a folder for a declared page kind can contain an `asset` folder. Give each asset folder its own literal `paths` entry. It inherits the enclosing `write` and `route` unless it sets them. Check in its files with `topictree checkin`. Markdown there is treated as an asset, and only `excluded` can be set as a nested kind.
 - **In a worktree**, for anything larger or for what the store folder's routes hold back: `topictree worktree add <name>` makes `<store folder>.worktrees/<name>` on a branch from the configured branch as the remote has it; `topictree git -w <name> commit` and `push` commit and push it; `topictree check -w <name>` checks the branch as a whole; `topictree pr create <name>` opens the request with the title, a blank line and the description on stdin; after the user's merge, `topictree worktree remove <name>` removes the worktree and the merged branch, on the remote too. `topictree pr view <number>` adds TopicTree's checks of a request's commits, an advisory verdict for the user before the merge.
 
@@ -221,7 +302,18 @@ Changes that two machines made to different parts of one file are combined by gi
 - The same checks run in the store folder's git hooks when a commit is made with `git commit`, so an assistant's plain commit there is held to them too.
 - Each text is scanned for the refusal patterns once: the result is kept in the store folder's git folder (`.git/topictree/scan-cache`, never pushed), by the text, the kinds that pass and the program's source, and a later read of the same text uses it; a scan gives the same answer either way. TopicTree's own push is checked once, before it pushes; the pre-push hook does not check that range a second time. A push made by hand is checked in full.
 - Commits arriving from the remote are taken in whatever they hold. A leak among them raises an ALERT that names the file, the line, the commit and the step that takes the line out; other problems go to the repair list.
-- `topictree check` lists the store's problems, each with its fix; `status` and each sync print the list's count and first lines. A problem is repaired by a change of the settings or of a list, by a later record that replaces the value, or by `topictree repair <id or path>` (the whole corrected file on stdin), which the user confirms.
+- `topictree check` lists the store's problems, each with its fix. `status` and each sync summarize the store's repair list. A problem in the store's settings or data is repaired by a change of the settings or of a list, by a later record that replaces the value, or by `topictree repair <id or path>` (the whole corrected file on stdin), which the user confirms.
+- For a tracked file with CRLF line endings in the working folder, `check` reports them if Git's index keeps CRLF at that exact path.
+- `checkout-crlf` is one report for the store folder when `check` finds a tracked file whose CRLF bytes match Git's index after conversion to LF. It checks modified files and samples tracked files even when Git reports a clean status. It skips symlinks and paths that pass through them, paths declared `kind: excluded` and files with Git's `eol=crlf` attribute.
+
+  To repair a checkout made with `core.autocrlf=true`, save any other uncommitted work separately, including staged changes and untracked files. In the store folder, run these commands in order, continuing only if the first succeeds.
+
+  ```
+  git rm --cached -r -q .
+  git -c core.autocrlf=false -c core.eol=lf reset --hard -q
+  ```
+
+  Clearing the index makes Git recreate the tracked files from the current commit. Run `git status --short` and `topictree check` to verify the repair. Leave the line-ending changes out of commits.
 - **Internal links** are checked on every write and check-in, in the Markdown files it writes: a wikilink (`[[name]]`, with `|alias` or `#heading`, or an embed `![[file.png]]`) answers to a file name anywhere in the store without regard to case, as Obsidian reads it; a Markdown link (`[text](path)`) to the path, relative to its file, exactly as git records names. A link the change newly breaks refuses it, naming the file and line; one broken before is warned about. A rename or a removal lists the files whose links pointed to the old file: a page refuses it until its links are corrected in the same check-in, a record (never changed in place) only warns. A file present in the store folder but not checked in counts as present. Links with a scheme (`https:`, `obsidian:`), `#anchor` parts and code are never checked. `topictree check --full`, run by hand, adds to `check` every broken internal link of the store, ambiguous wikilink names, case differences, and page lines of every kind citing a replaced decision; sync and the push checks never run it, so it also finds what a change outside TopicTree broke.
 - `topictree check --full` also compares the store's index (in `.git/topictree/index/`, which writes read instead of every file) with one built from every file, and builds it again when the two differ. A write that finds no index, or one kept by another version, builds it from every file and says so in one line.
 - `topictree check changes` lists the commits that changed a frozen text, or a record, by hand; `topictree scan` says where a text on stdin meets the refusal patterns, without printing what matched.
@@ -240,7 +332,7 @@ Changes that two machines made to different parts of one file are combined by gi
 `topictree deinit` takes a store off the machine; on a machine with several stores, `--store <name>` names which. Claude Code asks the user each time it runs (its ask entry).
 
 1. It refuses, changing nothing, while the store folder holds what deleting it would lose: commits not pushed, proposals waiting, commits set aside by `resolve`, an interrupted write or sync, uncommitted changes in the store folder, a branch with commits on no branch of the remote (a pull-request branch not pushed yet among them), or a worktree with uncommitted changes or commits on no branch of the remote. `topictree status` and `topictree worktree list` show them: push, confirm or discard, redo and drop, or check in each first. A pull-request branch that waits for the user's merge is on the remote already and holds nothing back.
-2. It takes the store out of TopicTree's config file (with the `primary` line, when it was the primary store) and removes its short command, its skill `skills/topictree-<name>/`, its extra skills, and its permission entries in Claude Code's `settings.json`: the `Read`, `Edit` and deny entries of its paths and its short command's entries, the file backed up first. What the stores share (`Bash(topictree *)` and the ask entries, the skill `skills/topictree/`, `tt`) stays until the machine's last store leaves; then `deinit` removes it too, and a later `setup claude` writes it again. Run setup after moving from several stores to one to install the remaining store's policy and extra skills under their single-store names.
+2. It takes the store out of TopicTree's config file (with the `primary` line, when it was the primary store) and removes its short command, its skill `skills/topictree-<name>/`, its extra skills, and its permission entries in Claude Code's `settings.json`: the `Read`, `Edit` and deny entries of its paths and its short command's entries, the file backed up first. The last store's `deinit` also removes the shared entries (`Bash(topictree *)`, the command prompts and the ask rule for the local `commands.yaml`), the shared skill `skills/topictree/` and `tt`. A later `setup claude` adds the permissions again. Run setup after moving from several stores to one to install the remaining store's policy and extra skills under their single-store names.
 3. It deletes no folder, and prints what is left for the user: delete the store folder, its worktrees folder `<store folder>.worktrees/` and its key folder `<store folder>.key/`; on GitHub, remove the store folder's deploy key from the repository's settings. A pull request waiting for the user's merge survives, and the user merges or closes it on the host (`topictree pr drop topictree/<id>` only forgets the branch in the store folder).
 
 A store folder deleted by hand first is taken out of the config file and Claude Code's settings by `deinit` all the same. A store folder moved earlier leaves `allow` entries for `Read` and `Edit` of its old path: the user removes those from `settings.json` (an assistant does not edit that file), or copies back a backup `settings.json.topictree-backup-<date>-<time>`, which holds the file as it was then, so copying it back drops every later change, TopicTree's or not.
@@ -262,13 +354,13 @@ A store folder deleted by hand first is taken out of the config file and Claude 
 - A lock per store folder that the operating system releases when the process ends, so it is never left behind and never taken from a live holder.
 - A call killed midway is finished or undone by the next write, from a journal that names the write in progress.
 - Every commit says, readable from `git log` alone, what was done and to what, as the data repository's README, "Commit messages", describes (unless the store sets `trailers: false`).
-- It works only on the store folder's configured branch and its own branches; it never rewrites a pushed commit, never forces a push, and stops when the remote branch has been rewritten.
+- TopicTree's store writes work only on the store folder's configured branch and its own branches. TopicTree never rewrites a pushed commit, never forces a push, and stops when the remote branch has been rewritten.
 - No downgrade: a call from an older version (a session that started before an update) leaves a newer version's program in the store folder alone.
 - It refuses a store in a newer format than it understands, and one whose settings do not say `format: 3` ("Setting up a machine" lists what still runs).
 
 Known limits:
 
-- Telling the user's commits from an assistant's rests on the author's e-mail and on the variables an assistant's shell carries; it is not a security boundary. `git commit --no-verify` and `git push --no-verify` skip the hooks, and git runs no commit hook for a fast-forward merge, a cherry-pick, a rebase or a revert; before the push such a commit is judged by its author's e-mail alone, so on a machine whose git identity is the user's it passes as the user's. An assistant therefore runs no plain git in the store folder that changes it; the skill says so.
+- Telling the user's commits from an assistant's rests on the author's e-mail and on the environment variables for agent shells, jobs, and inherited command provenance; it is not a security boundary. `git commit --no-verify` and `git push --no-verify` skip the hooks, and git runs no commit hook for a fast-forward merge, a cherry-pick, a rebase or a revert; before the push such a commit is judged by its author's e-mail alone, so on a machine whose git identity is the user's it passes as the user's. An assistant therefore runs no plain git in the store folder that changes it; the skill says so.
 - A confirmation is recognized when the commit is made: a commit that skipped the hooks is not caught as unconfirmed before the push.
 - TopicTree's own push names the range it checked in `TOPICTREE_PUSH_CHECKED`; a push that sets that variable to its exact range is not checked again by the hook, as with `--no-verify`. The scan results in `.git/topictree/scan-cache` can be changed by whoever can write the store folder's git folder, as can the program copy the hooks run from there.
 - Claude Code's ask entry for `topictree confirm` matches a call written out as `topictree confirm …`; a call written another way (the program by its path, the word in a variable, a script file) is not matched. `confirm` still refuses a text that is not the change's; the user's attention is what remains.

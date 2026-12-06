@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+git -C "$1" config --local core.autocrlf false
+printf 'Private text.\r\n' >"$1/private.txt"
+status=$(git -C "$1" status --porcelain)
+test "$status" = ' M private.txt'

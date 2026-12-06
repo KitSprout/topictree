@@ -1,0 +1,29 @@
+set -eu
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1" --primary
+new_store secondary "$R/secondary"
+mkdir "$1/preview-work" "$1/shared-work" "$R/secondary/shared-work"
+touch "$R/secondary/preview-work"
+cat >"$R/secondary/commands.yaml" <<'YAML'
+version:
+  about: A reserved word.
+  sh: echo version
+publish:
+  about: Publish the secondary store.
+  sh: echo publish
+YAML
+cat >"$XDG_CONFIG_HOME/topictree/commands.yaml" <<'YAML'
+local-draft:
+  about: Missing an action.
+publish:
+  about: Publish from the local file.
+  sh: echo publish
+preview:
+  about: Preview from a store subfolder.
+  sh: echo preview
+  cwd: preview-work
+review:
+  about: Review from a subfolder in each store.
+  sh: echo review
+  cwd: shared-work
+YAML

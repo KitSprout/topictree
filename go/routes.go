@@ -12,8 +12,8 @@ import (
 // A path's route comes from the deepest paths entry that covers it, else from
 // the store's default_route; a TopicTree path that neither covers goes to
 // main, and the store's own files are then not routed at all. A change of
-// topictree.yaml or of a list file is asked unless its route is stricter; an
-// excluded path is refused unless its entry names a route; a delete, a rename
+// topictree.yaml, the commands file or a list file is asked unless its route
+// is stricter; an excluded path is refused unless its entry names a route; a delete, a rename
 // and a move also take the route in operations; the body of a file in an
 // archive folder is frozen. The strictest applies: refused, then pr, then
 // ask, then main.
@@ -43,8 +43,8 @@ func (s *Settings) archived(p string) bool {
 func (s *Settings) listPath(p string) bool { return inFolder(p, s.Lists) }
 
 // pathRoute gives a path's route by one side's settings and what gives it:
-// "route" (an entry or the default), "excluded", "settings" or "list" (the
-// built-in ask). own says that the path is one of TopicTree's.
+// "route" (an entry or the default), "excluded", or one of the built-in asks.
+// own says that the path is one of TopicTree's.
 func (s *Settings) pathRoute(p string, own bool) (route, kind string) {
 	r := s.pathRule(p)
 	switch {
@@ -64,6 +64,8 @@ func (s *Settings) pathRoute(p string, own bool) (route, kind string) {
 			return "ask", "settings"
 		case s.Rules != "" && p == s.Rules:
 			return "ask", "rules"
+		case p == s.CommandsPath():
+			return "ask", "commands"
 		case s.listPath(p):
 			return "ask", "list"
 		}
@@ -119,7 +121,7 @@ func (o fileOp) show() string {
 type held struct {
 	op    fileOp
 	class string // ask, pr or refused
-	kind  string // route, excluded, settings, list, operations, archive, archive-delete, append or append-delete
+	kind  string // route, excluded, settings, rules, commands, list, operations, archive, archive-delete, append or append-delete
 	at    string // the path whose route decides
 	f3    bool   // the settings that hold it are format 3's, which say frozen for archive
 }
@@ -135,6 +137,8 @@ func (h *held) reason() string {
 		return "a change of the settings needs the user's confirmation"
 	case "rules":
 		return "a change of the store's rules for assistants needs the user's confirmation"
+	case "commands":
+		return "a change of the store's commands file needs the user's confirmation"
 	case "list":
 		return "a change of a list file needs the user's confirmation"
 	case "operations":
@@ -166,6 +170,8 @@ func (h *held) why() string {
 		return h.op.path + " is the store's settings"
 	case "rules":
 		return h.op.path + " holds the store's rules for assistants"
+	case "commands":
+		return h.op.path + " holds the store's commands"
 	case "list":
 		return h.op.path + " is a list file"
 	case "operations":
@@ -195,6 +201,8 @@ func (h *held) short() string {
 		return h.op.show() + ": the settings"
 	case "rules":
 		return h.op.show() + ": the store's rules"
+	case "commands":
+		return h.op.show() + ": the store's commands file"
 	case "list":
 		return h.op.show() + ": a list file"
 	case "operations":
@@ -464,8 +472,11 @@ func (rt *routing) protectedChange(o fileOp) string {
 // agentVars are the variables an agent's shell carries.
 var agentVars = []string{"CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AI_AGENT"}
 
-// agentShell says whether this process runs inside an agent's shell.
+// agentShell recognizes an agent's shell and an inherited agent identity.
 func agentShell() bool {
+	if os.Getenv(commandByVar) == "agent" {
+		return true
+	}
 	for _, v := range agentVars {
 		if os.Getenv(v) != "" {
 			return true

@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+endings=$(git -C "$1" ls-files --eol)
+printf '%s\n' "$endings" | awk '$1 == "i/lf" && $2 == "w/crlf" { found++ } END { exit !(NR == 2 && found == 2) }'
+printf 'A real edit.\r\n' >>"$1/README.md"
+printf '# A real edit.\r\n' >>"$1/topictree.yaml"
+TT_STORE_DIR="$1" sh bin/topictree check

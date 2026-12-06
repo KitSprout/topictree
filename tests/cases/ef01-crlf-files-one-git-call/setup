@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+cd "$1/tasks"
+
+for page in '2026-11-20 Fix the door.md' '2026-11-22 Call the plumber.md'; do
+	sed -e 's/^state: .*/state: done/' -e 's/^q: Q/q: C/' -e 's/^- \[ \]/- [x]/' "$page" > "$page.tmp"
+	mv "$page.tmp" "$page"
+done
+
+serial=20
+while [ "$serial" -lt 47 ]; do
+	suffix=$(printf '%04x' "$serial")
+	sed -e "/^id: /s/....$/$suffix/" -e "s/^q: C7$/q: C$serial/" -e "s/Mow the lawn/Finish task $serial/" \
+		'2026-11-01 Mow the lawn.md' > "2026-11-01 Finish task $serial.md"
+	serial=$((serial + 1))
+done

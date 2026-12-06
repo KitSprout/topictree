@@ -1,4 +1,4 @@
-topictree.yaml:4: unknown key 'langauge'. Fix: remove it, or use one of: owners, format, timezone, language, name, rules, skills, skill, reminders, remove_records, about, tree, detail, fields, kinds, kind_key, states, paths, operations, default_route, refuse, sync, author,….
+topictree.yaml:4: unknown key 'langauge'. Fix: remove it, or use one of: owners, format, timezone, language, name, rules, commands, skills, skill, reminders, remove_records, about, tree, detail, fields, kinds, kind_key, states, paths, operations, default_route, refuse, syn….
 topictree.yaml:6: unknown key 'unit' in fields.hour. Fix: remove it, or use one of: type, many, kinds, required, pending, min, max, list, series.
 Missing list files, each read as an empty list: lists/area.md, lists/owner.md.
 2 problems in 1 file.

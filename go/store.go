@@ -302,6 +302,7 @@ func (sto *Store) fileProblems() []Problem {
 	}
 	if kind, _ := src.stat(strings.TrimSuffix(s.Pages, "/")); s.Pages != "" && kind == "dir" {
 		ents, _ := src.entries(strings.TrimSuffix(s.Pages, "/"))
+		var pages []string
 		for _, e := range ents {
 			p := s.Pages + e.name
 			switch slug, isPage := strings.CutSuffix(e.name, ".md"); {
@@ -318,15 +319,19 @@ func (sto *Store) fileProblems() []Problem {
 			case !isPage || !slugOK(slug):
 				ps = append(ps, newProblem(p, 1, "page-name", fixed(s.Pages)))
 			default:
-				text, missing, notPlain := readPlain(p)
-				if missing || notPlain != "" {
-					continue
-				}
-				if first, _, _ := strings.Cut(text, "\n"); !strings.HasPrefix(first, "# ") || strings.TrimSpace(first[2:]) == "" {
-					ps = append(ps, newProblem(p, 1, "page-title"))
-				}
-				scan(p, text, pass, pass)
+				pages = append(pages, p)
 			}
+		}
+		prefetchAll(src, pages)
+		for _, p := range pages {
+			text, missing, notPlain := readPlain(p)
+			if missing || notPlain != "" {
+				continue
+			}
+			if first, _, _ := strings.Cut(text, "\n"); !strings.HasPrefix(first, "# ") || strings.TrimSpace(first[2:]) == "" {
+				ps = append(ps, newProblem(p, 1, "page-title"))
+			}
+			scan(p, text, pass, pass)
 		}
 	}
 	for path, needs := range unnormal {
@@ -367,7 +372,7 @@ func counts(ps []Problem) (n, files, stops int) {
 	seen := map[string]bool{}
 	for _, p := range ps {
 		n++
-		if !seen[p.Path] {
+		if p.Path != "" && !seen[p.Path] {
 			seen[p.Path] = true
 			files++
 		}
@@ -403,12 +408,15 @@ func (sto *Store) problemLines(w io.Writer) {
 
 // unusable says why the store's settings cannot be used at all; "" when they can.
 func (sto *Store) unusable() string {
-	s := sto.Settings
+	return unusableSettings(sto.Settings, sto.Root)
+}
+
+func unusableSettings(s *Settings, root string) string {
 	switch {
 	case s.NotPlain != "":
 		return s.NotPlain + ". It is not read."
 	case s.Missing:
-		return fmt.Sprintf("no %s at the top of %s. Every store needs one, with owners.", settingsFile, sto.Root)
+		return fmt.Sprintf("no %s at the top of %s. Every store needs one, with owners.", settingsFile, root)
 	case s.NewerFormat != "":
 		return fmt.Sprintf("the data is in format %s, newer than this topictree understands (%d); update topictree.", s.NewerFormat, newestFormat)
 	case s.NotFormat3:

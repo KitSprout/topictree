@@ -188,3 +188,45 @@ func TestRepairRouteSentences(t *testing.T) {
 		}
 	}
 }
+
+func TestRouteCommandsFileAsks(t *testing.T) {
+	s := settings3(t)
+	if s.Commands != "commands.yaml" || s.CommandsPath() != "commands.yaml" {
+		t.Fatalf("commands file default = %q, path = %q", s.Commands, s.CommandsPath())
+	}
+	if route, kind := s.pathRoute("commands.yaml", false); route != "ask" || kind != "commands" {
+		t.Errorf("default commands file route = %s (%s)", route, kind)
+	}
+	for _, route := range []string{"main", "pr", "refused"} {
+		t.Run(route, func(t *testing.T) {
+			s := load(t, head3+"paths:\n  'config/': {route: "+route+"}\ncommands: config/verbs.yaml\n")
+			if s.CommandsPath() != "config/verbs.yaml" || len(s.Problems) != 0 {
+				t.Fatalf("custom commands path = %q, problems: %v", s.CommandsPath(), s.Problems)
+			}
+			want := route
+			if want == "main" {
+				want = "ask"
+			}
+			if got, _ := s.pathRoute("config/verbs.yaml", false); got != want {
+				t.Errorf("custom commands file route = %s, want %s", got, want)
+			}
+			if got, _ := s.pathRoute("commands.yaml", false); got != "" {
+				t.Errorf("unused default path has route %s", got)
+			}
+		})
+	}
+}
+
+func TestRouteCommandsPointerMove(t *testing.T) {
+	before := load(t, head3+"commands: config/old.yaml\n")
+	after := load(t, head3+"commands: config/new.yaml\n")
+	routes := routing{sides: []*Settings{before, after}, own: func(string) bool { return false }}
+	for _, path := range []string{"config/old.yaml", "config/new.yaml"} {
+		if h := routes.holds(fileOp{op: "change", path: path}); h == nil || h.class != "ask" || h.kind != "commands" {
+			t.Errorf("%s route = %+v, want ask from commands", path, h)
+		}
+	}
+	if h := routes.holds(fileOp{op: "change", path: settingsFile}); h == nil || h.class != "ask" || h.kind != "settings" {
+		t.Errorf("pointer change route = %+v, want ask from settings", h)
+	}
+}

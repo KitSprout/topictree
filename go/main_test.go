@@ -41,7 +41,7 @@ func runIsolated(m *testing.M) int {
 	}
 	// every variable agentShell recognises, so that a run inside an agent's
 	// shell tests what a run outside one does
-	unset := append([]string{"TT_STORE_DIR", "CLAUDE_CODE_SESSION_ID", "TOPICTREE_JOB"}, agentVars...)
+	unset := append([]string{"TT_STORE_DIR", "CLAUDE_CODE_SESSION_ID", "TOPICTREE_JOB", commandByVar, commandDepthVar, commandStoreVar}, agentVars...)
 	for _, k := range unset {
 		os.Unsetenv(k)
 	}

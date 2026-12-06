@@ -31,8 +31,8 @@ type batchWrite struct {
 }
 
 // batchHolds says whether a batch takes this command: TopicTree's own writes
-// that go straight in or become a proposal. A check-in reads hand edits,
-// and confirm, sync, resolve and the setup commands are no such writes.
+// that go straight in or become a proposal. The allowlist excludes
+// user-defined commands, check-in, confirm, sync, resolve and setup.
 func batchHolds(args []string) bool {
 	if len(args) == 0 {
 		return false

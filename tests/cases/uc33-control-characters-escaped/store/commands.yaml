@@ -1,0 +1,6 @@
+inspect:
+  about: "Inspect \e[31m \x9b31m \u202e \u2066 中文"
+  run: [just, inspect]
+"bad\u202e":
+  about: Invalid word.
+  run: [just, inspect]

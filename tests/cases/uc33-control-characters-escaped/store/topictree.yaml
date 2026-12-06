@@ -1,0 +1,5 @@
+format: 3
+owners: [owner@example.com]
+timezone: UTC
+paths:
+  'records/': {kind: record}

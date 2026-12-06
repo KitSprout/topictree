@@ -99,6 +99,8 @@ git -C /tmp/notes-seed push
 
 **2. 每台機器上的資料庫資料夾。** `init` 會 clone 那個 repo，所以機器需要能存取它的 git 登入；在 GitHub 上，之後可以用 `topictree setup key` 給資料庫資料夾一把專屬的 deploy key。資料夾要放在沒有助手 session 會從那裡開始的地方：放在你的專案資料夾旁邊，不要放在專案資料夾裡，也不要直接用家目錄（session 的工作目錄和它重疊時，TopicTree 會警告）。
 
+新 clone 從第一次 checkout 就使用 `core.autocrlf=false` 和 `core.eol=lf`，以保留 LF 換行。Git 仍會遵循個別路徑的 `eol` 屬性。
+
 ```
 # 第一台機器：新的資料庫還需要 --owner，也就是你自己 git commit 用的 e-mail
 topictree init --dir ~/topictree/notes --host laptop \
@@ -130,7 +132,7 @@ topictree log ups      # 這個主題的筆記和任務紀錄
 - **結束代碼：** 0 完成並已 push；1 被拒絕或成為提案，什麼都沒寫；3 已寫在本機但還沒 push：不要重複執行，下一次寫入或 `topictree sync` 會把它 push 出去。
 - **等待中的事項：** `topictree status` 列出提案和還沒 push 的 commit；`topictree now` 列出所有未完成的任務。
 - **決定** 會附上它所依據的原話：內文最後要有 `## Words`、`## Premises` 和 `## Overrides`（見 `topictree help add decision`）。
-- **說明：** `topictree help` 列出所有指令，`topictree help <command>` 說明單一指令。[使用指南](docs/guide.zh-TW.md)涵蓋任務狀態、主題頁、同步和衝突，以及各項檢查；[資料格式（英文）](template/README.md)說明每一種紀錄。
+- **說明：** `topictree help` 列出內建指令，並附上所選資料庫的自訂指令摘要。`topictree help <command>` 說明單一指令。[使用指南](docs/guide.zh-TW.md)涵蓋任務狀態、主題頁、同步和衝突，以及各項檢查。[資料格式（英文）](template/README.md)說明每一種紀錄。
 
 ## 搭配 Claude Code
 
@@ -141,6 +143,8 @@ topictree setup claude
 ```
 
 它會將個人 skill 安裝到 `~/.claude/skills/`（有設定 `CLAUDE_CONFIG_DIR` 時寫在那裡），並在備份既有檔案後，把 TopicTree 的權限項目加進 Claude Code 的 `settings.json`；它會印出加入了什麼，以及如何還原。新增或搬移資料庫時，或 `topictree status` 提示 skill 過期、安裝程式提示需要更新權限時，請再執行一次。不需要安裝 plugin。助手 session 做的寫入會標上那個 session。
+
+設定也會加入一條詢問規則，讓 Claude Code 的檔案編輯工具在修改你的本機 `commands.yaml` 前先詢問。若已設定過，再執行 `topictree setup claude` 就能加入這條規則。
 
 ## 文件
 

@@ -30,6 +30,7 @@ Times are local times in the store's time zone (`timezone` in the settings), wri
 | `about` | what the store is for and what stays out of it: a list of at most 20 lines of text, each at most 300 characters, which `topictree settings` prints first | nothing is printed |
 | `name` | the store's name, the same on every machine, for a machine that holds several stores: lowercase letters, digits and hyphens, starting with a letter, at most 30 long (`--store <name>` names the store) | the store has no name: a machine holds it alone |
 | `rules` | the path of a file in the store that holds its rules for assistants (about 200 lines at most), which `topictree rules` prints; a change of the file takes the user's confirmation, as a change of the settings does | no rules file |
+| `commands` | a visible path relative to the store root and outside excluded paths and the records folder, naming a plain YAML file of at most 256 KiB | `commands.yaml` at the store root, if present |
 | `remove_records` | `true` lets `topictree repair <id> --remove` remove a valid record (one filed in the wrong store, say), as a proposal the user confirms; git's history keeps it | `false`: no TopicTree command removes a valid record |
 | `paths` | per folder (ending with `/`) or file: `kind` (`record`, `page`, `list`, `task`, `asset`, `excluded`, or a page kind under `kinds`), `write` (`edit`, `append`, `add-only`, `frozen`) and `route` (`main`, `ask`, `pr`, `refused`); a deeper entry takes what it does not write from the one above it | none: `topictree init` writes the four above |
 | `tree` | `levels`: the closed levels at the top of the topic tree, top first | `levels: [area]` |
@@ -47,6 +48,8 @@ Times are local times in the store's time zone (`timezone` in the settings), wri
 | `host` | `github` or `gitlab`: the kind of host the remote is on | `github` |
 
 A change of this file needs the user's confirmation ("Changing this repository").
+
+The repository commands file maps each word to a definition with a one-line `about` and exactly one of `run` and `sh`. `run` gives a program and its initial arguments as a YAML list of strings. `sh` supplies POSIX shell text that receives arguments as `"$@"`. A relative `run` program path resolves from the store root even when `commands:` places the file in another folder. Set `cwd` to an existing plain directory relative to the store root to change the child's working directory. Direct user calls read the setting and definitions from disk. Assistants and jobs read both from the same HEAD commit. Use `topictree commands` to inspect the active definitions. Both `topictree commands` and `topictree check` report commands file problems.
 
 Write modes: `edit` takes any change; `append` takes text added at the end of a file's body, and any other change waits for the user's confirmation; `add-only` takes new files and no change to an existing one; in a `frozen` folder a hand change of a file's body waits for the user's confirmation, TopicTree's own writes into the body are refused, and the frontmatter may change. A records folder is add-only unless its entry sets `write: edit`: then a record may be changed by hand, while its `id`, `time`, `kind`, `host`, `ref`, `replaces`, `amends` and `parent` stay, a decision's `## Words` changes only by the user's own commit, and no record is removed. The user's own commits pass every mode.
 
@@ -342,11 +345,11 @@ One folder per machine, on storage that survives reboots, shared by every assist
 
 ## Changing this repository
 
-- TopicTree's own writes go to the configured branch by each path's route: `main` (straight to the branch), `ask` (the user confirms the change first), `pr` (a branch of its own, for a pull request the user merges) or `refused` (only the user changes the path). A change of `topictree.yaml`, of a list file, and a repair of a record need the user's confirmation even where no route is written for them; a stricter route (`pr`, `refused`) applies instead.
+- TopicTree's own writes go to the configured branch by each path's route: `main` (straight to the branch), `ask` (the user confirms the change first), `pr` (a branch of its own, for a pull request the user merges) or `refused` (only the user changes the path). Changes to `topictree.yaml`, the commands file, or a list file, and repairs to records need the user's confirmation even where no route is written for them. A stricter route (`pr`, `refused`) still applies. If a change moves the `commands:` setting, the confirmation rule covers both the old and new paths.
 - The user's own commits (an author e-mail listed under `owners`) pass every route. An assistant's plain git commit is held to the routes and the format in a machine's store folder; in a worktree it goes through a pull request, and the user's merge is the confirmation.
 - Pull requests are merged by the user, with a merge commit, never squash or rebase, so that each commit and its lines stay in the history. TopicTree never merges.
 - AI-written contributions: each pull request description, issue or comment an assistant writes in this repository ends with one line, `🤖 Written by an AI assistant (<product>).`, or `🤖 Written with an AI assistant (<product>).` when the user wrote it together with the assistant; assistants get this rule from `topictree settings`, and `topictree pr` notes a description without it. Their commits keep their product's usual attribution.
 
 ## Procedures
 
-Follow the procedures for removing a leak from history, resetting a store folder after a branch rewrite, cutting a machine off, or removing test records. [docs/procedures.md](docs/procedures.md)
+Follow the procedures for removing a leak from history, repairing a checkout with CRLF line endings, resetting a store folder after a branch rewrite, cutting a machine off, or removing test records. [docs/procedures.md](docs/procedures.md)

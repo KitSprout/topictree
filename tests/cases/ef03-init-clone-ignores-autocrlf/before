@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+run=${1%/*}
+export HOME="$run/home"
+mkdir -p "$HOME"
+git config --file "$HOME/.gitconfig" core.autocrlf true
+git config --file "$HOME/.gitconfig" core.eol crlf
+git clone -q -b dev "$run/remote.git" "$run/plain-clone"
+endings=$(git -C "$run/plain-clone" ls-files --eol)
+printf '%s\n' "$endings" | awk '$1 == "i/lf" && $2 == "w/crlf" { found++ } END { exit !(NR == 3 && found == 3) }' || {
+	printf 'plain clone did not check out the LF blobs as CRLF:\n%s\n' "$endings"
+	exit 1
+}
+host=$(git -C "$1" config --local --get topictree.host)
+TT_STORE_DIR="$run/clone" sh bin/topictree init --host "$host" --remote "$run/remote.git" --branch dev

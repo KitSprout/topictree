@@ -1,4 +1,4 @@
-Claude Code: updated the skill <run>/claude/skills/topictree (topictree 0.10.0 -> 0.11.0):
+Claude Code: updated the skill <run>/claude/skills/topictree (topictree 0.10.0 -> 0.12.0):
   added    .sources
   added    decisions.md (template decisions)
   added    notes-tasks.md (template notes-tasks)
@@ -21,6 +21,7 @@ Claude Code: added to the permissions lists of <run>/claude/settings.json:
   ask: Bash(topictree setup *)
   ask: Bash(topictree identity *)
   ask: Bash(topictree deinit *)
+  ask: Edit(/<user-config>/topictree/commands.yaml)
   deny: Read(/<store>.key/**)
   deny: Edit(/<store>.key/**)
 The file is new; to undo, delete it.

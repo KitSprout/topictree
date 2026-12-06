@@ -1,0 +1,2 @@
+samples/*.md -text
+samples/a1.md text eol=crlf

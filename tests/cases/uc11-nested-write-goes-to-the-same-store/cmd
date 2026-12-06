@@ -1,0 +1,5 @@
+write-note
+--store=secondary
+--
+<case>/../../bin/topictree
+<run>/other-home

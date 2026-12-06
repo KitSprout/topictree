@@ -1041,12 +1041,12 @@ func stagedCheck() (*staged, error) {
 		}
 	}
 	// Whose commit this is: the user's when its author is in owners and
-	// it is not made inside an agent's shell; TopicTree's own commit is an
+	// it is made outside an agent run or job; TopicTree's own commit is an
 	// agent's, and says through its environment that it was confirmed.
 	hd := hold{branch: configuredBranch(), history: history}
 	cur, _ := git("symbolic-ref", "-q", "--short", "HEAD")
 	hd.onBranch = cur != "" && cur != hd.branch // a detached HEAD is no branch of its own: it is held as the configured one
-	shell, own := agentShell(), os.Getenv(ownCommitVar) != ""
+	shell, own := runByAgent(), os.Getenv(ownCommitVar) != ""
 	hd.own, hd.confirmed = own, own && os.Getenv(confirmedVar) != ""
 	mail := stagedAuthor()
 	hd.user = !shell && !own && inOwners(mail, ch.ownerSides())
@@ -1333,7 +1333,7 @@ func commitCheckIn(c string, push, whole bool) error {
 					named = []*Settings{{Owners: ow}}
 				}
 			}
-			user := !agentShell()
+			user := !runByAgent()
 			if len(named) > 0 {
 				user = inOwners(mail, named)
 			}

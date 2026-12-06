@@ -137,7 +137,7 @@ func TestProposalText(t *testing.T) {
 	if got, want := one.text(), "lists/room.md\n+- garage: The owner's garage."; got != want {
 		t.Errorf("a short change is its own text:\n%s\nwant\n%s", got, want)
 	}
-	if got, want := confirmCommand(one.id, one.text()), "topictree confirm pabc123 'lists/room.md\n+- garage: The owner'\\''s garage.'"; got != want {
+	if got, want := confirmLine(one.id, one.text()), "topictree confirm pabc123 'lists/room.md\n+- garage: The owner'\\''s garage.'"; got != want {
 		t.Errorf("the confirm command quotes its text for a shell:\n%s\nwant\n%s", got, want)
 	}
 	if got, want := one.diff(), "lists/room.md\n@@ line 5\n - hall: The hall.\n+- garage: The owner's garage."; got != want {

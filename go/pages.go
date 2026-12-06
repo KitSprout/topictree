@@ -449,26 +449,22 @@ func (c *Catalog) blockedCheck(r *RecordFile, b string, line int) {
 func (c *Catalog) readPage(rel string) *PageFile {
 	s := c.S
 	at := kindAt(rel, s)
-	if why := plainIn(rel); why != "" {
-		if at != nil {
-			c.pageProblems = append(c.pageProblems, newProblem(rel, 1, "rule-plain", fixed(why)))
-		}
-		return nil
-	}
-	kind, size := src.stat(rel)
-	switch {
-	case kind != "file":
-		return nil
-	case size > maxPageSize:
-		if at != nil {
-			c.pageProblems = append(c.pageProblems, newProblem(rel, 1, "page-too-large", fixed(strconv.FormatInt(size, 10)), fixed(strconv.Itoa(maxPageSize))))
-		}
-		return nil
-	case s.KindKey == "" && at == nil:
+	if s.KindKey == "" && at == nil {
 		return nil // no kind points here, and no key could name one
 	}
-	text, missing, notPlain := readPlain(rel)
-	if missing || notPlain != "" {
+	text, missing, notPlain, tooLarge := readPlainLimited(rel, maxPageSize)
+	switch {
+	case missing:
+		return nil
+	case notPlain != "":
+		if at != nil {
+			c.pageProblems = append(c.pageProblems, newProblem(rel, 1, "rule-plain", fixed(notPlain)))
+		}
+		return nil
+	case tooLarge > 0:
+		if at != nil {
+			c.pageProblems = append(c.pageProblems, newProblem(rel, 1, "page-too-large", fixed(strconv.FormatInt(tooLarge, 10)), fixed(strconv.Itoa(maxPageSize))))
+		}
 		return nil
 	}
 	page := false

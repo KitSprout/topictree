@@ -154,6 +154,7 @@ func TestHelpForms(t *testing.T) {
 		{"check changes", "  topictree check changes "},
 		{"repair", "  topictree repair "},
 		{"status", "  topictree status "},
+		{"commands", "  topictree commands [<word>] "},
 	} {
 		out := helpEntries(lines, strings.Fields(c.words))
 		if len(out) == 0 || !strings.HasPrefix(out[0], c.want) {
@@ -162,6 +163,20 @@ func TestHelpForms(t *testing.T) {
 	}
 	if out := helpEntries(lines, []string{"update"}); !strings.Contains(strings.Join(out, "\n"), updateEntryUsage) {
 		t.Errorf("help update: missing the entry form in %q", out)
+	}
+	for _, c := range []struct{ word, phrase string }{
+		{"confirm", "proposed write or user-defined command"},
+		{"status", "command proposals"},
+		{"check", "repository and local commands files"},
+		{"check", "working-copy command definition errors"},
+		{"batch", "user-defined commands are refused"},
+		{"help", "topictree help <word>"},
+		{"help", "usage and examples include --store"},
+		{"setup claude", "ask rule for edits to the local commands.yaml"},
+	} {
+		if out := helpEntries(lines, strings.Fields(c.word)); !strings.Contains(strings.Join(out, "\n"), c.phrase) {
+			t.Errorf("help %s: missing %q in %q", c.word, c.phrase, out)
+		}
 	}
 	// Words from an option group or the description are no command.
 	for _, w := range [][]string{{"--amends"}, {"now", "open"}} {

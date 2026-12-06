@@ -1,0 +1,1 @@
+sh "$(dirname "$0")/../uc20-agent-ask-proposes/propose" "$1"

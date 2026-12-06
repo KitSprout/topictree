@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -63,6 +64,7 @@ const maxListSize = 1 << 20
 // call) is not a record or a page yet.
 type diskSource struct {
 	held map[string]bool
+	eol  *eolIndex
 }
 
 // recordsHeld is the records folder the last walk of the records read
@@ -72,17 +74,18 @@ var recordsHeld = "records/"
 
 // workSource is the working folder of the store folder the process is in.
 func workSource() source {
-	held := map[string]bool{}
+	d := diskSource{eol: &eolIndex{}}
 	out, err := git("ls-files", "-z")
 	if err != nil {
-		return diskSource{}
+		return d
 	}
+	d.held = map[string]bool{}
 	for _, p := range strings.Split(out, "\x00") {
 		if p != "" {
-			held[p] = true
+			d.held[p] = true
 		}
 	}
-	return diskSource{held: held}
+	return d
 }
 
 func kindOfMode(m os.FileMode) string {
@@ -160,15 +163,92 @@ func (d diskSource) allFiles() []string {
 	return out
 }
 
-// crlfKept asks git what its index holds for the file: a checkout that turns
+// eolIndex holds git's index line-ending fields from the batch and individual lookups.
+type eolIndex struct {
+	fields map[string]string
+	loaded bool
+}
+
+func eolTextPath(rel string) bool {
+	switch path.Ext(rel) {
+	case ".md", ".yaml", ".yml":
+		return true
+	}
+	return false
+}
+
+// Git reads working-file contents for --eol. Limit the batch to store text
+// extensions and exclude paths from the working settings as written. Files
+// that the reader opens under a reopened path get individual lookups.
+func eolPathspecs() []string {
+	specs := []string{"*.md", "*.yaml", "*.yml"}
+	text, err := readDiskCommandsFile(".", settingsFile, maxListSize)
+	if os.IsNotExist(err) {
+		return specs
+	}
+	if err != nil {
+		return nil
+	}
+	s := defaultSettings()
+	decodeSettings(s, normalizeText([]byte(text)))
+	for _, rule := range s.Paths {
+		if rule.Closed || rule.Kind == "excluded" {
+			specs = append(specs, ":(exclude,literal)"+rule.Path)
+		}
+	}
+	slices.Sort(specs[3:])
+	return slices.Compact(specs)
+}
+
+func readEOLFields(args ...string) map[string]string {
+	out, err := git(args...)
+	if err != nil {
+		return nil
+	}
+	fields := map[string]string{}
+	for entry := range strings.SplitSeq(out, "\x00") {
+		meta, p, ok := strings.Cut(entry, "\t")
+		end := strings.IndexByte(meta, ' ')
+		if _, seen := fields[p]; ok && end >= 0 && !seen { // keep the first stage of an unmerged path
+			fields[p] = meta[:end]
+		}
+	}
+	return fields
+}
+
+func (d diskSource) eolField(rel string) (field string, held bool) {
+	if !eolTextPath(rel) || (d.held != nil && !d.held[rel]) {
+		return "", false
+	}
+	e := d.eol
+	if e != nil && d.held != nil {
+		if !e.loaded {
+			e.loaded = true
+			if specs := eolPathspecs(); specs != nil {
+				e.fields = readEOLFields(append([]string{"ls-files", "--eol", "-z", "--"}, specs...)...)
+			}
+		}
+		if field, held = e.fields[rel]; held {
+			return field, true
+		}
+	}
+	// The batch can omit a path that the reader opens under a more specific
+	// rule or under proposed settings. Check only the file already read.
+	field, held = readEOLFields("--literal-pathspecs", "ls-files", "--eol", "-z", "--", rel)[rel]
+	if held && e != nil && e.fields != nil {
+		e.fields[rel] = field
+	}
+	return field, held
+}
+
+// crlfKept checks what git's index holds for the file: a checkout that turns
 // LF into CRLF does not make the file one that needs normalizing.
 func (d diskSource) crlfKept(rel string) bool {
-	out, err := git("ls-files", "--eol", "--", rel)
-	if err != nil || out == "" {
-		return !crlfOnCommit(rel) // git does not hold it: what it would commit
+	field, held := d.eolField(rel)
+	if !held {
+		return !crlfOnCommit(rel) // untracked or outside the batch: what git would commit
 	}
-	info := strings.Fields(out)
-	return len(info) > 0 && (info[0] == "i/crlf" || info[0] == "i/mixed")
+	return field == "i/crlf" || field == "i/mixed"
 }
 
 // ---- git's index, or a commit's tree
@@ -335,7 +415,7 @@ func (g *gitSource) bytes(rel string) ([]byte, error) {
 	return b.data, nil
 }
 
-// readAll reads every plain file under a folder with one git call.
+// readAll reads the plain files under a folder in batches.
 func (g *gitSource) readAll(prefix string) {
 	var paths []string
 	for p := range g.files {
@@ -346,12 +426,12 @@ func (g *gitSource) readAll(prefix string) {
 	g.prefetch(paths)
 }
 
-// prefetch reads the plain files among the given paths with one git call, so
-// that a reader of many files (the records, the pages) starts no git process
-// for each.
+// prefetch reads each missing blob once and shares the bytes across paths.
+// Batches limit how much Git's response buffer holds at once.
 func (g *gitSource) prefetch(paths []string) {
 	var want []*gitBlob
 	var shas []string
+	seen := map[string]bool{}
 	for _, p := range paths {
 		b := g.files[p]
 		if b == nil || modeKind(b.mode) != "file" || b.read {
@@ -361,42 +441,49 @@ func (g *gitSource) prefetch(paths []string) {
 			b.data, b.read = data, true
 			continue
 		}
-		{
-			want = append(want, b)
+		want = append(want, b)
+		if !seen[b.sha] {
+			seen[b.sha] = true
 			shas = append(shas, b.sha)
 		}
 	}
-	if len(want) == 0 {
-		return
+	for batch := range slices.Chunk(shas, 1000) {
+		prefetchBatch(batch)
 	}
+	for _, b := range want {
+		if data, ok := blobsRead[b.sha]; ok {
+			b.data, b.read = data, true
+		}
+	}
+}
+
+func prefetchBatch(shas []string) {
 	o, _, err := gitCmd(0, []byte(strings.Join(shas, "\n")+"\n"), "cat-file", "--batch")
 	if err != nil {
 		return
 	}
-	for _, b := range want {
-		nl := strings.IndexByte(o, '\n')
-		if nl < 0 {
+	for _, sha := range shas {
+		header, body, ok := strings.Cut(o, "\n")
+		if !ok {
 			return
 		}
-		h := strings.Fields(o[:nl])
-		if len(h) != 3 {
+		h := strings.Fields(header)
+		if len(h) != 3 || h[0] != sha || h[1] != "blob" {
 			return
 		}
 		n, err := strconv.Atoi(h[2])
-		if err != nil || nl+1+n > len(o) {
+		if err != nil || n < 0 || n >= len(body) || body[n] != '\n' {
 			return
 		}
-		b.data, b.read = []byte(o[nl+1:nl+1+n]), true
-		blobsRead[b.sha] = b.data
-		o = strings.TrimPrefix(o[nl+1+n:], "\n")
+		blobsRead[sha] = []byte(body[:n])
+		o = body[n+1:]
 	}
 }
 
 func (g *gitSource) crlfKept(string) bool { return true }
 
-// prefetchAll reads ahead, with one git call, the files of git's index or of
-// a commit that a reader is about to read one by one; the working folder
-// needs no such call.
+// prefetchAll reads ahead the files of git's index or of a commit that a
+// reader is about to read one by one. The working folder needs no read-ahead.
 func prefetchAll(from source, paths []string) {
 	switch x := from.(type) {
 	case *gitSource:
@@ -588,23 +675,31 @@ func crlfOnCommit(rel string) bool {
 // way, or something that is not a plain file in its place; "" when it is a
 // plain file or absent.
 func plainIn(rel string) string {
+	_, _, why := statPlain(rel)
+	return why
+}
+
+// statPlain checks every component of the path and gives the file's size.
+func statPlain(rel string) (size int64, missing bool, notPlain string) {
 	parts := strings.Split(rel, "/")
 	for i := range parts {
 		q := strings.Join(parts[:i+1], "/")
-		kind, _ := src.stat(q)
+		kind, size := src.stat(q)
 		last := i == len(parts)-1
 		switch {
 		case kind == "":
-			return ""
+			return 0, true, ""
 		case kind == "link":
-			return q + " is a symbolic link; only plain files belong in TopicTree"
+			return 0, false, q + " is a symbolic link; only plain files belong in TopicTree"
 		case last && kind != "file":
-			return q + " is not a plain file; only plain files belong in TopicTree"
+			return 0, false, q + " is not a plain file; only plain files belong in TopicTree"
 		case !last && kind != "dir":
-			return q + " is not a folder"
+			return 0, false, q + " is not a folder"
+		case last:
+			return size, false, ""
 		}
 	}
-	return ""
+	return 0, true, ""
 }
 
 // unnormal notes, per file read, what keeps it from being normalized: a byte
@@ -616,15 +711,23 @@ var unnormal = map[string][]string{}
 // through a symbolic link or anything that is not a plain file; notPlain then
 // says what stands in the way.
 func readPlain(rel string) (text string, missing bool, notPlain string) {
-	if why := plainIn(rel); why != "" {
-		return "", false, why
+	text, missing, notPlain, _ = readPlainLimited(rel, 0)
+	return text, missing, notPlain
+}
+
+// readPlainLimited reports the size of a file that exceeds limit without
+// reading it. A zero limit allows any size.
+func readPlainLimited(rel string, limit int64) (text string, missing bool, notPlain string, tooLarge int64) {
+	size, missing, notPlain := statPlain(rel)
+	if missing || notPlain != "" {
+		return "", missing, notPlain, 0
 	}
-	if kind, _ := src.stat(rel); kind == "" {
-		return "", true, ""
+	if limit > 0 && size > limit {
+		return "", false, "", size
 	}
 	b, err := src.bytes(rel)
 	if err != nil {
-		return "", true, ""
+		return "", true, "", 0
 	}
 	var needs []string
 	s := string(b)
@@ -642,7 +745,7 @@ func readPlain(rel string) (text string, missing bool, notPlain string) {
 	} else {
 		delete(unnormal, rel)
 	}
-	return normalizeText(b), false, ""
+	return normalizeText(b), false, "", 0
 }
 
 // plainDir: a path in the store that is a folder, with no symbolic link on

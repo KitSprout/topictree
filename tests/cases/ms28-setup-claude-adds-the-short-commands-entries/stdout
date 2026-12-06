@@ -36,6 +36,7 @@ Claude Code: added to the permissions lists of <run>/claude/settings.json:
   ask: Bash(topictree setup *)
   ask: Bash(topictree identity *)
   ask: Bash(topictree deinit *)
+  ask: Edit(/<run>/home/Library/Application Support/topictree/commands.yaml)
   ask: Bash(tt confirm *)
   ask: Bash(tt init *)
   ask: Bash(tt setup *)

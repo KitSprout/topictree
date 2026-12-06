@@ -495,6 +495,10 @@ func unknownName3() string {
 // statusJSON is topictree status --json: the store folder's sync
 // state as one document, version 1, which later versions only add keys to.
 func statusJSON() {
+	statusJSONFrom(workSource)
+}
+
+func statusJSONFrom(workingSource func() source) {
 	st.setup()
 	auto := "on"
 	if st.autoSyncOff() {
@@ -506,11 +510,13 @@ func statusJSON() {
 		since = strconv.FormatInt(time.Now().Unix()-t, 10)
 	}
 	pending, _ := strconv.Atoi(pendingCount(st.remoteRef()))
+	// HEAD's format first, whatever a draft in the folder says.
+	s := headSettings()
+	if s.NewerFormat == "" {
+		s = settingsAt(workingSource())
+	}
 	unusable := "null"
-	if f := headSettings().NewerFormat; f != "" {
-		// HEAD's format first, whatever a draft in the folder says
-		unusable = jsonString(fmt.Sprintf("the data is in format %s, newer than this topictree understands (%d); update topictree.", f, newestFormat))
-	} else if why := loadStore(workSource()).unusable(); why != "" {
+	if why := unusableSettings(s, st.copy); why != "" {
 		unusable = jsonString(why)
 	}
 	fmt.Printf(`{"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s`,

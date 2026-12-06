@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+printf '%s\r\n' '---' 'type: sample' 'created: 2026-11-02' '---' '# a[1]' > "$1/samples/a[1].md"

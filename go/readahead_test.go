@@ -1,12 +1,163 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
+	"runtime"
+	"sort"
 	"strings"
 	"testing"
 )
+
+func TestGitBlobPrefetchBatchesUniqueIDs(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses a shell wrapper for Git")
+	}
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{"copy.md": "blob 0\n"}
+	var paths []string
+	for i := range 1001 {
+		p := fmt.Sprintf("blob-%04d.md", i)
+		paths = append(paths, p)
+		files[p] = fmt.Sprintf("blob %d\n", i)
+	}
+	paths = append(paths, "copy.md")
+	dir := storeIn(t, files)
+	gitIn(t, dir, "init", "-q")
+	gitIn(t, dir, "add", ".")
+	g, err := indexSource()
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := blobsRead
+	blobsRead = map[string][]byte{}
+	t.Cleanup(func() { blobsRead = previous })
+
+	wrapper := t.TempDir()
+	requests := filepath.Join(wrapper, "requests")
+	const script = `#!/bin/sh
+set -eu
+if [ "$1" = cat-file ] && [ "$2" = --batch ]; then
+	printf 'batch\n' >>"$TT_TEST_BATCH_REQUESTS"
+	tee -a "$TT_TEST_BATCH_REQUESTS" | "$TT_TEST_REAL_GIT" "$@"
+else
+	exec "$TT_TEST_REAL_GIT" "$@"
+fi
+`
+	if err := os.WriteFile(filepath.Join(wrapper, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TT_TEST_REAL_GIT", gitPath)
+	t.Setenv("TT_TEST_BATCH_REQUESTS", requests)
+	t.Setenv("PATH", wrapper+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	g.prefetch(paths)
+	for p, want := range files {
+		if b := g.files[p]; !b.read || string(b.data) != want {
+			t.Errorf("prefetched %s = %q, read = %t, want %q", p, b.data, b.read, want)
+		}
+	}
+	b, err := os.ReadFile(requests)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sizes []int
+	var blobIDs []string
+	for _, batch := range strings.Split(strings.TrimPrefix(string(b), "batch\n"), "batch\n") {
+		ids := strings.Fields(batch)
+		sizes = append(sizes, len(ids))
+		blobIDs = append(blobIDs, ids...)
+	}
+	if !reflect.DeepEqual(sizes, []int{1000, 1}) {
+		t.Errorf("batch sizes = %v, want [1000 1]", sizes)
+	}
+	duplicate := g.files["copy.md"].sha
+	if got := strings.Count(strings.Join(blobIDs, "\n"), duplicate); got != 1 {
+		t.Errorf("Git received the shared blob ID %d times, want once", got)
+	}
+}
+
+func checkGitBlobBatch(t *testing.T, files map[string]string, read func(*gitSource)) {
+	t.Helper()
+	dir := storeIn(t, files)
+	gitIn(t, dir, "init", "-q")
+	var paths []string
+	for path := range files {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	shas := strings.Fields(gitIn(t, dir, append([]string{"hash-object", "-w", "--"}, paths...)...))
+	if len(shas) != len(paths) {
+		t.Fatalf("git returned %d blobs for %d files", len(shas), len(paths))
+	}
+	g := newGitSource()
+	for i, path := range paths {
+		g.add(path, "100644", shas[i])
+	}
+	previousBlobs, previousUnnormal := blobsRead, unnormal
+	blobsRead = map[string][]byte{}
+	unnormal = map[string][]string{}
+	t.Cleanup(func() { blobsRead, unnormal = previousBlobs, previousUnnormal })
+	trace := filepath.Join(dir, ".git", "trace")
+	t.Setenv("GIT_TRACE", trace)
+	withSource(g, func() { read(g) })
+	b, err := os.ReadFile(trace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const call = "built-in: git cat-file "
+	calls, batches := strings.Count(string(b), call), strings.Count(string(b), call+"--batch")
+	if calls != 1 || batches != 1 {
+		t.Errorf("git cat-file ran %d times (%d batch calls), want one batch call", calls, batches)
+	}
+}
+
+func TestCustomRecordsPrefetch(t *testing.T) {
+	const folder = "log/"
+	const ignored = folder + "readme.txt"
+	files := map[string]string{ignored: "The store's own file.\n"}
+	ids := []string{a1, a2, a3}
+	for _, id := range ids {
+		path := folder + strings.TrimPrefix(recPath(id), "records/")
+		files[path] = recText(id, "note", "topic: storage", "Note "+id)
+	}
+	checkGitBlobBatch(t, files, func(g *gitSource) {
+		s := &Settings{Records: folder}
+		ls := &Lists{Tree: &ListFile{Values: []*ListValue{{Name: "storage"}}}}
+		cat := loadCatalog(s, ls)
+		if len(cat.Records) != len(ids) || len(cat.Problems) != 0 {
+			t.Errorf("read %d records, want %d, with no problems: %v", len(cat.Records), len(ids), cat.Problems)
+		}
+		if g.files[ignored].read {
+			t.Errorf("read %s while loading the records", ignored)
+		}
+	})
+}
+
+func TestTopicPagesPrefetch(t *testing.T) {
+	const ignored = "topics/.draft.md"
+	files := map[string]string{
+		"topics/alfa.md":    "# Alfa\n",
+		"topics/bravo.md":   "Missing a title.\n",
+		"topics/charlie.md": "# Charlie\n",
+		ignored:             "A hidden page.\n",
+	}
+	checkGitBlobBatch(t, files, func(g *gitSource) {
+		sto := &Store{Settings: &Settings{Pages: "topics/"}}
+		if got := found(sto.fileProblems()); !reflect.DeepEqual(got, []string{"topics/bravo.md:1 page-title"}) {
+			t.Errorf("topic page problems = %v, want a missing title on bravo.md", got)
+		}
+		if g.files[ignored].read {
+			t.Errorf("the hidden page %s was read", ignored)
+		}
+	})
+}
 
 // The commits read ahead with one git call hold what reading each commit on
 // its own gives: its parents (a root, a commit, a merge), its author's

@@ -17,6 +17,19 @@ These procedures need only git, plus `topictree` where a step names it. Each one
 5. Branches on the remote made before the rewrite also hold the value: list them (`git ls-remote --heads origin`), and delete each one that does not come from the rewritten branch (`git push origin :refs/heads/<branch>`, with the user's OK), after any work in it worth keeping was noted for redoing.
 6. The host may keep the removed commits reachable by their id until its support purges them, and forks or caches may hold them: for personal data, which cannot be replaced like a key, tell the user so they can ask the host to purge it.
 
+## Repairing a checkout with CRLF line endings
+
+`topictree check` reports `checkout-crlf` when it finds a tracked file whose CRLF bytes in the store folder match Git's index after conversion to LF. It checks modified files and samples tracked files even when Git reports a clean status. It skips symlinks and paths that pass through them, paths declared `kind: excluded` and files with Git's `eol=crlf` attribute.
+
+Have the user save any other uncommitted work separately, including staged changes and untracked files. In the store folder, the user runs these commands in order, continuing only if the first succeeds.
+
+```
+git rm --cached -r -q .
+git -c core.autocrlf=false -c core.eol=lf reset --hard -q
+```
+
+Clearing the index makes Git recreate the tracked files from the current commit. Verify the repair with `git status --short` and `topictree check`. Leave the line-ending changes out of commits.
+
 ## Resetting a machine's store folder
 
 Use these steps whenever the store's configured branch has been rewritten. `topictree sync` stops and prints steps for the store folder it runs in. `topictree init` requires an empty folder for the replacement. With the user's approval, and while no session is writing to the old folder:

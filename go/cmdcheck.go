@@ -1,16 +1,60 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 )
+
+const checkLocalCommandsEnv = "_TOPICTREE_CHECK_LOCAL_COMMANDS"
+
+// checkLocalCommands is shared by the checks in an all-store call so they
+// resolve collisions against the same copy of the local file.
+type checkLocalCommands struct {
+	Path      string
+	Text      []byte
+	ReadError string
+}
+
+func snapshotLocalCommands() checkLocalCommands {
+	path, text, err := readLocalCommandsFile()
+	snapshot := checkLocalCommands{Path: path, Text: []byte(text)}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		snapshot.ReadError = err.Error()
+	}
+	return snapshot
+}
+
+func (snapshot checkLocalCommands) parse() commandFile {
+	if snapshot.ReadError != "" {
+		return unreadableCommands(snapshot.Path, errors.New(snapshot.ReadError))
+	}
+	return parseCommandFile(string(snapshot.Text), nil, "local", snapshot.Path, "")
+}
+
+func commandsForCheck() commandSet {
+	agent := runByAgent()
+	if os.Getenv(checkLocalCommandsEnv) != "1" {
+		return loadCommandsWithLocal(agent, readLocalCommands(), true)
+	}
+	var snapshot checkLocalCommands
+	if err := json.NewDecoder(io.LimitReader(os.Stdin, 2*maxCommandsSize)).Decode(&snapshot); err != nil {
+		die("cannot read the local commands snapshot: %v", err)
+	}
+	local := snapshot.parse()
+	local.problems = nil // The parent prints parse problems after the store checks.
+	return loadCommandsWithLocal(agent, local, true)
+}
 
 // check, in its three forms: the store's problems; a worktree's branch as a
 // whole; one file as it would stand in the store. Each prints one line per
@@ -63,7 +107,20 @@ func printProblems(w io.Writer, lines []string, ps []Problem, missing []string) 
 		fmt.Fprintln(w, "No problems.")
 		return 0
 	}
-	fmt.Fprintf(w, "%s in %s.\n", countOf(n, "problem"), countOf(files, "file"))
+	inFiles := n
+	for _, p := range ps {
+		if p.Path == "" {
+			inFiles--
+		}
+	}
+	switch {
+	case files == 0:
+		fmt.Fprintf(w, "%s.\n", countOf(n, "problem"))
+	case inFiles == n:
+		fmt.Fprintf(w, "%s in %s.\n", countOf(n, "problem"), countOf(files, "file"))
+	default:
+		fmt.Fprintf(w, "%s for the store and %s in %s.\n", countOf(n-inFiles, "problem"), countOf(inFiles, "problem"), countOf(files, "file"))
+	}
 	if l := stopLine(stops); l != "" {
 		fmt.Fprintln(w, l)
 	}
@@ -85,8 +142,27 @@ func storeCheck(full bool) {
 	// TopicTree's hook line in this store folder, where check runs: a missing one is
 	// reported with the exact line to add, never written back.
 	ps := append(append([]Problem{}, sto.Problems...), st.hookProblems()...)
+	if crlfCheckout(sto.Settings) {
+		ps = append(ps, newProblem("", 0, "checkout-crlf"))
+	}
 	for _, p := range ps {
 		lines = append(lines, p.String())
+	}
+	commands := commandsForCheck()
+	settings := sto.Settings
+	settingsUnreadable := settings.Missing || settings.NotPlain != "" || settings.FormatBad ||
+		slices.ContainsFunc(settings.Problems, commandsSettingsUnreadable)
+	// Settings validation already reports why an unreadable settings file
+	// could not supply a commands path.
+	for _, p := range commands.Problems {
+		if slices.Contains(settings.Problems, p) || (settingsUnreadable && slices.Contains(commands.settingsReadProblems, p)) {
+			continue
+		}
+		ps = append(ps, p)
+		if commands.workingCopyProblems[p] {
+			p.Msg = fmt.Sprintf("[working copy] %s", p.Msg)
+		}
+		lines = append(lines, escapeDisplay(p.String()))
 	}
 	if sto.Lists != nil {
 		missing = sto.Lists.missing()
@@ -106,6 +182,105 @@ func storeCheck(full bool) {
 	if n > 0 {
 		panic(exitErr{1, ""})
 	}
+}
+
+// crlfCheckout looks for a CRLF-only difference from the index. Git can reuse
+// cached file stats after core.autocrlf changes, so sample the index as well
+// as the files status reports. One match is enough for the store.
+func crlfCheckout(settings *Settings) bool {
+	const maxFiles = 32
+	checked := map[string]bool{}
+	check := func(path, oid string) bool {
+		if checked[path] || settings.Unread(path) {
+			return false
+		}
+		checked[path] = true
+		return crlfCheckoutFile(path, oid)
+	}
+	out, err := git("--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--no-renames", "--untracked-files=no", "--ignore-submodules=all", "-z")
+	if err != nil {
+		return false
+	}
+	for entry := range strings.SplitSeq(out, "\x00") {
+		// Ordinary entries have kind, XY, submodule state, three modes,
+		// HEAD and index blob IDs, then the whole path.
+		fields := strings.SplitN(entry, string(' '), 9)
+		if len(fields) != 9 || fields[0] != "1" || len(fields[1]) != 2 || fields[1][1] != 'M' {
+			continue
+		}
+		indexMode, workMode := fields[4], fields[5]
+		if indexMode != workMode || modeKind(indexMode) != "file" {
+			continue
+		}
+		if check(fields[8], fields[7]) {
+			return true
+		}
+		if len(checked) == maxFiles {
+			return false
+		}
+	}
+	out, err = git("ls-files", "-s", "-z")
+	if err != nil {
+		return false
+	}
+	checkIndex := func(path, meta string) bool {
+		f := strings.Fields(meta)
+		return len(f) == 3 && f[2] == "0" && modeKind(f[0]) == "file" && check(path, f[1])
+	}
+	// Check the settings before the first paths in index order.
+	for entry := range strings.SplitSeq(out, "\x00") {
+		meta, path, ok := strings.Cut(entry, "\t")
+		if ok && path == settingsFile {
+			if checkIndex(path, meta) {
+				return true
+			}
+			break
+		}
+	}
+	for entry := range strings.SplitSeq(out, "\x00") {
+		if len(checked) == maxFiles {
+			break
+		}
+		meta, path, ok := strings.Cut(entry, "\t")
+		if ok && path != settingsFile && checkIndex(path, meta) {
+			return true
+		}
+	}
+	return false
+}
+
+func crlfCheckoutFile(rel, indexBlob string) bool {
+	const maxBytes = 1 << 20
+	size, missing, notPlain := statPlain(rel)
+	if missing || notPlain != "" || size > maxBytes {
+		return false
+	}
+	f, err := os.Open(filepath.FromSlash(rel))
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil || len(b) > maxBytes || bytes.IndexByte(b, 0) >= 0 {
+		return false
+	}
+	crlf := []byte("\r\n")
+	if n := bytes.Count(b, crlf); n == 0 || n != bytes.Count(b, []byte("\n")) {
+		return false
+	}
+	lf := bytes.ReplaceAll(b, crlf, []byte("\n"))
+	if bytes.IndexByte(lf, '\r') >= 0 {
+		return false
+	}
+	// Hash the exact LF bytes in this repository's object format. Git does
+	// not apply clean filters or write an object for this invocation.
+	oid, _, err := gitCmd(0, lf, "hash-object", "--stdin", "--no-filters")
+	if err != nil || strings.TrimSpace(oid) != indexBlob {
+		return false
+	}
+	// An explicit eol attribute can make CRLF the intended checkout.
+	attr, _ := git("check-attr", "-z", "eol", "--", rel)
+	return !strings.HasSuffix(attr, "\x00eol\x00crlf\x00")
 }
 
 // fullReport is check --full's part: every broken internal link, ambiguous

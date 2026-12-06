@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -151,7 +153,8 @@ func effectivePrimary(stores []storeEntry, primary string) string {
 }
 
 // chooseStore chooses the call's store: the switch's folder, the store
-// --store names, the machine's one store, or its primary store.
+// --store names, the parent command's store, the machine's one store, or its
+// primary store.
 func chooseStore() chosenStore {
 	if chosenCache != nil {
 		return *chosenCache
@@ -176,6 +179,11 @@ func chooseStore() chosenStore {
 				}
 			}
 		}
+		c.primary = c.name != "" && c.name == prim
+		return c
+	}
+	if d := os.Getenv(commandStoreDirVar); !callStore.given && d != "" && commandDepth() >= 1 {
+		c.dir, c.from, c.name = d, commandStoreDirVar, os.Getenv(commandStoreVar)
 		c.primary = c.name != "" && c.name == prim
 		return c
 	}
@@ -260,7 +268,7 @@ var storeCommands = map[string]bool{
 	"checkin": true, "add": true, "entry": true, "update": true, "checkbox": true, "anchor": true,
 	"resolve": true, "status": true, "confirm": true, "discard": true, "repair": true, "value": true,
 	"sync": true, "check": true, "git": true, "worktree": true, "pr": true, "setup": true, "rules": true,
-	"deinit": true, "skill": true,
+	"deinit": true, "skill": true, "commands": true,
 }
 
 // subWords are the commands whose next word, a sub-command or a kind, a
@@ -552,6 +560,16 @@ func runAll(cmd string, rest []string) int {
 	if err != nil {
 		die("cannot run topictree once per store: %v. Nothing written.", err)
 	}
+	var localProblems []Problem
+	var localSnapshot []byte
+	if cmd == "check" && (len(rest) == 0 || (len(rest) == 1 && rest[0] == "--full")) {
+		local := snapshotLocalCommands()
+		localProblems = local.parse().problems
+		localSnapshot, err = json.Marshal(local)
+		if err != nil {
+			die("cannot share the local commands file with the store checks: %v", err)
+		}
+	}
 	code := 0
 	for i, s := range stores {
 		if i > 0 {
@@ -572,6 +590,10 @@ func runAll(cmd string, rest []string) int {
 		c := exec.Command(self, args...)
 		c.Env = append(os.Environ(), storeDirEnv+"="+s.dir)
 		c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
+		if localSnapshot != nil {
+			c.Env = append(c.Env, checkLocalCommandsEnv+"=1")
+			c.Stdin = bytes.NewReader(localSnapshot)
+		}
 		if err := c.Run(); err != nil {
 			n := 1
 			if ee, ok := err.(*exec.ExitError); ok {
@@ -581,6 +603,15 @@ func runAll(cmd string, rest []string) int {
 				code = n
 			}
 		}
+	}
+	if len(localProblems) > 0 {
+		fmt.Println("\n== local commands")
+		var lines []string
+		for _, p := range localProblems {
+			lines = append(lines, escapeDisplay(p.String()))
+		}
+		printProblems(os.Stdout, lines, localProblems, nil)
+		code = max(code, 1)
 	}
 	return code
 }
@@ -660,7 +691,7 @@ func storeRules() (path, id, text string) {
 // sessionKey names the Claude Code session in use for the rules gate, from
 // CLAUDE_CODE_SESSION_ID; "" outside a session.
 func sessionKey() string {
-	v := os.Getenv("CLAUDE_CODE_SESSION_ID")
+	v := os.Getenv(claudeSessionVar)
 	if v == "" {
 		return ""
 	}
@@ -918,12 +949,14 @@ func shortCmdEntries(word string) permissionRules {
 	r := rulesFor("")
 	var out permissionRules
 	for _, a := range r.Allow {
-		if strings.HasPrefix(a, "Bash(topictree ") {
-			out.Allow = append(out.Allow, "Bash("+word+" "+strings.TrimPrefix(a, "Bash(topictree "))
+		if suffix, ok := strings.CutPrefix(a, "Bash(topictree "); ok {
+			out.Allow = append(out.Allow, "Bash("+word+" "+suffix)
 		}
 	}
 	for _, a := range r.Ask {
-		out.Ask = append(out.Ask, "Bash("+word+" "+strings.TrimPrefix(a, "Bash(topictree "))
+		if suffix, ok := strings.CutPrefix(a, "Bash(topictree "); ok {
+			out.Ask = append(out.Ask, "Bash("+word+" "+suffix)
+		}
 	}
 	return out
 }
@@ -1087,10 +1120,10 @@ func deinitClaude(dir, name, word string, last bool) {
 		drop.Allow, drop.Ask = append(drop.Allow, w.Allow...), append(drop.Ask, w.Ask...)
 	}
 	if last {
+		// The local commands Edit rule is shared by all stores.
 		drop.Allow, drop.Ask = append(drop.Allow, one.Allow...), append(drop.Ask, one.Ask...)
 		w := shortCmdEntries(primaryCmd)
 		drop.Allow, drop.Ask = append(drop.Allow, w.Allow...), append(drop.Ask, w.Ask...)
-
 	}
 	f := filepath.Join(d, "settings.json")
 	unlock, err := lockSettings(f)

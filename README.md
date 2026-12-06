@@ -97,6 +97,8 @@ git -C /tmp/notes-seed push
 
 **2. The store folder on each machine.** `init` clones the repository, so the machine needs a git login that can reach it; on GitHub, `topictree setup key` can then give the store folder a deploy key of its own. Put the folder where no assistant session starts: beside your project folders, not inside one and not the home folder itself (TopicTree warns when a session's working directory overlaps it).
 
+The clone uses `core.autocrlf=false` and `core.eol=lf` from its first checkout to preserve LF line endings. Git still honors per-path `eol` attributes.
+
 ```
 # The first machine: a new store also needs --owner, the e-mail your own git commits use
 topictree init --dir ~/topictree/notes --host laptop \
@@ -128,7 +130,7 @@ topictree log ups      # the topic's notes and task entries
 - **Exit codes:** 0 done and pushed; 1 refused or proposed, nothing written; 3 written here but not pushed: do not repeat it, the next write or `topictree sync` pushes it.
 - **What is waiting:** `topictree status` lists proposals and unpushed commits; `topictree now` lists every open task.
 - **Decisions** carry the words they rest on: their text ends with `## Words`, `## Premises` and `## Overrides` (`topictree help add decision`).
-- **Help:** `topictree help` lists every command and `topictree help <command>` explains one. The [guide](docs/guide.md) covers task states, topic pages, sync and conflicts, and the checks; the [data format](template/README.md) covers every kind of record.
+- **Help:** `topictree help` lists the built-in commands and summarizes the selected store's user-defined commands. `topictree help <command>` explains one. The [guide](docs/guide.md) covers task states, topic pages, sync and conflicts, and the checks. The [data format](template/README.md) covers every kind of record.
 
 ## With Claude Code
 
@@ -139,6 +141,8 @@ topictree setup claude
 ```
 
 It installs personal skills under `~/.claude/skills/` (in `CLAUDE_CONFIG_DIR` when that is set) and adds TopicTree's permission entries to Claude Code's `settings.json`, after backing up an existing file; it prints what it added and how to undo it. Run it again after adding or moving a store, when `topictree status` reports stale skills, or when the installer reports that permissions need updating. No plugin is needed. Writes made by an assistant session are marked with that session.
+
+The setup adds a prompt for edits to your local `commands.yaml` by Claude Code's file-editing tools. If you already ran setup, run `topictree setup claude` again to add the rule.
 
 ## Documentation
 

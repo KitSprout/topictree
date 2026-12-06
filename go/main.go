@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	version     = "0.11.0"
+	version     = "0.12.0"
 	trailer     = "Written-by: topictree"
 	pointerHead = "> Read this page through topictree now "
 	pointerTail = ": the decisions in force shown there override it."
@@ -61,9 +61,9 @@ func run(args []string) (code int) {
 		}
 		st.cleanup()
 	}()
-	if len(args) == 0 {
-		help(nil)
-		return 1
+	bare := len(args) == 0
+	if bare {
+		args = []string{"help"}
 	}
 	startDir, _ = os.Getwd()
 	cmd, rest := args[0], args[1:]
@@ -75,24 +75,27 @@ func run(args []string) (code int) {
 		callerEnv = os.Environ()
 		dropRepoEnv()
 	}
-	if cmd != "hook" {
+	if cmd != "hook" && isBuiltinWord(cmd) {
 		rest = takeStoreOpt(rest) // after the command word only: the word is always first
 	}
 	call.args = append([]string{cmd}, rest...)
-	if callStore.name == "all" && os.Getenv(storeDirEnv) == "" {
+	if isBuiltinWord(cmd) && callStore.name == "all" && os.Getenv(storeDirEnv) == "" {
 		return runAll(cmd, rest)
 	}
-	dispatch(cmd, rest)
-	return 0
+	code = dispatch(cmd, rest)
+	if bare {
+		return 1
+	}
+	return code
 }
 
 // dispatch runs one command. A kept write (a proposal) is run again through
 // it, by confirm and by status <id>.
-func dispatch(cmd string, rest []string) {
-	if !commands[cmd] {
-		die("unknown command '%s'; see topictree help", cmd)
+func dispatch(cmd string, rest []string) int {
+	if (cmd == "confirm" || cmd == "discard") && commandDepth() > 0 {
+		die("%s is unavailable inside a user-defined command. Run it directly", cmd)
 	}
-	if !setsUpItself(cmd, rest) {
+	if isBuiltinWord(cmd) && !setsUpItself(cmd, rest) {
 		st.setup()
 	}
 	switch cmd {
@@ -135,7 +138,7 @@ func dispatch(cmd string, rest []string) {
 	case "status":
 		cmdStatus(rest)
 	case "confirm":
-		cmdConfirm(rest)
+		return cmdConfirm(rest)
 	case "discard":
 		cmdDiscard(rest)
 	case "repair":
@@ -148,6 +151,8 @@ func dispatch(cmd string, rest []string) {
 		cmdSync(rest)
 	case "batch":
 		cmdBatch(rest)
+	case "commands":
+		cmdCommands(rest)
 	case "version", "--version":
 		if len(rest) == 1 && rest[0] == "--source" {
 			say("%s", srcsum)
@@ -172,8 +177,12 @@ func dispatch(cmd string, rest []string) {
 	case "help", "--help", "-h":
 		help(rest)
 	default:
-		die("unknown command '%s'; see topictree help", cmd)
+		if replay != nil {
+			die("unknown command '%s'; see topictree help", cmd)
+		}
+		return runUserCommand(cmd, rest)
 	}
+	return 0
 }
 
 func short(s string, n int) string {
@@ -215,7 +224,7 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree update <task> --renumber      a task whose number another machine took meanwhile gets a new one; given alone
   topictree checkbox <page id> [--section '<heading>']   an open checkbox, its one line on stdin
   topictree checkin <path>… [--why '<one line>'] [--set <key>=<value>]… [--test]
-                                          checks in what was edited by hand in the store folder (pages, topictree.yaml, list files, the store's own files); a topic page needs --why, and --set and --test go to its change record
+                                          checks in what was edited by hand in the store folder (pages, topictree.yaml, list files, the commands file, the store's own files); a topic page needs --why, and --set and --test go to its change record
                                           (by the strictest route among the paths: committed and pushed, proposed, or "pr topictree/<id>": a branch for a pull request)
   topictree fix <note id> [--set <key>=<value>]… [--test]   the correction of a note, on stdin
   topictree refile <decision or note id> --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]   why it is filed there, on stdin
@@ -227,10 +236,11 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree anchor <entry id or checkbox id> [--fingerprint <fingerprint>]   a mark at the end of the item's first line, which gives it an id that stays where it is; an entry named by its place needs its fingerprint (find --json)
   topictree repair <id or path> | repair <path> --remove   a record check lists, repaired in place: the whole corrected file on stdin; --remove for a file in the records folder that is no record,
                                           or for a record where the store's settings say remove_records: true
-  topictree confirm <id> '<text>' | discard <id>   a proposal: a write that needs the user's confirmation is kept and prints the confirm command, to run once the user agrees
+  topictree confirm <id> '<text>' | discard <id>   confirm or drop a proposed write or user-defined command; run the printed confirm command once the user agrees
   topictree resolve [--drop <n>]           after a sync stopped on a conflict: sets aside this store folder's unpushed commits that changed the conflicting file, pushes the rest, prints this store folder's versions to redo;
                                           --drop <n> drops what resolve set aside, once it is redone
-  topictree check [--full]                 the store's problems, each with its fix; --full, run by hand, also reads every file: broken internal links, pages citing a replaced decision, and the store's index compared with one built from every file (a difference is named and the index built again)
+  topictree check [--full]                 the store's problems, including checkout line endings and problems in repository and local commands files, each with its fix. --full, run by hand, also reads every file to find broken internal links and pages citing a replaced decision, and to compare the store's index with a full rebuild. It reports any difference and rebuilds the index.
+                                          for assistants and jobs, also reports working-copy command definition errors, marked [working copy]
   topictree check -w|--worktree <worktree>   a branch checked as a whole against the configured branch
   topictree check file <repository path> <file on disk>   one file, as it would stand in the store
   topictree check --staged [-w|--worktree <worktree>]   what is staged, held to the commit check, every problem listed
@@ -239,16 +249,22 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree sync                           fetch, combine (topictree.yaml's sync: merge or rebase), check and push now; the first line names the outcome
   topictree sync off | sync on             this store folder's automatic sync: off keeps writes here (topictree sync pushes them) and reading commands off the network
   topictree batch [--dry-run]              several writes, one JSON line each on stdin: {"args": ["entry", "<page id>"], "text": "<its text>"}; add, entry, update, checkbox, fix, refile, topic and anchor, each run with its own checks and committed in a scratch worktree;
-                                          when all pass, their commits land together and one push follows; a refused line, or a write that needs the user's confirmation, lands nothing; --dry-run lands nothing
-  topictree status [--json] | status <proposal id>   the store folder: what waits to be pushed, proposed, set aside or not checked in, and the repair list's count; whether Claude Code's skills need setup
+                                          when all pass, their commits land together and one push follows; a refused line, or a write that needs the user's confirmation, lands nothing; user-defined commands are refused; --dry-run lands nothing
+  topictree status [--json] | status <proposal id>   the store folder: commits to push, write and command proposals, work set aside or not checked in, the repair count and Claude Code skill setup
   topictree version [--source]
-  topictree help [<command>…]             this text, or the entries of one command; help add <kind> also prints that kind of this store
+  topictree commands [<word>]             list the selected store's user-defined commands, refusals and file problems, or show detailed help for one word; exits 0
+                                          repository definitions come from HEAD for assistants and jobs, disk for the user; disk marks are relative to HEAD
+  topictree help [<command>…]             this text and the store's user-defined commands, or the entries of one built-in; help add <kind> also prints that kind of this store
+                                          topictree help <word> shows a user-defined command's help; the child's own --help goes to the child
+                                          custom command usage and examples include --store when a store is named or several stores are saved
   topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
                                           sets up a store folder on this machine and saves its path; a new store needs --owner; a second store is saved beside the first by the name: of its topictree.yaml;
+                                          a new clone uses core.autocrlf=false and core.eol=lf.
                                           --primary makes it the store a command that names none works in; a store with a name gets a short command, tt and its name's first letter (--cmd chooses another), and tt works in the primary or only store
   topictree deinit                         takes the store off this machine: refused while its store folder holds work the remote lacks; takes it out of the config file, removes its short command, skill and permission entries
                                           (with the last store, what the stores share too) and prints what is left to delete by hand
   topictree setup claude [--check | --skills]   assemble the Claude Code skills and set permissions for this machine's stores; --check shows changes, --skills writes skill files only
+                                          adds an ask rule for edits to the local commands.yaml
   topictree setup key                     the store folder's GitHub key
   topictree skill list                    list the shipped policy templates and the store's copies and bases
   topictree skill copy <template>         copy a template and save its base in the store for checkin
@@ -263,6 +279,9 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   Reading commands (now, log, find, topic list, settings, check, check changes) fetch when the last fetch is more than a minute old, or at once for a topic not held yet, and take in what is a fast-forward; they never commit, push or delete.
   --store <name>, after the command word, names one of this machine's stores (status lists them); without it a command works in the primary store, or in the machine's only store.
   --store all runs a reading command (now, log, find, topic list, settings, check, status) in each store, one after another.
+  With check --store all, errors in local command definitions are listed once. Errors in their cwd directories appear under the affected stores.
+  User-defined commands take --store directly after the word. An optional -- ends TopicTree's options. The child receives the remaining arguments and its exit code passes through.
+  If TopicTree cannot find or start the program, it returns 127. Invalid relative program paths and symlinks in those paths are refused with exit code 1.
   --set <key>=<value> sets a field the store declares; <key>= clears it; a task's state is always --set state=<s>, whatever the store calls its state field. --test marks a record written only for testing.
   TOPICTREE_JOB=<name> names the job a write is made by (job: in its record, Job: in its commit).
   TOPICTREE_LOCK_WAIT=<seconds> sets how long a write and sync wait for the store folder's lock (30). TOPICTREE_GH, TOPICTREE_GH_CONFIG, TOPICTREE_GLAB, TOPICTREE_GLAB_CONFIG and TOPICTREE_GLAB_CREATE set gh's and glab's paths, config folders and glab's extra mr create options.
@@ -277,6 +296,7 @@ Exit 0: done and pushed; also after "Already: …", when the write would change 
 func help(words []string) {
 	if len(words) == 0 {
 		say(helpText, version)
+		helpCommandSummary()
 		return
 	}
 	lines := strings.Split(fmt.Sprintf(helpText, version), "\n")
@@ -290,7 +310,10 @@ func help(words []string) {
 	want := strings.Join(words, " ")
 	out := helpEntries(lines, words)
 	if len(out) == 0 {
-		die("no command '%s' in topictree help; topictree help lists them all", want)
+		if len(words) == 1 && !isBuiltinWord(words[0]) && showUserCommandHelp(words[0]) {
+			return
+		}
+		die("no command '%s' in topictree help; topictree help lists them all", escapeDisplay(want))
 	}
 	if kind != "" {
 		out = append(out, helpKind(kind)...)
@@ -695,7 +718,7 @@ func cmdInit(args []string) {
 		if br == "" {
 			br = "main"
 		}
-		if _, errOut, err := gitCmd(10*time.Minute, nil, "clone", "-q", "-b", br, o.remote, st.copy); err != nil {
+		if _, errOut, err := gitCmd(10*time.Minute, nil, "clone", "-c", "core.autocrlf=false", "-c", "core.eol=lf", "-q", "-b", br, o.remote, st.copy); err != nil {
 			// A remote that holds no branch at all takes the store's first
 			// commit, the settings init writes.
 			heads, _, lerr := gitCmd(time.Minute, nil, "ls-remote", "--heads", "--", o.remote)
@@ -815,8 +838,8 @@ func cmdInit(args []string) {
 	}
 	// No identity goes into the folder's config: TopicTree sets its own on each
 	// commit, and the user's tools keep the user's.
-	for _, kv := range [][2]string{{"topictree.host", o.host}, {"core.autocrlf", "false"}, {"core.quotepath", "false"},
-		{"commit.gpgsign", "false"}} {
+	for _, kv := range [][2]string{{"topictree.host", o.host}, {"core.autocrlf", "false"}, {"core.eol", "lf"},
+		{"core.quotepath", "false"}, {"commit.gpgsign", "false"}} {
 		if _, err := git("config", "--local", kv[0], kv[1]); err != nil {
 			die("cannot configure the store folder: %v", err)
 		}

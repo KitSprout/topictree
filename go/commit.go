@@ -64,10 +64,12 @@ func committerEnv(s *Settings) []string {
 		"GIT_CONFIG_KEY_1=user.email", "GIT_CONFIG_VALUE_1=" + email}
 }
 
+const claudeSessionVar = "CLAUDE_CODE_SESSION_ID"
+
 // sessionID is the first 8 characters of the Claude Code session id that runs
 // this call, or "" outside a session.
 func sessionID() string {
-	s := strings.ToLower(os.Getenv("CLAUDE_CODE_SESSION_ID"))
+	s := strings.ToLower(os.Getenv(claudeSessionVar))
 	if len(s) < 8 {
 		return ""
 	}

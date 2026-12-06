@@ -1,0 +1,2 @@
+checkout-crlf: files in this store folder differ from Git's index only in line endings, as after a checkout with core.autocrlf=true. Fix: save any other uncommitted work first, including untracked files. Then run git rm --cached -r -q . followed by git -c core.autocrlf=false -c core.eol=lf reset --hard -q in the store folder.
+1 problem.

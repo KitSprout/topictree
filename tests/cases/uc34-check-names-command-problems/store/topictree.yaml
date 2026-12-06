@@ -1,0 +1,7 @@
+format: 3
+name: project
+owners: [owner@example.com]
+timezone: UTC
+paths:
+  'records/': {kind: record}
+  'lists/': {kind: list}

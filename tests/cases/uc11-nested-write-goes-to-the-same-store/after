@@ -1,0 +1,3 @@
+set -eu
+printf 'primary: %s\n' "$(git -C "$(dirname "$1")/primary" log -1 --format=%s)"
+printf 'secondary: %s\n' "$(git -C "$1" log -1 --format=%s)"

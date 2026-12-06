@@ -1,4 +1,4 @@
-topictree 0.11.0 (source <source>); store folder: <store> (from store.personal in <run>/home/Library/Application Support/topictree/config, the primary store); host: nas; branch: dev
+topictree 0.12.0 (source <source>); store folder: <store> (from store.personal in <run>/home/Library/Application Support/topictree/config, the primary store); host: nas; branch: dev
 store: personal (primary); the other stores on this machine: home at <run>/home-store (a command names one with --store <name> after its word)
 remote: origin is set
 automatic sync: on
