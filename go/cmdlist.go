@@ -1,0 +1,268 @@
+package main
+
+import (
+	"fmt"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// escapeDisplay keeps printable text and makes terminal and bidirectional
+// controls visible. The caller supplies line breaks for the output layout.
+func escapeDisplay(s string) string {
+	var b strings.Builder
+	for len(s) > 0 {
+		r, size := utf8.DecodeRuneInString(s)
+		part := s[:size]
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || r == '\u2028' || r == '\u2029' || (r == utf8.RuneError && size == 1) {
+			quoted := strconv.Quote(part)
+			part = quoted[1 : len(quoted)-1]
+		}
+		b.WriteString(part)
+		s = s[size:]
+	}
+	return b.String()
+}
+
+func displayCommandLine(b *strings.Builder, format string, args ...any) {
+	b.WriteString(escapeDisplay(fmt.Sprintf(format, args...)))
+	b.WriteByte('\n')
+}
+
+func commandDiscovery() (commandSet, string, error) {
+	store := chooseStore()
+	if store.err != "" {
+		return commandSet{}, "", fmt.Errorf("%s", store.err)
+	}
+	if store.dir == "" {
+		return commandSet{}, "", nil
+	}
+	if !filepath.IsAbs(store.dir) {
+		return commandSet{}, "", fmt.Errorf("%s must be an absolute path (got %q)", store.from, store.dir)
+	}
+	agent := runByAgent()
+	set, err := loadStoreCommands(filepath.Clean(store.dir), agent)
+	if err != nil {
+		return commandSet{}, "", fmt.Errorf("cannot read commands in %q: %w", store.dir, err)
+	}
+	version := "disk"
+	if agent {
+		version = "HEAD"
+	}
+	return set, version, nil
+}
+
+func commandVersion(b *strings.Builder, version string) {
+	fmt.Fprintf(b, "Repository commands from %s (disk differences relative to HEAD)\n", version)
+}
+
+func (set commandSet) markedWord(word string) string {
+	if diff := set.DiskDiff[word]; diff != "" {
+		return word + " [disk: " + diff + "]"
+	}
+	return word
+}
+
+func (set commandSet) otherDiskDifferences(b *strings.Builder, summary bool) {
+	var heading bool
+	for _, word := range slices.Sorted(maps.Keys(set.DiskDiff)) {
+		if set.Cmds[word] != nil || (!summary && set.Refused[word] != "") {
+			continue
+		}
+		if !heading {
+			b.WriteString("Other disk differences\n")
+			heading = true
+		}
+		displayCommandLine(b, "  %s", set.markedWord(word))
+	}
+}
+
+func commandOS(c *userCommand) string {
+	if len(c.OS) == 0 {
+		return "all"
+	}
+	return strings.Join(c.OS, ", ")
+}
+
+func commandRow(b *strings.Builder, word string, c *userCommand) {
+	displayCommandLine(b, "  %s (%s %s, ask: %t, os: %s) — %s", word, c.Source, c.File, c.Ask, commandOS(c), c.About)
+}
+
+func (set commandSet) commandDetails(b *strings.Builder, word string) bool {
+	c := set.Cmds[word]
+	if c == nil {
+		c = set.Unavailable[word]
+	}
+	if c == nil {
+		return false
+	}
+	if set.DiskDiff[word] != "" {
+		displayCommandLine(b, "%s", set.markedWord(word))
+	}
+	b.WriteString(helpUserCommand(c))
+	if reason := set.Refused[word]; reason != "" {
+		displayCommandLine(b, "Unavailable: %s", reason)
+	}
+	return true
+}
+
+func (set commandSet) unreadableDiagnostics(b *strings.Builder) {
+	for _, p := range set.Problems {
+		if p.Code == "commands-unreadable" {
+			displayCommandLine(b, "  %s", p.plain())
+		}
+	}
+}
+
+func cmdCommands(args []string) {
+	if len(args) > 1 {
+		die("usage: topictree commands [<word>]")
+	}
+	set, version, err := commandDiscovery()
+	if err != nil {
+		say("%s", escapeDisplay(err.Error()))
+		return
+	}
+	if version == "" {
+		say("No store selected. No user-defined commands to list.")
+		return
+	}
+	var b strings.Builder
+	commandVersion(&b, version)
+	if len(args) == 1 {
+		word := args[0]
+		if !set.commandDetails(&b, word) {
+			switch {
+			case set.Refused[word] != "":
+				displayCommandLine(&b, "  %s — %s", set.markedWord(word), set.Refused[word])
+			case set.DiskDiff[word] != "":
+				displayCommandLine(&b, "  %s — unavailable in the active version", set.markedWord(word))
+			default:
+				displayCommandLine(&b, "No user-defined command %q.", word)
+			}
+		}
+		set.unreadableDiagnostics(&b)
+	} else {
+		if len(set.Cmds) == 0 {
+			b.WriteString("  No user-defined commands are available.\n")
+		}
+		for _, word := range slices.Sorted(maps.Keys(set.Cmds)) {
+			commandRow(&b, set.markedWord(word), set.Cmds[word])
+		}
+		if len(set.Refused) != 0 {
+			b.WriteString("Refused commands\n")
+			for _, word := range slices.Sorted(maps.Keys(set.Refused)) {
+				if c := set.Unavailable[word]; c != nil {
+					commandRow(&b, set.markedWord(word), c)
+					displayCommandLine(&b, "    %s", set.Refused[word])
+				} else {
+					displayCommandLine(&b, "  %s — %s", set.markedWord(word), set.Refused[word])
+				}
+			}
+		}
+		set.otherDiskDifferences(&b, false)
+		if len(set.Problems) != 0 {
+			b.WriteString("Problems\n")
+			for _, p := range set.Problems {
+				displayCommandLine(&b, "  %s", p.plain())
+			}
+		}
+	}
+	say("%s", strings.TrimSuffix(b.String(), "\n"))
+}
+
+func helpCommandSummary() {
+	say("\nCommands of this store")
+	set, version, err := commandDiscovery()
+	if err != nil {
+		say("  %s", escapeDisplay(err.Error()))
+		return
+	}
+	if version == "" {
+		say("  No store selected. No user-defined commands to list.")
+		return
+	}
+	var b strings.Builder
+	commandVersion(&b, version)
+	if len(set.Cmds) == 0 {
+		b.WriteString("  No user-defined commands are available.\n")
+	}
+	for _, word := range slices.Sorted(maps.Keys(set.Cmds)) {
+		displayCommandLine(&b, "  %s — %s", set.markedWord(word), set.Cmds[word].About)
+	}
+	set.otherDiskDifferences(&b, true)
+	set.unreadableDiagnostics(&b)
+	say("%s", strings.TrimSuffix(b.String(), "\n"))
+}
+
+func showUserCommandHelp(word string) bool {
+	set, version, err := commandDiscovery()
+	if err != nil {
+		die("%s", escapeDisplay(err.Error()))
+	}
+	var b strings.Builder
+	found := set.commandDetails(&b, word)
+	if !found && set.DiskDiff[word] != "" {
+		displayCommandLine(&b, "  %s", set.markedWord(word))
+	}
+	set.unreadableDiagnostics(&b)
+	if b.Len() != 0 {
+		var heading strings.Builder
+		commandVersion(&heading, version)
+		say("%s%s", heading.String(), strings.TrimSuffix(b.String(), "\n"))
+	}
+	if !found && set.Refused[word] != "" {
+		die("%s: %s", escapeDisplay(word), escapeDisplay(set.Refused[word]))
+	}
+	return found
+}
+
+func helpUserCommand(c *userCommand) string {
+	var b strings.Builder
+	usage := c.Usage
+	if usage == "" {
+		usage = c.Word + " [args…]"
+	}
+	displayCommandLine(&b, "Usage: topictree %s", usage)
+	b.WriteByte('\n')
+	displayCommandLine(&b, "%s", c.About)
+	if c.Help != "" {
+		b.WriteByte('\n')
+		for line := range strings.SplitSeq(strings.TrimSuffix(c.Help, "\n"), "\n") {
+			if line == "" {
+				b.WriteByte('\n')
+			} else {
+				displayCommandLine(&b, "  %s", line)
+			}
+		}
+	}
+	if len(c.Args) != 0 {
+		b.WriteString("\nArguments\n")
+		for _, arg := range c.Args {
+			name := arg.Name
+			if arg.Required {
+				name += " (required)"
+			}
+			displayCommandLine(&b, "  %s — %s", name, arg.About)
+		}
+	}
+	if len(c.Examples) != 0 {
+		b.WriteString("\nExamples\n")
+		for _, example := range c.Examples {
+			line := "  topictree " + example.Run
+			if example.About != "" {
+				line += " — " + example.About
+			}
+			displayCommandLine(&b, "%s", line)
+		}
+	}
+	b.WriteByte('\n')
+	displayCommandLine(&b, "File: %s %s", c.Source, c.File)
+	fmt.Fprintf(&b, "Ask: %t\n", c.Ask)
+	displayCommandLine(&b, "OS: %s", commandOS(c))
+	return b.String()
+}

@@ -215,6 +215,9 @@ func TestCommandsYAMLInvalidDisablesSource(t *testing.T) {
 }
 
 func TestCommandsBuiltinName(t *testing.T) {
+	if !isBuiltinWord("commands") {
+		t.Fatal("commands must be reserved for the built-in listing")
+	}
 	var yaml strings.Builder
 	for word := range commands {
 		yaml.WriteString(commandEntry(strconv.Quote(word), "Reserved"))
@@ -252,6 +255,15 @@ func TestCommandsCollision(t *testing.T) {
 	}
 	if got.Problems[0].Path == got.Problems[1].Path {
 		t.Fatalf("expected both locations: %+v", got.Problems)
+	}
+	other := "windows"
+	if runtime.GOOS == other {
+		other = "linux"
+	}
+	writeCommandTestFile(t, local, commandEntry("example", "Local")+"  os: ["+other+"]\n")
+	got = loadCommands(false)
+	if got.Unavailable["example"] != nil || !strings.Contains(got.Refused["example"], "collision") {
+		t.Fatalf("a platform filter should not hide a collision: %+v", got)
 	}
 }
 

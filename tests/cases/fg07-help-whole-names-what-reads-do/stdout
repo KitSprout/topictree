@@ -53,7 +53,10 @@ topictree 0.11.0. Text goes on stdin, best through a quoted heredoc, which keeps
                                           when all pass, their commits land together and one push follows; a refused line, or a write that needs the user's confirmation, lands nothing; user-defined commands are refused; --dry-run lands nothing
   topictree status [--json] | status <proposal id>   the store folder: commits to push, write and command proposals, work set aside or not checked in, the repair count and Claude Code skill setup
   topictree version [--source]
-  topictree help [<command>…]             this text, or the entries of one command; help add <kind> also prints that kind of this store
+  topictree commands [<word>]             list the selected store's user-defined commands, refusals and file problems, or show detailed help for one word; exits 0
+                                          repository definitions come from HEAD for assistants and jobs, disk for the user; disk marks are relative to HEAD
+  topictree help [<command>…]             this text and the store's user-defined commands, or the entries of one built-in; help add <kind> also prints that kind of this store
+                                          topictree help <word> shows a user-defined command's help; the child's own --help goes to the child
   topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
                                           sets up a store folder on this machine and saves its path; a new store needs --owner; a second store is saved beside the first by the name: of its topictree.yaml;
                                           a new clone uses core.autocrlf=false and core.eol=lf.
@@ -81,3 +84,7 @@ topictree 0.11.0. Text goes on stdin, best through a quoted heredoc, which keeps
   TOPICTREE_LOCK_WAIT=<seconds> sets how long a write and sync wait for the store folder's lock (30). TOPICTREE_GH, TOPICTREE_GH_CONFIG, TOPICTREE_GLAB, TOPICTREE_GLAB_CONFIG and TOPICTREE_GLAB_CREATE set gh's and glab's paths, config folders and glab's extra mr create options.
   CLAUDE_CONFIG_DIR names the Claude Code config folder that setup claude, status and identity use (~/.claude when unset).
 Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.
+
+Commands of this store
+Repository commands from HEAD (disk differences relative to HEAD)
+  No user-defined commands are available.

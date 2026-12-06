@@ -111,7 +111,7 @@ The store's README describes the format and how to read and write the data by ha
 
 ## Commands
 
-`topictree help` lists every command with its options, `topictree help <command>` only that command's lines, and `topictree help add <kind>` one kind of this store with the forms that fit it; `topictree settings` prints the store's kinds, fields and states. In short:
+`topictree help` lists the built-in commands and ends with a summary of the selected store's user-defined commands. `topictree help <command>` explains one command. `topictree help add <kind>` shows the forms for one kind this store declares. `topictree settings` prints the store's kinds, fields and states.
 
 | Group | Commands |
 |---|---|
@@ -120,6 +120,7 @@ The store's README describes the format and how to read and write the data by ha
 | Tasks and pages | `add task`, `add <kind>`, `entry <page id>` (`--after-close` on a closed task), `update <id>` (a task's state with its text, a checkbox's state, a page's fields or an entry's field), `checkbox <page id>`, `anchor <entry or checkbox id>` |
 | Lists | `value add <field or list file> <value>` (a value of a field's list or of the tree) |
 | Batches | `batch [--dry-run]`: several writes of records, tasks and pages, one JSON line each on stdin, landed together or not at all ("Jobs and scripts" below) |
+| User-defined commands | `commands [<word>]` (list definitions and problems, or show detailed help for one word) |
 | Hand edits | `checkin <path>…` checks in what was edited in place in the store folder: pages, `topictree.yaml`, list files, the commands file, the store's own files |
 | Confirmations | `confirm <id> '<text>'`, `discard <id>`, `status <id>` |
 | Sync | `sync`, `sync off`, `sync on`, `resolve`, `resolve --drop <n>` |
@@ -141,6 +142,10 @@ The store's README describes the format and how to read and write the data by ha
 ### User-defined commands
 
 Define command words in the store's `commands.yaml`, or set `commands:` in `topictree.yaml` to use another repository path. The local `commands.yaml` beside TopicTree's per-user `config` applies to every store. Words start with a lowercase letter and contain up to 20 lowercase letters, digits, or hyphens. A built-in word always invokes the built-in. If both files define a word, TopicTree refuses the call and names both files.
+
+Run `topictree commands` to see the words, their source files, whether they ask, their descriptions and the operating systems that offer them. The listing includes refusals and file problems and exits 0. Add `--store <name>` to inspect another store. The listing and help use the same active repository definitions as execution. Disk marks identify entries that are new, changed or removed relative to HEAD. Built-in help is available without a store and reports unreadable commands files when a store is selected.
+
+Use `topictree help <word>` or `topictree commands <word>` for detailed help. A definition can supply `usage` beginning with the word, multiline `help`, `args` with `name`, `about` and optional `required`, and `examples` with `run` starting with the word and optional `about`. The default usage is `<word> [args…]`. The child validates its own arguments and receives `--help` when you pass it to the command itself.
 
 Each entry needs a one-line `about` and one of `run` or `sh`. With `run`, TopicTree appends the call's arguments to the configured argument list. With `sh`, the arguments are available as `"$@"` and the word as `$0`. Windows `sh` entries need a POSIX `sh` on the PATH, such as Git for Windows' shell. To run a shell or batch script on Windows, name its interpreter in `run`.
 
@@ -164,7 +169,7 @@ The child inherits stdin, stdout, and stderr. Its exit status passes through. A 
 
 TopicTree sets `TOPICTREE_STORE` to the store name (empty for an unnamed store), `TOPICTREE_STORE_DIR` to its absolute path, `TOPICTREE_COMMAND` to the word, and `TOPICTREE_COMMAND_FILE` to the definition's absolute path. `TOPICTREE_DEPTH` carries the nesting count. `TOPICTREE_BY` carries `agent`, `job:<name>`, or an empty value and is preserved in nested calls.
 
-Direct user calls read the repository definition on disk. Calls from assistants and jobs read the committed definitions at HEAD. When `run` directly names a store-relative program, those calls require it to match HEAD. `sh` lines, interpreter arguments, and script dependencies can still read working files. Scripts and direct Git operations run under the caller's permissions. People who can push to the store branch can change the committed commands available on every machine. An assistant or job call to an `ask: true` entry is refused.
+Direct user calls read the repository definition on disk. Calls from assistants and jobs read the committed definitions at HEAD. When `run` directly names a store-relative program, those calls require it to match HEAD. `sh` lines, interpreter arguments, and script dependencies can still read working files. Scripts and direct Git operations run under the caller's permissions. People who can push to the store branch can change the committed commands available on every machine. An assistant or job call to an `ask: true` entry makes a proposal for the user to confirm.
 
 ### Filter by field
 

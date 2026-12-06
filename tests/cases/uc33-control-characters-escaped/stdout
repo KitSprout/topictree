@@ -1,0 +1,6 @@
+Repository commands from disk (disk differences relative to HEAD)
+  inspect (repository commands.yaml, ask: false, os: all) — Inspect \x1b[31m \u009b31m \u202e \u2066 中文
+Refused commands
+  bad\u202e — use at most 20 lowercase letters, digits or hyphens, starting with a letter
+Problems
+  commands.yaml:4: command 'bad\u202e' is refused: use at most 20 lowercase letters, digits or hyphens, starting with a letter. Fix: correct the command entry.

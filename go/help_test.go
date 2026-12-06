@@ -154,6 +154,7 @@ func TestHelpForms(t *testing.T) {
 		{"check changes", "  topictree check changes "},
 		{"repair", "  topictree repair "},
 		{"status", "  topictree status "},
+		{"commands", "  topictree commands [<word>] "},
 	} {
 		out := helpEntries(lines, strings.Fields(c.words))
 		if len(out) == 0 || !strings.HasPrefix(out[0], c.want) {
@@ -167,6 +168,7 @@ func TestHelpForms(t *testing.T) {
 		{"confirm", "proposed write or user-defined command"},
 		{"status", "command proposals"},
 		{"batch", "user-defined commands are refused"},
+		{"help", "topictree help <word>"},
 	} {
 		if out := helpEntries(lines, []string{c.word}); !strings.Contains(strings.Join(out, "\n"), c.phrase) {
 			t.Errorf("help %s: missing %q in %q", c.word, c.phrase, out)

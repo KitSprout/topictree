@@ -271,7 +271,7 @@ var storeCommands = map[string]bool{
 	"checkin": true, "add": true, "entry": true, "update": true, "checkbox": true, "anchor": true,
 	"resolve": true, "status": true, "confirm": true, "discard": true, "repair": true, "value": true,
 	"sync": true, "check": true, "git": true, "worktree": true, "pr": true, "setup": true, "rules": true,
-	"deinit": true, "skill": true,
+	"deinit": true, "skill": true, "commands": true,
 }
 
 // subWords are the commands whose next word, a sub-command or a kind, a

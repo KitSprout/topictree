@@ -111,7 +111,7 @@ sh install.sh --from ./release
 
 ## 指令
 
-`topictree help` 列出每個指令和它的選項，`topictree help <command>` 只列出那個指令的幾行，`topictree help add <kind>` 列出這個資料庫的某一個種類，以及適用於它的寫法；`topictree settings` 印出資料庫的種類、欄位和狀態。簡要如下：
+`topictree help` 列出內建指令，最後附上所選資料庫的自訂指令摘要。`topictree help <command>` 說明單一指令。`topictree help add <kind>` 列出資料庫所宣告的某一個種類及其適用寫法。`topictree settings` 印出資料庫的種類、欄位和狀態。
 
 | 類別 | 指令 |
 |---|---|
@@ -120,6 +120,7 @@ sh install.sh --from ./release
 | 任務與頁面 | `add task`、`add <kind>`、`entry <page id>`（已關閉的任務用 `--after-close`）、`update <id>`（任務的狀態連同它的文字、核取方塊的狀態、頁面的欄位或條目的欄位）、`checkbox <page id>`、`anchor <entry or checkbox id>` |
 | 清單 | `value add <field or list file> <value>`（某個欄位清單或主題樹的一個值） |
 | 批次 | `batch [--dry-run]`：一次多筆紀錄、任務與頁面的寫入，從 stdin 每筆一行 JSON，全部一起落地或全都不寫（見下方「Job 與腳本」） |
+| 自訂指令 | `commands [<word>]`（列出定義和問題，或顯示單一指令的詳細說明） |
 | 手動修改 | `checkin <path>…` check in 在資料庫資料夾裡直接修改的內容：頁面、`topictree.yaml`、清單檔、指令檔、資料庫自己的檔案 |
 | 確認 | `confirm <id> '<text>'`、`discard <id>`、`status <id>` |
 | 同步 | `sync`、`sync off`、`sync on`、`resolve`、`resolve --drop <n>` |
@@ -141,6 +142,10 @@ sh install.sh --from ./release
 ### 自訂指令
 
 在資料庫的 `commands.yaml` 宣告自訂指令，或在 `topictree.yaml` 設定 `commands:` 指向 repo 裡的另一個路徑。TopicTree 個人設定檔 `config` 旁的本機 `commands.yaml` 適用於所有資料庫。指令名稱以小寫英文字母開頭，最多 20 個字元，可用小寫英文字母、數字和連字號。內建名稱一律執行內建指令。兩份檔案若宣告同一個名稱，TopicTree 會拒絕執行並指出兩份檔案。
+
+執行 `topictree commands` 可查看指令名稱、來源檔案、是否需要確認、簡介及支援的作業系統。清單也會顯示拒絕原因和檔案問題，並以結束碼 0 結束。加上 `--store <name>` 可查看其他資料庫。清單與說明都採用執行時會使用的 repo 定義，並標出磁碟上相對於 HEAD 新增、變更或移除的項目。沒有資料庫時仍可查看內建說明。選定資料庫後，說明也會指出無法讀取的指令檔案。
+
+用 `topictree help <word>` 或 `topictree commands <word>` 查看詳細說明。定義可以提供以指令名稱開頭的 `usage`、多行 `help`、含 `name`、`about` 與選填 `required` 的 `args`，以及含以指令名稱開頭的 `run` 與選填 `about` 的 `examples`。預設用法為 `<word> [args…]`。由子行程驗證傳入的引數，直接執行自訂指令時，`--help` 也會傳給子行程。
 
 每個項目都需要一行 `about`，以及 `run` 或 `sh` 其中一項。`run` 會把呼叫時的參數接到設定的參數清單後面。`sh` 可透過 `"$@"` 取得參數，並透過 `$0` 取得指令名稱。在 Windows 上，`sh` 項目需要 PATH 上有 POSIX `sh`，例如 Git for Windows 的 shell。若要在 Windows 上執行 shell 或批次腳本，請在 `run` 中指定直譯器。
 
@@ -164,7 +169,7 @@ publish:
 
 TopicTree 將 `TOPICTREE_STORE` 設為資料庫名稱（未命名時為空值），`TOPICTREE_STORE_DIR` 設為資料庫的絕對路徑，`TOPICTREE_COMMAND` 設為指令名稱，`TOPICTREE_COMMAND_FILE` 設為定義檔的絕對路徑。`TOPICTREE_DEPTH` 記錄巢狀深度。`TOPICTREE_BY` 記錄 `agent`、`job:<name>` 或空值，巢狀呼叫會沿用其值。
 
-使用者直接執行時，會讀取磁碟上的 repo 定義。助手和 job 執行時，會讀取 HEAD 已 commit 的定義。`run` 直接指定的資料庫相對程式路徑也必須與 HEAD 相同。`sh` 指令、直譯器參數及腳本依賴仍可讀取工作資料夾裡的檔案。腳本和直接執行的 Git 操作使用呼叫者的權限。能 push 到資料庫分支的人，可以改變每台機器從 commit 取得的自訂指令。助手或 job 呼叫 `ask: true` 的項目會被拒絕。
+使用者直接執行時，會讀取磁碟上的 repo 定義。助手和 job 執行時，會讀取 HEAD 已 commit 的定義。`run` 直接指定的資料庫相對程式路徑也必須與 HEAD 相同。`sh` 指令、直譯器參數及腳本依賴仍可讀取工作資料夾裡的檔案。腳本和直接執行的 Git 操作使用呼叫者的權限。能 push 到資料庫分支的人，可以改變每台機器從 commit 取得的自訂指令。助手或 job 呼叫 `ask: true` 的項目時，會建立提案供使用者確認。
 
 ### 依欄位篩選
 

@@ -1,0 +1,19 @@
+Repository commands from disk (disk differences relative to HEAD)
+Usage: topictree publish [--dry-run] <target>
+
+Build the HTML pages.
+
+  Builds the pages and copies them to the target folder.
+  Run this after editing the site.
+
+Arguments
+  target (required) — destination folder
+  --dry-run — show the planned copies
+
+Examples
+  topictree publish blog — copy pages to the blog
+  topictree publish --dry-run blog
+
+File: repository config/tools.yaml
+Ask: true
+OS: darwin, linux, windows

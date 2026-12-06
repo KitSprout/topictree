@@ -46,10 +46,11 @@ type cmdArg struct {
 type cmdExample struct{ Run, About string }
 
 type commandSet struct {
-	Cmds     map[string]*userCommand
-	Refused  map[string]string
-	Problems []Problem
-	DiskDiff map[string]string // new, changed or removed relative to HEAD
+	Cmds        map[string]*userCommand
+	Unavailable map[string]*userCommand // valid definitions refused on this OS
+	Refused     map[string]string
+	Problems    []Problem
+	DiskDiff    map[string]string // new, changed or removed relative to HEAD
 }
 
 func isBuiltinWord(w string) bool { return commands[w] }
@@ -86,7 +87,7 @@ func loadCommands(agent bool) commandSet {
 	}
 	set := commandSet{
 		Cmds: map[string]*userCommand{}, Refused: map[string]string{}, DiskDiff: map[string]string{},
-		Problems: active.problems,
+		Unavailable: map[string]*userCommand{}, Problems: active.problems,
 	}
 	if other.unreadable && !slices.Contains(set.Problems, other.problems[0]) {
 		set.Problems = append(set.Problems, other.problems...)
@@ -114,6 +115,7 @@ func loadCommands(agent bool) commandSet {
 				set.Refused[word] = entry.reason
 			} else if oses := entry.cmd.OS; len(oses) != 0 && !contains(oses, runtime.GOOS) {
 				set.Refused[word] = fmt.Sprintf("the command is not offered on %s", runtime.GOOS)
+				set.Unavailable[word] = entry.cmd
 			} else {
 				set.Cmds[word] = entry.cmd
 			}
@@ -125,6 +127,7 @@ func loadCommands(agent bool) commandSet {
 		}
 		if repo := active.definitions[word]; repo != nil {
 			set.Refused[word] = fmt.Sprintf("command collision between %q and %q", active.path, local.path)
+			delete(set.Unavailable, word)
 			set.Problems = append(set.Problems,
 				newProblem(active.path, repo.line, "command-collision", word, local.path),
 				newProblem(local.path, entry.line, "command-collision", word, active.path))

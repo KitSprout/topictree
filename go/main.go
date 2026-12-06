@@ -61,9 +61,9 @@ func run(args []string) (code int) {
 		}
 		st.cleanup()
 	}()
-	if len(args) == 0 {
-		help(nil)
-		return 1
+	bare := len(args) == 0
+	if bare {
+		args = []string{"help"}
 	}
 	startDir, _ = os.Getwd()
 	cmd, rest := args[0], args[1:]
@@ -82,7 +82,11 @@ func run(args []string) (code int) {
 	if isBuiltinWord(cmd) && callStore.name == "all" && os.Getenv(storeDirEnv) == "" {
 		return runAll(cmd, rest)
 	}
-	return dispatch(cmd, rest)
+	code = dispatch(cmd, rest)
+	if bare {
+		return 1
+	}
+	return code
 }
 
 // dispatch runs one command. A kept write (a proposal) is run again through
@@ -147,6 +151,8 @@ func dispatch(cmd string, rest []string) int {
 		cmdSync(rest)
 	case "batch":
 		cmdBatch(rest)
+	case "commands":
+		cmdCommands(rest)
 	case "version", "--version":
 		if len(rest) == 1 && rest[0] == "--source" {
 			say("%s", srcsum)
@@ -245,7 +251,10 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
                                           when all pass, their commits land together and one push follows; a refused line, or a write that needs the user's confirmation, lands nothing; user-defined commands are refused; --dry-run lands nothing
   topictree status [--json] | status <proposal id>   the store folder: commits to push, write and command proposals, work set aside or not checked in, the repair count and Claude Code skill setup
   topictree version [--source]
-  topictree help [<command>…]             this text, or the entries of one command; help add <kind> also prints that kind of this store
+  topictree commands [<word>]             list the selected store's user-defined commands, refusals and file problems, or show detailed help for one word; exits 0
+                                          repository definitions come from HEAD for assistants and jobs, disk for the user; disk marks are relative to HEAD
+  topictree help [<command>…]             this text and the store's user-defined commands, or the entries of one built-in; help add <kind> also prints that kind of this store
+                                          topictree help <word> shows a user-defined command's help; the child's own --help goes to the child
   topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
                                           sets up a store folder on this machine and saves its path; a new store needs --owner; a second store is saved beside the first by the name: of its topictree.yaml;
                                           a new clone uses core.autocrlf=false and core.eol=lf.
@@ -282,6 +291,7 @@ Exit 0: done and pushed; also after "Already: …", when the write would change 
 func help(words []string) {
 	if len(words) == 0 {
 		say(helpText, version)
+		helpCommandSummary()
 		return
 	}
 	lines := strings.Split(fmt.Sprintf(helpText, version), "\n")
@@ -295,7 +305,10 @@ func help(words []string) {
 	want := strings.Join(words, " ")
 	out := helpEntries(lines, words)
 	if len(out) == 0 {
-		die("no command '%s' in topictree help; topictree help lists them all", want)
+		if len(words) == 1 && !isBuiltinWord(words[0]) && showUserCommandHelp(words[0]) {
+			return
+		}
+		die("no command '%s' in topictree help; topictree help lists them all", escapeDisplay(want))
 	}
 	if kind != "" {
 		out = append(out, helpKind(kind)...)
