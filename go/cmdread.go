@@ -489,6 +489,17 @@ func todoTopic(it *Item) string {
 	return "(no topic)"
 }
 
+// childrenByParent groups items with a parent, in the order they were given.
+func childrenByParent(items []*Item) map[string][]*Item {
+	children := map[string][]*Item{}
+	for _, it := range items {
+		if it.ParentID != "" {
+			children[it.ParentID] = append(children[it.ParentID], it)
+		}
+	}
+	return children
+}
+
 // openTodos prints every open todo, by state: the first open state by main
 // topic; waiting by owner, with what is ready to resume first and what is
 // blocked by an open item last; monitoring with what is due first; deferred
@@ -538,6 +549,7 @@ func (sto *Store) openTodos(w io.Writer) {
 	// nested orders a group's items with each task under its parent where the
 	// parent is in the same group.
 	nested := func(items []*Item) []*Item {
+		children := childrenByParent(items)
 		in := map[string]bool{}
 		for _, it := range items {
 			if it.Part == "page" && it.ID != "" {
@@ -553,8 +565,8 @@ func (sto *Store) openTodos(w io.Writer) {
 			}
 			seen[it], depth[it] = true, d
 			out = append(out, it)
-			for _, k := range items {
-				if it.ID != "" && k.Part == "page" && k.ParentID == it.ID && k != it {
+			for _, k := range children[it.ID] {
+				if k.Part == "page" && k != it {
 					put(k, d+1)
 				}
 			}
@@ -855,7 +867,9 @@ func cmdNow(args []string) {
 		it   *Item
 		mark string
 	}
-	var decs, todos, pages, reviews []shown
+	var decs, todos, reviews []shown
+	var pages []*Item
+	pageMarks := map[*Item]string{}
 	today := sto.today()
 	newerDec, newerNotes := 0, 0
 	for _, it := range c.Items {
@@ -869,7 +883,8 @@ func cmdNow(args []string) {
 		if it.Part == "page" {
 			// A page-kind todo, and a page's open checkboxes, under the page.
 			if isOpen(it) || len(openBoxes(it)) > 0 {
-				pages = append(pages, shown{it, mark})
+				pages = append(pages, it)
+				pageMarks[it] = mark
 			}
 			if d := reviewDate(it); realDate(d) && d <= today {
 				reviews = append(reviews, shown{it, mark})
@@ -899,6 +914,16 @@ func cmdNow(args []string) {
 			todos = append(todos, shown{it, mark})
 		}
 	}
+	amendments := map[*RecordFile][]string{}
+	if len(decs) > 0 {
+		for _, r := range c.Records {
+			if r.Kind == "decision" {
+				if target := c.amended(r); target != nil && c.inForce(r) {
+					amendments[target] = append(amendments[target], r.ID)
+				}
+			}
+		}
+	}
 	fmt.Fprintf(&b, "\nDecisions in force (%d):\n", len(decs))
 	for _, d := range decs {
 		r := d.it.Rec
@@ -917,27 +942,25 @@ func cmdNow(args []string) {
 		}
 		stmt, _ := sectionsOf(r.Body)
 		b.WriteString(l + "\n" + indent(shownText(stmt), "  ") + "\n")
-		var am []string
-		for _, x := range c.Records {
-			if x.Kind == "decision" && c.amended(x) == r && c.inForce(x) {
-				am = append(am, x.ID)
-			}
-		}
-		if len(am) > 0 {
+		if am := amendments[r]; len(am) > 0 {
 			b.WriteString("  amended by " + strings.Join(am, ", ") + "\n")
 		}
 	}
 	open := len(todos)
 	for _, p := range pages {
-		if isOpen(p.it) {
+		if isOpen(p) {
 			open++
 		}
-		open += len(openBoxes(p.it))
+		open += len(openBoxes(p))
 	}
 	fmt.Fprintf(&b, "\nOpen tasks (%d):\n", open)
 	listed := map[string]bool{}
+	recordChildren := map[string][]shown{}
 	for _, t := range todos {
-		listed[t.it.Rec.ID] = true
+		r := t.it.Rec
+		listed[r.ID] = true
+		parent := r.one["parent"]
+		recordChildren[parent] = append(recordChildren[parent], t)
 	}
 	done := map[string]bool{}
 	var tree func(t shown, pad string, depth int)
@@ -952,8 +975,8 @@ func cmdNow(args []string) {
 		if depth > 50 {
 			return
 		}
-		for _, k := range todos {
-			if !done[k.it.Rec.ID] && k.it.Rec.one["parent"] == r.ID {
+		for _, k := range recordChildren[r.ID] {
+			if !done[k.it.Rec.ID] {
 				tree(k, pad+"  ", depth+1)
 			}
 		}
@@ -970,50 +993,45 @@ func cmdNow(args []string) {
 		}
 	}
 	// Format 3: a task under its parent, when the parent is listed here too.
+	pageChildren := childrenByParent(pages)
 	shownPage := map[string]bool{}
 	for _, p := range pages {
-		if p.it.ID != "" {
-			shownPage[p.it.ID] = true
+		if p.ID != "" {
+			shownPage[p.ID] = true
 		}
-	}
-	under := func(p shown) string {
-		if p.it.ParentID == "" || p.it.ParentID == p.it.ID || !shownPage[p.it.ParentID] {
-			return ""
-		}
-		return p.it.ParentID
 	}
 	pageDone := map[*Item]bool{}
-	var pageTree func(p shown, pad string, depth int)
-	pageTree = func(p shown, pad string, depth int) {
-		if pageDone[p.it] {
+	var pageTree func(p *Item, pad string, depth int)
+	pageTree = func(p *Item, pad string, depth int) {
+		if pageDone[p] {
 			return
 		}
-		pageDone[p.it] = true
-		l := pad + todoLead(p.it)
-		if p.mark != "" {
-			l += "  " + p.mark
+		pageDone[p] = true
+		l := pad + todoLead(p)
+		if mark := pageMarks[p]; mark != "" {
+			l += "  " + mark
 		}
-		if p.it.Todo {
-			l += sto.todoMarks(p.it, !isClosed(p.it.Category), true)
+		if p.Todo {
+			l += sto.todoMarks(p, !isClosed(p.Category), true)
 		}
-		b.WriteString(l + "\n" + indent(todoText(p.it), pad+"  ") + "\n")
-		boxLines(&b, openBoxes(p.it), pad+"  ")
+		b.WriteString(l + "\n" + indent(todoText(p), pad+"  ") + "\n")
+		boxLines(&b, openBoxes(p), pad+"  ")
 		if depth > 50 {
 			return
 		}
-		for _, k := range pages {
-			if p.it.ID != "" && under(k) == p.it.ID {
+		for _, k := range pageChildren[p.ID] {
+			if k.ID != p.ID {
 				pageTree(k, pad+"  ", depth+1)
 			}
 		}
 	}
 	for _, p := range pages {
-		if under(p) == "" {
+		if p.ParentID == p.ID || !shownPage[p.ParentID] {
 			pageTree(p, "", 0)
 		}
 	}
 	for _, p := range pages {
-		if pageDone[p.it] {
+		if pageDone[p] {
 			continue // listed under its parent
 		}
 		pageTree(p, "", 0) // a task whose parents loop is listed all the same
