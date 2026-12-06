@@ -472,8 +472,11 @@ func (rt *routing) protectedChange(o fileOp) string {
 // agentVars are the variables an agent's shell carries.
 var agentVars = []string{"CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AI_AGENT"}
 
-// agentShell says whether this process runs inside an agent's shell.
+// agentShell recognizes an agent's shell and an inherited agent identity.
 func agentShell() bool {
+	if os.Getenv(commandByVar) == "agent" {
+		return true
+	}
 	for _, v := range agentVars {
 		if os.Getenv(v) != "" {
 			return true

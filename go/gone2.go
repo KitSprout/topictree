@@ -5,8 +5,8 @@ package main
 // existed, and a topictree.yaml without format: 3 is unusable settings
 // (notFormat3Text), refused as missing settings are.
 
-// commands are the names dispatch runs; any other is an unknown command,
-// refused before a store is looked for.
+// commands are the built-in names. Dispatch resolves other command words
+// through the selected store's user-defined commands.
 var commands = map[string]bool{
 	"init": true, "setup": true, "identity": true, "fix": true, "refile": true, "topic": true,
 	"now": true, "log": true, "settings": true, "find": true, "checkin": true, "add": true,

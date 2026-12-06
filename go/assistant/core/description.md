@@ -1,4 +1,4 @@
-Use before answering about or acting on anything a TopicTree topic covers (a device, system, project or recurring task), even a quick question about it, or before editing any file in the store folder. Use when topictree exits 1 or 3, prints proposed, pr, Already, a stop or an ALERT, or cannot run. {{rules}}
+Use before answering about or acting on anything a TopicTree topic covers (a device, system, project or recurring task), even a quick question about it, or before editing any file in the store folder. Use when a built-in exits 1 or 3, prints proposed, pr, Already, a stop or an ALERT, or cannot run. User-defined commands pass through the child's output and exit status. {{rules}}
 
 These rules are also printed by `topictree settings`. Keep each to one sentence without double quote marks.
 

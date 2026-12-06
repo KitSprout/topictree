@@ -1,0 +1,4 @@
+write-note
+--store=secondary
+--
+<case>/../../bin/topictree

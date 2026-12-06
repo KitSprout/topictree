@@ -49,6 +49,8 @@ Times are local times in the store's time zone (`timezone` in the settings), wri
 
 A change of this file needs the user's confirmation ("Changing this repository").
 
+The repository commands file maps a word to a one-line `about` and one implementation. `run` gives a program and its initial arguments as a YAML list. `sh` gives a POSIX shell line and receives arguments as `"$@"`. With a relative `run` program path, the program is resolved from the store root even if `commands:` places the file in another folder. Set `cwd` to a plain directory inside the store to change the child's working directory. Changes to the repository commands file take the confirmation route or a stricter route.
+
 Write modes: `edit` takes any change; `append` takes text added at the end of a file's body, and any other change waits for the user's confirmation; `add-only` takes new files and no change to an existing one; in a `frozen` folder a hand change of a file's body waits for the user's confirmation, TopicTree's own writes into the body are refused, and the frontmatter may change. A records folder is add-only unless its entry sets `write: edit`: then a record may be changed by hand, while its `id`, `time`, `kind`, `host`, `ref`, `replaces`, `amends` and `parent` stay, a decision's `## Words` changes only by the user's own commit, and no record is removed. The user's own commits pass every mode.
 
 Some keys by example: the folders, the tree's closed levels, the states and a page kind with its entry section:

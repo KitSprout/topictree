@@ -1,0 +1,3 @@
+#!/bin/sh
+for arg do printf '<%s>\n' "$arg"; done
+if IFS= read -r line; then printf 'stdin: %s\n' "$line"; fi

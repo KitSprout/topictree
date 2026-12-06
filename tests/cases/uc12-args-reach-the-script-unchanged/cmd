@@ -1,0 +1,9 @@
+compare-args
+<case>/../../bin/topictree
+with spaces
+"double" and 'single'
+
+-leading
+--
+--store
+child-owned

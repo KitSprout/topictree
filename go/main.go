@@ -75,24 +75,23 @@ func run(args []string) (code int) {
 		callerEnv = os.Environ()
 		dropRepoEnv()
 	}
-	if cmd != "hook" {
+	if cmd != "hook" && isBuiltinWord(cmd) {
 		rest = takeStoreOpt(rest) // after the command word only: the word is always first
 	}
 	call.args = append([]string{cmd}, rest...)
-	if callStore.name == "all" && os.Getenv(storeDirEnv) == "" {
+	if isBuiltinWord(cmd) && callStore.name == "all" && os.Getenv(storeDirEnv) == "" {
 		return runAll(cmd, rest)
 	}
-	dispatch(cmd, rest)
-	return 0
+	return dispatch(cmd, rest)
 }
 
 // dispatch runs one command. A kept write (a proposal) is run again through
 // it, by confirm and by status <id>.
-func dispatch(cmd string, rest []string) {
-	if !isBuiltinWord(cmd) {
-		die("unknown command '%s'; see topictree help", cmd)
+func dispatch(cmd string, rest []string) int {
+	if (cmd == "confirm" || cmd == "discard") && commandDepth() > 0 {
+		die("%s is unavailable inside a user-defined command. Run it directly", cmd)
 	}
-	if !setsUpItself(cmd, rest) {
+	if isBuiltinWord(cmd) && !setsUpItself(cmd, rest) {
 		st.setup()
 	}
 	switch cmd {
@@ -172,8 +171,12 @@ func dispatch(cmd string, rest []string) {
 	case "help", "--help", "-h":
 		help(rest)
 	default:
-		die("unknown command '%s'; see topictree help", cmd)
+		if replay != nil {
+			die("unknown command '%s'; see topictree help", cmd)
+		}
+		return runUserCommand(cmd, rest)
 	}
+	return 0
 }
 
 func short(s string, n int) string {
@@ -264,6 +267,7 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   Reading commands (now, log, find, topic list, settings, check, check changes) fetch when the last fetch is more than a minute old, or at once for a topic not held yet, and take in what is a fast-forward; they never commit, push or delete.
   --store <name>, after the command word, names one of this machine's stores (status lists them); without it a command works in the primary store, or in the machine's only store.
   --store all runs a reading command (now, log, find, topic list, settings, check, status) in each store, one after another.
+  User-defined commands take --store directly after the word. An optional -- ends TopicTree's options. The child receives the remaining arguments and its exit code passes through.
   --set <key>=<value> sets a field the store declares; <key>= clears it; a task's state is always --set state=<s>, whatever the store calls its state field. --test marks a record written only for testing.
   TOPICTREE_JOB=<name> names the job a write is made by (job: in its record, Job: in its commit).
   TOPICTREE_LOCK_WAIT=<seconds> sets how long a write and sync wait for the store folder's lock (30). TOPICTREE_GH, TOPICTREE_GH_CONFIG, TOPICTREE_GLAB, TOPICTREE_GLAB_CONFIG and TOPICTREE_GLAB_CREATE set gh's and glab's paths, config folders and glab's extra mr create options.

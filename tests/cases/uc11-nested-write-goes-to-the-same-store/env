@@ -1,0 +1,5 @@
+HOME=<run>/home
+XDG_CONFIG_HOME=<run>/home/Library/Application Support
+APPDATA=<run>/home/Library/Application Support
+TT_STORE_DIR=
+TT_TEST_NOW=2026-12-01T01:00:00Z

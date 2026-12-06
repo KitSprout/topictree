@@ -1,0 +1,80 @@
+argv:
+  about: Echo arguments and input.
+  run: [./scripts/argv, fixed]
+shell-argv:
+  about: Echo arguments through the shell.
+  sh: |
+    printf 'word: %s\n' "$0"
+    for arg do printf '<%s>\n' "$arg"; done
+exits:
+  about: Return the requested exit status.
+  sh: exit "$1"
+exit-statuses:
+  about: Observe two child exit statuses.
+  sh: |
+    "$1" exits 3
+    three=$?
+    printf 'first: %s\n' "$three"
+    if [ "$three" -ne 3 ]; then exit 99; fi
+    "$1" exits 1
+    one=$?
+    printf 'second: %s\n' "$one"
+    exit "$one"
+missing-program:
+  about: Try a program that is absent from PATH.
+  run: [topictree-test-no-such-program]
+broken-entry:
+  about: Has an invalid field.
+  run: [echo, unexpected]
+  typo: true
+scan:
+  about: Shadows a built-in.
+  sh: echo unexpected
+collision:
+  about: Defined by the repository.
+  sh: echo repository
+snapshot:
+  about: Show which definition is active.
+  sh: echo committed-definition
+committed-script:
+  about: Execute a tracked script.
+  run: [./scripts/committed]
+compare-snapshots:
+  about: Compare the user and agent runs.
+  sh: |
+    set -e
+    "$1" snapshot
+    CLAUDECODE=1 "$1" snapshot
+    "$1" committed-script
+    CLAUDECODE=1 "$1" committed-script
+recurse:
+  about: Call the same command again.
+  sh: |
+    printf 'depth: %s\n' "$TOPICTREE_DEPTH"
+    exec "$1" recurse "$1"
+write-note:
+  about: Call a built-in write in the selected store.
+  sh: |
+    printf 'store: %s\n' "$TOPICTREE_STORE"
+    printf 'Added by the nested command.\n' | "$1" add note --topic home >/dev/null
+compare-args:
+  about: Compare the argument boundaries in both forms.
+  sh: |
+    set -e
+    tt=$1
+    shift
+    "$tt" argv -- "$@"
+    "$tt" shell-argv -- "$@"
+where-am-i:
+  about: Show the child's working folder and launch environment.
+  cwd: scripts
+  env: {LABEL: example}
+  sh: |
+    printf 'cwd: %s\nstore: %s\ncommand: %s\nfile: %s\nlabel: %s\n' \
+      "$PWD" "$TOPICTREE_STORE_DIR" "$TOPICTREE_COMMAND" "$TOPICTREE_COMMAND_FILE" "$LABEL"
+from-places:
+  about: Call the same user command from different directories.
+  sh: |
+    set -e
+    (cd scripts && "$1" where-am-i)
+    (cd "$HOME" && "$1" where-am-i)

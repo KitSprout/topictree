@@ -151,7 +151,8 @@ func effectivePrimary(stores []storeEntry, primary string) string {
 }
 
 // chooseStore chooses the call's store: the switch's folder, the store
-// --store names, the machine's one store, or its primary store.
+// --store names, the parent command's store, the machine's one store, or its
+// primary store.
 func chooseStore() chosenStore {
 	if chosenCache != nil {
 		return *chosenCache
@@ -177,6 +178,16 @@ func chooseStore() chosenStore {
 			}
 		}
 		c.primary = c.name != "" && c.name == prim
+		return c
+	}
+	if name, ok := os.LookupEnv(commandStoreVar); !callStore.given && ok && commandDepth() >= 1 {
+		for _, s := range stores {
+			if s.name == name {
+				c.dir, c.from, c.name, c.primary = s.dir, commandStoreVar, s.name, s.name == prim
+				return c
+			}
+		}
+		c.err = fmt.Sprintf("the inherited store %q is no longer saved on this machine. Name a store with --store", name)
 		return c
 	}
 	if callStore.given {

@@ -138,6 +138,34 @@ The store's README describes the format and how to read and write the data by ha
 - `now <topic>` marks each line of the topic page whose oldest `as of <yyyy>-<mm>-<dd>` date is more than 90 days old, `[old: as of <date>, <n> days]`, under a header line that counts them; only the output carries the marks, and nothing is refused or asked over a date.
 - **A page's review date.** When a store declares a date field named `next_review` for pages, `now <topic>` lists the topic's due pages under "Pages to review", earliest first, and shows how long each has been due. `topictree find --where 'next_review<=today'` lists due pages across the store. After a review, `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` sets the next date, and `--set next_review=` clears it.
 
+### User-defined commands
+
+Define command words in the store's `commands.yaml`, or set `commands:` in `topictree.yaml` to use another repository path. The local `commands.yaml` beside TopicTree's per-user `config` applies to every store. Words start with a lowercase letter and contain up to 20 lowercase letters, digits, or hyphens. A built-in word always invokes the built-in. If both files define a word, TopicTree refuses the call and names both files.
+
+Each entry needs a one-line `about` and one of `run` or `sh`. With `run`, TopicTree appends the call's arguments to the configured argument list. With `sh`, the arguments are available as `"$@"` and the word as `$0`. Windows `sh` entries need a POSIX `sh` on the PATH, such as Git for Windows' shell. To run a shell or batch script on Windows, name its interpreter in `run`.
+
+```yaml
+build-pages:
+  about: Build the selected pages with just.
+  run: [just, build-pages]
+check-js:
+  about: Pass options to the npm test script.
+  run: [npm, run, test, --]
+publish:
+  about: Publish a make target, defaulting to publish-site.
+  sh: 'if [ "$#" -eq 0 ]; then set -- publish-site; fi; exec make "$@"'
+```
+
+Use `topictree <word> [args…]` to run an entry. Place `--store <name>` or `--store=<name>` directly after the word. An optional `--` ends TopicTree's options. For the `build-pages` entry, calling it with `--store home -- --store assets` selects TopicTree's `home` store and passes `--store assets` to `just`. A store's short command already names a store, and a different `--store` is refused. User-defined commands take one store.
+
+The child starts in the store root by default. Set `cwd` to an existing plain directory relative to the store. A relative `run` program path resolves from the store root, or from the local config folder for a local definition. Paths checked within those folders must stay inside them and contain no symlinks. A bare program name is resolved on the PATH. `os` can limit an entry to a list of `darwin`, `linux`, and `windows`. `env` adds child environment variables, including a PATH override if needed. TopicTree reserves `TOPICTREE_` and `TT_` names, `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, and `AI_AGENT`. Keep credentials out of definitions and arguments.
+
+The child inherits stdin, stdout, and stderr. Its exit status passes through. A launch failure returns 127, and on Unix a signal returns 128 plus the signal number. TopicTree's own diagnostics begin with `topictree:` on stderr. The runner takes no store lock and does no fetch or store check. A nested TopicTree call inherits the selected store and follows the normal rules for its operation. Nesting starts at 1 and a further user-defined call at depth 5 is refused. Run `confirm` and `discard` directly outside user-defined commands.
+
+TopicTree sets `TOPICTREE_STORE` to the store name (empty for an unnamed store), `TOPICTREE_STORE_DIR` to its absolute path, `TOPICTREE_COMMAND` to the word, and `TOPICTREE_COMMAND_FILE` to the definition's absolute path. `TOPICTREE_DEPTH` carries the nesting count. `TOPICTREE_BY` carries `agent`, `job:<name>`, or an empty value and is preserved in nested calls.
+
+Direct user calls read the repository definition on disk. Calls from assistants and jobs read the committed definitions at HEAD. When `run` directly names a store-relative program, those calls require it to match HEAD. `sh` lines, interpreter arguments, and script dependencies can still read working files. Scripts and direct Git operations run under the caller's permissions. People who can push to the store branch can change the committed commands available on every machine. An assistant or job call to an `ask: true` entry is refused.
+
 ### Filter by field
 
 Repeat `--where` to require every filter. Use `key=value` or `key!=value` with a declared field or the task keys `owner`, `recheck`, and `blocked_by`. For a field with several values, equality matches any equal value and inequality requires all its values to differ. Dates and numbers also support `<`, `<=`, `>`, and `>=`. Quote the filter in the shell. Use `today` for the current day in the store's time zone.
@@ -182,7 +210,7 @@ A store's settings give folders a route (`route` in a `paths` entry, `default_ro
 - `pr`: the change goes on a branch of its own for a pull request (a merge request on GitLab) that the user merges. `checkin` makes that branch itself (`topictree/<id>`), pushes it, prints `pr topictree/<id>` and exits 1 (3 when the branch could not be pushed: `topictree sync` pushes it); `topictree pr create topictree/<id>` then opens the request. Other writes to such a path are refused and name the worktree.
 - `refused`: only the user changes the path.
 
-Changes to `topictree.yaml`, list files, and the repository commands file need the user's confirmation even where no route is written for them, as do record repairs. A stricter route the store sets still applies. The commands file is `commands.yaml` at the store root unless `commands:` in `topictree.yaml` names another path. When a change moves the pointer, the confirmation rule covers both paths. The user's own commits (an author e-mail listed under `owners`, made outside an assistant's shell) pass every route. TopicTree never merges a pull request.
+Changes to `topictree.yaml`, list files, and the repository commands file need the user's confirmation even where no route is written for them, as do record repairs. A stricter route the store sets still applies. The commands file is `commands.yaml` at the store root unless `commands:` in `topictree.yaml` names another path. When a change moves the pointer, the confirmation rule covers both paths. The user's own commits (an author e-mail listed under `owners`, made outside assistant runs and jobs) pass every route. TopicTree never merges a pull request.
 
 A folder's write mode holds back what its route lets through ("Write modes" above). A page kind can protect sections (only the user changes them).
 
@@ -271,7 +299,7 @@ A store folder deleted by hand first is taken out of the config file and Claude 
 
 Known limits:
 
-- Telling the user's commits from an assistant's rests on the author's e-mail and on the variables an assistant's shell carries; it is not a security boundary. `git commit --no-verify` and `git push --no-verify` skip the hooks, and git runs no commit hook for a fast-forward merge, a cherry-pick, a rebase or a revert; before the push such a commit is judged by its author's e-mail alone, so on a machine whose git identity is the user's it passes as the user's. An assistant therefore runs no plain git in the store folder that changes it; the skill says so.
+- Telling the user's commits from an assistant's rests on the author's e-mail and on the environment variables for agent shells, jobs, and inherited command provenance; it is not a security boundary. `git commit --no-verify` and `git push --no-verify` skip the hooks, and git runs no commit hook for a fast-forward merge, a cherry-pick, a rebase or a revert; before the push such a commit is judged by its author's e-mail alone, so on a machine whose git identity is the user's it passes as the user's. An assistant therefore runs no plain git in the store folder that changes it; the skill says so.
 - A confirmation is recognized when the commit is made: a commit that skipped the hooks is not caught as unconfirmed before the push.
 - TopicTree's own push names the range it checked in `TOPICTREE_PUSH_CHECKED`; a push that sets that variable to its exact range is not checked again by the hook, as with `--no-verify`. The scan results in `.git/topictree/scan-cache` can be changed by whoever can write the store folder's git folder, as can the program copy the hooks run from there.
 - Claude Code's ask entry for `topictree confirm` matches a call written out as `topictree confirm …`; a call written another way (the program by its path, the word in a variable, a script file) is not matched. `confirm` still refuses a text that is not the change's; the user's attention is what remains.

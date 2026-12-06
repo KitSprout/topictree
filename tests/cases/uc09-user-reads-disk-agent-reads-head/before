@@ -1,0 +1,4 @@
+set -eu
+sed 's/echo committed-definition/echo edited-definition/' "$1/commands.yaml" >"$1/commands.tmp"
+mv "$1/commands.tmp" "$1/commands.yaml"
+printf '#!/bin/sh\necho edited-script\n' >"$1/scripts/committed"

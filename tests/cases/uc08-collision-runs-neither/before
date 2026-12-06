@@ -1,0 +1,8 @@
+set -eu
+config="$(dirname "$1")/home/Library/Application Support/topictree"
+mkdir -p "$config"
+cat >"$config/commands.yaml" <<'YAML'
+collision:
+  about: Defined in the user config folder.
+  sh: echo local
+YAML

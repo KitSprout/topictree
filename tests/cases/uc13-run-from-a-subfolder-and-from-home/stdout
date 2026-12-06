@@ -1,0 +1,10 @@
+cwd: <store>/scripts
+store: <store>
+command: where-am-i
+file: <store>/commands.yaml
+label: example
+cwd: <store>/scripts
+store: <store>
+command: where-am-i
+file: <store>/commands.yaml
+label: example

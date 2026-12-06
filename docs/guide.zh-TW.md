@@ -138,6 +138,34 @@ sh install.sh --from ./release
 - `now <topic>` 會標出主題頁裡最舊的 `as of <yyyy>-<mm>-<dd>` 日期超過 90 天的每一行，標記為 `[old: as of <date>, <n> days]`，並在上方加一行說明有幾行；只有輸出帶這些標記，不會因為日期而拒絕或詢問。
 - **頁面的複查日期。** 資料庫為頁面宣告 `next_review` 日期欄位後，`now <topic>` 會在「Pages to review」下列出該主題中已到期的頁面，最早到期的排在前面，並標出各自已到期多久。`topictree find --where 'next_review<=today'` 會列出整個資料庫裡已到期的頁面。複查完後，用 `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` 設定下次複查日期，用 `--set next_review=` 清除。
 
+### 自訂指令
+
+在資料庫的 `commands.yaml` 宣告自訂指令，或在 `topictree.yaml` 設定 `commands:` 指向 repo 裡的另一個路徑。TopicTree 個人設定檔 `config` 旁的本機 `commands.yaml` 適用於所有資料庫。指令名稱以小寫英文字母開頭，最多 20 個字元，可用小寫英文字母、數字和連字號。內建名稱一律執行內建指令。兩份檔案若宣告同一個名稱，TopicTree 會拒絕執行並指出兩份檔案。
+
+每個項目都需要一行 `about`，以及 `run` 或 `sh` 其中一項。`run` 會把呼叫時的參數接到設定的參數清單後面。`sh` 可透過 `"$@"` 取得參數，並透過 `$0` 取得指令名稱。在 Windows 上，`sh` 項目需要 PATH 上有 POSIX `sh`，例如 Git for Windows 的 shell。若要在 Windows 上執行 shell 或批次腳本，請在 `run` 中指定直譯器。
+
+```yaml
+build-pages:
+  about: 用 just 建置指定的頁面。
+  run: [just, build-pages]
+check-js:
+  about: 把選項傳給 npm 的測試腳本。
+  run: [npm, run, test, --]
+publish:
+  about: 發布指定的 make 目標，預設為 publish-site。
+  sh: 'if [ "$#" -eq 0 ]; then set -- publish-site; fi; exec make "$@"'
+```
+
+用 `topictree <word> [args…]` 執行自訂指令。`--store <name>` 或 `--store=<name>` 要緊接在指令名稱之後。可用 `--` 結束 TopicTree 的選項。例如以 `--store home -- --store assets` 呼叫 `build-pages` 時，TopicTree 使用 `home` 資料庫，並將 `--store assets` 傳給 `just`。資料庫的短指令已指定資料庫，再用 `--store` 選不同資料庫時會被拒絕。自訂指令一次只使用一個資料庫。
+
+子行程預設在資料庫根目錄啟動。`cwd` 可指定相對於資料庫根目錄且已存在的一般資料夾。`run` 的相對程式路徑以資料庫根目錄為基準，本機定義則以本機設定檔所在的資料夾為基準。在這些資料夾內檢查的路徑必須留在各自的資料夾內，且不得經過符號連結。單純的程式名稱從 PATH 尋找。`os` 可將指令限制在清單中的 `darwin`、`linux` 或 `windows`。`env` 可為子行程設定環境變數，也可以覆寫 PATH。`TOPICTREE_` 和 `TT_` 開頭的名稱，以及 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 和 `AI_AGENT` 都是保留名稱。請勿將憑證放入定義或參數。
+
+子行程沿用 stdin、stdout 和 stderr，它的結束碼會直接傳回。啟動失敗時傳回 127，在 Unix 上因訊號終止時則傳回 128 加上訊號編號。TopicTree 自己的診斷會寫到 stderr，並以 `topictree:` 開頭。執行時不會鎖定資料庫、fetch 或檢查資料庫。巢狀呼叫 TopicTree 會沿用所選的資料庫，並照該操作原有的規則執行。巢狀深度從 1 開始，在深度 5 再呼叫自訂指令會被拒絕。請在自訂指令之外直接執行 `confirm` 和 `discard`。
+
+TopicTree 將 `TOPICTREE_STORE` 設為資料庫名稱（未命名時為空值），`TOPICTREE_STORE_DIR` 設為資料庫的絕對路徑，`TOPICTREE_COMMAND` 設為指令名稱，`TOPICTREE_COMMAND_FILE` 設為定義檔的絕對路徑。`TOPICTREE_DEPTH` 記錄巢狀深度。`TOPICTREE_BY` 記錄 `agent`、`job:<name>` 或空值，巢狀呼叫會沿用其值。
+
+使用者直接執行時，會讀取磁碟上的 repo 定義。助手和 job 執行時，會讀取 HEAD 已 commit 的定義。`run` 直接指定的資料庫相對程式路徑也必須與 HEAD 相同。`sh` 指令、直譯器參數及腳本依賴仍可讀取工作資料夾裡的檔案。腳本和直接執行的 Git 操作使用呼叫者的權限。能 push 到資料庫分支的人，可以改變每台機器從 commit 取得的自訂指令。助手或 job 呼叫 `ask: true` 的項目會被拒絕。
+
 ### 依欄位篩選
 
 可重複指定 `--where`，項目必須符合每個條件。宣告的欄位和任務的 `owner`、`recheck`、`blocked_by` 都可使用 `key=value` 或 `key!=value`。欄位有多個值時，只要其中一個值相等就符合等於條件，所有值都不同才符合不等於條件。日期和數字也可用 `<`、`<=`、`>`、`>=` 比較。在 shell 裡請用引號包住篩選條件。`today` 是資料庫時區的當天。
@@ -182,7 +210,7 @@ sh install.sh --from ./release
 - `pr`：變更放在它自己的分支上，開一個 pull request（在 GitLab 上是 merge request），由使用者合併。`checkin` 自己建立那個分支（`topictree/<id>`）、push 它、印出 `pr topictree/<id>`，並以 exit 1 結束（分支無法 push 時是 3：由 `topictree sync` push）；接著用 `topictree pr create topictree/<id>` 開出這個 pull request。對這類路徑的其他寫入都會被拒絕，並指出要用的 worktree。
 - `refused`：只有使用者可以改這個路徑。
 
-`topictree.yaml`、清單檔和資料庫指令檔的變更，即使沒有為它們寫路由，也需要使用者確認。紀錄的修復也一樣。資料庫若設有更嚴格的路由，仍依該路由處理。指令檔預設是資料庫根目錄的 `commands.yaml`，可在 `topictree.yaml` 中用 `commands:` 指定其他路徑。若變更移動了指令檔的設定路徑，新舊兩個路徑都適用確認規則。使用者自己的 commit（作者 e-mail 列在 `owners` 底下，且不是在助手的 shell 裡做的）可以通過每一種路由。TopicTree 從不合併 pull request。
+`topictree.yaml`、清單檔和資料庫指令檔的變更，即使沒有為它們寫路由，也需要使用者確認。紀錄的修復也一樣。資料庫若設有更嚴格的路由，仍依該路由處理。指令檔預設是資料庫根目錄的 `commands.yaml`，可在 `topictree.yaml` 中用 `commands:` 指定其他路徑。若變更移動了指令檔的設定路徑，新舊兩個路徑都適用確認規則。使用者自己的 commit（作者 e-mail 列在 `owners` 底下，並在助手執行或 job 之外建立）可以通過每一種路由。TopicTree 從不合併 pull request。
 
 資料夾的寫入模式會擋下它的路由放行的部分內容（見上面的「寫入模式」）。頁面種類可以保護某些段落（只有使用者可以修改）。
 
@@ -271,7 +299,7 @@ sh install.sh --from ./release
 
 已知的限制：
 
-- 區分使用者的 commit 和助手的 commit，依據的是作者 e-mail 和助手的 shell 帶有的變數；這不是安全邊界。`git commit --no-verify` 和 `git push --no-verify` 會跳過 hook，而 git 在快轉合併、cherry-pick、rebase 或 revert 時不執行 commit hook；這類 commit 在 push 前只依作者 e-mail 判斷，所以在 git 身分是使用者本人的機器上，它會被當成使用者的 commit 通過。因此助手不在資料庫資料夾裡執行任何會改變資料庫資料夾的一般 git 指令；skill 裡寫明了這一點。
+- 區分使用者的 commit 和助手的 commit，依據的是作者 e-mail 和用於識別助手 shell、job 和繼承呼叫來源的環境變數；這不是安全邊界。`git commit --no-verify` 和 `git push --no-verify` 會跳過 hook，而 git 在快轉合併、cherry-pick、rebase 或 revert 時不執行 commit hook；這類 commit 在 push 前只依作者 e-mail 判斷，所以在 git 身分是使用者本人的機器上，它會被當成使用者的 commit 通過。因此助手不在資料庫資料夾裡執行任何會改變資料庫資料夾的一般 git 指令；skill 裡寫明了這一點。
 - 確認是在做 commit 時辨認的：跳過 hook 的 commit，在 push 前不會被抓出是未經確認的。
 - TopicTree 自己的 push 會在 `TOPICTREE_PUSH_CHECKED` 裡寫明它檢查過的範圍；把這個變數設成剛好那段範圍的 push，hook 不會再檢查，和 `--no-verify` 一樣。`.git/topictree/scan-cache` 裡的掃描結果，能寫入資料庫資料夾 git 資料夾的人都改得動，hook 從那裡執行的程式副本也一樣。
 - Claude Code 對 `topictree confirm` 的 ask 規則，只比對直接寫成 `topictree confirm …` 的呼叫；用別的寫法（用路徑執行程式、指令字放在變數裡、腳本檔）不會被比對到。`confirm` 仍會拒絕不是這個變更的文字；剩下的只能靠使用者的注意。
