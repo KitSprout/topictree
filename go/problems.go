@@ -168,6 +168,11 @@ var problemText = map[string][2]string{
 	"settings-missing":   {"no such file; every store needs one, with owners.", "restore it; until then the commands that read or write records stop (check, status and sync still run)."},
 	"settings-not-plain": {"not read: %[1]s.", "put a plain file in its place; until then the commands that read or write records stop (check, status and sync still run)."},
 	"no-owners":          {"the file names no owners.", "add owners: with the e-mail commit identities of the people who commit to this store by hand; until then the commands that read or write records stop (check, status and sync still run)."},
+	// user-defined commands
+	"command-invalid":      {"command '%[1]s' is refused: %[2]s.", "correct the command entry."},
+	"command-builtin-name": {"command '%[1]s' is a built-in name.", "choose another command word."},
+	"command-collision":    {"command '%[1]s' also appears in %[2]s; both entries are refused.", "rename or remove one entry."},
+	"commands-unreadable":  {"commands could not be read: %[1]s.", "correct the setting or restore a readable, plain YAML commands file."},
 	// any file of TopicTree's
 	"normalize":     {"the file needs normalizing: %[1]s.", "save it without a byte order mark, with LF line endings, in NFC; until then TopicTree reads it as if it were."},
 	"rule-leak":     {"the line looks like %[1]s.", "take it out: nothing that looks like a key, password or personal contact detail is kept in the store."},
@@ -423,9 +428,13 @@ const kindKeyFix = "name the frontmatter key that holds a page's kind, such as t
 // which reads it, would name a record's header.
 var pageCodes = map[string]string{"rec-yaml": "page-yaml", "rec-header-form": "page-frontmatter-form", "rec-detail-child": "page-detail-child"}
 
-// repairOnly names the store and settings problems that leave writing commands
-// running. Problems of list files never stop them.
-var repairOnly = map[string]bool{"checkout-crlf": true, "field-no-type": true, "normalize": true, "rule-leak": true, "rule-conflict": true}
+// repairOnly names problems that are reported without stopping writing
+// commands. Problems of list files never stop them.
+var repairOnly = map[string]bool{
+	"checkout-crlf": true, "command-builtin-name": true, "command-collision": true,
+	"command-invalid": true, "commands-unreadable": true, "field-no-type": true,
+	"normalize": true, "rule-leak": true, "rule-conflict": true,
+}
 
 // writeFix holds, for the problems whose Fix is worded for a stored file, how
 // a writing command takes the repair; it takes the problem's arguments.

@@ -89,7 +89,7 @@ func run(args []string) (code int) {
 // dispatch runs one command. A kept write (a proposal) is run again through
 // it, by confirm and by status <id>.
 func dispatch(cmd string, rest []string) {
-	if !commands[cmd] {
+	if !isBuiltinWord(cmd) {
 		die("unknown command '%s'; see topictree help", cmd)
 	}
 	if !setsUpItself(cmd, rest) {
@@ -215,7 +215,7 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree update <task> --renumber      a task whose number another machine took meanwhile gets a new one; given alone
   topictree checkbox <page id> [--section '<heading>']   an open checkbox, its one line on stdin
   topictree checkin <path>… [--why '<one line>'] [--set <key>=<value>]… [--test]
-                                          checks in what was edited by hand in the store folder (pages, topictree.yaml, list files, the store's own files); a topic page needs --why, and --set and --test go to its change record
+                                          checks in what was edited by hand in the store folder (pages, topictree.yaml, list files, the commands file, the store's own files); a topic page needs --why, and --set and --test go to its change record
                                           (by the strictest route among the paths: committed and pushed, proposed, or "pr topictree/<id>": a branch for a pull request)
   topictree fix <note id> [--set <key>=<value>]… [--test]   the correction of a note, on stdin
   topictree refile <decision or note id> --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]   why it is filed there, on stdin

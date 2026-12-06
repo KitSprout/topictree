@@ -54,7 +54,7 @@ var (
 
 // The keys of topictree.yaml, by place. The surface listing prints them.
 var (
-	topKeys      = []string{"owners", "format", "timezone", "language", "name", "rules", "skills", "skill", "reminders", "remove_records", "about", "lists", "tree", "detail", "fields", "kinds", "kind_key", "todo", "states", "paths", "operations", "default_route", "refuse", "sync", "author", "trailers", "host"}
+	topKeys      = []string{"owners", "format", "timezone", "language", "name", "rules", "commands", "skills", "skill", "reminders", "remove_records", "about", "lists", "tree", "detail", "fields", "kinds", "kind_key", "todo", "states", "paths", "operations", "default_route", "refuse", "sync", "author", "trailers", "host"}
 	gone2TopKeys = []string{"lists", "todo"} // format 2's: read to name them (key-gone)
 	treeKeys     = []string{"levels"}
 	stateKeys    = []string{"category", "needs"}
@@ -172,6 +172,7 @@ type Settings struct {
 	Language    string
 	Name        string   // the store's name, the same on every machine: what --store and the config file name it by
 	Rules       string   // the file of the store's rules for assistants, a path in the store; "" for none
+	Commands    string   // the store's commands file; "" when the setting cannot be used
 	Removable   bool     // remove_records: true: repair <id> --remove may remove a valid record, as a proposal the user confirms
 	About       []string // what the store is for and what stays out of it, a few lines that kinds prints
 	Lists       string   // the lists folder, ending with /; "" in a format-3 store that gives none
@@ -246,6 +247,7 @@ func defaultStateNeeds(state string) [][]string {
 func defaultSettings() *Settings {
 	s := &Settings{
 		Language:          "en",
+		Commands:          defaultCommandsFile,
 		Skills:            "skills",
 		TopicPageReminder: true,
 		Lists:             "lists/",
@@ -382,27 +384,35 @@ func loadSettings() *Settings {
 		l.add(1, "settings-missing")
 		return s
 	}
+	decodeSettings(s, text)
+	return s
+}
+
+// decodeSettings reads the settings text without changing the reader's source
+// or the patterns in effect for the rest of the store.
+func decodeSettings(s *Settings, text string) {
+	l := &loader{s: s, declared: map[string]bool{}, refuseAt: map[string]int{}, kindAt: map[string]int{}}
 	dec := yaml.NewDecoder(strings.NewReader(text))
 	var doc yaml.Node
 	if err := dec.Decode(&doc); err != nil {
 		if errors.Is(err, io.EOF) { // nothing but comments or blank lines
 			s.NoOwners = true
 			l.add(1, "no-owners")
-			return s
+			return
 		}
 		// The parser's line is the start of what it was reading, and counted its
 		// own way, so the problem is the whole file's and carries its words.
 		s.Broken = true
 		s.ZoneNote = "topictree.yaml cannot be read"
-		l.add(1, "yaml", strings.TrimPrefix(err.Error(), "yaml: "))
-		return s
+		l.add(1, "yaml", strings.TrimSpace(strings.TrimPrefix(err.Error(), "yaml:")))
+		return
 	}
 	var second yaml.Node
 	switch err := dec.Decode(&second); {
 	case err == nil:
 		l.add(second.Line, "documents")
 	case !errors.Is(err, io.EOF):
-		l.add(1, "yaml", strings.TrimPrefix(err.Error(), "yaml: "))
+		l.add(1, "yaml", strings.TrimSpace(strings.TrimPrefix(err.Error(), "yaml:")))
 	}
 	root := &doc
 	if root.Kind == yaml.DocumentNode && len(root.Content) == 1 {
@@ -424,7 +434,6 @@ func loadSettings() *Settings {
 		l.add(1, "no-owners")
 	}
 	sortProblems(s.Problems)
-	return s
 }
 
 // written says whether a value holds anything: a key with nothing after it
@@ -779,6 +788,7 @@ func (l *loader) top(root *yaml.Node) {
 		l.paths3(v)
 	}
 	l.folders3(kindKey != nil, taskState)
+	l.commandsPath(root)
 	l.kindValues(kindKey != nil)
 	if kindKey != nil {
 		l.keyLine = lines["kind_key"]
@@ -852,6 +862,40 @@ func (l *loader) top(root *yaml.Node) {
 		} else {
 			s.HostBad = true
 		}
+	}
+}
+
+// CommandsPath names the repository commands file when its setting is usable.
+func (s *Settings) CommandsPath() string { return s.Commands }
+
+func (l *loader) commandsPath(root *yaml.Node) {
+	line := 1
+	var pointer *yaml.Node
+	fail := func(reason string) {
+		l.s.Commands = ""
+		l.add(line, "commands-unreadable", reason)
+	}
+	for i := 0; i < len(root.Content); i += 2 {
+		key := root.Content[i]
+		if key.Kind != yaml.ScalarNode || key.Value != "commands" {
+			continue
+		}
+		line = key.Line
+		if pointer != nil {
+			fail("the commands setting appears twice")
+			return
+		}
+		pointer = root.Content[i+1]
+		if !commandNodeIs(key, yaml.ScalarNode, "!!str") || !commandNodeIs(pointer, yaml.ScalarNode, "!!str") ||
+			!commandRelativePath(pointer.Value) || !rulesPathOK(pointer.Value) {
+			fail("commands must name a visible, relative file path in the store")
+			return
+		}
+		l.s.Commands = pointer.Value
+	}
+	p := l.s.Commands
+	if l.s.Unread(p) || inFolder(p, l.s.Records) || l.s.Records != "" && p == strings.TrimSuffix(l.s.Records, "/") {
+		fail("the commands file must be outside excluded paths and the records folder")
 	}
 }
 

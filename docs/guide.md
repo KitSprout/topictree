@@ -120,7 +120,7 @@ The store's README describes the format and how to read and write the data by ha
 | Tasks and pages | `add task`, `add <kind>`, `entry <page id>` (`--after-close` on a closed task), `update <id>` (a task's state with its text, a checkbox's state, a page's fields or an entry's field), `checkbox <page id>`, `anchor <entry or checkbox id>` |
 | Lists | `value add <field or list file> <value>` (a value of a field's list or of the tree) |
 | Batches | `batch [--dry-run]`: several writes of records, tasks and pages, one JSON line each on stdin, landed together or not at all ("Jobs and scripts" below) |
-| Hand edits | `checkin <path>…` checks in what was edited in place in the store folder: pages, `topictree.yaml`, list files, the store's own files |
+| Hand edits | `checkin <path>…` checks in what was edited in place in the store folder: pages, `topictree.yaml`, list files, the commands file, the store's own files |
 | Confirmations | `confirm <id> '<text>'`, `discard <id>`, `status <id>` |
 | Sync | `sync`, `sync off`, `sync on`, `resolve`, `resolve --drop <n>` |
 | Checks | `check [--full]`, `check -w <worktree>`, `check file`, `check --staged`, `check changes`, `scan`, `repair <id or path>` |
@@ -182,7 +182,7 @@ A store's settings give folders a route (`route` in a `paths` entry, `default_ro
 - `pr`: the change goes on a branch of its own for a pull request (a merge request on GitLab) that the user merges. `checkin` makes that branch itself (`topictree/<id>`), pushes it, prints `pr topictree/<id>` and exits 1 (3 when the branch could not be pushed: `topictree sync` pushes it); `topictree pr create topictree/<id>` then opens the request. Other writes to such a path are refused and name the worktree.
 - `refused`: only the user changes the path.
 
-Changes to `topictree.yaml` and to the list files need the user's confirmation even where no route is written for them (a stricter route the store sets for them, `pr` or `refused`, applies instead), and so does a repair of a record. The user's own commits (an author e-mail listed under `owners`, made outside an assistant's shell) pass every route. TopicTree never merges a pull request.
+Changes to `topictree.yaml`, list files, and the repository commands file need the user's confirmation even where no route is written for them, as do record repairs. A stricter route the store sets still applies. The commands file is `commands.yaml` at the store root unless `commands:` in `topictree.yaml` names another path. When a change moves the pointer, the confirmation rule covers both paths. The user's own commits (an author e-mail listed under `owners`, made outside an assistant's shell) pass every route. TopicTree never merges a pull request.
 
 A folder's write mode holds back what its route lets through ("Write modes" above). A page kind can protect sections (only the user changes them).
 
@@ -191,7 +191,7 @@ A folder's write mode holds back what its route lets through ("Write modes" abov
 - A folder's writes go straight in when its route is `main`, or when it has no route and the store sets no `default_route`. A folder that a job writes to can take `route: main`.
 - `operations` gives deletes, renames and moves their route, `ask` for each unless set: `operations: {rename: main, move: main}` lets renames and moves go straight in.
 - A folder's write mode `edit` takes any change; `append` and `frozen` turn other changes into proposals.
-- Changes to `topictree.yaml` and to list files are always confirmed, or take a stricter route.
+- Changes to `topictree.yaml`, list files, and the repository commands file take the confirmation route or a stricter route.
 
 Several changes can share one confirmation. Values added to one list file, or files renamed, are made in one edit and checked in with one `topictree checkin <path>…` (a rename names both paths): one proposal, one confirmation. Separate `topictree value add` proposals for one list file can be confirmed one after another. Two check-ins of the same file cannot: once one is confirmed, the other is dropped, since its file has changed.
 
@@ -211,7 +211,7 @@ Changes that two machines made to different parts of one file are combined by gi
 
 ## Hand changes
 
-- **In the store folder**: a page, a task page, `topictree.yaml`, a list file or one of the store's own files is edited in place and checked in with `topictree checkin <path>…` (a topic page with `--why '<one line>'`). Several paths make one commit, by the strictest route among them; `topictree.yaml` and list files wait for the user's confirmation, unless a stricter route sends them to a pull request or refuses them. `checkin` refuses a record in an add-only records folder, whose records change only through their commands.
+- **In the store folder**: a page, a task page, `topictree.yaml`, a list file, the commands file or one of the store's own files is edited in place and checked in with `topictree checkin <path>…` (a topic page with `--why '<one line>'`). Several paths make one commit by the strictest route among them. Changes to `topictree.yaml`, list files, and the commands file wait for the user's confirmation unless a stricter route sends them to a pull request or refuses them. `checkin` refuses a record in an add-only records folder, whose records change only through their commands.
 - A task folder or a folder for a declared page kind can contain an `asset` folder. Give each asset folder its own literal `paths` entry. It inherits the enclosing `write` and `route` unless it sets them. Check in its files with `topictree checkin`. Markdown there is treated as an asset, and only `excluded` can be set as a nested kind.
 - **In a worktree**, for anything larger or for what the store folder's routes hold back: `topictree worktree add <name>` makes `<store folder>.worktrees/<name>` on a branch from the configured branch as the remote has it; `topictree git -w <name> commit` and `push` commit and push it; `topictree check -w <name>` checks the branch as a whole; `topictree pr create <name>` opens the request with the title, a blank line and the description on stdin; after the user's merge, `topictree worktree remove <name>` removes the worktree and the merged branch, on the remote too. `topictree pr view <number>` adds TopicTree's checks of a request's commits, an advisory verdict for the user before the merge.
 

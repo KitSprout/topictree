@@ -120,7 +120,7 @@ sh install.sh --from ./release
 | 任務與頁面 | `add task`、`add <kind>`、`entry <page id>`（已關閉的任務用 `--after-close`）、`update <id>`（任務的狀態連同它的文字、核取方塊的狀態、頁面的欄位或條目的欄位）、`checkbox <page id>`、`anchor <entry or checkbox id>` |
 | 清單 | `value add <field or list file> <value>`（某個欄位清單或主題樹的一個值） |
 | 批次 | `batch [--dry-run]`：一次多筆紀錄、任務與頁面的寫入，從 stdin 每筆一行 JSON，全部一起落地或全都不寫（見下方「Job 與腳本」） |
-| 手動修改 | `checkin <path>…` check in 在資料庫資料夾裡直接修改的內容：頁面、`topictree.yaml`、清單檔、資料庫自己的檔案 |
+| 手動修改 | `checkin <path>…` check in 在資料庫資料夾裡直接修改的內容：頁面、`topictree.yaml`、清單檔、指令檔、資料庫自己的檔案 |
 | 確認 | `confirm <id> '<text>'`、`discard <id>`、`status <id>` |
 | 同步 | `sync`、`sync off`、`sync on`、`resolve`、`resolve --drop <n>` |
 | 檢查 | `check [--full]`、`check -w <worktree>`、`check file`、`check --staged`、`check changes`、`scan`、`repair <id or path>` |
@@ -182,7 +182,7 @@ sh install.sh --from ./release
 - `pr`：變更放在它自己的分支上，開一個 pull request（在 GitLab 上是 merge request），由使用者合併。`checkin` 自己建立那個分支（`topictree/<id>`）、push 它、印出 `pr topictree/<id>`，並以 exit 1 結束（分支無法 push 時是 3：由 `topictree sync` push）；接著用 `topictree pr create topictree/<id>` 開出這個 pull request。對這類路徑的其他寫入都會被拒絕，並指出要用的 worktree。
 - `refused`：只有使用者可以改這個路徑。
 
-`topictree.yaml` 和清單檔的變更，即使沒有為它們寫路由，也需要使用者確認（資料庫若為它們設了更嚴格的路由，即 `pr` 或 `refused`，則改用那個路由）；紀錄的修復也一樣。使用者自己的 commit（作者 e-mail 列在 `owners` 底下，且不是在助手的 shell 裡做的）可以通過每一種路由。TopicTree 從不合併 pull request。
+`topictree.yaml`、清單檔和資料庫指令檔的變更，即使沒有為它們寫路由，也需要使用者確認。紀錄的修復也一樣。資料庫若設有更嚴格的路由，仍依該路由處理。指令檔預設是資料庫根目錄的 `commands.yaml`，可在 `topictree.yaml` 中用 `commands:` 指定其他路徑。若變更移動了指令檔的設定路徑，新舊兩個路徑都適用確認規則。使用者自己的 commit（作者 e-mail 列在 `owners` 底下，且不是在助手的 shell 裡做的）可以通過每一種路由。TopicTree 從不合併 pull request。
 
 資料夾的寫入模式會擋下它的路由放行的部分內容（見上面的「寫入模式」）。頁面種類可以保護某些段落（只有使用者可以修改）。
 
@@ -191,7 +191,7 @@ sh install.sh --from ./release
 - 資料夾的路由是 `main`，或資料夾沒有路由而資料庫也沒設 `default_route` 時，寫入直接進去。排程工作寫入的資料夾可以設 `route: main`。
 - `operations` 為刪除、改名和搬移指定路由，沒設的一律是 `ask`：`operations: {rename: main, move: main}` 讓改名和搬移直接進去。
 - 寫入模式 `edit` 接受任何變更；`append` 和 `frozen` 會把其他變更變成提案。
-- `topictree.yaml` 和清單檔的變更一律要確認，或走更嚴格的路由。
+- `topictree.yaml`、清單檔和資料庫指令檔的變更走確認路由，或更嚴格的路由。
 
 幾個變更可以共用一次確認。加進同一個清單檔的幾個值，或幾個檔案的改名，在一次編輯裡做完，用一個 `topictree checkin <path>…` check in（改名要列出新舊兩個路徑）：一個提案，一次確認。同一個清單檔的幾個 `topictree value add` 提案，可以一個接一個確認。同一個檔案的兩次 check-in 則不行：其中一個確認之後，另一個會被丟棄，因為它的檔案已經變了。
 
@@ -211,7 +211,7 @@ sh install.sh --from ./release
 
 ## 手動修改
 
-- **在資料庫資料夾裡**：頁面、任務頁、`topictree.yaml`、清單檔或資料庫自己的檔案直接修改，再用 `topictree checkin <path>…` check in（主題頁要加 `--why '<one line>'`）。多個路徑合成一個 commit，依其中最嚴格的路由處理；`topictree.yaml` 和清單檔要等使用者確認，除非更嚴格的路由把它們送去 pull request 或拒絕它們。`checkin` 拒絕只能新增的紀錄資料夾裡的紀錄，那裡的紀錄只能透過各自的指令變更。
+- **在資料庫資料夾裡**：頁面、任務頁、`topictree.yaml`、清單檔、指令檔或資料庫自己的檔案直接修改，再用 `topictree checkin <path>…` check in（主題頁要加 `--why '<one line>'`）。多個路徑合成一個 commit，依其中最嚴格的路由處理。`topictree.yaml`、清單檔和指令檔要等使用者確認，除非更嚴格的路由把它們送去 pull request 或拒絕它們。`checkin` 拒絕只能新增的紀錄資料夾裡的紀錄，那裡的紀錄只能透過各自的指令變更。
 - 任務資料夾或自訂頁面種類的資料夾可以包含 `asset` 資料夾。每個資產資料夾都要用實際路徑各寫一個 `paths` 項目。未指定的 `write` 和 `route` 會沿用上層設定。用 `topictree checkin` 納入資產檔案。裡面的 Markdown 會當成資產，更深一層的種類只能指定為 `excluded`。
 - **在 worktree 裡**，處理較大的修改，或資料庫資料夾的路由擋下的內容：`topictree worktree add <name>` 從遠端上設定的分支建立一個分支，放在 `<store folder>.worktrees/<name>`；`topictree git -w <name> commit` 和 `push` 用來 commit 和 push；`topictree check -w <name>` 檢查整個分支；`topictree pr create <name>` 開出 pull request，標題、一個空行和說明從 stdin 傳入；使用者合併後，`topictree worktree remove <name>` 移除 worktree 和已合併的分支，遠端上的也一起移除。`topictree pr view <number>` 會附上 TopicTree 對該 pull request 各個 commit 的檢查結果，作為給使用者在合併前參考的建議判斷。
 

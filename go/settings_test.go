@@ -342,6 +342,12 @@ func TestSettingsProblems(t *testing.T) {
 		check      func(t *testing.T, s *Settings)
 	}{
 		{"not a map", "- owners\n", []string{"1 top", "1 no-owners"}, nil},
+		{"invalid commands pointer", head3 + "commands: .private/commands.yaml\n", []string{"4 commands-unreadable"},
+			func(t *testing.T, s *Settings) {
+				if s.CommandsPath() != "" {
+					t.Errorf("invalid pointer should disable repository commands: %q", s.CommandsPath())
+				}
+			}},
 		{"a second document", head3 + "---\nlanguage: de\n", []string{"4 documents"},
 			func(t *testing.T, s *Settings) {
 				if s.Language != "en" {
@@ -784,8 +790,9 @@ func TestSettingsProblems(t *testing.T) {
 				if strings.Contains(p.Msg+p.Fix, "%!") {
 					t.Errorf("a wording is missing an argument: %v", p)
 				}
-				if p.Stops == (p.Code == "field-no-type") {
-					t.Errorf("only a missing type leaves writing commands running: %v", p)
+				keepsWriting := p.Code == "field-no-type" || p.Code == "commands-unreadable"
+				if p.Stops == keepsWriting {
+					t.Errorf("unexpected write-blocking flag: %v", p)
 				}
 			}
 			if r.check != nil {
@@ -797,6 +804,9 @@ func TestSettingsProblems(t *testing.T) {
 	for code := range problemText {
 		// A page's problems are TestPageProblems'.
 		if code == "checkout-crlf" { // TestStoreProblems covers the checkout.
+			continue
+		}
+		if strings.HasPrefix(code, "command-") { // TestCommands covers command entries.
 			continue
 		}
 		if !strings.HasPrefix(code, "list-") && !strings.HasPrefix(code, "rec-") && !strings.HasPrefix(code, "page-") && !produced[code] {
