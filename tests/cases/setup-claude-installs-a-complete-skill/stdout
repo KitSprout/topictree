@@ -1,3 +1,20 @@
-Claude Code: wrote the skill <run>/claude/skills/topictree.
-Claude Code: permission entries would change in <run>/claude/settings.json. Run topictree setup claude to update them.
+Claude Code: installed the skill <run>/claude/skills/topictree (new):
+  added    .sources
+  added    SKILL.md (store skills/SKILL.md)
+  added    VERSION
+  added    reference.md (store skills/reference.md)
+Claude Code: would add to the permissions lists of <run>/claude/settings.json:
+  allow: Bash(topictree *)
+  allow: Read(/<store>/**)
+  allow: Edit(/<store>/**)
+  allow: Read(/<store>.worktrees/**)
+  allow: Edit(/<store>.worktrees/**)
+  ask: Bash(topictree confirm *)
+  ask: Bash(topictree init *)
+  ask: Bash(topictree setup *)
+  ask: Bash(topictree identity *)
+  ask: Bash(topictree deinit *)
+  deny: Read(/<store>.key/**)
+  deny: Edit(/<store>.key/**)
+Run topictree setup claude to update those permissions.
 A new Claude Code session loads the skill.

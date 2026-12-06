@@ -1,6 +1,22 @@
 Claude Code: left the hand-pinned old skill <run>/claude/skills/topictree as it is.
   Move <run>/claude/skills/topictree aside and run topictree setup claude again.
-Claude Code: wrote the skill <run>/claude/skills/calendar.
-Claude Code: permission entries would change in <run>/claude/settings.json. Run topictree setup claude to update them.
+Claude Code: installed the skill <run>/claude/skills/calendar (new):
+  added    .sources
+  added    SKILL.md (store skills/calendar/SKILL.md)
+  added    VERSION
+Claude Code: would add to the permissions lists of <run>/claude/settings.json:
+  allow: Bash(topictree *)
+  allow: Read(/<store>/**)
+  allow: Edit(/<store>/**)
+  allow: Read(/<store>.worktrees/**)
+  allow: Edit(/<store>.worktrees/**)
+  ask: Bash(topictree confirm *)
+  ask: Bash(topictree init *)
+  ask: Bash(topictree setup *)
+  ask: Bash(topictree identity *)
+  ask: Bash(topictree deinit *)
+  deny: Read(/<store>.key/**)
+  deny: Edit(/<store>.key/**)
+Run topictree setup claude to update those permissions.
 skills/decisions.md: no template marker: base unknown, no update notices; topictree skill rebase decisions adds them.
 A new Claude Code session loads the skill.

@@ -17,10 +17,11 @@ import (
 )
 
 const (
-	sharedSkill    = "topictree"
-	skillSources   = ".sources"
-	splitSkillsAt  = "0.11.0"
-	descriptionMax = 1536
+	sharedSkill          = "topictree"
+	skillSources         = ".sources"
+	skillSourceSeparator = " <- "
+	splitSkillsAt        = "0.11.0"
+	descriptionMax       = 1536
 )
 
 var templates = []string{"decisions", "notes-tasks", "topics", "topic-pages"}
@@ -182,7 +183,7 @@ func planSkills(stores []storeEntry) (skillLayout, error) {
 	for _, p := range layout.folders {
 		hashes := map[string]string{"VERSION": skillHash(skillVersion())}
 		for n, f := range p.files {
-			hashes[n+" <- "+f.path] = skillHash(f.text)
+			hashes[n+skillSourceSeparator+f.path] = skillHash(f.text)
 		}
 		for _, f := range p.description {
 			hashes[f.path] = skillHash(f.text)

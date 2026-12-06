@@ -2517,12 +2517,13 @@ claudeSetup:
     could not lock Claude Code's setup at %s: %v. Nothing was added.
     could not add TopicTree's permission entries to %s: %v. Nothing was added.
     could not set up Claude Code's skills: %v
-    Claude Code: would update permission entries in %s.
-    Claude Code: permission entries would change in %s. Run topictree setup claude to update them.
-    could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.
+    could not preview TopicTree's permission entries in %s: %v. Nothing changed.
+    Claude Code: could not preview permission entries in %s (%v). Run topictree setup claude to update those permissions.
     Claude Code: %s already holds TopicTree's permission entries; nothing changed there.
+    Claude Code: would add to the permissions lists of %s:
+    Run topictree setup claude to update those permissions.
+    could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.
     Claude Code: added to the permissions lists of %s:
-      %s
     The file as it was is kept in %s; to undo, remove these entries or copy that file back.
     The file is new; to undo, delete it.
     A new Claude Code session loads the skill.
@@ -3803,6 +3804,12 @@ deinitClaude:
     Claude Code: took out of the permissions lists of %s:
       %s
     The file as it was is kept in %s.
+describeSkillUpdate:
+    added
+    changed
+    removed
+    kept
+     (not TopicTree's)
 dieAt:
     TT_TEST_DIE
 dirOf:
@@ -3935,7 +3942,7 @@ earlierVersion:
     cat-file
     -p
     :
-editSettingsLocked:
+editPermissionEntries:
     it is not a JSON object (%v)
     permissions
     its permissions is not a JSON object (%v)
@@ -3944,6 +3951,7 @@ editSettingsLocked:
     deny
     its permissions.%s is not a list (%v)
     : 
+editSettingsLocked:
       
     .topictree-backup-
     20060102-150405
@@ -4683,11 +4691,6 @@ hasRemote:
     remote
     get-url
     origin
-hasRules:
-    permissions
-    allow
-    ask
-    deny
 headSettings:
     HEAD
 headSource:
@@ -6665,7 +6668,6 @@ planSkills:
     could not read the skill settings of the store at %s: %w
     -
     VERSION
-     <- 
 pointerHead:
     > Read this page through topictree now 
 pointerKinds:
@@ -7086,6 +7088,8 @@ printKinds:
       Needs: %s\n
     no values
       Owner values (%s): %s\n
+printPermissionEntries:
+      %s
 printProblems:
     Missing list files, each read as an empty list: %s.\n
     No problems.
@@ -7800,16 +7804,11 @@ pushOutput:
     %s
      
 putSkill:
-    Claude Code: would keep local files in %s:
-      %s
-    Claude Code: would write the skill %s.
     %s changed during setup; run topictree setup claude again
     .topictree-
     new
     old
     %w; the previous skill is in %s: %v
-    Claude Code: wrote the skill %s.
-    Claude Code: kept local files in %s:
 quoteAll:
     "
     , 
@@ -8729,6 +8728,11 @@ singleKeys:
 skillFileParents:
     .
     /
+skillFileSource:
+    assistant/templates/
+     (template %s)
+    .md
+     (store %s)
 skillFirstLine:
     \n
     \r
@@ -8778,6 +8782,8 @@ skillPlan.assemble:
     {{situations}}
     \n
     ---\nname: %s\ndescription: %s\n---\n\n# TopicTree store %s\n\nFollow the [TopicTree core skill](../topictree/SKILL.md). Use `--store %s` after the command word and run `topictree rules --store %s` before the session's first write.\n\n%s
+skillSourceSeparator:
+     <- 
 skillSources:
     .sources
 skillSourcesText:
@@ -8827,6 +8833,24 @@ skillStore.readWhole:
     %s cannot be installed as a skill file
 skillStore.templateOpt:
      --store 
+skillUpdate.print:
+    Claude Code: the skill %s is unchanged.
+     (new)
+     (topictree %s -> %s)
+    Claude Code: would install the skill %s%s:
+    Claude Code: would update the skill %s%s:
+    Claude Code: installed the skill %s%s:
+    Claude Code: updated the skill %s%s:
+    added
+    would add
+    changed
+    would change
+    removed
+    would remove
+    kept
+    would keep
+      %-12s  %s%s
+      %-7s  %s%s
 skillUsage:
     topictree skill list | skill copy <template> | skill diff <template> | skill rebase <template>
 skillVersion:
@@ -9468,10 +9492,15 @@ updateItem:
 updateSkills:
     skills
     Claude Code: left %s as it is: setup has no record of installing it; move it aside if it is no longer used.
-    Claude Code: would remove the skill %s.
-    Claude Code: removed the skill %s.
+    no longer in the skill layout for the configured stores
+    -
+    setup now uses the single-store skill layout
+    Claude Code: would remove the skill %s (%s).
+    Claude Code: removed the skill %s (%s).
     /
-    Claude Code: would update %s.
+    changed
+    added
+    removed
 updateUsage:
     topictree update <id> [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--set <key>=<value>]…; a task's state: topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <entry field>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>], with the text on stdin; a checkbox's state: topictree update <checkbox id> --set state=<s>; an entry's field: topictree update <entry id> --set <field>=<value> [--was <old value> | --was-pending]; a number taken on the remote: topictree update <task> --renumber
 usableSettings:
@@ -9971,7 +10000,7 @@ resolve.go: fmt os path/filepath sort strconv strings time
 scancache.go: crypto/sha1 encoding/hex os path/filepath sort strconv strings
 settings.go: errors fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm io os regexp strconv strings time time/tzdata unicode
 setup.go: os path/filepath regexp sort strings
-skill_install.go: encoding/json fmt maps os path path/filepath slices strings
+skill_install.go: bytes encoding/json fmt maps os path path/filepath slices strings
 skill_templates.go: bytes fmt os path/filepath strings
 skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
 source.go: fmt golang.org/x/text/unicode/norm os path sort strconv strings time

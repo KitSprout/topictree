@@ -1,3 +1,4 @@
+Claude Code: the skill <run>/claude/skills/topictree is unchanged.
 Claude Code: added to the permissions lists of <run>/claude/settings.json:
   allow: Bash(topictree *)
   allow: Read(/<store>/**)

@@ -1,1 +1,4 @@
-Claude Code: wrote the skill <run>/claude/skills/topictree-home.
+Claude Code: updated the skill <run>/claude/skills/topictree-home:
+  added    .sources
+  added    checklist.md (store skills/checklist.md)
+  changed  SKILL.md

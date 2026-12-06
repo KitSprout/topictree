@@ -614,10 +614,18 @@ RC=$?
 CC="$W/claude16"
 mkdir -p "$CC"
 printf '{\n  "model": "opus",\n  "permissions": {\n    "allow": ["Bash(git status)"],\n    "defaultMode": "auto"\n  }\n}\n' >"$CC/settings.json"
+cp "$CC/settings.json" "$W/settings-before"
+OUT=$(PATH="$TT_TEST_LINK_DIR:$PATH" CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" setup claude --check 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && has "would install the skill $CC/skills/topictree (new):" && has "would add     decisions.md (template decisions)" &&
+	has "would add to the permissions lists of $CC/settings.json:" && has "  ask: Bash(topictree deinit *)" &&
+	[ ! -e "$CC/skills" ] && cmp -s "$CC/settings.json" "$W/settings-before" &&
+	ok "S16 check lists the skill files and permission entries it would add without writing" || no "S16 check ($RC)"
 OUT=$(PATH="$TT_TEST_LINK_DIR:$PATH" CLAUDE_CONFIG_DIR="$CC" TT_TEST_NOW=2026-11-24T15:00:00Z $TSH "$TT" setup claude 2>&1 </dev/null)
 RC=$?
 show S16
 [ "$RC" = 0 ] && [ -f "$CC/skills/topictree/SKILL.md" ] && [ -f "$CC/skills/topictree/stops.md" ] && grep -q -x "topictree $VER" "$CC/skills/topictree/VERSION" &&
+	has "installed the skill $CC/skills/topictree (new):" && has "  added    decisions.md (template decisions)" &&
 	grep -q '"Bash(git status)"' "$CC/settings.json" && grep -q '"defaultMode": "auto"' "$CC/settings.json" && grep -q '"model": "opus"' "$CC/settings.json" &&
 	grep -q '"Bash(topictree confirm \*)"' "$CC/settings.json" && grep -q '"Bash(tt \*)"' "$CC/settings.json" && grep -q -F "\"Read(/$W/S16.key/**)\"" "$CC/settings.json" &&
 	[ -f "$CC/settings.json.topictree-backup-20261124-150000" ] && has "added to the permissions lists of $CC/settings.json:" && has "  ask: Bash(topictree confirm *)" && has "  ask: Bash(topictree setup *)" &&
@@ -625,7 +633,7 @@ show S16
 grep -q '^description: "Use before .*Rules in every TopicTree store: (1) ' "$CC/skills/topictree/SKILL.md" && ! grep -q '{{rules}}' "$CC/skills/topictree/SKILL.md" && ok "S16g the skill's description says when to use it first, then the shared rules" || no "S16g"
 OUT=$(PATH="$TT_TEST_LINK_DIR:$PATH" CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" setup claude 2>&1 </dev/null)
 RC=$?
-[ "$RC" = 0 ] && has "already holds TopicTree's permission entries; nothing changed there" && [ "$(ls "$CC" | grep -c topictree-backup)" = 1 ] && ok "S16h a second setup claude adds nothing and makes no second backup" || no "S16h ($RC)"
+[ "$RC" = 0 ] && has "the skill $CC/skills/topictree is unchanged." && has "already holds TopicTree's permission entries; nothing changed there" && [ "$(ls "$CC" | grep -c topictree-backup)" = 1 ] && ok "S16h a second setup claude adds nothing and makes no second backup" || no "S16h ($RC)"
 printf 'topictree 0.0.1\n' >"$CC/skills/topictree/VERSION"
 printf 'old\n' >"$CC/skills/topictree/SKILL.md"
 OUT=$(CLAUDE_CONFIG_DIR="$CC" TT_STALE=999999 $TSH "$TT" topic list 2>&1 </dev/null)
@@ -639,6 +647,7 @@ RC=$?
 OUT=$(CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" setup claude --skills 2>&1 </dev/null)
 RC=$?
 [ "$RC" = 0 ] && grep -q -x "topictree $VER" "$CC/skills/topictree/VERSION" && grep -q '^name: topictree$' "$CC/skills/topictree/SKILL.md" &&
+	has "updated the skill $CC/skills/topictree (topictree 0.0.1 -> $VER):" && has "  changed  SKILL.md" &&
 	ok "S16 setup updates the stale skill explicitly" || no "S16 explicit update ($RC)"
 mkdir -p "$W/claude16b/skills/topictree"
 printf 'mine\n' >"$W/claude16b/skills/topictree/SKILL.md"
@@ -2699,15 +2708,28 @@ if [ -f "$W/rel71/SHA256SUMS" ]; then
 	printf '{"model":"custom"}\n' >"$W/claude71/settings.json"
 	OUT=$(TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71" TT_DOWNLOAD_BASE="file://$W/missing-rel71" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
 	RC=$?
-	[ "$RC" = 0 ] && [ -f "$W/claude71/skills/topictree/.sources" ] && [ "$(cat "$W/claude71/settings.json")" = '{"model":"custom"}' ] && has "permission entries would change" &&
+	[ "$RC" = 0 ] && [ -f "$W/claude71/skills/topictree/.sources" ] && [ "$(cat "$W/claude71/settings.json")" = '{"model":"custom"}' ] &&
+		has "installed the skill $W/claude71/skills/topictree (new):" && has "  added    decisions.md (template decisions)" &&
+		has "would add to the permissions lists of $W/claude71/settings.json:" && has "  ask: Bash(topictree deinit *)" && has "Run topictree setup claude" &&
 		ok "S71f offline install uses the folder, updates skills, and leaves permissions alone" || no "S71f ($RC)"
 	if command -v curl >/dev/null 2>&1; then
 		mkdir -p "$W/claude71download"
 		OUT=$(TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71download" TT_DOWNLOAD_BASE="file://$W/rel71" $TSH "$BASE/../install.sh" --dir "$W/inst71download" 2>&1 </dev/null)
 		RC=$?
 		[ "$RC" = 0 ] && [ -f "$W/claude71download/skills/topictree/.sources" ] && [ ! -e "$W/claude71download/settings.json" ] &&
+			has "installed the skill $W/claude71download/skills/topictree (new):" &&
+			has "would add to the permissions lists of $W/claude71download/settings.json:" &&
 			ok "S71g downloaded install updates skills only" || no "S71g ($RC)"
 	fi
+	mkdir -p "$W/A/skills/calendar"
+	printf '# Calendar\n' >"$W/A/skills/calendar/SKILL.md"
+	printf 'Local notes.\n' >"$W/claude71/skills/topictree/schedule.md"
+	printf 'when: Checking a schedule.\n\nCheck the schedule.\n' >"$W/A/skills/schedule.md"
+	OUT=$(TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 0 ] && has "installed the skill $W/claude71/skills/calendar (new):" && has "added    SKILL.md (store skills/calendar/SKILL.md)" &&
+		has "Claude Code skill setup did not finish." && grep -qx 'Local notes.' "$W/claude71/skills/topictree/schedule.md" &&
+		ok "S71 install prints skill changes made before a later setup failure" || no "S71 partial skill setup ($RC)"
 	rm -rf "$W/claude71/skills"
 	printf 'blocked\n' >"$W/claude71/skills"
 	OUT=$(TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)

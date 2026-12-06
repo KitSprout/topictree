@@ -135,42 +135,20 @@ func initClaude3(copy string) {
 // hasRules says whether a settings file holds every entry of r.
 func hasRules(path string, r permissionRules) bool {
 	b, err := os.ReadFile(path)
-	if err != nil || settingsShape(b) != nil {
-		return false // a file the merge would refuse is not set up either
-	}
-	// read with the merge's own exact keys (a Permissions beside permissions is
-	// not it)
-	kvs, err := decodeObject(b)
 	if err != nil {
 		return false
 	}
-	pi := memberAt(kvs, "permissions")
-	if pi < 0 {
-		return false
+	_, added, err := editPermissionEntries(b, r, false)
+	return err == nil && len(added) == 0
+}
+
+func previewSettings(path string, r permissionRules) ([]string, error) {
+	b, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
 	}
-	perm, err := decodeObject(kvs[pi].Val)
-	if err != nil {
-		return false
-	}
-	for _, l := range []struct {
-		name string
-		want []string
-	}{{"allow", r.Allow}, {"ask", r.Ask}, {"deny", r.Deny}} {
-		have := map[string]bool{}
-		if li := memberAt(perm, l.name); li >= 0 {
-			var items []string
-			_ = json.Unmarshal(perm[li].Val, &items)
-			for _, h := range items {
-				have[h] = true
-			}
-		}
-		for _, w := range l.want {
-			if !have[w] {
-				return false
-			}
-		}
-	}
-	return true
+	_, added, err := editPermissionEntries(b, r, false)
+	return added, err
 }
 
 // ---- the merge into settings.json
@@ -371,22 +349,50 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 	if rerr != nil && !os.IsNotExist(rerr) {
 		return nil, "", rerr
 	}
-	if existed {
-		if err := settingsShape(orig); err != nil {
-			return nil, "", err
-		}
+	kvs, added, err := editPermissionEntries(orig, r, drop)
+	if err != nil || len(added) == 0 {
+		return nil, "", err
 	}
-	var kvs []jsonKV
-	if existed && len(bytes.TrimSpace(orig)) > 0 {
+	var out bytes.Buffer
+	if err := json.Indent(&out, encodeObject(kvs), "", "  "); err != nil {
+		return nil, "", err
+	}
+	out.WriteByte('\n')
+	mode := os.FileMode(0o644)
+	if existed {
+		if fi, err := os.Stat(path); err == nil {
+			mode = fi.Mode().Perm()
+		}
+		now, _ := clock()
+		// A backup already there (a setup in the same second), or a link at its
+		// name, is never replaced: the name is taken by creating the file.
+		if backup, err = newBackup(path+".topictree-backup-"+now.Format("20060102-150405"), orig, mode); err != nil {
+			return nil, "", fmt.Errorf("could not back it up (%v)", err)
+		}
+	} else if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, "", err
+	}
+	if err := writeAtomic(path, out.Bytes(), mode); err != nil {
+		return nil, backup, err
+	}
+	return added, backup, nil
+}
+
+// editPermissionEntries computes the settings edit for both previews and writes.
+func editPermissionEntries(orig []byte, r permissionRules, drop bool) (kvs []jsonKV, added []string, err error) {
+	if err := settingsShape(orig); err != nil {
+		return nil, nil, err
+	}
+	if len(bytes.TrimSpace(orig)) > 0 {
 		if kvs, err = decodeObject(orig); err != nil {
-			return nil, "", fmt.Errorf("it is not a JSON object (%v)", err)
+			return nil, nil, fmt.Errorf("it is not a JSON object (%v)", err)
 		}
 	}
 	pi := memberAt(kvs, "permissions")
 	var perm []jsonKV
 	if pi >= 0 {
 		if perm, err = decodeObject(kvs[pi].Val); err != nil {
-			return nil, "", fmt.Errorf("its permissions is not a JSON object (%v)", err)
+			return nil, nil, fmt.Errorf("its permissions is not a JSON object (%v)", err)
 		}
 	}
 	for _, l := range []struct {
@@ -397,7 +403,7 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 		var items []json.RawMessage
 		if li >= 0 {
 			if err := json.Unmarshal(perm[li].Val, &items); err != nil {
-				return nil, "", fmt.Errorf("its permissions.%s is not a list (%v)", l.name, err)
+				return nil, nil, fmt.Errorf("its permissions.%s is not a list (%v)", l.name, err)
 			}
 		}
 		have := map[string]bool{}
@@ -451,36 +457,14 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 		}
 	}
 	if len(added) == 0 {
-		return nil, "", nil
+		return kvs, nil, nil
 	}
 	if pi >= 0 {
 		kvs[pi].Val = encodeObject(perm)
 	} else {
 		kvs = append(kvs, jsonKV{"permissions", encodeObject(perm)})
 	}
-	var out bytes.Buffer
-	if err := json.Indent(&out, encodeObject(kvs), "", "  "); err != nil {
-		return nil, "", err
-	}
-	out.WriteByte('\n')
-	mode := os.FileMode(0o644)
-	if existed {
-		if fi, err := os.Stat(path); err == nil {
-			mode = fi.Mode().Perm()
-		}
-		now, _ := clock()
-		// A backup already there (a setup in the same second), or a link at its
-		// name, is never replaced: the name is taken by creating the file.
-		if backup, err = newBackup(path+".topictree-backup-"+now.Format("20060102-150405"), orig, mode); err != nil {
-			return nil, "", fmt.Errorf("could not back it up (%v)", err)
-		}
-	} else if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, "", err
-	}
-	if err := writeAtomic(path, out.Bytes(), mode); err != nil {
-		return nil, backup, err
-	}
-	return added, backup, nil
+	return kvs, added, nil
 }
 
 // jsonString quotes s as a JSON string, escaping only quote marks,

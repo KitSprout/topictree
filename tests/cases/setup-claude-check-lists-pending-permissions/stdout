@@ -1,0 +1,4 @@
+Claude Code: would update the skill <run>/claude/skills/topictree:
+  would change  SKILL.md
+Claude Code: would add to the permissions lists of <run>/claude/settings.json:
+  ask: Bash(topictree deinit *)

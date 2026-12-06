@@ -1,0 +1,6 @@
+set -eu
+D="$(dirname "$1")/claude/skills/topictree"
+test -f "$D/decisions.md"
+test ! -e "$D/retired.md"
+grep -q '^name: topictree$' "$D/SKILL.md"
+cat "$D/local.md"

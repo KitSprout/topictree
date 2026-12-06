@@ -132,10 +132,13 @@ main() {
 	cp "$tmp/$asset" "$dir/.$name.new.$$" || die "cannot write in $dir"
 	mv -f "$dir/.$name.new.$$" "$dir/$name" || die "cannot put $name in $dir"
 	say "Installed $dir/$name: $("$dir/$name" version 2>/dev/null | head -n 1)"
-	if skill_output=$("$dir/$name" setup claude --skills 2>&1 </dev/null); then
-		[ -z "$skill_output" ] || say "$skill_output"
-	else
-		say "Claude Code skills were not updated. Run topictree setup claude once Claude Code and the store are ready."
+	skill_status=0
+	skill_output=$("$dir/$name" setup claude --skills 2>"$tmp/claude-setup.err" </dev/null) || skill_status=$?
+	[ -z "$skill_output" ] || say "$skill_output"
+	if [ "$skill_status" -ne 0 ]; then
+		say "Claude Code skill setup did not finish. Run topictree setup claude once Claude Code and the store are ready."
+	elif [ -s "$tmp/claude-setup.err" ]; then
+		cat "$tmp/claude-setup.err"
 	fi
 	case ":${PATH:-}:" in
 	*":$dir:"*) ;;
