@@ -46,7 +46,7 @@ func (s installedSkill) legacyFiles(name string) []string {
 		return nil
 	}
 	if name == sharedSkill {
-		return []string{"SKILL.md", "VERSION", "folder.md", "rules.md", "stops.md"}
+		return []string{"SKILL.md", "VERSION", "folder.md", "stops.md"}
 	}
 	if suffix, ok := strings.CutPrefix(name, sharedSkill+"-"); ok && storeNameOK(suffix) {
 		return []string{"SKILL.md", "VERSION"}

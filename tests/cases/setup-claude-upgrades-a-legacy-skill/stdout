@@ -1,6 +1,7 @@
 Claude Code: wrote the skill <run>/claude/skills/topictree.
 Claude Code: kept local files in <run>/claude/skills/topictree:
   local.md
+  rules.md
 Claude Code: added to the permissions lists of <run>/claude/settings.json:
   allow: Bash(topictree *)
   allow: Read(/<store>/**)
