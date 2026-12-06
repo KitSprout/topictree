@@ -52,11 +52,13 @@ func TestCommandProposalProcess(t *testing.T) {
 			case slices.Contains(args, "ls-tree"):
 				return "100755 blob " + commandTestCommit + "\tscript\x00", nil
 			case slices.Contains(args, "status"):
+				return "", nil // the index can hide edits to the script
+			case slices.Contains(args, "hash-object"):
 				b, err := os.ReadFile(filepath.Join(store, "script"))
 				if string(b) != "#!/bin/sh\necho run >> ran\n" {
-					return " M script\x00", err
+					return strings.Repeat("f", 40) + "\n", err
 				}
-				return "", err
+				return commandTestCommit + "\n", err
 			}
 		}
 		return readCommands(args...)

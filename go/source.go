@@ -166,34 +166,94 @@ func (d diskSource) allFiles() []string {
 // eolIndex holds git's index line-ending fields, loaded on the first lookup.
 type eolIndex struct {
 	fields map[string]string
+	loaded bool
 }
 
-func (e *eolIndex) index(rel string) (field string, held bool) {
-	if e == nil {
-		e = &eolIndex{}
+func eolTextPath(rel string) bool {
+	switch path.Ext(rel) {
+	case ".md", ".yaml", ".yml":
+		return true
 	}
-	if e.fields == nil {
-		e.fields = map[string]string{}
-		// Git reads working files for --eol, including attachments. Limit
-		// the scan to the text file extensions used by the store.
-		if out, err := git("ls-files", "--eol", "-z", "--", "*.md", "*.yaml", "*.yml"); err == nil {
-			for entry := range strings.SplitSeq(out, "\x00") {
-				meta, p, ok := strings.Cut(entry, "\t")
-				end := strings.IndexByte(meta, ' ')
-				if _, seen := e.fields[p]; ok && end >= 0 && !seen { // keep the first stage of an unmerged path
-					e.fields[p] = meta[:end]
+	return false
+}
+
+// Git reads working-file contents for --eol. Limit the batch to store text
+// extensions and apply the working settings even if reading those settings
+// triggered the lookup.
+func (d diskSource) eolPathspecs() []string {
+	specs := []string{"*.md", "*.yaml", "*.yml"}
+	text, err := readDiskCommandsFile(".", settingsFile, maxListSize)
+	if os.IsNotExist(err) {
+		return specs
+	}
+	if err != nil {
+		return nil
+	}
+	s := defaultSettings()
+	decodeSettings(s, normalizeText([]byte(text)))
+	for _, rule := range s.Paths {
+		if !rule.Closed && rule.Kind != "excluded" {
+			continue
+		}
+		// A more specific kind can reopen part of an excluded folder.
+		// In that case exclude only the tracked paths still unread there.
+		if strings.HasSuffix(rule.Path, "/") && slices.ContainsFunc(s.Paths, func(child PathRule) bool {
+			return child.Path != rule.Path && inFolder(child.Path, rule.Path) && child.Kind != "" && child.Kind != "excluded" && !child.Closed
+		}) {
+			for p := range d.held {
+				if inFolder(p, rule.Path) && eolTextPath(p) && s.Unread(p) {
+					specs = append(specs, ":(exclude,literal)"+p)
 				}
 			}
+		} else if strings.HasSuffix(rule.Path, "/") || d.held[rule.Path] {
+			specs = append(specs, ":(exclude,literal)"+rule.Path)
 		}
 	}
-	field, held = e.fields[rel]
+	slices.Sort(specs[3:])
+	return slices.Compact(specs)
+}
+
+func readEOLFields(args ...string) map[string]string {
+	out, err := git(args...)
+	if err != nil {
+		return nil
+	}
+	fields := map[string]string{}
+	for entry := range strings.SplitSeq(out, "\x00") {
+		meta, p, ok := strings.Cut(entry, "\t")
+		end := strings.IndexByte(meta, ' ')
+		if _, seen := fields[p]; ok && end >= 0 && !seen { // keep the first stage of an unmerged path
+			fields[p] = meta[:end]
+		}
+	}
+	return fields
+}
+
+func (d diskSource) eolField(rel string) (field string, held bool) {
+	if !eolTextPath(rel) {
+		return "", false
+	}
+	if e := d.eol; e != nil && d.held != nil {
+		if !e.loaded {
+			e.loaded = true
+			if specs := d.eolPathspecs(); specs != nil {
+				e.fields = readEOLFields(append([]string{"ls-files", "--eol", "-z", "--"}, specs...)...)
+			}
+		}
+		if e.fields != nil {
+			field, held = e.fields[rel]
+			return field, held
+		}
+	}
+	// Without a usable batch, check only the file already read by TopicTree.
+	field, held = readEOLFields("--literal-pathspecs", "ls-files", "--eol", "-z", "--", rel)[rel]
 	return field, held
 }
 
 // crlfKept checks what git's index holds for the file: a checkout that turns
 // LF into CRLF does not make the file one that needs normalizing.
 func (d diskSource) crlfKept(rel string) bool {
-	field, held := d.eol.index(rel)
+	field, held := d.eolField(rel)
 	if !held {
 		return !crlfOnCommit(rel) // untracked or outside the batch: what git would commit
 	}

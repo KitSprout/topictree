@@ -2472,6 +2472,8 @@ checkAgentProgram:
     status
     --porcelain
     --untracked-files=all
+    hash-object
+    --no-filters
     run program %q differs from HEAD. Use the committed script or check in the edit
 checkIn3:
     %s lies in the records folder %s: records are written by their commands (topictree add decision, add note, fix, refile, topic). Nothing written.
@@ -4083,6 +4085,20 @@ diskSource.crlfKept:
 diskSource.entries:
     /
     dir
+diskSource.eolField:
+    ls-files
+    --eol
+    -z
+    --
+    --literal-pathspecs
+diskSource.eolPathspecs:
+    *.md
+    *.yaml
+    *.yml
+    .
+    excluded
+    /
+    :(exclude,literal)
 dispatch:
     confirm
     discard
@@ -4286,16 +4302,10 @@ entryValue:
     --set %s: '%s' is retired in %s: it takes no new entries
     link
     --set %s: '%s' is not a link
-eolIndex.index:
-    ls-files
-    --eol
-    -z
-    --
-    *.md
-    *.yaml
-    *.yml
-    \x00
-    \t
+eolTextPath:
+    .md
+    .yaml
+    .yml
 errLocked:
     locked
 escapeConfirmText:
@@ -8357,6 +8367,9 @@ readConfigStrict:
 readDiskCommandsFile:
     opening %q: %v
     %q changed while opening it
+readEOLFields:
+    \x00
+    \t
 readKept:
     %s is a folder: name the files to check in. Nothing written.
     %v. Nothing written.

@@ -2,8 +2,11 @@ package main
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -92,6 +95,38 @@ func TestBuildLaunchPaths(t *testing.T) {
 				t.Fatalf("accepted run %q with cwd %q", tc.program, tc.cwd)
 			}
 		})
+	}
+}
+
+func TestLaunchAbsoluteProgramThroughSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires Unix executable paths")
+	}
+	store := t.TempDir()
+	for path, script := range map[string]string{
+		"target/run": "#!/bin/sh\nexit 0\n",
+		"run":        "#!/bin/sh\nexit 42\n",
+	} {
+		path = filepath.Join(store, path)
+		writeCommandTestFile(t, path, script)
+		if err := os.Chmod(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(store, "target", "child"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("target/child", filepath.Join(store, "link")); err != nil {
+		t.Fatal(err)
+	}
+	program := store + "/link/../run"
+	c := &userCommand{Source: "repository", Run: []string{program}}
+	l, err := buildLaunch(c, nil, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, err := startLaunch(l, 1, "", ""); code != 0 || err != nil {
+		t.Errorf("launch of %q resolved to %q and returned (%d, %v), want exit 0", program, l.Program, code, err)
 	}
 }
 
@@ -201,16 +236,45 @@ func TestAgentRefusesDirtyScript(t *testing.T) {
 				if args[len(args)-1] != "scripts/preview" {
 					t.Fatalf("Git was not limited to the script path: %q", args)
 				}
-				if strings.Contains(strings.Join(args, " "), " ls-tree ") {
+				switch {
+				case slices.Contains(args, "ls-tree"):
 					if tc.tracked {
 						return "100755 blob " + commandTestCommit + "\tscripts/preview\x00", nil
 					}
 					return "", nil
+				case slices.Contains(args, "hash-object"):
+					return commandTestCommit + "\n", nil
+				default:
+					return tc.status, tc.gitErr
 				}
-				return tc.status, tc.gitErr
 			}
 			if err := checkAgentProgram(c, store, program); (err == nil) != (tc.name == "clean") {
 				t.Errorf("checkAgentProgram = %v", err)
+			}
+		})
+	}
+}
+
+func TestAgentRefusesScriptEditsHiddenFromStatus(t *testing.T) {
+	for _, flag := range []string{"skip-worktree", "assume-unchanged"} {
+		t.Run(flag, func(t *testing.T) {
+			store := eolTestRepo(t)
+			const rel = "scripts/preview"
+			program := filepath.Join(store, rel)
+			writeCommandTestFile(t, program, "committed\n")
+			gitIn(t, store, "add", "--", rel)
+			gitIn(t, store, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Add script")
+			c := &userCommand{Source: "repository", Run: []string{"./" + rel}, Commit: gitIn(t, store, "rev-parse", "HEAD")}
+			gitIn(t, store, "update-index", "--"+flag, "--", rel)
+			if err := checkAgentProgram(c, store, program); err != nil {
+				t.Fatalf("committed script: %v", err)
+			}
+			writeCommandTestFile(t, program, "edited\n")
+			if status := gitIn(t, store, "status", "--porcelain", "--", rel); status != "" {
+				t.Fatalf("Git reported the edit: %q", status)
+			}
+			if err := checkAgentProgram(c, store, program); err == nil || !strings.Contains(err.Error(), "differs from HEAD") {
+				t.Errorf("edited script: got %v, want a refusal for differing from HEAD", err)
 			}
 		})
 	}

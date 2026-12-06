@@ -176,3 +176,58 @@ func TestCRLFKeptBatchOmitsAttachments(t *testing.T) {
 	}
 	t.Error("no git ls-files --eol call in the trace")
 }
+
+func TestCRLFKeptBatchOmitsExcludedFiles(t *testing.T) {
+	dir := eolTestRepo(t)
+	const private = "private[1].md"
+	const public = "private1.md"
+	settings := head3 + "paths:\n" +
+		"  '" + private + "': {kind: excluded}\n" +
+		"  'closed[1]/': {}\n" +
+		"  archive/: {kind: excluded}\n" +
+		"  archive/shared/: {kind: asset}\n"
+	writeEOLTestFile(t, settingsFile, strings.ReplaceAll(settings, "\n", "\r\n"))
+	const shared = "archive/shared/read.md"
+	const hidden = "archive/hidden.md"
+	for _, rel := range []string{private, public, shared, hidden, "closed[1]/hidden.md", "closed1/read.md"} {
+		writeCommandTestFile(t, rel, "hello\r\n")
+	}
+	gitIn(t, dir, "add", ".")
+	// If either path misses the batch, the text attribute would convert CRLF to LF.
+	writeEOLTestFile(t, ".gitattributes", "*.md text\n")
+	trace := filepath.Join(dir, ".git", "trace")
+	t.Setenv("GIT_TRACE", trace)
+
+	s := workSource()
+	withSource(s, func() {
+		if !loadSettings().Unread(private) {
+			t.Fatalf("settings do not exclude %s", private)
+		}
+		if text, missing, notPlain := readPlain(public); text != "hello\n" || missing || notPlain != "" {
+			t.Errorf("readPlain(%q) = (%q, %v, %q)", public, text, missing, notPlain)
+		}
+	})
+	for _, rel := range []string{public, shared, "closed1/read.md"} {
+		if !s.crlfKept(rel) {
+			t.Errorf("CRLF lost for tracked %s", rel)
+		}
+	}
+	b, err := os.ReadFile(trace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls := strings.Count(string(b), "git ls-files --eol"); calls != 1 {
+		t.Errorf("%d line-ending checks for the settings and readable files, want 1", calls)
+	}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if strings.Contains(line, "built-in: git ls-files --eol") && strings.Contains(line, "*.md") {
+			for _, rel := range []string{private, hidden, "closed[1]/"} {
+				if !strings.Contains(line, ":(exclude,literal)"+rel) {
+					t.Errorf("line-ending batch did not exclude %s literally: %s", rel, line)
+				}
+			}
+			return
+		}
+	}
+	t.Error("no batched git ls-files --eol call in the trace")
+}

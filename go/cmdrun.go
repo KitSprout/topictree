@@ -182,7 +182,6 @@ func buildLaunch(c *userCommand, child []string, storeDir string) (launch, error
 	if err != nil {
 		return l, commandLaunchError{err}
 	}
-	l.Program = filepath.Clean(l.Program)
 	return l, nil
 }
 
@@ -298,10 +297,18 @@ func checkAgentProgram(c *userCommand, storeDir, program string) error {
 	if err != nil {
 		return fmt.Errorf("cannot check run program %q: %w", path, err)
 	}
-	if status != "" {
-		return fmt.Errorf("run program %q differs from HEAD. Use the committed script or check in the edit", path)
+	// Status can hide working-tree edits to paths with certain index flags.
+	// Compare the bytes the child would execute with the committed blob.
+	if status == "" {
+		blob, err := commandsGit("-C", storeDir, "hash-object", "--no-filters", "--", path)
+		if err != nil {
+			return fmt.Errorf("cannot check run program %q: %w", path, err)
+		}
+		if strings.TrimSpace(blob) == fields[2] {
+			return nil
+		}
 	}
-	return nil
+	return fmt.Errorf("run program %q differs from HEAD. Use the committed script or check in the edit", path)
 }
 
 func commandEnvKey(key string) string {
