@@ -1,0 +1,2 @@
+checkout-crlf: files in this store folder differ from Git's index only in line endings, as after a checkout with core.autocrlf=true. Fix: save any other uncommitted changes first. Then run git -c core.autocrlf=false checkout -- . in the store folder.
+1 problem.

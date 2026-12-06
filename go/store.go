@@ -367,7 +367,7 @@ func counts(ps []Problem) (n, files, stops int) {
 	seen := map[string]bool{}
 	for _, p := range ps {
 		n++
-		if !seen[p.Path] {
+		if p.Path != "" && !seen[p.Path] {
 			seen[p.Path] = true
 			files++
 		}

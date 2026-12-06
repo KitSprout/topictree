@@ -97,6 +97,8 @@ git -C /tmp/notes-seed push
 
 **2. The store folder on each machine.** `init` clones the repository, so the machine needs a git login that can reach it; on GitHub, `topictree setup key` can then give the store folder a deploy key of its own. Put the folder where no assistant session starts: beside your project folders, not inside one and not the home folder itself (TopicTree warns when a session's working directory overlaps it).
 
+The clone uses `core.autocrlf=false` from its first checkout to preserve LF line endings.
+
 ```
 # The first machine: a new store also needs --owner, the e-mail your own git commits use
 topictree init --dir ~/topictree/notes --host laptop \

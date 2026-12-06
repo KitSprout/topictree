@@ -11,7 +11,7 @@ import (
 // A Problem is one thing wrong in a store's file, in the form that names where
 // it is and how to repair it: <path>:<line>: <what is wrong> Fix: <how>
 type Problem struct {
-	Path     string // from the store's top folder
+	Path     string // from the store's top folder; empty for the store itself
 	Line     int    // a problem of a whole file is at line 1
 	Code     string // the problem's kind; problemText holds its wording
 	Msg      string
@@ -33,6 +33,9 @@ func (p Problem) String() string {
 // plain is the problem's line without a route: a file that is not stored yet
 // has none.
 func (p Problem) plain() string {
+	if p.Path == "" {
+		return fmt.Sprintf("%s: %s Fix: %s", p.Code, p.Msg, storeCmds(p.Fix))
+	}
 	return fmt.Sprintf("%s:%d: %s Fix: %s", p.Path, p.Line, p.Msg, storeCmds(p.Fix))
 }
 
@@ -159,6 +162,8 @@ const (
 // it. Both take the same arguments, by number. The surface listing prints this
 // table, so a new problem or a changed wording shows in its diff.
 var problemText = map[string][2]string{
+	// the store folder
+	"checkout-crlf": {"files in this store folder differ from Git's index only in line endings, as after a checkout with core.autocrlf=true.", "save any other uncommitted changes first. Then run git -c core.autocrlf=false checkout -- . in the store folder."},
 	// topictree.yaml as a file
 	"settings-missing":   {"no such file; every store needs one, with owners.", "restore it; until then the commands that read or write records stop (check, status and sync still run)."},
 	"settings-not-plain": {"not read: %[1]s.", "put a plain file in its place; until then the commands that read or write records stop (check, status and sync still run)."},
@@ -418,9 +423,9 @@ const kindKeyFix = "name the frontmatter key that holds a page's kind, such as t
 // which reads it, would name a record's header.
 var pageCodes = map[string]string{"rec-yaml": "page-yaml", "rec-header-form": "page-frontmatter-form", "rec-detail-child": "page-detail-child"}
 
-// repairOnly names the problems of topictree.yaml that do not stop writing
-// commands; the problems of list files never do.
-var repairOnly = map[string]bool{"field-no-type": true, "normalize": true, "rule-leak": true, "rule-conflict": true}
+// repairOnly names the store and settings problems that leave writing commands
+// running. Problems of list files never stop them.
+var repairOnly = map[string]bool{"checkout-crlf": true, "field-no-type": true, "normalize": true, "rule-leak": true, "rule-conflict": true}
 
 // writeFix holds, for the problems whose Fix is worded for a stored file, how
 // a writing command takes the repair; it takes the problem's arguments.

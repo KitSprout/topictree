@@ -99,6 +99,8 @@ git -C /tmp/notes-seed push
 
 **2. 每台機器上的資料庫資料夾。** `init` 會 clone 那個 repo，所以機器需要能存取它的 git 登入；在 GitHub 上，之後可以用 `topictree setup key` 給資料庫資料夾一把專屬的 deploy key。資料夾要放在沒有助手 session 會從那裡開始的地方：放在你的專案資料夾旁邊，不要放在專案資料夾裡，也不要直接用家目錄（session 的工作目錄和它重疊時，TopicTree 會警告）。
 
+新 clone 從第一次 checkout 就使用 `core.autocrlf=false`，以保留 LF 換行。
+
 ```
 # 第一台機器：新的資料庫還需要 --owner，也就是你自己 git commit 用的 e-mail
 topictree init --dir ~/topictree/notes --host laptop \

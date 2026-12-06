@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -63,7 +64,20 @@ func printProblems(w io.Writer, lines []string, ps []Problem, missing []string) 
 		fmt.Fprintln(w, "No problems.")
 		return 0
 	}
-	fmt.Fprintf(w, "%s in %s.\n", countOf(n, "problem"), countOf(files, "file"))
+	inFiles := n
+	for _, p := range ps {
+		if p.Path == "" {
+			inFiles--
+		}
+	}
+	switch {
+	case files == 0:
+		fmt.Fprintf(w, "%s.\n", countOf(n, "problem"))
+	case inFiles == n:
+		fmt.Fprintf(w, "%s in %s.\n", countOf(n, "problem"), countOf(files, "file"))
+	default:
+		fmt.Fprintf(w, "%s for the store and %s in %s.\n", countOf(n-inFiles, "problem"), countOf(inFiles, "problem"), countOf(files, "file"))
+	}
 	if l := stopLine(stops); l != "" {
 		fmt.Fprintln(w, l)
 	}
@@ -85,6 +99,9 @@ func storeCheck(full bool) {
 	// TopicTree's hook line in this store folder, where check runs: a missing one is
 	// reported with the exact line to add, never written back.
 	ps := append(append([]Problem{}, sto.Problems...), st.hookProblems()...)
+	if crlfCheckout() {
+		ps = append(ps, newProblem("", 0, "checkout-crlf"))
+	}
 	for _, p := range ps {
 		lines = append(lines, p.String())
 	}
@@ -106,6 +123,67 @@ func storeCheck(full bool) {
 	if n > 0 {
 		panic(exitErr{1, ""})
 	}
+}
+
+// crlfCheckout looks for an unstaged CRLF-only change to a tracked file. The
+// porcelain record supplies the index blob and both file modes. Only a small
+// sample of modified files is read, and one match is enough for the store.
+func crlfCheckout() bool {
+	const maxFiles = 32
+	out, err := git("--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--no-renames", "--untracked-files=no", "--ignore-submodules=all", "-z")
+	if err != nil || out == "" {
+		return false
+	}
+	checked := 0
+	for entry := range strings.SplitSeq(out, "\x00") {
+		// Ordinary entries have kind, XY, submodule state, three modes,
+		// HEAD and index blob IDs, then the whole path.
+		fields := strings.SplitN(entry, string(' '), 9)
+		if len(fields) != 9 || fields[0] != "1" || len(fields[1]) != 2 || fields[1][1] != 'M' {
+			continue
+		}
+		indexMode, workMode := fields[4], fields[5]
+		if indexMode != workMode || modeKind(indexMode) != "file" {
+			continue
+		}
+		if crlfCheckoutFile(filepath.FromSlash(fields[8]), fields[7]) {
+			return true
+		}
+		checked++
+		if checked == maxFiles {
+			break
+		}
+	}
+	return false
+}
+
+func crlfCheckoutFile(path, indexBlob string) bool {
+	const maxBytes = 1 << 20
+	fi, err := os.Lstat(path)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxBytes {
+		return false
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil || len(b) > maxBytes || bytes.IndexByte(b, 0) >= 0 {
+		return false
+	}
+	crlf := []byte("\r\n")
+	if n := bytes.Count(b, crlf); n == 0 || n != bytes.Count(b, []byte("\n")) {
+		return false
+	}
+	lf := bytes.ReplaceAll(b, crlf, []byte("\n"))
+	if bytes.IndexByte(lf, '\r') >= 0 {
+		return false
+	}
+	// Hash the exact LF bytes in this repository's object format. Git does
+	// not apply clean filters or write an object for this invocation.
+	oid, _, err := gitCmd(0, lf, "hash-object", "--stdin", "--no-filters")
+	return err == nil && strings.TrimSpace(oid) == indexBlob
 }
 
 // fullReport is check --full's part: every broken internal link, ambiguous

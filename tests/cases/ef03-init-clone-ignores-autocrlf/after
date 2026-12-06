@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+run=${1%/*}
+export HOME="$run/home"
+clone=$run/clone
+endings=$(git -C "$clone" ls-files --eol)
+printf '%s\n' "$endings" | awk '$1 == "i/lf" && $2 == "w/lf" { found++ } END { exit !(NR == 2 && found == 2) }' || {
+	printf 'init did not check out both LF blobs as LF:\n%s\n' "$endings"
+	exit 1
+}
+status=$(git -C "$clone" status --porcelain)
+if [ -n "$status" ]; then
+	printf 'init left a dirty checkout:\n%s\n' "$status"
+	exit 1
+fi
+printf 'Both files use LF and the checkout is clean.\n'

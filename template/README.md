@@ -349,4 +349,4 @@ One folder per machine, on storage that survives reboots, shared by every assist
 
 ## Procedures
 
-Follow the procedures for removing a leak from history, resetting a store folder after a branch rewrite, cutting a machine off, or removing test records. [docs/procedures.md](docs/procedures.md)
+Follow the procedures for removing a leak from history, repairing a checkout with CRLF line endings, resetting a store folder after a branch rewrite, cutting a machine off, or removing test records. [docs/procedures.md](docs/procedures.md)

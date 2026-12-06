@@ -796,6 +796,9 @@ func TestSettingsProblems(t *testing.T) {
 	var missing []string
 	for code := range problemText {
 		// A page's problems are TestPageProblems'.
+		if code == "checkout-crlf" { // TestStoreProblems covers the checkout.
+			continue
+		}
 		if !strings.HasPrefix(code, "list-") && !strings.HasPrefix(code, "rec-") && !strings.HasPrefix(code, "page-") && !produced[code] {
 			missing = append(missing, code)
 		}
@@ -803,6 +806,18 @@ func TestSettingsProblems(t *testing.T) {
 	sort.Strings(missing)
 	if len(missing) > 0 {
 		t.Errorf("no row produces these problems: %v", missing)
+	}
+}
+
+func TestStoreProblems(t *testing.T) {
+	const code = "checkout-crlf"
+	if _, ok := problemText[code]; !ok {
+		t.Fatalf("no wording for %s", code)
+	}
+	p := newProblem("", 0, code)
+	if !repairOnly[code] || p.Stops || p.Path != "" || !strings.HasPrefix(p.String(), code+": ") ||
+		!strings.Contains(p.Fix, "git -c core.autocrlf=false checkout -- .") {
+		t.Errorf("expected a store-level problem with the checkout repair, got %+v", p)
 	}
 }
 
