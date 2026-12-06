@@ -65,6 +65,10 @@ func TestCommandProposalProcess(t *testing.T) {
 	t.Setenv("PATH", "/bin:/usr/bin")
 	t.Setenv("TOPICTREE_JOB", os.Getenv("TT_COMMAND_PROPOSAL_JOB"))
 	t.Setenv(commandDepthVar, os.Getenv("TT_COMMAND_PROPOSAL_DEPTH"))
+	if session := os.Getenv("TT_COMMAND_PROPOSAL_SESSION"); session != "" {
+		t.Setenv("CLAUDE_CODE_SESSION_ID", session)
+		t.Setenv("CLAUDECODE", "1")
+	}
 	for i, arg := range os.Args {
 		if arg == "--" {
 			os.Exit(run(os.Args[i+1:]))
@@ -161,6 +165,32 @@ func TestCommandProposalFreshIDs(t *testing.T) {
 	}
 	if out, errOut, code := runTestCommandProposal(t, store, "status", second); code != 0 || !strings.Contains(out, second) {
 		t.Fatalf("second proposal should still wait: exit %d, %s%s", code, out, errOut)
+	}
+}
+
+func TestConfirmPreservesProposingSession(t *testing.T) {
+	const entry = `preview:
+  about: Preview the result
+  sh: printf '%s\n' "${CLAUDE_CODE_SESSION_ID-unset}"
+  ask: true
+`
+	const proposer = "01234567-89ab-cdef-0123-456789abcdef"
+	const confirmer = "fedcba98-7654-3210-fedc-ba9876543210"
+	for _, tc := range []struct{ name, proposed, confirmed, want string }{
+		{"plain terminal", proposer, "", proposer},
+		{"different session", proposer, confirmer, proposer},
+		{"proposal without session", "", confirmer, "unset"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := commandProposalStore(t, entry)
+			t.Setenv("TT_COMMAND_PROPOSAL_SESSION", tc.proposed)
+			id, description := makeTestCommandProposal(t, store)
+			t.Setenv("TT_COMMAND_PROPOSAL_SESSION", tc.confirmed)
+			out, errOut, code := runTestCommandProposal(t, store, "confirm", id, description)
+			if code != 0 || errOut != "" || out != tc.want+"\n" {
+				t.Fatalf("confirm exited %d with stdout %q, stderr %q; want session %q", code, out, errOut, tc.want)
+			}
+		})
 	}
 }
 

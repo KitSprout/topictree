@@ -163,7 +163,7 @@ const (
 // table, so a new problem or a changed wording shows in its diff.
 var problemText = map[string][2]string{
 	// the store folder
-	"checkout-crlf": {"files in this store folder differ from Git's index only in line endings, as after a checkout with core.autocrlf=true.", "save any other uncommitted changes first. Then run git -c core.autocrlf=false checkout -- . in the store folder."},
+	"checkout-crlf": {"files in this store folder differ from Git's index only in line endings, as after a checkout with core.autocrlf=true.", "save any other uncommitted work first, including untracked files. Then run git rm --cached -r -q . followed by git -c core.autocrlf=false -c core.eol=lf reset --hard -q in the store folder."},
 	// topictree.yaml as a file
 	"settings-missing":   {"no such file; every store needs one, with owners.", "restore it; until then the commands that read or write records stop (check, status and sync still run)."},
 	"settings-not-plain": {"not read: %[1]s.", "put a plain file in its place; until then the commands that read or write records stop (check, status and sync still run)."},

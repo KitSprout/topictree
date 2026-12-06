@@ -6,9 +6,10 @@ commands.yaml:4: command 'draft' is refused: write exactly one of run and sh. Fi
 
 == store secondary, <run>/secondary
 <run>/home/Library/Application Support/topictree/commands.yaml:3: command 'publish' also appears in commands.yaml; both entries are refused. Fix: rename or remove one entry.
+<run>/home/Library/Application Support/topictree/commands.yaml:6: command 'preview' is refused: cwd must name an existing plain folder inside the store: "preview-work" is not a plain folder. Fix: correct the command entry.
 commands.yaml:1: command 'version' is a built-in name. Fix: choose another command word.
 commands.yaml:4: command 'publish' also appears in <run>/home/Library/Application Support/topictree/commands.yaml; both entries are refused. Fix: rename or remove one entry.
-3 problems in 2 files.
+4 problems in 2 files.
 
 == local commands
 <run>/home/Library/Application Support/topictree/commands.yaml:1: command 'local-draft' is refused: write exactly one of run and sh. Fix: correct the command entry.

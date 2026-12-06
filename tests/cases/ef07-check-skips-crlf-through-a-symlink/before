@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+outside=${1%/*}/outside
+mv "$1/samples" "$outside"
+printf 'Sample text.\r\n' >"$outside/example.txt"
+ln -s "$outside" "$1/samples"

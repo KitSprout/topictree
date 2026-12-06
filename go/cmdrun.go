@@ -127,6 +127,14 @@ type commandLaunchError struct{ error }
 
 func (e commandLaunchError) Unwrap() error { return e.error }
 
+func launchErrorCode(err error) int {
+	var failure commandLaunchError
+	if errors.As(err, &failure) {
+		return 127
+	}
+	return 1
+}
+
 func buildLaunch(c *userCommand, child []string, storeDir string) (launch, error) {
 	l := launch{Source: c.Source, File: c.File, PathUsed: os.Getenv("PATH"), StoreDir: storeDir, Word: c.Word}
 	if c.Source == "repository" {
@@ -158,8 +166,8 @@ func buildLaunch(c *userCommand, child []string, storeDir string) (launch, error
 	program := l.Argv[0]
 	if relativeProgram(program) {
 		base := l.programBase(storeDir)
-		if err := checkLaunchPath(base, program, false); err != nil {
-			return l, fmt.Errorf("run program %q: %w", program, err)
+		if err := checkRelativeProgram(base, program); err != nil {
+			return l, err
 		}
 		l.Program = filepath.Join(base, program)
 		return l, nil
@@ -190,6 +198,18 @@ func (l launch) programBase(storeDir string) string {
 func relativeProgram(program string) bool {
 	return !filepath.IsAbs(program) && (strings.ContainsRune(program, '/') ||
 		strings.ContainsRune(program, filepath.Separator) || filepath.VolumeName(program) != "")
+}
+
+func checkRelativeProgram(base, program string) error {
+	err := checkLaunchPath(base, program, false)
+	if err == nil {
+		return nil
+	}
+	problem := fmt.Errorf("run program %q: %w", program, err)
+	if errors.Is(err, os.ErrNotExist) {
+		return commandLaunchError{problem}
+	}
+	return problem
 }
 
 func checkLaunchPath(base, path string, folder bool) error {
@@ -267,7 +287,7 @@ func commandEnvKey(key string) string {
 	return key
 }
 
-func childEnv(l launch, depth int, by string) []string {
+func childEnv(l launch, depth int, by, session string) []string {
 	overrides := append(slices.Clone(l.Env),
 		commandStoreVar+"="+l.Store, "TOPICTREE_STORE_DIR="+l.StoreDir,
 		"TOPICTREE_COMMAND="+l.Word, "TOPICTREE_COMMAND_FILE="+l.File,
@@ -277,6 +297,10 @@ func childEnv(l launch, depth int, by string) []string {
 		// Use the proposal's provenance, including for nested writes and hooks.
 		for _, v := range agentVars {
 			skip[v] = true
+		}
+		skip[claudeSessionVar] = true
+		if session != "" {
+			overrides = append(overrides, claudeSessionVar+"="+session)
 		}
 		skip["TOPICTREE_JOB"] = true
 		if job, ok := strings.CutPrefix(by, "job:"); ok {
@@ -297,9 +321,9 @@ func childEnv(l launch, depth int, by string) []string {
 	return append(env, overrides...)
 }
 
-func startLaunch(l launch, depth int, by string) (int, error) {
+func startLaunch(l launch, depth int, by, session string) (int, error) {
 	cmd := exec.Command(l.Program)
-	cmd.Args, cmd.Dir, cmd.Env = l.Argv, l.Dir, childEnv(l, depth, by)
+	cmd.Args, cmd.Dir, cmd.Env = l.Argv, l.Dir, childEnv(l, depth, by, session)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if !l.NullStdin {
 		cmd.Stdin = os.Stdin // nil connects the child to the null device
@@ -309,8 +333,8 @@ func startLaunch(l launch, depth int, by string) (int, error) {
 	defer signal.Stop(signals)
 
 	if program := l.Argv[0]; relativeProgram(program) {
-		if err := checkLaunchPath(l.programBase(l.StoreDir), program, false); err != nil {
-			return 1, fmt.Errorf("run program %q: %w", program, err)
+		if err := checkRelativeProgram(l.programBase(l.StoreDir), program); err != nil {
+			return launchErrorCode(err), err
 		}
 	}
 	cwd, err := filepath.Rel(l.StoreDir, l.Dir)
@@ -404,11 +428,11 @@ func runUserCommand(word string, args []string) int {
 	}
 	l, err := buildLaunch(c, child, store.dir)
 	if err != nil {
-		var failure commandLaunchError
-		if errors.As(err, &failure) {
-			return report(127, "%s: cannot launch: %v", word, err)
+		code := launchErrorCode(err)
+		if code == 127 {
+			return report(code, "%s: cannot launch: %v", word, err)
 		}
-		return report(1, "%s: %v", word, err)
+		return report(code, "%s: %v", word, err)
 	}
 	l.Store = store.name
 	if agent {
@@ -420,7 +444,7 @@ func runUserCommand(word string, args []string) int {
 		proposeCommand(c, l, child)
 		return 1
 	}
-	code, err := startLaunch(l, commandDepth()+1, commandProvenance())
+	code, err := startLaunch(l, commandDepth()+1, commandProvenance(), "")
 	if err != nil {
 		if code == 127 {
 			return report(code, "%s: cannot launch: %v", word, err)

@@ -52,7 +52,7 @@ func commandsForCheck() commandSet {
 		die("cannot read the local commands snapshot: %v", err)
 	}
 	local := snapshot.parse()
-	local.problems = nil // The parent prints them together after the store checks.
+	local.problems = nil // The parent prints parse problems after the store checks.
 	return loadCommandsWithLocal(agent, local)
 }
 
@@ -248,12 +248,11 @@ func crlfCheckout(settings *Settings) bool {
 
 func crlfCheckoutFile(rel, indexBlob string) bool {
 	const maxBytes = 1 << 20
-	path := filepath.FromSlash(rel)
-	fi, err := os.Lstat(path)
-	if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxBytes {
+	size, missing, notPlain := statPlain(rel)
+	if missing || notPlain != "" || size > maxBytes {
 		return false
 	}
-	f, err := os.Open(path)
+	f, err := os.Open(filepath.FromSlash(rel))
 	if err != nil {
 		return false
 	}

@@ -25,6 +25,7 @@ type commandProposal struct {
 	Args        []string
 	Launch      launch
 	By          string
+	Session     string // full Claude Code session ID for the store rules check
 	Depth       int
 	Made        string
 	About       string
@@ -67,7 +68,7 @@ func proposeCommand(c *userCommand, l launch, args []string) string {
 
 	p := commandProposal{
 		Store: l.Store, Word: c.Word, Args: args, Launch: l,
-		By: commandProvenance(), Depth: commandDepth(), Made: st.stamp(),
+		By: commandProvenance(), Session: os.Getenv(claudeSessionVar), Depth: commandDepth(), Made: st.stamp(),
 		About: c.About, EntryDigest: commandEntryDigest(c),
 	}
 	for {
@@ -133,7 +134,7 @@ func claimCommand(id, text string) *commandProposal {
 
 func confirmCommand(id, text string) int {
 	p := claimCommand(id, text)
-	code, err := startLaunch(p.Launch, p.Depth+1, p.By)
+	code, err := startLaunch(p.Launch, p.Depth+1, p.By, p.Session)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "topictree: command proposal %s consumed, did not start: %v\n", id, err)
 		return 127

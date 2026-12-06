@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+run=${1%/*}
+clone=$run/legacy
+# Run the repair printed for the clean CRLF checkout, then inspect the files.
+repair=$(sed -n 's/^checkout-crlf: .* Then run \(git .*\) in the store folder\.$/\1/p' "$run/stdout.raw")
+test -n "$repair"
+repair=$(printf '%s\n' "$repair" | sed 's/ followed by / \&\& /')
+(cd "$clone" && sh -ec "$repair")
+endings=$(git -C "$clone" ls-files --eol)
+printf '%s\n' "$endings" | awk '$1 == "i/lf" && $2 == "w/lf" { found++ } END { exit !(NR == 2 && found == 2) }' || {
+	printf 'expected two LF files with LF blobs:\n%s\n' "$endings"
+	exit 1
+}
+status=$(git -C "$clone" status --porcelain)
+if [ -n "$status" ]; then
+	printf 'expected a clean status:\n%s\n' "$status"
+	exit 1
+fi
+TT_STORE_DIR="$clone" sh bin/topictree check

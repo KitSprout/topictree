@@ -66,8 +66,71 @@ func TestRunRechecksCwd(t *testing.T) {
 	if err := os.Symlink(t.TempDir(), l.Dir); err != nil {
 		t.Fatal(err)
 	}
-	if code, err := startLaunch(l, 1, ""); code != 1 || err == nil || !strings.Contains(err.Error(), "cwd") {
+	if code, err := startLaunch(l, 1, "", ""); code != 1 || err == nil || !strings.Contains(err.Error(), "cwd") {
 		t.Fatalf("started in the replacement directory: %d, %v", code, err)
+	}
+}
+
+func TestRunRelativeProgramExitCodes(t *testing.T) {
+	keepCommandSelection(t)
+	store := commandTestStore(t, map[string]string{
+		defaultCommandsFile: `missing:
+  about: An absent executable.
+  run: [./absent]
+missing-parent:
+  about: An executable under an absent folder.
+  run: [./absent/program]
+escape:
+  about: An invalid relative path.
+  run: [../program]
+linked:
+  about: An executable path that is a symbolic link.
+  run: [./linked-program]
+linked-parent:
+  about: An executable path through a symbolic link.
+  run: [./linked-folder/program]
+`,
+	}, nil)
+	t.Setenv(storeDirEnv, store)
+	for _, link := range []string{"linked-program", "linked-folder"} {
+		if err := os.Symlink("absent", filepath.Join(store, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		word string
+		code int
+	}{
+		{"missing", 127}, {"missing-parent", 127}, {"escape", 1}, {"linked", 1}, {"linked-parent", 1},
+	} {
+		t.Run(tc.word, func(t *testing.T) {
+			if code := runUserCommand(tc.word, nil); code != tc.code {
+				t.Fatalf("exit = %d, want %d", code, tc.code)
+			}
+		})
+	}
+}
+
+func TestRunRechecksRelativeProgram(t *testing.T) {
+	store := t.TempDir()
+	program := filepath.Join(store, "program")
+	writeCommandTestFile(t, program, "script")
+	c := &userCommand{Source: "repository", File: defaultCommandsFile, Run: []string{"./program"}}
+	l, err := buildLaunch(c, nil, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(program); err != nil {
+		t.Fatal(err)
+	}
+	if code, err := startLaunch(l, 1, "", ""); code != 127 || err == nil {
+		t.Errorf("launch after removal = %d, %v, want 127 and an error", code, err)
+	}
+	if err := os.Symlink("absent", program); err != nil {
+		t.Fatal(err)
+	}
+	if code, err := startLaunch(l, 1, "", ""); code != 1 || err == nil {
+		t.Errorf("launch through a replacement symlink = %d, %v, want 1 and an error", code, err)
 	}
 }
 

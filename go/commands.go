@@ -118,6 +118,7 @@ func loadCommandsWithLocal(agent bool, local commandFile) commandSet {
 		}
 	}
 
+	local.validateCwds()
 	set.Problems = append(set.Problems, local.problems...)
 	for _, f := range []commandFile{active, local} {
 		for word, entry := range f.definitions {
@@ -238,7 +239,9 @@ func readRepositoryCommands(committed bool) commandFile {
 	}
 	path := s.CommandsPath()
 	text, err = read(path, maxCommandsSize)
-	return parseCommandFile(text, err, "repository", path, commit)
+	file := parseCommandFile(text, err, "repository", path, commit)
+	file.validateCwds()
+	return file
 }
 
 func readLocalCommands() commandFile {
@@ -544,7 +547,7 @@ func decodeCommandEnv(n *yaml.Node) (map[string]string, error) {
 		switch {
 		case !reCommandEnvName.MatchString(name):
 			return fmt.Errorf("invalid env name %q", name)
-		case strings.HasPrefix(upper, "TOPICTREE_"), strings.HasPrefix(upper, "TT_"), contains(agentVars, upper):
+		case strings.HasPrefix(upper, "TOPICTREE_"), strings.HasPrefix(upper, "TT_"), upper == claudeSessionVar, contains(agentVars, upper):
 			return fmt.Errorf("reserved env name %q", name)
 		case seen[upper]:
 			return fmt.Errorf("duplicate env name %q", name)
@@ -568,10 +571,21 @@ func decodeCommandCwd(n *yaml.Node) (string, error) {
 	if cwd != "." && !commandRelativePath(strings.TrimPrefix(cwd, "./")) {
 		return "", errors.New("cwd must be a relative folder path inside the store")
 	}
-	if _, err := commandPathInfo(".", cwd, true); err != nil {
-		return "", fmt.Errorf("cwd must name an existing plain folder inside the store: %w", err)
-	}
 	return cwd, nil
+}
+
+// validateCwds runs in the selected store after the command file is parsed.
+func (f *commandFile) validateCwds() {
+	for word, entry := range f.definitions {
+		if entry.cmd == nil || entry.cmd.Cwd == "" {
+			continue
+		}
+		if _, err := commandPathInfo(".", entry.cmd.Cwd, true); err != nil {
+			entry.reason = fmt.Sprintf("cwd must name an existing plain folder inside the store: %v", err)
+			entry.cmd = nil
+			f.problems = append(f.problems, newProblem(f.path, entry.line, "command-invalid", word, entry.reason))
+		}
+	}
 }
 
 func decodeCommandOS(n *yaml.Node) ([]string, error) {

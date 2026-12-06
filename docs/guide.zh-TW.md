@@ -160,7 +160,7 @@ sh install.sh --from ./release
 | `args` | 引數清單，每項含 `name`、`about` 及選填的布林值 `required`（預設 `false`）。這些欄位用於說明，收到的引數由子行程自行驗證。 |
 | `examples` | 呼叫範例清單，每項有一行以指令名稱開頭的 `run` 和選填的 `about`。說明會自動補上 `topictree`。 |
 | `ask` | 設為 `true` 時，助手及 job 的呼叫會先提出這次呼叫供使用者確認。預設為 `false`。 |
-| `env` | 加到子行程環境的字串值對應表，可以覆寫 `PATH`。名稱須符合 `[A-Za-z_][A-Za-z0-9_]*`，且忽略大小寫後不得重複。`TOPICTREE_` 和 `TT_` 開頭的名稱，以及 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 和 `AI_AGENT` 皆為保留名稱，也不分大小寫。 |
+| `env` | 加到子行程環境的字串值對應表，可以覆寫 `PATH`。名稱須符合 `[A-Za-z_][A-Za-z0-9_]*`，且忽略大小寫後不得重複。`TOPICTREE_` 和 `TT_` 開頭的名稱，以及 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT`、`CLAUDE_CODE_SESSION_ID` 和 `AI_AGENT` 皆為保留名稱，也不分大小寫。 |
 | `cwd` | 相對於資料庫根目錄且已存在的一般資料夾，本機定義同樣以資料庫根目錄為基準。預設為資料庫根目錄。 |
 | `os` | 由 `darwin`、`linux`、`windows` 中擇一或多個，不可重複。省略時適用於所有平台。 |
 
@@ -186,7 +186,7 @@ publish:
 
 用 `topictree <word> [args…]` 執行，或在資料庫的短指令後加上指令名稱。TopicTree 只會在第一個子行程引數之前解讀 `--store <name>` 或 `--store=<name>`。也可在那裡用 `--` 結束 TopicTree 的選項，這個 `--` 會被移除。以 `--store home -- --store assets` 呼叫 `check-js` 時，會選取 `home` 資料庫，並把 `--store assets` 交給測試腳本。若要沿用預設資料庫並把開頭的 `--store` 交給子行程，就在指令名稱後立刻加上 `--`。`--store all` 或與短指令衝突的資料庫會被拒絕。`--help` 會交給子行程。要查看 TopicTree 對該定義的說明，請用 `topictree help <word>`。
 
-立即執行時，子行程沿用 stdin、stdout 和 stderr。結束碼直接傳回，含義依子行程的慣例。找不到或無法啟動程式時傳回 127，在 Unix 上因訊號終止時則傳回 128 加上訊號編號。TopicTree 自己的診斷會寫到 stderr，並以 `topictree:` 開頭。立即執行時會使用資料庫目前的 checkout，無須鎖定資料庫，也不會 fetch 或執行整體資料庫檢查。建立和取用提案時會執行一般的資料庫設定檢查並取得鎖，啟動子行程前會釋放鎖。
+立即執行時，子行程沿用 stdin、stdout 和 stderr。結束碼直接傳回，含義依子行程的慣例。找不到或無法啟動程式時傳回 127，包括相對路徑指向的程式不存在時。相對路徑無效或含有符號連結時會拒絕執行，並傳回 1。在 Unix 上因訊號終止時傳回 128 加上訊號編號。TopicTree 自己的診斷會寫到 stderr，並以 `topictree:` 開頭。立即執行時會使用資料庫目前的 checkout，無須鎖定資料庫，也不會 fetch 或執行整體資料庫檢查。建立和取用提案時會執行一般的資料庫設定檢查並取得鎖，啟動子行程前會釋放鎖。
 
 TopicTree 將 `TOPICTREE_STORE` 設為所選資料庫的名稱（未命名時為空）、`TOPICTREE_STORE_DIR` 設為它的絕對路徑、`TOPICTREE_COMMAND` 設為指令名稱，並將 `TOPICTREE_COMMAND_FILE` 設為來源檔案的路徑。`TOPICTREE_DEPTH` 從 1 開始，深度 5 的子行程不能再啟動另一個自訂指令。`TOPICTREE_BY` 的值為 `agent` 或 `job:<name>`，使用者直接呼叫時為空。巢狀呼叫 TopicTree 預設沿用所選資料庫，即使由使用者確認後才執行，也會保留原本的助手或 job 身分。巢狀寫入依各自的路由與檢查執行。`confirm` 和 `discard` 必須在自訂指令之外執行，`batch` 只接受它支援的內建寫入指令。
 
@@ -198,7 +198,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 當助手或 job 呼叫 `ask: true` 的項目時，TopicTree 會把 `topictree: proposed <id>`、實際要執行的呼叫及可直接執行的確認指令寫到 stderr，並以結束碼 1 結束。此時子行程尚未執行。TopicTree 不讀取 stdin，並將提案存為資料庫 Git 目錄裡的私有檔案。用 `topictree status` 列出待確認的提案，再用 `topictree status <id>` 核對提案和儲存的呼叫內容，然後交給使用者查看。確認文字包含來源、解析後的程式、確切的引數、工作目錄、PATH 和 `env` 覆寫值。請勿將機密放在 `env` 或引數裡，因為這些值會顯示並儲存。確認文字經跳脫處理後，超過七行或 500 位元組就會被拒絕。
 
-使用者同意後，照印出的樣子執行 `topictree confirm <id> '<text>'`。TopicTree 會重新檢查指令定義及呼叫內容，然後先取用提案，再將 stdin 接到空裝置並啟動子行程。如果定義或呼叫內容已變更，請重新提出這次呼叫。提案已取用但無法啟動時，確認會傳回 127。用 `topictree discard <id>` 可丟棄待確認的提案。
+使用者同意後，照印出的樣子執行 `topictree confirm <id> '<text>'`。TopicTree 會重新檢查指令定義及呼叫內容，然後先取用提案，再將 stdin 接到空裝置並啟動子行程。子行程會沿用提出提案的 Claude Code 工作階段，供巢狀寫入記錄身分及檢查資料庫規則。如果定義或呼叫內容已變更，請重新提出這次呼叫。提案已取用但無法啟動時，確認會傳回 127。用 `topictree discard <id>` 可丟棄待確認的提案。
 
 `ask` 用來預防誤操作。它依賴助手偵測，並仰賴 Claude Code 的權限規則比對直接寫出的確認指令。未設定助手識別變數的工具可以立即執行指令，確認指令的其他寫法也可能不在 Claude Code 規則的範圍內。確認核准的是這次呼叫。腳本內容不在核准範圍內，shell 文字、直譯器的引數及腳本的相依檔案仍可讀取磁碟上的檔案。
 
@@ -214,7 +214,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 執行 `topictree commands` 可查看指令名稱、來源檔案、`ask`、簡介、支援的作業系統、拒絕原因及檔案問題。列出這些問題時，結束碼仍為 0。加上 `--store <name>` 可查看其他資料庫。清單與詳細說明採用和執行時相同的解析方式，會指出正在使用哪個版本的資料庫定義。標記指出磁碟上相對於 HEAD 新增、變更或移除的項目。任一版本無法讀取時，會回報問題，且不據此推斷差異。顯示定義時，終端機控制字元和雙向文字控制字元會以跳脫形式呈現。
 
-`topictree check` 也會回報指令檔問題。它檢查的現行定義與 `topictree commands` 相同，遇到名稱衝突時會指出兩個檔案。這些問題會計入 `check` 的結果，使結束碼為 1，內建寫入指令仍可使用。使用 `--store all` 時，會將每個資料庫的指令檔與共用的本機指令檔比對，本機指令檔本身的問題只會列出一次。
+`topictree check` 也會回報指令檔問題。它檢查的現行定義與 `topictree commands` 相同，遇到名稱衝突時會指出兩個檔案。這些問題會計入 `check` 的結果，使結束碼為 1，內建寫入指令仍可使用。使用 `--store all` 時，會將每個資料庫的指令檔與共用的本機指令檔比對。本機指令的定義錯誤只會列出一次，本機指令的 `cwd` 資料夾問題會列在受影響的資料庫下。
 
 用 `topictree help <word>` 或 `topictree commands <word>` 查看詳細說明。`topictree help` 的末尾附上所選資料庫的指令摘要，並指出無法讀取的指令檔。沒有資料庫時也能查看內建說明。
 
@@ -304,7 +304,16 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 - 從遠端來的 commit 不論內容都會納入。其中若有外洩內容，會發出 ALERT，指出檔案、行、commit，以及移除那一行的步驟；其他問題放進待修清單。
 - `topictree check` 列出資料庫的問題，每項附上修正方式。`status` 和每次同步都會摘要資料庫的待修清單。設定或資料的問題可以靠修改設定或清單、靠一筆取代該值的新紀錄，或靠 `topictree repair <id or path>`（修正後的完整檔案從 stdin 傳入）修復，後者需要使用者確認。
 - 若工作資料夾中已追蹤的檔案使用 CRLF 換行，`check` 在 git 索引的同一個檔案路徑也保留 CRLF 時會回報。
-- 如果 `check` 找到已追蹤的檔案，將其中的 CRLF 轉成 LF 後和 Git 索引完全相同，就會對整個資料庫資料夾回報一次 `checkout-crlf`。`check` 會檢查有變更的檔案，即使 Git 回報資料夾乾淨，也會抽查已追蹤的檔案。它會略過宣告為 `kind: excluded` 的路徑和 Git 屬性為 `eol=crlf` 的檔案。若要修復用 `core.autocrlf=true` 做的 checkout，先另行保存其他尚未 commit 的變更，再到資料庫資料夾執行 `git -c core.autocrlf=false checkout -- .`，並再次執行 `topictree check`。換行變更應留在 commit 之外。
+- 如果 `check` 找到已追蹤的檔案，將其中的 CRLF 轉成 LF 後和 Git 索引完全相同，就會對整個資料庫資料夾回報一次 `checkout-crlf`。`check` 會檢查有變更的檔案，即使 Git 回報資料夾乾淨，也會抽查已追蹤的檔案。它會略過符號連結及經過符號連結的路徑、宣告為 `kind: excluded` 的路徑，以及 Git 屬性為 `eol=crlf` 的檔案。
+
+  若要修復用 `core.autocrlf=true` 做的 checkout，先另行保存其他尚未 commit 的變更，包括已暫存的變更和未追蹤的檔案。接著到資料庫資料夾依序執行下列指令，第一個指令成功後才執行第二個。
+
+  ```
+  git rm --cached -r -q .
+  git -c core.autocrlf=false -c core.eol=lf reset --hard -q
+  ```
+
+  清除索引後，Git 會從目前的 commit 重新建立已追蹤的檔案。執行 `git status --short` 和 `topictree check` 確認修復結果。換行變更應留在 commit 之外。
 - **內部連結**在每次寫入和 checkin 時檢查，範圍是這次寫入的 Markdown 檔案：wikilink（`[[name]]`，可帶 `|別名` 或 `#標題`，或嵌入的 `![[file.png]]`）依檔名在整個資料庫裡找，不分大小寫，和 Obsidian 的解讀一致；Markdown 連結（`[文字](路徑)`）依相對於所在檔案的路徑，照 git 記錄的檔名精確比對。這次改動新弄斷的連結會讓寫入被拒，並指出檔案和行號；原本就斷的連結只給警告。改名或刪除會列出連到舊檔案的檔案：頁面要在同一次 checkin 裡改好連結才放行，紀錄（從不就地修改）只給警告。資料庫資料夾裡有、但還沒 checkin 的檔案算存在。帶 scheme 的連結（`https:`、`obsidian:`）、`#anchor` 部分和程式碼都不檢查。`topictree check --full` 只靠手動執行，在 `check` 之外再列出資料庫裡所有斷掉的內部連結、有多個檔案符合的 wikilink 名稱、大小寫差異，以及各種頁面中引用已被取代決策的行；同步和 push 的檢查從不執行它，所以它也找得到 TopicTree 之外的修改弄斷的連結。
 - `topictree check --full` 另外把資料庫的索引（在 `.git/topictree/index/`，寫入時讀它而不讀每個檔案）和從每個檔案重建的索引比對，兩者不同時重建索引。寫入時若找不到索引，或索引是另一個版本留下的，就從每個檔案重建，並用一行說明。
 - `topictree check changes` 列出手動改過凍結內文或紀錄的 commit；`topictree scan` 指出 stdin 傳入的文字在哪裡符合拒收規則，但不印出符合的內容。

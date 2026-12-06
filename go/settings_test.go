@@ -826,7 +826,7 @@ func TestStoreProblems(t *testing.T) {
 	}
 	p := newProblem("", 0, code)
 	if !repairOnly[code] || p.Stops || p.Path != "" || !strings.HasPrefix(p.String(), code+": ") ||
-		!strings.Contains(p.Fix, "git -c core.autocrlf=false checkout -- .") {
+		!strings.Contains(p.Fix, "git rm --cached -r -q . followed by git -c core.autocrlf=false -c core.eol=lf reset --hard -q") {
 		t.Errorf("expected a store-level problem with the checkout repair, got %+v", p)
 	}
 }

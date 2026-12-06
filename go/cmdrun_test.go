@@ -122,14 +122,14 @@ func TestChildEnv(t *testing.T) {
 
 	dir := t.TempDir()
 	l := launch{File: filepath.Join(dir, "commands.yaml"), Env: []string{"LABEL=child"}, Store: "home", StoreDir: dir, Word: "preview"}
-	for _, v := range []string{"TOPICTREE_STORE", "TT_TEST_NOW", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AI_AGENT", "TOPICTREE_JOB"} {
+	for _, v := range []string{"TOPICTREE_STORE", "TT_TEST_NOW", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "AI_AGENT", "TOPICTREE_JOB"} {
 		f := parseCommandFile("preview:\n  about: Preview\n  run: [preview]\n  env: {"+v+": set}\n", nil, "repository", "commands.yaml", "")
 		if f.definitions["preview"].reason == "" {
 			t.Errorf("accepted reserved override %s", v)
 		}
 	}
 	got := map[string]string{}
-	for _, entry := range childEnv(l, commandDepth()+1, commandProvenance()) {
+	for _, entry := range childEnv(l, commandDepth()+1, commandProvenance(), "") {
 		k, v, _ := strings.Cut(entry, "=")
 		if _, ok := got[k]; ok {
 			t.Fatalf("duplicate child environment variable %q", k)

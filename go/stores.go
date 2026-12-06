@@ -696,7 +696,7 @@ func storeRules() (path, id, text string) {
 // sessionKey names the Claude Code session in use for the rules gate, from
 // CLAUDE_CODE_SESSION_ID; "" outside a session.
 func sessionKey() string {
-	v := os.Getenv("CLAUDE_CODE_SESSION_ID")
+	v := os.Getenv(claudeSessionVar)
 	if v == "" {
 		return ""
 	}
