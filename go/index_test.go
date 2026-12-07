@@ -228,6 +228,46 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
+func TestManifestCountsBounded(t *testing.T) {
+	valid := fmt.Sprintf("%s\nsource %s\ncommit %s\nshards %d\npieces %d\nsplit %d\n",
+		indexFormat, srcsum, strings.Repeat("a", 40), indexShards, indexPieces, indexSplitAt)
+	valid += strings.Repeat("m map\nf fact\n", indexShards)
+	for _, count := range []struct {
+		name  string
+		valid int
+		bound int
+	}{
+		{"shards", indexShards, indexShards},
+		{"pieces", indexPieces, indexPieces},
+		{"split", indexSplitAt, 1 << 20},
+	} {
+		t.Run(count.name, func(t *testing.T) {
+			above := fmt.Sprint(count.bound + 1)
+			for _, value := range []string{"0", "-1", above, "4294967296", "missing"} {
+				t.Run(value, func(t *testing.T) {
+					line := ""
+					if value != "missing" {
+						line = count.name + " " + value + "\n"
+					}
+					manifest := strings.Replace(valid, fmt.Sprintf("%s %d\n", count.name, count.valid), line, 1)
+					if count.name == "shards" && value == above {
+						// Keep the name counts consistent with the declared shard count.
+						manifest += "m map\nf fact\n"
+					}
+					dir := t.TempDir()
+					if err := os.WriteFile(filepath.Join(dir, "manifest"), []byte(manifest), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					x, reason := openIxStore(dir)
+					if x != nil || reason != "it cannot be read" {
+						t.Errorf("openIxStore: accepted = %t, reason = %q, want unreadable", x != nil, reason)
+					}
+				})
+			}
+		})
+	}
+}
+
 func TestIndexMovesWithCommits(t *testing.T) {
 	dir := t.TempDir()
 	if r, err := filepath.EvalSymlinks(dir); err == nil {

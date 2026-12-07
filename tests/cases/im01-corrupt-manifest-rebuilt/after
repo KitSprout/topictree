@@ -1,0 +1,1 @@
+grep -E '^(shards|pieces|split) ' "$1/.git/topictree/index/manifest"
