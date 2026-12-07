@@ -1,0 +1,10 @@
+set -eu
+. "$(dirname "$0")/../../command-proposals.sh"
+prepare "$1"
+local_file="$run/home/Library/Application Support/topictree/commands.yaml"
+mkdir -p "$(dirname "$local_file")" "$run/caller"
+cat >"$local_file" <<'YAML'
+outer:
+  about: Run a repository command
+  sh: 'unset CLAUDECODE; cd ../caller; "$1" plain'
+YAML

@@ -169,10 +169,11 @@ var problemText = map[string][2]string{
 	"settings-not-plain": {"not read: %[1]s.", "put a plain file in its place; until then the commands that read or write records stop (check, status and sync still run)."},
 	"no-owners":          {"the file names no owners.", "add owners: with the e-mail commit identities of the people who commit to this store by hand; until then the commands that read or write records stop (check, status and sync still run)."},
 	// user-defined commands
-	"command-invalid":      {"command '%[1]s' is refused: %[2]s.", "correct the command entry."},
-	"command-builtin-name": {"command '%[1]s' is a built-in name.", "choose another command word."},
-	"command-collision":    {"command '%[1]s' also appears in %[2]s; both entries are refused.", "rename or remove one entry."},
-	"commands-unreadable":  {"commands could not be read: %[1]s.", "correct the setting or restore a readable, plain YAML commands file."},
+	"command-invalid":        {"command '%[1]s' is refused: %[2]s.", "correct the command entry."},
+	"command-builtin-name":   {"command '%[1]s' is a built-in name.", "choose another command word."},
+	"command-collision":      {"command '%[1]s' also appears in %[2]s; both entries are refused.", "rename or remove one entry."},
+	"commands-unreadable":    {"commands could not be read: %[1]s.", "correct the setting or restore a readable, plain YAML commands file."},
+	"command-local-in-store": {"the local commands file is inside a TopicTree store folder.", "keep the local commands file in a per-user config folder outside all store folders."},
 	// any file of TopicTree's
 	"normalize":     {"the file needs normalizing: %[1]s.", "save it without a byte order mark, with LF line endings, in NFC; until then TopicTree reads it as if it were."},
 	"rule-leak":     {"the line looks like %[1]s.", "take it out: nothing that looks like a key, password or personal contact detail is kept in the store."},
@@ -433,7 +434,8 @@ var pageCodes = map[string]string{"rec-yaml": "page-yaml", "rec-header-form": "p
 var repairOnly = map[string]bool{
 	"checkout-crlf": true, "command-builtin-name": true, "command-collision": true,
 	"command-invalid": true, "commands-unreadable": true, "field-no-type": true,
-	"normalize": true, "rule-leak": true, "rule-conflict": true,
+	"command-local-in-store": true,
+	"normalize":              true, "rule-leak": true, "rule-conflict": true,
 }
 
 // writeFix holds, for the problems whose Fix is worded for a stored file, how

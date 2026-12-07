@@ -1,0 +1,6 @@
+set -eu
+. "$(dirname "$0")/../../command-proposals.sh"
+prepare "$1"
+id=$(cat "$run/proposal-id")
+grep -F "$id  command  topictree scripted" "$run/summary" | grep -F "not yet confirmed on this machine" >/dev/null
+echo "summary shows the reason"

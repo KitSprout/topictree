@@ -1,0 +1,10 @@
+plain:
+  about: Run the command
+  sh: echo plain ran
+asked:
+  about: Run with approval
+  sh: echo asked ran
+  ask: true
+scripted:
+  about: Run the script
+  sh: sh script

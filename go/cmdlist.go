@@ -112,7 +112,7 @@ func (set commandSet) commandDetails(b *strings.Builder, word string) bool {
 
 func (set commandSet) unreadableDiagnostics(b *strings.Builder) {
 	for _, p := range set.Problems {
-		if p.Code == "commands-unreadable" {
+		if p.Code == "commands-unreadable" || p.Code == "command-local-in-store" {
 			displayCommandLine(b, "  %s", p.plain())
 		}
 	}

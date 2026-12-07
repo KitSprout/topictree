@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,6 +49,16 @@ func TestCommandProposalProcess(t *testing.T) {
 	stubCommandGit(t, map[string]string{defaultCommandsFile: string(b), settingsFile: commandSettings})
 	readCommands := commandsGit
 	commandsGit = func(args ...string) (string, error) {
+		if path := args[len(args)-1]; strings.HasPrefix(path, "data-") {
+			switch {
+			case slices.Contains(args, "ls-tree"):
+				return "100644 blob " + commandTestCommit + "\t" + path + "\x00", nil
+			case slices.Contains(args, "status"):
+				return "", nil
+			case slices.Contains(args, "hash-object"):
+				return commandTestCommit + "\n", nil
+			}
+		}
 		if args[len(args)-1] == "script" {
 			switch {
 			case slices.Contains(args, "ls-tree"):
@@ -65,6 +77,9 @@ func TestCommandProposalProcess(t *testing.T) {
 	}
 	t.Setenv(storeDirEnv, store)
 	t.Setenv("PATH", "/bin:/usr/bin")
+	if path := os.Getenv("TT_COMMAND_PROPOSAL_PATH"); path != "" {
+		t.Setenv("PATH", path)
+	}
 	t.Setenv("TOPICTREE_JOB", os.Getenv("TT_COMMAND_PROPOSAL_JOB"))
 	t.Setenv(commandDepthVar, os.Getenv("TT_COMMAND_PROPOSAL_DEPTH"))
 	if session := os.Getenv("TT_COMMAND_PROPOSAL_SESSION"); session != "" {
@@ -104,7 +119,7 @@ func commandProposalResult(t *testing.T, cmd *exec.Cmd) (out, errOut string, cod
 	return string(stdout), stderr.String(), code
 }
 
-func makeTestCommandProposal(t *testing.T, store string) (id, description string) {
+func makeTestCommandProposal(t *testing.T, store string, args ...string) (id, description string) {
 	t.Helper()
 	reader, writer, err := os.Pipe()
 	if err != nil {
@@ -115,7 +130,7 @@ func makeTestCommandProposal(t *testing.T, store string) (id, description string
 	if _, err := writer.WriteString("unread input"); err != nil {
 		t.Fatal(err)
 	}
-	cmd := commandProposalCall(t, store, "preview-job", "2", "", "preview")
+	cmd := commandProposalCall(t, store, "preview-job", "2", "", append([]string{"preview"}, args...)...)
 	cmd.Stdin = reader // stdin stays open throughout the proposal call
 	out, errOut, code := commandProposalResult(t, cmd)
 	first, rest, _ := strings.Cut(errOut, "\n")
@@ -150,11 +165,11 @@ func assertCommandRuns(t *testing.T, store string, want int) {
 	}
 }
 
-func TestCommandProposalFreshIDs(t *testing.T) {
+func TestCommandProposalReusesEqualRun(t *testing.T) {
 	store := commandProposalStore(t, commandProposalEntry)
 	first, text := makeTestCommandProposal(t, store)
 	second, other := makeTestCommandProposal(t, store)
-	if first == second || text != other {
+	if first != second || text != other {
 		t.Fatalf("two identical invocations produced (%s, %q) and (%s, %q)", first, text, second, other)
 	}
 	assertCommandRuns(t, store, 0)
@@ -164,6 +179,18 @@ func TestCommandProposalFreshIDs(t *testing.T) {
 	assertCommandRuns(t, store, 1)
 	if _, errOut, code := runTestCommandProposal(t, store, "confirm", first, text); code != 1 || !strings.Contains(errOut, "no proposal "+first) {
 		t.Fatalf("reusing first proposal: exit %d, %s", code, errOut)
+	}
+}
+
+func TestCommandProposalDifferentArgumentsGetNewID(t *testing.T) {
+	store := commandProposalStore(t, commandProposalEntry)
+	first, text := makeTestCommandProposal(t, store, "first argument")
+	second, other := makeTestCommandProposal(t, store, "second argument")
+	if first == second || text == other {
+		t.Fatalf("distinct invocations produced (%s, %q) and (%s, %q)", first, text, second, other)
+	}
+	if _, errOut, code := runTestCommandProposal(t, store, "confirm", first, text); code != 0 {
+		t.Fatalf("confirming first proposal: exit %d, %s", code, errOut)
 	}
 	if out, errOut, code := runTestCommandProposal(t, store, "status", second); code != 0 || !strings.Contains(out, second) {
 		t.Fatalf("second proposal should still wait: exit %d, %s%s", code, out, errOut)
@@ -319,12 +346,138 @@ func TestCommandProposalFileMode(t *testing.T) {
 }
 
 func TestCommandProposalTooLong(t *testing.T) {
-	store := commandProposalStore(t, commandProposalEntry)
+	entry := strings.Replace(commandProposalEntry, "echo run >> ran", "echo run >> ran; true data-00", 1)
+	store := commandProposalStore(t, entry)
+	writeCommandTestFile(t, filepath.Join(store, "data-00"), "data")
+	t.Setenv("TT_COMMAND_PROPOSAL_PATH", "/bin:/usr/bin:/"+strings.Repeat("p", 985))
 	out, errOut, code := commandProposalResult(t, commandProposalCall(t, store, "preview-job", "", "", "preview", strings.Repeat("\u202e", 90)))
 	if code != 1 || out != "" || !strings.Contains(errOut, "too long") || strings.Contains(errOut, "proposed ") {
 		t.Fatalf("overlong escaped description: exit %d, %s%s", code, out, errOut)
 	}
 	assertCommandRuns(t, store, 0)
+	if got := (&State{gitDir: filepath.Join(store, ".git")}).proposals(); len(got) != 0 {
+		t.Fatalf("overlong description saved %d proposals", len(got))
+	}
+}
+
+func TestProposalTextsAgree(t *testing.T) {
+	const basePath = "/bin:/usr/bin"
+	longPath := basePath + ":/" + strings.Repeat("p", 1000-len(basePath)-2)
+	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(longPath)))
+	for _, tc := range []struct {
+		name, path string
+		fileCount  int
+		withEnv    bool
+	}{
+		{"fits", basePath, 1, false},
+		{"PATH compacted", longPath, 1, false},
+		{"PATH and files compacted", longPath, 14, false},
+		{"PATH compacted with env", longPath, 1, true},
+		{"PATH compacted with env and multiple files", longPath, 2, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var paths []string
+			for i := range tc.fileCount {
+				paths = append(paths, fmt.Sprintf("data-%02d", i))
+			}
+			entry := strings.Replace(commandProposalEntry, "echo run >> ran", "echo run >> ran; true "+strings.Join(paths, " "), 1)
+			if tc.withEnv {
+				entry += "  env: {PREVIEW_MODE: summary}\n"
+			}
+			store := commandProposalStore(t, entry)
+			for _, path := range paths {
+				writeCommandTestFile(t, filepath.Join(store, path), "data")
+			}
+			t.Setenv("TT_COMMAND_PROPOSAL_PATH", tc.path)
+			out, stderr, code := commandProposalResult(t, commandProposalCall(t, store, "test", "", "", "preview"))
+			first, _, _ := strings.Cut(stderr, "\n")
+			id, proposed := strings.CutPrefix(first, "topictree: proposed ")
+			if code != 1 || out != "" || !proposed {
+				t.Fatalf("proposal exited %d: %s%s", code, out, stderr)
+			}
+			_, shown, hasLaunch := strings.Cut(stderr, "\nstore ")
+			text, command, hasConfirm := strings.Cut("store "+shown, "\ntopictree confirm ")
+			if !hasLaunch || !hasConfirm || "topictree confirm "+command != confirmLine(id, text)+"\n" {
+				t.Fatalf("proposal and confirmation text differ: %s", stderr)
+			}
+			if strings.Count(text, "\n")+1 > textLines || len(escapeConfirmText(text)) > textBytes {
+				t.Fatalf("confirmation exceeds the text limits: %q", text)
+			}
+			wantPath := "PATH " + fmt.Sprintf("%q", tc.path)
+			if tc.path == longPath {
+				wantPath = "PATH sha256:" + digest[:12] + ", 3 entries"
+			}
+			var fileDescriptions []string
+			for _, path := range paths {
+				fileDescriptions = append(fileDescriptions, path+" "+commandTestCommit[:12])
+			}
+			wantFiles := "files " + strings.Join(fileDescriptions, ", ")
+			if tc.fileCount == 14 {
+				p := (&State{gitDir: filepath.Join(store, ".git")}).loadCommandProposal(id)
+				if p == nil {
+					t.Fatalf("proposal %s was not saved", id)
+				}
+				v := commandVersion{Entry: p.Entry, Files: make(map[string]string)}
+				for _, path := range paths {
+					v.Files[path] = commandTestCommit
+				}
+				wantFiles = fmt.Sprintf("files %d, version %s", tc.fileCount, v.key()[:12])
+			}
+			if tc.path == longPath {
+				wantPath += ", " + wantFiles + "; topictree status " + id + " shows everything"
+				wantFiles = ""
+			}
+			lines := strings.Split(text, "\n")
+			if tc.withEnv && (len(lines) != textLines || !slices.Contains(lines, `env "PREVIEW_MODE=summary"`)) {
+				t.Errorf("expected %d lines including the env override, got %q", textLines, text)
+			}
+			for _, want := range []string{wantPath, wantFiles} {
+				if want != "" && !slices.Contains(lines, want) {
+					t.Errorf("missing %q in %q", want, text)
+				}
+			}
+			status, stderr, code := runTestCommandProposal(t, store, "status", id)
+			if code != 0 || !strings.Contains(status, confirmLine(id, text)+"\n") ||
+				!strings.Contains(status, "\nPATH "+fmt.Sprintf("%q", tc.path)+"\n") {
+				t.Fatalf("detailed status exited %d: %s%s", code, status, stderr)
+			}
+			for _, path := range paths {
+				if !strings.Contains(status, "\n"+path+" "+commandTestCommit+"\n") {
+					t.Errorf("detailed status omits the full blob for %s: %s", path, status)
+				}
+			}
+			if tc.path == longPath {
+				t.Setenv("TT_COMMAND_PROPOSAL_PATH", longPath+"a")
+				if _, stderr, code := runTestCommandProposal(t, store, "confirm", id, text); code != 1 ||
+					!strings.Contains(stderr, "the launch for preview changed") {
+					t.Fatalf("confirming with a changed PATH exited %d: %s", code, stderr)
+				}
+				assertCommandRuns(t, store, 0)
+				t.Setenv("TT_COMMAND_PROPOSAL_PATH", longPath)
+			}
+			if _, stderr, code := runTestCommandProposal(t, store, "confirm", id, text); code != 0 {
+				t.Fatalf("confirm exited %d: %s", code, stderr)
+			}
+			assertCommandRuns(t, store, 1)
+		})
+	}
+}
+
+func TestClaimRecordFailureKeepsProposal(t *testing.T) {
+	store := commandProposalStore(t, commandProposalEntry)
+	id, text := makeTestCommandProposal(t, store)
+	path := confirmedPath(store)
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, stderr, code := runTestCommandProposal(t, store, "confirm", id, text)
+	if code != 1 || out != "" || !strings.Contains(stderr, path) {
+		t.Fatalf("record failure exited %d: %s%s", code, out, stderr)
+	}
+	assertCommandRuns(t, store, 0)
+	if _, stderr, code := runTestCommandProposal(t, store, "status", id); code != 0 {
+		t.Fatalf("proposal was not kept: exit %d, %s", code, stderr)
+	}
 }
 
 func TestConfirmGivesNullStdin(t *testing.T) {

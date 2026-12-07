@@ -254,6 +254,7 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree version [--source]
   topictree commands [<word>]             list the selected store's user-defined commands, refusals and file problems, or show detailed help for one word; exits 0
                                           repository definitions come from HEAD for assistants and jobs, disk for the user; disk marks are relative to HEAD
+                                          assistants and jobs propose repository command versions that have not been confirmed on this machine
   topictree help [<command>…]             this text and the store's user-defined commands, or the entries of one built-in; help add <kind> also prints that kind of this store
                                           topictree help <word> shows a user-defined command's help; the child's own --help goes to the child
                                           custom command usage and examples include --store when a store is named or several stores are saved

@@ -1,0 +1,5 @@
+PATH=/bin:/usr/bin
+CLAUDECODE=1
+HOME=<run>/store
+XDG_CONFIG_HOME=<run>/store/Library/Application Support
+APPDATA=<run>/store/Library/Application Support

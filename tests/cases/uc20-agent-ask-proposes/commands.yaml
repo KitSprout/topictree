@@ -1,6 +1,6 @@
 preview:
   about: Preview the result
-  sh: echo asked; touch ran
+  sh: . ./preview.sh
   ask: true
 plain:
   about: Run without asking

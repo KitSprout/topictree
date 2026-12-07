@@ -55,6 +55,7 @@ type commandSet struct {
 	Refused              map[string]string
 	Problems             []Problem
 	DiskDiff             map[string]string // new, changed or removed relative to HEAD
+	localRefusal         string
 	settingsReadProblems []Problem
 	workingCopyProblems  map[Problem]bool // additional diagnostics included by check
 }
@@ -79,6 +80,7 @@ type commandFile struct {
 	path               string
 	definitions        map[string]*commandDefinition
 	problems           []Problem
+	refusal            string
 	unreadable         bool
 	settingsUnreadable bool
 }
@@ -130,6 +132,7 @@ func loadCommandsWithLocal(agent bool, local commandFile, checkDraft bool) comma
 		}
 	}
 
+	set.localRefusal = local.refusal
 	local.validateCwds()
 	set.Problems = append(set.Problems, local.problems...)
 	for _, f := range []commandFile{active, local} {
@@ -263,6 +266,36 @@ func parseRepositoryCommands(text string, err error, path, commit string) comman
 func readLocalCommands() commandFile {
 	path, text, err := readLocalCommandsFile()
 	return parseCommandFile(text, err, "local", path, "")
+}
+
+func localCommandsInStore(path string) bool {
+	if path == "" {
+		return false
+	}
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	dir, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return false
+	}
+	inStore := func(dir string) bool {
+		for {
+			if isStoreFolder(dir) {
+				return true
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				return false
+			}
+			dir = parent
+		}
+	}
+	if inStore(dir) {
+		return true
+	}
+	resolved, err := filepath.EvalSymlinks(dir)
+	return err == nil && resolved != dir && inStore(resolved)
 }
 
 func readLocalCommandsFile() (path, text string, err error) {
@@ -400,6 +433,11 @@ func readDiskCommandsFile(base, path string, limit int64) (string, error) {
 func parseCommandFile(text string, err error, source, file, commit string) commandFile {
 	f := commandFile{path: file}
 	if errors.Is(err, os.ErrNotExist) {
+		return f
+	}
+	if source == "local" && localCommandsInStore(file) {
+		f.refusal = fmt.Sprintf("local commands file %q is inside a TopicTree store folder", file)
+		f.problems = []Problem{newProblem(file, 1, "command-local-in-store")}
 		return f
 	}
 	if err != nil {

@@ -1,0 +1,1 @@
+printf "%s %s\n" plain f3ad347c197b97e5b51b608dc81fa26dbd2890b697e1d391c500990e0fc58e1a >"$1/.git/topictree/confirmed-commands"

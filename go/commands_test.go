@@ -402,6 +402,23 @@ func commandProblemsMatch(set commandSet, codes ...string) bool {
 	return true
 }
 
+func TestCommandsRefuseLocalFileInStore(t *testing.T) {
+	store := eolTestRepo(t)
+	gitIn(t, store, "config", "--local", "topictree.host", t.Name())
+	path := filepath.Join(store, "config", defaultCommandsFile)
+	content := commandEntry("mine", "Run the local command.")
+	writeCommandTestFile(t, path, content)
+
+	file := parseCommandFile(content, nil, "local", path, "")
+	if len(file.definitions) != 0 || file.refusal == "" || len(file.problems) != 1 {
+		t.Fatalf("expected the local file to be refused: %+v", file)
+	}
+	problem := file.problems[0]
+	if problem.Code != "command-local-in-store" || problem.Path != path || problem.Stops {
+		t.Fatalf("expected a local file problem that leaves other writes available: %+v", problem)
+	}
+}
+
 func TestCommandsRejectSymlinks(t *testing.T) {
 	for _, target := range []string{"commands file", "commands folder", "working folder", "local file"} {
 		t.Run(target, func(t *testing.T) {

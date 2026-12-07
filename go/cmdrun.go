@@ -97,6 +97,10 @@ type launch struct {
 }
 
 func (l launch) describe() string {
+	return l.describeWithPath(strconv.QuoteToASCII(l.PathUsed))
+}
+
+func (l launch) describeWithPath(pathText string) string {
 	var b strings.Builder
 	file := l.File
 	if l.Source == "repository" {
@@ -114,7 +118,7 @@ func (l launch) describe() string {
 		b.WriteByte(' ')
 		b.WriteString(strconv.QuoteToASCII(arg))
 	}
-	fmt.Fprintf(&b, "\ncwd %s, stdin %s\nPATH %s", strconv.QuoteToASCII(cwd), stdin, strconv.QuoteToASCII(l.PathUsed))
+	fmt.Fprintf(&b, "\ncwd %s, stdin %s\nPATH %s", strconv.QuoteToASCII(cwd), stdin, pathText)
 	if len(l.Env) != 0 {
 		b.WriteString("\nenv")
 		for _, env := range l.Env {
@@ -263,17 +267,6 @@ func lookOnCommandPath(program, path string) (string, error) {
 		}
 	}
 	return "", &exec.Error{Name: program, Err: exec.ErrNotFound}
-}
-
-func checkRepositoryLaunch(c *userCommand, l launch) error {
-	if c.Source != "repository" {
-		return nil
-	}
-	v, err := versionOf(c, l)
-	if err != nil {
-		return err
-	}
-	return checkAgentProgram(l, v.Files)
 }
 
 func checkAgentProgram(l launch, files map[string]string) error {
@@ -443,6 +436,9 @@ func runUserCommand(word string, args []string) int {
 	}
 	c := set.Cmds[word]
 	if c == nil {
+		if set.localRefusal != "" {
+			return report(1, "%s: %s", word, set.localRefusal)
+		}
 		return unknown()
 	}
 	if commandDepth() >= maxCommandDepth {
@@ -457,14 +453,26 @@ func runUserCommand(word string, args []string) int {
 		return report(code, "%s: %v", word, err)
 	}
 	l.Store = store.name
-	if agent {
-		if err := checkRepositoryLaunch(c, l); err != nil {
+	if agent && (c.Source == "repository" || c.Ask) {
+		version, err := versionOf(c, l)
+		if err != nil {
 			return report(1, "%s: %v", word, err)
 		}
-	}
-	if agent && c.Ask {
-		proposeCommand(c, l, child)
-		return 1
+		if err := checkAgentProgram(l, version.Files); err != nil {
+			return report(1, "%s: %v", word, err)
+		}
+		if c.Source == "repository" && !confirmedHas(store.dir, word, version) {
+			reason := "unconfirmed"
+			if confirmedAny(store.dir, word) {
+				reason = "changed"
+			}
+			proposeCommand(c, l, child, version, reason)
+			return 1
+		}
+		if c.Ask {
+			proposeCommand(c, l, child, version, "ask")
+			return 1
+		}
 	}
 	code, err := startLaunch(l, commandDepth()+1, commandProvenance(), "")
 	if err != nil {

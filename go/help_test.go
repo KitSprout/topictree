@@ -170,6 +170,7 @@ func TestHelpForms(t *testing.T) {
 		{"check", "repository and local commands files"},
 		{"check", "working-copy command definition errors"},
 		{"batch", "user-defined commands are refused"},
+		{"commands", "propose repository command versions"},
 		{"help", "topictree help <word>"},
 		{"help", "usage and examples include --store"},
 		{"setup claude", "ask rule for edits to the local commands.yaml"},

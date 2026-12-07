@@ -36,10 +36,11 @@ func snapshotLocalCommands() checkLocalCommands {
 }
 
 func (snapshot checkLocalCommands) parse() commandFile {
+	var err error
 	if snapshot.ReadError != "" {
-		return unreadableCommands(snapshot.Path, errors.New(snapshot.ReadError))
+		err = errors.New(snapshot.ReadError)
 	}
-	return parseCommandFile(string(snapshot.Text), nil, "local", snapshot.Path, "")
+	return parseCommandFile(string(snapshot.Text), err, "local", snapshot.Path, "")
 }
 
 func commandsForCheck() commandSet {

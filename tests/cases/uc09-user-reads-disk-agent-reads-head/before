@@ -2,3 +2,4 @@ set -eu
 sed 's/echo committed-definition/echo edited-definition/' "$1/commands.yaml" >"$1/commands.tmp"
 mv "$1/commands.tmp" "$1/commands.yaml"
 printf '#!/bin/sh\necho edited-script\n' >"$1/scripts/committed"
+printf "%s %s\n" snapshot c379e6236675be17901d1fabad4501945a5196074e3a107d2d5d409c25e4a8c5 >"$1/.git/topictree/confirmed-commands"

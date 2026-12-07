@@ -178,6 +178,7 @@ func (s *State) dropProposal(id string) {
 type proposalSummary struct {
 	id, made, job string
 	paths, args   []string
+	reason        string
 }
 
 // proposals lists the kept proposals of this store folder, oldest first.
@@ -189,9 +190,11 @@ func (s *State) proposals() []proposalSummary {
 	var out []proposalSummary
 	for _, e := range ents {
 		if p := s.loadProposal(e.Name()); p != nil {
-			out = append(out, proposalSummary{p.id, p.made, p.job, p.paths, p.args})
+			out = append(out, proposalSummary{id: p.id, made: p.made, job: p.job, paths: p.paths, args: p.args})
 		} else if p := s.loadCommandProposal(e.Name()); p != nil {
-			out = append(out, proposalSummary{id: p.ID, made: p.Made, paths: []string{"command"}, args: []string{"topictree", p.Word}})
+			out = append(out, proposalSummary{
+				id: p.ID, made: p.Made, paths: []string{"command"}, args: []string{"topictree", p.Word}, reason: p.reasonText(),
+			})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -831,6 +834,9 @@ func (s *State) proposalsNote() {
 		l := fmt.Sprintf("made %s, %s", p.made, s.ago(p.made))
 		if p.job != "" {
 			l += ", by the job " + p.job
+		}
+		if p.reason != "" {
+			l += ", " + p.reason
 		}
 		say("  %s  %s  %s  (%s)", p.id, strings.Join(once(p.paths), ", "), shellWords(p.args), l)
 	}

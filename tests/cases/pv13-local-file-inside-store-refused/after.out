@@ -1,0 +1,1 @@
+<store>/Library/Application Support/topictree/commands.yaml:1: the local commands file is inside a TopicTree store folder. Fix: keep the local commands file in a per-user config folder outside all store folders.

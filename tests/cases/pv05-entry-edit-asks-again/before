@@ -1,0 +1,7 @@
+set -eu
+. "$(dirname "$0")/../../command-proposals.sh"
+prepare "$1"
+seed_confirmed plain 0ead924b787863f4afebb9662a5958cfd336abc34524dcbdf20beac8250f1d5c
+sed 's/Run the command/Run the edited command/' "$store/commands.yaml" >"$run/edited"
+mv "$run/edited" "$store/commands.yaml"
+commit commands.yaml

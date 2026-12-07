@@ -1,0 +1,5 @@
+set -eu
+mkdir -p "$1/.git/topictree/proposals"
+# Gob with only ID and Word, the fields needed to load a legacy proposal.
+printf '%s\n' 'LH8DAQEPY29tbWFuZFByb3Bvc2FsAf+AAAECAQJJRAEMAAEEV29yZAEMAAAAGf+AAQ1jMDEyMzQ1Njc4OWFiAQVwbGFpbgA=' |
+    base64 -d >"$1/.git/topictree/proposals/c0123456789ab"

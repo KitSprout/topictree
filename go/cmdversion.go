@@ -36,15 +36,23 @@ func (v commandVersion) key() string {
 }
 
 func (v commandVersion) describe() string {
+	return v.describeFiles(0, "\n")
+}
+
+func (v commandVersion) describeFiles(blobLength int, separator string) string {
 	var lines []string
 	for _, path := range slices.Sorted(maps.Keys(v.Files)) {
 		shown := path
-		if hasControl(shown) {
+		if hasControl(shown) || blobLength != 0 && strings.ContainsAny(shown, " ,\"") {
 			shown = strconv.QuoteToASCII(shown)
 		}
-		lines = append(lines, fmt.Sprintf("%s %s", shown, v.Files[path]))
+		blob := v.Files[path]
+		if blobLength != 0 {
+			blob = short(blob, blobLength)
+		}
+		lines = append(lines, shown+" "+blob)
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(lines, separator)
 }
 
 func countedFiles(c *userCommand, l launch) ([]string, error) {
