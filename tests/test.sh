@@ -689,13 +689,19 @@ done
 [ -z "$miss" ] && [ -f "$SK/stops.md" ] && [ -f "$SK/folder.md" ] && ok "S16r each reference file the skill names exists" || no "S16r ($miss)"
 OUT=$($TSH "$TT" help find 2>&1 </dev/null)
 RC=$?
-[ "$RC" = 0 ] && has "  topictree find [" && ! has "topictree note" && has "Exit 0:" && ok "S16s help <command> prints only that command's entries, with the exit codes" || no "S16s"
+[ "$RC" = 0 ] && has "  topictree find [" && has "  --part record|page|entry|checkbox (repeatable)" &&
+	has "Examples" && ! has "  topictree add note " && has "Exit 0:" &&
+	ok "S16s help <command> prints full forms, options, examples and exit codes for that command" || no "S16s"
 OUT=$($TSH "$TT" help nosuch 2>&1 </dev/null)
 RC=$?
 [ "$RC" = 1 ] && has "no command 'nosuch'" && ok "S16t help of an unknown command names it and exits 1" || no "S16t"
 OUT=$( (unset TT_STORE_DIR; HOME="$W/nostore"; XDG_CONFIG_HOME="$W/nostore"; APPDATA="$W/nostore"; export HOME XDG_CONFIG_HOME APPDATA; $TSH "$TT" help add device 2>&1 </dev/null) )
 RC=$?
 [ "$RC" = 0 ] && has "  topictree add <kind> [" && has "A store's kinds: topictree settings" && ! has "This store's kind" && has "Exit 0:" && ok "S16u help add <kind> without a store folder prints the add entry and where kinds are listed" || no "S16u ($RC)"
+OUT=$($TSH "$TT" help options 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && has "  --store all" && has "TOPICTREE_LOCK_WAIT" && has "CLAUDE_CONFIG_DIR" &&
+	ok "S16v help options prints general options and environment variables" || no "S16v ($RC)"
 
 echo "== S17 refusal patterns on samples (tests/patterns-samples.txt), through topictree check"
 TABC=$(printf '\t')

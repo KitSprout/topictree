@@ -405,7 +405,7 @@ func runUserCommand(word string, args []string) int {
 		return code
 	}
 	unknown := func() int { return report(1, "unknown command '%s'; see topictree help", word) }
-	if !reCmdWord.MatchString(word) || isBuiltinWord(word) {
+	if !reCmdWord.MatchString(word) || reservedCommandWord(word) {
 		return unknown()
 	}
 	name, child, err := splitCommandArgs(args)

@@ -62,6 +62,10 @@ type commandSet struct {
 
 func isBuiltinWord(w string) bool { return commands[w] }
 
+func reservedCommandWord(w string) bool {
+	return isBuiltinWord(w) || w == helpOptionsWord
+}
+
 func localCommandsFile() string {
 	if config := configFile(); config != "" {
 		return filepath.Join(filepath.Dir(config), defaultCommandsFile)
@@ -148,7 +152,7 @@ func loadCommandsWithLocal(agent bool, local commandFile, checkDraft bool) comma
 		}
 	}
 	for word, entry := range local.definitions {
-		if isBuiltinWord(word) {
+		if reservedCommandWord(word) {
 			continue
 		}
 		if repo := active.definitions[word]; repo != nil {
@@ -478,7 +482,7 @@ func parseCommandFile(text string, err error, source, file, commit string) comma
 			prev.values = append(prev.values, value)
 			prev.cmd = nil
 			prev.reason = "duplicate command word"
-			if isBuiltinWord(word) {
+			if reservedCommandWord(word) {
 				code = "command-builtin-name"
 				prev.reason = "the word is a built-in command"
 			}
@@ -488,7 +492,7 @@ func parseCommandFile(text string, err error, source, file, commit string) comma
 		entry := &commandDefinition{line: key.Line, values: []*yaml.Node{value}}
 		f.definitions[word] = entry
 		switch {
-		case isBuiltinWord(word):
+		case reservedCommandWord(word):
 			code = "command-builtin-name"
 			entry.reason = "the word is a built-in command"
 		case !commandNodeIs(key, yaml.ScalarNode, "!!str"):

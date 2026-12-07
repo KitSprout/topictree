@@ -206,7 +206,7 @@ func TestEscapeDisplay(t *testing.T) {
 func TestHelpWithBrokenCommandsFile(t *testing.T) {
 	commandListStore(t, "broken: [\n", commandEntry("inspect", "Inspect from HEAD"))
 	help := captureCommandOutput(t, "help")
-	if !strings.HasPrefix(help, fmt.Sprintf(helpText, version)+"\n\nCommands of this store\n") {
+	if !strings.HasPrefix(help, helpOverview()+"\nCommands of this store\n") {
 		t.Fatal("help did not print the built-ins before the store summary")
 	}
 	for _, got := range []string{help, captureCommandOutput(t, "commands")} {

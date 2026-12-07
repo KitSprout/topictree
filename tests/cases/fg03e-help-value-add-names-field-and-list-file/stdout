@@ -1,4 +1,32 @@
-topictree 0.12.0. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. A text that is optional is read to the end of stdin: with none, give </dev/null. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
-  topictree value add <field or list file> <value>   a new value of a list, its one-line definition on stdin; the user confirms it
-  topictree value add <tree's list file> <value> [--under <closed value>]   a new value of the tree, the same way
+topictree 0.12.0
+Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
+Run topictree help <command> for details or topictree help options.
+
+  topictree value add <field or list file> <value>
+
+Propose a new value for a declared list.
+Stdin: The value's one-line definition.
+
+The user confirms the proposal.
+
+Examples
+  topictree value add location greenhouse <<'EOF'
+The glass greenhouse beside the garden.
+EOF
+
+  topictree value add <tree's list file> <value> [--under <closed value>]
+
+Propose a new closed value for the tree.
+Stdin: The value's one-line definition.
+
+Options
+  --under <closed value> — Put the value under this closed value in the tree.
+
+The user confirms the proposal.
+
+Examples
+  topictree value add lists/areas.md seedlings --under garden <<'EOF'
+Work on seedlings.
+EOF
+
 Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.

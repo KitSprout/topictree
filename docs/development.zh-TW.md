@@ -32,7 +32,7 @@
 | 變更涉及… | 也要更新 |
 |---|---|
 | 任何行為 | 一個案例（`tests/cases/<name>/`）或單元測試，變更前失敗、變更後通過 |
-| 指令、選項或訊息 | 更新 `go/main.go` 中受影響的說明和案例輸出。CLI 有變更時，在兩份使用指南、根目錄的兩份 README、`template/`、`go/assistant/`、兩份貢獻指南和 `.github/pull_request_template.md` 搜尋舊寫法。若 `TestHelpForms` 有檢查變更的寫法，也要更新。 |
+| 指令、選項或訊息 | 更新 `go/help.go` 中受影響的說明和案例輸出。CLI 有變更時，在兩份使用指南、根目錄的兩份 README、`template/`、`go/assistant/`、兩份貢獻指南和 `.github/pull_request_template.md` 搜尋舊寫法。若 `TestHelpForms` 有檢查變更的寫法，也要更新。 |
 | 原始碼檔案或程式介面 | 將新增的頂層正式 Go 原始碼檔案登錄到 `go/surface_test.go` 的 `formatTwoFiles`。收錄的文字、匯入項目、設定鍵或預設值，或問題的屬性有變時，重新產生 `go/testdata/surface.txt` 並檢查差異。 |
 | 問題代碼 | 更新 `go/problems.go` 及適用的測試，包括設定（`TestSettingsProblems`）、清單（`TestListProblems`）、頁面（`TestPageProblems`）或紀錄（`TestRecordProblems` 及適用時的 `TestRepairRouteSentences`）。代碼、措辭或阻擋寫入的行為有變時，更新介面清單。 |
 | 拒收規則（`go/patterns.txt`） | 在 `tests/patterns-samples.txt` 加入應拒收和相近但應放行的範例（`TestPatternSamples`、`TestScanSpans` 和 `tests/test.sh`）。重新命名標籤時，決定如何處理既有 `refuse.allow` 設定和決策的 `allow` 值，分別用舊值測試，並在 `template/README.md` 和 Release 說明記載任何遷移步驟。 |
@@ -70,7 +70,7 @@ release workflow 使用這個映像檔從標籤建置。要重現相同的執行
 ## 測試
 
 - 在 `go/` 執行 `go vet ./...` 和 `go test -race ./...`。比對快速路徑與整個資料庫結果的測試會抽樣測試資料庫、變體和隨機步驟。`TT_FULL_TESTS=1 go test -timeout 60m .` 會跑全部的資料庫、變體和步驟，需要好幾分鐘。
-- `TestHelpComplete` 檢查指令條目，以及有限的原始碼掃描找到的選項是否出現在說明的任一處，並設有例外。`TestDocsNameKnownCommands` 檢查行內程式碼及程式碼區塊中 `topictree` 後的第一個指令詞，也會在一般文字中查找特定的停用寫法。它會掃描根目錄的 README，以及 `docs/`、`template/`、`template/docs/`、`go/assistant/core/` 和 `go/assistant/templates/` 裡的 Markdown 檔案。請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例。
+- `TestHelpComplete` 檢查說明表是否有指令條目，並說明有限的原始碼掃描所找到的選項。部分選項有例外。`TestDocsNameKnownCommands` 檢查行內程式碼及程式碼區塊中 `topictree` 後的第一個指令詞，也會在一般文字中查找特定的停用寫法。它會掃描根目錄的 README，以及 `docs/`、`template/`、`template/docs/`、`go/assistant/core/` 和 `go/assistant/templates/` 裡的 Markdown 檔案。請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例。
 - `go/testdata/surface.txt` 收錄說明、設定鍵與預設值、問題的屬性、`formatTwoFiles` 中的字串常值和匯入項目，以及較早期檔案中的部分字串，限於 `case` 或相等、不等比較式中的字串。用 `(cd go && TT_UPDATE_SURFACE=1 go test -run TestSurface .)` 從根目錄重新產生，並檢查差異。
 - 用 `sh tests/test.sh` 執行腳本測試，用 `sh tests/cases.sh [-j <n>] [<case>…]` 執行案例。範例資料庫、指令和預期輸出詳見 `tests/cases.sh` 開頭。`TSH="bash --posix"` 或 `TSH=dash` 會更換執行啟動程式與安裝腳本的 shell。測試主腳本或案例輔助腳本有變更時，直接用另一種 shell 執行，因為案例測試主腳本以 `sh` 執行輔助腳本與平行執行程式。
 - checkout 案例使用本機的 Git 遠端測試 `core.autocrlf=true`。Git 狀態乾淨的 checkout 案例會執行印出的[修復指令](../template/docs/procedures.md#repairing-a-checkout-with-crlf-line-endings)，確認工作檔案使用 LF、Git 狀態乾淨，且 `topictree check` 不再回報問題。Windows 交叉建置驗證編譯。要驗證 Windows 上的 checkout 行為，需使用 Git for Windows 執行案例。

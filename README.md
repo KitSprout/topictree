@@ -130,7 +130,7 @@ topictree log ups      # the topic's notes and task entries
 - **Exit codes:** 0 done and pushed; 1 refused or proposed, nothing written; 3 written here but not pushed: do not repeat it, the next write or `topictree sync` pushes it.
 - **What is waiting:** `topictree status` lists proposals and unpushed commits; `topictree now` lists every open task.
 - **Decisions** carry the words they rest on: their text ends with `## Words`, `## Premises` and `## Overrides` (`topictree help add decision`).
-- **Help:** `topictree help` lists the built-in commands and summarizes the selected store's user-defined commands. `topictree help <command>` explains one. Assistants and jobs propose repository command versions that have yet to be confirmed on this machine. The [guide](docs/guide.md) covers task states, topic pages, sync and conflicts, and the checks. The [data format](template/README.md) covers every kind of record.
+- **Help:** `topictree help` groups the built-in commands and summarizes the selected store's user-defined commands. `topictree help <command>` shows full forms, options and examples. Use `topictree help options` for general options and environment variables. Assistants and jobs propose repository command versions that have yet to be confirmed on this machine. The [guide](docs/guide.md) covers task states, topic pages, sync and conflicts, and the checks. The [data format](template/README.md) covers every kind of record.
 
 ## With Claude Code
 

@@ -1,3 +1,16 @@
-topictree 0.12.0. Text goes on stdin, best through a quoted heredoc, which keeps it as typed: topictree <command> ... <<'EOF' ... EOF. A text that is optional is read to the end of stdin: with none, give </dev/null. topictree help <command> prints one command; topictree help add <kind> also prints that kind as this store declares it.
-  topictree worktree add <name> | worktree list | worktree remove <name> [--force]   hand changes on a branch beside the store folder
+topictree 0.12.0
+Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
+Run topictree help <command> for details or topictree help options.
+
+  topictree worktree add <name> | worktree list | worktree remove <name> [--force]
+
+Manage branches for hand edits beside the store folder.
+
+Options
+  --force — Remove the worktree and discard its uncommitted changes. An unmerged branch is kept.
+
+Examples
+  topictree worktree add garden-edits
+  topictree worktree remove garden-edits
+
 Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.
