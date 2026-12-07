@@ -3829,6 +3829,13 @@ confirmLine:
      
     topictree confirm 
     '
+confirmedAdd:
+    %s %s\n
+    cannot write %s: %w
+confirmedPath:
+    .git
+    topictree
+    confirmed-commands
 confirmedVar:
     TOPICTREE_CONFIRMED
 continuation:
@@ -8396,6 +8403,8 @@ readConfig:
 readConfigStrict:
     #
     =
+readConfirmed:
+    \n
 readDiskCommandsFile:
     opening %q: %v
     %q changed while opening it
@@ -10459,6 +10468,7 @@ batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strcon
 catalog.go: sort strings
 check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp sort strings
 cmdcheck.go: bytes encoding/json errors fmt io os os/exec path/filepath slices sort strconv strings time
+cmdconfirmed.go: fmt maps os path/filepath slices strings
 cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io os regexp strconv strings time unicode
 cmdkinds.go: fmt io strings unicode/utf8
 cmdlist.go: fmt maps path/filepath slices strconv strings unicode unicode/utf8
