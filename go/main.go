@@ -242,7 +242,7 @@ const helpText = `topictree %s. Text goes on stdin, best through a quoted heredo
   topictree check [--full]                 the store's problems, including checkout line endings and problems in repository and local commands files, each with its fix. --full, run by hand, also reads every file to find broken internal links and pages citing a replaced decision, and to compare the store's index with a full rebuild. It reports any difference and rebuilds the index.
                                           for assistants and jobs, also reports working-copy command definition errors, marked [working copy]
   topictree check -w|--worktree <worktree>   a branch checked as a whole against the configured branch
-  topictree check file <repository path> <file on disk>   one file, as it would stand in the store
+  topictree check file <repository path> <file on disk>   one file as it would stand in the store, including the repository commands file
   topictree check --staged [-w|--worktree <worktree>]   what is staged, held to the commit check, every problem listed
   topictree check changes [--date <when>] [--json]   the commits that changed a frozen text, or a record by hand
   topictree scan [--json]                  where a text on stdin meets the refusal patterns: line, start, end, label and kind, never the text

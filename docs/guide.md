@@ -206,6 +206,8 @@ Repository commands run without a trust step. Anyone who can push to the store b
 
 #### Editing command files
 
+Use `topictree check file <repository path> <file on disk>` to check a draft of the repository commands file. Give the path set by `commands:` in `topictree.yaml`, or `commands.yaml` by default. TopicTree checks the draft's definitions and their `cwd` folders in the store and exits 1 if it finds a problem.
+
 Use `topictree checkin <path>` after editing the repository file. The change needs confirmation unless a stricter route sends it to a pull-request branch or refuses it. A change to the `commands:` setting puts both the old and new file paths under the same rule. Hand commits are subject to the same routing rules as settings edits.
 
 You can edit the local file directly. `topictree setup claude` adds an `Edit` ask rule for its absolute path, so Claude Code prompts before its file-editing tools change it. Rerun setup to add the rule to an existing installation. Subprocess writes and other assistants' editing tools fall outside this rule.

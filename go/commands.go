@@ -247,6 +247,10 @@ func readRepositoryCommands(committed bool) commandFile {
 	}
 	path := s.CommandsPath()
 	text, err = read(path, maxCommandsSize)
+	return parseRepositoryCommands(text, err, path, commit)
+}
+
+func parseRepositoryCommands(text string, err error, path, commit string) commandFile {
 	file := parseCommandFile(text, err, "repository", path, commit)
 	file.validateCwds()
 	return file

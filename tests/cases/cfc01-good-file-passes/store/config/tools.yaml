@@ -1,0 +1,3 @@
+check:
+  about: Inspect the pages.
+  sh: echo ok

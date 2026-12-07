@@ -206,6 +206,8 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 #### 編輯指令檔
 
+用 `topictree check file <repository path> <file on disk>` 檢查資料庫指令檔的草稿。第一個路徑是 `topictree.yaml` 中 `commands:` 設定的路徑，預設為 `commands.yaml`。TopicTree 會檢查草稿中的指令定義，以及它們在資料庫中的 `cwd` 資料夾，有問題時結束碼為 1。
+
 編輯資料庫指令檔後，用 `topictree checkin <path>` 檢入。變更需要確認，若有更嚴格的路由，會送到 pull request 分支或被拒絕。若變更了 `commands:` 的設定，新舊兩個檔案路徑都適用同一個規則。手動 commit 適用與設定檔編輯相同的路由規則。
 
 使用者可以直接編輯本機檔案。`topictree setup claude` 會為該檔案的絕對路徑加入 `Edit` 的 ask 規則，讓 Claude Code 的檔案編輯工具修改它之前先詢問。已完成設定的機器可再執行一次 setup 加入此規則。子行程的寫入及其他助手的編輯工具不在此規則的範圍內。

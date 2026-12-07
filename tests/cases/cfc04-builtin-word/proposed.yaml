@@ -1,0 +1,3 @@
+version:
+  about: Show the version.
+  sh: echo ok

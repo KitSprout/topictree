@@ -7,6 +7,31 @@ import (
 	"testing"
 )
 
+func TestFileCheckCommandSize(t *testing.T) {
+	const wantTooLarge = "commands.yaml:1: commands could not be read: \"commands.yaml\" exceeds 262144 bytes. Fix: correct the setting or restore a readable, plain YAML commands file.\n1 problem in 1 file.\n"
+	for _, tc := range []struct {
+		name string
+		size int
+		code int
+		want string
+	}{
+		{"at the limit", maxCommandsSize, 0, "No problems.\n"},
+		{"above the limit", maxCommandsSize + 1, 1, wantTooLarge},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			commandTestStore(t, map[string]string{}, nil)
+			text := commandEntry("preview", "Preview the pages")
+			draft := filepath.Join(t.TempDir(), "draft.yaml")
+			writeCommandTestFile(t, draft, text+"#"+strings.Repeat(" ", tc.size-len(text)-1))
+
+			code, got := runCheckTest(t, "file", defaultCommandsFile, draft)
+			if code != tc.code || got != tc.want {
+				t.Fatalf("check file exited %d with %q; want %d with %q", code, got, tc.code, tc.want)
+			}
+		})
+	}
+}
+
 func TestStoreCheckCommandProblems(t *testing.T) {
 	const invalid = "draft:\n  about: A command without an action.\n"
 	valid := commandEntry("publish", "Publish the pages")
@@ -75,28 +100,7 @@ func TestStoreCheckCommandProblems(t *testing.T) {
 				t.Setenv(name, "")
 			}
 			t.Setenv("TOPICTREE_JOB", tc.job)
-			oldState := st
-			oldCall, oldDir, oldEnv, oldRules := call, startDir, callerEnv, rulesCall
-			st = &State{ready: true}
-			t.Cleanup(func() {
-				st = oldState
-				call, startDir, callerEnv, rulesCall = oldCall, oldDir, oldEnv, oldRules
-			})
-
-			out, err := os.Create(filepath.Join(t.TempDir(), "stdout"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer out.Close()
-			prev := os.Stdout
-			os.Stdout = out
-			defer func() { os.Stdout = prev }()
-			code := run([]string{"check"})
-			b, err := os.ReadFile(out.Name())
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := string(b)
+			code, got := runCheckTest(t)
 			if tc.want == nil {
 				if code != 0 || got != "No problems.\n" {
 					t.Fatalf("check exited %d with %q; want 0 and no problems", code, got)
@@ -113,4 +117,30 @@ func TestStoreCheckCommandProblems(t *testing.T) {
 			}
 		})
 	}
+}
+
+func runCheckTest(t *testing.T, args ...string) (int, string) {
+	t.Helper()
+	oldState := st
+	oldCall, oldDir, oldEnv, oldRules := call, startDir, callerEnv, rulesCall
+	st = &State{ready: true}
+	defer func() {
+		st = oldState
+		call, startDir, callerEnv, rulesCall = oldCall, oldDir, oldEnv, oldRules
+	}()
+
+	out, err := os.Create(filepath.Join(t.TempDir(), "stdout"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer out.Close()
+	prev := os.Stdout
+	os.Stdout = out
+	defer func() { os.Stdout = prev }()
+	code := run(append([]string{"check"}, args...))
+	b, err := os.ReadFile(out.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return code, string(b)
 }

@@ -383,6 +383,21 @@ func fileCheck(path, file string) {
 			lines = append(lines, p.plain())
 		}
 	}
+	s := before.Settings
+	if path == s.CommandsPath() && !s.FormatBad && !slices.ContainsFunc(s.Problems, commandsSettingsUnreadable) {
+		text := ""
+		var err error
+		if len(b) > maxCommandsSize {
+			err = commandFileTooLarge(path, maxCommandsSize)
+		} else {
+			text = string(b)
+		}
+		commands := parseRepositoryCommands(text, err, path, "")
+		for _, p := range commands.problems {
+			ps = append(ps, p)
+			lines = append(lines, escapeDisplay(p.String()))
+		}
+	}
 	if n := printProblems(os.Stdout, lines, ps, nil); n > 0 {
 		panic(exitErr{1, ""})
 	}
