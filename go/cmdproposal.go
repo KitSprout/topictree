@@ -35,10 +35,8 @@ type commandProposal struct {
 var reCommandProposalID = regexp.MustCompile(`^c[0-9a-f]{12}$`)
 
 func commandEntryDigest(c *userCommand) [sha256.Size]byte {
-	entry := *c
-	entry.Commit = ""           // an unrelated commit leaves the entry the same
-	b, _ := json.Marshal(entry) // the definition contains only JSON-compatible fields
-	return sha256.Sum256(b)
+	b, _ := json.Marshal(c) // only entry fields and its source, without the snapshot commit
+	return sha256.Sum256(append([]byte("v2:"), b...))
 }
 
 func (s *State) loadCommandProposal(id string) *commandProposal {
@@ -125,7 +123,7 @@ func claimCommand(id, text string) *commandProposal {
 	if p.Store != l.Store || !reflect.DeepEqual(l, p.Launch) {
 		die("the launch for %s changed since command proposal %s. Ask the assistant to run %s again", p.Word, id, proposeAgain)
 	}
-	if err := checkAgentProgram(c, l.StoreDir, l.Program); err != nil {
+	if err := checkRepositoryLaunch(c, l); err != nil {
 		die("%s: %v", p.Word, err)
 	}
 	removeCommandProposal(id)

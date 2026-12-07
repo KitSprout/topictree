@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -264,51 +265,41 @@ func lookOnCommandPath(program, path string) (string, error) {
 	return "", &exec.Error{Name: program, Err: exec.ErrNotFound}
 }
 
-func checkAgentProgram(c *userCommand, storeDir, program string) error {
-	if c.Source != "repository" || len(c.Run) == 0 || !relativeProgram(c.Run[0]) {
+func checkRepositoryLaunch(c *userCommand, l launch) error {
+	if c.Source != "repository" {
 		return nil
 	}
-	rel, err := filepath.Rel(storeDir, program)
+	v, err := versionOf(c, l)
 	if err != nil {
 		return err
 	}
-	path := filepath.ToSlash(rel)
-	readTree := func(commit string) (string, error) {
-		return commandsGit("-C", storeDir, "--literal-pathspecs", "ls-tree", "-z", commit, "--", path)
-	}
-	head, err := readTree("HEAD")
-	if err != nil {
-		return fmt.Errorf("cannot check run program %q: %w", path, err)
-	}
-	fields := strings.Fields(head)
-	if len(fields) < 4 || modeKind(fields[0]) != "file" || fields[1] != "blob" {
-		return fmt.Errorf("run program %q is not a tracked plain file at HEAD", path)
-	}
-	if c.Commit != "" {
-		snapshot, err := readTree(c.Commit)
+	return checkAgentProgram(l, v.Files)
+}
+
+func checkAgentProgram(l launch, files map[string]string) error {
+	for _, path := range slices.Sorted(maps.Keys(files)) {
+		what := commandFileLabel(l, path)
+		if err := checkLaunchPath(l.StoreDir, filepath.FromSlash(path), false); err != nil {
+			return fmt.Errorf("cannot check %s: %w", what, err)
+		}
+		status, err := commandsGit("-C", l.StoreDir, "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=all", "--", path)
 		if err != nil {
-			return fmt.Errorf("cannot check run program %q: %w", path, err)
+			return fmt.Errorf("cannot check %s: %w", what, err)
 		}
-		if snapshot != head {
-			return fmt.Errorf("run program %q changed since the command was read. Run it again", path)
+		// Status can hide edits to paths with certain index flags. Compare
+		// the disk bytes with the committed blob even when status is clean.
+		if status == "" {
+			blob, err := commandsGit("-C", l.StoreDir, "hash-object", "--no-filters", "--", path)
+			if err != nil {
+				return fmt.Errorf("cannot check %s: %w", what, err)
+			}
+			if strings.TrimSpace(blob) == files[path] {
+				continue
+			}
 		}
+		return fmt.Errorf("%s differs from HEAD. Use the committed script or check in the edit", what)
 	}
-	status, err := commandsGit("-C", storeDir, "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=all", "--", path)
-	if err != nil {
-		return fmt.Errorf("cannot check run program %q: %w", path, err)
-	}
-	// Status can hide working-tree edits to paths with certain index flags.
-	// Compare the bytes the child would execute with the committed blob.
-	if status == "" {
-		blob, err := commandsGit("-C", storeDir, "hash-object", "--no-filters", "--", path)
-		if err != nil {
-			return fmt.Errorf("cannot check run program %q: %w", path, err)
-		}
-		if strings.TrimSpace(blob) == fields[2] {
-			return nil
-		}
-	}
-	return fmt.Errorf("run program %q differs from HEAD. Use the committed script or check in the edit", path)
+	return nil
 }
 
 func commandEnvKey(key string) string {
@@ -467,7 +458,7 @@ func runUserCommand(word string, args []string) int {
 	}
 	l.Store = store.name
 	if agent {
-		if err := checkAgentProgram(c, store.dir, l.Program); err != nil {
+		if err := checkRepositoryLaunch(c, l); err != nil {
 			return report(1, "%s: %v", word, err)
 		}
 	}

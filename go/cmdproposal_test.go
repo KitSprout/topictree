@@ -358,7 +358,7 @@ func TestConfirmRechecksScript(t *testing.T) {
 
 func TestConfirmConsumesLaunchFailure(t *testing.T) {
 	store := commandProposalStore(t, commandProposalEntry)
-	program := filepath.Join(store, "broken")
+	program := filepath.Join(t.TempDir(), "broken")
 	if err := os.WriteFile(program, []byte("#!/missing-interpreter\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}

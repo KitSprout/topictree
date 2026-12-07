@@ -53,6 +53,9 @@ func stubCommandGit(t *testing.T, files map[string]string) {
 	previous := commandsGit
 	t.Cleanup(func() { commandsGit = previous })
 	commandsGit = func(args ...string) (string, error) {
+		if len(args) > 2 && args[0] == "-C" {
+			args = args[2:]
+		}
 		if reflect.DeepEqual(args, []string{"rev-parse", "HEAD"}) {
 			return commandTestCommit + "\n", nil
 		}

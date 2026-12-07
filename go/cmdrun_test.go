@@ -233,6 +233,9 @@ func TestAgentRefusesDirtyScript(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			commandsGit = func(args ...string) (string, error) {
+				if slices.Contains(args, "rev-parse") {
+					return commandTestCommit + "\n", nil
+				}
 				if args[len(args)-1] != "scripts/preview" {
 					t.Fatalf("Git was not limited to the script path: %q", args)
 				}
@@ -248,8 +251,9 @@ func TestAgentRefusesDirtyScript(t *testing.T) {
 					return tc.status, tc.gitErr
 				}
 			}
-			if err := checkAgentProgram(c, store, program); (err == nil) != (tc.name == "clean") {
-				t.Errorf("checkAgentProgram = %v", err)
+			l := launch{StoreDir: store, Dir: store, Program: program}
+			if err := checkRepositoryLaunch(c, l); (err == nil) != (tc.name == "clean") {
+				t.Errorf("checkRepositoryLaunch = %v", err)
 			}
 		})
 	}
@@ -265,15 +269,16 @@ func TestAgentRefusesScriptEditsHiddenFromStatus(t *testing.T) {
 			gitIn(t, store, "add", "--", rel)
 			gitIn(t, store, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Add script")
 			c := &userCommand{Source: "repository", Run: []string{"./" + rel}, Commit: gitIn(t, store, "rev-parse", "HEAD")}
+			l := launch{StoreDir: store, Dir: store, Program: program}
 			gitIn(t, store, "update-index", "--"+flag, "--", rel)
-			if err := checkAgentProgram(c, store, program); err != nil {
+			if err := checkRepositoryLaunch(c, l); err != nil {
 				t.Fatalf("committed script: %v", err)
 			}
 			writeCommandTestFile(t, program, "edited\n")
 			if status := gitIn(t, store, "status", "--porcelain", "--", rel); status != "" {
 				t.Fatalf("Git reported the edit: %q", status)
 			}
-			if err := checkAgentProgram(c, store, program); err == nil || !strings.Contains(err.Error(), "differs from HEAD") {
+			if err := checkRepositoryLaunch(c, l); err == nil || !strings.Contains(err.Error(), "differs from HEAD") {
 				t.Errorf("edited script: got %v, want a refusal for differing from HEAD", err)
 			}
 		})

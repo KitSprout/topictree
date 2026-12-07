@@ -84,6 +84,7 @@ topictree 0.12.0. Text goes on stdin, best through a quoted heredoc, which keeps
   With check --store all, errors in local command definitions are listed once. Errors in their cwd directories appear under the affected stores.
   User-defined commands take --store directly after the word. An optional -- ends TopicTree's options. The child receives the remaining arguments and its exit code passes through.
   If TopicTree cannot find or start the program, it returns 127. Invalid relative program paths and symlinks in those paths are refused with exit code 1.
+  For assistants and jobs, tracked store files named in a repository command and programs it resolves inside the store must match HEAD.
   --set <key>=<value> sets a field the store declares; <key>= clears it; a task's state is always --set state=<s>, whatever the store calls its state field. --test marks a record written only for testing.
   TOPICTREE_JOB=<name> names the job a write is made by (job: in its record, Job: in its commit).
   TOPICTREE_LOCK_WAIT=<seconds> sets how long a write and sync wait for the store folder's lock (30). TOPICTREE_GH, TOPICTREE_GH_CONFIG, TOPICTREE_GLAB, TOPICTREE_GLAB_CONFIG and TOPICTREE_GLAB_CREATE set gh's and glab's paths, config folders and glab's extra mr create options.
