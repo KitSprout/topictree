@@ -39,6 +39,8 @@ Use the table in [What a change updates](docs/development.md#what-a-change-updat
 
 ## Checks before a pull request
 
+GitHub Actions runs vet, race-enabled unit tests, the scripted suite and all eight case shards on Ubuntu for pull requests to `main` and pushes to `main`. Failed case shards attach their run folders to the workflow run.
+
 Run from the repository's root, after `sh go/build.sh bin`:
 
 | Check | Command |

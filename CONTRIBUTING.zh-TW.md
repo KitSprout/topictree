@@ -39,6 +39,8 @@
 
 ## 發 pull request 前的檢查
 
+以 `main` 為目標分支的 pull request，以及推送到 `main` 時，GitHub Actions 會在 Ubuntu 上執行 vet、啟用競態偵測的單元測試、腳本測試和全部八組案例測試。分組測試失敗時，執行資料夾會附在該次 workflow 的執行結果中。
+
 在 repository 根目錄、執行 `sh go/build.sh bin` 之後：
 
 | 檢查 | 指令 |

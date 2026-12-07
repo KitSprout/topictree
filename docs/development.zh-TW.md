@@ -13,6 +13,7 @@
 - `template/`：資料 repo 的起始檔案（母本）：`.gitattributes`、`README.md`（格式說明，以及如何手動讀寫資料庫）和資料庫 README 的 Procedures 一節所連結的維護程序。資料 repo 會保留一份副本，讓它在沒有 TopicTree 時仍然看得懂；發布的版本若改了 `template/`，就到資料 repo 開一個 pull request 更新那份副本。資料庫的 `topictree.yaml` 由 `topictree init` 寫入。
 - `.github/workflows/release.yml`：發布 Release 時，從它的標籤建置五個執行檔，把它們和 `SHA256SUMS` 附到 Release 上。
 - `.github/workflows/pages.yml` 把已發布標籤中的 `install.sh` 放上 GitHub Pages。
+- `.github/workflows/ci.yml`：以 `main` 為目標分支的 pull request，以及推送到 `main` 時，在 Ubuntu 上執行單元測試、腳本測試和分組的案例測試。
 - `.github/pull_request_template.md`：新 pull request 的檢查清單。
 - `install.sh`：從 Release，或從存有 Release 檔案的本機資料夾（`--from <folder>`），一條指令安裝 `topictree` 指令（見 README 的「安裝」）。由 Pages 提供；repo 的 Pages 來源設為「GitHub Actions」（Settings → Pages）。
 - `docs/`：給使用 TopicTree 的人看的使用指南（`guide.md`）和本文件。
@@ -68,6 +69,8 @@ mkdir -p bin && tar -xf /tmp/topictree-bin.tar -C bin
 release workflow 使用這個映像檔從標籤建置。要重現相同的執行檔，請使用相同的原始碼、Go 工具鏈、建置環境和旗標，包括 `GOFLAGS` 等從環境沿用的設定。
 
 ## 測試
+
+CI 使用 Go 1.27.3，在 `go/` 執行 `go vet ./...` 和 `go test -race -timeout 30m ./...`。Shell 測試會先建置執行檔，再用 Ubuntu 的 `/bin/sh` 執行。CI 依 C locale 排序案例名稱，將從零開始的索引除以八，按餘數分組。分組測試失敗時，CI 會上傳該組的執行資料夾，內含日誌和失敗的案例。
 
 - 在 `go/` 執行 `go vet ./...` 和 `go test -race ./...`。比對快速路徑與整個資料庫結果的測試會抽樣測試資料庫、變體和隨機步驟。`TT_FULL_TESTS=1 go test -timeout 60m .` 會跑全部的資料庫、變體和步驟，需要好幾分鐘。
 - `TestHelpComplete` 檢查說明表是否有指令條目，並說明有限的原始碼掃描所找到的選項。部分選項有例外。`TestDocsNameKnownCommands` 檢查行內程式碼及程式碼區塊中 `topictree` 後的第一個指令詞，也會在一般文字中查找特定的停用寫法。它會掃描根目錄的 README，以及 `docs/`、`template/`、`template/docs/`、`go/assistant/core/` 和 `go/assistant/templates/` 裡的 Markdown 檔案。請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例。
