@@ -284,17 +284,12 @@ func helpKind(name string) []string {
 	return strings.Split(strings.TrimRight(b.String(), "\n"), "\n")
 }
 
-func stdinIsTerminal() bool {
-	fi, err := os.Stdin.Stat()
-	return err != nil || fi.Mode()&os.ModeCharDevice != 0
-}
-
 // readText reads the text from stdin, without CRs and surrounding blank lines.
 func readText(what string) string {
 	if replay != nil {
 		return replay.text // a kept write run again reads the text it was given
 	}
-	if stdinIsTerminal() {
+	if stdinNow() != stdinReads {
 		die("pass the %s on stdin through a quoted heredoc: topictree ... <<'EOF' (text) EOF. Nothing written.", what)
 	}
 	b, _ := io.ReadAll(os.Stdin)

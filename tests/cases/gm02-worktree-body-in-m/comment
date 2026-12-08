@@ -1,0 +1,1 @@
+A worktree commit takes its whole message in -m, as a heredoc gives it: the summary, a blank line, the body without trailing whitespace, and the caller's trailers with TopicTree's Session: line after them.

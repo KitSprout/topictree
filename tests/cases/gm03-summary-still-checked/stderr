@@ -1,0 +1,6 @@
+topictree: the message's first line is the summary, and the second is blank before the body: topictree git -w lamp commit -m "$(cat <<'EOF'
+<summary>
+
+<body, trailers last>
+EOF
+)". Nothing committed.

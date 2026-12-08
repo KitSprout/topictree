@@ -1,0 +1,1 @@
+With the null device as stdin the worktree commit has the summary alone; a worktree commit never reads stdin.

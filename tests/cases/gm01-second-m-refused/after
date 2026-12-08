@@ -1,0 +1,2 @@
+git -C "$1" log --oneline | wc -l | tr -d " "
+git -C "$1" status --porcelain

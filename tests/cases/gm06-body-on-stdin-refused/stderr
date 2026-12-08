@@ -1,0 +1,6 @@
+topictree: a worktree commit takes its whole message in -m and does not read stdin, so the text there would be lost: topictree git -w lamp commit -m "$(cat <<'EOF'
+<summary>
+
+<body, trailers last>
+EOF
+)"; if the text on stdin is not for this commit, give </dev/null. Nothing committed.

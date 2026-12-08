@@ -1,0 +1,1 @@
+printf '%s\n' '' 'The cellar too.' >>"$1/topics/home.md"

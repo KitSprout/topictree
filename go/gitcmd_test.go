@@ -387,3 +387,91 @@ func TestPlainFile(t *testing.T) {
 		}
 	}
 }
+
+func TestCommitArgsMessages(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"-m", "a"}, []string{"a"}},
+		{[]string{"-m", "a", "-m", "b"}, []string{"a", "b"}},
+		{[]string{"-m", "a", "--message=b", "--message", "c", "--", "lists/area.md"}, []string{"a", "b", "c"}},
+		{nil, nil},
+	} {
+		msgs, _ := commitArgs(c.args)
+		if strings.Join(msgs, "|") != strings.Join(c.want, "|") || len(msgs) != len(c.want) {
+			t.Errorf("commitArgs(%q) gave %q, want %q", c.args, msgs, c.want)
+		}
+	}
+	_, paths := commitArgs([]string{"-m", "a", "--", "lists/area.md"})
+	if len(paths) != 1 || paths[0] != "lists/area.md" {
+		t.Errorf("paths %q", paths)
+	}
+}
+
+func TestSplitMessage(t *testing.T) {
+	for _, c := range []struct{ msg, summary, body string }{
+		{"Fix", "Fix", ""},
+		{"Fix\n", "Fix", ""},
+		{"Fix\n\nWhy.", "Fix", "Why."},
+		{"Fix\n \nWhy.  \r\n\n\nCo-Authored-By: A <a@example.invalid>\n\n", "Fix", "Why.\n\n\nCo-Authored-By: A <a@example.invalid>"},
+		{"Fix\n\n  Indented stays.", "Fix", "  Indented stays."},
+		{strings.Join([]string{"Fix", "Why.", "Co-Authored-By: A <a@example.invalid>"}, "\n\n"), "Fix", "Why.\n\nCo-Authored-By: A <a@example.invalid>"},
+	} {
+		summary, body, ok := splitMessage(c.msg)
+		if !ok || summary != c.summary || body != c.body {
+			t.Errorf("splitMessage(%q) = %q, %q, %v; want %q, %q", c.msg, summary, body, ok, c.summary, c.body)
+		}
+	}
+	if _, _, ok := splitMessage("Fix\nWhy."); ok {
+		t.Error("a second line that is not blank was taken")
+	}
+}
+
+func TestWorktreeMessage(t *testing.T) {
+	long := strings.Repeat("x", 80)
+	for _, c := range []struct{ title, body, session, want string }{
+		{"Fix", "", "", "Fix\n"},
+		{"Fix", "", "abcd1234", "Fix\n\nSession: abcd1234\n"},
+		{"Fix", "Why.", "", "Fix\n\nWhy.\n"},
+		{"Fix", "Why.", "abcd1234", "Fix\n\nWhy.\n\nSession: abcd1234\n"},
+		{"Fix", "Why.\n\nCo-Authored-By: A <a@example.invalid>", "abcd1234",
+			"Fix\n\nWhy.\n\nCo-Authored-By: A <a@example.invalid>\nSession: abcd1234\n"},
+		{"Fix", "Co-Authored-By: A <a@example.invalid>\n  continued\nRefs: 12", "abcd1234",
+			"Fix\n\nCo-Authored-By: A <a@example.invalid>\n  continued\nRefs: 12\nSession: abcd1234\n"},
+		{"Fix", "Note: this is prose\nthat goes on.", "abcd1234", "Fix\n\nNote: this is prose\nthat goes on.\n\nSession: abcd1234\n"},
+		{long, "", "", cutTitle(long) + "\n"},
+	} {
+		if got := worktreeMessage(c.title, c.body, c.session); got != c.want {
+			t.Errorf("worktreeMessage(%q, %q, %q) = %q, want %q", c.title, c.body, c.session, got, c.want)
+		}
+	}
+}
+
+func TestMessageTrouble(t *testing.T) {
+	s := defaultSettings()
+	if why := messageTrouble("Fix\n\nWhy.\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n", s); why != "" {
+		t.Errorf("the product's trailer refused: %s", why)
+	}
+	if why := messageTrouble("Fix\n\nA\n=======\nB\n", s); !strings.Contains(why, "line 4") || !strings.Contains(why, "conflict marker") {
+		t.Errorf("a conflict marker gave %q", why)
+	}
+	if why := messageTrouble("Fix\n\nkey: AKIAIOSFODNN7EXAMPLE\n", s); !strings.Contains(why, "line 3") {
+		t.Errorf("a key gave %q", why)
+	}
+}
+
+func TestOwnLineTrouble(t *testing.T) {
+	for msg, want := range map[string]string{
+		"Fix\n\nWhy.\n\nCo-Authored-By: A <a@example.invalid>": "",
+		"Topic: printer":                    "line 1 of the commit message starts with 'Topic:', one of TopicTree's own message lines; reword it.",
+		"Fix\n\nWhy.\n\nSession: abcd1234":  "line 5 of the commit message starts with 'Session:', one of TopicTree's own message lines; reword it.",
+		"Fix\n\nWritten-by: topictree":      "line 3 of the commit message starts with 'Written-by:', one of TopicTree's own message lines; reword it.",
+		"Fix\n\ntopic: lower case is prose": "",
+		"Fix\n\n Op: indented":              "",
+	} {
+		if got := ownLineTrouble(msg); got != want {
+			t.Errorf("ownLineTrouble(%q) = %q, want %q", msg, got, want)
+		}
+	}
+}

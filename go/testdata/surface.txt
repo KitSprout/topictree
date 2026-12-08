@@ -4436,6 +4436,15 @@ errLocked:
 escapeConfirmText:
     '
     '\\''
+expectedSettings:
+    HEAD
+    status
+    --porcelain
+    --no-renames
+    --untracked-files=all
+    -z
+    --
+    \x00
 factsReader.fields:
     serial
     value
@@ -4719,6 +4728,9 @@ finishMerge:
     HEAD
     topictree-merging
     Merged %s into %s in worktree %s.
+fionread:
+    darwin
+    linux
 first:
     %s; and %d more (%s)
 firstDiffering:
@@ -4917,6 +4929,9 @@ gitCmdEnv:
     LC_ALL=C
     LANGUAGE=C
     timed out after %s
+gitCommit:
+    in the folder, -m is the check-in's reason, once. Nothing written.
+    \n\n
 gitNetEnv:
     %s
 gitRun:
@@ -5712,16 +5727,17 @@ helpTable:
     git worktree list
     git [-w|--worktree <worktree>] commit [-m|--message '<summary>'] [-- <paths>]
     Run supported Git commands in a store or worktree.
+    In the store folder without -m, the check-in reason. A worktree commit reads no stdin and refuses text put there (on Windows, text on a pipe is not seen).
     -m|--message
     '<summary>'
-    Give the Git commit summary.
+    In a worktree, give the commit message: the summary, then a blank line and the body. Several -m join as paragraphs. In the store folder, the check-in reason, once.
     --
     <paths>
     End the commit options and name the paths to commit.
     In the store folder, push and pull run a sync. Merge works in a worktree.
     Run topictree git help for the supported Git commands.
     topictree git status
-    topictree git -w garden-edits commit -m 'Update planting schedule' -- topics/garden.md
+    topictree git -w garden-edits commit -m "$(cat <<'EOF'\nUpdate planting schedule\n\nThe beds move a week later.\nEOF\n)" -- lists/area.md
     worktree add <name>
     worktree list
     worktree remove <name> [--force]
@@ -7030,6 +7046,14 @@ messageCheck:
     (
     message of commit %s: line %d is a git conflict marker
     message of commit %s: line %d looks like %s
+messageForm:
+    topictree git -w 
+     commit -m "$(cat <<'EOF'\n<summary>\n\n<body, trailers last>\nEOF\n)"
+messageTrouble:
+    \n
+    \r
+    line %d of the commit message is a git conflict marker.
+    line %d of the commit message looks like %s.
 modeKind:
     100644
     100755
@@ -7167,6 +7191,8 @@ noteCmd:
     note
     note (what was done and why)
     Recorded note %s (%s)
+noteSilentStdin:
+    topictree: note: stdin is open with nothing on it, so no text is read; pass </dev/null when there is no text, or the text through a quoted heredoc.\n
 numberClash.text:
     closed-cancelled
     closed-done
@@ -7312,6 +7338,9 @@ ownEnv:
     =
 ownIdentity:
     @topictree.invalid
+ownLineTrouble:
+    \n
+    line %d of the commit message starts with '%s:', one of TopicTree's own message lines; reword it.
 ownPlain3:
     .md
 ownState:
@@ -8984,6 +9013,8 @@ reSortKey:
     ^-?[a-z:()*]{1,40}$
 reStoreName:
     ^[a-z][a-z0-9-]*$
+reTrailerLine:
+    ^[A-Za-z0-9][A-Za-z0-9-]*: 
 reURL:
     ^[A-Za-z][A-Za-z0-9+.-]+:\\S+$
 reValueLine:
@@ -10043,6 +10074,10 @@ splitList:
     ,
 splitMark:
     \x00split
+splitMessage:
+    \r
+    \n
+     \t
 splitRecord:
     \r\n
     \n
@@ -10537,6 +10572,11 @@ touches:
     ^:
 trailer:
     Written-by: topictree
+trailerParagraph:
+    \n\n
+    \n
+     
+    \t
 treeChanges:
     diff-tree
     -r
@@ -10926,7 +10966,10 @@ worktreeAt:
     --
 worktreeCommit:
     MERGE_HEAD
-    summary
+    the message's first line is the summary, and the second is blank before the body: %s. Nothing committed.
+    a worktree commit takes its whole message in -m and does not read stdin, so the text there would be lost: %s; if the text on stdin is not for this commit, give </dev/null. Nothing committed.
+    the summary looks like %s. Nothing committed.
+    %s Nothing committed.
     write-tree
     add
     -A
@@ -10945,8 +10988,6 @@ worktreeCommit:
     \x00
     nothing to commit in worktree %s among the paths named
     HEAD
-    %s Nothing committed.
-    the summary looks like %s. Nothing committed.
     A
     one operation per commit, as the data README's "Writing by hand" says: %d records are staged (%s). Commit each with its own page: topictree git -w %s commit -- <record> [<page>]. Nothing committed.
     , 
@@ -10971,15 +11012,14 @@ worktreeCommit:
     refile
     a page change is committed with its change record (the data README's "Writing by hand", "A page"): write the change record and commit both. Nothing committed.
     a change outside records/ and pages/ (a page of a declared kind, the README, docs/ or the layout) needs a plain summary: topictree git -w %s commit -m '<summary>'. Nothing committed.
-    \n
-    \nSession: 
-    line %d of the commit message looks like %s. Nothing committed.
+    summary
     topictree-commit-message
     cannot write the commit message: %v
     commit
     --cleanup=whitespace
     -F
     the commit was refused: %s. Nothing committed.
+    \n
     Committed on %s: %s
     Next: topictree git -w %s push, then topictree pr create %s.
 worktreeMerge:
@@ -11013,6 +11053,9 @@ worktreeMerge:
     The merge stopped on conflicts in: %s. Edit those files in %s, then topictree git -w %s commit; or undo it with topictree git -w %s merge --abort.
     , 
     the merge failed: %s
+worktreeMessage:
+    \n
+    Session: 
 worktreePush:
     worktree %s is not on a branch
     rev-parse
@@ -11227,6 +11270,9 @@ skill_templates.go: bytes fmt os path/filepath strings
 skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
 source.go: fmt golang.org/x/text/unicode/norm os path slices sort strconv strings time
 stateneeds.go: fmt strings
+stdin.go: fmt os time
+stdin_other.go: os
+stdin_peek.go: os runtime syscall unsafe
 store.go: crypto/sha256 encoding/hex fmt io os sort strings
 stores.go: bytes crypto/sha256 encoding/hex encoding/json fmt os os/exec path/filepath regexp runtime sort strings
 sync.go: bytes errors fmt os os/exec path/filepath regexp strconv strings time
@@ -11994,10 +12040,11 @@ Examples
   topictree git [-w|--worktree <worktree>] status|log|show|diff|branch|fetch|commit|push|pull|merge|help | git worktree list | git [-w|--worktree <worktree>] commit [-m|--message '<summary>'] [-- <paths>]
 
 Run supported Git commands in a store or worktree.
+Stdin: In the store folder without -m, the check-in reason. A worktree commit reads no stdin and refuses text put there (on Windows, text on a pipe is not seen).
 
 Options
   -w|--worktree <worktree> — Select a TopicTree worktree by name.
-  -m|--message '<summary>' — Give the Git commit summary.
+  -m|--message '<summary>' — In a worktree, give the commit message: the summary, then a blank line and the body. Several -m join as paragraphs. In the store folder, the check-in reason, once.
   -- <paths> — End the commit options and name the paths to commit.
 
 In the store folder, push and pull run a sync. Merge works in a worktree.
@@ -12006,7 +12053,12 @@ Run topictree git help for the supported Git commands.
 
 Examples
   topictree git status
-  topictree git -w garden-edits commit -m 'Update planting schedule' -- topics/garden.md
+  topictree git -w garden-edits commit -m "$(cat <<'EOF'
+Update planting schedule
+
+The beds move a week later.
+EOF
+)" -- lists/area.md
 
   topictree worktree add <name> | worktree list | worktree remove <name> [--force]
 

@@ -748,7 +748,7 @@ func cmdScan(args []string) {
 	case len(args) != 0:
 		die("usage: topictree scan [--json], with the text on stdin")
 	}
-	if stdinIsTerminal() {
+	if stdinNow() != stdinReads {
 		die("pass the text on stdin: topictree scan <<'EOF' (text) EOF")
 	}
 	b, err := io.ReadAll(os.Stdin)

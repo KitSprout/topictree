@@ -73,7 +73,7 @@ func (s *State) headRef() string {
 // stdin; blank lines are skipped. Any line that is not such a write refuses
 // the batch before anything runs.
 func readBatch() []batchWrite {
-	if stdinIsTerminal() {
+	if stdinNow() != stdinReads {
 		die("pass the writes on stdin, one JSON line each, such as {\"args\": [\"entry\", \"<page id>\"], \"text\": \"<its text>\"}. Nothing written.")
 	}
 	b, _ := io.ReadAll(os.Stdin)

@@ -1451,7 +1451,7 @@ func addEntry(id string, o *wopts, text string) {
 		sec := k.Entries[si]
 		if op == "entry" && uses(sec.Start, "title") && strings.TrimSpace(text) == "" {
 			const what = "entry (its first line is the entry's title, then its text)"
-			if replay == nil && stdinIsTerminal() {
+			if replay == nil && stdinNow() != stdinReads {
 				die("pass the %s on stdin through a quoted heredoc: topictree ... <<'EOF' (text) EOF. Nothing written.", what)
 			}
 			die("the %s is empty. Nothing written.", what)

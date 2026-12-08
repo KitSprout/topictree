@@ -350,8 +350,8 @@ func cmdGit(args []string) {
 	}
 }
 
-// commitArgs reads -m '<summary>' and the paths after --.
-func commitArgs(args []string) (msg string, msgSet bool, paths []string) {
+// commitArgs reads each -m '<message>', in order, and the paths after --.
+func commitArgs(args []string) (msgs []string, paths []string) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
@@ -368,9 +368,9 @@ func commitArgs(args []string) (msg string, msgSet bool, paths []string) {
 				die("%s needs a summary", a)
 			}
 			i++
-			msg, msgSet = args[i], true
+			msgs = append(msgs, args[i])
 		case strings.HasPrefix(a, "--message="):
-			msg, msgSet = strings.TrimPrefix(a, "--message="), true
+			msgs = append(msgs, strings.TrimPrefix(a, "--message="))
 		default:
 			die("topictree git commit takes only -m '<summary>' and -- <paths>, not %s", a)
 		}
@@ -379,12 +379,16 @@ func commitArgs(args []string) (msg string, msgSet bool, paths []string) {
 }
 
 func gitCommit(w wtree, args []string) {
-	msg, msgSet, paths := commitArgs(args)
+	msgs, paths := commitArgs(args)
 	if !w.linked {
-		folderCommit(msg, msgSet, paths)
+		if len(msgs) > 1 {
+			die("in the folder, -m is the check-in's reason, once. Nothing written.")
+		}
+		folderCommit(strings.Join(msgs, ""), len(msgs) > 0, paths)
 		return
 	}
-	worktreeCommit(w, msg, msgSet, paths)
+	// several -m are paragraphs of one message, as git joins them
+	worktreeCommit(w, strings.Join(msgs, "\n\n"), len(msgs) > 0, paths)
 }
 
 // folderCommit: in the folder, topictree git commit checks in the edited
@@ -451,8 +455,36 @@ func worktreeCommit(w wtree, title string, titleSet bool, paths []string) {
 		finishMerge(w)
 		return
 	}
+	// An ordinary commit takes its whole message in -m: the summary, a blank
+	// line, the body. Stdin is not read; text put there would be lost, so it
+	// refuses. The whole message is checked before the index is locked, by
+	// the settings the commit is expected to hold, and again under the lock by
+	// the settings it holds.
+	var body string
 	if titleSet {
-		oneLine(title, "summary")
+		summary, b, ok := splitMessage(title)
+		if !ok {
+			die("the message's first line is the summary, and the second is blank before the body: %s. Nothing committed.", messageForm(w.name))
+		}
+		if bodyOnStdin(os.Stdin) {
+			die("a worktree commit takes its whole message in -m and does not read stdin, so the text there would be lost: %s; if the text on stdin is not for this commit, give </dev/null. Nothing committed.", messageForm(w.name))
+		}
+		title, body = summary, b
+		if t := strings.TrimSpace(title); t != "" {
+			es := expectedSettings(paths)
+			if n, kind := leakLine(title, es); n > 0 {
+				die("the summary looks like %s. Nothing committed.", aKind(kind))
+			}
+			// the caller's lines may not read as TopicTree's own (a Topic: line
+			// would count the commit as that topic's); the Session: line is added
+			// after them
+			if why := ownLineTrouble(worktreeMessage(t, body, "")); why != "" {
+				die("%s Nothing committed.", why)
+			}
+			if why := messageTrouble(worktreeMessage(t, body, sessionID()), es); why != "" {
+				die("%s Nothing committed.", why)
+			}
+		}
 	}
 	// Format 3: git's index lock of the worktree is held from the check of
 	// what is staged to the commit, every git call working on a copy of the
@@ -639,14 +671,11 @@ func worktreeCommit(w wtree, title string, titleSet bool, paths []string) {
 			die("a change outside records/ and pages/ (a page of a declared kind, the README, docs/ or the layout) needs a plain summary: topictree git -w %s commit -m '<summary>'. Nothing committed.", w.name)
 		}
 		oneLine(title, "summary")
-		msg = cutTitle(strings.TrimSpace(title)) + "\n"
-		if s := sessionID(); s != "" {
-			msg += "\nSession: " + s + "\n"
-		}
+		msg = worktreeMessage(strings.TrimSpace(title), body, sessionID())
 	}
-	if n, kind := leakLine(msg, ws); n > 0 {
+	if why := messageTrouble(msg, ws); why != "" {
 		unstageAll()
-		die("line %d of the commit message looks like %s. Nothing committed.", n, aKind(kind))
+		die("%s Nothing committed.", why)
 	}
 	f := gitPath("topictree-commit-message")
 	if err := writeAtomic(f, []byte(msg), 0o644); err != nil {
@@ -670,6 +699,120 @@ func worktreeCommit(w wtree, title string, titleSet bool, paths []string) {
 	t, _, _ := strings.Cut(msg, "\n")
 	say("Committed on %s: %s", w.branch, t)
 	say("Next: topictree git -w %s push, then topictree pr create %s.", w.name, w.name)
+}
+
+// splitMessage parts a worktree commit's message into its summary (the first
+// line) and its body (after a blank second line), the body as git's
+// whitespace cleanup leaves it: without CRs, trailing whitespace or blank
+// lines around it. ok is false when the second line is not blank.
+func splitMessage(msg string) (summary, body string, ok bool) {
+	lines := strings.Split(strings.ReplaceAll(msg, "\r", ""), "\n")
+	if len(lines) > 1 && strings.TrimSpace(lines[1]) != "" {
+		return "", "", false
+	}
+	summary = lines[0]
+	if len(lines) > 2 {
+		rest := lines[2:]
+		for i, l := range rest {
+			rest[i] = strings.TrimRight(l, " \t")
+		}
+		body = strings.Trim(strings.Join(rest, "\n"), "\n")
+	}
+	return summary, body, true
+}
+
+// messageForm shows a worktree commit's message with a body.
+func messageForm(wt string) string {
+	return "topictree git -w " + wt + " commit -m \"$(cat <<'EOF'\n<summary>\n\n<body, trailers last>\nEOF\n)\""
+}
+
+// worktreeMessage is an ordinary worktree commit's message: the summary cut to
+// 72 characters, the body after a blank line, and the Session: line, which
+// joins the body's last paragraph when that paragraph is trailers.
+func worktreeMessage(title, body, session string) string {
+	msg := cutTitle(title) + "\n"
+	if body != "" {
+		msg += "\n" + body + "\n"
+	}
+	if session != "" {
+		if !trailerParagraph(body) {
+			msg += "\n"
+		}
+		msg += "Session: " + session + "\n"
+	}
+	return msg
+}
+
+var reTrailerLine = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*: `)
+
+// trailerParagraph: is the body's last paragraph trailers ("Token: value"
+// lines, a continuation line indented)?
+func trailerParagraph(body string) bool {
+	if body == "" {
+		return false
+	}
+	last := body
+	if i := strings.LastIndex(body, "\n\n"); i >= 0 {
+		last = body[i+2:]
+	}
+	for i, l := range strings.Split(last, "\n") {
+		continued := i > 0 && (strings.HasPrefix(l, " ") || strings.HasPrefix(l, "\t"))
+		if !continued && !reTrailerLine.MatchString(l) {
+			return false
+		}
+	}
+	return true
+}
+
+// ownLineTrouble names the first line of a message that starts with one of
+// TopicTree's own message keys (Topic:, Op:, Session: …); "" when none does.
+func ownLineTrouble(msg string) string {
+	for i, l := range strings.Split(msg, "\n") {
+		if m := reOwnLine.FindStringSubmatch(l); m != nil {
+			return fmt.Sprintf("line %d of the commit message starts with '%s:', one of TopicTree's own message lines; reword it.", i+1, m[1])
+		}
+	}
+	return ""
+}
+
+// messageTrouble says why a commit message would fail the checks every
+// machine runs on messages (messageCheck) under the settings s; "" when it
+// passes.
+func messageTrouble(msg string, s *Settings) string {
+	lines := strings.Split(msg, "\n")
+	for i, l := range lines {
+		if reProductTrailer.MatchString(strings.TrimRight(l, "\r")) {
+			lines[i] = "" // the line keeps its number
+		}
+	}
+	text := strings.Join(lines, "\n")
+	if n := conflictMarker(text); n > 0 {
+		return fmt.Sprintf("line %d of the commit message is a git conflict marker.", n)
+	}
+	if n, kind := leakLine(text, s); n > 0 {
+		return fmt.Sprintf("line %d of the commit message looks like %s.", n, aKind(kind))
+	}
+	return ""
+}
+
+// expectedSettings are the settings a worktree commit is expected to hold,
+// read before the index is locked: HEAD's, or the worktree's topictree.yaml
+// where the commit would take it.
+func expectedSettings(paths []string) *Settings {
+	head, err := treeSource("HEAD")
+	if err != nil {
+		return defaultSettings()
+	}
+	s := settingsAt(head)
+	out, _ := git(append([]string{"status", "--porcelain", "--no-renames", "--untracked-files=all", "-z", "--"}, paths...)...)
+	for _, e := range strings.Split(out, "\x00") {
+		if len(e) > 3 && e[3:] == settingsFile {
+			if b, err := os.ReadFile(settingsFile); err == nil {
+				s = settingsAt(overlay(head, settingsFile, b))
+			}
+		}
+	}
+	return s
 }
 
 // finishMerge commits a merge whose conflicts were resolved by hand, with

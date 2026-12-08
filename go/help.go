@@ -486,13 +486,15 @@ var helpTable = []helpEntry{
 			"git [-w|--worktree <worktree>] commit [-m|--message '<summary>'] [-- <paths>]",
 		}, Group: helpGit,
 		Summary: "Run supported Git commands in a store or worktree.",
+		Stdin:   "In the store folder without -m, the check-in reason. A worktree commit reads no stdin and refuses text put there (on Windows, text on a pipe is not seen).",
 		Options: []helpOption{
 			helpWT,
-			{Name: "-m|--message", Value: "'<summary>'", Explain: "Give the Git commit summary."},
+			{Name: "-m|--message", Value: "'<summary>'", Explain: "In a worktree, give the commit message: the summary, then a blank line and the body. Several -m join as paragraphs. In the store folder, the check-in reason, once."},
 			{Name: "--", Value: "<paths>", Explain: "End the commit options and name the paths to commit."},
 		},
-		Notes:    []string{"In the store folder, push and pull run a sync. Merge works in a worktree.", "Run topictree git help for the supported Git commands."},
-		Examples: []string{"topictree git status", "topictree git -w garden-edits commit -m 'Update planting schedule' -- topics/garden.md"},
+		Notes: []string{"In the store folder, push and pull run a sync. Merge works in a worktree.", "Run topictree git help for the supported Git commands."},
+		Examples: []string{"topictree git status",
+			"topictree git -w garden-edits commit -m \"$(cat <<'EOF'\nUpdate planting schedule\n\nThe beds move a week later.\nEOF\n)\" -- lists/area.md"},
 	},
 	{
 		Forms: []string{"worktree add <name>", "worktree list", "worktree remove <name> [--force]"}, Group: helpGit,

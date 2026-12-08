@@ -110,7 +110,7 @@ topictree init --dir ~/topictree/notes --host desktop --remote git@github.com:yo
 
 A machine can hold several stores (a personal and a household one, say): each names itself with `name:` in its `topictree.yaml`, `init --dir` saves each folder by that name, `init --primary` picks the store a command that names none works in, and `--store <name>` after the command word picks another ([the guide](docs/guide.md#several-stores-on-one-machine)).
 
-**3. Write and read.** Text goes in on stdin. A command that can take text waits for it when stdin is not a terminal, so in a script or an assistant's shell give it a heredoc or `</dev/null`.
+**3. Write and read.** Text goes in on stdin. A command that can take text reads it when stdin is not a terminal, so in a script or an assistant's shell give it a heredoc or `</dev/null`.
 
 ```
 # A topic is a value of the store's topic tree, whose top level is `area`.

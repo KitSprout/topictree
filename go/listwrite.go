@@ -659,7 +659,7 @@ func wholeFile() string {
 	if replay != nil {
 		return replay.text
 	}
-	if stdinIsTerminal() {
+	if stdinNow() != stdinReads {
 		die("pass the whole corrected file on stdin through a quoted heredoc: topictree repair <id or path> <<'EOF' (the file) EOF. Nothing written.")
 	}
 	b, _ := io.ReadAll(os.Stdin)

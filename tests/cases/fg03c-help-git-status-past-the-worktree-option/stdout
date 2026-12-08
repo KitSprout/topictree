@@ -5,10 +5,11 @@ Run topictree help <command> for details or topictree help options.
   topictree git [-w|--worktree <worktree>] status|log|show|diff|branch|fetch|commit|push|pull|merge|help | git worktree list | git [-w|--worktree <worktree>] commit [-m|--message '<summary>'] [-- <paths>]
 
 Run supported Git commands in a store or worktree.
+Stdin: In the store folder without -m, the check-in reason. A worktree commit reads no stdin and refuses text put there (on Windows, text on a pipe is not seen).
 
 Options
   -w|--worktree <worktree> — Select a TopicTree worktree by name.
-  -m|--message '<summary>' — Give the Git commit summary.
+  -m|--message '<summary>' — In a worktree, give the commit message: the summary, then a blank line and the body. Several -m join as paragraphs. In the store folder, the check-in reason, once.
   -- <paths> — End the commit options and name the paths to commit.
 
 In the store folder, push and pull run a sync. Merge works in a worktree.
@@ -17,6 +18,11 @@ Run topictree git help for the supported Git commands.
 
 Examples
   topictree git status
-  topictree git -w garden-edits commit -m 'Update planting schedule' -- topics/garden.md
+  topictree git -w garden-edits commit -m "$(cat <<'EOF'
+Update planting schedule
+
+The beds move a week later.
+EOF
+)" -- lists/area.md
 
 Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.
