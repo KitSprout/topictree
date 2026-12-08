@@ -46,7 +46,8 @@
 | vet 與單元測試 | `(cd go && go vet ./... && go test -race ./...)` |
 | surface 清單是最新的 | `(cd go && go test -run TestSurface .)`（依上述說明更新之後） |
 | 案例 | `sh tests/cases.sh -j 4`（全部案例，開發中可依名稱執行受影響的案例） |
-| 腳本測試 | `sh tests/test.sh` |
+| 腳本測試（建置產品頁需要 Python 3） | `sh tests/test.sh` |
+| 產品頁變更時 | `python3 -B -m unittest discover -s site`，再建置（見 `site/README.md`）並打開兩個語言的頁面 |
 | 改到 shell 腳本時，換一個 shell | 用 `TSH=dash sh tests/test.sh` 測試啟動程式和安裝腳本，用 `TSH=dash sh tests/cases.sh` 測試案例的啟動程式 |
 | 沒有多餘空白 | `git diff --check origin/main...` |
 

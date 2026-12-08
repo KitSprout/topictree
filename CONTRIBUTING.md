@@ -46,7 +46,8 @@ Run from the repository's root, after `sh go/build.sh bin`:
 | vet and unit tests | `(cd go && go vet ./... && go test -race ./...)` |
 | surface listing current | `(cd go && go test -run TestSurface .)` (after updating it as above) |
 | cases | `sh tests/cases.sh -j 4` (all cases, or run affected cases by name while working) |
-| scripted suite | `sh tests/test.sh` |
+| scripted suite (requires Python 3 for the product page build) | `sh tests/test.sh` |
+| product page, when it changes | `python3 -B -m unittest discover -s site`, then build it (`site/README.md`) and open both pages |
 | another shell, when shell scripts change | `TSH=dash sh tests/test.sh` for the launcher and installer, `TSH=dash sh tests/cases.sh` for the case launcher |
 | no stray whitespace | `git diff --check origin/main...` |
 
