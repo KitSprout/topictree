@@ -1,0 +1,1 @@
+sed -n '/^description:/p' "$1/tasks/2026-12-01 Seal the window.md"

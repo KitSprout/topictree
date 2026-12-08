@@ -153,6 +153,13 @@ func routeOfProblem(code, kind, key string) string {
 // value, a topic, a page kind, a state or a tree level.
 const nameForm = "lowercase letters and digits, with hyphens only between them"
 
+// valueCut is a page's frontmatter value that an inline comment cuts short;
+// valueCutFix is how it is repaired.
+const (
+	valueCut    = "page-value-cut"
+	valueCutFix = "quote the value, or move the comment to its own line"
+)
+
 const (
 	pageTopicDisallowed = "page-topic-none"
 	topiclessKind       = "the kind '%[1]s' takes no topic (topic: none in topictree.yaml), so"
@@ -419,6 +426,7 @@ var problemText = map[string][2]string{
 	"page-near-miss":    {"'%[1]s' starts like an entry of \"%[2]s\" but does not match it, so it starts an entry of its own, marked invalid.", "write it as the template has it, or change the line so that it no longer starts like one."},
 	"page-minute-twice": {"a second entry at %[1]s on this page; its id %[2]s moves when an entry is added above it.", "give it another minute."},
 	"page-anchor-twice": {"the anchor ^%[1]s, or the id it gives, belongs to an earlier item of this page, so this item's id, %[2]s, moves with the page.", "give this item a mark of its own, or take the mark off."},
+	valueCut:            {"%[1]s's value stops at ' #' and the rest is a comment.", valueCutFix + "."},
 	"page-checkbox":     {"[%[1]s] is not a checkbox state: Obsidian shows it as complete, and topictree reads it as invalid.", "write [ ] (open), [x] (done) or [-] (dropped)."},
 }
 

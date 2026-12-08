@@ -230,6 +230,13 @@ func TestPageProblems(t *testing.T) {
 			"Memos/a.md": "---\nid: 20261114-090000-nas-0061\ndescription: |\n  Two lines\n  of text.\nnotes: \"a\\tb\"\ntags: [{x: 1}]\naliases:\n  - A\n---\n# Properties as Obsidian writes them\n",
 			"Memos/b.md": "---\nid: 20261114-090000-nas-0062\nsummary: \"line one\\nline two\"\n---\n# A declared field on two lines\n",
 		}, []string{"Memos/b.md:3 control"}},
+		// A plain value ends at " #": the rest is a comment, reported on any
+		// key; a quoted value, a block and a URL's fragment are not cut.
+		{"a value cut by a comment", map[string]string{
+			settingsFile: head3 + folders3 + "  'Memos/': {kind: memo}\nkinds:\n  memo: {path: '{title}.md'}\n", "lists/area.md": lists,
+			"Memos/a.md": "---\nid: 20261114-090000-nas-0081\nnote: waiting on Issue #10 fix\naliases:\n  - A #b\n---\n# Two cut values\n",
+			"Memos/b.md": "---\nid: 20261114-090000-nas-0082\nnote: \"waiting on Issue #10 fix\" # why\nurl: http://x/y#z\ndescription: |\n  a #b\n---\n# Nothing cut\n",
+		}, []string{"Memos/a.md:3 page-value-cut", "Memos/a.md:5 page-value-cut"}},
 	}
 	produced := map[string]bool{"page-folder": true, "page-name": true, "page-title": true}
 	for _, r := range rows {

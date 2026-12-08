@@ -443,19 +443,28 @@ func scopedChangeProblems(b, a *scopeSide, changed []string) (before, after []Pr
 	return scopedProblems(b.store(set).Problems, set), scopedProblems(a.store(set).Problems, set), true
 }
 
-// writeProblems also reports disallowed topic links left in the changed files.
-func writeProblems(before, after []Problem, changed []string) []Problem {
+// leftInChanged says which problems a write reports in the files it changes
+// even when they were there before: a disallowed topic link on every write;
+// a value an inline comment cuts short on a check-in of a hand edit alone,
+// since any other write refuses only what its own change brings in.
+func leftInChanged(code string, handEdit bool) bool {
+	return code == pageTopicDisallowed || (handEdit && code == valueCut)
+}
+
+// writeProblems gives the problems a write brings, and those leftInChanged
+// names that are left in the changed files.
+func writeProblems(before, after []Problem, changed []string, handEdit bool) []Problem {
 	var previous []Problem
 	for _, p := range before {
-		if p.Code != pageTopicDisallowed || !contains(changed, p.Path) {
+		if !leftInChanged(p.Code, handEdit) || !contains(changed, p.Path) {
 			previous = append(previous, p)
 		}
 	}
 	return introduced(previous, after)
 }
 
-func refuseWriteProblem(p Problem) {
-	if p.Code == pageTopicDisallowed {
+func refuseWriteProblem(p Problem, handEdit bool) {
+	if leftInChanged(p.Code, handEdit) {
 		die("the change would leave a problem: %s Nothing written.", p.plain())
 	}
 	die("the change would bring a problem: %s Nothing written.", p.plain())

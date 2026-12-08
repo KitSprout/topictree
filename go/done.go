@@ -671,7 +671,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		if over.put[settingsFile] != nil {
 			refuseSettingsNeeds(after, bad)
 		}
-		refuseWriteProblem(bad[0])
+		refuseWriteProblem(bad[0], true)
 	}
 	var changes []nameStatus
 	touchesSettings := false
@@ -860,11 +860,11 @@ func checkinProblems(side *scopeSide, base source, over *overSource) []Problem {
 	if side != nil {
 		if a := sideAt(over); a != nil {
 			if before, after, ok := scopedChangeProblems(side, a, paths); ok {
-				return writeProblems(before, after, paths)
+				return writeProblems(before, after, paths, true)
 			}
 		}
 	}
-	return writeProblems(loadStore(base).Problems, loadStore(over).Problems, paths)
+	return writeProblems(loadStore(base).Problems, loadStore(over).Problems, paths, true)
 }
 
 // shownChange is a change as a successful write prints it: the whole of it

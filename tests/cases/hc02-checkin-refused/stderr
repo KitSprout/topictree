@@ -1,0 +1,1 @@
+topictree: the change would leave a problem: tasks/2026-12-02 Paint the door.md:4: description's value stops at ' #' and the rest is a comment. Fix: quote the value, or move the comment to its own line. Nothing written.

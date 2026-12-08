@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -440,6 +441,34 @@ func (c *Catalog) blockedCheck(r *RecordFile, b string, line int) {
 		}
 	case !isLink(b):
 		r.add(line, "rec-blocked", b)
+	}
+}
+
+// templateCuts reports the values an inline comment cuts short in the
+// frontmatter of each kind's template: a new page copies such a line as it
+// stands.
+func (c *Catalog) templateCuts() {
+	seen := map[string]bool{}
+	for _, k := range c.S.Kinds {
+		t := k.Template
+		if t == "" || seen[t] || c.S.Unread(t) {
+			continue
+		}
+		seen[t] = true
+		if slices.ContainsFunc(c.Pages, func(pg *PageFile) bool { return pg.Path == t }) {
+			continue // a page as well: its own problems name it
+		}
+		b, err := src.bytes(t)
+		if err != nil || !textFile(b) || len(b) > maxPageSize {
+			continue
+		}
+		head, _, closed, has := frontmatterLines(strings.Split(normalizeText(b), "\n"))
+		if !has || !closed {
+			continue
+		}
+		for _, cut := range frontmatterCuts(head) {
+			c.pageProblems = append(c.pageProblems, newProblem(t, cut.Line, valueCut, cut.Key))
+		}
 	}
 }
 

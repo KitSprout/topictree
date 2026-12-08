@@ -179,6 +179,11 @@ func rewriteKeys(base source, p, content string, changes []keyChange, who string
 			case n > 1 || (n == 0) != (hv == nil):
 				return "", doubt
 			case n == 1 && commented(head[from:to]):
+				for _, cut := range before.FM.cuts {
+					if cut.Line >= from+2 && cut.Line <= to+1 { // head[0] is the file's second line
+						return "", fmt.Sprintf("%s:%d: %s's value stops at ' #' and the rest is a comment, so %s changes nothing in it: %s, and check it in with topictree checkin %s", p, cut.Line, cut.Key, who, valueCutFix, shellWords([]string{p}))
+					}
+				}
 				return "", doubt // a comment would go with the key's lines: the file's own text is not dropped
 			case n == 0:
 				head = append(head, keyLines(c)...)

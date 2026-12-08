@@ -1,0 +1,1 @@
+topictree: tasks/2026-12-01 Seal the window.md:4: description's value stops at ' #' and the rest is a comment, so update changes nothing in it: quote the value, or move the comment to its own line, and check it in with topictree checkin 'tasks/2026-12-01 Seal the window.md'. Nothing written.

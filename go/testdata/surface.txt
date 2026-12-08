@@ -254,6 +254,8 @@ Catalog.template:
     (?: (.*))?
     (.*)
     $
+Catalog.templateCuts:
+    \n
 Catalog.testTargets:
     ref
     replaces
@@ -303,6 +305,7 @@ RecordFile.header:
     alias
     anchor
     tag
+    \n
     key-form
     control
     a key
@@ -2189,6 +2192,7 @@ buildPage:
     parent
     :
     "'
+    %s:%d: %s's value stops at ' #' and the rest is a comment, and a new page copies this line of the template as it stands: fix it in the template: %s
     ---\n
 built.diff:
     add
@@ -3729,6 +3733,10 @@ commandsSettingsUnreadable:
     documents
     top
     format-not3
+commentLine:
+     \t
+     
+    \t
 commented:
     \n
     #
@@ -4556,6 +4564,12 @@ filesUnder:
     dir
 fill:
     %[
+fillValue:
+    "
+    '
+    ''
+    [|>&*!%@`
+     \t
 findBoxes:
     \n
      
@@ -4826,6 +4840,8 @@ formStarts:
 formatBreakText:
     the change brings a format problem: 
     .
+frontmatterCuts:
+    \n
 frontmatterLines:
     ---
      \t
@@ -8796,6 +8812,7 @@ problemText:
     page-anchor-twice
     the anchor ^%[1]s, or the id it gives, belongs to an earlier item of this page, so this item's id, %[2]s, moves with the page.
     give this item a mark of its own, or take the mark off.
+    %[1]s's value stops at ' #' and the rest is a comment.
     page-checkbox
     [%[1]s] is not a checkbox state: Obsidian shows it as complete, and topictree reads it as invalid.
     write [ ] (open), [x] (done) or [-] (dropped).
@@ -8969,6 +8986,8 @@ reStoreName:
     ^[a-z][a-z0-9-]*$
 reURL:
     ^[A-Za-z][A-Za-z0-9+.-]+:\\S+$
+reValueLine:
+    ^(\\s*-\\s+|\\s*[^\\s#{"'-][^:{]*:\\s+)(\\S.*)$
 reWikiIn:
     !?\\[\\[([^\\[\\]]+?)\\]\\]
 reWikilink:
@@ -9452,6 +9471,7 @@ rewriteKeys:
     the frontmatter of %s cannot be changed without doubt (it does not read, or the key is written twice or in quotes, or its lines hold a comment or go on after a blank line), so %s changes nothing in it: change the file itself and check it in with topictree checkin %s
     \n
     ---
+    %s:%d: %s's value stops at ' #' and the rest is a comment, so %s changes nothing in it: %s, and check it in with topictree checkin %s
 routeOf:
     refile
     topic
@@ -10700,6 +10720,10 @@ validPath:
     .git
 validRev:
     -
+valueCut:
+    page-value-cut
+valueCutFix:
+    quote the value, or move the comment to its own line
 valueNameForm:
     lowercase letters and digits, with hyphens only between them, at most 60 characters
 valueNames:
@@ -11085,7 +11109,7 @@ yamlList:
     :\n
       - 
     \n
-yamlScalar:
+yamlQuoted:
     \\n
     \\t
     \\x%02x
@@ -11180,8 +11204,8 @@ lookups.go: sort strconv strings unicode
 main.go: fmt io os os/exec path/filepath strconv strings time
 modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strings
 names.go: regexp strings
-pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp sort strconv strings unicode/utf8
-pagewrite.go: fmt golang.org/x/text/unicode/norm reflect strings time unicode/utf8
+pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp slices sort strconv strings unicode/utf8
+pagewrite.go: fmt golang.org/x/text/unicode/norm reflect regexp strings time unicode/utf8
 pr.go: context encoding/json fmt os os/exec path/filepath regexp strings time
 prbranch.go: errors fmt io/fs os path/filepath sort strings
 problems.go: fmt sort strings unicode unicode/utf8
@@ -12424,6 +12448,9 @@ page-too-large (stops writing)
 page-topic-none (stops writing)
     the kind '%[1]s' takes no topic (topic: none in topictree.yaml), so %[2]s: does not go with it.
     Fix: remove %[2]s:, or change the kind's topic in topictree.yaml.
+page-value-cut (stops writing)
+    %[1]s's value stops at ' #' and the rest is a comment.
+    Fix: quote the value, or move the comment to its own line.
 page-yaml (stops writing)
     the frontmatter is not valid YAML; the parser says: %[1]s.
     Fix: correct it; until then the page's keys are not read.

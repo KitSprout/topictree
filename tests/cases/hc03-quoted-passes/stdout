@@ -1,0 +1,7 @@
+tasks/2026-12-01 Seal the window.md
+@@ line 4
+ state: todo
+-description: waiting on Issue #10 fix
++description: "waiting on Issue #10 fix"
+ ---
+Checked in tasks/2026-12-01 Seal the window.md; pushed.

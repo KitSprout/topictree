@@ -183,14 +183,14 @@ func (s *State) writeFiles(j *fileJob) {
 			afterSet = a.s
 			before, after, ok := scopedChangeProblems(side, a, paths)
 			if ok {
-				bad, scoped = writeProblems(before, after, paths), true
+				bad, scoped = writeProblems(before, after, paths, false), true
 			}
 		}
 	}
 	if !scoped {
 		after := loadStore(over)
 		afterSet = after.Settings
-		bad = writeProblems(loadStore(base).Problems, after.Problems, paths)
+		bad = writeProblems(loadStore(base).Problems, after.Problems, paths, false)
 	}
 	for _, p := range paths {
 		if blobs[p] == nil {
@@ -201,7 +201,7 @@ func (s *State) writeFiles(j *fileJob) {
 		}
 	}
 	if len(bad) > 0 {
-		refuseWriteProblem(bad[0])
+		refuseWriteProblem(bad[0], false)
 	}
 	// Format 3: a file of an add-only folder takes no write of TopicTree's
 	// own, so it is refused before anything is proposed; a record is

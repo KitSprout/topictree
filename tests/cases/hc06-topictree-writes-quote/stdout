@@ -1,0 +1,6 @@
+tasks/2026-12-01 Seal the window.md
+@@ line 6
+ owner: bob
++description: "waiting on Issue #10 fix"
+ ---
+Changed description on 20261201-090000-0-0001 (tasks/2026-12-01 Seal the window.md); pushed.

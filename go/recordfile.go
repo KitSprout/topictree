@@ -136,9 +136,10 @@ type RecordFile struct {
 	lists  map[string][]string // the list keys
 	listAt map[string][]int
 	fields map[string]*FieldValue
-	order  string // the time the record is ordered by
-	page   bool   // a page's frontmatter, read with the record reader's forms
-	folder string // the records folder it is read in, ending with /
+	order  string     // the time the record is ordered by
+	page   bool       // a page's frontmatter, read with the record reader's forms
+	cuts   []cutValue // a page's values cut by an inline comment, at their file lines
+	folder string     // the records folder it is read in, ending with /
 }
 
 // add notes a problem of the record, with the key it is about and the record
@@ -388,6 +389,79 @@ func readRecordFile(rel string, s *Settings, ls *Lists) (r *RecordFile, ok bool)
 	return r, true
 }
 
+// cutValue is a plain value that a YAML comment cuts short: the top-level key
+// it stands under and the line its comment is on, in the YAML text the node
+// was read from.
+type cutValue struct {
+	Key  string
+	Line int
+}
+
+// inlineCommentCuts finds the plain values, of a key or a list's entry at any
+// depth, that a comment follows on their line: a value written with " #" in
+// it, which YAML ends there, looks exactly like one. A quoted value, a block,
+// and a # with no blank before it (a URL's fragment) are never cut. lines is
+// the text the node was read from, which places the comment of a value
+// written over several lines.
+func inlineCommentCuts(node *yaml.Node, lines []string) []cutValue {
+	if node.Kind == yaml.DocumentNode && len(node.Content) == 1 {
+		node = node.Content[0]
+	}
+	if node.Kind != yaml.MappingNode {
+		return nil
+	}
+	var out []cutValue
+	var walk func(key string, n *yaml.Node)
+	walk = func(key string, n *yaml.Node) {
+		switch n.Kind {
+		case yaml.ScalarNode:
+			if n.Style&^yaml.TaggedStyle == 0 && n.Value != "" && n.LineComment != "" {
+				out = append(out, cutValue{key, commentLine(lines, n.Line, n.LineComment)})
+			}
+		case yaml.SequenceNode:
+			for _, it := range n.Content {
+				walk(key, it)
+			}
+		case yaml.MappingNode:
+			for i := 1; i < len(n.Content); i += 2 {
+				walk(key, n.Content[i])
+			}
+		}
+	}
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		walk(node.Content[i].Value, node.Content[i+1])
+	}
+	return out
+}
+
+// commentLine is the line, from 1, that ends with a comment after a blank,
+// from a value's first line on: the value's last line, where it is cut. A
+// plain value holds no " #" before its end, so the first such line is it.
+func commentLine(lines []string, from int, comment string) int {
+	for i := from - 1; i >= 0 && i < len(lines); i++ {
+		l := strings.TrimRight(lines[i], " \t")
+		if strings.HasSuffix(l, " "+comment) || strings.HasSuffix(l, "\t"+comment) {
+			return i + 1
+		}
+	}
+	return from
+}
+
+// frontmatterCuts gives the values an inline comment cuts short in a
+// frontmatter's lines, at the file's lines (the frontmatter starts on the
+// second); none when the lines do not read as YAML.
+func frontmatterCuts(head []string) []cutValue {
+	var doc yaml.Node
+	if yaml.Unmarshal([]byte(strings.Join(head, "\n")+"\n"), &doc) != nil {
+		return nil
+	}
+	cuts := inlineCommentCuts(&doc, head)
+	for i := range cuts {
+		cuts[i].Line++
+	}
+	return cuts
+}
+
 // header reads the YAML header into r.Header. It returns false when the
 // header cannot be read at all.
 func (r *RecordFile) header(text string) bool {
@@ -433,6 +507,13 @@ func (r *RecordFile) header(text string) bool {
 		return true
 	}
 	forms(root)
+	if r.page {
+		for _, c := range inlineCommentCuts(root, strings.Split(text, "\n")) {
+			c.Line++ // the header starts on the file's second line
+			r.cuts = append(r.cuts, c)
+			r.add(c.Line, valueCut, c.Key)
+		}
+	}
 	for i := 0; i+1 < len(root.Content); i += 2 {
 		k, v := root.Content[i], root.Content[i+1]
 		line := k.Line + 1
