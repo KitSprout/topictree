@@ -142,8 +142,8 @@ func TestMergeSettings(t *testing.T) {
 	}
 }
 
-// The skill carries the shared rules in its description, and a folder
-// topictree did not write is left alone.
+// The skill lists the shared rules in its body, and a folder topictree did
+// not write is left alone.
 func TestSkillFiles(t *testing.T) {
 	rs := assistantRules()
 	if len(rs) != 3 {
@@ -159,8 +159,8 @@ func TestSkillFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(files["SKILL.md"])
-	if strings.Contains(s, "{{rules}}") || !strings.Contains(s, "(1) "+strings.NewReplacer(`"`, `\"`).Replace(rs[0])) {
-		t.Errorf("the description lacks the rules: %.400s", s)
+	if strings.Contains(s, "{{rules}}") || !strings.Contains(s, "\n1. "+rs[0]+"\n") {
+		t.Errorf("the body lacks the rules: %.400s", s)
 	}
 	for _, r := range rs {
 		if strings.Contains(r, `"`) {

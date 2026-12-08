@@ -68,7 +68,8 @@ sh install.sh --from ./release
 - Setup 會印出每個 skill 資料夾的完整路徑，標示新安裝的資料夾或 TopicTree 的版本變動，並逐一列出新增、修改、移除及保留的檔案。有範本或資料庫檔案作為來源時，也會一併列出。移除資料夾時會說明原因，未變更的 skill 則各列一行。
 - `setup claude --check` 預覽同樣的 skill 與權限變更，不會寫入任何檔案。`setup claude --skills` 更新 skill，逐一列出待更新的權限項目，並提示執行 `topictree setup claude` 套用。安裝程式替換執行檔後會執行只更新 skill 的設定，並印出結果。手動替換執行檔後，請執行 `topictree setup claude`。
 - `status` 用安裝時寫入的 `.sources` 清單判斷 skill 是否需要重新設定。資料庫政策變更後，各機器在執行 setup 時更新。
-- Claude Code 在每個 session 開始時列出 skill 描述。描述超過 1,536 個字元時，setup 會提醒它在清單中會被截短。設定完成後，開啟新的 session 來使用已安裝的 skill。
+- Skill 的描述只寫何時使用。只有一個資料庫時，描述先放該資料庫的 `description.md`，再接核心的觸發句。沒有 `description.md` 時，先放核心的觸發句，再接政策範本的觸發句；`description.md` 即使是空的，也會取代範本的觸發句。有多個資料庫時，各資料庫的 skill 寫上資料庫名稱和它的 `description.md`，沒有時用範本的觸發句。每個資料庫共通的規則列在核心說明的開頭附近，`topictree settings` 也會印出。
+- Claude Code 在每個 session 開始時列出 skill 描述。描述（連同 `when_to_use`）超過 1,024 個字元時，setup 會提醒，並印出超出的文字；`<` 和 `>` 依 Claude Code 顯示的 `&lt;`、`&gt;` 計算。資料庫自己的 skill（`skill: own`）和完整的額外 skill 照原樣安裝，只會收到這個提醒。設定完成後，開啟新的 session 來使用已安裝的 skill。
 - Setup 在 `settings.json` 的 `permissions` 清單裡加入下列項目：
   - allow `Bash(topictree *)`，以及資料庫資料夾和它的 worktree 資料夾的 `Read`、`Edit`：`topictree` 執行時、讀取和修改這個資料夾時都不跳提示；
   - ask `Bash(topictree confirm *)`、`Bash(topictree init *)`、`Bash(topictree setup *)`、`Bash(topictree identity *)` 和 `Bash(topictree deinit *)`：確認，以及每一個會變更這台機器設定的指令，只要單獨寫成一個指令，每次都會詢問使用者（第一次設定時還沒有任何項目，由 Claude Code 自己的權限模式判斷）；
@@ -81,7 +82,7 @@ sh install.sh --from ./release
 
 ### 資料庫政策與其他 skill
 
-資料庫的 `skills/` 資料夾由資料庫管理，也可在 `topictree.yaml` 用 `skills:` 指定路徑。內建政策範本有 `decisions`、`notes-tasks`、`topics` 與 `topic-pages`。資料庫裡同名的檔案優先。新增政策檔時，第一行寫 `when: <情境>`，就會在情境表多一列。資料庫要補充的描述放在 `description.md`，現行規則仍放在 `rules:` 指定的檔案。
+資料庫的 `skills/` 資料夾由資料庫管理，也可在 `topictree.yaml` 用 `skills:` 指定路徑。內建政策範本有 `decisions`、`notes-tasks`、`topics` 與 `topic-pages`。資料庫裡同名的檔案優先。新增政策檔時，第一行寫 `when: <情境>`，就會在情境表多一列。資料庫的描述放在 `description.md`，以「Use when…」句子寫明何時該使用這個 skill。它會取代範本的觸發句，所以請把想保留的觸發句寫進去；setup 會印出被取代的文字。現行規則仍放在 `rules:` 指定的檔案。
 
 - `topictree skill list` 會列出範本、使用情境，以及資料庫副本所依據的基準。
 - `topictree skill copy <template>` 建立帶有版本標記的副本，並將原始範本存到 `skills/base/`。請一併 check in 這兩個檔案。沒有標記的副本仍會用作資料庫政策，setup 和 status 會提示其基準未知。

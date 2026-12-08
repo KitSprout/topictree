@@ -1,0 +1,4 @@
+mkdir -p "$(dirname "$1")/claude" "$1/skills"
+printf '\nskill: own\n' >>"$1/topictree.yaml"
+awk 'BEGIN {printf "---\nname: topictree\ndescription: \""; for (i=0; i<1020; i++) printf "a"; print "<b>\"\nwhen_to_use: Before gardening.\n---\n\n# Own skill"}' >"$1/skills/SKILL.md"
+printf 'Use when the user asks about the garden.\n' >"$1/skills/description.md"

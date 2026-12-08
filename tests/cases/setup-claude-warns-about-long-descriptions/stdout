@@ -1,4 +1,4 @@
-Claude Code: topictree's description is 2923 characters; the skill listing truncates it at 1536.
+Claude Code: topictree's description is 1960 characters, above 1024; text beyond the limit: 字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字 TopicTree keeps the user's decisions, notes, tasks and topic pages in a git repository that their machines share. Use before answering about or acting on anything a TopicTree topic covers (a device, system, project or recurring task), even a quick question about it, or before editing any file in the store folder. Use when a topictree built-in exits 1 or 3, prints proposed, pr, Already, a stop or an ALERT, or cannot run.
 Claude Code: would install the skill <run>/claude/skills/topictree (new):
   would add     .sources
   would add     SKILL.md
@@ -9,6 +9,7 @@ Claude Code: would install the skill <run>/claude/skills/topictree (new):
   would add     stops.md
   would add     topic-pages.md (template topic-pages)
   would add     topics.md (template topics)
+  the template description would be replaced by <store>/skills/description.md; it says: Use when the user decides something, sets or finishes a task, or corrects how you work, in any language. Use when the user asks to note or remember something, asks what was decided or is still open, or when work worth remembering is done.
 Claude Code: would add to the permissions lists of <run>/claude/settings.json:
   allow: Bash(topictree *)
   allow: Read(/<store>/**)

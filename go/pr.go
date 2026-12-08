@@ -460,7 +460,7 @@ func prCreate(name string) {
 		body = hw("Merging this pull request leaves these values unlisted, where the pages hold them as before (its list files' changes):\n- ") + strings.Join(left, "\n- ") + "\n\n" + body
 	}
 	if !hasDisclosure(body) {
-		say("note: the description has no disclosure line; an assistant ends it with \"🤖 Written by an AI assistant (<product>).\" (or \"Written with\").")
+		say("note: the description has no disclosure line; an assistant ends it with \"🤖 Written by an AI assistant (the assistant product's name, such as Claude Code).\" (or \"Written with\").")
 	}
 	f := gitPath("topictree-pr-body")
 	if err := writeAtomic(f, []byte(body+"\n"), 0o644); err != nil {

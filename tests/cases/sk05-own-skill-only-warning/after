@@ -1,0 +1,1 @@
+cmp "$1/skills/SKILL.md" "$(dirname "$1")/claude/skills/topictree/SKILL.md" && echo "SKILL.md installed as written"

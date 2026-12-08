@@ -1,0 +1,22 @@
+Claude Code: topictree's description is 1046 characters, above 1024; text beyond the limit: b&gt; Before gardening.
+Claude Code: installed the skill <run>/claude/skills/topictree (new):
+  added    .sources
+  added    SKILL.md (store skills/SKILL.md)
+  added    VERSION
+  added    description.md (store skills/description.md)
+Claude Code: would add to the permissions lists of <run>/claude/settings.json:
+  allow: Bash(topictree *)
+  allow: Read(/<store>/**)
+  allow: Edit(/<store>/**)
+  allow: Read(/<store>.worktrees/**)
+  allow: Edit(/<store>.worktrees/**)
+  ask: Bash(topictree confirm *)
+  ask: Bash(topictree init *)
+  ask: Bash(topictree setup *)
+  ask: Bash(topictree identity *)
+  ask: Bash(topictree deinit *)
+  ask: Edit(/<user-config>/topictree/commands.yaml)
+  deny: Read(/<store>.key/**)
+  deny: Edit(/<store>.key/**)
+Run topictree setup claude to update those permissions.
+A new Claude Code session loads the skill.

@@ -17,9 +17,9 @@ import (
 var assistantFS embed.FS
 
 // assistantRules are the rules every store shares, for any agent:
-// printed by topictree settings and written into the skill's description.
+// printed by topictree settings and listed in the skill's body.
 func assistantRules() []string {
-	b, _ := assistantFS.ReadFile("assistant/core/description.md")
+	b, _ := assistantFS.ReadFile("assistant/core/rules.md")
 	var out []string
 	for _, l := range strings.Split(string(b), "\n") {
 		if strings.HasPrefix(l, "- ") {

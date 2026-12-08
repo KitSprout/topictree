@@ -1,0 +1,6 @@
+2
+**Rules in every store** (`topictree settings` prints them too):
+
+1. A decision's ## Words section holds the user's own words exactly as typed, each passage in quote marks, and nothing without the user's own words is recorded as their decision.
+2. A pull request, merge request, issue or comment you write in a store's repository ends with one line: 🤖 Written by an AI assistant (the assistant product's name, such as Claude Code). or 🤖 Written with an AI assistant (the assistant product's name, such as Claude Code).
+3. In a store folder, records change only through topictree's commands (unless the records folder is write: edit), other files, list files among them, are checked in with topictree checkin, and topictree git is the only git you run there.

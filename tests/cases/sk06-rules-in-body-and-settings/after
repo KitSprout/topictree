@@ -1,0 +1,3 @@
+S="$(dirname "$1")/claude/skills/topictree/SKILL.md"
+grep -c 'Rules in every\|Written by an AI' "$S"
+sed -n '/^description: /d; /^\*\*Rules in every store\*\*/,/^3\. /p' "$S"

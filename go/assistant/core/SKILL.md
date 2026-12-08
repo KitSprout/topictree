@@ -7,6 +7,10 @@ description: {{description}}
 
 TopicTree keeps the user's decisions and notes as add-only records, tasks as pages, and pages that hold how things are now, in a git repository every machine copies; this machine's clone is the store folder (`topictree status` prints its path). `topictree help [<command>]` prints the commands' forms, `topictree help add <kind>` a kind of this store. Read `topictree settings` once before a session's first write: what the store is for, its prose language, topic tree, states, fields, kinds, and folders with their write modes and routes.
 
+**Rules in every store** (`topictree settings` prints them too):
+
+{{rules}}
+
 Text always goes on stdin through a quoted heredoc, so apostrophes and `$` need no escaping:
 
 ```

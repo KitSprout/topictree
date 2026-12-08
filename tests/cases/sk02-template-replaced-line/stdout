@@ -1,0 +1,25 @@
+Claude Code: would install the skill <run>/claude/skills/topictree (new):
+  would add     .sources
+  would add     SKILL.md
+  would add     VERSION
+  would add     decisions.md (template decisions)
+  would add     folder.md
+  would add     notes-tasks.md (template notes-tasks)
+  would add     stops.md
+  would add     topic-pages.md (template topic-pages)
+  would add     topics.md (template topics)
+  the template description would be replaced by <store>/skills/description.md; it says: Use when the user decides something, sets or finishes a task, or corrects how you work, in any language. Use when the user asks to note or remember something, asks what was decided or is still open, or when work worth remembering is done.
+Claude Code: would add to the permissions lists of <run>/claude/settings.json:
+  allow: Bash(topictree *)
+  allow: Read(/<store>/**)
+  allow: Edit(/<store>/**)
+  allow: Read(/<store>.worktrees/**)
+  allow: Edit(/<store>.worktrees/**)
+  ask: Bash(topictree confirm *)
+  ask: Bash(topictree init *)
+  ask: Bash(topictree setup *)
+  ask: Bash(topictree identity *)
+  ask: Bash(topictree deinit *)
+  ask: Edit(/<user-config>/topictree/commands.yaml)
+  deny: Read(/<store>.key/**)
+  deny: Edit(/<store>.key/**)

@@ -2031,7 +2031,7 @@ assetNote:
     file
     Markdown files in asset folders that carry %s:, not read as pages there: %s.\n
 assistantRules:
-    assistant/core/description.md
+    assistant/core/rules.md
     \n
     - 
 assistantText:
@@ -4124,6 +4124,11 @@ describeSkillUpdate:
     removed
     kept
      (not TopicTree's)
+descriptionEscapes:
+    <
+    &lt;
+    >
+    &gt;
 dieAt:
     TT_TEST_DIE
 dirOf:
@@ -7643,7 +7648,7 @@ prCreate:
     \n- 
     \n\n
     Merging this pull request leaves these values unlisted, where the pages hold them as before (its list files' changes):\n- 
-    note: the description has no disclosure line; an assistant ends it with "🤖 Written by an AI assistant (<product>)." (or "Written with").
+    note: the description has no disclosure line; an assistant ends it with "🤖 Written by an AI assistant (the assistant product's name, such as Claude Code)." (or "Written with").
     topictree-pr-body
     cannot write the description: %v
     %v. The branch is pushed; nothing else was done.
@@ -7676,7 +7681,7 @@ prCreateBranch:
     Merging this pull request confirms these changes, each of which needs the user's confirmation (listed by topictree):\n- 
     \n- 
     \n\n
-    note: the description has no disclosure line; an assistant ends it with "🤖 Written by an AI assistant (<product>)." (or "Written with").
+    note: the description has no disclosure line; an assistant ends it with "🤖 Written by an AI assistant (the assistant product's name, such as Claude Code)." (or "Written with").
     pr-body
     cannot write the description: %v
     %v. The branch is pushed; nothing else was done.
@@ -9744,6 +9749,9 @@ shownChange:
 shownID:
     page
     :
+shownLength:
+    <
+    >
 shownLine:
     (a line that looks like 
     : not shown)
@@ -9787,18 +9795,18 @@ skillPlan.addCore:
     stops.md
     core
     description.md
+    rules.md
 skillPlan.assemble:
     VERSION
     SKILL.md
     assistant/core/description.md
-    {{rules}}
-    (%d) %s
-    Rules in every TopicTree store: 
-     
+    assistant/core/rules.md
     assistant/templates/description.md
-    -
+     
     TopicTree store 
+    -
     . Use before reading or writing it.
+    %d. %s\n
     ## Situations\n\nRead each matching file before acting.\n\n| Situation | Read |\n| --- | --- |\n
     folder.md
     stops.md
@@ -9815,8 +9823,9 @@ skillPlan.assemble:
     Choose the store first using [folder.md](folder.md). Read its `topictree-<name>` skill and the files for the situation before acting.\n
     {{name}}
     {{description}}
-    {{situations}}
+    {{rules}}
     \n
+    {{situations}}
     ---\nname: %s\ndescription: %s\n---\n\n# TopicTree store %s\n\nFollow the [TopicTree core skill](../topictree/SKILL.md). Use `--store %s` after the command word and run `topictree rules --store %s` before the session's first write.\n\n%s
 skillSourceSeparator:
      <- 
@@ -9828,9 +9837,11 @@ skillStatus:
     skills
     Claude Code: skills differ from the store files or this binary; run topictree setup claude.
 skillStore.addToLayout:
+    .md
     templates
     description.md
-    .md
+    's 
+    /description.md
     /
     .
     SKILL.md
@@ -9887,6 +9898,10 @@ skillUpdate.print:
     would keep
       %-12s  %s%s
       %-7s  %s%s
+    templates
+    description.md
+      the template description would be replaced by %s; it says: %s
+      the template description was replaced by %s; it said: %s
 skillUsage:
     topictree skill list | skill copy <template> | skill diff <template> | skill rebase <template>
 skillVersion:
@@ -10651,7 +10666,8 @@ warnSkillDescription:
     ---\n
     yaml:"description"
     yaml:"when_to_use"
-    Claude Code: %s's description is %d characters; the skill listing truncates it at %d.
+    Claude Code: %s's description is %d characters, above %d; text beyond the limit: %s
+     
 warnedKinds3:
     attachments
     inbox
