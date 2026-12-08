@@ -924,6 +924,62 @@ func primaryCmdFree() bool {
 	return true
 }
 
+// shortCmdLines are status's lines about the shown store's short commands
+// (tt for the primary or only store, and a named store's own): one that is
+// missing, unless the word finds this topictree elsewhere on the PATH, a file
+// there that is not topictree, or a link to another file, each with what
+// makes it again; and a link in place that the PATH passes over for another
+// program of the same name.
+func shortCmdLines(host string) []string {
+	c := chooseStore()
+	if c.dir == "" || !isSaved(c.name, c.dir) {
+		return nil
+	}
+	if host == "" {
+		host = "<name>"
+	}
+	rerun := "topictree init --dir " + shellWords([]string{c.dir}) + " --host " + host
+	var words []string
+	if c.primary {
+		words = append(words, primaryCmd)
+	}
+	if w := storeCmdsOf()[c.name]; c.name != "" && w != "" {
+		words = append(words, w)
+	}
+	var out []string
+	for _, w := range words {
+		f := cmdFile(w)
+		other := ""
+		if w != primaryCmd {
+			other = " (or " + rerun + " --cmd <word> gives the store another)"
+		}
+		fi, err := os.Lstat(f)
+		switch {
+		case err != nil:
+			p, err := exec.LookPath(w)
+			switch {
+			case err == nil && isOurs(p): // the word works from elsewhere on the PATH
+			case err == nil && w == primaryCmd:
+				out = append(out, fmt.Sprintf("short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; topictree works without it", w, filepath.Dir(f), p))
+			case err == nil:
+				out = append(out, fmt.Sprintf("short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; choose another with %s --cmd <word>", w, filepath.Dir(f), p, rerun))
+			default:
+				out = append(out, fmt.Sprintf("short command %s: missing from %s; %s makes it again", w, filepath.Dir(f), rerun))
+			}
+		case isOurs(f):
+			if p, err := exec.LookPath(w); err == nil && !isOurs(p) {
+				out = append(out, fmt.Sprintf("short command %s: %s runs %s from the PATH, another program, not the link in %s", w, w, p, filepath.Dir(f)))
+			}
+		case fi.Mode()&os.ModeSymlink != 0:
+			to, _ := os.Readlink(f)
+			out = append(out, fmt.Sprintf("short command %s: %s is a link to %s, not to this topictree; remove the link, then %s makes it again%s", w, f, to, rerun, other))
+		default:
+			out = append(out, fmt.Sprintf("short command %s: %s is another file, not topictree; move it away, then %s makes it again%s", w, f, rerun, other))
+		}
+	}
+	return out
+}
+
 // makeCmd puts a short command's link in place and says so; a link that is
 // there already is kept.
 func makeCmd(word, what string) {

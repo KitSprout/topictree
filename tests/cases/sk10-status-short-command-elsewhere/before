@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+rm "$R/links/tt"
+ln -s "$R/old/topictree" "$R/links/tt"

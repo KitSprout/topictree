@@ -1,0 +1,6 @@
+topictree 0.12.0 (source <source>); store folder: <store> (from store_dir in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
+short command tt: tt runs <run>/other/tt from the PATH, another program, not the link in <run>/links
+remote: origin is set
+automatic sync: on
+last fetch: <seconds> s ago
+commits not pushed: 0

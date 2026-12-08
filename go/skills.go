@@ -113,6 +113,7 @@ type skillPlan struct {
 	description  []skillInput
 	manifest     skillSourceRecord
 	replacedBy   string // the store's description.md that replaced the template description, as setup names it
+	source       string // the store's skills folder its store parts come from; "" for none
 }
 
 type skillLayout struct {
@@ -185,6 +186,10 @@ func planSkills(stores []storeEntry) (skillLayout, error) {
 	}
 	for _, p := range layout.folders {
 		hashes := map[string]string{"VERSION": skillHash(skillVersion())}
+		if p.source != "" {
+			// the folder the body's source sentence names
+			hashes["SOURCE"] = skillHash([]byte(p.source))
+		}
 		for n, f := range p.files {
 			hashes[n+skillSourceSeparator+f.path] = skillHash(f.text)
 		}
@@ -205,6 +210,7 @@ func (s skillStore) addToLayout(folders map[string]*skillPlan, p *skillPlan, mul
 		return s.readWhole(p, root)
 	}
 	p.policy = true
+	p.source = root
 	for _, t := range templates {
 		p.files[t+".md"] = embeddedSkillInput("templates", t+".md")
 	}
@@ -415,6 +421,7 @@ func (p *skillPlan) assemble(multi bool) (map[string][]byte, error) {
 			label := strings.NewReplacer("|", "\\|", "[", "\\[", "]", "\\]").Replace(n)
 			fmt.Fprintf(&situations, "| %s | [%s](%s) |\n", strings.ReplaceAll(when, "|", "\\|"), label, url.PathEscape(n))
 		}
+		situations.WriteString("\n" + p.sourceSentence() + "\n")
 	} else {
 		situations.WriteString("Choose the store first using [folder.md](folder.md). Read its `topictree-<name>` skill and the files for the situation before acting.\n")
 	}
@@ -430,6 +437,52 @@ func (p *skillPlan) assemble(multi bool) (map[string][]byte, error) {
 	}
 	warnSkillDescription(p.name, out["SKILL.md"])
 	return out, nil
+}
+
+// sourceSentence says once where the skill's store parts come from, naming
+// the inputs setup installs from that folder.
+func (p *skillPlan) sourceSentence() string {
+	var inputs []string
+	for n, f := range p.files {
+		if !strings.HasPrefix(f.path, "assistant/") {
+			inputs = append(inputs, "`"+n+"`")
+		}
+	}
+	for _, f := range p.description {
+		if !strings.HasPrefix(f.path, "assistant/") {
+			inputs = append(inputs, "`description.md`")
+		}
+	}
+	if len(inputs) == 0 {
+		return "This skill's store parts would come from `" + p.source + "`, which holds none yet; add them there, check them in, then run `topictree setup claude`."
+	}
+	slices.Sort(inputs)
+	return "This skill's store parts come from `" + p.source + "` (" + strings.Join(inputs, ", ") + "); edit them there, check them in, then run `topictree setup claude`."
+}
+
+// skillInstalls says whether setup claude installs the store path rel, a
+// file in the store's skills folder, or did before rel changed: a file at its
+// top, a folder's SKILL.md or a file of a folder there whose SKILL.md has
+// says the store holds, or with skill: own any file; never the rules file,
+// the base copies or, as setup skips them, the hidden files at the top of a
+// skills folder whose skill TopicTree assembles.
+func skillInstalls(set *Settings, rel string, has func(skillFile string) bool) bool {
+	r, ok := strings.CutPrefix(rel, set.Skills+"/")
+	if !ok || r == "" || rel == set.Rules {
+		return false
+	}
+	parts := strings.Split(r, "/")
+	switch {
+	case len(parts) > 1 && parts[0] == "base":
+		return false
+	case set.OwnSkill:
+		return true
+	case strings.HasPrefix(parts[0], "."):
+		return false
+	case len(parts) == 1 || len(parts) == 2 && parts[1] == "SKILL.md":
+		return true
+	}
+	return has(set.Skills + "/" + parts[0] + "/SKILL.md")
 }
 
 func warnSkillDescription(name string, b []byte) {

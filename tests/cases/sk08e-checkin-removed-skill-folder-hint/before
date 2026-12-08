@@ -1,0 +1,8 @@
+. "$(dirname "$0")/../../after-lib.sh"
+mkdir -p "$1/skills/extra"
+printf -- '---\nname: extra\ndescription: Use when the user asks for extra.\n---\n# Extra\n' >"$1/skills/extra/SKILL.md"
+printf 'notes\n' >"$1/skills/extra/notes.md"
+tt "$1" checkin skills/extra/SKILL.md skills/extra/notes.md >/dev/null 2>&1 || exit 1
+rm -r "$1/skills/extra"
+tt "$1" checkin skills/extra/SKILL.md skills/extra/notes.md >"$(dirname "$1")/proposal.out" 2>&1
+[ $? = 1 ]

@@ -622,6 +622,7 @@ State.checkIn:
     the commit was refused: %v. The change is not written; the normalization of %s, committed first, stays.
     the commit was refused: %v. Nothing written.
     after-commit
+    Run topictree setup claude to update the skill on this machine.
 State.checkStop:
     .
     log
@@ -5453,7 +5454,7 @@ helpTable:
     status <proposal id>
     Show the store folder's state or one proposal.
     Print the store folder's status as JSON.
-    Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count and Claude Code skill setup.
+    Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, and a short command that is missing, another file, a link elsewhere or another program on the PATH.
     topictree status
     topictree status --json
     commands [<word>]
@@ -7724,6 +7725,7 @@ planSkills:
     could not read the skill settings of the store at %s: %w
     -
     VERSION
+    SOURCE
 pointerHead:
     > Read this page through topictree now 
 pointerKinds:
@@ -9890,6 +9892,18 @@ shortCmdEntries:
     Bash(topictree 
     Bash(
      
+shortCmdLines:
+    <name>
+    topictree init --dir 
+     --host 
+     (or 
+     --cmd <word> gives the store another)
+    short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; topictree works without it
+    short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; choose another with %s --cmd <word>
+    short command %s: missing from %s; %s makes it again
+    short command %s: %s runs %s from the PATH, another program, not the link in %s
+    short command %s: %s is a link to %s, not to this topictree; remove the link, then %s makes it again%s
+    short command %s: %s is another file, not topictree; move it away, then %s makes it again%s
 showUserCommandHelp:
     %s
       %s
@@ -9944,6 +9958,12 @@ skillFolderName:
     .
 skillHash:
     %x
+skillInstalls:
+    /
+    base
+    .
+    SKILL.md
+    /SKILL.md
 skillPath:
     /
     %s is not a plain folder
@@ -9979,13 +9999,23 @@ skillPlan.assemble:
     ]
     \\]
     | %s | [%s](%s) |\n
+    \n
     Choose the store first using [folder.md](folder.md). Read its `topictree-<name>` skill and the files for the situation before acting.\n
     {{name}}
     {{description}}
     {{rules}}
-    \n
     {{situations}}
     ---\nname: %s\ndescription: %s\n---\n\n# TopicTree store %s\n\nFollow the [TopicTree core skill](../topictree/SKILL.md). Use `--store %s` after the command word and run `topictree rules --store %s` before the session's first write.\n\n%s
+skillPlan.sourceSentence:
+    assistant/
+    `
+    `description.md`
+    This skill's store parts would come from `
+    `, which holds none yet; add them there, check them in, then run `topictree setup claude`.
+    This skill's store parts come from `
+    ` (
+    , 
+    ); edit them there, check them in, then run `topictree setup claude`.
 skillSourceSeparator:
      <- 
 skillSources:
@@ -11465,7 +11495,7 @@ Show the store folder's state or one proposal.
 Options
   --json — Print the store folder's status as JSON.
 
-Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count and Claude Code skill setup.
+Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, and a short command that is missing, another file, a link elsewhere or another program on the PATH.
 
 Examples
   topictree status

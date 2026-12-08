@@ -1,0 +1,1 @@
+init --dir run again on an initialised unnamed store makes its missing tt again.

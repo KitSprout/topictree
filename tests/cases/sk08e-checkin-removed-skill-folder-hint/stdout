@@ -1,0 +1,11 @@
+confirmed p589079
+skills/extra/SKILL.md (removed)
+----
+-name: extra
+-description: Use when the user asks for extra.
+----
+-# Extra
+skills/extra/notes.md (removed)
+-notes
+Run topictree setup claude to update the skill on this machine.
+Removed skills/extra/SKILL.md and skills/extra/notes.md; pushed.

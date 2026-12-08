@@ -1,0 +1,5 @@
+topictree: 0
+topictree-home: 1
+This skill's store parts come from `<run>/home-store/skills` (`boiler.md`, `description.md`); edit them there, check them in, then run `topictree setup claude`.
+topictree-personal: 1
+This skill's store parts would come from `<store>/skills`, which holds none yet; add them there, check them in, then run `topictree setup claude`.

@@ -1,0 +1,9 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+new_store home "$R/home-store"
+register_store "$1" --primary
+mkdir -p "$R/claude" "$R/home-store/skills/scripts" "$R/home-store/skills/base"
+printf 'Use when the user asks about the house.\n' >"$R/home-store/skills/description.md"
+printf 'when: The user asks about the boiler.\n\n# Boiler\n' >"$R/home-store/skills/boiler.md"
+printf 'echo hi\n' >"$R/home-store/skills/scripts/run.sh"
+printf 'base copy\n' >"$R/home-store/skills/base/topics.md"

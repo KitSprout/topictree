@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../after-lib.sh"
+mkdir -p "$1/skills"
+printf 'when: The user asks about the boiler.\n\n# Boiler\n' >"$1/skills/boiler.md"
+tt "$1" checkin skills/boiler.md >"$(dirname "$1")/proposal.out" 2>&1
+[ $? = 1 ]

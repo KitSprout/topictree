@@ -366,6 +366,7 @@ func cmdStatus(args []string) {
 	if l := storesLine(); l != "" {
 		say("%s", l)
 	}
+	said(shortCmdLines(st.host))
 	said(skillStatus(st.copy))
 	if b, err := os.ReadFile(st.tt("binary-version")); err == nil {
 		if f := strings.Fields(string(b)); len(f) > 0 && f[0] != version {

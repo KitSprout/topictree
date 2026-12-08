@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -267,5 +268,92 @@ func TestReplacedTemplateNamedWhenWritten(t *testing.T) {
 		if out := setup(mode); strings.Contains(out, "template description") || !strings.Contains(out, "is unchanged") {
 			t.Errorf("setup %s of an unchanged skill: %q", mode, out)
 		}
+	}
+}
+
+// A skill with store parts names, once, the folder they come from and the
+// inputs setup installs from it; the shared core among several stores names
+// no store, and a complete skill of the store's own is not assembled.
+func TestSkillSourceSentence(t *testing.T) {
+	store := testSkillStore(t)
+	skills := filepath.Join(store, "skills")
+	writeSkillTestFile(t, filepath.Join(skills, "description.md"), "Use when the user asks about the garden.\n")
+	writeSkillTestFile(t, filepath.Join(skills, "boiler.md"), "when: The user asks about the boiler.\n\n# Boiler\n")
+	writeSkillTestFile(t, filepath.Join(skills, "scripts", "run.sh"), "echo hi\n")
+	writeSkillTestFile(t, filepath.Join(skills, "base", "topics.md"), "base\n")
+	files, _ := assembleSkills(t, []storeEntry{{dir: store}})
+	body := string(files[sharedSkill]["SKILL.md"])
+	want := "This skill's store parts come from `" + skills + "` (`boiler.md`, `description.md`); edit them there, check them in, then run `topictree setup claude`."
+	if strings.Count(body, "store parts") != 1 || !strings.Contains(body, want) {
+		t.Errorf("one store: the body does not say once:\n%s\n%s", want, body)
+	}
+
+	other := testSkillStore(t)
+	files, _ = assembleSkills(t, []storeEntry{{dir: store, name: "garden"}, {dir: other, name: "house"}})
+	if strings.Contains(string(files[sharedSkill]["SKILL.md"]), "store parts") {
+		t.Errorf("the shared core body names a store's parts")
+	}
+	if !strings.Contains(string(files[sharedSkill+"-garden"]["SKILL.md"]), want) {
+		t.Errorf("the garden store's body lacks its source:\n%s", files[sharedSkill+"-garden"]["SKILL.md"])
+	}
+	none := "This skill's store parts would come from `" + filepath.Join(other, "skills") + "`, which holds none yet; add them there, check them in, then run `topictree setup claude`."
+	if !strings.Contains(string(files[sharedSkill+"-house"]["SKILL.md"]), none) {
+		t.Errorf("the house store's body lacks its source:\n%s", files[sharedSkill+"-house"]["SKILL.md"])
+	}
+}
+
+// Which paths of a store setup claude installs from its skills folder, given
+// which folders' SKILL.md the store holds.
+func TestSkillInstallsPath(t *testing.T) {
+	has := func(m string) bool { return m == "skills/extra/SKILL.md" || m == "skills/.x/SKILL.md" }
+	set := &Settings{Skills: "skills", Rules: "skills/AGENTS.md"}
+	for p, want := range map[string]bool{
+		"skills/boiler.md":          true,
+		"skills/description.md":     true,
+		"skills/extra/SKILL.md":     true,
+		"skills/extra/notes.md":     true,
+		"skills/extra/.config":      true,
+		"skills/extra/.d/x.md":      true,
+		"skills/gone/SKILL.md":      true,
+		"skills/gone/notes.md":      false,
+		"skills/AGENTS.md":          false,
+		"skills/.hidden":            false,
+		"skills/.x/SKILL.md":        false,
+		"skills/base/topics.md":     false,
+		"skills/base/SKILL.md":      false,
+		"skills/scripts/run.sh":     false,
+		"skills/scripts/a/SKILL.md": false,
+		"skillsx/boiler.md":         false,
+		"pages/skills/boiler.md":    false,
+		"topictree.yaml":            false,
+	} {
+		if got := skillInstalls(set, p, has); got != want {
+			t.Errorf("%s: %v, want %v", p, got, want)
+		}
+	}
+	own := &Settings{Skills: "skills", OwnSkill: true}
+	for p, want := range map[string]bool{"skills/SKILL.md": true, "skills/scripts/run.sh": true, "skills/.hidden": true, "skills/scripts/.env": true, "skills/base/topics.md": false} {
+		if got := skillInstalls(own, p, has); got != want {
+			t.Errorf("skill: own, %s: %v, want %v", p, got, want)
+		}
+	}
+}
+
+// The folder the source sentence names is part of what the installed skill
+// was made from: changing skills: alone, with no store parts, makes the
+// installed skill stale.
+func TestSkillManifestNamesTheSourceFolder(t *testing.T) {
+	store := testSkillStore(t)
+	manifest := func() map[string]string {
+		layout, err := planSkills([]storeEntry{{dir: store}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return layout.folders[sharedSkill].manifest.Sources
+	}
+	before := manifest()
+	writeSkillTestFile(t, filepath.Join(store, settingsFile), "format: 3\nowners: [owner@example.invalid]\nskills: assistant\n")
+	if after := manifest(); maps.Equal(before, after) {
+		t.Errorf("the manifest is the same after skills: changed: %v", after)
 	}
 }

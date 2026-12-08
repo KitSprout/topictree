@@ -1,0 +1,3 @@
+mkdir -p "$1/skills/scripts" "$1/skills/base"
+printf 'echo hi\n' >"$1/skills/scripts/run.sh"
+printf 'base copy\n' >"$1/skills/base/topics.md"
