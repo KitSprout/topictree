@@ -13,7 +13,7 @@ How the program repository is laid out, built, tested and released, and what a c
 - `template/`: the starting files of a data repository, the master copy: `.gitattributes`, `README.md` (the format, and how to read and write a store by hand) and the maintenance procedures linked from the Procedures section of the store's README. A data repository keeps a copy so that it stays readable without TopicTree; after a release that changes `template/`, a pull request there brings the copy up to date. A store's `topictree.yaml` is written by `topictree init`.
 - `.github/workflows/release.yml`: when a Release is published, builds the five binaries from its tag and attaches them and their `SHA256SUMS` to it.
 - `.github/workflows/pages.yml` publishes the released tag's `install.sh` on GitHub Pages.
-- `.github/workflows/ci.yml` runs the unit tests, scripted suite and case shards on Ubuntu for pull requests to `main` and pushes to `main`.
+- `.github/workflows/ci.yml` runs the unit tests, scripted suite and case shards on Ubuntu, and a Windows job, for pull requests to `main` and pushes to `main`.
 - `.github/pull_request_template.md`: the checklist a new pull request starts from.
 - `install.sh`: the one-command install of the `topictree` command from a Release, or from a local folder holding a Release's files (`--from <folder>`; the README, "Install"). Pages serves it; the repository's Pages source is "GitHub Actions" (Settings, Pages).
 - `docs/`: the guide for people who use TopicTree (`guide.md`) and this file.
@@ -70,7 +70,7 @@ The release workflow uses this image to build from the tag. To reproduce its bin
 
 ## Testing
 
-CI uses Go 1.27.3 and runs `go vet ./...` and `go test -race -timeout 30m ./...` from `go/`. The shell jobs build their binaries before running with Ubuntu's `/bin/sh`. CI sorts case names in the C locale and assigns each case to one of eight shards by its zero-based index modulo eight. A failing shard uploads its run folder, which holds logs and any failed cases.
+CI uses Go 1.27.3 and runs `go vet ./...` and `go test -race -timeout 30m ./...` from `go/`. The shell jobs build their binaries before running with Ubuntu's `/bin/sh`. CI sorts case names in the C locale and assigns each case to one of eight shards by its zero-based index modulo eight. A failing shard uploads its run folder, which holds logs and any failed cases. The Windows job runs `go vet ./...` and the Windows-only `chat` test (`TestChatWindowsChild`: chat waits for the program as a child and exits with its code); the rest of the unit tests and the shell suites assume a Unix system. Ctrl-C while `chat` runs on Windows is not covered by CI.
 
 - In `go/`, run `go vet ./...` and `go test -race ./...`. Tests comparing fast paths with whole-store results sample stores, variants and random steps. `TT_FULL_TESTS=1 go test -timeout 60m .` runs every store, variant and step, which takes several minutes.
 - `TestHelpComplete` checks the help table for command entries and explained options found by a limited source scan, with exceptions. `TestDocsNameKnownCommands` checks the first `topictree` command word in code spans and blocks and selected retired forms in prose too. It scans root READMEs and Markdown files in `docs/`, `template/`, `template/docs/`, `go/assistant/core/` and `go/assistant/templates/`. Review subcommands and options yourself, including examples in both contributor guides and the PR template.
