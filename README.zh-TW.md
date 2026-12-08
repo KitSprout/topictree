@@ -56,7 +56,7 @@
 **一條指令。** 下載這個系統用的程式和 Release 的 `SHA256SUMS`，校驗檔案後放進 `~/.local/bin`（`--dir <資料夾>` 指定其他資料夾，`--version <標籤>` 指定其他 Release）。需要 `curl` 或 `wget`，以及 `sha256sum` 或 `shasum`；替換執行檔後，如果已設定資料庫和 Claude Code，會嘗試更新個人 skill。再執行一次就是更新。[離線安裝](docs/guide.zh-TW.md#離線安裝)
 
 ```
-curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
+curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 ```
 
 選項放在 `sh -s --` 後面，例如 `… | sh -s -- --dir /usr/local/bin`；也可以用 `TOPICTREE_INSTALL_DIR` 指定資料夾。執行 `which -a topictree` 可依搜尋順序列出 PATH 上的所有副本。

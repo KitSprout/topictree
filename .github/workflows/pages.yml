@@ -1,6 +1,6 @@
 # Publishes install.sh, as the published Release's tag holds it, to GitHub
 # Pages, so that one command installs the topictree command:
-#   curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
+#   curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 # The repository's Pages source must be "GitHub Actions" (Settings, Pages).
 # It can also be run by hand for the latest Release.
 name: pages

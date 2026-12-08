@@ -54,7 +54,7 @@ Each machine needs git 2.38 or later and a POSIX shell (on Windows, Git Bash fro
 **One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or `wget`, and `sha256sum` or `shasum`. After replacing the binary, it tries to update Claude Code's personal skills if a store and Claude Code are set up. Run it again to update. [Installing without network access](docs/guide.md#installing-without-network-access)
 
 ```
-curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
+curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 ```
 
 Options go after `sh -s --`, for example `… | sh -s -- --dir /usr/local/bin`; `TOPICTREE_INSTALL_DIR` also sets the folder. Run `which -a topictree` to see the installed copies on your PATH in search order.
