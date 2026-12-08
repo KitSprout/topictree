@@ -2192,7 +2192,7 @@ buildPage:
     parent
     :
     "'
-    %s:%d: %s's value stops at ' #' and the rest is a comment, and a new page copies this line of the template as it stands: fix it in the template: %s
+    %s:%d: %s, and a new page copies this line of the template as it stands: fix it in the template: %s
     ---\n
 built.diff:
     add
@@ -3997,6 +3997,15 @@ cutComment:
      
 cutTitle:
     …
+cutValue.args:
+    -
+    an entry of 
+     
+    's value
+cutValue.fix:
+    .
+cutValue.what:
+    .
 dateRange:
     ..
     2006-01-02
@@ -6096,6 +6105,10 @@ initPlan.save:
     This machine has %d stores and no primary store, so a command that names none is refused: add --store <name> after the command word, or make one the primary (topictree init --store <name> --host <its host name> --primary).
 initUsage:
     topictree init [--dir <folder>] --host <lowercase name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
+inlineCommentCuts:
+    :
+    !!null
+    -
 insidePath:
     /
     \\:
@@ -8842,6 +8855,8 @@ problemText:
     the anchor ^%[1]s, or the id it gives, belongs to an earlier item of this page, so this item's id, %[2]s, moves with the page.
     give this item a mark of its own, or take the mark off.
     %[1]s's value stops at ' #' and the rest is a comment.
+    %[1]s is empty: YAML reads '#' and the rest of the line as a comment.
+    write it as %[2]s if %[3]s is the value, or move %[3]s to a line of its own.
     page-checkbox
     [%[1]s] is not a checkbox state: Obsidian shows it as complete, and topictree reads it as invalid.
     write [ ] (open), [x] (done) or [-] (dropped).
@@ -8945,6 +8960,8 @@ reDerived:
     ^([0-9]{8}-[0-9]{6}-[a-z0-9-]+-[0-9a-f]{4}|[a-z0-9-]+-[0-9]{4}-[0-9]{2}-[0-9]{2})(/[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]+|/[0-9]+|#[0-9]{2}:[0-9]{2}-[0-9]+|/x/[0-9a-f]{8}(-[0-9]+)?)$
 reEmail:
     ^[^\\s@]+@[^\\s@]+$
+reEmptyEntry:
+    ^\\s*-[ \\t]+(#.*?)[ \\t\\r]*$
 reEntry:
     (?:Entry|working tree file) '([^']+)'
 reFieldNumber:
@@ -9502,7 +9519,7 @@ rewriteKeys:
     the frontmatter of %s cannot be changed without doubt (it does not read, or the key is written twice or in quotes, or its lines hold a comment or go on after a blank line), so %s changes nothing in it: change the file itself and check it in with topictree checkin %s
     \n
     ---
-    %s:%d: %s's value stops at ' #' and the rest is a comment, so %s changes nothing in it: %s, and check it in with topictree checkin %s
+    %s:%d: %s, so %s changes nothing in it: %s, and check it in with topictree checkin %s
 routeOf:
     refile
     topic
@@ -10760,6 +10777,8 @@ validPath:
     .git
 validRev:
     -
+valueCommented:
+    page-value-commented
 valueCut:
     page-value-cut
 valueCutFix:
@@ -10769,6 +10788,8 @@ valueNameForm:
 valueNames:
      (retired)
     , 
+valueNullFix:
+    move %s to a line of its own
 valueOfType:
     number
     date
@@ -11254,7 +11275,7 @@ prbranch.go: errors fmt io/fs os path/filepath sort strings
 problems.go: fmt sort strings unicode unicode/utf8
 proposal.go: bytes crypto/sha256 encoding/gob encoding/hex fmt io os path/filepath regexp sort strconv strings time
 record.go: fmt math/rand/v2 path/filepath regexp strconv strings time unicode
-recordfile.go: errors go.yaml.in/yaml/v3 io math/big path regexp sort strconv strings time
+recordfile.go: errors fmt go.yaml.in/yaml/v3 io math/big path regexp sort strconv strings time
 routes.go: fmt os sort strings
 rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings
 scoped.go: path/filepath sort strconv strings time
@@ -12500,9 +12521,12 @@ page-too-large (stops writing)
 page-topic-none (stops writing)
     the kind '%[1]s' takes no topic (topic: none in topictree.yaml), so %[2]s: does not go with it.
     Fix: remove %[2]s:, or change the kind's topic in topictree.yaml.
+page-value-commented (stops writing)
+    %[1]s is empty: YAML reads '#' and the rest of the line as a comment.
+    Fix: write it as %[2]s if %[3]s is the value, or move %[3]s to a line of its own.
 page-value-cut (stops writing)
     %[1]s's value stops at ' #' and the rest is a comment.
-    Fix: quote the value, or move the comment to its own line.
+    Fix: %[2]s.
 page-yaml (stops writing)
     the frontmatter is not valid YAML; the parser says: %[1]s.
     Fix: correct it; until then the page's keys are not read.

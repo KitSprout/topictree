@@ -448,7 +448,7 @@ func scopedChangeProblems(b, a *scopeSide, changed []string) (before, after []Pr
 // a value an inline comment cuts short on a check-in of a hand edit alone,
 // since any other write refuses only what its own change brings in.
 func leftInChanged(code string, handEdit bool) bool {
-	return code == pageTopicDisallowed || (handEdit && code == valueCut)
+	return code == pageTopicDisallowed || (handEdit && (code == valueCut || code == valueCommented))
 }
 
 // writeProblems gives the problems a write brings, and those leftInChanged

@@ -1,0 +1,15 @@
+devices/lamp.md (new file)
++---
++id: 20261127-093000-nas-0000
++topic: home
++issue: say "hi" \o/
++plain: "lamp" # the note
++made: "2026-11-27" # the day it came
++about: "say \"hi\" \\o/"  # what to fix
++---
++# lamp
++
++The lamp.
++
++## Log
+Added device 20261127-093000-nas-0000 (devices/lamp.md); pushed.

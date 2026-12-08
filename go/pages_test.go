@@ -237,6 +237,13 @@ func TestPageProblems(t *testing.T) {
 			"Memos/a.md": "---\nid: 20261114-090000-nas-0081\nnote: waiting on Issue #10 fix\naliases:\n  - A #b\n---\n# Two cut values\n",
 			"Memos/b.md": "---\nid: 20261114-090000-nas-0082\nnote: \"waiting on Issue #10 fix\" # why\nurl: http://x/y#z\ndescription: |\n  a #b\n---\n# Nothing cut\n",
 		}, []string{"Memos/a.md:3 page-value-cut", "Memos/a.md:5 page-value-cut"}},
+		// An empty value whose line ends in a comment: YAML read the value as
+		// one; an explicit null and a quoted value are not.
+		{"an empty value followed by a comment", map[string]string{
+			settingsFile: head3 + folders3 + "  'Memos/': {kind: memo}\nkinds:\n  memo: {path: '{title}.md'}\n", "lists/area.md": lists,
+			"Memos/a.md": "---\nid: 20261114-090000-nas-0083\nissue: #10\naliases:\n  - #home\n---\n# Two empty values\n",
+			"Memos/b.md": "---\nid: 20261114-090000-nas-0084\nissue: \"#10\"\ndue: ~\nseen: null\n# a comment of its own\n---\n# Nothing empty by a comment\n",
+		}, []string{"Memos/a.md:3 page-value-commented", "Memos/a.md:5 page-value-commented"}},
 	}
 	produced := map[string]bool{"page-folder": true, "page-name": true, "page-title": true}
 	for _, r := range rows {

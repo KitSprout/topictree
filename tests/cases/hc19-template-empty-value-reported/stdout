@@ -1,0 +1,2 @@
+templates/device.md:3: due's value is empty: YAML reads '#' and the rest of the line as a comment. Fix: write it as due: "# yyyy-mm-dd" if # yyyy-mm-dd is the value, or move # yyyy-mm-dd to a line of its own.
+1 problem in 1 file.

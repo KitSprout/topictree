@@ -108,7 +108,9 @@ var reValueLine = regexp.MustCompile(`^(\s*-\s+|\s*[^\s#{"'-][^:{]*:\s+)(\S.*)$`
 // a page's values are, quoted when YAML would read it otherwise (a " #" in a
 // title would start a comment, a ": " would start a map); a quoted value takes
 // what is filled in escaped for its quotes. The template's own comment after
-// the value stays as it is. A line of another shape is filled as it stands.
+// the value stays as it is, and a plain value it follows is written quoted,
+// empty or not, since YAML would read it as cut short or as empty. A line of
+// another shape is filled as it stands.
 func fillValue(l string, vals map[string]string) string {
 	if fillHolders(l, vals) == l {
 		return l
@@ -149,7 +151,12 @@ func fillValue(l string, vals map[string]string) string {
 	trimmed := strings.TrimRight(value, " \t")
 	rest = value[len(trimmed):] + rest
 	filled := fillHolders(trimmed, vals)
-	if filled == "" {
+	switch {
+	case strings.TrimSpace(rest) != "":
+		// a plain value the comment follows reads as cut, and a comment
+		// alone after the key as an empty value
+		return pre + yamlQuoted(filled) + rest
+	case filled == "":
 		return strings.TrimRight(pre, " \t") + rest
 	}
 	return pre + pageScalar(filled) + rest
@@ -423,7 +430,7 @@ func buildPage(sto *Store, base source, k *PageKind, in pageInput, id string) (c
 		// A value the template's own line leaves cut is the template's to repair.
 		for _, cut := range frontmatterCuts(strings.Split(strings.TrimSuffix(fm.String(), "\n"), "\n")) {
 			if at := copied[cut.Line]; at > 0 {
-				return "", fmt.Sprintf("%s:%d: %s's value stops at ' #' and the rest is a comment, and a new page copies this line of the template as it stands: fix it in the template: %s", k.Template, at, cut.Key, valueCutFix)
+				return "", fmt.Sprintf("%s:%d: %s, and a new page copies this line of the template as it stands: fix it in the template: %s", k.Template, at, cut.what(), cut.fix())
 			}
 		}
 	}

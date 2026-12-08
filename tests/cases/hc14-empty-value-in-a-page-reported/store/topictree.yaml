@@ -1,0 +1,16 @@
+format: 3
+owners: [owner@example.com]
+states:
+  - todo: open
+  - deferred: open
+  - done: closed-done
+  - waiting: closed-done
+  - monitoring: closed-done
+fields:
+  tag: {type: list, many: true, kinds: [task]}
+  description: {type: text, kinds: [task]}
+kinds:
+  task: {}
+paths:
+  'tasks/': {kind: task}
+  'lists/': {kind: list}

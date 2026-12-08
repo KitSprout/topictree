@@ -467,7 +467,7 @@ func (c *Catalog) templateCuts() {
 			continue
 		}
 		for _, cut := range frontmatterCuts(head) {
-			c.pageProblems = append(c.pageProblems, newProblem(t, cut.Line, valueCut, cut.Key))
+			c.pageProblems = append(c.pageProblems, cut.problem(t))
 		}
 	}
 }
