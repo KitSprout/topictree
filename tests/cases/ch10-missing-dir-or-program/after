@@ -1,0 +1,9 @@
+. "$(dirname "$0")/../../chat-lib.sh"
+mkdir -p "$R/talk"
+chat_yaml "$R/talk" "[no-such-assistant]"
+PATH="$R/bin:/usr/bin:/bin" "$TT" chat; echo "exit: $?"
+chat_yaml "$R/talk" "[tools/fake-assistant]"
+"$TT" chat; echo "exit: $?"
+chat_yaml "$R/talk" "[bad, key]
+env: {A: b}"
+"$TT" chat; echo "exit: $?"

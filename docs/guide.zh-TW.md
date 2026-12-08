@@ -94,6 +94,22 @@ sh install.sh --from ./release
 
 在 `topictree.yaml` 設定 `reminders: {topic_page: false}`，即可關閉寫入紀錄後的主題頁提醒。預設開啟。`topictree settings` 會顯示 skill 資料夾、skill 模式與提醒設定。
 
+### 開啟對話
+
+`topictree chat [<參數>…]` 在你指定的資料夾啟動助手程式，開新終端機時就不必在家目錄開對話。資料夾和程式寫在 `chat.yaml`，放在 TopicTree 設定檔旁（macOS 是 `~/Library/Application Support/topictree/`，Linux 是 `~/.config/topictree/`，Windows 是 `%AppData%\topictree\`）：
+
+```yaml
+dir: ~/notes        # 絕對路徑，或以 ~/ 開頭
+run: [claude]       # 程式與固定放在前面的參數
+```
+
+`chat` 後面的參數全部原樣交給程式：`topictree chat -c` 就是在那個資料夾執行 `claude -c`，`tt chat -c` 也一樣。程式名稱含路徑分隔符號時，相對於 `dir` 解讀；以 `~/` 開頭時，從家目錄解讀；否則在 `PATH` 上尋找。在 Windows 上，`.cmd` 或 `.bat` 程式經由 `cmd.exe` 執行，含有 `&`、`%` 或 `^` 的參數可能被改變。chat 不需要資料庫，結束時沿用程式的結束碼。
+
+- 在助手的 shell（Claude Code、Codex，以及 TopicTree 認得的其他 agent）、自訂指令和 job 裡執行 chat 會被拒絕。
+- `dir` 是這台機器的資料庫資料夾、位在其中或包含其中之一時也會被拒絕。這項檢查只涵蓋開始的資料夾；程式自己的選項仍可指定其他資料夾。
+- TopicTree 描述當前呼叫的變數（例如 `TOPICTREE_DEPTH`、`TOPICTREE_STORE_DIR` 和 `TOPICTREE_CONFIRMED`）不會傳給程式，所以在對話裡可以正常使用 `topictree confirm`。你自己的設定（例如 `TOPICTREE_LOCK_WAIT`）會照常傳入。
+- 名為 `chat` 的自訂指令會被回報為內建指令名稱。
+
 ## 資料庫裡有什麼
 
 - 最上層資料夾的 `topictree.yaml`：資料庫的設定（`format: 3`、擁有者、時區、內文語言、這個資料庫的用途、主題樹、欄位、頁面種類、狀態、路徑、同步模式、主機）。`topictree settings` 印出資料庫宣告的內容，以及每個資料夾的規則從哪裡來。

@@ -1,0 +1,4 @@
+topictree: chat starts an interactive session for you, so an assistant's shell cannot run it (CODEX_THREAD_ID is set). Run it in your own terminal.
+exit: 1
+topictree: chat starts an interactive session for you, so an assistant's shell cannot run it (AI_AGENT is set). Run it in your own terminal.
+exit: 1

@@ -94,6 +94,22 @@ Extra skills are subfolders with their own `SKILL.md`. A single store installs t
 
 Set `reminders: {topic_page: false}` in `topictree.yaml` to turn off the topic-page reminder after writing a record. The default is on. `topictree settings` shows the skill folder, skill mode and reminder setting.
 
+### Starting a session
+
+`topictree chat [<arguments>…]` starts your assistant program in a folder you choose, so a new terminal does not have to start one in the home folder. Put the folder and the program in `chat.yaml`, beside TopicTree's config file (`~/Library/Application Support/topictree/` on macOS, `~/.config/topictree/` on Linux, `%AppData%\topictree\` on Windows):
+
+```yaml
+dir: ~/notes        # absolute, or starting with ~/
+run: [claude]       # the program and its fixed leading arguments
+```
+
+Every argument after `chat` goes to the program unchanged: `topictree chat -c` is `claude -c` in that folder, and `tt chat -c` is the same. A program named with a path separator is taken relative to `dir`, and one starting with `~/` in your home folder; otherwise it is looked up on `PATH`. On Windows a `.cmd` or `.bat` program runs through `cmd.exe`, which may change arguments holding `&`, `%` or `^`. chat needs no store and exits with the program's exit status.
+
+- chat is refused in an assistant's shell (Claude Code, Codex and the other agents TopicTree recognises), inside a user-defined command and in a job.
+- It is refused when `dir` is a store folder of this machine, lies inside one or holds one. The check covers the starting folder only; a program's own options can still choose another.
+- TopicTree's variables that describe the call it runs in (such as `TOPICTREE_DEPTH`, `TOPICTREE_STORE_DIR` and `TOPICTREE_CONFIRMED`) do not reach the program, so `topictree confirm` works in the session. Your own settings, such as `TOPICTREE_LOCK_WAIT`, do.
+- A user-defined command named `chat` is reported as a built-in name.
+
 ## What a store holds
 
 - `topictree.yaml`, at the top folder: the store's settings (`format: 3`, its owners, time zone, prose language, what the store is for, topic tree, fields, page kinds, states, paths, sync mode, host). `topictree settings` prints what the store declares, and where each folder's rules come from.

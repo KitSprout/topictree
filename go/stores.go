@@ -46,6 +46,11 @@ func registry() (stores []storeEntry, primary string) {
 	if err != nil || configFile() == "" {
 		return nil, ""
 	}
+	return registryOf(ls)
+}
+
+// registryOf reads the stores named by the config file's lines.
+func registryOf(ls []string) (stores []storeEntry, primary string) {
 	unnamed := ""
 	for _, l := range ls {
 		t := strings.TrimSpace(l)

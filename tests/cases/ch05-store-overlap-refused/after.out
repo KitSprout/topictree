@@ -1,0 +1,8 @@
+topictree: chat does not start in or around a store folder: <store> is the store folder <store>. Choose another dir in <run>/home/Library/Application Support/topictree/chat.yaml.
+exit: 1
+topictree: chat does not start in or around a store folder: <run> holds the store folder <store>. Choose another dir in <run>/home/Library/Application Support/topictree/chat.yaml.
+exit: 1
+topictree: chat does not start in or around a store folder: <run>/link-to-store is the store folder <store>. Choose another dir in <run>/home/Library/Application Support/topictree/chat.yaml.
+exit: 1
+topictree: chat does not start in or around a store folder: <run>/talk is the store folder <run>/talk. Choose another dir in <run>/home/Library/Application Support/topictree/chat.yaml.
+exit: 1

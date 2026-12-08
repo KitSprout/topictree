@@ -1,0 +1,12 @@
+#!/bin/sh
+cat >"$1/config/tools.yaml" <<'EOF'
+publish:
+  about: Publish a draft.
+  run: [just, publish-draft]
+draft:
+  about: Check the draft.
+  run: [just, check-draft]
+chat:
+  about: A reserved command word.
+  run: [just, inspect]
+EOF

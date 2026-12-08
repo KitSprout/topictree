@@ -1,0 +1,9 @@
+arg: --fixed
+arg: -c
+arg: --store
+arg: x
+arg: --
+arg: a quoted prompt
+pwd: <run>/home/talk
+PWD: <run>/home/talk
+topictree variables: none

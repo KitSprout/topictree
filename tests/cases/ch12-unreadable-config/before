@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../chat-lib.sh"
+fake_assistant
+mkdir -p "$R/talk"
+chat_yaml "$R/talk" "[$FAKE]"
+# a folder where the config file belongs: unreadable as a file even for root
+mkdir "$XDG_CONFIG_HOME/topictree/config"

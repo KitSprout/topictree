@@ -67,7 +67,7 @@ func TestSurface(t *testing.T) {
 // in them is part of the surface (the ALERT, the journal's notes, the printed
 // permission rules, the test switches among them). A new source of format 2
 // is added here.
-var formatTwoFiles = []string{"batch.go", "catalog.go", "check.go", "cmdcheck.go", "cmdconfirmed.go", "cmdfind.go", "cmdkinds.go", "cmdlist.go", "cmdproposal.go", "cmdread.go", "cmdrun.go", "cmdversion.go", "cmdwrite.go", "commands.go", "commit.go", "config.go", "help.go", "hooks.go",
+var formatTwoFiles = []string{"batch.go", "catalog.go", "chat.go", "chat_unix.go", "chat_windows.go", "check.go", "cmdcheck.go", "cmdconfirmed.go", "cmdfind.go", "cmdkinds.go", "cmdlist.go", "cmdproposal.go", "cmdread.go", "cmdrun.go", "cmdversion.go", "cmdwrite.go", "commands.go", "commit.go", "config.go", "help.go", "hooks.go",
 	"copy.go", "done.go", "findwhere.go", "format3.go", "git.go", "gitcmd.go", "index.go", "indexfacts.go", "indexuse.go", "linkcheck.go", "lists.go", "listwrite.go", "lookups.go", "main.go", "modify.go", "names.go", "pages.go", "pagewrite.go", "pr.go", "prbranch.go", "problems.go", "proposal.go", "record.go", "recordfile.go", "routes.go", "rules.go", "scoped.go",
 	"gone2.go", "reads3.go", "refuse.go", "resolve.go", "scancache.go", "settings.go", "setup.go", "skill_install.go", "skill_templates.go", "skills.go", "source.go", "stateneeds.go", "store.go", "stores.go", "sync.go", "tasks3.go", "totals.go", "treecheck.go", "write.go", "writes3.go"}
 

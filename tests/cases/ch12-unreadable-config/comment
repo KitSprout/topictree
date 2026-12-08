@@ -1,0 +1,1 @@
+chat refuses when TopicTree's config file or chat.yaml cannot be read, naming the file.

@@ -1,0 +1,1 @@
+chat works the same through the primary short command (tt chat -c) and a store's short command (ttp), and a store option after chat goes to the program.

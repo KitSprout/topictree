@@ -1,0 +1,6 @@
+topictree: chat's program no-such-assistant is not on PATH. Install it, or change run in <run>/home/Library/Application Support/topictree/chat.yaml.
+exit: 1
+topictree: chat's program <run>/talk/tools/fake-assistant does not exist. Install it, or change run in <run>/home/Library/Application Support/topictree/chat.yaml.
+exit: 1
+topictree: <run>/home/Library/Application Support/topictree/chat.yaml:3: unknown key env; chat.yaml takes dir and run.
+exit: 1

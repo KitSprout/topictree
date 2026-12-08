@@ -2455,6 +2455,61 @@ changesList:
      A task closed without an entry gets its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin.
     %s.%s
     change
+chatAssistantVars:
+    CODEX_THREAD_ID
+chatCannotStart:
+    cannot start %s (%v).
+chatConfigPath:
+    the system names no user config folder (HOME, or on Windows %%AppData%%, is not set), so chat has no %s to read
+chatEnv:
+    =
+chatExample:
+    dir: ~/notes\nrun: [claude]
+chatFailed:
+    topictree: 
+chatFile:
+    chat.yaml
+chatOverlap:
+     is the store folder 
+     lies inside the store folder 
+     holds the store folder 
+chatPlan:
+    no %s: create %s with the folder to start in and the program to run, for example:\n%s
+    chat's folder %s does not exist. Create it, or change dir in %s.
+    cannot open chat's folder %s (%v). Change dir in %s.
+    chat's folder %s is not a folder. Change dir in %s.
+    chat does not start in or around a store folder: %s. Choose another dir in %s.
+    ~/
+    chat's program %s starts with ~/, but no home folder is set. Change run in %s.
+    %v. Install it, or change run in %s.
+    =
+    PWD
+    PWD=
+chatProgram:
+     \t
+    /
+    chat's program %s is found only through a relative folder on PATH (such as .), which chat does not use; give its path
+    chat's program %s is not on PATH%s
+    windows
+    chat's program %s does not exist%s
+    chat's program %s cannot be read (%v)
+    chat's program %s is not a program it can run
+chatRefusal:
+    chat starts an interactive session for you, so an assistant's shell cannot run it (%s is set). Run it in your own terminal.
+    chat is unavailable inside a user-defined command (%s is set). Run it in your own terminal.
+    TOPICTREE_JOB
+    chat is unavailable in a job (TOPICTREE_JOB is set). Run it in your own terminal.
+chatRemovedPrefix:
+    TT_COMMAND_PROPOSAL_
+chatRemovedVars:
+    TOPICTREE_COMMAND
+    TOPICTREE_COMMAND_FILE
+chatSameName:
+    windows
+chatSpaceHint:
+     (write each argument as its own list item: run: [claude, -c])
+chatStores:
+    cannot read %s, which chat needs to keep away from this machine's store folders. Make it readable.
 checkAgentProgram:
     cannot check %s: %w
     -C
@@ -3663,6 +3718,7 @@ commands:
     batch
     skill
     commands
+    chat
 commandsForCheck:
     1
     cannot read the local commands snapshot: %v
@@ -4195,6 +4251,8 @@ dispatch:
     help
     --help
     -h
+    chat
+    chat is taken only as the first word of a call: topictree chat [<arguments>…]
     unknown command '%s'; see topictree help
 doneLine:
     Removed %s with change record %s
@@ -5188,12 +5246,15 @@ help:
     task
     no command '%s' in topictree help; topictree help lists them all
      
+    chat 
 helpAbout:
     About
 helpAlso:
     --also
     <t>,…
     Give a comma-separated list of other topics.
+helpChatExit:
+    Exit: chat ends with the program's exit status; when it refuses, 1.
 helpChecks:
     Checks
 helpCommandSummary:
@@ -5594,6 +5655,13 @@ helpTable:
     Refused while the store folder holds work the remote lacks.
     Removes the store from the config file, its short command, skill and permission entries, and any shared setup if this is the last store. Prints what to delete by hand.
     topictree deinit
+    chat [<arguments>…]
+    Start your assistant program in the folder this machine's chat.yaml names.
+    chat.yaml lies beside TopicTree's config file and holds dir (absolute, or starting with ~/) and run (the program, which may also start with ~/, and its fixed arguments), for example dir: ~/notes and run: [claude].
+    Every argument after chat goes to the program unchanged: topictree chat -c is claude -c in that folder. It works the same through a short command.
+    Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program.
+    topictree chat
+    topictree chat -c
     setup claude [--check | --skills]
     Assemble Claude Code skills and set store permissions.
     --check
@@ -6882,6 +6950,8 @@ machineZone:
 mailOf:
     <
     >
+main:
+    chat
 mainTopic:
     topic
     slug
@@ -8926,6 +8996,26 @@ readBatch:
     batch: line %d runs topictree %s, which a batch does not hold: a batch holds %s. Nothing written.
     batch: line %d gives --store; a batch writes in one store, so --store goes to topictree batch itself. Nothing written.
     batch: no writes on stdin: one JSON line each, such as {"args": ["entry", "<page id>"], "text": "<its text>"}. Nothing written.
+readChatConfig:
+    cannot read %s. Make it readable.
+    %s: %s
+    %s:%d: %s
+    %s is empty; it takes dir and run, for example:\n%s
+    %v
+    %s must be one YAML document
+    !!map
+    %s must be a mapping of dir and run
+    dir
+    run
+    unknown key %s; %s takes dir and run.
+    %s is given twice
+    !!str
+    dir must be an absolute path or start with ~/
+    ~/
+    dir starts with ~/, but no home folder is set
+    run must be a non-empty list of strings: the program and its fixed arguments
+    dir is missing; %s takes dir and run.
+    run is missing; %s takes dir and run.
 readCommits:
     \n
     log
@@ -9250,7 +9340,7 @@ refused:
     see above
 refusedKindList:
     , 
-registry:
+registryOf:
     #
     =
     store_dir
@@ -9677,6 +9767,7 @@ setsUpItself:
     rules
     deinit
     commands
+    chat
     sync
     off
     on
@@ -10021,6 +10112,8 @@ stagedWhat:
 stagedWhere:
     topictree check --staged -w <worktree> lists every problem of what is staged
     topictree check --staged lists every problem of what is staged
+startChat:
+    cannot change to chat's folder %s (%v).
 startLaunch:
     cwd %q: %w
 statPlain:
@@ -11052,6 +11145,9 @@ wtNameOK:
 == format 2 sources: imports
 batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time
 catalog.go: sort strings
+chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings
+chat_unix.go: fmt os syscall
+chat_windows.go: errors os os/exec os/signal
 check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp sort strings
 cmdcheck.go: bytes encoding/json errors fmt io os os/exec path/filepath slices sort strconv strings time
 cmdconfirmed.go: fmt maps os path/filepath slices strings
@@ -11175,6 +11271,7 @@ Sync
 Set up
   init --host <name> [options]  — Set up a store folder on this machine and save its path.
   deinit  — Remove a store's setup from this machine.
+  chat [<arguments>…]  — Start your assistant program in the folder this machine's chat.yaml names.
   setup claude [--check | --skills]  — Assemble Claude Code skills and set store permissions.
   setup key  — Set up the store folder's GitHub key.
   skill list|copy|diff|rebase  — Manage the store's copies of policy templates.
@@ -11793,6 +11890,20 @@ Removes the store from the config file, its short command, skill and permission 
 
 Examples
   topictree deinit
+
+  topictree chat [<arguments>…]
+
+Start your assistant program in the folder this machine's chat.yaml names.
+
+chat.yaml lies beside TopicTree's config file and holds dir (absolute, or starting with ~/) and run (the program, which may also start with ~/, and its fixed arguments), for example dir: ~/notes and run: [claude].
+
+Every argument after chat goes to the program unchanged: topictree chat -c is claude -c in that folder. It works the same through a short command.
+
+Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program.
+
+Examples
+  topictree chat
+  topictree chat -c
 
   topictree setup claude [--check | --skills]
 

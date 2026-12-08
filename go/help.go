@@ -429,6 +429,16 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree deinit"},
 	},
 	{
+		Forms: []string{"chat [<arguments>…]"}, Group: helpSetup,
+		Summary: "Start your assistant program in the folder this machine's chat.yaml names.",
+		Notes: []string{
+			"chat.yaml lies beside TopicTree's config file and holds dir (absolute, or starting with ~/) and run (the program, which may also start with ~/, and its fixed arguments), for example dir: ~/notes and run: [claude].",
+			"Every argument after chat goes to the program unchanged: topictree chat -c is claude -c in that folder. It works the same through a short command.",
+			"Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program.",
+		},
+		Examples: []string{"topictree chat", "topictree chat -c"},
+	},
+	{
 		Forms: []string{"setup claude [--check | --skills]"}, Group: helpSetup,
 		Summary: "Assemble Claude Code skills and set store permissions.",
 		Options: []helpOption{
@@ -519,6 +529,9 @@ var helpTable = []helpEntry{
 const helpIntro = `topictree %s
 Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.`
+
+// helpChatExit replaces helpExit for chat, whose status is its program's.
+const helpChatExit = "Exit: chat ends with the program's exit status; when it refuses, 1."
 
 const helpExit = `Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.`
 

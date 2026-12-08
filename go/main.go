@@ -36,6 +36,11 @@ const (
 var srcsum = "dev"
 
 func main() {
+	// chat comes before anything reads the call: it needs no store, takes no
+	// lock and passes every later argument on unchanged.
+	if len(os.Args) > 1 && os.Args[1] == "chat" {
+		os.Exit(cmdChat(os.Args[0], os.Args[2:]))
+	}
 	calledAs(os.Args[0]) // a store's short command names its store
 	os.Exit(run(os.Args[1:]))
 }
@@ -176,6 +181,8 @@ func dispatch(cmd string, rest []string) int {
 		cmdDeinit(rest)
 	case "help", "--help", "-h":
 		help(rest)
+	case "chat":
+		die("chat is taken only as the first word of a call: topictree chat [<arguments>…]")
 	default:
 		if replay != nil {
 			die("unknown command '%s'; see topictree help", cmd)
@@ -221,7 +228,11 @@ func help(words []string) {
 	if kind != "" {
 		details += "\n" + strings.Join(helpKind(kind), "\n") + "\n"
 	}
-	say("%s\n%s", details, helpExit)
+	exit := helpExit
+	if len(matches) == 1 && strings.HasPrefix(matches[0].Forms[0], "chat ") {
+		exit = helpChatExit // chat ends as its program does
+	}
+	say("%s\n%s", details, exit)
 }
 
 // formStarts says whether a help form starts with the words.

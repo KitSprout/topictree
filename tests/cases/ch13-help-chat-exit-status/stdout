@@ -1,0 +1,19 @@
+topictree 0.12.0
+Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
+Run topictree help <command> for details or topictree help options.
+
+  topictree chat [<arguments>…]
+
+Start your assistant program in the folder this machine's chat.yaml names.
+
+chat.yaml lies beside TopicTree's config file and holds dir (absolute, or starting with ~/) and run (the program, which may also start with ~/, and its fixed arguments), for example dir: ~/notes and run: [claude].
+
+Every argument after chat goes to the program unchanged: topictree chat -c is claude -c in that folder. It works the same through a short command.
+
+Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program.
+
+Examples
+  topictree chat
+  topictree chat -c
+
+Exit: chat ends with the program's exit status; when it refuses, 1.

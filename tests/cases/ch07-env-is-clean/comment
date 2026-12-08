@@ -1,0 +1,1 @@
+TopicTree's call variables do not reach the program chat starts (the user's own TOPICTREE_LOCK_WAIT does), so a topictree confirm in the session is not refused as nested.
