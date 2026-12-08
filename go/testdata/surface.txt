@@ -2176,11 +2176,13 @@ buildIndexAtInit:
     HEAD^{commit}
 buildLaunch:
     PATH
+buildLaunchWithPath:
     repository
     the command is not offered on %s
     .
     cwd %q: %w
     =
+    PATH
     sh
     -c
 buildNow:
@@ -2617,6 +2619,8 @@ childEnv:
     TOPICTREE_JOB
     job:
     TOPICTREE_JOB=
+    PATH
+    PATH=
 chooseStore:
     all
     --store all is taken by the reading commands (now, log, find, topic list, settings, check, status); a write names one store. Nothing written.
@@ -2638,6 +2642,8 @@ claimCommand:
     %s: %v
     the launch for %s changed since command proposal %s. Ask the assistant to run %s again
     the files for %s changed since command proposal %s. Ask the assistant to run %s again
+    PATH
+    %s
     repository
     cannot record command confirmation: %v
 claudeConfigFolder:
@@ -6449,6 +6455,9 @@ launch.describeWithPath:
     \nenv
 launch.programBase:
     local
+launchSetsPath:
+    =
+    PATH
 leakHistory:
     The history keeps the line: taking it out there is the user's decision.
 leakLine:
@@ -7005,6 +7014,8 @@ lockWait:
     TOPICTREE_LOCK_WAIT takes a whole number of seconds, 0 or more; got '%s'. Nothing written.
 lockedText:
     git's index is locked (%s): another git is at work there, or one stopped and left the lock; nothing is written until it is gone
+lookUpCommandProgram:
+    PATH
 machineZone:
     TZ
     :
@@ -7085,6 +7096,17 @@ messageTrouble:
     \r
     line %d of the commit message is a git conflict marker.
     line %d of the commit message looks like %s.
+missingPathEntries:
+    exact:
+    /
+    ..
+missingPathText:
+    "" (the current folder)
+    command proposal %s was made with PATH entries that are not on this shell's PATH: %s. Check them
+    , 
+    windows
+    ; to confirm with them, add them to PATH and run the confirm command again
+    %s; to confirm with them, run PATH="$PATH":%s %s
 modeKind:
     100644
     100755
@@ -7600,6 +7622,9 @@ passes:
     secrets
 passing:
     prepare
+pathEntryKey:
+    relative:
+    windows
 pathHolders:
     yyyy
     mm
@@ -10712,6 +10737,10 @@ treeText:
     \n
 trimBlankLines:
     \n
+trustedPathTarget:
+    /
+    .
+    ..
 truthValues:
     true
     false
@@ -10855,7 +10884,7 @@ valueTarget3:
     .md
     owner.md
 version:
-    0.12.0
+    0.13.0
 viewOf:
     rev-parse
     -q
@@ -11292,7 +11321,7 @@ cmdconfirmed.go: fmt maps os path/filepath slices strings
 cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io os regexp strconv strings time unicode
 cmdkinds.go: fmt io strings unicode/utf8
 cmdlist.go: fmt maps path/filepath slices strconv strings unicode unicode/utf8
-cmdproposal.go: bytes crypto/rand crypto/sha256 encoding/gob encoding/hex encoding/json errors fmt maps os path/filepath reflect regexp slices strconv strings
+cmdproposal.go: bytes crypto/rand crypto/sha256 encoding/gob encoding/hex encoding/json errors fmt maps os path/filepath reflect regexp runtime slices strconv strings unicode
 cmdread.go: fmt io os path/filepath regexp sort strconv strings time
 cmdrun.go: errors fmt maps os os/exec os/signal path/filepath runtime slices strconv strings syscall
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
@@ -11320,6 +11349,8 @@ modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strin
 names.go: regexp strings
 pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp slices sort strconv strings unicode/utf8
 pagewrite.go: fmt golang.org/x/text/unicode/norm reflect regexp strings time unicode/utf8
+pathtrust_unix.go: os path/filepath strings syscall
+pathtrust_windows.go: 
 pr.go: context encoding/json fmt os os/exec path/filepath regexp strings time
 prbranch.go: errors fmt io/fs os path/filepath sort strings
 problems.go: fmt sort strings unicode unicode/utf8
@@ -11374,7 +11405,7 @@ operations delete=ask rename=ask move=ask; refuse secrets=true personal_data=fal
 todo kind ""; trailers ""; host ""; author "" ""; fields 0; kinds 0; paths 0
 
 == the help overview
-topictree 0.12.0
+topictree 0.13.0
 Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.
 
@@ -11431,7 +11462,7 @@ For every command
   --test marks a record as written for testing where supported.
 
 == detailed help
-topictree 0.12.0
+topictree 0.13.0
 Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.
 
@@ -12183,7 +12214,7 @@ Examples
   topictree help add task
 
 == general help
-topictree 0.12.0
+topictree 0.13.0
 Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.
 

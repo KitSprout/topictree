@@ -6,7 +6,7 @@ prepare() {
 }
 
 run_tt() {
-	TT_STORE_DIR="$store" PATH=/bin:/usr/bin TZ=UTC TT_TEST_NOW=2026-11-27T01:30:00Z /bin/sh "$tt" "$@"
+	TT_STORE_DIR="$store" PATH=${propose_path:-/bin:/usr/bin} TZ=UTC TT_TEST_NOW=2026-11-27T01:30:00Z /bin/sh "$tt" "$@"
 }
 
 propose() {

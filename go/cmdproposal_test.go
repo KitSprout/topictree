@@ -447,13 +447,18 @@ func TestProposalTextsAgree(t *testing.T) {
 				}
 			}
 			if tc.path == longPath {
-				t.Setenv("TT_COMMAND_PROPOSAL_PATH", longPath+"a")
+				// A PATH lacking the proposal's entries is refused, naming them.
+				t.Setenv("TT_COMMAND_PROPOSAL_PATH", "/nonexistent")
 				if _, stderr, code := runTestCommandProposal(t, store, "confirm", id, text); code != 1 ||
-					!strings.Contains(stderr, "the launch for preview changed") {
-					t.Fatalf("confirming with a changed PATH exited %d: %s", code, stderr)
+					!strings.Contains(stderr, "not on this shell's PATH: \"/bin\", \"/usr/bin\", \"/p") {
+					t.Fatalf("confirming from a PATH without the proposal's entries exited %d: %s", code, stderr)
 				}
 				assertCommandRuns(t, store, 0)
-				t.Setenv("TT_COMMAND_PROPOSAL_PATH", longPath)
+				// Every entry on the shell's PATH, in another order and with
+				// more entries, confirms; the launch uses the proposal's PATH.
+				entries := filepath.SplitList(longPath)
+				slices.Reverse(entries)
+				t.Setenv("TT_COMMAND_PROPOSAL_PATH", strings.Join(append(entries, "/extra/"), string(filepath.ListSeparator)))
 			}
 			if _, stderr, code := runTestCommandProposal(t, store, "confirm", id, text); code != 0 {
 				t.Fatalf("confirm exited %d: %s", code, stderr)
@@ -538,4 +543,72 @@ func TestStatusNeverLaunches(t *testing.T) {
 		t.Fatalf("status should show the saved launch: exit %d, %s%s", code, out, errOut)
 	}
 	assertCommandRuns(t, store, 0)
+}
+
+func TestMissingPathEntries(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses Unix paths")
+	}
+	dir, err := filepath.EvalSymlinks(t.TempDir()) // macOS: /var is a link
+	if err != nil {
+		t.Fatal(err)
+	}
+	real := filepath.Join(dir, "real")
+	if err := os.Mkdir(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		recorded, current string
+		want              []string
+	}{
+		{"/usr/bin:/bin", "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin", nil},
+		{"/bin:/usr/bin", "/usr/bin:/bin", nil},
+		{"/usr/bin/:/bin/.", "/usr/bin:/bin", nil},
+		{link, real, []string{link}},
+		{"/usr/bin/../bin", "/usr/bin:/bin", []string{"/usr/bin/../bin"}},
+		{"/usr/bin/../bin", "/usr/bin/../bin", nil},
+		{real + "/", link, nil},
+		{"/tmp/x:/usr/bin", "/usr/bin:/bin", []string{"/tmp/x"}},
+		{"/a:/a:/usr/bin", "/usr/bin", []string{"/a"}},
+		{".:/usr/bin", "/usr/bin", []string{"."}},
+		{"::/usr/bin", "/usr/bin", []string{""}},
+		{".:/usr/bin", ".:/usr/bin", nil},
+		{"", "/usr/bin", nil},
+	} {
+		if got := missingPathEntries(tc.recorded, tc.current); !slices.Equal(got, tc.want) {
+			t.Errorf("missingPathEntries(%q, %q) = %q, want %q", tc.recorded, tc.current, got, tc.want)
+		}
+	}
+	// A system link owned by root, such as /bin -> usr/bin on merged-/usr
+	// systems or /etc -> private/etc on macOS, still matches its target.
+	for _, system := range []string{"/bin", "/etc", "/tmp"} {
+		info, err := os.Lstat(system)
+		if err != nil || info.Mode()&os.ModeSymlink == 0 {
+			continue
+		}
+		target, err := filepath.EvalSymlinks(system)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := missingPathEntries(system, target); got != nil {
+			t.Errorf("root-owned link %s refused against its target %s: %q", system, target, got)
+		}
+		// A directory below a folder anyone can write is not trusted.
+		if system == "/tmp" {
+			if got := missingPathEntries("/tmp/x", target+"/x"); !slices.Equal(got, []string{"/tmp/x"}) {
+				t.Errorf("/tmp/x matched through a world-writable folder: %q", got)
+			}
+		}
+	}
+}
+
+func TestMissingPathTextControlCharacters(t *testing.T) {
+	text := missingPathText("c0ffee", "store", []string{"/a\n\x1b[31mtopictree: forged"})
+	if strings.ContainsAny(text, "\n\x1b") || strings.Contains(text, "run PATH=") {
+		t.Errorf("a control character reached the message or its command: %q", text)
+	}
 }

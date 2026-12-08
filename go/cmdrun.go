@@ -142,7 +142,14 @@ func launchErrorCode(err error) int {
 }
 
 func buildLaunch(c *userCommand, child []string, storeDir string) (launch, error) {
-	l := launch{Source: c.Source, File: c.File, PathUsed: os.Getenv("PATH"), StoreDir: storeDir, Word: c.Word}
+	return buildLaunchWithPath(c, child, storeDir, os.Getenv("PATH"))
+}
+
+// buildLaunchWithPath builds the launch as if PATH were path. Confirming a
+// proposal passes the proposal's PATH, so a job's or an assistant's proposal
+// can be confirmed from a shell with another PATH.
+func buildLaunchWithPath(c *userCommand, child []string, storeDir, path string) (launch, error) {
+	l := launch{Source: c.Source, File: c.File, PathUsed: path, StoreDir: storeDir, Word: c.Word}
 	if c.Source == "repository" {
 		l.File = filepath.Join(storeDir, filepath.FromSlash(c.File))
 	}
@@ -241,7 +248,9 @@ func lookUpCommandProgram(program, storeDir, path string, pathOverridden bool) (
 			}
 		}()
 	}
-	if pathOverridden {
+	// A confirmation passes the proposal's PATH. lookOnCommandPath skips the
+	// Windows search of the current folder, which the proposal refused anyway.
+	if pathOverridden || path != os.Getenv("PATH") {
 		return lookOnCommandPath(program, path)
 	}
 	resolved, err := exec.LookPath(program)
@@ -320,6 +329,16 @@ func childEnv(l launch, depth int, by, session string) []string {
 		skip["TOPICTREE_JOB"] = true
 		if job, ok := strings.CutPrefix(by, "job:"); ok {
 			overrides = append(overrides, "TOPICTREE_JOB="+job)
+		}
+		// Run with the PATH the proposal recorded, unless the entry sets one.
+		if !slices.ContainsFunc(l.Env, func(e string) bool {
+			key, _, _ := strings.Cut(e, "=")
+			return commandEnvKey(key) == "PATH"
+		}) {
+			skip[commandEnvKey("PATH")] = true
+			if l.PathUsed != "" {
+				overrides = append(overrides, "PATH="+l.PathUsed)
+			}
 		}
 	}
 	for _, entry := range overrides {

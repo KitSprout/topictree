@@ -1,0 +1,6 @@
+topictree: command proposal <proposal-id> was made with PATH entries that are not on this shell's PATH: "/nonexistent/extra". Check them; to confirm with them, run PATH="$PATH":/nonexistent/extra topictree confirm <proposal-id> 'store "" "<store>"
+command "plain" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "echo plain ran" "plain"
+cwd ".", stdin null
+PATH "/bin:/usr/bin:/nonexistent/extra"'

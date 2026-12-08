@@ -14,9 +14,11 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // A command proposal keeps the exact launch and the identity of the entry
@@ -216,7 +218,7 @@ func claimCommand(id, text string) *commandProposal {
 	if c == nil {
 		die("the entry for %s changed since command proposal %s. Ask the assistant to run %s again", p.Word, id, proposeAgain)
 	}
-	l, err := buildLaunch(c, p.Args, st.copy)
+	l, err := buildLaunchWithPath(c, p.Args, st.copy, p.Launch.PathUsed)
 	if err != nil {
 		die("cannot rebuild command proposal %s: %v. Ask the assistant to run %s again", id, err, proposeAgain)
 	}
@@ -233,6 +235,11 @@ func claimCommand(id, text string) *commandProposal {
 	}
 	if !maps.Equal(v.Files, p.Files) || v.key() != p.VersionKey {
 		die("the files for %s changed since command proposal %s. Ask the assistant to run %s again", p.Word, id, proposeAgain)
+	}
+	if !launchSetsPath(l) {
+		if extra := missingPathEntries(l.PathUsed, os.Getenv("PATH")); len(extra) != 0 {
+			die("%s", missingPathText(id, text, extra))
+		}
 	}
 	if err := checkAgentProgram(l, v.Files); err != nil {
 		die("%s: %v", p.Word, err)
@@ -291,4 +298,81 @@ func commandProposalStatus(id string) {
 		say("%s", confirmLine(id, p.describe(false)))
 	}
 	say("To drop it: topictree discard %s", id)
+}
+
+// launchSetsPath tells whether the entry's env sets PATH for the launch.
+func launchSetsPath(l launch) bool {
+	return slices.ContainsFunc(l.Env, func(e string) bool {
+		key, _, _ := strings.Cut(e, "=")
+		return commandEnvKey(key) == "PATH"
+	})
+}
+
+func missingPathText(id, text string, extra []string) string {
+	var named []string
+	for _, dir := range extra {
+		if dir == "" {
+			named = append(named, `"" (the current folder)`)
+		} else {
+			named = append(named, strconv.Quote(dir))
+		}
+	}
+	msg := fmt.Sprintf("command proposal %s was made with PATH entries that are not on this shell's PATH: %s. Check them", id, strings.Join(named, ", "))
+	if runtime.GOOS == "windows" || slices.ContainsFunc(extra, func(dir string) bool {
+		return strings.ContainsFunc(dir, unicode.IsControl)
+	}) {
+		return msg + "; to confirm with them, add them to PATH and run the confirm command again"
+	}
+	return fmt.Sprintf("%s; to confirm with them, run PATH=\"$PATH\":%s %s", msg,
+		shellWords([]string{strings.Join(extra, string(filepath.ListSeparator))}), confirmLine(id, text))
+}
+
+// missingPathEntries lists the entries of the proposal's PATH that the
+// confirming shell's PATH lacks. A confirmation runs with the proposal's PATH,
+// so only directories already on the user's own PATH pass unasked; the order
+// is not compared. The user's entries count as written and as resolved. A
+// recorded entry counts as written, or resolved only through links the user
+// cannot change (trustedPathTarget), since the child runs with its text.
+func missingPathEntries(recorded, current string) []string {
+	have := make(map[string]bool)
+	for _, dir := range filepath.SplitList(current) {
+		have[pathEntryKey(dir)] = true
+		have["exact:"+dir] = true
+		if filepath.IsAbs(dir) {
+			if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+				have[pathEntryKey(resolved)] = true
+			}
+		}
+	}
+	var extra []string
+	seen := make(map[string]bool)
+	for _, dir := range filepath.SplitList(recorded) {
+		key := pathEntryKey(dir)
+		dotDot := slices.Contains(strings.Split(filepath.ToSlash(dir), "/"), "..")
+		if dotDot {
+			key = "exact:" + dir // the kernel follows a link before "..": no cleaning
+		}
+		if have[key] || seen[key] {
+			continue
+		}
+		if filepath.IsAbs(dir) && !dotDot {
+			if target, ok := trustedPathTarget(dir); ok && have[pathEntryKey(target)] {
+				continue
+			}
+		}
+		seen[key] = true
+		extra = append(extra, dir)
+	}
+	return extra
+}
+
+func pathEntryKey(dir string) string {
+	if !filepath.IsAbs(dir) {
+		return "relative:" + dir // an empty or relative entry matches only itself
+	}
+	dir = filepath.Clean(dir)
+	if runtime.GOOS == "windows" {
+		dir = strings.ToLower(dir)
+	}
+	return dir
 }

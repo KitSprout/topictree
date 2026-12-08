@@ -292,3 +292,33 @@ func TestAgentRefusesScriptEditsHiddenFromStatus(t *testing.T) {
 		})
 	}
 }
+
+func TestProposalRunUsesRecordedPath(t *testing.T) {
+	t.Setenv("PATH", "/confirmer/bin")
+	dir := t.TempDir()
+	pathOf := func(l launch) []string {
+		var got []string
+		for _, entry := range childEnv(l, 1, "job:daily", "") {
+			if key, value, _ := strings.Cut(entry, "="); commandEnvKey(key) == "PATH" {
+				got = append(got, value)
+			}
+		}
+		return got
+	}
+	l := launch{StoreDir: dir, Dir: dir, Store: "home", Word: "preview", PathUsed: "/job/bin", NullStdin: true}
+	if got := pathOf(l); !slices.Equal(got, []string{"/job/bin"}) {
+		t.Errorf("proposal run PATH = %q, want the recorded /job/bin", got)
+	}
+	l.Env = []string{"PATH=/entry/bin"}
+	if got := pathOf(l); !slices.Equal(got, []string{"/entry/bin"}) {
+		t.Errorf("proposal run with an entry PATH = %q, want /entry/bin", got)
+	}
+	l.Env, l.PathUsed = nil, ""
+	if got := pathOf(l); len(got) != 0 {
+		t.Errorf("proposal recorded without PATH ran with %q", got)
+	}
+	l.NullStdin, l.PathUsed = false, "/job/bin"
+	if got := pathOf(l); !slices.Equal(got, []string{"/confirmer/bin"}) {
+		t.Errorf("direct run PATH = %q, want the caller's", got)
+	}
+}

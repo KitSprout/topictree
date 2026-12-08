@@ -1,0 +1,5 @@
+set -eu
+. "$(dirname "$0")/../../command-proposals.sh"
+prepare "$1"
+grep -Fx "plain 0ead924b787863f4afebb9662a5958cfd336abc34524dcbdf20beac8250f1d5c" "$store/.git/topictree/confirmed-commands" >/dev/null
+echo "version recorded"
