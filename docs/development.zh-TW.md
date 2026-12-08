@@ -9,11 +9,11 @@
 - `go/`：Go 原始碼、拒收規則（`patterns.txt`，編譯進程式）、給助手的文字（`assistant/`，編譯進程式）、vendor 進來的模組（`vendor/`，屬於原始碼的一部分）、單元測試和 `build.sh`。
   - `assistant/core/`：skill 的機制部分（`SKILL.md`、`folder.md`、`stops.md`）、描述的觸發句（`description.md` 第一行），以及每個資料庫共通的規則（`rules.md` 裡 `- ` 開頭的各行；`topictree settings` 會印出，`setup claude` 會列在 skill 本文裡）。
   - `assistant/templates/`：政策範本（`decisions.md`、`notes-tasks.md`、`topics.md`、`topic-pages.md`），各以 `when:` 那一行開頭；以及 `description.md`，skill 描述中的政策觸發句，用於沒有自己 `description.md` 的資料庫。資料庫可以把範本複製到自己的 `skills/` 資料夾（`topictree skill copy`）；`topictree setup claude` 會把核心、資料庫的政策檔和它自己的檔案組成要安裝的 skill。
-- `tests/`：測試用的啟動程式（`bin/topictree`，執行 repo 的 `bin/` 裡這台機器用的執行檔）、腳本測試（`test.sh`，也測試 `install.sh`）、案例測試（`cases.sh`，每個案例在 `cases/` 底下一個資料夾，共用的範例資料庫在 `stores/`），以及腳本測試和單元測試共用的拒收規則樣本。
+- `tests/`：測試用的啟動程式（`bin/topictree`，執行 repo 的 `bin/` 裡這台機器用的執行檔）、腳本測試（`test.sh`，也測試 `install.sh`）、案例測試（`cases.sh`，每個案例在 `cases/` 底下一個資料夾，共用的範例資料庫在 `stores/`），腳本測試和單元測試共用的拒收規則樣本，以及 skill 觸發評估（`skill-eval/`，手動執行，不在 CI 中）。
 - `template/`：資料 repo 的起始檔案（母本）：`.gitattributes`、`README.md`（格式說明，以及如何手動讀寫資料庫）和資料庫 README 的 Procedures 一節所連結的維護程序。資料 repo 會保留一份副本，讓它在沒有 TopicTree 時仍然看得懂；發布的版本若改了 `template/`，就到資料 repo 開一個 pull request 更新那份副本。資料庫的 `topictree.yaml` 由 `topictree init` 寫入。
 - `.github/workflows/release.yml`：發布 Release 時，從它的標籤建置五個執行檔，把它們和 `SHA256SUMS` 附到 Release 上。
 - `.github/workflows/pages.yml` 把已發布標籤中的 `install.sh` 放上 GitHub Pages。
-- `.github/workflows/ci.yml`：以 `main` 為目標分支的 pull request，以及推送到 `main` 時，在 Ubuntu 上執行單元測試、腳本測試和分組的案例測試。
+- `.github/workflows/ci.yml`：以 `main` 為目標分支的 pull request，以及推送到 `main` 時，在 Ubuntu 上執行單元測試、腳本測試和分組的案例測試，另有一個 Windows job。
 - `.github/pull_request_template.md`：新 pull request 的檢查清單。
 - `install.sh`：從 Release，或從存有 Release 檔案的本機資料夾（`--from <folder>`），一條指令安裝 `topictree` 指令（見 README 的「安裝」）。由 Pages 提供；repo 的 Pages 來源設為「GitHub Actions」（Settings → Pages）。
 - `docs/`：給使用 TopicTree 的人看的使用指南（`guide.md`）和本文件。
@@ -40,7 +40,7 @@
 | 使用者看到或要做的事 | 更新 `docs/guide.md` 和 `docs/guide.zh-TW.md`。安裝或初次使用有變時，也更新 `README.md` 和 `README.zh-TW.md`。 |
 | 資料庫設定、預設值或檔案格式 | 更新 `template/README.md` 的資料庫參考說明。 |
 | 警示或復原程序 | 視情況更新 `template/docs/procedures.md`，並檢查 `go/copy.go`、`go/assistant/core/` 和兩份使用指南中的相關指引。 |
-| skill（`go/assistant/`） | 新增或重新命名隨程式提供的檔案時，更新適用的清單（`go/skills.go` 中的 `templates` 或 `addCore`）、安裝後的連結和測試資料。每個檔案都須符合 `tests/test.sh` 的大小限制，且每個政策範本都要保留 `when:` 那一行。確認組合後的 `description` 和 `when_to_use` 合計不超過 1,024 個字元（`<` 和 `>` 依 `&lt;`、`&gt;` 計算），並記下範本變更，供 Release 說明使用。 |
+| skill（`go/assistant/`） | 新增或重新命名隨程式提供的檔案時，更新適用的清單（`go/skills.go` 中的 `templates` 或 `addCore`）、安裝後的連結和測試資料。每個檔案都須符合 `tests/test.sh` 的大小限制，且每個政策範本都要保留 `when:` 那一行。確認組合後的 `description` 和 `when_to_use` 合計不超過 1,024 個字元（`<` 和 `>` 依 `&lt;`、`&gt;` 計算），並記下範本變更，供 Release 說明使用。描述的觸發句有變更時，執行 skill 觸發評估（見「測試」）。 |
 | Claude 權限項目 | `topictree setup claude` 會補上缺少的項目並保留既有項目。新增時，請使用者執行該指令。移除或替換時，在 Release 說明中列出 `settings.json` 裡要清理的確切清單和項目，並在舊項目仍存在的情況下測試升級步驟。 |
 | `template/` | 在 Release 說明中記載變更，並在發布後開 pull request 更新各資料 repo 的副本。 |
 | `install.sh` | 更新 `tests/test.sh` 的安裝測試並以 `TSH=dash` 執行。視需要更新根目錄兩份 README 的安裝段落。 |
@@ -70,13 +70,14 @@ release workflow 使用這個映像檔從標籤建置。要重現相同的執行
 
 ## 測試
 
-CI 使用 Go 1.27.3，在 `go/` 執行 `go vet ./...` 和 `go test -race -timeout 30m ./...`。Shell 測試會先建置執行檔，再用 Ubuntu 的 `/bin/sh` 執行。CI 依 C locale 排序案例名稱，將從零開始的索引除以八，按餘數分組。分組測試失敗時，CI 會上傳該組的執行資料夾，內含日誌和失敗的案例。
+CI 使用 Go 1.27.3，在 `go/` 執行 `go vet ./...` 和 `go test -race -timeout 30m ./...`。Shell 測試會先建置執行檔，再用 Ubuntu 的 `/bin/sh` 執行。CI 依 C locale 排序案例名稱，將從零開始的索引除以八，按餘數分組。分組測試失敗時，CI 會上傳該組的執行資料夾，內含日誌和失敗的案例。Windows job 執行 `go vet ./...` 和僅限 Windows 的 `chat` 測試（`TestChatWindowsChild`：chat 以子行程等待程式，並以它的結束碼結束）；其餘單元測試和 shell 測試都假設在 Unix 系統上執行。CI 不涵蓋在 Windows 上執行 `chat` 時按 Ctrl-C 的情況。
 
 - 在 `go/` 執行 `go vet ./...` 和 `go test -race ./...`。比對快速路徑與整個資料庫結果的測試會抽樣測試資料庫、變體和隨機步驟。`TT_FULL_TESTS=1 go test -timeout 60m .` 會跑全部的資料庫、變體和步驟，需要好幾分鐘。
 - `TestHelpComplete` 檢查說明表是否有指令條目，並說明有限的原始碼掃描所找到的選項。部分選項有例外。`TestDocsNameKnownCommands` 檢查行內程式碼及程式碼區塊中 `topictree` 後的第一個指令詞，也會在一般文字中查找特定的停用寫法。它會掃描根目錄的 README，以及 `docs/`、`template/`、`template/docs/`、`go/assistant/core/` 和 `go/assistant/templates/` 裡的 Markdown 檔案。請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例。
 - `go/testdata/surface.txt` 收錄說明、設定鍵與預設值、問題的屬性、`formatTwoFiles` 中的字串常值和匯入項目，以及較早期檔案中的部分字串，限於 `case` 或相等、不等比較式中的字串。用 `(cd go && TT_UPDATE_SURFACE=1 go test -run TestSurface .)` 從根目錄重新產生，並檢查差異。
 - 用 `sh tests/test.sh` 執行腳本測試，用 `sh tests/cases.sh [-j <n>] [<case>…]` 執行案例。範例資料庫、指令和預期輸出詳見 `tests/cases.sh` 開頭。`TSH="bash --posix"` 或 `TSH=dash` 會更換執行啟動程式與安裝腳本的 shell。測試主腳本或案例輔助腳本有變更時，直接用另一種 shell 執行，因為案例測試主腳本以 `sh` 執行輔助腳本與平行執行程式。
 - checkout 案例使用本機的 Git 遠端測試 `core.autocrlf=true`。Git 狀態乾淨的 checkout 案例會執行印出的[修復指令](../template/docs/procedures.md#repairing-a-checkout-with-crlf-line-endings)，確認工作檔案使用 LF、Git 狀態乾淨，且 `topictree check` 不再回報問題。Windows 交叉建置驗證編譯。要驗證 Windows 上的 checkout 行為，需使用 Git for Windows 執行案例。
+- `sh tests/skill-eval/run.sh <binary> [runs]` 用指定的 TopicTree 執行檔設定 skill，檢查新開的 Claude Code 對話是否會為應使用 skill 的請求載入組合後的 skill，並對相近但無關的請求不載入（見[它的 README](../tests/skill-eval/README.md)，英文）。它需要已登入的 `claude` 和 `jq`，且會消耗模型用量，所以不在 CI 中；在 skill 描述變更後和發布前執行。
 - 發布前，擁有者也會在 Linux 上用 bash、`bash --posix`、dash 和 busybox sh 跑單元測試（`go vet`、`go test -race`）、案例測試和腳本測試。
 
 ## 發布

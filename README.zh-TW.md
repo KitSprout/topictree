@@ -112,7 +112,7 @@ topictree init --dir ~/topictree/notes --host desktop --remote git@github.com:yo
 
 一台機器可以放好幾個資料庫（例如一個個人資料庫和一個家庭資料庫）：每個資料庫在自己的 `topictree.yaml` 裡用 `name:` 為自己取名稱，`init --dir` 依這個名稱存下每個資料夾，`init --primary` 選出沒有指名資料庫的指令所用的資料庫，在指令名稱之後加 `--store <name>` 則選另一個（[使用指南](docs/guide.zh-TW.md#一台機器上的多個資料庫)）。
 
-**3. 寫入和讀取。** 文字從 stdin 輸入。可以接收文字的指令，在 stdin 不是終端機時會等待輸入，所以在腳本或助手的 shell 裡，要給它 heredoc 或 `</dev/null`。
+**3. 寫入和讀取。** 文字從 stdin 輸入。可以接收文字的指令，在 stdin 不是終端機時會讀取輸入，所以在腳本或助手的 shell 裡，要給它 heredoc 或 `</dev/null`。
 
 ```
 # 主題是資料庫主題樹裡的值，主題樹的頂層是 `area`。

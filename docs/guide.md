@@ -145,7 +145,7 @@ The store's README describes the format and how to read and write the data by ha
 | Sync | `sync`, `sync off`, `sync on`, `resolve`, `resolve --drop <n>` |
 | Checks | `check [--full]`, `check -w <worktree>`, `check file`, `check --staged`, `check changes`, `scan`, `repair <id or path>` |
 | Branches | `worktree add\|list\|remove`, `git [-w <worktree>] <command>`, `pr create\|list\|view\|drop` |
-| Setup | `init`, `setup claude [--check \| --skills]`, `setup key`, `skill list\|copy\|diff\|rebase`, `identity`, `version` |
+| Setup | `init`, `chat` (your assistant program in a chosen folder, "Starting a session" above), `setup claude [--check \| --skills]`, `setup key`, `skill list\|copy\|diff\|rebase`, `identity`, `version` |
 
 - Text comes on stdin through a quoted heredoc (`<<'EOF'`); `confirm` takes its text as an argument, and `checkin` its reason with `--why`. A command whose text is optional (`add task`, `add <kind>`, `topic update`) reads stdin to its end: with no text, give `</dev/null`. Otherwise it waits on a pipe that stays open; where stdin is an open socket with nothing on it, as in some assistants' shells, it goes on without text after about a second and says so.
 - `--set <key>=<value>` sets a field the store declares, and `<key>=` clears it; a state is always `--set state=<s>`, whatever the store calls its state field.
