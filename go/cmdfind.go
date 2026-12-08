@@ -20,7 +20,7 @@ import (
 
 var (
 	findValueOptions = []string{"--date", "--part", "--kind", "--topic", "--state", "--where", "--by", "--sum"}
-	findFlags        = []string{"--json", "--text"} // and format 3's --test, which the hint leaves out so format 2's stays as it was
+	findFlags        = []string{"--all-words", "--json", "--text"} // and format 3's --test, which the hint leaves out so format 2's stays as it was
 	findParts        = []string{"record", "page", "entry", "checkbox"}
 	// --by's own words: what each groups by.
 	byWords = []string{"topic", "kind", "state", "page", "day", "week", "month", "quarter", "year", "also", "detail"}
@@ -40,9 +40,14 @@ type byKey struct {
 	field *Field
 }
 
+type findWord struct {
+	arg string // spelling to print in diagnostics
+	key string // normalized for matching
+}
+
 // findQuery is what a find call asks for.
 type findQuery struct {
-	words     []string
+	words     []findWord
 	date      string
 	from, to  string // the days --date covers, both included
 	parts     []string
@@ -58,7 +63,9 @@ type findQuery struct {
 	notes     []string // what find says before its output
 	json      bool
 	text      bool
+	allWords  bool
 	test      bool              // find --test: the test records only (format 3's tests)
+	selected  map[string]bool   // in an id query, the selected items' ids in lower case
 	numbered  map[string]string // a word that is a task's number: the task's id, lower case
 }
 
@@ -110,13 +117,15 @@ func parseFind(args []string) *findQuery {
 			q.json = true
 		case a == "--text":
 			q.text = true
+		case a == "--all-words":
+			q.allWords = true
 		case a == "--test":
 			q.test = true
 		case strings.HasPrefix(a, "-"):
 			all := append(append([]string{}, findValueOptions...), findFlags...)
 			die("find: unknown option %s; it takes %s and %s", a, strings.Join(all[:len(all)-1], ", "), all[len(all)-1])
 		default:
-			q.words = append(q.words, strings.ToLower(norm.NFC.String(a)))
+			q.words = append(q.words, findWord{arg: a, key: strings.ToLower(norm.NFC.String(a))})
 		}
 	}
 	if q.date != "" {
@@ -301,6 +310,9 @@ func shownTopic(it *Item) string {
 
 // matches says whether an item passes every filter of the query.
 func (q *findQuery) matches(it *Item, node *TreeNode, s *Settings) bool {
+	if q.selected != nil && !q.selected[strings.ToLower(it.ID)] {
+		return false
+	}
 	if q.test && !it.Test {
 		return false
 	}
@@ -337,10 +349,11 @@ func (q *findQuery) matches(it *Item, node *TreeNode, s *Settings) bool {
 			return false
 		}
 	}
-	if len(q.words) > 0 {
+	if q.selected == nil && len(q.words) > 0 {
 		hay := haystack(it)
 		id := strings.ToLower(it.ID)
-		for _, w := range q.words {
+		for _, word := range q.words {
+			w := word.key
 			// A word the item's whole id is matches it; a part of an id
 			// does not, or a host name or a date would match every item.
 			found := id != "" && w == id
@@ -402,7 +415,7 @@ func cmdFind(args []string) {
 	s, c := sto.Settings, sto.Cat
 	q.check(s)
 	q.prepareWhere(c)
-	q.numberWords(c)
+	q.prepareWords(c)
 	var node *TreeNode
 	if q.topic != "" {
 		if node = c.resolve(q.topic); node == nil {
@@ -434,13 +447,76 @@ func cmdFind(args []string) {
 	printFindText(os.Stdout, items, totals, q.text)
 }
 
+// prepareWords selects the named items or prepares the all-words matcher.
+func (q *findQuery) prepareWords(c *Catalog) {
+	mode, ids, missing, ambiguous := q.resolveIDs(c)
+	if !mode {
+		q.numberWords(c)
+		return
+	}
+	q.selected = make(map[string]bool, len(ids))
+	for _, id := range ids {
+		q.selected[strings.ToLower(id)] = true
+	}
+	for _, word := range missing {
+		q.notes = append(q.notes, fmt.Sprintf("find: %s names no item", word))
+	}
+	for _, word := range ambiguous {
+		q.notes = append(q.notes, fmt.Sprintf("find: %s is ambiguous", word))
+	}
+}
+
+// resolveIDs resolves whole item ids, earlier topic ids and task numbers.
+// A missing or ambiguous name still counts as a name in an id query.
+func (q *findQuery) resolveIDs(c *Catalog) (mode bool, ids, missing, ambiguous []string) {
+	if q.allWords || len(q.words) == 0 {
+		return false, nil, nil, nil
+	}
+	byWord := make(map[string]*Item, len(q.words))
+	for _, word := range q.words {
+		byWord[word.key] = c.byID[word.key]
+	}
+	for _, it := range c.Items {
+		key := strings.ToLower(it.ID)
+		if _, wanted := byWord[key]; wanted && key != "" {
+			byWord[key] = it
+		}
+	}
+	serial := serialField(c.S)
+	for _, word := range q.words {
+		if it := byWord[word.key]; it != nil {
+			ids = append(ids, it.ID)
+			continue
+		}
+		number := strings.ToUpper(word.key)
+		switch {
+		case serial != nil && seriesOf(serial, number) != nil:
+			pages := pagesNumbered(c, number)
+			if len(pages) > 1 {
+				ambiguous = append(ambiguous, word.arg)
+				continue
+			}
+			if len(pages) == 1 && pages[0].ID != "" {
+				ids = append(ids, pages[0].ID)
+				continue
+			}
+		case c.S.namesItem(word.key), reDerived.MatchString(word.key):
+		default:
+			return false, nil, nil, nil
+		}
+		missing = append(missing, word.arg)
+	}
+	return true, ids, missing, ambiguous
+}
+
 // numberWords finds the words that are a task's number, as written or in
 // upper case, and keeps the task's id for each.
 func (q *findQuery) numberWords(c *Catalog) {
 	if serialField(c.S) == nil {
 		return
 	}
-	for _, w := range q.words {
+	for _, word := range q.words {
+		w := word.key
 		for _, v := range once([]string{w, strings.ToUpper(w)}) {
 			if pages := pagesNumbered(c, v); len(pages) == 1 && pages[0].ID != "" {
 				if q.numbered == nil {

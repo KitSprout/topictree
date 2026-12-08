@@ -136,12 +136,12 @@ func TestHelpComplete(t *testing.T) {
 // Help <words> finds each form of an entry: forms after " | ", a word
 // such as rename|merge, and the words after an option group in brackets.
 func TestHelpForms(t *testing.T) {
-	// The full forms shipped in 0.12.0. New forms can be added alongside them.
+	// The full forms for existing commands.
 	const shipped = `now [<topic>]
 log <topic> [--all]
 topic list
 settings
-find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--json] [--text] [--test]
+find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--all-words] [--json] [--text] [--test]
 add note --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]
 add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<kind>,…'] [--set <key>=<value>]… [--test]
 add task --title '<text>' [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--series <letters>] [--set state=<s>] [--set <key>=<value>]…
@@ -315,7 +315,7 @@ func TestHelpEveryOptionExplained(t *testing.T) {
 		}
 	}
 	out := captureCommandOutput(t, "help", "find")
-	for _, option := range []string{"--date", "--part", "--kind", "--topic", "--state", "--where", "--by", "--sum", "--json", "--text", "--test"} {
+	for _, option := range []string{"--date", "--part", "--kind", "--topic", "--state", "--where", "--by", "--sum", "--all-words", "--json", "--text", "--test"} {
 		if !strings.Contains(out, "\n  "+option+" ") {
 			t.Errorf("help find lacks an explanation line for %s", option)
 		}

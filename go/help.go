@@ -65,7 +65,7 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree log garden --all"},
 	},
 	{
-		Forms: []string{"find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--json] [--text] [--test]"}, Group: helpRead,
+		Forms: []string{"find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--all-words] [--json] [--text] [--test]"}, Group: helpRead,
 		Summary: "Find records, pages, entries and checkboxes.",
 		Options: []helpOption{
 			helpRange,
@@ -76,11 +76,16 @@ var helpTable = []helpEntry{
 			{Name: "--where", Value: "<filter>", Repeat: true, Explain: "Require every filter to match. Use key=value, key!=value, key:none or key:pending."},
 			{Name: "--by", Value: "<key>", Repeat: true, Explain: "Print a grouping table for each key. Use page to group by the containing page."},
 			{Name: "--sum", Value: "<field>", Repeat: true, Explain: "Add overall and per-group totals for a declared number field."},
+			{Name: "--all-words", Explain: "Require every word to match the same item, including ids and task numbers."},
 			{Name: "--json", Explain: "Print one JSON document."},
 			{Name: "--text", Explain: "Include the full text with each result."},
 			{Name: "--test", Explain: "Show only records marked as written for testing."},
 		},
-		Notes:    []string{"A word matches an item's text, its values or its whole id.", "Date and number filters also take <, <=, > and >=."},
+		Notes: []string{
+			"A query of whole ids and task numbers lists the items they name and reports missing or ambiguous names on stderr.",
+			"In a word search, every word must match the same item. A task number can also match an item that refers to the task by id.",
+			"Date and number filters also take <, <=, > and >=.",
+		},
 		Examples: []string{"topictree find --part record --kind note --topic garden --text", "topictree find --part page --where 'next_review<=today'"},
 	},
 	{

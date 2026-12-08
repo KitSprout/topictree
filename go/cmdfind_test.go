@@ -97,8 +97,8 @@ func TestFindArguments(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--limit", "5"}, "find: unknown option --limit; it takes --date, --part, --kind, --topic, --state, --where, --by, --sum, --json and --text"},
-		{[]string{"-x"}, "find: unknown option -x; it takes --date, --part, --kind, --topic, --state, --where, --by, --sum, --json and --text"},
+		{[]string{"--limit", "5"}, "find: unknown option --limit; it takes --date, --part, --kind, --topic, --state, --where, --by, --sum, --all-words, --json and --text"},
+		{[]string{"-x"}, "find: unknown option -x; it takes --date, --part, --kind, --topic, --state, --where, --by, --sum, --all-words, --json and --text"},
 		{[]string{"--kind"}, "find: --kind needs a value"},
 		{[]string{"word", "--sum"}, "find: --sum needs a value"},
 		{[]string{"--date", "2026-11", "--date", "2026-12"}, "find: give --date once; it takes one day, range, month, quarter or year"},
@@ -116,8 +116,9 @@ func TestFindArguments(t *testing.T) {
 			t.Errorf("%v:\n got %q\nwant %q", r.args, got, r.want)
 		}
 	}
-	q := parseFind([]string{"Back", "UP", "--kind", "note", "--json", "--kind", "todo", "--by", "area", "--by", "area", "--text", "--part", "record", "Ｃafe\u0301"})
-	if !reflect.DeepEqual(q.words, []string{"back", "up", "ｃaf\u00e9"}) || !reflect.DeepEqual(q.kinds, []string{"note", "todo"}) || !q.json || !q.text || len(q.byArgs) != 1 {
+	q := parseFind([]string{"Back", "UP", "--kind", "note", "--json", "--kind", "todo", "--by", "area", "--by", "area", "--text", "--part", "record", "Ｃafe\u0301", "--all-words"})
+	words := []findWord{{arg: "Back", key: "back"}, {arg: "UP", key: "up"}, {arg: "Ｃafe\u0301", key: "ｃaf\u00e9"}}
+	if !reflect.DeepEqual(q.words, words) || !reflect.DeepEqual(q.kinds, []string{"note", "todo"}) || !q.json || !q.text || !q.allWords || len(q.byArgs) != 1 {
 		t.Errorf("%+v", q)
 	}
 }
@@ -234,6 +235,7 @@ func listed(t *testing.T, c *Catalog, args ...string) []*Item {
 	q := parseFind(args)
 	q.check(c.S)
 	q.prepareWhere(c)
+	q.prepareWords(c)
 	var node *TreeNode
 	if q.topic != "" {
 		if node = c.resolve(q.topic); node == nil {
@@ -323,6 +325,26 @@ func TestFindFilters(t *testing.T) {
 		if got := ids(listed(t, c, args...)); got != r.want {
 			t.Errorf("find %s:\n got %q\nwant %q", r.args, got, r.want)
 		}
+	}
+}
+
+func TestFindItemIDs(t *testing.T) {
+	c := findStore(t)
+	for _, row := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"records", []string{a2, strings.ToUpper(a1), a2}, "a1 a2"},
+		{"page and entry", []string{b1 + "/2026-11-11/1", b1}, "b1 b1e"},
+		{"mixed words", []string{a1, "imu"}, "a1"},
+		{"all words", []string{"--all-words", a1, a2}, ""},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			if got := ids(listed(t, c, row.args...)); got != row.want {
+				t.Errorf("find %v: got %q, want %q", row.args, got, row.want)
+			}
+		})
 	}
 }
 

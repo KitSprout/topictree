@@ -1,0 +1,2 @@
+task="$1/tasks/2026-11-15 Pack the bags.md"
+sed 's/^number: T20$/number: T12/' "$task" >"$task.tmp" && mv "$task.tmp" "$task"

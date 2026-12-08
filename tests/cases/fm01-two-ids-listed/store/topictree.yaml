@@ -1,0 +1,11 @@
+format: 3
+owners: [owner@example.invalid]
+timezone: UTC
+fields:
+  number: {type: serial, series: {T: open, R: closed}, kinds: [task]}
+kinds:
+  task: {id: date, topic: none}
+paths:
+  'records/': {kind: record}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}

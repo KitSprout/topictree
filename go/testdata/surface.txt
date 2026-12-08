@@ -4520,6 +4520,7 @@ findClashes:
 findCommandPathProgram:
     .
 findFlags:
+    --all-words
     --json
     --text
 findParts:
@@ -4572,6 +4573,9 @@ findQuery.prepareWhere:
     find: --where '%s' names an unknown field; the keys: %s
     %s
     %s (task field). Use --kind to narrow the query.
+findQuery.prepareWords:
+    find: %s names no item
+    find: %s is ambiguous
 findQuery.rowsOf:
     page
     period
@@ -5292,7 +5296,7 @@ helpTable:
     --all
     Show the whole log for the topic.
     topictree log garden --all
-    find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--json] [--text] [--test]
+    find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--all-words] [--json] [--text] [--test]
     Find records, pages, entries and checkboxes.
     --part
     record|page|entry|checkbox
@@ -5315,13 +5319,16 @@ helpTable:
     --sum
     <field>
     Add overall and per-group totals for a declared number field.
+    --all-words
+    Require every word to match the same item, including ids and task numbers.
     --json
     Print one JSON document.
     --text
     Include the full text with each result.
     --test
     Show only records marked as written for testing.
-    A word matches an item's text, its values or its whole id.
+    A query of whole ids and task numbers lists the items they name and reports missing or ambiguous names on stderr.
+    In a word search, every word must match the same item. A task number can also match an item that refers to the task by id.
     Date and number filters also take <, <=, > and >=.
     topictree find --part record --kind note --topic garden --text
     topictree find --part page --where 'next_review<=today'
@@ -7391,6 +7398,7 @@ parseFind:
     --sum
     --json
     --text
+    --all-words
     --test
     -
     find: unknown option %s; it takes %s and %s
@@ -11193,7 +11201,7 @@ Options
 Examples
   topictree log garden --all
 
-  topictree find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--json] [--text] [--test]
+  topictree find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--all-words] [--json] [--text] [--test]
 
 Find records, pages, entries and checkboxes.
 
@@ -11206,11 +11214,14 @@ Options
   --where <filter> (repeatable) — Require every filter to match. Use key=value, key!=value, key:none or key:pending.
   --by <key> (repeatable) — Print a grouping table for each key. Use page to group by the containing page.
   --sum <field> (repeatable) — Add overall and per-group totals for a declared number field.
+  --all-words — Require every word to match the same item, including ids and task numbers.
   --json — Print one JSON document.
   --text — Include the full text with each result.
   --test — Show only records marked as written for testing.
 
-A word matches an item's text, its values or its whole id.
+A query of whole ids and task numbers lists the items they name and reports missing or ambiguous names on stderr.
+
+In a word search, every word must match the same item. A task number can also match an item that refers to the task by id.
 
 Date and number filters also take <, <=, > and >=.
 
