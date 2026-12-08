@@ -209,6 +209,8 @@ var problemText = map[string][2]string{
 	"shape":       {"%[1]s must be %[2]s, not %[3]s.", "%[4]s; until then %[5]s."},
 	"value":       {"%[1]s: '%[2]s' is not %[3]s.", "write %[4]s; until then %[5]s."},
 	"empty":       {"%[1]s is empty.", "write %[2]s; until then %[3]s."},
+	// the domain TopicTree keeps for an assistant's worktree commits
+	"assistant-mail": {"%[1]s: '%[2]s' is at assistant.topictree.invalid, the domain of an assistant's commits.", "write %[3]s; until then %[4]s."},
 	// refuse.add, the store's own patterns
 	"refuse-entry": {"an entry of refuse.add has no %[1]s.", "give each entry a label: and a match:; until then the entry is left out."},
 	"refuse-label": {"refuse.add: the label '%[1]s' is %[2]s.", "choose another label; until then the entry is left out."},

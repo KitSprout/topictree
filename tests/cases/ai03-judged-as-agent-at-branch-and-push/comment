@@ -1,0 +1,1 @@
+An assistant's worktree commits made under the user's own git identity are judged as an agent's at the local commit, at the branch check and at the push: a protected section changed across two commits is refused, which the user's own commits would pass.

@@ -553,6 +553,9 @@ func cmdInit(args []string) {
 		if !reEmail.MatchString(m) {
 			die("--owner takes the e-mail of a commit identity; '%s' is not one. Nothing changed.", m)
 		}
+		if atAssistantDomain(m) {
+			die("--owner takes the e-mail of a person who commits to this store by hand; '%s' is at assistant.topictree.invalid, the domain of an assistant's commits. Nothing changed.", m)
+		}
 	}
 	if o.timezone != "" {
 		if _, ok := zoneNamed(o.timezone); !ok {

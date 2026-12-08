@@ -35,6 +35,7 @@
 需要設定 `TOPICTREE_JOB` 或 `TOPICTREE_LOCK_WAIT` 的 job 或腳本，要在啟動前就在自己的環境裡設好。
 
 **Commit 名稱。** TopicTree 以資料庫的 `author` 名義 commit；資料庫沒有設定時，以 `TopicTree <host> <<host>@topictree.invalid>` 名義。在 Claude Code 裡，`topictree identity <name>` 為目前使用的設定資料夾（`CLAUDE_CONFIG_DIR`，或 `~/.claude`；這個資料夾必須已經存在）取一個專屬的名稱，由 1 到 40 個小寫字母、數字和連字號組成，以字母開頭：TopicTree 在它的 session 裡做的 commit 會帶有 `<name> <<name>@topictree.invalid>`，這樣就能分辨每個帳號的寫入。`topictree identity` 印出這個名稱，`--remove` 把它拿掉。名稱存在 TopicTree 的設定檔裡。
+由助手執行時（在助手的 shell、job 或替它執行的指令裡），`topictree git -w <worktree> commit` 的 commit，以及在那裡 `merge`、`pull` 或完成合併時的 merge commit，作者與 committer 都是 `<name> <<name>@assistant.topictree.invalid>`，而不是 git 本身的身分：`<name>` 是設定資料夾的名稱；沒有名稱時是 `assistant-<host>`。它們的 hook 看到的也是同一個身分；不論 git 的簽署設定為何，這些 commit 都不簽署，因為那裡的金鑰是使用者的。檢查在 commit 時、在 `check -w` 裡和 push 時，都把這種 commit 當成助手的 commit。`assistant.topictree.invalid` 這個網域是保留的：`owners` 項目或 `author.email` 用了這個網域，就是 `check` 會回報的問題，寫入指令會停下，這個項目也不會被採用。不是助手執行時，worktree 的 commit 仍用 git 本身的身分。
 
 ### 離線安裝
 
@@ -381,7 +382,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 已知的限制：
 
-- 區分使用者的 commit 和助手的 commit，依據的是作者 e-mail 和用於識別助手 shell、job 和繼承呼叫來源的環境變數；這不是安全邊界。`git commit --no-verify` 和 `git push --no-verify` 會跳過 hook，而 git 在快轉合併、cherry-pick、rebase 或 revert 時不執行 commit hook；這類 commit 在 push 前只依作者 e-mail 判斷，所以在 git 身分是使用者本人的機器上，它會被當成使用者的 commit 通過。因此助手不在資料庫資料夾裡執行任何會改變資料庫資料夾的一般 git 指令；skill 裡寫明了這一點。
+- 區分使用者的 commit 和助手的 commit，依據的是作者 e-mail 和用於識別助手 shell、job 和繼承呼叫來源的環境變數；這不是安全邊界。`git commit --no-verify` 和 `git push --no-verify` 會跳過 hook，而 git 在快轉合併、cherry-pick、rebase 或 revert 時不執行 commit hook；這類 commit 在 push 前只依作者 e-mail 判斷，所以在 git 身分是使用者本人的機器上，它會被當成使用者的 commit 通過。（TopicTree 在助手執行時做的 worktree commit 帶有助手的身分，所以不在此列。）因此助手不在資料庫資料夾裡執行任何會改變資料庫資料夾的一般 git 指令；skill 裡寫明了這一點。
 - 確認是在做 commit 時辨認的：跳過 hook 的 commit，在 push 前不會被抓出是未經確認的。
 - TopicTree 自己的 push 會在 `TOPICTREE_PUSH_CHECKED` 裡寫明它檢查過的範圍；把這個變數設成剛好那段範圍的 push，hook 不會再檢查，和 `--no-verify` 一樣。`.git/topictree/scan-cache` 裡的掃描結果，能寫入資料庫資料夾 git 資料夾的人都改得動，hook 從那裡執行的程式副本也一樣。
 - Claude Code 對 `topictree confirm` 的 ask 規則，只比對直接寫成 `topictree confirm …` 的呼叫；用別的寫法（用路徑執行程式、指令字放在變數裡、腳本檔）不會被比對到。`confirm` 仍會拒絕不是這個變更的文字；剩下的只能靠使用者的注意。

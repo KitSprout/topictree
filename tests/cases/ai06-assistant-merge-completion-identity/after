@@ -1,0 +1,2 @@
+git -C "$1.worktrees/docs" log -1 --format='%an <%ae> / %cn <%ce>; parents: %p' | sed 's/parents: [0-9a-f]* [0-9a-f]*$/parents: two/'
+git -C "$1.worktrees/docs" log -1 --skip=1 --first-parent --format='%an <%ae>: %s'

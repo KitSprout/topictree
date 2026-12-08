@@ -1,0 +1,9 @@
+format: 3
+owners:
+  - owner@example.com
+  - claude-mac@assistant.topictree.invalid
+timezone: Asia/Taipei
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}

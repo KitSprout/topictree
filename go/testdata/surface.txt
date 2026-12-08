@@ -2034,13 +2034,35 @@ assetNote:
     .md
     file
     Markdown files in asset folders that carry %s:, not read as pages there: %s.\n
+assistantDomain:
+    assistant.topictree.invalid
+assistantEnv:
+    =
+assistantIdentity:
+    assistant
+    -
+    @
 assistantRules:
     assistant/core/rules.md
     \n
     - 
+assistantSign:
+    --no-gpg-sign
 assistantText:
     assistant/
     /
+atAssistantDomain:
+    @
+authorEnv:
+    GIT_AUTHOR_NAME=
+    GIT_AUTHOR_EMAIL=
+    GIT_COMMITTER_NAME=
+    GIT_COMMITTER_EMAIL=
+    GIT_CONFIG_COUNT=2
+    GIT_CONFIG_KEY_0=user.name
+    GIT_CONFIG_VALUE_0=
+    GIT_CONFIG_KEY_1=user.email
+    GIT_CONFIG_VALUE_1=
 authorKeys:
     name
     email
@@ -2939,22 +2961,23 @@ cmdIdentity:
     topictree identity
     Nothing saved.
     Claude Code's config folder %s has a character the config file cannot hold in a key (=, a line break, or a space at its start or end). Nothing saved.
-    Claude Code config folder %s: name %s (TopicTree's commits in its sessions: %s <%s@topictree.invalid>).
-    Claude Code config folder %s: no name (TopicTree's commits in its sessions carry the store's author, else TopicTree <host>).
+    Claude Code config folder %s: name %s (TopicTree's commits in its sessions: %s <%s@topictree.invalid>; an assistant's worktree commits: %s <%s@assistant.topictree.invalid>).
+    Claude Code config folder %s: no name (TopicTree's commits in its sessions carry the store's author, else TopicTree <host>; an assistant's worktree commits carry assistant-<host>).
     --remove
     could not change %s: %v. Nothing changed.
     %s gives TopicTree no name; nothing changed.
-    Removed the name %s of %s; TopicTree's commits in its sessions carry the store's author, else TopicTree <host>.
+    Removed the name %s of %s; TopicTree's commits in its sessions carry the store's author, else TopicTree <host>, and an assistant's worktree commits assistant-<host>.
     a commit name is 1 to 40 lowercase letters, digits and hyphens, starting with a letter (got '%s'). Nothing saved.
     could not save the name in %s: %v. Nothing saved.
     %s already gives TopicTree the name %s; nothing changed.
     , replacing 
-    Commits TopicTree makes in Claude Code sessions of %s carry the name %s (%s@topictree.invalid)%s; saved in %s.
+    Commits TopicTree makes in Claude Code sessions of %s carry the name %s (%s@topictree.invalid, and %s@assistant.topictree.invalid on an assistant's worktree commits)%s; saved in %s.
 cmdInit:
     --dir takes an absolute path (got '%s'). Nothing changed.
     %s is set (%s) and overrides a saved path, so --dir %s would not be used by later calls; unset %s or leave --dir out. Nothing changed.
     usage: %s; the host name is lowercase letters, digits and hyphens, not a Windows-reserved name
     --owner takes the e-mail of a commit identity; '%s' is not one. Nothing changed.
+    --owner takes the e-mail of a person who commits to this store by hand; '%s' is at assistant.topictree.invalid, the domain of an assistant's commits. Nothing changed.
     --timezone takes an IANA zone name such as Asia/Taipei; '%s' is not one this topictree knows. Nothing changed.
     .git
     no store folder at %s; add --remote <url> to clone one
@@ -5730,7 +5753,7 @@ helpTable:
     identity [<name> | --remove]
     Show or set the Claude Code config folder's commit name.
     Clear the commit name saved for this Claude Code config folder.
-    The name becomes the local part of <name>@topictree.invalid.
+    The name becomes the local part of <name>@topictree.invalid, and of <name>@assistant.topictree.invalid on an assistant's worktree commits.
     topictree identity
     topictree identity assistant
     git [-w|--worktree <worktree>] status|log|show|diff|branch|fetch|commit|push|pull|merge|help
@@ -5745,6 +5768,7 @@ helpTable:
     <paths>
     End the commit options and name the paths to commit.
     In the store folder, push and pull run a sync. Merge works in a worktree.
+    In an assistant's run, a worktree commit or merge is authored and committed as <name> <<name>@assistant.topictree.invalid>, <name> being the config folder's name (topictree identity) or assistant-<host>. The checks judge it as an agent's.
     Run topictree git help for the supported Git commands.
     topictree git status
     topictree git -w garden-edits commit -m "$(cat <<'EOF'\nUpdate planting schedule\n\nThe beds move a week later.\nEOF\n)" -- lists/area.md
@@ -5944,16 +5968,6 @@ idDate:
 idSources:
     frontmatter
     date
-identEnv:
-    GIT_AUTHOR_NAME=
-    GIT_AUTHOR_EMAIL=
-    GIT_COMMITTER_NAME=
-    GIT_COMMITTER_EMAIL=
-    GIT_CONFIG_COUNT=2
-    GIT_CONFIG_KEY_0=user.name
-    GIT_CONFIG_VALUE_0=
-    GIT_CONFIG_KEY_1=user.email
-    GIT_CONFIG_VALUE_1=
 identity:
     @topictree.invalid
     TopicTree 
@@ -6878,6 +6892,8 @@ loader.top:
     an e-mail address
     the e-mail of a commit identity
     the entry is not counted
+    assistant-mail
+    the e-mail of a person who commits to this store by hand
     timezone
     this machine's zone is used
     a known IANA zone name
@@ -6959,6 +6975,7 @@ loader.top:
     TopicTree's own is used
     email
     author.email
+    another e-mail address
     trailers
     host
 loader.tree:
@@ -8290,6 +8307,9 @@ problemText:
     empty
     %[1]s is empty.
     write %[2]s; until then %[3]s.
+    assistant-mail
+    %[1]s: '%[2]s' is at assistant.topictree.invalid, the domain of an assistant's commits.
+    write %[3]s; until then %[4]s.
     refuse-entry
     an entry of refuse.add has no %[1]s.
     give each entry a label: and a match:; until then the entry is left out.
@@ -12082,7 +12102,7 @@ Show or set the Claude Code config folder's commit name.
 Options
   --remove — Clear the commit name saved for this Claude Code config folder.
 
-The name becomes the local part of <name>@topictree.invalid.
+The name becomes the local part of <name>@topictree.invalid, and of <name>@assistant.topictree.invalid on an assistant's worktree commits.
 
 Examples
   topictree identity
@@ -12099,6 +12119,8 @@ Options
   -- <paths> — End the commit options and name the paths to commit.
 
 In the store folder, push and pull run a sync. Merge works in a worktree.
+
+In an assistant's run, a worktree commit or merge is authored and committed as <name> <<name>@assistant.topictree.invalid>, <name> being the config folder's name (topictree identity) or assistant-<host>. The checks judge it as an agent's.
 
 Run topictree git help for the supported Git commands.
 
@@ -12206,6 +12228,9 @@ alias (stops writing in topictree.yaml; listed for repair in a record)
 anchor (stops writing in topictree.yaml; listed for repair in a record)
     YAML anchor &%[1]s: anchors are not used in this file.
     Fix: remove it.
+assistant-mail (stops writing)
+    %[1]s: '%[2]s' is at assistant.topictree.invalid, the domain of an assistant's commits.
+    Fix: write %[3]s; until then %[4]s.
 checkout-crlf (listed for repair)
     files in this store folder differ from Git's index only in line endings, as after a checkout with core.autocrlf=true.
     Fix: save any other uncommitted work first, including untracked files. Then run git rm --cached -r -q . followed by git -c core.autocrlf=false -c core.eol=lf reset --hard -q in the store folder.

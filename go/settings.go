@@ -639,6 +639,10 @@ func (l *loader) top(root *yaml.Node) {
 					l.add(it.Line, "value", "owners", mailText(it.Value), "an e-mail address", "the e-mail of a commit identity", "the entry is not counted")
 					continue
 				}
+				if atAssistantDomain(it.Value) {
+					l.add(it.Line, "assistant-mail", "owners", mailText(it.Value), "the e-mail of a person who commits to this store by hand", "the entry is not counted")
+					continue
+				}
 				if !contains(s.Owners, it.Value) {
 					s.Owners = append(s.Owners, it.Value)
 				}
@@ -844,6 +848,8 @@ func (l *loader) top(root *yaml.Node) {
 			switch {
 			case key == "name":
 				s.AuthorName = t
+			case reEmail.MatchString(t) && atAssistantDomain(t):
+				l.add(val.Line, "assistant-mail", "author.email", mailText(t), "another e-mail address", "TopicTree's own is used")
 			case reEmail.MatchString(t):
 				s.AuthorMail = t
 			default:

@@ -1,0 +1,8 @@
+assistant-nas@assistant.topictree.invalid: The day again
+assistant-nas@assistant.topictree.invalid: Drop the day
+--- the push
+topictree: the push was refused: topictree check: nas/fix1 fails the whole-tree check: Daily/2026/11/2026-11-15.md: the change touches the protected section '## Agent Log': only the user changes a protected section error: failed to push some refs to '<run>/remote.git'
+exit 1
+--- a local commit
+topictree: the commit was refused: topictree check: Legal/terms.md: the route of this path is refused: only the user changes it. Nothing committed.
+exit 1

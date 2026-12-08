@@ -683,11 +683,13 @@ func worktreeCommit(w wtree, title string, titleSet bool, paths []string) {
 		die("cannot write the commit message: %v", err)
 	}
 	defer os.Remove(f)
-	commitArgs := []string{"commit", "-q", "--cleanup=whitespace", "-F", f}
+	commitArgs := append([]string{"commit", "-q", "--cleanup=whitespace", "-F", f}, assistantSign()...)
 	if only3 {
 		commitArgs = append(append(commitArgs, "--"), paths...) // those paths alone; other staging stays staged
 	}
-	if _, errOut, err := gitCmd(0, nil, commitArgs...); err != nil {
+	// an assistant's commit carries the assistant's identity, never the
+	// user's own from git's config, and is not signed
+	if _, errOut, err := gitCmdEnv(0, nil, assistantEnv(), commitArgs...); err != nil {
 		unstageAll()
 		die("the commit was refused: %s. Nothing committed.", allLines(errOut, refusalRoom))
 	}
@@ -816,7 +818,8 @@ func expectedSettings(paths []string) *Settings {
 }
 
 // finishMerge commits a merge whose conflicts were resolved by hand, with
-// git's merge message.
+// git's merge message; in an agent run, under the assistant's identity and
+// unsigned.
 func finishMerge(w wtree) {
 	// Format 3: the index held as for a commit, and a resolution staged by
 	// hand beside a newer file in the folder kept.
@@ -852,7 +855,7 @@ func finishMerge(w wtree) {
 			die("%s Nothing committed; the merge stays in progress.", why)
 		}
 	}
-	if _, errOut, err := gitCmd(0, nil, "commit", "-q", "--no-edit", "--cleanup=strip"); err != nil {
+	if _, errOut, err := gitCmdEnv(0, nil, assistantEnv(), append([]string{"commit", "-q", "--no-edit", "--cleanup=strip"}, assistantSign()...)...); err != nil {
 		die("the merge commit was refused: %s", allLines(errOut, refusalRoom))
 	}
 	// the paths the merge brings into the branch, for the repair advice
@@ -904,7 +907,8 @@ func worktreePush(w wtree) {
 // the checks raises the ALERT and is merged, as in the folder: the configured
 // branch on the remote holds it already. A merge that stops on conflicts stays
 // for the hand to finish (topictree git commit) or undo (topictree git merge
-// --abort).
+// --abort). In an agent run the merge commit carries the assistant's
+// identity and is not signed.
 func worktreeMerge(w wtree) {
 	w.enter()
 	if exists(gitPath("MERGE_HEAD")) {
@@ -928,8 +932,9 @@ func worktreeMerge(w wtree) {
 	}
 	marker := gitPath("topictree-merging")
 	_ = os.WriteFile(marker, nil, 0o644)
-	_, errOut, err := gitCmd(0, nil, "-c", "merge.autoStash=false", "merge", "-q", "--no-edit", "--no-log",
-		"--no-verify-signatures", target)
+	mergeArgs := append([]string{"-c", "merge.autoStash=false", "merge", "-q", "--no-edit", "--no-log",
+		"--no-verify-signatures"}, assistantSign()...)
+	_, errOut, err := gitCmdEnv(0, nil, assistantEnv(), append(mergeArgs, target)...)
 	if err == nil {
 		_ = os.Remove(marker)
 		say("Merged %s into %s in worktree %s.", st.branch, w.branch, w.name)

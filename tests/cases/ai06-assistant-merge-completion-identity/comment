@@ -1,0 +1,1 @@
+An assistant's run that finishes a merge in a worktree commits it under the assistant's identity, as its other worktree commits.

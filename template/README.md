@@ -24,7 +24,7 @@ Times are local times in the store's time zone (`timezone` in the settings), wri
 | Key | Holds | When not written |
 |---|---|---|
 | `format` | `3`: the format this README describes | required: a file without `format: 3` is not read |
-| `owners` | the commit e-mail addresses of the people who commit to the store by hand | required |
+| `owners` | the commit e-mail addresses of the people who commit to the store by hand; none at `assistant.topictree.invalid`, the domain of an assistant's commits | required |
 | `timezone` | an IANA zone name | the machine's zone; `topictree init` writes it |
 | `language` | the language the store's prose is written in, such as `en` or `zh-Hant` | `en` |
 | `about` | what the store is for and what stays out of it: a list of at most 20 lines of text, each at most 300 characters, which `topictree settings` prints first | nothing is printed |
@@ -43,7 +43,7 @@ Times are local times in the store's time zone (`timezone` in the settings), wri
 | `default_route` | the route of every path that `paths` does not cover | TopicTree's own folders go to `main` |
 | `refuse` | `secrets`, `personal_data`: `true` or `false`; `allow`: built-in kinds let through one by one, named as TopicTree reports them; `add`: what the store refuses beyond that: its own patterns (a `label` and a `match`, a regular expression in Go's syntax), a built-in kind's name alone (turned on where its group is off) or with a `match` (that kind's pattern replaced) | `secrets: true`, `personal_data: false`; none; none |
 | `sync` | `merge` or `rebase` | `merge` |
-| `author` | `name`, `email`: the identity of TopicTree's own commits | `TopicTree <host> <<host>@topictree.invalid>` |
+| `author` | `name`, `email`: the identity of TopicTree's own commits; the e-mail not at `assistant.topictree.invalid` | `TopicTree <host> <<host>@topictree.invalid>` |
 | `trailers` | `false` leaves out the lines TopicTree adds at the end of its commit messages | `true` |
 | `host` | `github` or `gitlab`: the kind of host the remote is on | `github` |
 

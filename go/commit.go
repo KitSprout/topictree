@@ -47,12 +47,68 @@ func identity(s *Settings) (name, email string) {
 // as author and committer, and as git's user.name and user.email for that call
 // alone, so that a hook it runs reads the same identity from git's config; the
 // store folder's own config never holds it.
-func identEnv(s *Settings) []string {
-	name, email := identity(s)
+func identEnv(s *Settings) []string { return authorEnv(identity(s)) }
+
+// authorEnv is git's environment for a commit under this identity: author
+// and committer, and git's user.name and user.email for that call alone.
+func authorEnv(name, email string) []string {
 	return []string{"GIT_AUTHOR_NAME=" + name, "GIT_AUTHOR_EMAIL=" + email,
 		"GIT_COMMITTER_NAME=" + name, "GIT_COMMITTER_EMAIL=" + email,
 		"GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=user.name", "GIT_CONFIG_VALUE_0=" + name,
 		"GIT_CONFIG_KEY_1=user.email", "GIT_CONFIG_VALUE_1=" + email}
+}
+
+// assistantDomain is the domain of an assistant's worktree commits. It is
+// never an owner's nor TopicTree's own: inOwners and ownIdentity refuse it,
+// and a store's owners or author.email naming it is a problem.
+const assistantDomain = "assistant.topictree.invalid"
+
+// atAssistantDomain says whether an e-mail is at assistantDomain.
+func atAssistantDomain(mail string) bool {
+	return strings.HasSuffix(strings.ToLower(mail), "@"+assistantDomain)
+}
+
+// assistantIdentity is the name and e-mail an assistant's worktree commit
+// carries, as author and committer: in an agent run, the name the Claude
+// config folder gave TopicTree, else assistant-<host>, with
+// <name>@assistant.topictree.invalid. ok is false outside an agent run,
+// where git's own identity is kept.
+func assistantIdentity() (name, email string, ok bool) {
+	if !runByAgent() {
+		return "", "", false
+	}
+	name = sessionName()
+	if name == "" {
+		name = "assistant"
+		if hostOK(st.host) { // a hand-edited host name with a space or <> would be mangled by git
+			name += "-" + st.host
+		}
+	}
+	return name, name + "@" + assistantDomain, true
+}
+
+// assistantEnv is git's environment for an assistant's worktree commit, as
+// identEnv is for TopicTree's own, so that a hook reads the same identity.
+// The own-commit and confirmed variables a caller may carry are emptied, so
+// the commit never reads as TopicTree's own or as confirmed. Outside an
+// agent run it is nil: git's own identity is kept.
+func assistantEnv() []string {
+	name, email, ok := assistantIdentity()
+	if !ok {
+		return nil
+	}
+	return append(authorEnv(name, email), ownCommitVar+"=", confirmedVar+"=")
+}
+
+// assistantSign is the option an assistant's worktree commit or merge takes
+// so that git signs nothing: a signing key, or the committer's identity git
+// looks one up by, is the user's, never the assistant's. Outside an agent
+// run there is none, and git's own config decides.
+func assistantSign() []string {
+	if _, _, ok := assistantIdentity(); !ok {
+		return nil
+	}
+	return []string{"--no-gpg-sign"}
 }
 
 // committerEnv is the environment of a commit that keeps another author: a

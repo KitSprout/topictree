@@ -1,0 +1,4 @@
+topictree.yaml:4: author.email: 'bot@assistant.topictree.invalid' is at assistant.topictree.invalid, the domain of an assistant's commits. Fix: write another e-mail address; until then TopicTree's own is used.
+Missing list files, each read as an empty list: lists/area.md, lists/owner.md.
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.
