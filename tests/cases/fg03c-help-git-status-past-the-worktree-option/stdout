@@ -1,4 +1,4 @@
-topictree 0.12.0
+topictree 0.13.0
 Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.
 

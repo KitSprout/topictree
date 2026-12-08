@@ -1,4 +1,4 @@
-topictree 0.12.0 (source <source>); store folder: <store> (from store.personal in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
+topictree 0.13.0 (source <source>); store folder: <store> (from store.personal in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
 short command ttp: <run>/links/ttp is another file, not topictree; move it away, then topictree init --dir <store> --host nas makes it again (or topictree init --dir <store> --host nas --cmd <word> gives the store another)
 remote: origin is set
 automatic sync: on

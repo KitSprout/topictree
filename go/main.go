@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	version     = "0.12.0"
+	version     = "0.13.0"
 	trailer     = "Written-by: topictree"
 	pointerHead = "> Read this page through topictree now "
 	pointerTail = ": the decisions in force shown there override it."
