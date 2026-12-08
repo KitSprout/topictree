@@ -2770,6 +2770,49 @@ if [ -f "$W/rel71/SHA256SUMS" ]; then
 	RC=$?
 	[ "$RC" = 1 ] && has "--dir needs a folder" && ok "S71c a missing option value is refused" || no "S71c ($RC)"
 fi
+echo "== S72 the Pages build renders both languages for releases and local previews"
+OUT=$(python3 "$BASE/../site/build.py" --output "$W/pages" --install-sh "$BASE/../install.sh" \
+	--version 1.2.3 --revision abc1234 --date 2024-01-02 2>&1)
+RC=$?
+show pages
+[ "$RC" = 0 ] && [ -s "$W/pages/index.html" ] && [ -s "$W/pages/zh-TW/index.html" ] &&
+	cmp -s "$BASE/../site/assets/site.css" "$W/pages/assets/site.css" &&
+	cmp -s "$BASE/../site/assets/site.js" "$W/pages/assets/site.js" &&
+	cmp -s "$BASE/../site/assets/topictree-logo.svg" "$W/pages/assets/topictree-logo.svg" &&
+	cmp -s "$BASE/../site/assets/topictree-logo-dark.svg" "$W/pages/assets/topictree-logo-dark.svg" &&
+	cmp -s "$BASE/../install.sh" "$W/pages/install.sh" &&
+	ok "S72a Pages output contains both pages, assets and the installer" || no "S72a incomplete Pages output ($RC)"
+grep -Fq 'Release 1.2.3, built <time datetime="2024-01-02">2024-01-02</time> from <code>abc1234</code>.' "$W/pages/index.html" &&
+	grep -Fq 'Release 1.2.3，<time datetime="2024-01-02">2024-01-02</time> 由 <code>abc1234</code> 建置。' "$W/pages/zh-TW/index.html" &&
+	ok "S72b Pages output shows the supplied version, date and revision" || no "S72b missing release metadata"
+OUT=$(python3 "$BASE/../site/build.py" --output "$W/pages-local" 2>&1)
+RC=$?
+show pages-local
+[ "$RC" = 0 ] && [ -s "$W/pages-local/index.html" ] && [ -s "$W/pages-local/zh-TW/index.html" ] &&
+	ok "S72c a local preview builds without release flags" || no "S72c local preview build failed ($RC)"
+grep -Fxq '<html lang="en">' "$W/pages/index.html" &&
+	grep -Fxq '<html lang="zh-Hant-TW">' "$W/pages/zh-TW/index.html" &&
+	grep -Fq '<link rel="alternate" hreflang="zh-Hant-TW" href="zh-TW/index.html">' "$W/pages/index.html" &&
+	grep -Fq '<link rel="alternate" hreflang="en" href="../index.html">' "$W/pages/zh-TW/index.html" &&
+	grep -Fq '<a lang="zh-Hant-TW" hreflang="zh-Hant-TW" href="zh-TW/index.html">中文</a>' "$W/pages/index.html" &&
+	grep -Fq '<a lang="en" hreflang="en" href="../index.html">English</a>' "$W/pages/zh-TW/index.html" &&
+	ok "S72d Pages output declares both languages and links between them" || no "S72d missing language markup or links"
+grep -Fq 'href="../assets/site.css"' "$W/pages/zh-TW/index.html" &&
+	grep -Fq 'src="../assets/site.js"' "$W/pages/zh-TW/index.html" &&
+	grep -Fq 'src="../assets/topictree-logo.svg"' "$W/pages/zh-TW/index.html" &&
+	grep -Fq 'src="../assets/topictree-logo-dark.svg"' "$W/pages/zh-TW/index.html" &&
+	grep -Fq 'href="../assets/site.webmanifest"' "$W/pages/zh-TW/index.html" &&
+	cmp -s "$BASE/../site/assets/fonts/IBMPlexSans-Regular-Latin1.woff2" "$W/pages/assets/fonts/IBMPlexSans-Regular-Latin1.woff2" &&
+	[ -s "$W/pages/assets/fonts/OFL.txt" ] &&
+	[ ! -e "$W/pages/zh-TW/assets" ] && [ ! -e "$W/pages/zh-TW/install.sh" ] &&
+	ok "S72e Traditional Chinese uses the shared Pages assets" || no "S72e missing shared asset links"
+grep -Fq 'href="https://github.com/KitSprout/topictree/blob/main/docs/guide.zh-TW.md"' "$W/pages/zh-TW/index.html" &&
+	grep -Fq 'href="https://github.com/KitSprout/topictree/blob/main/docs/guide.zh-TW.md#離線安裝"' "$W/pages/zh-TW/index.html" &&
+	grep -Fq 'href="https://github.com/KitSprout/topictree/blob/main/docs/guide.md#installing-without-network-access"' "$W/pages/index.html" &&
+	ok "S72f each page links to the guide in its own language" || no "S72f missing guide links"
+! grep -q '\$[a-z_{]' "$W/pages/index.html" "$W/pages/zh-TW/index.html" &&
+	python3 -B -m unittest discover -s "$BASE/../site" &&
+	ok "S72g the page sources agree between languages and leave no placeholder unfilled" || no "S72g site checks failed"
 echo
 echo "RESULT: $P passed, $F failed (launcher shell: $TSH)"
 [ "$F" = 0 ]

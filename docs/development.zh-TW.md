@@ -9,13 +9,14 @@
 - `go/`：Go 原始碼、拒收規則（`patterns.txt`，編譯進程式）、給助手的文字（`assistant/`，編譯進程式）、vendor 進來的模組（`vendor/`，屬於原始碼的一部分）、單元測試和 `build.sh`。
   - `assistant/core/`：skill 的機制部分（`SKILL.md`、`folder.md`、`stops.md`）、描述的觸發句（`description.md` 第一行），以及每個資料庫共通的規則（`rules.md` 裡 `- ` 開頭的各行；`topictree settings` 會印出，`setup claude` 會列在 skill 本文裡）。
   - `assistant/templates/`：政策範本（`decisions.md`、`notes-tasks.md`、`topics.md`、`topic-pages.md`），各以 `when:` 那一行開頭；以及 `description.md`，skill 描述中的政策觸發句，用於沒有自己 `description.md` 的資料庫。資料庫可以把範本複製到自己的 `skills/` 資料夾（`topictree skill copy`）；`topictree setup claude` 會把核心、資料庫的政策檔和它自己的檔案組成要安裝的 skill。
-- `tests/`：測試用的啟動程式（`bin/topictree`，執行 repo 的 `bin/` 裡這台機器用的執行檔）、腳本測試（`test.sh`，也測試 `install.sh`）、案例測試（`cases.sh`，每個案例在 `cases/` 底下一個資料夾，共用的範例資料庫在 `stores/`），腳本測試和單元測試共用的拒收規則樣本，以及 skill 觸發評估（`skill-eval/`，手動執行，不在 CI 中）。
+- `tests/`：測試用的啟動程式（`bin/topictree`，執行 repo 的 `bin/` 裡這台機器用的執行檔）、腳本測試（`test.sh`，也測試 `install.sh` 並建置產品頁）、案例測試（`cases.sh`，每個案例在 `cases/` 底下一個資料夾，共用的範例資料庫在 `stores/`），腳本測試和單元測試共用的拒收規則樣本，以及 skill 觸發評估（`skill-eval/`，手動執行，不在 CI 中）。
 - `template/`：資料 repo 的起始檔案（母本）：`.gitattributes`、`README.md`（格式說明，以及如何手動讀寫資料庫）和資料庫 README 的 Procedures 一節所連結的維護程序。資料 repo 會保留一份副本，讓它在沒有 TopicTree 時仍然看得懂；發布的版本若改了 `template/`，就到資料 repo 開一個 pull request 更新那份副本。資料庫的 `topictree.yaml` 由 `topictree init` 寫入。
 - `.github/workflows/release.yml`：發布 Release 時，從它的標籤建置五個執行檔，把它們和 `SHA256SUMS` 附到 Release 上。
-- `.github/workflows/pages.yml` 把已發布標籤中的 `install.sh` 放上 GitHub Pages。
+- `.github/workflows/pages.yml` 從 Release 標籤中的 `site/` 建置英文和繁體中文產品頁，並和同一標籤的 `install.sh` 一起發布到 GitHub Pages。
 - `.github/workflows/ci.yml`：以 `main` 為目標分支的 pull request，以及推送到 `main` 時，在 Ubuntu 上執行單元測試、腳本測試和分組的案例測試，另有一個 Windows job。
 - `.github/pull_request_template.md`：新 pull request 的檢查清單。
 - `install.sh`：從 Release，或從存有 Release 檔案的本機資料夾（`--from <folder>`），一條指令安裝 `topictree` 指令（見 README 的「安裝」）。由 Pages 提供；repo 的 Pages 來源設為「GitHub Actions」（Settings → Pages）。
+- `site/` 包含靜態產品頁的英文和繁體中文內容、共用的範本、資產和字型、Python 建置腳本和它的測試（`test_build.py`）。見[產品頁的 README](../site/README.md)。
 - `docs/`：給使用 TopicTree 的人看的使用指南（`guide.md`）和本文件。
 - `CONTRIBUTING.md`：如何提出變更。
 - 翻譯：與根目錄 `README.md` 並列的 `README.zh-TW.md`、與 `CONTRIBUTING.md` 並列的 `CONTRIBUTING.zh-TW.md`、與 `guide.md` 並列的 `guide.zh-TW.md`，以及與本文件並列的 `development.zh-TW.md`。
@@ -44,6 +45,7 @@
 | Claude 權限項目 | `topictree setup claude` 會補上缺少的項目並保留既有項目。新增時，請使用者執行該指令。移除或替換時，在 Release 說明中列出 `settings.json` 裡要清理的確切清單和項目，並在舊項目仍存在的情況下測試升級步驟。 |
 | `template/` | 在 Release 說明中記載變更，並在發布後開 pull request 更新各資料 repo 的副本。 |
 | `install.sh` | 更新 `tests/test.sh` 的安裝測試並以 `TSH=dash` 執行。視需要更新根目錄兩份 README 的安裝段落。 |
+| 產品頁（`site/`）或程式輸出 | 修改產品頁時，同步更新 `site/content.json` 和 `site/content.zh-TW.json`。確認每句話仍符合程式的行為，再建置頁面並打開兩個語言的版本（見 `site/README.md`）。 |
 | repo 的建置、測試或發布方式 | 更新 `docs/development.md` 和 `docs/development.zh-TW.md`。檢查項目有變時，也更新 `CONTRIBUTING.md` 和 `CONTRIBUTING.zh-TW.md`。 |
 | Go 建置映像檔或最低 Go 版本 | 更換映像檔時，更新「建置」一節與 `.github/workflows/release.yml` 的映像檔標籤。提高最低版本時，更新 `go/go.mod` 的 `go` 指示，並確認建置映像檔符合要求。 |
 | Go 相依套件 | 變更相依套件需求後，執行 `(cd go && go mod tidy && go mod vendor)`，並讓 `go/go.mod`、`go/go.sum` 與 `go/vendor/` 保持同步，供使用 vendor 的建置使用。 |
@@ -83,9 +85,11 @@ CI 使用 Go 1.27.3，在 `go/` 執行 `go vet ./...` 和 `go test -race -timeou
 ## 發布
 
 1. 在發布用的分支中更新 `go/main.go` 的版本號，並用 `grep -rFn '<old version>' tests/cases` 搜尋測試資料。更新使用當前執行檔版本號的預期結果，包括範本標記和 rebase 輸出，並保留測試資料中的歷史版本號。重新產生並檢查 `go/testdata/surface.txt`、重新建置和執行測試，再由擁有者將 pull request 合併進 `main`。
+
+   在發布用的 pull request 中，更新英文和繁體中文產品頁的文字，以反映這次 Release 的新增或變更，且只描述該 Release 實際提供的內容。
 2. 擁有者從 `main` 發布 GitHub Release，標籤是 `v` 加上 `go/main.go` 的版本號。Release 說明應請使用者依更新表移除淘汰的權限項目，新增或替換時重新執行 `topictree setup claude`，用 `topictree skill diff <template>` 檢查他們已複製的範本有何變更，並在 `template/` 有變時更新其副本。設定時會以已知且已儲存的基底為準回報範本變更，複製過的政策會繼續生效，直到資料庫擁有者檢查並編輯它。
 3. workflow 會檢查標籤、建置五個執行檔並檢查各自內含的原始碼校驗和。這個階段若失敗，會在上傳前停止。`gh release upload --clobber` 會先刪除要替換的資產，且沒有回復機制，因此上傳失敗可能造成資產缺漏或不一致。擁有者先將資產下載到空資料夾，確認五個預期的執行檔齊全，且都列在 `SHA256SUMS` 中，再於該處執行 `sha256sum -c SHA256SUMS`，確認後才引導使用者使用該 Release。驗證失敗時，擁有者對同一個標籤重跑資產 workflow 以替換整組資產，再重新下載並驗證。
-4. Pages workflow 會發布標籤中的 `install.sh`。從 Release 資產安裝執行檔後，`install.sh` 會嘗試用 `topictree setup claude --skills` 只更新 skill，需要一個資料庫和已存在的 Claude Code 設定資料夾。更新失敗時，安裝腳本會回報、保留執行檔，並以成功狀態結束。設定過程可能保留受保護的 skill，包括來自較新版本的 skill。若更新失敗，請解決回報的問題後重試 `topictree setup claude --skills`。以其他方式升級後，用 `topictree status` 檢查 skill 是否有差異，再執行同一個指令更新 skill。
+4. Pages workflow 簽出 Release 標籤，並以 Python 3 建置其中的 `site/`。英文版發布到 `index.html`，繁體中文版發布到 `zh-TW/index.html`，兩頁共用資產。標籤中的 `install.sh` 發布到 `https://kitsprout.github.io/topictree/install.sh`。從 Release 資產安裝執行檔後，`install.sh` 會嘗試用 `topictree setup claude --skills` 只更新 skill，需要一個資料庫和已存在的 Claude Code 設定資料夾。更新失敗時，安裝腳本會回報、保留執行檔，並以成功狀態結束。設定過程可能保留受保護的 skill，包括來自較新版本的 skill。若更新失敗，請解決回報的問題後重試 `topictree setup claude --skills`。以其他方式升級後，用 `topictree status` 檢查 skill 是否有差異，再執行同一個指令更新 skill。
 
 ## 慣例
 

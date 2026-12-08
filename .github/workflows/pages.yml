@@ -1,5 +1,5 @@
-# Publishes install.sh, as the published Release's tag holds it, to GitHub
-# Pages, so that one command installs the topictree command:
+# Builds the product page from the published Release's tag and publishes it,
+# its assets, and the tag's install.sh to GitHub Pages. Install with:
 #   curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 # The repository's Pages source must be "GitHub Actions" (Settings, Pages).
 # It can also be run by hand for the latest Release.
@@ -42,16 +42,20 @@ jobs:
         with:
           ref: ${{ steps.tag.outputs.tag }}
 
-      - name: Put install.sh in the site
+      - name: Build the product page
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          mkdir site
-          cp install.sh site/install.sh
+          revision=$(git rev-parse --short HEAD)
+          build_date=$(date -u +%Y-%m-%d)
+          python3 site/build.py --output pages-out --install-sh install.sh \
+            --version "${TAG#v}" --revision "$revision" --date "$build_date"
 
       - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: pages-out
 
       - id: deploy
         uses: actions/deploy-pages@v5
