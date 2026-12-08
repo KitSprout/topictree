@@ -31,3 +31,4 @@ Results can differ between Claude Code versions and models; the output names bot
 ## Results
 
 - `baseline-0.12.0.txt`: the 0.12.0 skill, 14 of 18. Every `should` query loads it; four near misses load it too (a UPS rating, a unit test, measuring Wi-Fi, a NAS script).
+- `result-0.13.0.txt`: the 0.13.0 skill, 15 of 18. Every `should` query loads it; three near misses still load it (the UPS rating, measuring Wi-Fi, the NAS script).
