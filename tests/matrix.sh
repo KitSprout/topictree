@@ -60,8 +60,9 @@ fi
 if [ -z "$J" ]; then
 	# The shells' case runners share docker's CPUs.
 	case $ncpu in '' | *[!0-9]*) ncpu=4 ;; esac
-	[ "$shells" -ge 1 ] || shells=1
-	J=$((ncpu / shells))
+	n=$shells
+	[ "$n" -ge 1 ] || n=1
+	J=$((ncpu / n))
 	[ "$J" -ge 1 ] || J=1
 fi
 case $J in '' | *[!0-9]* | 0*) usage ;; esac
@@ -73,7 +74,7 @@ if [ -z "${GO_IMAGE:-}" ]; then
 	}
 	GO_IMAGE=golang:$v
 fi
-[ -n "$LOGS" ] || LOGS="$ROOT/bin/matrix/$(date -u +%Y%m%d-%H%M%S)"
+[ -n "$LOGS" ] || LOGS="$ROOT/bin/matrix/$(date -u +%Y%m%d-%H%M%S)-$$"
 mkdir -p "$LOGS" || exit 1
 LOGS=$(cd "$LOGS" && pwd -P)
 SUMMARY="$LOGS/summary.txt"
@@ -132,15 +133,18 @@ say "matrix: logs in $LOGS"
 start=$(date +%s)
 elapsed() { echo "$(($(date +%s) - $1))s"; }
 
-# The binaries, built once in the Go image (all five: test.sh checks each).
-mkdir "$SNAP/repo/bin"
-t=$(date +%s)
-if docker run --rm --label "$LABEL" -e GOTOOLCHAIN=local -v "$SNAP/repo/go:/src:ro" "$GO_IMAGE" sh /src/build.sh --tar 2>"$LOGS/build.log" |
-	tar -xf - -C "$SNAP/repo/bin" && [ -n "$(ls "$SNAP/repo/bin")" ]; then
-	say "ok   build ($(elapsed "$t"))"
-else
-	say "FAIL build ($(elapsed "$t")): see build.log"
-	exit 1
+# The binaries, built once in the Go image (all five: test.sh checks each);
+# the unit tests alone need none.
+if [ "$shells" -gt 0 ]; then
+	mkdir "$SNAP/repo/bin"
+	t=$(date +%s)
+	if docker run --rm --label "$LABEL" -e GOTOOLCHAIN=local -v "$SNAP/repo/go:/src:ro" "$GO_IMAGE" sh /src/build.sh --tar 2>"$LOGS/build.log" |
+		tar -xf - -C "$SNAP/repo/bin" && [ -n "$(ls "$SNAP/repo/bin")" ]; then
+		say "ok   build ($(elapsed "$t"))"
+	else
+		say "FAIL build ($(elapsed "$t")): see build.log"
+		exit 1
+	fi
 fi
 
 BUSYBOX_IMAGE=
