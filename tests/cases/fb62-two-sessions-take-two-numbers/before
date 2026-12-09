@@ -1,3 +1,4 @@
 . "$(dirname "$0")/../../after-lib.sh"
-TT_ENV="TT_TEST_HOLD=3 TT_TEST_HOLD_MARK=$1/../held" tt "$1" add task --title "Sweep the porch" --topic home </dev/null >/dev/null 2>&1 &
+# The marker's path goes in the environment as it is: TT_ENV is split at spaces.
+(export TT_TEST_HOLD_MARK="$1/../held"; TT_ENV="TT_TEST_HOLD=3" tt "$1" add task --title "Sweep the porch" --topic home </dev/null >/dev/null 2>&1) &
 wait_for "$1/../held" || exit 1
