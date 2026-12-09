@@ -17,7 +17,7 @@
 # in the Go image of the version CI uses (GO_IMAGE overrides it). Every entry
 # runs in containers of its own, all at once; -j is the case runners per shell
 # (default: the CPUs docker has, shared out among the shells). The logs,
-# summary.txt and the run folder of a failed suite (<entry>-run.tar) go to
+# summary.txt and the run folder of a failed suite (<entry>-<test|cases>-run.tar) go to
 # the log folder (default bin/matrix/<time>-<pid>/). Exits 0 only when every suite
 # passed. The busybox image is built once per version of its Dockerfile;
 # docker rmi topictree-tests-busybox:<tag> makes the next run build it anew.
