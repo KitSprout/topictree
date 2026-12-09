@@ -6,7 +6,7 @@ How the program repository is laid out, built, tested and released, and what a c
 
 ## Layout
 
-- `go/`: the Go source, the refusal patterns (`patterns.txt`, compiled in), the texts for assistants (`assistant/`, compiled in), the vendored modules (`vendor/`, part of the source), the unit tests and `build.sh`.
+- `go/`: the Go source, the refusal patterns (`patterns.txt`, compiled in), the texts for assistants (`assistant/`, compiled in), the vendored modules (`vendor/`, part of the source), the program's own leaf packages (`internal/`: `filelock`, `atomicfile`, `userconf`, `gitrun`), the unit tests and `build.sh`.
   - `assistant/core/`: the skill's mechanics (`SKILL.md`, `folder.md`, `stops.md`), its description's triggers (`description.md`, first line) and the rules every store shares (`rules.md`, its `- ` lines; `topictree settings` prints them and `setup claude` lists them in the skill's body).
   - `assistant/templates/`: the policy templates (`decisions.md`, `notes-tasks.md`, `topics.md`, `topic-pages.md`), each opening with its `when:` line, and `description.md`, the policy triggers of the skill's description, used for a store without its own `description.md`. A store may copy a template into its own `skills/` folder (`topictree skill copy`); `topictree setup claude` assembles the core, the store's policy files and its own files into the skills it installs.
 - `tests/`: the tests' launcher (`bin/topictree`, which runs the binary for the machine from the repository's `bin/`), the scripted suite (`test.sh`, which also tests `install.sh` and builds the product page), the cases (`cases.sh`, with one folder per case under `cases/` and the example stores they share under `stores/`), the pattern samples the suite shares with the unit tests, and the skill triggering evaluation (`skill-eval/`, run by hand, not in CI).
@@ -55,7 +55,7 @@ The version in `go/main.go` changes only in the release pull request (Releasing)
 
 ## Building
 
-Tests run binaries from the git-ignored `bin/` folder. Both shell suites compare `topictree version --source` with `go/build.sh --sum` and count a mismatch as a test failure while continuing. In path order, the checksum hashes paths relative to `go/` and file contents for `go/go.mod`, `go/go.sum`, `go/patterns.txt`, top-level non-test `go/*.go` files and every regular file under `go/assistant/` and `go/vendor/`. Rebuild after changes to these inputs, and after changes to the build recipe (`go/build.sh`) or toolchain, which the checksum does not cover. With Go installed, build all targets from the repository root.
+Tests run binaries from the git-ignored `bin/` folder. Both shell suites compare `topictree version --source` with `go/build.sh --sum` and count a mismatch as a test failure while continuing. In path order, the checksum hashes paths relative to `go/` and file contents for `go/go.mod`, `go/go.sum`, `go/patterns.txt`, top-level non-test `go/*.go` files, non-test `.go` files under `go/internal/` and every regular file under `go/assistant/` and `go/vendor/`. Rebuild after changes to these inputs, and after changes to the build recipe (`go/build.sh`) or toolchain, which the checksum does not cover. With Go installed, build all targets from the repository root.
 
 ```
 sh go/build.sh bin

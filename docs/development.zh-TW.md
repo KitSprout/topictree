@@ -6,7 +6,7 @@
 
 ## Repo 結構
 
-- `go/`：Go 原始碼、拒收規則（`patterns.txt`，編譯進程式）、給助手的文字（`assistant/`，編譯進程式）、vendor 進來的模組（`vendor/`，屬於原始碼的一部分）、單元測試和 `build.sh`。
+- `go/`：Go 原始碼、拒收規則（`patterns.txt`，編譯進程式）、給助手的文字（`assistant/`，編譯進程式）、vendor 進來的模組（`vendor/`，屬於原始碼的一部分）、程式自己的底層套件（`internal/`：`filelock`、`atomicfile`、`userconf`、`gitrun`）、單元測試和 `build.sh`。
   - `assistant/core/`：skill 的機制部分（`SKILL.md`、`folder.md`、`stops.md`）、描述的觸發句（`description.md` 第一行），以及每個資料庫共通的規則（`rules.md` 裡 `- ` 開頭的各行；`topictree settings` 會印出，`setup claude` 會列在 skill 本文裡）。
   - `assistant/templates/`：政策範本（`decisions.md`、`notes-tasks.md`、`topics.md`、`topic-pages.md`），各以 `when:` 那一行開頭；以及 `description.md`，skill 描述中的政策觸發句，用於沒有自己 `description.md` 的資料庫。資料庫可以把範本複製到自己的 `skills/` 資料夾（`topictree skill copy`）；`topictree setup claude` 會把核心、資料庫的政策檔和它自己的檔案組成要安裝的 skill。
 - `tests/`：測試用的啟動程式（`bin/topictree`，執行 repo 的 `bin/` 裡這台機器用的執行檔）、腳本測試（`test.sh`，也測試 `install.sh` 並建置產品頁）、案例測試（`cases.sh`，每個案例在 `cases/` 底下一個資料夾，共用的範例資料庫在 `stores/`），腳本測試和單元測試共用的拒收規則樣本，以及 skill 觸發評估（`skill-eval/`，手動執行，不在 CI 中）。
@@ -55,7 +55,7 @@
 
 ## 建置
 
-測試執行 git 忽略的 `bin/` 資料夾中的執行檔。兩套 shell 測試都會比對 `topictree version --source` 和 `go/build.sh --sum`，不一致時記為測試失敗並繼續執行。校驗和依路徑順序計算，納入各檔案相對於 `go/` 的路徑及內容，包括 `go/go.mod`、`go/go.sum`、`go/patterns.txt`、頂層非測試的 `go/*.go`，以及 `go/assistant/` 和 `go/vendor/` 下的每個一般檔案。這些輸入有變時要重新建置，建置方式（`go/build.sh`）或工具鏈有變時也要重新建置，因為校驗和未涵蓋後兩者。已安裝 Go 時，在 repo 根目錄建置所有目標。
+測試執行 git 忽略的 `bin/` 資料夾中的執行檔。兩套 shell 測試都會比對 `topictree version --source` 和 `go/build.sh --sum`，不一致時記為測試失敗並繼續執行。校驗和依路徑順序計算，納入各檔案相對於 `go/` 的路徑及內容，包括 `go/go.mod`、`go/go.sum`、`go/patterns.txt`、頂層非測試的 `go/*.go`、`go/internal/` 下非測試的 `.go` 檔，以及 `go/assistant/` 和 `go/vendor/` 下的每個一般檔案。這些輸入有變時要重新建置，建置方式（`go/build.sh`）或工具鏈有變時也要重新建置，因為校驗和未涵蓋後兩者。已安裝 Go 時，在 repo 根目錄建置所有目標。
 
 ```
 sh go/build.sh bin
