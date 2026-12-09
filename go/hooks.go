@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"topictree/internal/atomicfile"
 )
 
 // TopicTree's hook line.
@@ -169,7 +170,7 @@ func (s *State) installHooks() {
 		if b, err := os.ReadFile(p); err == nil && string(b) == hookFile(e) {
 			continue
 		}
-		if err := writeAtomic(p, []byte(hookFile(e)), 0o755); err != nil {
+		if err := atomicfile.Write(p, []byte(hookFile(e)), 0o755); err != nil {
 			die("cannot write the %s hook: %v", e, err)
 		}
 	}

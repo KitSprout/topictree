@@ -1,6 +1,7 @@
 package main
 
 import (
+	"topictree/internal/atomicfile"
 	"topictree/internal/filelock"
 
 	"bytes"
@@ -365,7 +366,7 @@ func (s *State) land(start, head string) {
 		}
 		mark.WriteString(p + "\t" + stood + "\n")
 	}
-	if err := writeAtomic(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
 		die("batch: cannot write in the store folder's git folder: %v. No write of the batch is written.", err)
 	}
 	if _, err := git("update-ref", "-m", "topictree batch: "+strconv.Itoa(countRange(start, head))+" commits", s.headRef(), head, start); err != nil {

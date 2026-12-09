@@ -2053,6 +2053,8 @@ assistantText:
     /
 atAssistantDomain:
     @
+atomicfile.Write:
+    .*.tmp
 authorEnv:
     GIT_AUTHOR_NAME=
     GIT_AUTHOR_EMAIL=
@@ -3926,14 +3928,6 @@ composeMessage:
     Topic: 
     Session: 
     Job: 
-configFile:
-    topictree
-    config
-configLines:
-    \r\n
-    \n
-configValue:
-     in 
 configuredBranch:
     config
     --local
@@ -4327,10 +4321,6 @@ draft.render:
       - 
     : 
     clear:\n
-dropConfigLine:
-    =
-    #
-    \n
 dropPathspecEnv:
     GIT_GLOB_PATHSPECS
     GIT_NOGLOB_PATHSPECS
@@ -9167,14 +9157,6 @@ readCommittedCommandsFile:
     Git did not return the size of %q
     show
     Git returned incomplete contents for %q
-readConfig:
-    \r\n
-    \n
-    #
-    =
-readConfigStrict:
-    #
-    =
 readConfirmed:
     \n
 readDiskCommandsFile:
@@ -9827,11 +9809,6 @@ seriesOf:
 sessionName:
     CLAUDECODE
     CLAUDE_CODE_ENTRYPOINT
-setConfigLine:
-    =
-    #
-    # TopicTree's settings for this user on this machine (topictree init --dir writes store_dir).
-    \n
 setFields:
     update
     parent
@@ -10855,6 +10832,33 @@ userWarned:
     ; a correction is a later record
     ; set its 
     ; the commit is the user's, so it is not refused; topictree check changes lists it
+userconf.DropLine:
+    =
+    #
+    \n
+userconf.Lines:
+    \r\n
+    \n
+userconf.Path:
+    topictree
+    config
+userconf.Read:
+    \r\n
+    \n
+    #
+    =
+userconf.ReadStrict:
+    #
+    =
+userconf.SetLine:
+    =
+    #
+    # TopicTree's settings for this user on this machine (topictree init --dir writes store_dir).
+    \n
+userconf.Value:
+     in 
+userconf.With:
+    .lock
 uses:
     {
     }
@@ -11015,8 +11019,6 @@ withBox:
      would no longer be read as a page
     checkbox
     the checkbox written under '%s' is not read as a checkbox
-withConfig:
-    .lock
 withEntry:
     %s has no line '%s', which starts that entry section; add the line by hand and check the page in with topictree checkin %s
     time
@@ -11192,8 +11194,6 @@ worktreePush:
     Pushed %s (%s commit(s) beyond %s). Next: topictree pr create %s.
 worktreeWay:
     make the change in a worktree (topictree worktree add <name>), where the user's merge of the pull request confirms it
-writeAtomic:
-    .*.tmp
 writeFix:
     rec-cycle
     name another home.
@@ -11322,14 +11322,14 @@ wtNameOK:
     dev
 
 == format 2 sources: imports
-batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time topictree/internal/filelock
+batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock
 catalog.go: sort strings
-chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings
+chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings topictree/internal/userconf
 chat_unix.go: fmt os syscall
 chat_windows.go: errors os os/exec os/signal
 check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp sort strings
 cmdcheck.go: bytes encoding/json errors fmt io os os/exec path/filepath slices sort strconv strings time
-cmdconfirmed.go: fmt maps os path/filepath slices strings
+cmdconfirmed.go: fmt maps os path/filepath slices strings topictree/internal/atomicfile
 cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io regexp strconv strings time unicode
 cmdkinds.go: fmt io strings unicode/utf8
 cmdlist.go: fmt maps path/filepath slices strconv strings unicode unicode/utf8
@@ -11338,51 +11338,52 @@ cmdread.go: fmt io os path/filepath regexp sort strconv strings time
 cmdrun.go: errors fmt maps os os/exec os/signal path/filepath runtime slices strconv strings syscall
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
 cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
-commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings
+commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/userconf
 commit.go: fmt os regexp strings
-config.go: os path/filepath strings topictree/internal/filelock
+internal/userconf/userconf.go: os path/filepath strings topictree/internal/atomicfile topictree/internal/filelock
+internal/atomicfile/atomicfile.go: os path/filepath
 help.go: fmt slices strings unicode/utf8
-hooks.go: fmt os path/filepath runtime sort strings
+hooks.go: fmt os path/filepath runtime sort strings topictree/internal/atomicfile
 output.go: io os
 internal/filelock/beside.go: errors fmt os path/filepath time
-copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/filelock
-done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings
+copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock
+done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 findwhere.go: fmt math/big regexp slices strings
 format3.go: fmt go.yaml.in/yaml/v3 io os path/filepath regexp sort strings
 git.go: bytes context errors fmt os os/exec strconv strings time unicode/utf8
-gitcmd.go: fmt os os/exec regexp sort strings
-index.go: crypto/sha1 encoding/binary encoding/hex fmt hash/fnv os path/filepath sort strconv strings
+gitcmd.go: fmt os os/exec regexp sort strings topictree/internal/atomicfile
+index.go: crypto/sha1 encoding/binary encoding/hex fmt hash/fnv os path/filepath sort strconv strings topictree/internal/atomicfile
 indexfacts.go: fmt sort strconv strings
 indexuse.go: fmt os path/filepath sort strconv strings
 linkcheck.go: fmt io/fs net/url os path path/filepath regexp sort strings
 lists.go: sort strconv strings
-listwrite.go: errors fmt io io/fs os path path/filepath sort strings
+listwrite.go: errors fmt io io/fs os path path/filepath sort strings topictree/internal/atomicfile
 lookups.go: sort strconv strings unicode
-main.go: fmt io os os/exec path/filepath strconv strings time
+main.go: fmt io os os/exec path/filepath strconv strings time topictree/internal/userconf
 modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strings
 names.go: regexp strings
 pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp slices sort strconv strings unicode/utf8
 pagewrite.go: fmt golang.org/x/text/unicode/norm reflect regexp strings time unicode/utf8
 pathtrust_unix.go: os path/filepath strings syscall
 pathtrust_windows.go: 
-pr.go: context encoding/json fmt os os/exec path/filepath regexp strings time
-prbranch.go: errors fmt io/fs os path/filepath sort strings
+pr.go: context encoding/json fmt os os/exec path/filepath regexp strings time topictree/internal/atomicfile topictree/internal/userconf
+prbranch.go: errors fmt io/fs os path/filepath sort strings topictree/internal/atomicfile
 problems.go: fmt sort strings unicode unicode/utf8
-proposal.go: bytes crypto/sha256 encoding/gob encoding/hex fmt io os path/filepath regexp sort strconv strings time
+proposal.go: bytes crypto/sha256 encoding/gob encoding/hex fmt io os path/filepath regexp sort strconv strings time topictree/internal/atomicfile
 record.go: fmt math/rand/v2 path/filepath regexp strconv strings time unicode
 recordfile.go: errors fmt go.yaml.in/yaml/v3 io math/big path regexp sort strconv strings time
 routes.go: fmt os sort strings
-rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings topictree/internal/filelock
+rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
 scoped.go: path/filepath sort strconv strings time
 gone2.go: 
-reads3.go: encoding/json fmt os path/filepath strconv strings time
+reads3.go: encoding/json fmt os path/filepath strconv strings time topictree/internal/atomicfile
 refuse.go: go.yaml.in/yaml/v3 regexp sort strings
-resolve.go: fmt os path/filepath sort strconv strings time
+resolve.go: fmt os path/filepath sort strconv strings time topictree/internal/atomicfile
 scancache.go: crypto/sha1 encoding/hex os path/filepath sort strconv strings
 settings.go: errors fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm io os regexp strconv strings time time/tzdata unicode
-setup.go: os path/filepath regexp sort strings
-skill_install.go: bytes encoding/json fmt maps os path path/filepath slices strings
-skill_templates.go: bytes fmt os path/filepath strings
+setup.go: os path/filepath regexp sort strings topictree/internal/userconf
+skill_install.go: bytes encoding/json fmt maps os path path/filepath slices strings topictree/internal/atomicfile
+skill_templates.go: bytes fmt os path/filepath strings topictree/internal/atomicfile
 skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
 source.go: fmt golang.org/x/text/unicode/norm os path slices sort strconv strings time
 stateneeds.go: fmt strings
@@ -11390,9 +11391,9 @@ stdin.go: fmt os time
 stdin_other.go: os
 stdin_peek.go: os runtime syscall unsafe
 store.go: crypto/sha256 encoding/hex fmt io sort strings
-stores.go: bytes crypto/sha256 encoding/hex encoding/json fmt os os/exec path/filepath regexp runtime sort strings
-sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time
-tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time
+stores.go: bytes crypto/sha256 encoding/hex encoding/json fmt os os/exec path/filepath regexp runtime sort strings topictree/internal/atomicfile topictree/internal/userconf
+sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile
+tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile
 totals.go: fmt io math/big sort strconv strings time
 treecheck.go: fmt regexp sort strings
 write.go: fmt golang.org/x/text/unicode/norm os path/filepath sort strings time

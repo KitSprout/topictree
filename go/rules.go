@@ -1,6 +1,7 @@
 package main
 
 import (
+	"topictree/internal/atomicfile"
 	"topictree/internal/filelock"
 
 	"bufio"
@@ -379,7 +380,7 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 	} else if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, "", err
 	}
-	if err := writeAtomic(path, out.Bytes(), mode); err != nil {
+	if err := atomicfile.Write(path, out.Bytes(), mode); err != nil {
 		return nil, backup, err
 	}
 	return added, backup, nil

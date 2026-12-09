@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -1323,7 +1324,7 @@ func (s *State) replaceOwn(fromPath, from, to, toPath string, content []byte) er
 		}
 		mark.WriteString(p + "\t" + stood + "\n")
 	}
-	if err := writeAtomic(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
 		return fmt.Errorf("cannot write in the store folder's git folder: %v", err)
 	}
 	if _, err := git("update-ref", "-m", "topictree: this call's own commit written again", s.headRef(), next, head); err != nil {
@@ -1543,7 +1544,7 @@ func (s *State) renumberCommit(c *numberClash) (string, string, error) {
 		}
 		mark.WriteString(p + "\t" + stood + "\n")
 	}
-	if err := writeAtomic(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
 		return "", "", fmt.Errorf("cannot write in the store folder's git folder: %v", err)
 	}
 	expectHead = head
@@ -1695,7 +1696,7 @@ func (s *State) renumberHistory(c *numberClash) (string, string, error) {
 		}
 		mark.WriteString(p + "\t" + stood + "\n")
 	}
-	if err := writeAtomic(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
 		return "", "", fmt.Errorf("cannot write in the store folder's git folder: %v", err)
 	}
 	if _, err := git("update-ref", "-m", "topictree: renumber "+c.ours, "HEAD", onto, head); err != nil {

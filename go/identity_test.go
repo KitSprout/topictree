@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"topictree/internal/userconf"
 )
 
 // clearAgentRun leaves a test outside every agent run: no agent's shell, no
@@ -38,7 +39,7 @@ func TestAssistantIdentity(t *testing.T) {
 	if n, m, ok := assistantIdentity(); !ok || n != "assistant-nas" || m != "assistant-nas@assistant.topictree.invalid" {
 		t.Errorf("a config folder without a name: %q %q %v", n, m, ok)
 	}
-	if _, _, err := saveConfig(nameKey(d), "claude-mac"); err != nil {
+	if _, _, err := userconf.Save(nameKey(d), "claude-mac"); err != nil {
 		t.Fatal(err)
 	}
 	if n, m, ok := assistantIdentity(); !ok || n != "claude-mac" || m != "claude-mac@assistant.topictree.invalid" {

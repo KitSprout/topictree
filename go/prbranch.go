@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"topictree/internal/atomicfile"
 )
 
 // The branch of a pr write. Where
@@ -46,7 +47,7 @@ func (s *State) savePR(p *prBranchInfo) error {
 	if err := os.MkdirAll(s.prDir(), 0o755); err != nil {
 		return err
 	}
-	return writeAtomic(filepath.Join(s.prDir(), p.id), []byte(b.String()), 0o644)
+	return atomicfile.Write(filepath.Join(s.prDir(), p.id), []byte(b.String()), 0o644)
 }
 
 // prBranches lists the pr writes' branches this store folder keeps, oldest first.
@@ -461,7 +462,7 @@ func prCreateBranch(branch string) {
 		say("note: the description has no disclosure line; an assistant ends it with \"🤖 Written by an AI assistant (the assistant product's name, such as Claude Code).\" (or \"Written with\").")
 	}
 	f := st.tt("pr-body")
-	if err := writeAtomic(f, []byte(body+"\n"), 0o644); err != nil {
+	if err := atomicfile.Write(f, []byte(body+"\n"), 0o644); err != nil {
 		die("cannot write the description: %v", err)
 	}
 	defer os.Remove(f)

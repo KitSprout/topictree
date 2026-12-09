@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"topictree/internal/atomicfile"
 )
 
 // TopicTree's own credential on a machine: an SSH key beside the folder
@@ -119,7 +120,7 @@ func (s *State) setupKey() {
 		made = true
 	}
 	_ = os.Chmod(s.keyFile(), 0o600)
-	if err := writeAtomic(filepath.Join(dir, "known_hosts"), []byte(githubHostKeys), 0o644); err != nil {
+	if err := atomicfile.Write(filepath.Join(dir, "known_hosts"), []byte(githubHostKeys), 0o644); err != nil {
 		die("cannot write %s: %v", filepath.Join(dir, "known_hosts"), err)
 	}
 	pub, err := os.ReadFile(s.keyFile() + ".pub")

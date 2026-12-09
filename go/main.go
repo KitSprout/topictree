@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/userconf"
 )
 
 const (
@@ -730,13 +731,13 @@ func cmdInit(args []string) {
 	}
 	say("TopicTree store folder %s: host %s, branch %s.", st.copy, st.host, st.branch)
 	if o.dir != "" && plan.name == "" {
-		if changed, old, err := saveConfig("store_dir", st.copy); err != nil {
-			say("note: could not save the store folder's path in %s (%v); later calls cannot find the store folder.", configFile(), err)
+		if changed, old, err := userconf.Save("store_dir", st.copy); err != nil {
+			say("note: could not save the store folder's path in %s (%v); later calls cannot find the store folder.", userconf.Path(), err)
 		} else if changed && old != "" && filepath.Clean(old) != st.copy {
 			// a re-run that replaces a saved path says so
-			say("Saved the store folder's path in %s, replacing %s; later calls read it there.", configFile(), old)
+			say("Saved the store folder's path in %s, replacing %s; later calls read it there.", userconf.Path(), old)
 		} else if changed {
-			say("Saved the store folder's path in %s; later calls read it there.", configFile())
+			say("Saved the store folder's path in %s; later calls read it there.", userconf.Path())
 		}
 	}
 	plan.save(st.copy)
@@ -823,7 +824,7 @@ func initGH() {
 		initGlab()
 		return
 	}
-	if p := cfg("TOPICTREE_GH", "gh"); p != "" {
+	if p := userconf.Get("TOPICTREE_GH", "gh"); p != "" {
 		say("gh for topictree pr: %s (TOPICTREE_GH or gh in TopicTree's config file).", p)
 	} else if p, err := exec.LookPath("gh"); err == nil {
 		say("gh for topictree pr: %s (on the PATH).", p)
@@ -840,7 +841,7 @@ func initGlab() {
 	if o := glabCreateOptions(); len(o) > 0 {
 		extra = ", with these extra options for mr create (TOPICTREE_GLAB_CREATE or glab_create in TopicTree's config file): " + strings.Join(o, " ")
 	}
-	if p := cfg("TOPICTREE_GLAB", "glab"); p != "" {
+	if p := userconf.Get("TOPICTREE_GLAB", "glab"); p != "" {
 		say("glab for topictree pr: %s (TOPICTREE_GLAB or glab in TopicTree's config file)%s", p, extra)
 	} else if p, err := exec.LookPath("glab"); err == nil {
 		say("glab for topictree pr: %s (on the PATH)%s", p, extra)

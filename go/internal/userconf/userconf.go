@@ -1,6 +1,15 @@
-package main
+// Package userconf reads and writes TopicTree's own per-user config file:
+// topictree init --dir saves the store folder's path there, and every later
+// call reads it, so no shell profile, plugin or agent has to pass the path. The file holds key=value
+// lines; a line starting with # is a comment.
+//
+// Keys read: store_dir; commit_name:<Claude config folder> (topictree
+// identity); and for topictree pr gh, gh_config, glab, glab_config and
+// glab_create (each overridden by its TOPICTREE_ variable).
+package userconf
 
 import (
+	"topictree/internal/atomicfile"
 	"topictree/internal/filelock"
 
 	"os"
@@ -8,20 +17,11 @@ import (
 	"strings"
 )
 
-// TopicTree's own per-user config file: topictree init --dir saves the
-// store folder's path there, and every later call reads it, so no shell
-// profile, plugin or agent has to pass the path. The file holds key=value
-// lines; a line starting with # is a comment.
-//
-// Keys read: store_dir; commit_name:<Claude config folder> (topictree
-// identity); and for topictree pr gh, gh_config, glab, glab_config and
-// glab_create (each overridden by its TOPICTREE_ variable).
-
-// configFile is the config file's path: <the user's config folder>/topictree/config
+// Path is the config file's path: <the user's config folder>/topictree/config
 // (Go's os.UserConfigDir: $XDG_CONFIG_HOME or ~/.config on Linux,
 // ~/Library/Application Support on macOS, %AppData% on Windows), or "" when
 // the system names no config folder.
-func configFile() string {
+func Path() string {
 	d, err := os.UserConfigDir()
 	if err != nil || d == "" {
 		return ""
@@ -29,11 +29,11 @@ func configFile() string {
 	return filepath.Join(d, "topictree", "config")
 }
 
-// readConfig reads the config file's keys; a missing or unreadable file reads
+// Read reads the config file's keys; a missing or unreadable file reads
 // as empty.
-func readConfig() map[string]string {
+func Read() map[string]string {
 	out := map[string]string{}
-	f := configFile()
+	f := Path()
 	if f == "" {
 		return out
 	}
@@ -53,33 +53,33 @@ func readConfig() map[string]string {
 	return out
 }
 
-// configValue is a setting: its TOPICTREE_ variable when set, else the config
+// Value is a setting: its TOPICTREE_ variable when set, else the config
 // file's key; name says where it came from.
-func configValue(env, key string) (value, name string) {
+func Value(env, key string) (value, name string) {
 	if v := os.Getenv(env); v != "" {
 		return v, env
 	}
-	if v := readConfig()[key]; v != "" {
-		return v, key + " in " + configFile()
+	if v := Read()[key]; v != "" {
+		return v, key + " in " + Path()
 	}
 	return "", env
 }
 
-// saveConfig sets one key in the config file, keeping its other lines, and
+// Save sets one key in the config file, keeping its other lines, and
 // reports whether the file changed and the value the key had, read under the
 // file's lock.
-func saveConfig(key, value string) (changed bool, old string, err error) {
-	err = withConfig(func() error {
-		changed, old, err = setConfigLine(key, value)
+func Save(key, value string) (changed bool, old string, err error) {
+	err = With(func() error {
+		changed, old, err = SetLine(key, value)
 		return err
 	})
 	return changed, old, err
 }
 
-// withConfig runs f holding the config file's lock, so that calls changing the
+// With runs f holding the config file's lock, so that calls changing the
 // file at once each keep their change.
-func withConfig(f func() error) error {
-	file := configFile()
+func With(f func() error) error {
+	file := Path()
 	if file == "" {
 		return os.ErrNotExist
 	}
@@ -91,10 +91,10 @@ func withConfig(f func() error) error {
 	return f()
 }
 
-// readConfigStrict is readConfig for a call about to change the file: a
+// ReadStrict is Read for a call about to change the file: a
 // file that cannot be read is an error, not an empty file.
-func readConfigStrict() (map[string]string, error) {
-	ls, err := configLines()
+func ReadStrict() (map[string]string, error) {
+	ls, err := Lines()
 	if err != nil {
 		return nil, err
 	}
@@ -111,11 +111,11 @@ func readConfigStrict() (map[string]string, error) {
 	return out, nil
 }
 
-// configLines reads the config file's lines; a missing file is none, a file
+// Lines reads the config file's lines; a missing file is none, a file
 // that cannot be read is an error, so that a rewrite never drops what it could
 // not read.
-func configLines() ([]string, error) {
-	b, err := os.ReadFile(configFile())
+func Lines() ([]string, error) {
+	b, err := os.ReadFile(Path())
 	if os.IsNotExist(err) {
 		return nil, nil
 	} else if err != nil {
@@ -124,10 +124,10 @@ func configLines() ([]string, error) {
 	return strings.Split(strings.TrimRight(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n"), "\n"), nil
 }
 
-// setConfigLine sets one key, under the lock withConfig holds.
-func setConfigLine(key, value string) (changed bool, old string, err error) {
-	f := configFile()
-	ls, err := configLines()
+// SetLine sets one key, under the lock With holds.
+func SetLine(key, value string) (changed bool, old string, err error) {
+	f := Path()
+	ls, err := Lines()
 	if err != nil {
 		return false, "", err
 	}
@@ -156,28 +156,28 @@ func setConfigLine(key, value string) (changed bool, old string, err error) {
 	if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
 		return false, old, err
 	}
-	return true, old, writeAtomic(f, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+	return true, old, atomicfile.Write(f, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
 }
 
-// cfg is configValue's value alone.
-func cfg(env, key string) string {
-	v, _ := configValue(env, key)
+// Get is Value's value alone.
+func Get(env, key string) string {
+	v, _ := Value(env, key)
 	return v
 }
 
-// removeConfig drops one key's lines from the config file, keeping its other
+// Remove drops one key's lines from the config file, keeping its other
 // lines, and reports whether the file changed.
-func removeConfig(key string) (changed bool, err error) {
-	err = withConfig(func() error {
-		changed, err = dropConfigLine(key)
+func Remove(key string) (changed bool, err error) {
+	err = With(func() error {
+		changed, err = DropLine(key)
 		return err
 	})
 	return changed, err
 }
 
-// dropConfigLine drops one key, under the lock withConfig holds.
-func dropConfigLine(key string) (bool, error) {
-	ls, err := configLines()
+// DropLine drops one key, under the lock With holds.
+func DropLine(key string) (bool, error) {
+	ls, err := Lines()
 	if err != nil || ls == nil {
 		return false, err
 	}
@@ -193,5 +193,5 @@ func dropConfigLine(key string) (bool, error) {
 	if !found {
 		return false, nil
 	}
-	return true, writeAtomic(configFile(), []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+	return true, atomicfile.Write(Path(), []byte(strings.Join(lines, "\n")+"\n"), 0o644)
 }

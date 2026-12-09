@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"topictree/internal/atomicfile"
 )
 
 // topictree git: a short list of git commands, run in the machine's folder or
@@ -678,7 +679,7 @@ func worktreeCommit(w wtree, title string, titleSet bool, paths []string) {
 		die("%s Nothing committed.", why)
 	}
 	f := gitPath("topictree-commit-message")
-	if err := writeAtomic(f, []byte(msg), 0o644); err != nil {
+	if err := atomicfile.Write(f, []byte(msg), 0o644); err != nil {
 		unstageAll()
 		die("cannot write the commit message: %v", err)
 	}

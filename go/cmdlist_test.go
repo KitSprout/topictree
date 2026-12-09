@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"topictree/internal/userconf"
 )
 
 func commandListStore(t *testing.T, disk, head string) {
@@ -141,7 +142,7 @@ func TestHelpUserCommandStore(t *testing.T) {
 				writeCommandTestFile(t, filepath.Join(primary, defaultCommandsFile), contents)
 				cfg += "store.primary=" + primary + "\nprimary=primary\n"
 			}
-			writeCommandTestFile(t, configFile(), cfg)
+			writeCommandTestFile(t, userconf.Path(), cfg)
 			var options []string
 			wantStore := "primary"
 			if tc.store != "" {

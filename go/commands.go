@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"topictree/internal/userconf"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -67,7 +68,7 @@ func reservedCommandWord(w string) bool {
 }
 
 func localCommandsFile() string {
-	if config := configFile(); config != "" {
+	if config := userconf.Path(); config != "" {
 		return filepath.Join(filepath.Dir(config), defaultCommandsFile)
 	}
 	return ""

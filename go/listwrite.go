@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"topictree/internal/atomicfile"
 )
 
 // Writes that change files and make no record: a new value of a list file
@@ -276,7 +277,7 @@ func (s *State) writeFiles(j *fileJob) {
 	}
 	// The mark lets a later call bring the working tree to the commit when
 	// this one is killed between the two.
-	if err := writeAtomic(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
 		die("cannot write in the store folder's git folder: %v. Nothing written.", err)
 	}
 	var records []string
@@ -319,7 +320,7 @@ func (s *State) placeFiles() {
 		left = append(left, s.placeMark(string(b))...)
 	}
 	if len(left) > 0 {
-		if err := writeAtomic(s.tt("unplaced"), []byte(strings.Join(left, "\n")+"\n"), 0o644); err != nil {
+		if err := atomicfile.Write(s.tt("unplaced"), []byte(strings.Join(left, "\n")+"\n"), 0o644); err != nil {
 			say("warning: cannot write in the store folder's git folder (%v): the files above are not tried again by itself. Tell the user.", err)
 		}
 	} else {
@@ -345,7 +346,7 @@ func (s *State) markUnplaced() {
 		}
 		lines = append(lines, l)
 	}
-	if err := writeAtomic(s.tt("unplaced"), []byte(strings.Join(lines, "\n")+"\n"), 0o644); err == nil {
+	if err := atomicfile.Write(s.tt("unplaced"), []byte(strings.Join(lines, "\n")+"\n"), 0o644); err == nil {
 		_ = os.Remove(s.tt("files"))
 	}
 }

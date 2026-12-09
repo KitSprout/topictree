@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"topictree/internal/atomicfile"
 )
 
 type installedSkill struct {
@@ -334,7 +335,7 @@ func updateSkills(d string, plan skillLayout, check bool) error {
 		b := skillSourcesText(next)
 		if old, err := readSkillFile(root, sharedSkill+"/"+skillSources); err != nil || string(old) != string(b) {
 			if !check {
-				if err := writeAtomic(file, b, 0o644); err != nil {
+				if err := atomicfile.Write(file, b, 0o644); err != nil {
 					return err
 				}
 			}
@@ -847,7 +848,7 @@ func removeStoreSkills(d, store, storeName string, last bool) {
 	shared := inspectInstalledSkill(root, sharedSkill)
 	if changed && shared.exists && !shared.protected() && prior[sharedSkill].Files != nil {
 		path := filepath.Join(root, sharedSkill, skillSources)
-		if err := writeAtomic(path, skillSourcesText(prior), 0o644); err != nil {
+		if err := atomicfile.Write(path, skillSourcesText(prior), 0o644); err != nil {
 			say("Claude Code: could not update %s: %v.", path, err)
 		}
 	}

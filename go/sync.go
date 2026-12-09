@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 )
 
 // Combining the store folder with the remote, the check before the push, and
@@ -94,7 +95,7 @@ func (s *State) recordStop() {
 	}
 	one := func(v string) string { return strings.Join(strings.Fields(v), " ") }
 	body := "since: " + since + "\nstate: " + state + "\nreason: " + reason + "\ncommit: " + one(commit) + "\noutcome: " + one(s.outcome) + "\n"
-	_ = writeAtomic(s.tt("sync-stop"), []byte(body), 0o644)
+	_ = atomicfile.Write(s.tt("sync-stop"), []byte(body), 0o644)
 }
 
 // readStop is the kept stop, if there is one.
@@ -198,7 +199,7 @@ func (s *State) switchAutoSync(on bool) {
 		}
 		say("automatic sync turned on for this store folder: writes fetch, combine and push again.")
 	default:
-		if err := writeAtomic(s.tt("sync"), []byte("off\n"), 0o644); err != nil {
+		if err := atomicfile.Write(s.tt("sync"), []byte("off\n"), 0o644); err != nil {
 			die("cannot turn automatic sync off: %v", err)
 		}
 		say("automatic sync turned off for this store folder: writes stay here, and topictree sync pushes them; reading commands do not fetch.")
@@ -655,7 +656,7 @@ func (s *State) putInPlace(old, next string) bool {
 	}
 	// A call killed between updating the files and moving the branch leaves
 	// the combination staged: the mark lets the next call finish it.
-	if err := writeAtomic(s.tt("placing"), []byte(old+" "+next+"\n"), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("placing"), []byte(old+" "+next+"\n"), 0o644); err != nil {
 		w := strings.TrimSuffix(err.Error(), ".")
 		return s.stop("stopped, the store folder could not be updated: "+w, "the store folder could not be updated: "+w+"; nothing was changed. Tell the user", true)
 	}
@@ -963,7 +964,7 @@ func (s *State) pushOut() bool {
 				_ = os.WriteFile(s.tt("last-fetch"), []byte(strconv.FormatInt(time.Now().Unix(), 10)+"\n"), 0o644)
 				if r, err := git("rev-parse", s.remoteRef()); err == nil {
 					s.sawRemote(r, start)
-					_ = writeAtomic(s.basePath(), []byte(r+"\n"), 0o644)
+					_ = atomicfile.Write(s.basePath(), []byte(r+"\n"), 0o644)
 				}
 			}
 			s.emptyRemote = false

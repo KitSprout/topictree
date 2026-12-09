@@ -1,6 +1,7 @@
 package main
 
 import (
+	"topictree/internal/atomicfile"
 	"topictree/internal/filelock"
 
 	"bufio"
@@ -203,31 +204,6 @@ func binaryName() string {
 	return "topictree"
 }
 
-// writeAtomic writes a file through a temporary file of its own and a rename,
-// so two calls at once never see a partial file.
-func writeAtomic(path string, data []byte, mode os.FileMode) error {
-	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
-	if err != nil {
-		return err
-	}
-	tmp := f.Name()
-	_, werr := f.Write(data)
-	cerr := f.Close()
-	if werr == nil {
-		werr = cerr
-	}
-	if werr == nil {
-		werr = os.Chmod(tmp, mode)
-	}
-	if werr == nil {
-		werr = os.Rename(tmp, path)
-	}
-	if werr != nil {
-		_ = os.Remove(tmp)
-	}
-	return werr
-}
-
 // refreshBinary keeps a copy of this binary in .git/topictree: the program
 // TopicTree's hook line runs. On an upgrade only it is refreshed; the hook
 // files are written by topictree init alone and never rewritten, and
@@ -249,8 +225,8 @@ func (s *State) refreshBinary() {
 		self, err := os.Executable()
 		if err == nil {
 			data, err2 := os.ReadFile(self)
-			if err2 == nil && writeAtomic(s.tt(binaryName()), data, 0o755) == nil {
-				_ = writeAtomic(s.tt("binary-version"), []byte(stamp+"\n"), 0o644)
+			if err2 == nil && atomicfile.Write(s.tt(binaryName()), data, 0o755) == nil {
+				_ = atomicfile.Write(s.tt("binary-version"), []byte(stamp+"\n"), 0o644)
 			}
 		}
 	}
@@ -402,7 +378,7 @@ func (s *State) writeJournal(j journal) {
 	if j.confirmed != "" {
 		b.WriteString("confirmed " + j.confirmed + "\n")
 	}
-	if err := writeAtomic(s.tt("journal"), []byte(b.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("journal"), []byte(b.String()), 0o644); err != nil {
 		die("cannot write the journal: %v", err)
 	}
 	s.journal = s.tt("journal")
@@ -601,7 +577,7 @@ func plainFile(p string) error {
 // git commit -F: no length limit on the command line, and no stdin needed.
 func writeMessage(msg string) (string, error) {
 	f := st.tt("commit-message")
-	return f, writeAtomic(f, []byte(msg), 0o644)
+	return f, atomicfile.Write(f, []byte(msg), 0o644)
 }
 
 // commitPaths commits exactly these paths, as the working tree holds them, on

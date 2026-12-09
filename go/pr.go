@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
+	"topictree/internal/userconf"
 )
 
 // topictree pr create | list | view: requests into the configured branch,
@@ -27,7 +29,7 @@ const cliLimit = 120 * time.Second
 // gh and gh_config in TopicTree's config file, which the user sets, else gh on
 // the PATH: no topictree option chooses the program topictree runs.
 func ghCommand() (string, []string) {
-	p := cfg("TOPICTREE_GH", "gh")
+	p := userconf.Get("TOPICTREE_GH", "gh")
 	if p != "" {
 		if fi, err := os.Stat(p); err != nil || fi.IsDir() || !filepath.IsAbs(p) {
 			die("TOPICTREE_GH (%s) is not the absolute path of a program; the user sets it in the shell, or as gh in TopicTree's config file", p)
@@ -40,7 +42,7 @@ func ghCommand() (string, []string) {
 		p = lp
 	}
 	env := append(cleanEnv(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1", "GH_PAGER=cat")
-	if c := cfg("TOPICTREE_GH_CONFIG", "gh_config"); c != "" {
+	if c := userconf.Get("TOPICTREE_GH_CONFIG", "gh_config"); c != "" {
 		env = append(env, "GH_CONFIG_DIR="+c)
 	}
 	return p, env
@@ -89,7 +91,7 @@ var glabDropped = []string{"GITLAB_REPO=", "GITLAB_GROUP=", "GITLAB_HEAD_REPO=",
 // TOPICTREE_GLAB_CONFIG, else the keys glab and glab_config in TopicTree's
 // config file, else glab on the PATH.
 func glabCommand() (string, []string) {
-	p := cfg("TOPICTREE_GLAB", "glab")
+	p := userconf.Get("TOPICTREE_GLAB", "glab")
 	if p != "" {
 		if fi, err := os.Stat(p); err != nil || fi.IsDir() || !filepath.IsAbs(p) {
 			die("TOPICTREE_GLAB (%s) is not the absolute path of a program; the user sets it in the shell, or as glab in TopicTree's config file", p)
@@ -112,7 +114,7 @@ next:
 		env = append(env, e)
 	}
 	env = append(env, "GLAB_NO_PROMPT=1", "NO_COLOR=1", "GLAB_PAGER=cat", "GLAB_CHECK_UPDATE=false")
-	if c := cfg("TOPICTREE_GLAB_CONFIG", "glab_config"); c != "" {
+	if c := userconf.Get("TOPICTREE_GLAB_CONFIG", "glab_config"); c != "" {
 		env = append(env, "GLAB_CONFIG_DIR="+c)
 	}
 	return p, env
@@ -121,7 +123,7 @@ next:
 // glabCreateOptions are the extra options for the CLI's mr create that the
 // user set in TOPICTREE_GLAB_CREATE or the config file's glab_create, split at blanks and passed on as they are.
 func glabCreateOptions() []string {
-	return strings.Fields(cfg("TOPICTREE_GLAB_CREATE", "glab_create"))
+	return strings.Fields(userconf.Get("TOPICTREE_GLAB_CREATE", "glab_create"))
 }
 
 // hostTool is the program topictree pr runs for the store's host: gh in a
@@ -463,7 +465,7 @@ func prCreate(name string) {
 		say("note: the description has no disclosure line; an assistant ends it with \"🤖 Written by an AI assistant (the assistant product's name, such as Claude Code).\" (or \"Written with\").")
 	}
 	f := gitPath("topictree-pr-body")
-	if err := writeAtomic(f, []byte(body+"\n"), 0o644); err != nil {
+	if err := atomicfile.Write(f, []byte(body+"\n"), 0o644); err != nil {
 		die("cannot write the description: %v", err)
 	}
 	defer os.Remove(f)

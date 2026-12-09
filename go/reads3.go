@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 )
 
 // Format 3's reads. A reading command takes the remote in only by
@@ -65,7 +66,7 @@ func (s *State) lastRemote() string {
 // The ref update is tried again while another git holds its lock.
 func (s *State) sawRemote(r string, start time.Time) {
 	if r == "" {
-		_ = writeAtomic(s.tt("remote-missing"), []byte("\n"), 0o644)
+		_ = atomicfile.Write(s.tt("remote-missing"), []byte("\n"), 0o644)
 		_, _ = git("update-ref", "-d", s.fetchRef())
 	} else {
 		_ = os.Remove(s.tt("remote-missing"))
@@ -85,7 +86,7 @@ func (s *State) markSeen(start time.Time) {
 	if prev, ok := s.lastSeen(); ok && !start.After(prev) {
 		return
 	}
-	_ = writeAtomic(s.tt("remote-seen"), []byte(strconv.FormatInt(start.UnixNano(), 10)+"\n"), 0o644)
+	_ = atomicfile.Write(s.tt("remote-seen"), []byte(strconv.FormatInt(start.UnixNano(), 10)+"\n"), 0o644)
 }
 
 func (s *State) lastSeen() (time.Time, bool) {
@@ -216,7 +217,7 @@ func (s *State) noteSeen(what string, v seen3) {
 	if s.seenSince(what, v) != "" || v.head == "" {
 		return
 	}
-	_ = writeAtomic(s.tt("read-seen"), []byte(what+" "+v.head+" "+s.stamp()+"\n"), 0o644)
+	_ = atomicfile.Write(s.tt("read-seen"), []byte(what+" "+v.head+" "+s.stamp()+"\n"), 0o644)
 }
 
 // fetchStamp is the last fetch's time, in the store's time zone, for a state
@@ -593,5 +594,5 @@ func (s *State) restoreRemoteRef(before string) error {
 // writeBase remembers the remote head, by a rename, so that a file left
 // read-only is replaced as well.
 func (s *State) writeBase(r string) error {
-	return writeAtomic(s.basePath(), []byte(r+"\n"), 0o644)
+	return atomicfile.Write(s.basePath(), []byte(r+"\n"), 0o644)
 }

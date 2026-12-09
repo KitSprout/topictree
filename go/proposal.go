@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 )
 
 // Proposals. A write of
@@ -166,7 +167,7 @@ func (s *State) saveProposalFile(id string, data []byte, mode os.FileMode) error
 	if err := os.MkdirAll(s.proposalDir(), 0o755); err != nil {
 		return err
 	}
-	return writeAtomic(filepath.Join(s.proposalDir(), id), data, mode)
+	return atomicfile.Write(filepath.Join(s.proposalDir(), id), data, mode)
 }
 
 func (s *State) dropProposal(id string) {

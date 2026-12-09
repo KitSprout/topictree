@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 )
 
 // topictree resolve: the way out of a sync
@@ -76,7 +77,7 @@ func (s *State) saveAside(a *asideInfo) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	return writeAtomic(filepath.Join(dir, "info"), []byte(b.String()), 0o644)
+	return atomicfile.Write(filepath.Join(dir, "info"), []byte(b.String()), 0o644)
 }
 
 func (s *State) dropAside(n int) {
@@ -379,7 +380,7 @@ func cmdResolve(args []string) {
 			mine[p] = []byte(out)
 			f := filepath.Join(dir, filepath.FromSlash(p))
 			if err := os.MkdirAll(filepath.Dir(f), 0o755); err == nil {
-				_ = writeAtomic(f, []byte(out), 0o644)
+				_ = atomicfile.Write(f, []byte(out), 0o644)
 			}
 		}
 	}
