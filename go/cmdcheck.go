@@ -181,7 +181,7 @@ func storeCheck(full bool) {
 		}
 	}
 	if n > 0 {
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 }
 
@@ -400,7 +400,7 @@ func fileCheck(path, file string) {
 		}
 	}
 	if n := printProblems(os.Stdout, lines, ps, nil); n > 0 {
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 }
 
@@ -446,7 +446,7 @@ func stagedList(args []string) {
 	}
 	say("%s", res.who)
 	if len(res.problems) > 0 {
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 }
 
@@ -780,7 +780,7 @@ func cmdScan(args []string) {
 		say("%s. Nothing of the text is shown or kept.", countOf(len(hits), "hit"))
 	}
 	if len(hits) > 0 {
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 }
 

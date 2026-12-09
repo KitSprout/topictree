@@ -64,7 +64,7 @@ func parseWrite(cmd string, takes []string, text string, args []string) *wopts {
 		}
 		withValue, known := valued[a]
 		if !known {
-			die("unknown option %s for %s; it takes %s%s. Nothing written.", a, cmd, andWords(takes), text)
+			dieKind(kindUsage, "unknown option %s for %s; it takes %s%s. Nothing written.", a, cmd, andWords(takes), text)
 		}
 		if !withValue {
 			o.has[a] = true

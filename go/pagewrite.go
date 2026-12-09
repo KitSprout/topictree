@@ -1448,7 +1448,7 @@ func addEntry(id string, o *wopts, text string) {
 			default:
 				// Asking for the closed value the task has writes nothing
 				say("Already: %s is %s already, so the text was not added. To add it as an entry written after the close: topictree entry %s --after-close; to reopen the task: topictree update %s --set state=%s, with the text on stdin.", id, state, id, id, firstOpen(s))
-				panic(exitErr{0, ""})
+				panic(exitErr{code: 0, msg: ""})
 			}
 		}
 		openGate(sto, base, k)
@@ -1579,7 +1579,7 @@ func addEntry(id string, o *wopts, text string) {
 							}
 						}
 						say("Already: %s holds this entry (%s, %s); nothing written.", id, x.ID, pg.Path)
-						panic(exitErr{0, ""})
+						panic(exitErr{code: 0, msg: ""})
 					}
 				}
 			}

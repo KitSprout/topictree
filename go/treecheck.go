@@ -293,7 +293,7 @@ func wholeCheck(args []string) {
 			fmt.Println(l)
 		}
 		fmt.Printf("%s.\n", countOf(len(lines), "problem"))
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 	say("%s passes TopicTree's checks: %s commit(s) beyond %s, checked one by one and as a whole.", w.name, n, st.branch)
 }

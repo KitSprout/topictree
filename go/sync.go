@@ -1047,17 +1047,17 @@ func (s *State) finish(what string) {
 	what += storeWhere()
 	if s.scratch {
 		say("%s; made in the batch.", what)
-		panic(exitErr{0, ""})
+		panic(exitErr{code: 0, msg: ""})
 	}
 	if !hasRemote() {
 		say("%s; this store folder has no remote, so nothing is pushed.", what)
 		s.pagesNote(os.Stdout)
-		panic(exitErr{0, ""})
+		panic(exitErr{code: 0, msg: ""})
 	}
 	if s.autoSyncOff() {
 		say("%s; written in this store folder. Automatic sync is off for this store folder: topictree sync pushes it (commits waiting: %s).", what, pendingCount(s.remoteRef()))
 		s.pagesNote(os.Stdout)
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	if s.syncStopped && strings.HasPrefix(s.outcome, "stopped, uncommitted change in ") {
 		// The file that stopped the combination may be the one this write has
@@ -1076,7 +1076,7 @@ func (s *State) finish(what string) {
 		}
 		say("%s; pushed.", what)
 		s.pagesNote(os.Stdout)
-		panic(exitErr{0, ""})
+		panic(exitErr{code: 0, msg: ""})
 	}
 	// Format 3: a number the remote took while this store folder held it unpushed
 	// stops the push until that task is given another.
@@ -1088,7 +1088,7 @@ func (s *State) finish(what string) {
 		}
 		say("Commits waiting: %s; they are pushed once %s.", pendingCount(s.remoteRef()), once)
 		s.pagesNote(os.Stdout)
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	say("%s, written in this store folder but NOT pushed: %s", what, s.pend)
 	if s.rewritten {
@@ -1107,7 +1107,7 @@ func (s *State) finish(what string) {
 		say("Commits waiting: %s. Do not repeat this write; the next write or topictree sync pushes %s. Tell the user if it stays.", n, it)
 	}
 	s.pagesNote(os.Stdout)
-	panic(exitErr{3, ""})
+	panic(exitErr{code: 3, msg: ""})
 }
 
 // prepareWrite: the lock, the repair of an interrupted call, then, with
@@ -1220,7 +1220,7 @@ func cmdSync(args []string) {
 		sayTo = os.Stdout
 		say("sync: refused, %s", msg)
 		os.Stdout.Write(held.Bytes())
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 	st.rewritten, st.reapplied = false, 0
 	ok := st.syncIn() && st.pushOut()
@@ -1286,7 +1286,7 @@ func cmdSync(args []string) {
 	if ok && len(st.prFailed) > 0 {
 		say("Commits waiting: %s.", pendingCount(st.remoteRef()))
 		st.pagesNote(os.Stdout)
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	if ok {
 		st.pagesNote(os.Stdout)
@@ -1295,15 +1295,15 @@ func cmdSync(args []string) {
 	if st.rewritten {
 		// Refused: the store folder is reset, and nothing it holds is pushed again.
 		st.pagesNote(os.Stdout)
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 	n := pendingCount(st.remoteRef())
 	say("Commits waiting: %s.", n)
 	st.pagesNote(os.Stdout)
 	if n != "0" && n != "?" {
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
-	panic(exitErr{1, ""})
+	panic(exitErr{code: 1, msg: ""})
 }
 
 // settingsBring says whether a problem is one that the new head's settings

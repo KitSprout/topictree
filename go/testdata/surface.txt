@@ -6398,6 +6398,8 @@ keyedByArgument:
     rec-derived
     rec-derived-minute
     rec-derived-anchor
+kindDropped:
+    proposal-dropped
 kindKeyFix:
     name the frontmatter key that holds a page's kind, such as type; until then %[2]s.
 kindKeys:
@@ -6420,6 +6422,8 @@ kindKeys:
     change
     page
     refile
+kindLocked:
+    locked
 kindNamed:
     this store declares no page kinds (its %s has no kinds:), so there is no page to add; notes and decisions are records here. Nothing written.
     '%s' is not a page kind of this store; its page kinds are %s (topictree settings prints them).%s Nothing written.
@@ -6433,6 +6437,12 @@ kindOfMode:
     dir
     file
     other
+kindPending:
+    pending
+kindRefused:
+    refused
+kindUsage:
+    usage
 kindValueOf:
     \n
      

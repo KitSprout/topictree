@@ -659,7 +659,7 @@ func (s *State) gateBy(rt *routing, ops []fileOp, must string) {
 	say("Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):")
 	say("%s", confirmLine(b.id, b.text()))
 	say("If they decline: topictree discard %s. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.", b.id)
-	panic(exitErr{1, ""})
+	panic(exitErr{code: 1, msg: ""})
 }
 
 // settled ends a confirmed write once its commit is made: the proposal goes,
@@ -756,7 +756,7 @@ func cmdConfirm(args []string) int {
 			if e, ok := r.(exitErr); ok && e.code == 1 && phase == "build" {
 				st.dropProposal(p.id)
 				why := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(e.msg), "Nothing written."))
-				panic(exitErr{1, fmt.Sprintf("proposal %s can no longer be made: %s It is dropped. Nothing written.", p.id, why)})
+				panic(exitErr{code: 1, msg: fmt.Sprintf("proposal %s can no longer be made: %s It is dropped. Nothing written.", p.id, why), kind: kindDropped})
 			}
 			panic(r)
 		}
@@ -811,10 +811,10 @@ func proposalStatus(id string) {
 	switch {
 	case b == nil && dead:
 		say("It can no longer be made: %s topictree confirm drops it when it is run; topictree discard %s drops it now.", why, p.id)
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	case b == nil:
 		say("It cannot be built just now: %s The proposal stays, and can be confirmed once that is put right.", why)
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 	say("The change as it stands now:")
 	say("%s", b.diff())

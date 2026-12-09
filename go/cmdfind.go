@@ -123,7 +123,7 @@ func parseFind(args []string) *findQuery {
 			q.test = true
 		case strings.HasPrefix(a, "-"):
 			all := append(append([]string{}, findValueOptions...), findFlags...)
-			die("find: unknown option %s; it takes %s and %s", a, strings.Join(all[:len(all)-1], ", "), all[len(all)-1])
+			dieKind(kindUsage, "find: unknown option %s; it takes %s and %s", a, strings.Join(all[:len(all)-1], ", "), all[len(all)-1])
 		default:
 			q.words = append(q.words, findWord{arg: a, key: strings.ToLower(norm.NFC.String(a))})
 		}

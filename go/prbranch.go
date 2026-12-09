@@ -333,12 +333,12 @@ func (s *State) prBranch(set *Settings, files []*doneFile, all []fileOp, msg str
 	if !hasRemote() {
 		say("The change is committed on the branch %s, made from %s %s. This store folder has no remote, so the branch stays in this store folder, and nothing is written on %s: %s back as %s holds %s.", branch, s.branch, from, s.branch, what, s.branch, map[bool]string{true: "them", false: "it"}[len(paths) > 1])
 		said(s.asideRedone(paths))
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	if pend != "" {
 		say("The change is committed on the branch %s, made from %s %s, but that branch is NOT pushed: %s; topictree sync pushes it. %s", branch, s.branch, from, pend, back)
 		said(s.asideRedone(paths))
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	say("The change is committed on the branch %s, made from %s %s, and that branch is pushed. %s", branch, s.branch, from, back)
 	// topictree pr can open the request where the store's host setting and
@@ -353,7 +353,7 @@ func (s *State) prBranch(set *Settings, files []*doneFile, all []fileOp, msg str
 		say("This store folder's remote is not on github.com and the store's host setting is not gitlab, so topictree pr cannot open the pull request: it is opened by hand for that branch (a store on GitLab writes host: gitlab in topictree.yaml, and topictree pr then opens it).")
 	}
 	said(s.asideRedone(paths))
-	panic(exitErr{1, ""})
+	panic(exitErr{code: 1, msg: ""})
 }
 
 // prPushCheck is the pre-push check of a pr write's branch, under the rules

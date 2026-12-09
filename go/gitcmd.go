@@ -289,7 +289,7 @@ func cmdGit(args []string) {
 			die("%v; %s", err, "topictree git help lists what it runs")
 		}
 		if code := gitRun(w, append([]string{sub}, argv...)...); code != 0 {
-			panic(exitErr{1, ""})
+			panic(exitErr{code: 1, msg: ""})
 		}
 	case "worktree":
 		if len(rest) == 0 || rest[0] != "list" {
@@ -303,7 +303,7 @@ func cmdGit(args []string) {
 			argv = append(argv, a)
 		}
 		if code := gitRun(wtree{path: st.copy}, append([]string{"worktree", "list"}, argv...)...); code != 0 {
-			panic(exitErr{1, ""})
+			panic(exitErr{code: 1, msg: ""})
 		}
 	case "fetch":
 		if len(rest) > 0 {
@@ -943,7 +943,7 @@ func worktreeMerge(w wtree) {
 	if exists(gitPath("MERGE_HEAD")) {
 		u, _ := git("diff", "--name-only", "--diff-filter=U")
 		say("The merge stopped on conflicts in: %s. Edit those files in %s, then topictree git -w %s commit; or undo it with topictree git -w %s merge --abort.", strings.Join(strings.Fields(u), ", "), w.path, w.name, w.name)
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 	_ = os.Remove(marker)
 	die("the merge failed: %s", allLines(errOut, 300))

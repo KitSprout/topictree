@@ -423,7 +423,7 @@ func changeEntry(sto *Store, base source, pg *PageFile, it *Item, o *wopts, text
 	after := bare + before[len(e.first):]
 	if before == after {
 		say("Already: entry %s holds %s=%q; nothing written.", it.ID, a.key, value)
-		panic(exitErr{0, ""})
+		panic(exitErr{code: 0, msg: ""})
 	}
 	lines := append([]string{}, pg.Lines...)
 	lines[at] = after

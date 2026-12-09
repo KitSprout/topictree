@@ -214,7 +214,7 @@ func cmdLog(args []string) {
 		case a == "--all":
 			all = true
 		case strings.HasPrefix(a, "-"):
-			die("unknown option %s for topictree log; it takes --all.", a)
+			dieKind(kindUsage, "unknown option %s for topictree log; it takes --all.", a)
 		default:
 			pos = append(pos, a)
 		}
@@ -826,7 +826,7 @@ func (c *Catalog) pageState(node *TreeNode) (at string, gone bool) {
 func cmdNow(args []string) {
 	for _, a := range args {
 		if strings.HasPrefix(a, "-") {
-			die("unknown option %s for topictree now; it takes a topic, or nothing for every open task.", a)
+			dieKind(kindUsage, "unknown option %s for topictree now; it takes a topic, or nothing for every open task.", a)
 		}
 	}
 	if len(args) > 1 {

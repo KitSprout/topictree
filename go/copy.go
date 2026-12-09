@@ -21,9 +21,38 @@ var errLocked = errors.New("locked")
 type exitErr struct {
 	code int
 	msg  string
+	kind string // why it stopped, for the usage log; refusalKind fills it in
 }
 
-func die(format string, a ...any) { panic(exitErr{1, fmt.Sprintf(storeCmds(format), a...)}) }
+// The kinds of refusal a call can end with.
+const (
+	kindRefused = "refused"          // refused, nothing written
+	kindUsage   = "usage"            // an unknown command or option
+	kindLocked  = "locked"           // another session holds the store folder's lock
+	kindPending = "pending"          // written here, push pending
+	kindDropped = "proposal-dropped" // a kept proposal can no longer be made
+)
+
+// refusalKind is the kind set where the call stopped, else the kind its exit
+// code means: pending for 3, refused for 1, none for 0.
+func (e exitErr) refusalKind() string {
+	switch {
+	case e.kind != "":
+		return e.kind
+	case e.code == 3:
+		return kindPending
+	case e.code == 1:
+		return kindRefused
+	}
+	return ""
+}
+
+func die(format string, a ...any) { dieKind("", format, a...) }
+
+// dieKind is die with the refusal's kind.
+func dieKind(kind, format string, a ...any) {
+	panic(exitErr{code: 1, msg: fmt.Sprintf(storeCmds(format), a...), kind: kind})
+}
 
 // sayTo is where say prints: standard output, or standard error for a command
 // whose standard output a program reads (find --json), so that what the store folder's
@@ -319,7 +348,7 @@ func (s *State) lockOrDie() {
 	}
 	if err := s.lock(lockWait()); err != nil {
 		if errors.Is(err, errLocked) {
-			die("another session is writing to this store folder; try again in a minute. Nothing written.")
+			dieKind(kindLocked, "another session is writing to this store folder; try again in a minute. Nothing written.")
 		}
 		die("cannot take the store folder's lock: %v", err)
 	}

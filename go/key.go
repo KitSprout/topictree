@@ -145,7 +145,7 @@ func (s *State) setupKey() {
 		say("Add it once, by hand: open https://github.com/%s/settings/keys/new, title it \"topictree %s\", paste this public key, tick \"Allow write access\", and click \"Add key\":", repo, s.host)
 		say("%s", strings.TrimSpace(string(pub)))
 		say("Then run %s again. Until then this store folder keeps its current credential; nothing else changed.", again)
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	// Write access: a dry run that has nothing to update still opens the
 	// receive side, which GitHub refuses to a read-only key.
@@ -156,7 +156,7 @@ func (s *State) setupKey() {
 	if _, errOut, err := gitCmd(netTimeout(), nil, "-c", "core.sshCommand="+cmd, "push", "-q", "--dry-run", sshURL, src+":refs/heads/"+s.branch); err != nil {
 		say("GitHub accepts the key for reading but a push with it fails (%s).", firstLine(errOut, err))
 		say("If the key was added without write access: on https://github.com/%s/settings/keys delete it and add it again with \"Allow write access\" ticked, then run %s again. This store folder keeps its current credential until then.", repo, again)
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	if url != sshURL {
 		if _, err := git("remote", "set-url", "origin", sshURL); err != nil {

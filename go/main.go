@@ -185,7 +185,7 @@ func dispatch(cmd string, rest []string) int {
 		die("chat is taken only as the first word of a call: topictree chat [<arguments>…]")
 	default:
 		if replay != nil {
-			die("unknown command '%s'; see topictree help", cmd)
+			dieKind(kindUsage, "unknown command '%s'; see topictree help", cmd)
 		}
 		return runUserCommand(cmd, rest)
 	}
@@ -768,7 +768,7 @@ func cmdInit(args []string) {
 		}
 		if _, err := gitNet("push", "-q", "--dry-run", "origin", src+":refs/heads/"+st.branch); err != nil {
 			say("WARNING: a push from this store folder does not work without a prompt: %v. If that is a credential problem, set a credential git can use non-interactively in this store folder's own configuration; until then records stay in this store folder (exit 3).", err)
-			panic(exitErr{3, ""})
+			panic(exitErr{code: 3, msg: ""})
 		}
 		say("A push without a prompt works.")
 	}
@@ -879,10 +879,10 @@ func cmdHook(args []string) {
 		}
 		err = prePushCheck(os.Stdin, url)
 	default:
-		die("unknown hook %s", args[0])
+		dieKind(kindUsage, "unknown hook %s", args[0])
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "topictree check: "+err.Error())
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 }

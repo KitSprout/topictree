@@ -255,7 +255,7 @@ func cmdResolve(args []string) {
 		if s.advice {
 			say("%s", s.pend)
 		}
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	// A merge among the store folder's unpushed commits is not re-applied (the commits
 	// it joined are). One that holds changes of its own, made by hand while
@@ -448,7 +448,7 @@ func cmdResolve(args []string) {
 	loadStore(workSource()).repairList()
 	if !pushed {
 		say("Commits waiting: %s.", pendingCount(s.remoteRef()))
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 }
 
