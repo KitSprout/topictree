@@ -48,6 +48,15 @@ func TestWritesGoThroughStd(t *testing.T) {
 			t.Fatal(err)
 		}
 		allowed := map[ast.Node]bool{}
+		logName := "" // the name the standard logger is imported under, if it is
+		for _, im := range file.Imports {
+			if im.Path.Value == `"log"` {
+				logName = "log"
+				if im.Name != nil {
+					logName = im.Name.Name
+				}
+			}
+		}
 		ast.Inspect(file, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.AssignStmt:
@@ -77,7 +86,8 @@ func TestWritesGoThroughStd(t *testing.T) {
 				return true
 			}
 			bad := pkg.Name == "os" && (sel.Sel.Name == "Stdout" || sel.Sel.Name == "Stderr") && !allowed[sel] ||
-				pkg.Name == "fmt" && (sel.Sel.Name == "Print" || sel.Sel.Name == "Printf" || sel.Sel.Name == "Println")
+				pkg.Name == "fmt" && (sel.Sel.Name == "Print" || sel.Sel.Name == "Printf" || sel.Sel.Name == "Println") ||
+				logName != "" && pkg.Name == logName && sel.Sel.Name != "New" // the standard logger writes to stderr
 			if bad {
 				t.Errorf("%s: %s.%s: write through std.out / std.err (go/output.go)", fset.Position(sel.Pos()), pkg.Name, sel.Sel.Name)
 			}
@@ -105,14 +115,14 @@ func TestSayIntoRestores(t *testing.T) {
 // A proposal's dry rebuild prints nothing, and say is put back after it,
 // whether the command finished or refused.
 func TestBuildNowRestoresSay(t *testing.T) {
-	out, _ := captureStd(t)
+	out, errOut := captureStd(t)
 	for _, args := range [][]string{{"version"}, {"chat"}} {
 		buildNow(&proposal{id: "p1", args: args})
 		if std.say != io.Writer(out) {
 			t.Errorf("%v: say not restored", args)
 		}
 	}
-	if out.Len() != 0 {
-		t.Errorf("the dry rebuild printed %q", out.String())
+	if out.Len() != 0 || errOut.Len() != 0 {
+		t.Errorf("the dry rebuild printed %q, on stderr %q", out.String(), errOut.String())
 	}
 }
