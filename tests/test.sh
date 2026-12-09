@@ -487,7 +487,7 @@ t A sync
 [ "$RC" = 0 ] && [ "$(g A rev-list --count refs/remotes/origin/dev..HEAD)" = 0 ] && ok "S12d a commit left unpushed by a killed call is pushed by the next" || no "S12d"
 (printf 'Holder.\n' | TT_TEST_HOLD=4 TT_TEST_HOLD_MARK="$W/held-a" TT_STORE_DIR="$W/A" TT_STALE=0 $TSH "$TT" add note --topic lan >"$W/hold.out" 2>&1) &
 hp=$!
-wait_for "$W/held-a"
+wait_for "$W/held-a" || no "S12e/S12f setup: the holder never took the lock, so the checks below prove nothing"
 # STALE is set on a line of its own and cleared after the call: set in front of a
 # shell function, a variable outlasts the call in some shells (macOS's sh).
 STALE=0
@@ -2358,7 +2358,7 @@ t P29 init --host p9
 # sync names a refusal before it begins on its first line.
 (printf 'Holder.\n' | TT_TEST_HOLD=4 TT_TEST_HOLD_MARK="$W/held-p29" TT_STORE_DIR="$W/P29" TT_STALE=0 $TSH "$TT" add note --topic lan --set room=office >"$W/hold29.out" 2>&1) &
 hp=$!
-wait_for "$W/held-p29"
+wait_for "$W/held-p29" || no "S29s setup: the holder never took the lock, so the check below proves nothing"
 OUT=$(TOPICTREE_LOCK_WAIT=0 TT_STORE_DIR="$W/P29" $TSH "$TT" sync 2>/dev/null </dev/null)
 RC=$?
 wait "$hp"
