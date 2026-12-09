@@ -25,6 +25,7 @@
 #             and a command proposal id written <proposal-id>
 #             and the seconds since the last fetch <seconds> (in status's lines
 #             and status --json's seconds_since_fetch)
+#             and git's advice about a held lock, after "File exists.", <git advice>
 #   stderr    the standard error expected, the same way; the case's run folder
 #             is written <run> in both, where it is not the store's path. The
 #             runner's default user config folder in the local commands path
@@ -322,6 +323,8 @@ run_case() {
 			$0 = proposal_ids($0)
 			if (match($0, /\(source [0-9a-f]+\)/)) $0 = substr($0, 1, RSTART - 1) "(source <source>)" substr($0, RSTART + RLENGTH)
 			if (match($0, /^last fetch: [0-9]+ s ago$/)) $0 = "last fetch: <seconds> s ago"
+			# git words its advice about a held index.lock differently by version
+			if (match($0, /File exists\. Another git process.* exit status/)) $0 = substr($0, 1, RSTART - 1) "File exists. <git advice> exit status" substr($0, RSTART + RLENGTH)
 			while (match($0, /"seconds_since_fetch":[0-9]+/)) $0 = substr($0, 1, RSTART - 1) "\"seconds_since_fetch\":<seconds>" substr($0, RSTART + RLENGTH)
 			print
 		}' "$W/$name/$f.raw" >"$W/$name/$f"
