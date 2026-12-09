@@ -1,0 +1,75 @@
+name: macOS
+
+# The suites on macOS take far longer than on Linux (macOS checks each new
+# executable on its first run, and every case's store holds a copy of the
+# binary), so they run on pushes to main and on demand, not on pull requests.
+'on':
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  script:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: go/go.sum
+      - run: go vet ./... && go test -race -timeout 30m ./...
+        working-directory: go
+      - run: sh go/build.sh bin
+      - run: sh tests/test.sh
+
+  # Four case shards and the script job: five jobs, the most macOS jobs a
+  # free account runs at once.
+  cases:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: go/go.sum
+      - run: sh go/build.sh bin
+      - name: Run case shard
+        shell: sh
+        env:
+          LC_ALL: C
+          RUNBASE: ${{ runner.temp }}/topictree-cases
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p "$RUNBASE"
+          set --
+          index=0
+          for directory in tests/cases/*; do
+            [ -d "$directory" ] || continue
+            if [ "$((index % 4))" -eq "$SHARD" ]; then
+              set -- "$@" "${directory##*/}"
+            fi
+            index=$((index + 1))
+          done
+          if [ "$#" -eq 0 ]; then
+            echo "No cases found for shard $SHARD" >&2
+            exit 1
+          fi
+          sh tests/cases.sh -j 3 "$@"
+      - name: Upload failed case run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-cases-${{ matrix.shard }}
+          path: ${{ runner.temp }}/topictree-cases
+          if-no-files-found: ignore
