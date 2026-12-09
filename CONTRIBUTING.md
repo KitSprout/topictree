@@ -39,7 +39,7 @@ Use the table in [What a change updates](docs/development.md#what-a-change-updat
 
 ## Checks before a pull request
 
-GitHub Actions runs vet, race-enabled unit tests, the scripted suite and all eight case shards on Ubuntu for pull requests to `main` and pushes to `main`, and on Windows vet and the Windows `chat` test only. Failed case shards attach their run folders to the workflow run.
+GitHub Actions runs vet, race-enabled unit tests, the scripted suite and all eight case shards on Ubuntu for pull requests to `main` and pushes to `main`, and on Windows vet and the Windows `chat` test only. Failed case shards attach their run folders to the workflow run. govulncheck checks the Go module and the standard library on the same events, every Monday and on demand. The macOS suites run only after a merge to `main` and on demand.
 
 Run from the repository's root, after `sh go/build.sh bin`:
 
@@ -51,11 +51,12 @@ Run from the repository's root, after `sh go/build.sh bin`:
 | scripted suite (requires Python 3 for the product page build) | `sh tests/test.sh` |
 | product page, when it changes | `python3 -B -m unittest discover -s site`, then build it (`site/README.md`) and open both pages |
 | another shell, when shell scripts change | `TSH=dash sh tests/test.sh` for the launcher and installer, `TSH=dash sh tests/cases.sh` for the case launcher |
+| every Linux shell, when shell scripts change (needs docker) | `sh tests/matrix.sh` (unit tests, scripted suite and cases under dash, bash, `bash --posix` and busybox sh) |
 | no stray whitespace | `git diff --check origin/main...` |
 
 Run a changed harness directly under the alternate shell (`dash tests/test.sh` or `dash tests/cases.sh`) and invoke changed case helpers directly under it with their usual arguments. `TSH` selects the shell for the launcher and installer. The case harness invokes its helpers and parallel runners with `sh`.
 
-The full case suite takes a while. Run the affected cases while working and the whole suite once before the pull request. The owner also runs the suites on Linux under several shells before a release.
+The full case suite takes a while. Run the affected cases while working and the whole suite once before the pull request. The owner also runs `sh tests/matrix.sh` before a release.
 
 ## Privacy and security
 
