@@ -935,7 +935,7 @@ func shortCmdLines(host string) []string {
 	if c.dir == "" || !isSaved(c.name, c.dir) {
 		return nil
 	}
-	if host == "" {
+	if host == "" || !hostOK(host) {
 		host = "<name>"
 	}
 	rerun := "topictree init --dir " + shellWords([]string{c.dir}) + " --host " + host

@@ -497,3 +497,19 @@ sum of hour: 0.75 (left out: 1 pending, 1 invalid)
 		t.Errorf("totals:\n got\n%s\nwant\n%s", b.String(), want)
 	}
 }
+
+func TestSerialNumberKeepsTheSeriesCase(t *testing.T) {
+	f := &Field{Series: []Series{{Prefix: "Tk"}, {Prefix: "q"}}}
+	for word, want := range map[string]string{"tk12": "Tk12", "TK12": "Tk12", "q5": "q5", "Q5": "q5", "x5": "", "tk": "", "12": "", "tk1a": ""} {
+		if got := serialNumber(f, word); got != want {
+			t.Errorf("serialNumber(%q) = %q, want %q", word, got, want)
+		}
+	}
+	both := &Field{Series: []Series{{Prefix: "T"}, {Prefix: "t"}}}
+	if got := serialNumber(both, "t5"); got != "t5" {
+		t.Errorf("with series T and t, t5 gave %q", got)
+	}
+	if serialNumber(nil, "tk12") != "" {
+		t.Error("no serial field should give no number")
+	}
+}

@@ -476,7 +476,7 @@ func inlineCommentCuts(node *yaml.Node, lines []string) []cutValue {
 				key = k.Value
 			}
 			if empty(v) && k.LineComment != "" && v.Line == k.Line && n.Style&yaml.FlowStyle == 0 {
-				out = append(out, cutValue{Key: key, Line: k.Line, Empty: true, Lead: k.Value + ":", Comment: k.LineComment})
+				out = append(out, cutValue{Key: key, Line: k.Line, Empty: true, Lead: yamlScalar(k.Value) + ":", Comment: k.LineComment})
 				continue
 			}
 			walk(key, v)

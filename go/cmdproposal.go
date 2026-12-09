@@ -18,7 +18,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 )
 
 // A command proposal keeps the exact launch and the identity of the entry
@@ -319,7 +318,7 @@ func missingPathText(id, text string, extra []string) string {
 	}
 	msg := fmt.Sprintf("command proposal %s was made with PATH entries that are not on this shell's PATH: %s. Check them", id, strings.Join(named, ", "))
 	if runtime.GOOS == "windows" || slices.ContainsFunc(extra, func(dir string) bool {
-		return strings.ContainsFunc(dir, unicode.IsControl)
+		return strings.ContainsFunc(dir, func(r rune) bool { return !strconv.IsPrint(r) })
 	}) {
 		return msg + "; to confirm with them, add them to PATH and run the confirm command again"
 	}

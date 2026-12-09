@@ -100,8 +100,9 @@ func fillHolders(t string, vals map[string]string) string {
 }
 
 // reValueLine splits a frontmatter line into what comes before its value (a
-// key and its colon, or a list's dash) and the value with what follows it.
-var reValueLine = regexp.MustCompile(`^(\s*-\s+|\s*[^\s#{"'-][^:{]*:\s+)(\S.*)$`)
+// key and its colon, plain or quoted, or a list's dash, which may come before
+// such a key) and the value with what follows it.
+var reValueLine = regexp.MustCompile(`^(\s*(?:-\s+)?(?:[^\s#{"'-][^:{]*|"[^"{]*"|'[^'{]*'):\s+|\s*-\s+)(\S.*)$`)
 
 // fillValue fills the placeholders of a template's frontmatter line so that
 // the filled value reads back as the text given: a plain value is written as

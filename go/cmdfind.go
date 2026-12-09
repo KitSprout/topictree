@@ -488,9 +488,9 @@ func (q *findQuery) resolveIDs(c *Catalog) (mode bool, ids, missing, ambiguous [
 			ids = append(ids, it.ID)
 			continue
 		}
-		number := strings.ToUpper(word.key)
+		number := serialNumber(serial, word.key)
 		switch {
-		case serial != nil && seriesOf(serial, number) != nil:
+		case number != "":
 			pages := pagesNumbered(c, number)
 			if len(pages) > 1 {
 				ambiguous = append(ambiguous, word.arg)
@@ -512,12 +512,17 @@ func (q *findQuery) resolveIDs(c *Catalog) (mode bool, ids, missing, ambiguous [
 // numberWords finds the words that are a task's number, as written or in
 // upper case, and keeps the task's id for each.
 func (q *findQuery) numberWords(c *Catalog) {
-	if serialField(c.S) == nil {
+	serial := serialField(c.S)
+	if serial == nil {
 		return
 	}
 	for _, word := range q.words {
 		w := word.key
-		for _, v := range once([]string{w, strings.ToUpper(w)}) {
+		forms := []string{w, strings.ToUpper(w)}
+		if n := serialNumber(serial, w); n != "" {
+			forms = append(forms, n)
+		}
+		for _, v := range once(forms) {
 			if pages := pagesNumbered(c, v); len(pages) == 1 && pages[0].ID != "" {
 				if q.numbered == nil {
 					q.numbered = map[string]string{}
@@ -783,4 +788,28 @@ func printFindJSON(w io.Writer, items []*Item, totals *Totals, s *Settings, with
 		query = `,"query":{"where":` + jsonList(where) + `}`
 	}
 	fmt.Fprintln(w, `],"totals":`+t+`,"sync_stop":`+syncStopJSON()+query+`}`)
+}
+
+// serialNumber gives a word as the serial number it names, in its series'
+// own letter case (prefixes may be lower case, and numbers compare exactly);
+// "" when the word names none.
+func serialNumber(f *Field, word string) string {
+	if f == nil {
+		return ""
+	}
+	i := strings.IndexFunc(word, func(r rune) bool { return r >= '0' && r <= '9' })
+	if i <= 0 || strings.Trim(word[i:], "0123456789") != "" {
+		return ""
+	}
+	for _, s := range f.Series { // a series written as the word is wins
+		if s.Prefix == word[:i] {
+			return word
+		}
+	}
+	for _, s := range f.Series {
+		if strings.EqualFold(s.Prefix, word[:i]) {
+			return s.Prefix + word[i:]
+		}
+	}
+	return ""
 }

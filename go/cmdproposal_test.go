@@ -611,4 +611,8 @@ func TestMissingPathTextControlCharacters(t *testing.T) {
 	if strings.ContainsAny(text, "\n\x1b") || strings.Contains(text, "run PATH=") {
 		t.Errorf("a control character reached the message or its command: %q", text)
 	}
+	text = missingPathText("c0ffee", "store", []string{"/a\u202e/b"})
+	if strings.ContainsRune(text, '\u202e') || strings.Contains(text, "run PATH=") {
+		t.Errorf("a format character reached the message or its command: %q", text)
+	}
 }

@@ -43,6 +43,7 @@ func withStdin(t *testing.T, in *os.File, f func()) string {
 	f()
 	w.Close()
 	b, _ := io.ReadAll(r)
+	r.Close()
 	return string(b)
 }
 

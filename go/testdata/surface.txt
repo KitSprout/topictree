@@ -9082,7 +9082,7 @@ reTrailerLine:
 reURL:
     ^[A-Za-z][A-Za-z0-9+.-]+:\\S+$
 reValueLine:
-    ^(\\s*-\\s+|\\s*[^\\s#{"'-][^:{]*:\\s+)(\\S.*)$
+    ^(\\s*(?:-\\s+)?(?:[^\\s#{"'-][^:{]*|"[^"{]*"|'[^'{]*'):\\s+|\\s*-\\s+)(\\S.*)$
 reWikiIn:
     !?\\[\\[([^\\[\\]]+?)\\]\\]
 reWikilink:
@@ -9808,6 +9808,8 @@ sectionsOf:
     ## 
 serialField:
     serial
+serialNumber:
+    0123456789
 serialOf:
     serial
 seriesOf:
@@ -11066,8 +11068,8 @@ worktreeAt:
     --
 worktreeCommit:
     MERGE_HEAD
-    the message's first line is the summary, and the second is blank before the body: %s. Nothing committed.
     a worktree commit takes its whole message in -m and does not read stdin, so the text there would be lost: %s; if the text on stdin is not for this commit, give </dev/null. Nothing committed.
+    the message's first line is the summary, and the second is blank before the body: %s. Nothing committed.
     the summary looks like %s. Nothing committed.
     %s Nothing committed.
     write-tree
@@ -11321,7 +11323,7 @@ cmdconfirmed.go: fmt maps os path/filepath slices strings
 cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io os regexp strconv strings time unicode
 cmdkinds.go: fmt io strings unicode/utf8
 cmdlist.go: fmt maps path/filepath slices strconv strings unicode unicode/utf8
-cmdproposal.go: bytes crypto/rand crypto/sha256 encoding/gob encoding/hex encoding/json errors fmt maps os path/filepath reflect regexp runtime slices strconv strings unicode
+cmdproposal.go: bytes crypto/rand crypto/sha256 encoding/gob encoding/hex encoding/json errors fmt maps os path/filepath reflect regexp runtime slices strconv strings
 cmdread.go: fmt io os path/filepath regexp sort strconv strings time
 cmdrun.go: errors fmt maps os os/exec os/signal path/filepath runtime slices strconv strings syscall
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings

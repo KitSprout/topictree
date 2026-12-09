@@ -461,13 +461,13 @@ func worktreeCommit(w wtree, title string, titleSet bool, paths []string) {
 	// the settings the commit is expected to hold, and again under the lock by
 	// the settings it holds.
 	var body string
+	if bodyOnStdin(os.Stdin) {
+		die("a worktree commit takes its whole message in -m and does not read stdin, so the text there would be lost: %s; if the text on stdin is not for this commit, give </dev/null. Nothing committed.", messageForm(w.name))
+	}
 	if titleSet {
 		summary, b, ok := splitMessage(title)
 		if !ok {
 			die("the message's first line is the summary, and the second is blank before the body: %s. Nothing committed.", messageForm(w.name))
-		}
-		if bodyOnStdin(os.Stdin) {
-			die("a worktree commit takes its whole message in -m and does not read stdin, so the text there would be lost: %s; if the text on stdin is not for this commit, give </dev/null. Nothing committed.", messageForm(w.name))
 		}
 		title, body = summary, b
 		if t := strings.TrimSpace(title); t != "" {
