@@ -28,6 +28,7 @@ W=$(mktemp -d "${RUNBASE:-${TMPDIR:-/tmp}}/tt-test.XXXXXX")
 # The folder by its physical path: git prints paths with links resolved (macOS's
 # /var is /private/var), and a trailing / of TMPDIR (macOS's) is dropped.
 W=$(cd "$W" && pwd -P) || exit 1
+. "$BASE/fast-git.sh"
 echo "info run folder: $W; launcher shell: $TSH; git: $(git --version)"
 # A machine of the suite's own, whose git identity the hand commits in the
 # copies carry: topictree writes no identity into a copy and sets its own on
@@ -2770,7 +2771,19 @@ if [ -f "$W/rel71/SHA256SUMS" ]; then
 	RC=$?
 	[ "$RC" = 1 ] && has "--dir needs a folder" && ok "S71c a missing option value is refused" || no "S71c ($RC)"
 fi
+result() {
+	echo
+	echo "RESULT: $P passed, $F failed (launcher shell: $TSH)"
+	[ "$F" = 0 ]
+}
 echo "== S72 the Pages build renders both languages for releases and local previews"
+# python3 is a requirement of this suite (CONTRIBUTING.md): without it, one
+# failure that says so rather than one for each check.
+if ! command -v python3 >/dev/null 2>&1; then
+	no "S72 the Pages build needs python3, which is not installed"
+	result
+	exit
+fi
 OUT=$(python3 "$BASE/../site/build.py" --output "$W/pages" --install-sh "$BASE/../install.sh" \
 	--version 1.2.3 --revision abc1234 --date 2024-01-02 2>&1)
 RC=$?
@@ -2813,6 +2826,4 @@ grep -Fq 'href="https://github.com/KitSprout/topictree/blob/main/docs/guide.zh-T
 ! grep -q '\$[a-z_{]' "$W/pages/index.html" "$W/pages/zh-TW/index.html" &&
 	python3 -B -m unittest discover -s "$BASE/../site" &&
 	ok "S72g the page sources agree between languages and leave no placeholder unfilled" || no "S72g site checks failed"
-echo
-echo "RESULT: $P passed, $F failed (launcher shell: $TSH)"
-[ "$F" = 0 ]
+result

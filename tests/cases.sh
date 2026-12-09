@@ -107,6 +107,8 @@ W=$(mktemp -d "${RUNBASE:-${TMPDIR:-/tmp}}/tt-cases.XXXXXX")
 # The folder by its physical path: git prints paths with links resolved (macOS's
 # /var is /private/var), and a trailing / of TMPDIR (macOS's) is dropped.
 W=$(cd "$W" && pwd -P) || exit 1
+# A -j runner takes the git its parent chose (PATH).
+[ -n "${TT_CASES_RUNNER:-}" ] || . "$BASE/fast-git.sh"
 # HOME too: on macOS TopicTree's config file lies under HOME, and git reads
 # ~/.gitconfig there; a case that needs its own sets <run>.
 HOME="$W/home"
