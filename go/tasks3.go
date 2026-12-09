@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -1190,12 +1191,12 @@ func (s *State) editTree(tree, from, to string, content []byte, mode string) (st
 	}
 	for _, step := range steps {
 		if _, errOut, err := gitCmdEnv(0, nil, env, step...); err != nil {
-			return "", fmt.Errorf("%s", firstLine(errOut, err))
+			return "", fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
 		}
 	}
 	out, errOut, err := gitCmdEnv(0, nil, env, "write-tree")
 	if err != nil {
-		return "", fmt.Errorf("%s", firstLine(errOut, err))
+		return "", fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
 	}
 	return strings.TrimSpace(out), nil
 }
@@ -1608,7 +1609,7 @@ func (s *State) renumberHistory(c *numberClash) (string, string, error) {
 	run := func(args ...string) (string, error) {
 		out, errOut, err := gitCmdEnv(0, nil, []string{"GIT_INDEX_FILE=" + idx}, args...)
 		if err != nil {
-			return "", fmt.Errorf("%s", firstLine(errOut, err))
+			return "", fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
 		}
 		return strings.TrimSpace(out), nil
 	}

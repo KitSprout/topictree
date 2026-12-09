@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"topictree/internal/gitrun"
 	"topictree/internal/userconf"
 
 	"go.yaml.in/yaml/v3"
@@ -322,7 +323,7 @@ var (
 	commandsGit      = func(args ...string) (string, error) {
 		out, stderr, err := gitCmd(0, nil, args...)
 		if err != nil {
-			return "", fmt.Errorf("git %s: %s", args[0], firstLine(stderr, err))
+			return "", fmt.Errorf("git %s: %s", args[0], gitrun.FirstLine(stderr, err))
 		}
 		return out, nil
 	}

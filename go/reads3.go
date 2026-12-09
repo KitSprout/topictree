@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 )
 
 // Format 3's reads. A reading command takes the remote in only by
@@ -334,7 +335,7 @@ func (s *State) refresh3(force bool) bool {
 		// configured refspec's origin/<branch>, which moves only under the
 		// lock.
 		args := []string{"fetch", "-q", "--no-tags", "--refmap="}
-		if gitAtLeast(2, 29) {
+		if gitrun.AtLeast(2, 29) {
 			args = append(args, "--no-write-fetch-head") // FETCH_HEAD stays a write's, which may be fetching meanwhile
 		}
 		t0 = time.Now()

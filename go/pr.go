@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 	"topictree/internal/userconf"
 )
 
@@ -243,7 +244,7 @@ func (h *hostTool) call(both bool, args ...string) (string, error) {
 		if h.gitlab {
 			name = filepath.Base(p)
 		}
-		what := allLines(string(out)+" "+err.Error(), 400)
+		what := gitrun.AllLines(string(out)+" "+err.Error(), 400)
 		if ctx.Err() == context.DeadlineExceeded {
 			what = fmt.Sprintf("no answer within %d seconds (is its host reachable from here?)", int(cliLimit/time.Second))
 		}

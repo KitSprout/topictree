@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 )
 
 // Combining the store folder with the remote, the check before the push, and
@@ -317,8 +318,8 @@ func (s *State) syncIn() bool {
 			return s.stop("stopped, diverged in the safe form: "+why,
 				"the remote moved and this store folder holds commits it lacks; while "+why+", sync takes the remote in by fast-forward only and never merges. Fix "+settingsFile+" (topictree check lists its problems), then run topictree sync again", true)
 		}
-		if !gitAtLeast(2, 38) {
-			_, _, v := gitVersion()
+		if !gitrun.AtLeast(2, 38) {
+			_, _, v := gitrun.Version()
 			return s.stop("stopped, git "+v+" cannot combine; TopicTree needs git 2.38 or later",
 				"combining with the remote needs git 2.38 or later; this machine's git is "+v, false)
 		}
@@ -443,7 +444,7 @@ func mergeTree(a, b string) (tree string, conflict []string, err error) {
 		}
 		return "", conflict, nil
 	}
-	return "", nil, fmt.Errorf("%s", firstLine(errOut, err))
+	return "", nil, fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
 }
 
 // commitTree makes a commit object of a tree, with these parents and this
@@ -460,7 +461,7 @@ func commitTree(tree string, parents []string, msg string, env []string) (string
 	}
 	out, errOut, err := gitCmdEnv(0, nil, env, append(args, "-F", f)...)
 	if err != nil {
-		return "", fmt.Errorf("%s", firstLine(errOut, err))
+		return "", fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
 	}
 	return strings.TrimSpace(out), nil
 }
@@ -778,7 +779,7 @@ func (s *State) uncommittedStop(errOut string, err error) bool {
 	if m := reEntry.FindStringSubmatch(errOut); m != nil {
 		return s.uncommittedAt(m[1])
 	}
-	l := strings.TrimSuffix(firstLine(errOut, err), ".")
+	l := strings.TrimSuffix(gitrun.FirstLine(errOut, err), ".")
 	return s.stop("stopped, the store folder could not be updated: "+l, "the store folder could not be updated: "+l+"; nothing was changed. Tell the user", true)
 }
 

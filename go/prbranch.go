@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 )
 
 // The branch of a pr write. Where
@@ -230,7 +231,7 @@ func (s *State) prBranch(set *Settings, files []*doneFile, all []fileOp, msg str
 	run := func(args ...string) string {
 		out, errOut, err := gitCmdEnv(0, nil, env, args...)
 		if err != nil {
-			dieH("the pull-request branch could not be made: %s. Nothing written.", firstLine(errOut, err))
+			dieH("the pull-request branch could not be made: %s. Nothing written.", gitrun.FirstLine(errOut, err))
 		}
 		return strings.TrimSpace(out)
 	}

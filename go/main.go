@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/gitrun"
 	"topictree/internal/userconf"
 )
 
@@ -74,12 +75,12 @@ func run(args []string) (code int) {
 	startDir, _ = os.Getwd()
 	cmd, rest := args[0], args[1:]
 	rulesCall = cmd == "rules"
-	dropPathspecEnv()
+	gitrun.Unset(gitrun.PathspecEnv)
 	// git's own hooks keep the variables git sets for them; every other call
 	// drops them.
 	if cmd != "hook" {
 		callerEnv = os.Environ()
-		dropRepoEnv()
+		gitrun.Unset(gitrun.RepoEnv)
 	}
 	if cmd != "hook" && isBuiltinWord(cmd) {
 		rest = takeStoreOpt(rest) // after the command word only: the word is always first
@@ -580,14 +581,14 @@ func cmdInit(args []string) {
 			// commit, the settings init writes.
 			heads, _, lerr := gitCmd(time.Minute, nil, "ls-remote", "--heads", "--", o.remote)
 			if lerr != nil || strings.TrimSpace(heads) != "" {
-				die("could not clone branch '%s' of the remote into %s: %s", br, st.copy, firstLine(errOut, err))
+				die("could not clone branch '%s' of the remote into %s: %s", br, st.copy, gitrun.FirstLine(errOut, err))
 			}
 			// git clone took back what it made; nothing else is removed here
 			if _, errOut, err := gitCmd(time.Minute, nil, "init", "-q", "-b", br, st.copy); err != nil {
-				die("could not make the store folder %s: %s", st.copy, firstLine(errOut, err))
+				die("could not make the store folder %s: %s", st.copy, gitrun.FirstLine(errOut, err))
 			}
 			if _, errOut, err := gitCmd(time.Minute, nil, "-C", st.copy, "remote", "add", "origin", o.remote); err != nil {
-				die("could not name the remote in %s: %s", st.copy, firstLine(errOut, err))
+				die("could not name the remote in %s: %s", st.copy, gitrun.FirstLine(errOut, err))
 			}
 			st.emptyRemote = true
 		}

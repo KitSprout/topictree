@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 )
 
 // Writes that change files and make no record: a new value of a list file
@@ -116,7 +117,7 @@ func fileMessageBody(title, body, op string, records, topics []string, s *Settin
 func storeBlob(content []byte) string {
 	sha, errOut, err := gitCmd(0, content, "hash-object", "-w", "--stdin")
 	if err != nil {
-		die("cannot store the new content: %s. Nothing written.", firstLine(errOut, err))
+		die("cannot store the new content: %s. Nothing written.", gitrun.FirstLine(errOut, err))
 	}
 	return strings.TrimSpace(sha)
 }

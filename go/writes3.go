@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"topictree/internal/gitrun"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -907,7 +908,7 @@ func (h *heldIndex3) prepare(paths []string, blobs map[string]string, mode func(
 			args = []string{"update-index", "--force-remove", "--", p}
 		}
 		if _, errOut, err := gitCmdEnv(0, nil, env, args...); err != nil {
-			return fmt.Errorf("git's index cannot take %s as this write commits it (%s): what is staged there stays as it is", p, firstLine(errOut, err))
+			return fmt.Errorf("git's index cannot take %s as this write commits it (%s): what is staged there stays as it is", p, gitrun.FirstLine(errOut, err))
 		}
 	}
 	return nil

@@ -1966,9 +1966,6 @@ allByOwners:
     --format=%ae
     ..
     --
-allLines:
-     
-    ...
 allReads:
     now
     log
@@ -4321,36 +4318,6 @@ draft.render:
       - 
     : 
     clear:\n
-dropPathspecEnv:
-    GIT_GLOB_PATHSPECS
-    GIT_NOGLOB_PATHSPECS
-    GIT_ICASE_PATHSPECS
-    GIT_LITERAL_PATHSPECS
-dropRepoEnv:
-    GIT_DIR
-    GIT_WORK_TREE
-    GIT_INDEX_FILE
-    GIT_OBJECT_DIRECTORY
-    GIT_ALTERNATE_OBJECT_DIRECTORIES
-    GIT_COMMON_DIR
-    GIT_NAMESPACE
-    GIT_PREFIX
-    GIT_CONFIG
-    GIT_CONFIG_PARAMETERS
-    GIT_CONFIG_COUNT
-    GIT_CONFIG_GLOBAL
-    GIT_CONFIG_SYSTEM
-    GIT_EXEC_PATH
-    GIT_TEMPLATE_DIR
-    GIT_EXTERNAL_DIFF
-    GIT_EDITOR
-    GIT_SEQUENCE_EDITOR
-    GIT_PAGER
-    GIT_SSH
-    GIT_SSH_COMMAND
-    GIT_SSH_VARIANT
-    GIT_ASKPASS
-    GIT_PROXY_COMMAND
 dropScratch:
     worktree
     remove
@@ -4773,10 +4740,6 @@ firstLeak:
     ---
     ## 
     Words
-firstLine:
-    \n
-    hint:
-    unknown error
 firstOpen:
     open
 firstText:
@@ -4955,13 +4918,6 @@ ghCommand:
 git:
     \n
     git %s: %s
-gitCmdEnv:
-    -C
-    git
-    GIT_TERMINAL_PROMPT=0
-    LC_ALL=C
-    LANGUAGE=C
-    timed out after %s
 gitCommit:
     in the folder, -m is the check-in's reason, once. Nothing written.
     \n\n
@@ -5078,10 +5034,6 @@ gitSpecs:
     --sort
 gitUsage:
     usage: topictree git [-w <worktree>] <command> [<arguments>]\n  reads:  status, log, show, diff, branch (listing), worktree list, fetch (no arguments)\n  writes: commit [-m '<summary>'] [-- <paths>], push, pull, merge [--abort]\nWithout -w it acts on the worktree the command runs in, else on the machine's folder.\nAnything else goes through plain git in a separate clone.
-gitVersion:
-    version
-    unknown
-    .
 gitlabOneRemote:
     -C
     remote
@@ -5092,6 +5044,57 @@ gitlabOneRemote:
     --get
     remote.origin.pushurl
     topictree pr stops: this store folder's remote origin has a push URL of its own, so the branch is pushed to one place and the GitLab CLI, which reads the remote's URL, would open the request on another. Take the push URL out (git -C %s config --unset remote.origin.pushurl), or open the request by hand.
+gitrun.AllLines:
+     
+    ...
+gitrun.FirstLine:
+    \n
+    hint:
+    unknown error
+gitrun.NetTimeout:
+    TT_NET_SECS
+gitrun.PathspecEnv:
+    GIT_GLOB_PATHSPECS
+    GIT_NOGLOB_PATHSPECS
+    GIT_ICASE_PATHSPECS
+    GIT_LITERAL_PATHSPECS
+gitrun.RepoEnv:
+    GIT_DIR
+    GIT_WORK_TREE
+    GIT_INDEX_FILE
+    GIT_OBJECT_DIRECTORY
+    GIT_ALTERNATE_OBJECT_DIRECTORIES
+    GIT_COMMON_DIR
+    GIT_NAMESPACE
+    GIT_PREFIX
+    GIT_CONFIG
+    GIT_CONFIG_PARAMETERS
+    GIT_CONFIG_COUNT
+    GIT_CONFIG_GLOBAL
+    GIT_CONFIG_SYSTEM
+    GIT_EXEC_PATH
+    GIT_TEMPLATE_DIR
+    GIT_EXTERNAL_DIFF
+    GIT_EDITOR
+    GIT_SEQUENCE_EDITOR
+    GIT_PAGER
+    GIT_SSH
+    GIT_SSH_COMMAND
+    GIT_SSH_VARIANT
+    GIT_ASKPASS
+    GIT_PROXY_COMMAND
+gitrun.Run:
+    -C
+    git
+    GIT_TERMINAL_PROMPT=0
+    LC_ALL=C
+    LANGUAGE=C
+    timed out after %s
+gitrun.Version:
+    version
+    \n
+    unknown
+    .
 glabCommand:
     TOPICTREE_GLAB
     glab
@@ -7150,8 +7153,6 @@ nested3:
     /
 nestedList3:
     /
-netTimeout:
-    TT_NET_SECS
 newAnchor:
     %s-%d
 newBackup:
@@ -11322,7 +11323,7 @@ wtNameOK:
     dev
 
 == format 2 sources: imports
-batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock
+batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 catalog.go: sort strings
 chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings topictree/internal/userconf
 chat_unix.go: fmt os syscall
@@ -11338,36 +11339,37 @@ cmdread.go: fmt io os path/filepath regexp sort strconv strings time
 cmdrun.go: errors fmt maps os os/exec os/signal path/filepath runtime slices strconv strings syscall
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
 cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
-commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/userconf
+commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/gitrun topictree/internal/userconf
 commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath strings topictree/internal/atomicfile topictree/internal/filelock
 internal/atomicfile/atomicfile.go: os path/filepath
+internal/gitrun/gitrun.go: bytes context errors fmt os os/exec strconv strings time unicode/utf8
 help.go: fmt slices strings unicode/utf8
 hooks.go: fmt os path/filepath runtime sort strings topictree/internal/atomicfile
 output.go: io os
 internal/filelock/beside.go: errors fmt os path/filepath time
-copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock
+copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 findwhere.go: fmt math/big regexp slices strings
 format3.go: fmt go.yaml.in/yaml/v3 io os path/filepath regexp sort strings
-git.go: bytes context errors fmt os os/exec strconv strings time unicode/utf8
-gitcmd.go: fmt os os/exec regexp sort strings topictree/internal/atomicfile
+git.go: fmt strings time topictree/internal/gitrun
+gitcmd.go: fmt os os/exec regexp sort strings topictree/internal/atomicfile topictree/internal/gitrun
 index.go: crypto/sha1 encoding/binary encoding/hex fmt hash/fnv os path/filepath sort strconv strings topictree/internal/atomicfile
 indexfacts.go: fmt sort strconv strings
 indexuse.go: fmt os path/filepath sort strconv strings
 linkcheck.go: fmt io/fs net/url os path path/filepath regexp sort strings
 lists.go: sort strconv strings
-listwrite.go: errors fmt io io/fs os path path/filepath sort strings topictree/internal/atomicfile
+listwrite.go: errors fmt io io/fs os path path/filepath sort strings topictree/internal/atomicfile topictree/internal/gitrun
 lookups.go: sort strconv strings unicode
-main.go: fmt io os os/exec path/filepath strconv strings time topictree/internal/userconf
+main.go: fmt io os os/exec path/filepath strconv strings time topictree/internal/gitrun topictree/internal/userconf
 modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strings
 names.go: regexp strings
 pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp slices sort strconv strings unicode/utf8
 pagewrite.go: fmt golang.org/x/text/unicode/norm reflect regexp strings time unicode/utf8
 pathtrust_unix.go: os path/filepath strings syscall
 pathtrust_windows.go: 
-pr.go: context encoding/json fmt os os/exec path/filepath regexp strings time topictree/internal/atomicfile topictree/internal/userconf
-prbranch.go: errors fmt io/fs os path/filepath sort strings topictree/internal/atomicfile
+pr.go: context encoding/json fmt os os/exec path/filepath regexp strings time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
+prbranch.go: errors fmt io/fs os path/filepath sort strings topictree/internal/atomicfile topictree/internal/gitrun
 problems.go: fmt sort strings unicode unicode/utf8
 proposal.go: bytes crypto/sha256 encoding/gob encoding/hex fmt io os path/filepath regexp sort strconv strings time topictree/internal/atomicfile
 record.go: fmt math/rand/v2 path/filepath regexp strconv strings time unicode
@@ -11376,7 +11378,7 @@ routes.go: fmt os sort strings
 rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
 scoped.go: path/filepath sort strconv strings time
 gone2.go: 
-reads3.go: encoding/json fmt os path/filepath strconv strings time topictree/internal/atomicfile
+reads3.go: encoding/json fmt os path/filepath strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 refuse.go: go.yaml.in/yaml/v3 regexp sort strings
 resolve.go: fmt os path/filepath sort strconv strings time topictree/internal/atomicfile
 scancache.go: crypto/sha1 encoding/hex os path/filepath sort strconv strings
@@ -11385,19 +11387,19 @@ setup.go: os path/filepath regexp sort strings topictree/internal/userconf
 skill_install.go: bytes encoding/json fmt maps os path path/filepath slices strings topictree/internal/atomicfile
 skill_templates.go: bytes fmt os path/filepath strings topictree/internal/atomicfile
 skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
-source.go: fmt golang.org/x/text/unicode/norm os path slices sort strconv strings time
+source.go: fmt golang.org/x/text/unicode/norm os path slices sort strconv strings time topictree/internal/gitrun
 stateneeds.go: fmt strings
 stdin.go: fmt os time
 stdin_other.go: os
 stdin_peek.go: os runtime syscall unsafe
 store.go: crypto/sha256 encoding/hex fmt io sort strings
 stores.go: bytes crypto/sha256 encoding/hex encoding/json fmt os os/exec path/filepath regexp runtime sort strings topictree/internal/atomicfile topictree/internal/userconf
-sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile
-tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile
+sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
+tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 totals.go: fmt io math/big sort strconv strings time
-treecheck.go: fmt regexp sort strings
+treecheck.go: fmt regexp sort strings topictree/internal/gitrun
 write.go: fmt golang.org/x/text/unicode/norm os path/filepath sort strings time
-writes3.go: fmt go.yaml.in/yaml/v3 os os/signal path/filepath sort strings sync syscall
+writes3.go: fmt go.yaml.in/yaml/v3 os os/signal path/filepath sort strings sync syscall topictree/internal/gitrun
 
 == topictree.yaml: keys by place
 (top): owners format timezone language name rules commands skills skill reminders remove_records about lists tree detail fields kinds kind_key todo states paths operations default_route refuse sync author trailers host

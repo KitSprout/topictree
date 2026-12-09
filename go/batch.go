@@ -3,6 +3,7 @@ package main
 import (
 	"topictree/internal/atomicfile"
 	"topictree/internal/filelock"
+	"topictree/internal/gitrun"
 
 	"bytes"
 	"encoding/json"
@@ -166,8 +167,8 @@ func cmdBatch(args []string) {
 	}
 	ws := readBatch()
 	st.needHost()
-	if !gitAtLeast(2, 36) {
-		_, _, v := gitVersion()
+	if !gitrun.AtLeast(2, 36) {
+		_, _, v := gitrun.Version()
 		die("a batch needs git 2.36 or later; this machine's git is %s. Nothing written.", v)
 	}
 	if !dry {
@@ -192,11 +193,11 @@ func cmdBatch(args []string) {
 	}
 	defer un()
 	if _, errOut, err := gitCmd(0, nil, "worktree", "add", "--detach", "--no-checkout", "-q", dir, start); err != nil {
-		die("cannot make the batch's scratch worktree: %s. Nothing written.", firstLine(errOut, err))
+		die("cannot make the batch's scratch worktree: %s. Nothing written.", gitrun.FirstLine(errOut, err))
 	}
 	defer dropScratch(dir)
 	if _, errOut, err := gitCmd(0, nil, "-C", dir, "reset", "-q", "--hard"); err != nil {
-		die("cannot fill the batch's scratch worktree: %s. Nothing written.", firstLine(errOut, err))
+		die("cannot fill the batch's scratch worktree: %s. Nothing written.", gitrun.FirstLine(errOut, err))
 	}
 	self, err := os.Executable()
 	if err != nil {

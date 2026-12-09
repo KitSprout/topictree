@@ -3,6 +3,7 @@ package main
 import (
 	"topictree/internal/atomicfile"
 	"topictree/internal/filelock"
+	"topictree/internal/gitrun"
 
 	"bufio"
 	"errors"
@@ -595,7 +596,7 @@ func commitPaths(s *Settings, msg string, paths ...string) error {
 	args := append([]string{"commit", "-q", "--no-gpg-sign", "--cleanup=whitespace", "-F", f, "--"}, paths...)
 	_, errOut, err := gitCmdEnv(0, nil, append(identEnv(s), ownEnv()...), args...)
 	if err != nil {
-		return fmt.Errorf("%s", allLines(errOut, refusalRoom))
+		return fmt.Errorf("%s", gitrun.AllLines(errOut, refusalRoom))
 	}
 	return nil
 }
@@ -630,8 +631,8 @@ func commitOnHead(s *Settings, msg string, blobs map[string]string, modes ...map
 		}
 		return "100644"
 	}
-	if !gitAtLeast(2, 36) {
-		_, _, v := gitVersion()
+	if !gitrun.AtLeast(2, 36) {
+		_, _, v := gitrun.Version()
 		return fmt.Errorf("this commit needs git 2.36 or later; this machine's git is %s", v)
 	}
 	head, err := git("rev-parse", "HEAD")
@@ -660,7 +661,7 @@ func commitOnHead(s *Settings, msg string, blobs map[string]string, modes ...map
 	run := func(args ...string) (string, error) {
 		out, errOut, err := gitCmdEnv(0, nil, env, args...)
 		if err != nil {
-			return "", fmt.Errorf("%s", allLines(errOut+" "+firstLine("", err), refusalRoom))
+			return "", fmt.Errorf("%s", gitrun.AllLines(errOut+" "+gitrun.FirstLine("", err), refusalRoom))
 		}
 		return strings.TrimSpace(out), nil
 	}

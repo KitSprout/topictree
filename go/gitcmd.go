@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 )
 
 // topictree git: a short list of git commands, run in the machine's folder or
@@ -692,7 +693,7 @@ func worktreeCommit(w wtree, title string, titleSet bool, paths []string) {
 	// user's own from git's config, and is not signed
 	if _, errOut, err := gitCmdEnv(0, nil, assistantEnv(), commitArgs...); err != nil {
 		unstageAll()
-		die("the commit was refused: %s. Nothing committed.", allLines(errOut, refusalRoom))
+		die("the commit was refused: %s. Nothing committed.", gitrun.AllLines(errOut, refusalRoom))
 	}
 	var ps []string
 	for _, e := range entries {
@@ -857,7 +858,7 @@ func finishMerge(w wtree) {
 		}
 	}
 	if _, errOut, err := gitCmdEnv(0, nil, assistantEnv(), append([]string{"commit", "-q", "--no-edit", "--cleanup=strip"}, assistantSign()...)...); err != nil {
-		die("the merge commit was refused: %s", allLines(errOut, refusalRoom))
+		die("the merge commit was refused: %s", gitrun.AllLines(errOut, refusalRoom))
 	}
 	// the paths the merge brings into the branch, for the repair advice
 	// should the index not take them
@@ -947,7 +948,7 @@ func worktreeMerge(w wtree) {
 		panic(exitErr{code: 1, msg: ""})
 	}
 	_ = os.Remove(marker)
-	die("the merge failed: %s", allLines(errOut, 300))
+	die("the merge failed: %s", gitrun.AllLines(errOut, 300))
 }
 
 // mergeAbort undoes a merge in a worktree, only one topictree began.
