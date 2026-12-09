@@ -1,11 +1,11 @@
 package main
 
 import (
-	"fmt"
+	"topictree/internal/filelock"
+
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 // TopicTree's own per-user config file: topictree init --dir saves the
@@ -83,7 +83,7 @@ func withConfig(f func() error) error {
 	if file == "" {
 		return os.ErrNotExist
 	}
-	unlock, err := lockBeside(file + ".lock")
+	unlock, err := filelock.Beside(file + ".lock")
 	if err != nil {
 		return err
 	}
@@ -194,30 +194,4 @@ func dropConfigLine(key string) (bool, error) {
 		return false, nil
 	}
 	return true, writeAtomic(configFile(), []byte(strings.Join(lines, "\n")+"\n"), 0o644)
-}
-
-// lockBeside takes a lock file of TopicTree's own beside a file it rewrites
-// (the config file, Claude Code's settings.json): the flock the store folder's
-// lock uses, waiting 10 s. A lock path that is a link or anything but a plain
-// file is refused, so that the lock never writes through it.
-func lockBeside(lock string) (func(), error) {
-	if err := os.MkdirAll(filepath.Dir(lock), 0o755); err != nil {
-		return nil, err
-	}
-	if fi, err := os.Lstat(lock); err == nil && (!fi.Mode().IsRegular() || hardLinked(fi)) {
-		return nil, fmt.Errorf("%s is not a plain file of its own (a link, or a file with another name); move it aside", lock)
-	}
-	return lockFile(lock, 10*time.Second)
-}
-
-// lockBesideGone is lockBeside for a lock file in a folder that is not
-// TopicTree's own: the file is removed when the lock is released.
-func lockBesideGone(lock string) (func(), error) {
-	if err := os.MkdirAll(filepath.Dir(lock), 0o755); err != nil {
-		return nil, err
-	}
-	if fi, err := os.Lstat(lock); err == nil && (!fi.Mode().IsRegular() || hardLinked(fi)) {
-		return nil, fmt.Errorf("%s is not a plain file of its own (a link, or a file with another name); move it aside", lock)
-	}
-	return lockFileGone(lock, 10*time.Second)
 }

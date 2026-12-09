@@ -1,6 +1,8 @@
 package main
 
 import (
+	"topictree/internal/filelock"
+
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -135,7 +137,7 @@ func (s *State) sweepScratches() {
 			continue
 		}
 		dir := filepath.Join(s.batchDir(), e.Name())
-		un, err := lockFileGone(dir+".lock", 0)
+		un, err := filelock.FileGone(dir+".lock", 0)
 		if err != nil {
 			continue // a batch at work holds it
 		}
@@ -183,7 +185,7 @@ func cmdBatch(args []string) {
 	st.sweepScratches()
 	name := fmt.Sprintf("%d-%x", os.Getpid(), time.Now().UnixNano()&0xffffff)
 	dir := filepath.Join(st.batchDir(), name)
-	un, err := lockFileGone(dir+".lock", 0)
+	un, err := filelock.FileGone(dir+".lock", 0)
 	if err != nil {
 		die("cannot take the lock of the batch's scratch worktree: %v. Nothing written.", err)
 	}

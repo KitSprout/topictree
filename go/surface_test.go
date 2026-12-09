@@ -5,7 +5,9 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -56,7 +58,7 @@ func TestSurface(t *testing.T) {
 // in them is part of the surface (the ALERT, the journal's notes, the printed
 // permission rules, the test switches among them). A new source of format 2
 // is added here.
-var formatTwoFiles = []string{"batch.go", "catalog.go", "chat.go", "chat_unix.go", "chat_windows.go", "check.go", "cmdcheck.go", "cmdconfirmed.go", "cmdfind.go", "cmdkinds.go", "cmdlist.go", "cmdproposal.go", "cmdread.go", "cmdrun.go", "cmdversion.go", "cmdwrite.go", "commands.go", "commit.go", "config.go", "help.go", "hooks.go", "output.go",
+var formatTwoFiles = []string{"batch.go", "catalog.go", "chat.go", "chat_unix.go", "chat_windows.go", "check.go", "cmdcheck.go", "cmdconfirmed.go", "cmdfind.go", "cmdkinds.go", "cmdlist.go", "cmdproposal.go", "cmdread.go", "cmdrun.go", "cmdversion.go", "cmdwrite.go", "commands.go", "commit.go", "config.go", "help.go", "hooks.go", "output.go", "internal/filelock/beside.go",
 	"copy.go", "done.go", "findwhere.go", "format3.go", "git.go", "gitcmd.go", "index.go", "indexfacts.go", "indexuse.go", "linkcheck.go", "lists.go", "listwrite.go", "lookups.go", "main.go", "modify.go", "names.go", "pages.go", "pagewrite.go", "pathtrust_unix.go", "pathtrust_windows.go", "pr.go", "prbranch.go", "problems.go", "proposal.go", "record.go", "recordfile.go", "routes.go", "rules.go", "scoped.go",
 	"gone2.go", "reads3.go", "refuse.go", "resolve.go", "scancache.go", "settings.go", "setup.go", "skill_install.go", "skill_templates.go", "skills.go", "source.go", "stateneeds.go", "stdin.go", "stdin_other.go", "stdin_peek.go", "store.go", "stores.go", "sync.go", "tasks3.go", "totals.go", "treecheck.go", "write.go", "writes3.go"}
 
@@ -70,25 +72,43 @@ func TestSurfaceNamesTheFormatTwoSources(t *testing.T) {
 	}
 	// Every source is one of the earlier version's or one of format 2's: a new
 	// source that is in neither list fails here, whatever it holds.
-	entries, err := os.ReadDir(".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		n := e.Name()
-		if !strings.HasSuffix(n, ".go") || strings.HasSuffix(n, "_test.go") {
-			continue
-		}
+	for _, n := range goSources(t) {
 		if contains(formatTwoFiles, n) == contains(earlierFiles, n) {
 			t.Errorf("%s must be named in exactly one of formatTwoFiles and earlierFiles, so its texts are listed", n)
 		}
 	}
 }
 
+// goSources are the module's own sources that are not tests: those in this
+// folder and in the internal packages, by their slash paths from here.
+func goSources(t *testing.T) []string {
+	var out []string
+	err := filepath.WalkDir(".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if p != "." && p != "internal" && !strings.HasPrefix(p, "internal"+string(filepath.Separator)) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") {
+			out = append(out, filepath.ToSlash(p))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // earlierFiles are the sources of the version before format 2 that it left
 // as they were: the listing holds only the texts their code compares or names
 // in a case.
-var earlierFiles = []string{"key.go", "lock_unix.go", "lock_windows.go", "patterns.go", "worktree.go"}
+var earlierFiles = []string{"key.go", "internal/filelock/lock_unix.go", "internal/filelock/lock_windows.go", "patterns.go", "worktree.go"}
 
 // sharedProblems are the problems of a YAML form, which a record's header and
 // topictree.yaml can both have.
@@ -181,21 +201,32 @@ func surface(t *testing.T) string {
 	b.WriteString("The surface of topictree: see surface_test.go.\n")
 
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", func(fi os.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
 	two, other := map[string][]string{}, map[string][]string{}
 	imports := map[string][]string{}
-	for _, pkg := range pkgs {
-		for path, file := range pkg.Files {
-			if contains(formatTwoFiles, path) {
-				literals(file, true, two)
-				for _, im := range file.Imports {
-					imports[path] = append(imports[path], strings.Trim(im.Path.Value, `"`))
+	for _, path := range goSources(t) {
+		file, err := parser.ParseFile(fset, path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// an internal package's names are listed under the package's name, so
+		// that they never mix with main's
+		into2, intoOther := two, other
+		if file.Name.Name != "main" {
+			into2, intoOther = map[string][]string{}, map[string][]string{}
+		}
+		if contains(formatTwoFiles, path) {
+			literals(file, true, into2)
+			for _, im := range file.Imports {
+				imports[path] = append(imports[path], strings.Trim(im.Path.Value, `"`))
+			}
+		} else {
+			literals(file, false, intoOther)
+		}
+		if file.Name.Name != "main" {
+			for _, m := range [][2]map[string][]string{{into2, two}, {intoOther, other}} {
+				for k, v := range m[0] {
+					m[1][file.Name.Name+"."+k] = append(m[1][file.Name.Name+"."+k], v...)
 				}
-			} else {
-				literals(file, false, other)
 			}
 		}
 	}

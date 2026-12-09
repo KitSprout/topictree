@@ -1,6 +1,8 @@
 package main
 
 import (
+	"topictree/internal/filelock"
+
 	"bufio"
 	"bytes"
 	"embed"
@@ -333,7 +335,7 @@ func mergeSettings(path string, r permissionRules) (added []string, backup strin
 // a lock file beside that file, which every caller that names the file finds,
 // removed again when the merge is done.
 func lockSettings(path string) (func(), error) {
-	return lockBesideGone(path + ".topictree-lock")
+	return filelock.BesideGone(path + ".topictree-lock")
 }
 
 // mergeSettingsLocked is mergeSettings under the lock lockSettings holds.

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"topictree/internal/filelock"
+
 	"bufio"
 	"errors"
 	"fmt"
@@ -14,8 +16,6 @@ import (
 	"strings"
 	"time"
 )
-
-var errLocked = errors.New("locked")
 
 // exitErr ends the command with a code; its message goes to stderr.
 type exitErr struct {
@@ -332,7 +332,7 @@ func (s *State) lock(wait time.Duration) error {
 	if s.unlock != nil {
 		return nil // held already by this call (several page check-ins in one commit)
 	}
-	un, err := lockFile(s.tt("lock"), wait)
+	un, err := filelock.File(s.tt("lock"), wait)
 	if err != nil {
 		return err
 	}
@@ -345,7 +345,7 @@ func (s *State) lockOrDie() {
 		return
 	}
 	if err := s.lock(lockWait()); err != nil {
-		if errors.Is(err, errLocked) {
+		if errors.Is(err, filelock.ErrLocked) {
 			dieKind(kindLocked, "another session is writing to this store folder; try again in a minute. Nothing written.")
 		}
 		die("cannot take the store folder's lock: %v", err)

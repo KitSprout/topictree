@@ -1,6 +1,8 @@
 package main
 
 import (
+	"topictree/internal/filelock"
+
 	"os"
 	"path/filepath"
 	"testing"
@@ -47,7 +49,7 @@ func TestRefusalKindLocked(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := &State{gitDir: git}
-	unlock, err := lockFile(s.tt("lock"), 0)
+	unlock, err := filelock.File(s.tt("lock"), 0)
 	if err != nil {
 		t.Fatal(err)
 	}

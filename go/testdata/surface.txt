@@ -4470,8 +4470,6 @@ eolTextPath:
     .md
     .yaml
     .yml
-errLocked:
-    locked
 escapeConfirmText:
     '
     '\\''
@@ -4607,6 +4605,12 @@ fileOp.show:
      -> 
 fileRoute:
      A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
+filelock.Beside:
+    %s is not a plain file of its own (a link, or a file with another name); move it aside
+filelock.BesideGone:
+    %s is not a plain file of its own (a link, or a file with another name); move it aside
+filelock.ErrLocked:
+    locked
 filesUnder:
     /
     dir
@@ -7012,10 +7016,6 @@ loader.tree:
     owner.md
 localtimeLink:
     /etc/localtime
-lockBeside:
-    %s is not a plain file of its own (a link, or a file with another name); move it aside
-lockBesideGone:
-    %s is not a plain file of its own (a link, or a file with another name); move it aside
 lockSettings:
     .topictree-lock
 lockWait:
@@ -11322,7 +11322,7 @@ wtNameOK:
     dev
 
 == format 2 sources: imports
-batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time
+batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time topictree/internal/filelock
 catalog.go: sort strings
 chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings
 chat_unix.go: fmt os syscall
@@ -11340,11 +11340,12 @@ cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices 
 cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
 commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings
 commit.go: fmt os regexp strings
-config.go: fmt os path/filepath strings time
+config.go: os path/filepath strings topictree/internal/filelock
 help.go: fmt slices strings unicode/utf8
 hooks.go: fmt os path/filepath runtime sort strings
 output.go: io os
-copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time
+internal/filelock/beside.go: errors fmt os path/filepath time
+copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/filelock
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings
 findwhere.go: fmt math/big regexp slices strings
 format3.go: fmt go.yaml.in/yaml/v3 io os path/filepath regexp sort strings
@@ -11371,7 +11372,7 @@ proposal.go: bytes crypto/sha256 encoding/gob encoding/hex fmt io os path/filepa
 record.go: fmt math/rand/v2 path/filepath regexp strconv strings time unicode
 recordfile.go: errors fmt go.yaml.in/yaml/v3 io math/big path regexp sort strconv strings time
 routes.go: fmt os sort strings
-rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings
+rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings topictree/internal/filelock
 scoped.go: path/filepath sort strconv strings time
 gone2.go: 
 reads3.go: encoding/json fmt os path/filepath strconv strings time

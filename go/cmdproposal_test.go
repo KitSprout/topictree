@@ -1,6 +1,8 @@
 package main
 
 import (
+	"topictree/internal/filelock"
+
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -322,7 +324,7 @@ func TestConfirmReleasesLockBeforeLaunch(t *testing.T) {
 		case <-tick.C:
 		}
 	}
-	unlock, err := lockFile(filepath.Join(store, ".git", "topictree", "lock"), 0)
+	unlock, err := filelock.File(filepath.Join(store, ".git", "topictree", "lock"), 0)
 	if err != nil {
 		t.Fatalf("child started with the store lock held: %v", err)
 	}

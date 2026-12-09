@@ -42,7 +42,7 @@ func TestBuildChecksumCoversTheVendoredSource(t *testing.T) {
 			copyFile(n)
 		}
 	}
-	for _, top := range []string{"vendor", "assistant"} {
+	for _, top := range []string{"vendor", "assistant", "internal"} {
 		err = filepath.WalkDir(top, func(p string, d fs.DirEntry, err error) error {
 			if err == nil && !d.IsDir() {
 				copyFile(p)
@@ -102,6 +102,12 @@ func TestBuildChecksumCoversTheVendoredSource(t *testing.T) {
 	source := filepath.Join(dir, "settings.go")
 	change(source, "a changed source file", func() {
 		f, _ := os.OpenFile(source, os.O_APPEND|os.O_WRONLY, 0o644)
+		f.WriteString("\n// changed\n")
+		f.Close()
+	})
+	inner := filepath.Join(dir, "internal", "filelock", "beside.go")
+	change(inner, "a changed internal package source", func() {
+		f, _ := os.OpenFile(inner, os.O_APPEND|os.O_WRONLY, 0o644)
 		f.WriteString("\n// changed\n")
 		f.Close()
 	})
