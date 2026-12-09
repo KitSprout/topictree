@@ -21,6 +21,7 @@
 它把你做的決定、還沒做完的事和學到的東西，依主題整理成 Markdown 檔案，存放在你自己的 git repo 裡。你用的每台機器，以及機器上的每個助手 session，都透過同一個指令 `topictree` 讀寫這些檔案；所以今天在一台機器上做的決定，下個月在另一台機器上還找得到，連同當時的理由。
 
 <p align="center">
+  🌐 <a href="https://kitsprout.github.io/topictree/zh-TW/">網站</a> ·
   🚀 <a href="#快速開始">快速開始</a> ·
   📦 <a href="https://github.com/KitSprout/topictree/releases/latest">下載</a> ·
   📖 <a href="docs/guide.zh-TW.md">使用指南</a> ·
