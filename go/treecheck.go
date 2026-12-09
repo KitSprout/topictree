@@ -288,11 +288,11 @@ func wholeCheck(args []string) {
 	n, _ := git("rev-list", "--count", base+".."+tip)
 	if len(problems) > 0 {
 		lines := branchLines(problems)
-		fmt.Printf("%s fails TopicTree's checks (%s commit(s) beyond %s, checked one by one and as a whole):\n", w.name, n, st.branch)
+		fmt.Fprintf(std.out, "%s fails TopicTree's checks (%s commit(s) beyond %s, checked one by one and as a whole):\n", w.name, n, st.branch)
 		for _, l := range lines {
-			fmt.Println(l)
+			fmt.Fprintln(std.out, l)
 		}
-		fmt.Printf("%s.\n", countOf(len(lines), "problem"))
+		fmt.Fprintf(std.out, "%s.\n", countOf(len(lines), "problem"))
 		panic(exitErr{code: 1, msg: ""})
 	}
 	say("%s passes TopicTree's checks: %s commit(s) beyond %s, checked one by one and as a whole.", w.name, n, st.branch)

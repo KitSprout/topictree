@@ -367,7 +367,7 @@ func cmdPR(args []string) {
 			sayH("No open pull requests into %s.", st.branch)
 			return
 		}
-		fmt.Print(out)
+		fmt.Fprint(std.out, out)
 	case "view":
 		if len(args) != 2 || !reNumber.MatchString(args[1]) {
 			die("usage: topictree pr view <number>")
@@ -486,7 +486,7 @@ func prView(n string) {
 	if err != nil {
 		die("%v", err)
 	}
-	fmt.Print(strings.TrimRight(out, "\n") + "\n")
+	fmt.Fprint(std.out, strings.TrimRight(out, "\n")+"\n")
 	// The branch the request goes into, as the tool says; the configured branch
 	// when it does not say, and then the verdict below says so.
 	into := st.branch

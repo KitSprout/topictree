@@ -377,7 +377,7 @@ func (s *State) refresh3(force bool) bool {
 		if asked {
 			s.keepLocked(func() {
 				if !s.staleSince(t0) {
-					s.rewrittenMsg(sayTo)
+					s.rewrittenMsg(std.say)
 					say("Showing this store folder as it is.")
 					s.readStop3("stopped, the remote branch was rewritten")
 				}
@@ -519,13 +519,13 @@ func statusJSONFrom(workingSource func() source) {
 	if why := unusableSettings(s, st.copy); why != "" {
 		unusable = jsonString(why)
 	}
-	fmt.Printf(`{"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s`,
+	fmt.Fprintf(std.out, `{"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s`,
 		jsonString(st.branch), jsonString(auto), since, pending, st.seen3().n, syncStopJSON(), unusable)
 	if notices := skillStatus(st.copy); len(notices) > 0 {
 		b, _ := json.Marshal(notices)
-		fmt.Printf(`,"skill_notices":%s`, b)
+		fmt.Fprintf(std.out, `,"skill_notices":%s`, b)
 	}
-	fmt.Println("}")
+	fmt.Fprintln(std.out, "}")
 }
 
 // openReadNamed is openRead for a read that names a topic: a name the store

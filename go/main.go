@@ -54,13 +54,13 @@ func run(args []string) (code int) {
 			}
 			if rulesCall && e.code != 0 {
 				// The rules command reports why it could not read on standard output.
-				fmt.Println("topictree: " + e.msg)
+				fmt.Fprintln(std.out, "topictree: "+e.msg)
 				e.code = 0
 			} else if e.msg != "" {
-				fmt.Fprintln(os.Stderr, "topictree: "+e.msg)
+				fmt.Fprintln(std.err, "topictree: "+e.msg)
 			}
 			if e.code == 1 {
-				st.pagesNote(os.Stderr)
+				st.pagesNote(std.err)
 			}
 			code = e.code
 		}
@@ -478,7 +478,7 @@ func cmdStatus(args []string) {
 			say("credential: the folder's key %s exists but is not in use yet (topictree setup key)", st.keyFile())
 		}
 	}
-	st.pagesNote(os.Stdout)
+	st.pagesNote(std.out)
 }
 
 func hostOK(h string) bool { return slugOK(h) && len(h) <= 30 }
@@ -810,7 +810,7 @@ func writeSettings(owners []string, zone string) (wrote bool) {
 	}
 	set := loadSettings()
 	if err := commitPaths(set, plainMessage("init "+st.host+": "+settingsFile, "init", nil, set), settingsFile); err != nil {
-		fmt.Fprintln(os.Stderr, err.Error())
+		fmt.Fprintln(std.err, err.Error())
 		undo("the commit was refused")
 	}
 	return true
@@ -867,7 +867,7 @@ func cmdHook(args []string) {
 			break
 		}
 		for _, w := range res.warnings {
-			fmt.Fprintln(os.Stderr, "topictree check: warning: "+w)
+			fmt.Fprintln(std.err, "topictree check: warning: "+w)
 		}
 		if len(res.problems) > 0 {
 			err = fmt.Errorf("%s", first(res.problems, stagedWhere()))
@@ -882,7 +882,7 @@ func cmdHook(args []string) {
 		dieKind(kindUsage, "unknown hook %s", args[0])
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "topictree check: "+err.Error())
+		fmt.Fprintln(std.err, "topictree check: "+err.Error())
 		panic(exitErr{code: 1, msg: ""})
 	}
 }

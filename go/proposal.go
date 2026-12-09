@@ -679,11 +679,13 @@ func (s *State) settled() {
 // that holds an uncommitted change): the second kind passes, and the proposal
 // stays.
 func buildNow(p *proposal) (b *built, why string, dead bool) {
-	prevMode, prevReplay, prevSay, prevPhase := mode, replay, sayTo, phase
-	mode, replay, sayTo, phase = "dry", p, io.Discard, "build"
+	prevMode, prevReplay, prevPhase := mode, replay, phase
+	restoreSay := std.sayInto(io.Discard)
+	mode, replay, phase = "dry", p, "build"
 	defer func() {
 		at := phase
-		mode, replay, sayTo, phase = prevMode, prevReplay, prevSay, prevPhase
+		mode, replay, phase = prevMode, prevReplay, prevPhase
+		restoreSay()
 		switch r := recover().(type) {
 		case nil:
 			if b == nil && why == "" {

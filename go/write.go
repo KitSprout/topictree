@@ -562,7 +562,7 @@ func (s *State) write(j *writeJob) (id, rel string, notes []string) {
 	}
 	if len(bad) > 0 {
 		if ahead != "" {
-			fmt.Fprintln(os.Stderr, "topictree: "+ahead)
+			fmt.Fprintln(std.err, "topictree: "+ahead)
 		}
 		die("%s", refusalLines(bad, rel))
 	}
@@ -633,7 +633,7 @@ func (s *State) write(j *writeJob) (id, rel string, notes []string) {
 		rollback("cannot stage " + rel + ": " + err.Error())
 	}
 	if err := commitPaths(sto.Settings, msg, append([]string{rel}, j.paths...)...); err != nil {
-		fmt.Fprintln(os.Stderr, err.Error())
+		fmt.Fprintln(std.err, err.Error())
 		rollback("the commit was refused")
 	}
 	dieAt("after-commit")

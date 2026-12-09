@@ -134,9 +134,9 @@ func runCheckTest(t *testing.T, args ...string) (int, string) {
 		t.Fatal(err)
 	}
 	defer out.Close()
-	prev := os.Stdout
-	os.Stdout = out
-	defer func() { os.Stdout = prev }()
+	prev := std
+	std.out = out
+	defer func() { std = prev }()
 	code := run(append([]string{"check"}, args...))
 	b, err := os.ReadFile(out.Name())
 	if err != nil {

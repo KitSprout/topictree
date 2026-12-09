@@ -54,12 +54,10 @@ func dieKind(kind, format string, a ...any) {
 	panic(exitErr{code: 1, msg: fmt.Sprintf(storeCmds(format), a...), kind: kind})
 }
 
-// sayTo is where say prints: standard output, or standard error for a command
-// whose standard output a program reads (find --json), so that what the store folder's
-// refresh says (a note, an ALERT) never breaks that document.
-var sayTo io.Writer = os.Stdout
-
-func say(format string, a ...any) { fmt.Fprintf(sayTo, storeCmds(format)+"\n", a...) }
+// say prints a line to std.say: standard output, or standard error for a
+// command whose standard output a program reads (find --json), so that what
+// the store folder's refresh says (a note, an ALERT) never breaks that document.
+func say(format string, a ...any) { fmt.Fprintf(std.say, storeCmds(format)+"\n", a...) }
 
 // State is one call's view of the store folder.
 type State struct {
@@ -194,7 +192,7 @@ func placementNote(copy string) {
 		where = "contains the store folder"
 	}
 	if where != "" {
-		fmt.Fprintf(os.Stderr, "WARNING (TopicTree): this agent's working directory, %s, %s (%s). No session works there: the folder changes only through topictree, and a session may change files in its working directories without asking. Start sessions in another folder; the data repository's README, \"Where a machine's TopicTree folder goes\", says where the folder belongs.\n", c, where, f)
+		fmt.Fprintf(std.err, "WARNING (TopicTree): this agent's working directory, %s, %s (%s). No session works there: the folder changes only through topictree, and a session may change files in its working directories without asking. Start sessions in another folder; the data repository's README, \"Where a machine's TopicTree folder goes\", says where the folder belongs.\n", c, where, f)
 	}
 }
 

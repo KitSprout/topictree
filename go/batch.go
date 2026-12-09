@@ -202,9 +202,9 @@ func cmdBatch(args []string) {
 	for _, w := range ws {
 		say("line %d, topictree %s:", w.line, shellWords(w.args))
 		out, errOut, code := runInScratch(self, dir, w)
-		os.Stdout.WriteString(out)
+		io.WriteString(std.out, out)
 		if code == 0 {
-			os.Stderr.WriteString(errOut) // what the write warned of
+			io.WriteString(std.err, errOut) // what the write warned of
 		} else {
 			why := strings.TrimSpace(errOut)
 			lines := strings.Split(why, "\n")

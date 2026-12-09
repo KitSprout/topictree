@@ -22,9 +22,9 @@ func stdoutOf(t *testing.T, input string, f func()) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldIn, oldOut, oldSay := os.Stdin, os.Stdout, sayTo
-	os.Stdin, os.Stdout, sayTo = inR, outW, outW
-	defer func() { os.Stdin, os.Stdout, sayTo = oldIn, oldOut, oldSay }()
+	oldIn, oldStd := os.Stdin, std
+	os.Stdin, std.out, std.say = inR, outW, outW
+	defer func() { os.Stdin, std = oldIn, oldStd }()
 	go func() { _, _ = io.WriteString(inW, input); inW.Close() }()
 	done := make(chan string)
 	go func() { b, _ := io.ReadAll(outR); done <- string(b) }()

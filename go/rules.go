@@ -105,7 +105,7 @@ var stdinTerminal = func() bool {
 
 // askClaude asks in the terminal whether to set up Claude Code too.
 func askClaude(d string) bool {
-	fmt.Fprintf(os.Stdout, "Set up Claude Code for TopicTree too: write the personal skill %s and add TopicTree's permission entries to %s (backed up first)? [y/N] ", filepath.Join(d, "skills", "topictree"), filepath.Join(d, "settings.json"))
+	fmt.Fprintf(std.out, "Set up Claude Code for TopicTree too: write the personal skill %s and add TopicTree's permission entries to %s (backed up first)? [y/N] ", filepath.Join(d, "skills", "topictree"), filepath.Join(d, "settings.json"))
 	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 	a := strings.ToLower(strings.TrimSpace(line))
 	return a == "y" || a == "yes"

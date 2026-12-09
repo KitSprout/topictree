@@ -288,7 +288,7 @@ func (s *State) fetchOrDie() {
 	s.rewritten = false
 	if !s.fetchAll() {
 		if s.rewritten {
-			s.rewrittenMsg(os.Stderr)
+			s.rewrittenMsg(std.err)
 			die("nothing changed")
 		}
 		die("%s. Nothing changed.", s.pend)

@@ -583,7 +583,7 @@ func cmdSettings(args []string) {
 	if len(args) > 0 {
 		die("settings takes no arguments; see topictree help")
 	}
-	printKinds(os.Stdout, openRead())
+	printKinds(std.out, openRead())
 }
 
 // What each built-in folder kind makes a folder, for settings.

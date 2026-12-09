@@ -68,7 +68,7 @@ func cmdChat(argv0 string, args []string) int {
 
 // chatFailed prints why chat did not start and gives its exit status.
 func chatFailed(err error) int {
-	fmt.Fprintln(os.Stderr, "topictree: "+err.Error())
+	fmt.Fprintln(std.err, "topictree: "+err.Error())
 	return 1
 }
 

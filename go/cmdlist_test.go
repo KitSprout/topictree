@@ -35,11 +35,11 @@ func wantCommandOutput(t *testing.T, want, word string, args ...string) {
 func captureCommandOutput(t *testing.T, word string, args ...string) string {
 	t.Helper()
 	var out bytes.Buffer
-	previous := sayTo
+	previous := std
 	previousCall, previousDir, previousEnv, previousRules := call, startDir, callerEnv, rulesCall
-	sayTo = &out
+	std.out, std.say = &out, &out
 	defer func() {
-		sayTo = previous
+		std = previous
 		call, startDir, callerEnv, rulesCall = previousCall, previousDir, previousEnv, previousRules
 	}()
 	if code := run(append([]string{word}, args...)); code != 0 {

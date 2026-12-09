@@ -919,7 +919,7 @@ func worktreeMerge(w wtree) {
 	}
 	target := st.target()
 	if base := st.baseOr(""); base != "" && gitOK("cat-file", "-e", base+"^{commit}") && !gitOK("merge-base", "--is-ancestor", base, target) {
-		st.rewrittenMsg(os.Stderr)
+		st.rewrittenMsg(std.err)
 		die("the configured branch was rewritten; nothing merged")
 	}
 	if gitOK("merge-base", "--is-ancestor", target, "HEAD") {

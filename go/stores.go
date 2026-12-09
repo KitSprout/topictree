@@ -578,7 +578,7 @@ func runAll(cmd string, rest []string) int {
 	code := 0
 	for i, s := range stores {
 		if i > 0 {
-			fmt.Println()
+			fmt.Fprintln(std.out)
 		}
 		head := "== store " + s.name
 		if s.name == "" {
@@ -587,7 +587,7 @@ func runAll(cmd string, rest []string) int {
 		if s.name != "" && s.name == prim {
 			head += " (primary)"
 		}
-		fmt.Printf("%s, %s\n", head, s.dir)
+		fmt.Fprintf(std.out, "%s, %s\n", head, s.dir)
 		args := append([]string{cmd}, rest...)
 		if s.name != "" {
 			args = append(args, storeOpt, s.name)
@@ -610,12 +610,12 @@ func runAll(cmd string, rest []string) int {
 		}
 	}
 	if len(localProblems) > 0 {
-		fmt.Println("\n== local commands")
+		fmt.Fprintln(std.out, "\n== local commands")
 		var lines []string
 		for _, p := range localProblems {
 			lines = append(lines, escapeDisplay(p.String()))
 		}
-		printProblems(os.Stdout, lines, localProblems, nil)
+		printProblems(std.out, lines, localProblems, nil)
 		code = max(code, 1)
 	}
 	return code
@@ -726,7 +726,7 @@ func cmdRules(args []string) {
 	}
 	st.setup()
 	_, id, text := storeRules()
-	fmt.Print(text)
+	fmt.Fprint(std.out, text)
 	st.markRulesSeen(id)
 }
 

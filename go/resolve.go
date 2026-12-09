@@ -220,7 +220,7 @@ func cmdResolve(args []string) {
 	}
 	if base := s.baseOr(""); base != "" && !gitOK("merge-base", "--is-ancestor", base, r) {
 		s.rewritten = true
-		s.rewrittenMsg(os.Stderr)
+		s.rewrittenMsg(std.err)
 		die("nothing changed")
 	}
 	// the remote head remembered before anything is placed, as syncIn does: a

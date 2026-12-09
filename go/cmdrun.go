@@ -420,7 +420,7 @@ func loadStoreCommands(dir string, agent bool) (_ commandSet, err error) {
 
 func runUserCommand(word string, args []string) int {
 	report := func(code int, format string, a ...any) int {
-		fmt.Fprintf(os.Stderr, "topictree: %s\n", fmt.Sprintf(format, a...))
+		fmt.Fprintf(std.err, "topictree: %s\n", fmt.Sprintf(format, a...))
 		return code
 	}
 	unknown := func() int { return report(1, "unknown command '%s'; see topictree help", word) }

@@ -11330,7 +11330,7 @@ chat_windows.go: errors os os/exec os/signal
 check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp sort strings
 cmdcheck.go: bytes encoding/json errors fmt io os os/exec path/filepath slices sort strconv strings time
 cmdconfirmed.go: fmt maps os path/filepath slices strings
-cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io os regexp strconv strings time unicode
+cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io regexp strconv strings time unicode
 cmdkinds.go: fmt io strings unicode/utf8
 cmdlist.go: fmt maps path/filepath slices strconv strings unicode unicode/utf8
 cmdproposal.go: bytes crypto/rand crypto/sha256 encoding/gob encoding/hex encoding/json errors fmt maps os path/filepath reflect regexp runtime slices strconv strings
@@ -11343,6 +11343,7 @@ commit.go: fmt os regexp strings
 config.go: fmt os path/filepath strings time
 help.go: fmt slices strings unicode/utf8
 hooks.go: fmt os path/filepath runtime sort strings
+output.go: io os
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings
 findwhere.go: fmt math/big regexp slices strings
@@ -11387,9 +11388,9 @@ stateneeds.go: fmt strings
 stdin.go: fmt os time
 stdin_other.go: os
 stdin_peek.go: os runtime syscall unsafe
-store.go: crypto/sha256 encoding/hex fmt io os sort strings
+store.go: crypto/sha256 encoding/hex fmt io sort strings
 stores.go: bytes crypto/sha256 encoding/hex encoding/json fmt os os/exec path/filepath regexp runtime sort strings
-sync.go: bytes errors fmt os os/exec path/filepath regexp strconv strings time
+sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time
 tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time
 totals.go: fmt io math/big sort strconv strings time
 treecheck.go: fmt regexp sort strings

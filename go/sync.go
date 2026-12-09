@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1051,12 +1052,12 @@ func (s *State) finish(what string) {
 	}
 	if !hasRemote() {
 		say("%s; this store folder has no remote, so nothing is pushed.", what)
-		s.pagesNote(os.Stdout)
+		s.pagesNote(std.out)
 		panic(exitErr{code: 0, msg: ""})
 	}
 	if s.autoSyncOff() {
 		say("%s; written in this store folder. Automatic sync is off for this store folder: topictree sync pushes it (commits waiting: %s).", what, pendingCount(s.remoteRef()))
-		s.pagesNote(os.Stdout)
+		s.pagesNote(std.out)
 		panic(exitErr{code: 3, msg: ""})
 	}
 	if s.syncStopped && strings.HasPrefix(s.outcome, "stopped, uncommitted change in ") {
@@ -1075,7 +1076,7 @@ func (s *State) finish(what string) {
 			say("note: the pull-request branch %s; topictree sync pushes it.", f)
 		}
 		say("%s; pushed.", what)
-		s.pagesNote(os.Stdout)
+		s.pagesNote(std.out)
 		panic(exitErr{code: 0, msg: ""})
 	}
 	// Format 3: a number the remote took while this store folder held it unpushed
@@ -1087,12 +1088,12 @@ func (s *State) finish(what string) {
 			once = "one of the two is closed"
 		}
 		say("Commits waiting: %s; they are pushed once %s.", pendingCount(s.remoteRef()), once)
-		s.pagesNote(os.Stdout)
+		s.pagesNote(std.out)
 		panic(exitErr{code: 3, msg: ""})
 	}
 	say("%s, written in this store folder but NOT pushed: %s", what, s.pend)
 	if s.rewritten {
-		s.rewrittenMsg(os.Stdout)
+		s.rewrittenMsg(std.out)
 	}
 	// A read never pushes, so the next call need not retry
 	// (a confirmed conversion too: its commit is format 3's).
@@ -1106,7 +1107,7 @@ func (s *State) finish(what string) {
 	} else {
 		say("Commits waiting: %s. Do not repeat this write; the next write or topictree sync pushes %s. Tell the user if it stays.", n, it)
 	}
-	s.pagesNote(os.Stdout)
+	s.pagesNote(std.out)
 	panic(exitErr{code: 3, msg: ""})
 }
 
@@ -1144,7 +1145,7 @@ func (s *State) takeIn() {
 	s.rewritten = false
 	s.syncStopped = !s.syncIn()
 	if s.rewritten {
-		s.rewrittenMsg(os.Stderr)
+		s.rewrittenMsg(std.err)
 		die("nothing written")
 	}
 	if s.newerFormat != "" {
@@ -1203,11 +1204,11 @@ func cmdSync(args []string) {
 	// What the repair of an interrupted call and the ALERTs say comes after the
 	// outcome's line; a refusal before the sync begins is an outcome too.
 	var held bytes.Buffer
-	sayTo = &held
+	std.say = &held
 	defer func() {
-		if sayTo == &held {
-			sayTo = os.Stdout
-			os.Stdout.Write(held.Bytes())
+		if std.say == io.Writer(&held) {
+			std.say = std.out
+			std.out.Write(held.Bytes())
 		}
 	}()
 	if msg := refused(func() {
@@ -1217,9 +1218,9 @@ func cmdSync(args []string) {
 		st.lockOrDie()
 		st.recover(true)
 	}); msg != "" {
-		sayTo = os.Stdout
+		std.say = std.out
 		say("sync: refused, %s", msg)
-		os.Stdout.Write(held.Bytes())
+		std.out.Write(held.Bytes())
 		panic(exitErr{code: 1, msg: ""})
 	}
 	st.rewritten, st.reapplied = false, 0
@@ -1227,7 +1228,7 @@ func cmdSync(args []string) {
 	if ok {
 		st.prPushWaiting3() // only once the configured branch went through
 	}
-	sayTo = os.Stdout
+	std.say = std.out
 	what := "" // the pull-request branches sync pushed
 	switch len(st.prPushed) {
 	case 0:
@@ -1246,7 +1247,7 @@ func cmdSync(args []string) {
 			say("Pushed %s.", what)
 		}
 		if st.rewritten {
-			st.rewrittenMsg(os.Stdout)
+			st.rewrittenMsg(std.out)
 		}
 	case !hasRemote():
 		say("sync: no remote")
@@ -1281,25 +1282,25 @@ func cmdSync(args []string) {
 	default:
 		say("sync: pushed %d", st.pushed)
 	}
-	os.Stdout.Write(held.Bytes())
+	std.out.Write(held.Bytes())
 	loadStore(workSource()).repairList()
 	if ok && len(st.prFailed) > 0 {
 		say("Commits waiting: %s.", pendingCount(st.remoteRef()))
-		st.pagesNote(os.Stdout)
+		st.pagesNote(std.out)
 		panic(exitErr{code: 3, msg: ""})
 	}
 	if ok {
-		st.pagesNote(os.Stdout)
+		st.pagesNote(std.out)
 		return
 	}
 	if st.rewritten {
 		// Refused: the store folder is reset, and nothing it holds is pushed again.
-		st.pagesNote(os.Stdout)
+		st.pagesNote(std.out)
 		panic(exitErr{code: 1, msg: ""})
 	}
 	n := pendingCount(st.remoteRef())
 	say("Commits waiting: %s.", n)
-	st.pagesNote(os.Stdout)
+	st.pagesNote(std.out)
 	if n != "0" && n != "?" {
 		panic(exitErr{code: 3, msg: ""})
 	}
