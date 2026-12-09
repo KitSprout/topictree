@@ -51,7 +51,7 @@
 | 腳本測試（建置產品頁需要 Python 3） | `sh tests/test.sh` |
 | 產品頁變更時 | `python3 -B -m unittest discover -s site`，再建置（見 `site/README.md`）並打開兩個語言的頁面 |
 | 改到 shell 腳本時，換一個 shell | 用 `TSH=dash sh tests/test.sh` 測試啟動程式和安裝腳本，用 `TSH=dash sh tests/cases.sh` 測試案例的啟動程式 |
-| 改到 shell 腳本時，每一種 Linux shell（需要 docker） | `sh tests/matrix.sh`（單元測試跑一次；腳本測試和案例在 dash、bash、`bash --posix` 和 busybox sh 下執行啟動程式和安裝腳本） |
+| 改到 shell 腳本時，每一種 Linux shell（需要 docker） | `sh tests/matrix.sh`（單元測試跑一次；腳本測試在 dash、bash、`bash --posix` 和 busybox sh 下執行啟動程式和安裝腳本，案例則在這些 shell 下執行啟動程式） |
 | 沒有多餘空白 | `git diff --check origin/main...` |
 
 測試主腳本有變更時，直接用另一種 shell 執行（`dash tests/test.sh` 或 `dash tests/cases.sh`）。案例輔助腳本有變更時，用同一種 shell 搭配該腳本平時收到的引數直接執行。`TSH` 選擇執行啟動程式和安裝腳本的 shell。案例測試主腳本用 `sh` 執行輔助腳本與平行執行程式。
