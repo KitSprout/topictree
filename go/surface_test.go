@@ -49,18 +49,7 @@ func TestSurface(t *testing.T) {
 		return
 	}
 	g, w := strings.Split(got, "\n"), strings.Split(want, "\n")
-	for i := 0; i < len(g) || i < len(w); i++ {
-		a, b := "(nothing)", "(nothing)"
-		if i < len(g) {
-			a = g[i]
-		}
-		if i < len(w) {
-			b = w[i]
-		}
-		if a != b {
-			t.Fatalf("the surface changed at line %d of %s:\n  listed: %s\n  now:    %s\nIf the change is meant, update the listing with TT_UPDATE_SURFACE=1 and look at its diff.", i+1, golden, b, a)
-		}
-	}
+	t.Fatalf("the surface differs from %s (- listed, + now):\n%sIf the change is meant, update the listing with TT_UPDATE_SURFACE=1 and look at its diff.", golden, unifiedDiff(w, g, 3))
 }
 
 // formatTwoFiles are the sources written or changed for format 2: every text
