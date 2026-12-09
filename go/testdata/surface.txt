@@ -863,6 +863,7 @@ State.lockOrDie:
     another session is writing to this store folder; try again in a minute. Nothing written.
     cannot take the store folder's lock: %v
     TT_TEST_HOLD
+    TT_TEST_HOLD_MARK
 State.madeLine:
     made %s (%s)
     , by the job 

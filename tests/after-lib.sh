@@ -63,6 +63,20 @@ tt() {
 		sh "$(dirname "$0")/../../bin/topictree" "$@"
 }
 
+# wait_for <path>: wait until <path> exists (a holder of the store folder's
+# lock creates it once it holds the lock: TT_TEST_HOLD_MARK), at most 20 s.
+wait_for() {
+	wait_for_n=0
+	while [ ! -e "$1" ]; do
+		wait_for_n=$((wait_for_n + 1))
+		if [ "$wait_for_n" -gt 200 ]; then
+			echo "wait_for: $1 never appeared" >&2
+			return 1
+		fi
+		sleep 0.1
+	done
+}
+
 # waiting <store folder>: how many proposals wait in the store folder.
 waiting() {
 	echo "proposals waiting: $(find "$1/.git/topictree/proposals" -type f 2>/dev/null | wc -l | tr -d ' ')"

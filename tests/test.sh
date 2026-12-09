@@ -472,9 +472,9 @@ tw "Killed after commit." A add note --topic lan
 DIE=""
 t A sync
 [ "$RC" = 0 ] && [ "$(g A rev-list --count refs/remotes/origin/dev..HEAD)" = 0 ] && ok "S12d a commit left unpushed by a killed call is pushed by the next" || no "S12d"
-(printf 'Holder.\n' | TT_TEST_HOLD=4 TT_STORE_DIR="$W/A" TT_STALE=0 $TSH "$TT" add note --topic lan >"$W/hold.out" 2>&1) &
+(printf 'Holder.\n' | TT_TEST_HOLD=4 TT_TEST_HOLD_MARK="$W/held-a" TT_STORE_DIR="$W/A" TT_STALE=0 $TSH "$TT" add note --topic lan >"$W/hold.out" 2>&1) &
 hp=$!
-sleep 1
+wait_for "$W/held-a"
 # STALE is set on a line of its own and cleared after the call: set in front of a
 # shell function, a variable outlasts the call in some shells (macOS's sh).
 STALE=0
@@ -950,6 +950,19 @@ unset TT_BUDGET
 has "too long" && has "0 of them are in the parts shown below" && ok "S21w over the budget, a marked line outside the parts shown is not claimed as shown" || no "S21w"
 
 echo "== S22 commit messages by the convention; the session field; sync merges; init's rules; the placement warning; no downgrade"
+# wait_for <path>: wait until <path> exists (a holder of the store folder's
+# lock creates it once it holds the lock: TT_TEST_HOLD_MARK), at most 20 s.
+wait_for() {
+	wait_for_n=0
+	while [ ! -e "$1" ]; do
+		wait_for_n=$((wait_for_n + 1))
+		if [ "$wait_for_n" -gt 200 ]; then
+			echo "wait_for: $1 never appeared" >&2
+			return 1
+		fi
+		sleep 0.1
+	done
+}
 msg() { MSG=$(g "$1" log -1 --format=%B "${2:-HEAD}"); printf '%s\n' "$MSG" | sed "s/^/    [msg] /"; }
 mhas() { printf '%s\n' "$MSG" | grep -q -x -F -e "$1"; }
 git clone -q --bare -b main "$W/seed" "$W/c22.git"
@@ -2343,9 +2356,9 @@ t P29 init --host p9
 [ "$RC" = 0 ] && grep -q "a line the user added" "$W/P29/.git/hooks/pre-commit" && has "hook line is in place" &&
 	ok "S29r init leaves a hook file of TopicTree's that someone has added to as it is" || no "S29r ($RC)"
 # sync names a refusal before it begins on its first line.
-(printf 'Holder.\n' | TT_TEST_HOLD=4 TT_STORE_DIR="$W/P29" TT_STALE=0 $TSH "$TT" add note --topic lan --set room=office >"$W/hold29.out" 2>&1) &
+(printf 'Holder.\n' | TT_TEST_HOLD=4 TT_TEST_HOLD_MARK="$W/held-p29" TT_STORE_DIR="$W/P29" TT_STALE=0 $TSH "$TT" add note --topic lan --set room=office >"$W/hold29.out" 2>&1) &
 hp=$!
-sleep 1
+wait_for "$W/held-p29"
 OUT=$(TOPICTREE_LOCK_WAIT=0 TT_STORE_DIR="$W/P29" $TSH "$TT" sync 2>/dev/null </dev/null)
 RC=$?
 wait "$hp"

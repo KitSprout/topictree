@@ -328,7 +328,11 @@ func (s *State) lockOrDie() {
 		die("cannot take the store folder's lock: %v", err)
 	}
 	if n, err := strconv.Atoi(os.Getenv("TT_TEST_HOLD")); err == nil && n > 0 {
-		time.Sleep(time.Duration(n) * time.Second) // tests: hold the lock
+		// tests: hold the lock, saying so first in the file TT_TEST_HOLD_MARK names
+		if mark := os.Getenv("TT_TEST_HOLD_MARK"); mark != "" {
+			_ = os.WriteFile(mark, nil, 0o644)
+		}
+		time.Sleep(time.Duration(n) * time.Second)
 	}
 }
 
