@@ -13,7 +13,7 @@
 - `template/`：資料 repo 的起始檔案（母本）：`.gitattributes`、`README.md`（格式說明，以及如何手動讀寫資料庫）和資料庫 README 的 Procedures 一節所連結的維護程序。資料 repo 會保留一份副本，讓它在沒有 TopicTree 時仍然看得懂；發布的版本若改了 `template/`，就到資料 repo 開一個 pull request 更新那份副本。資料庫的 `topictree.yaml` 由 `topictree init` 寫入。
 - `.github/workflows/release.yml`：發布 Release 時，從它的標籤建置五個執行檔，把它們和 `SHA256SUMS` 附到 Release 上。
 - `.github/workflows/pages.yml` 從 Release 標籤中的 `site/` 建置英文和繁體中文產品頁，並和同一標籤的 `install.sh` 一起發布到 GitHub Pages。
-- `.github/workflows/ci.yml`：以 `main` 為目標分支的 pull request，以及推送到 `main` 時，在 Ubuntu 上執行單元測試、腳本測試和分組的案例測試，另有一個 Windows job。
+- `.github/workflows/ci.yml`：以 `main` 或整合分支（`feat/<name>`）為目標分支的 pull request，以及推送到 `main` 時，在 Ubuntu 上執行單元測試、腳本測試和分組的案例測試，另有一個 Windows job。
 - `.github/pull_request_template.md`：新 pull request 的檢查清單。
 - `install.sh`：從 Release，或從存有 Release 檔案的本機資料夾（`--from <folder>`），一條指令安裝 `topictree` 指令（見 README 的「安裝」）。由 Pages 提供；repo 的 Pages 來源設為「GitHub Actions」（Settings → Pages）。
 - `site/` 包含靜態產品頁的英文和繁體中文內容、共用的範本、資產和字型、Python 建置腳本和它的測試（`test_build.py`）。見[產品頁的 README](../site/README.md)。

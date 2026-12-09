@@ -39,7 +39,7 @@
 
 ## 發 pull request 前的檢查
 
-以 `main` 為目標分支的 pull request，以及推送到 `main` 時，GitHub Actions 會在 Ubuntu 上執行 vet、啟用競態偵測的單元測試、腳本測試和全部八組案例測試，在 Windows 上只執行 vet 和 Windows 的 `chat` 測試。分組測試失敗時，執行資料夾會附在該次 workflow 的執行結果中。govulncheck 在同樣的時機、每週一和手動觸發時檢查 Go 模組和標準函式庫。macOS 上的測試只在合併到 `main` 後和手動觸發時執行。
+以 `main` 或整合分支（`feat/<name>`）為目標分支的 pull request，以及推送到 `main` 時，GitHub Actions 會在 Ubuntu 上執行 vet、啟用競態偵測的單元測試、腳本測試和全部八組案例測試，在 Windows 上只執行 vet 和 Windows 的 `chat` 測試。分組測試失敗時，執行資料夾會附在該次 workflow 的執行結果中。govulncheck 在同樣的時機、每週一和手動觸發時檢查 Go 模組和標準函式庫。macOS 上的測試只在合併到 `main` 後和手動觸發時執行。
 
 在 repository 根目錄、執行 `sh go/build.sh bin` 之後：
 

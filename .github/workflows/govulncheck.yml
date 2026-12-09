@@ -1,8 +1,9 @@
 name: govulncheck
 
 'on':
+  # Also pull requests into a version's integration branch (feat/<name>).
   pull_request:
-    branches: [main]
+    branches: [main, 'feat/**']
   push:
     branches: [main]
   # New entries in the vulnerability database arrive without a change here.

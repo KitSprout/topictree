@@ -39,7 +39,7 @@ Use the table in [What a change updates](docs/development.md#what-a-change-updat
 
 ## Checks before a pull request
 
-GitHub Actions runs vet, race-enabled unit tests, the scripted suite and all eight case shards on Ubuntu for pull requests to `main` and pushes to `main`, and on Windows vet and the Windows `chat` test only. Failed case shards attach their run folders to the workflow run. govulncheck checks the Go module and the standard library on the same events, every Monday and on demand. The macOS suites run only after a merge to `main` and on demand.
+GitHub Actions runs vet, race-enabled unit tests, the scripted suite and all eight case shards on Ubuntu for pull requests to `main` or to an integration branch (`feat/<name>`) and pushes to `main`, and on Windows vet and the Windows `chat` test only. Failed case shards attach their run folders to the workflow run. govulncheck checks the Go module and the standard library on the same events, every Monday and on demand. The macOS suites run only after a merge to `main` and on demand.
 
 Run from the repository's root, after `sh go/build.sh bin`:
 
