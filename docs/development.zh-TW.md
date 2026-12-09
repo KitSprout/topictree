@@ -35,7 +35,7 @@
 |---|---|
 | 任何行為 | 一個案例（`tests/cases/<name>/`）或單元測試，變更前失敗、變更後通過 |
 | 指令、選項或訊息 | 更新 `go/help.go` 中受影響的說明和案例輸出。CLI 有變更時，在兩份使用指南、根目錄的兩份 README、`template/`、`go/assistant/`、兩份貢獻指南和 `.github/pull_request_template.md` 搜尋舊寫法。若 `TestHelpForms` 有檢查變更的寫法，也要更新。 |
-| 原始碼檔案或程式介面 | 將新增的頂層正式 Go 原始碼檔案登錄到 `go/surface_test.go` 的 `formatTwoFiles`。收錄的文字、匯入項目、設定鍵或預設值，或問題的屬性有變時，重新產生 `go/testdata/surface.txt` 並檢查差異。 |
+| 原始碼檔案或程式介面 | 將新增的正式 Go 原始碼檔案（頂層或 `go/internal/` 下）登錄到 `go/surface_test.go` 的 `formatTwoFiles`。收錄的文字、匯入項目、設定鍵或預設值，或問題的屬性有變時，重新產生 `go/testdata/surface.txt` 並檢查差異。 |
 | 問題代碼 | 更新 `go/problems.go` 及適用的測試，包括設定（`TestSettingsProblems`）、清單（`TestListProblems`）、頁面（`TestPageProblems`）或紀錄（`TestRecordProblems` 及適用時的 `TestRepairRouteSentences`）。代碼、措辭或阻擋寫入的行為有變時，更新介面清單。 |
 | 拒收規則（`go/patterns.txt`） | 在 `tests/patterns-samples.txt` 加入應拒收和相近但應放行的範例（`TestPatternSamples`、`TestScanSpans` 和 `tests/test.sh`）。重新命名標籤時，決定如何處理既有 `refuse.allow` 設定和決策的 `allow` 值，分別用舊值測試，並在 `template/README.md` 和 Release 說明記載任何遷移步驟。 |
 | 使用者看到或要做的事 | 更新 `docs/guide.md` 和 `docs/guide.zh-TW.md`。安裝或初次使用有變時，也更新 `README.md` 和 `README.zh-TW.md`。 |
