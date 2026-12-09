@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../chat-lib.sh"
+fake_assistant
+mkdir -p "$R/talk"
+chat_yaml "$R/talk" "[$FAKE, resume, --last]"

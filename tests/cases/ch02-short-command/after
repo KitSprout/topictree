@@ -1,0 +1,7 @@
+. "$(dirname "$0")/../../chat-lib.sh"
+cd "$R/links" && ls
+cd /
+"$R/links/tt" chat -c
+echo "exit: $?"
+"$R/links/ttp" chat --store personal
+echo "exit: $?"

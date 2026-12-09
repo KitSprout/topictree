@@ -1,0 +1,2 @@
+mkdir -p "$(dirname "$1")/claude" "$1/skills"
+awk 'BEGIN {for (i=0; i<1020; i++) printf "字"; print " <x>"}' >"$1/skills/description.md"

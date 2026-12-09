@@ -1,0 +1,4 @@
+preview:
+  about: Preview the pages.
+  sh: echo ok
+  os: [other]

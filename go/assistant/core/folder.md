@@ -11,7 +11,7 @@ Read this before editing a file in the store folder that is not a page you know,
 - A check-in of a few files on a `pr` route makes its branch itself (stops.md, `pr topictree/<id>`). A larger hand change goes through a worktree and a request the user merges. Never merge a request yourself.
   1. `topictree worktree add <name>`.
   2. Edit the files in `<store folder>.worktrees/<name>` as the store's README says in "Writing by hand".
-  3. `topictree git -w <name> commit -m '<summary>'` (a new record alone needs no `-m`), then `topictree check -w <name>`; fix what it lists.
+  3. `topictree git -w <name> commit -m '<summary>'` (a body: `-m "$(cat <<'EOF'` summary, blank line, body, then `EOF` and `)"` each on a line of its own; a new record alone needs no `-m`), then `topictree check -w <name>`; fix what it lists.
   4. `topictree git -w <name> push`.
   5. `topictree pr create <name>`, with the title, a blank line and the description on stdin, ending with the disclosure line of the shared rules (`topictree settings`).
   6. After the user merges it, `topictree worktree remove <name>`.

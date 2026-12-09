@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../chat-lib.sh"
+TOPICTREE_JOB=nightly "$TT" chat; echo "exit: $?"

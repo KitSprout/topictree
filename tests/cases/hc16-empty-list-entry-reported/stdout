@@ -1,0 +1,2 @@
+tasks/2026-12-03 Fix the gate.md:5: an entry of aliases is empty: YAML reads '#' and the rest of the line as a comment. Fix: write it as - "#garden" if #garden is the value, or move #garden to a line of its own.
+1 problem in 1 file.

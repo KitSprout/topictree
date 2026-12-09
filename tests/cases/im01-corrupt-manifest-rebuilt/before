@@ -1,0 +1,6 @@
+set -eu
+# Init kept an index with this build's source checksum.
+manifest="$1/.git/topictree/index/manifest"
+grep -qx 'pieces 64' "$manifest"
+sed 's/^pieces 64$/pieces 4294967296/' "$manifest" >"$manifest.tmp"
+mv "$manifest.tmp" "$manifest"

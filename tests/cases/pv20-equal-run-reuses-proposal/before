@@ -1,0 +1,7 @@
+set -eu
+. "$(dirname "$0")/../../command-proposals.sh"
+prepare "$1"
+propose plain
+cp "$run/proposal-id" "$run/first-id"
+propose plain
+cmp "$run/first-id" "$run/proposal-id"

@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
+tt "$1" sync off >/dev/null 2>&1
+mkdir -p "$1/skills"
+printf 'when: The user asks about the boiler.\n\n# Boiler\n' >"$1/skills/boiler.md"

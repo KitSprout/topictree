@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../chat-lib.sh"
+rmdir "$XDG_CONFIG_HOME/topictree/config"
+rm "$CHAT_YAML"
+mkdir "$CHAT_YAML"
+"$TT" chat; echo "exit: $?"

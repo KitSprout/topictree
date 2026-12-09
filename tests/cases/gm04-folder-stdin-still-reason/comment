@@ -1,0 +1,1 @@
+In the folder, topictree git commit without -m still takes the check-in reason from stdin.

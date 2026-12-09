@@ -1,0 +1,1 @@
+An assistant's worktree commit is authored and committed under the config folder's name at assistant.topictree.invalid, whatever git's own identity; its hooks read the same identity from git's config, and the commit does not count as TopicTree's own.

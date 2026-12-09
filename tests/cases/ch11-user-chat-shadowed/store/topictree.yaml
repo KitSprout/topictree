@@ -1,0 +1,6 @@
+format: 3
+owners: [owner@example.com]
+timezone: UTC
+commands: config/tools.yaml
+paths:
+  'records/': {kind: record}

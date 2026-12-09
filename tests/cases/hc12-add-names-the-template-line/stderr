@@ -1,0 +1,1 @@
+topictree: templates/device.md:3: room's value stops at ' #' and the rest is a comment, and a new page copies this line of the template as it stands: fix it in the template: quote the value, or move the comment to its own line. Nothing written.

@@ -1,0 +1,2 @@
+config/tools.yaml:1: command 'preview' is refused: cwd must name an existing plain folder inside the store: "topictree.yaml" is not a plain folder. Fix: correct the command entry.
+1 problem in 1 file.

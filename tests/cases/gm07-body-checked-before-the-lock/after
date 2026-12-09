@@ -1,0 +1,3 @@
+rm "$(git -C "$1.worktrees/lamp" rev-parse --path-format=absolute --git-path index).lock"
+git -C "$1.worktrees/lamp" log --oneline | wc -l | tr -d " "
+git -C "$1.worktrees/lamp" status --porcelain

@@ -1,1 +1,1 @@
-cp "$(dirname "$0")/commands.yaml" "$1/commands.yaml"
+cp "$(dirname "$0")/commands.yaml" "$(dirname "$0")/preview.sh" "$1/"

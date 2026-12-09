@@ -1,0 +1,8 @@
+add
+device
+--title
+lamp
+--topic
+home
+--set
+issue=Fix Issue #3: lamp

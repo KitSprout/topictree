@@ -532,7 +532,11 @@ func authorsOf(old, tip string, paths ...string) []string {
 // a push made by hand on a format-3 store passes as a confirmed proposal's
 // commit; it is no security boundary: a commit made by hand under
 // such an e-mail passes as TopicTree's own, as one without author always did.
+// An e-mail at the assistants' domain is an assistant's, never TopicTree's.
 func ownIdentity(mail string, s *Settings) bool {
+	if atAssistantDomain(mail) {
+		return false
+	}
 	if s != nil && s.AuthorMail != "" && strings.EqualFold(mail, s.AuthorMail) {
 		return true
 	}

@@ -49,6 +49,8 @@ const (
 // indexSplitAt: a key held by more files than this is split into pieces.
 var indexSplitAt = 1024
 
+const maxIndexSplitAt = 1 << 20
+
 // ixStore is the index at one commit: its manifest, and the shards read so
 // far.
 type ixStore struct {
@@ -90,6 +92,7 @@ func openIxStore(dir string) (*ixStore, string) {
 		return nil, "it was kept in another format"
 	}
 	x := &ixStore{dir: dir, maps: map[int]map[string][]string{}, facts: map[int]map[string]*fileFacts{}, dirty: map[int]bool{}, fdirty: map[int]bool{}}
+	var shards, pieces int
 	for _, l := range lines[1:] {
 		k, v, _ := strings.Cut(l, " ")
 		switch k {
@@ -104,9 +107,9 @@ func openIxStore(dir string) (*ixStore, string) {
 			}
 			switch k {
 			case "shards":
-				x.shards = n
+				shards = n
 			case "pieces":
-				x.pieces = n
+				pieces = n
 			default:
 				x.splitAt = n
 			}
@@ -119,9 +122,11 @@ func openIxStore(dir string) (*ixStore, string) {
 	switch {
 	case x.source != srcsum:
 		return nil, "it was kept by another version of topictree"
-	case x.shards == 0 || x.pieces == 0 || len(x.mapName) != x.shards || len(x.factNam) != x.shards || !fullID(x.commit):
+	case shards != indexShards || pieces != indexPieces || x.splitAt <= 0 || x.splitAt > maxIndexSplitAt ||
+		len(x.mapName) != indexShards || len(x.factNam) != indexShards || !fullID(x.commit):
 		return nil, "it cannot be read"
 	}
+	x.shards, x.pieces = indexShards, indexPieces
 	return x, ""
 }
 

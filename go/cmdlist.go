@@ -56,7 +56,7 @@ func commandDiscovery() (commandSet, string, error) {
 	return set, version, nil
 }
 
-func commandVersion(b *strings.Builder, version string) {
+func writeListedVersion(b *strings.Builder, version string) {
 	fmt.Fprintf(b, "Repository commands from %s (disk differences relative to HEAD)\n", version)
 }
 
@@ -112,7 +112,7 @@ func (set commandSet) commandDetails(b *strings.Builder, word string) bool {
 
 func (set commandSet) unreadableDiagnostics(b *strings.Builder) {
 	for _, p := range set.Problems {
-		if p.Code == "commands-unreadable" {
+		if p.Code == "commands-unreadable" || p.Code == "command-local-in-store" {
 			displayCommandLine(b, "  %s", p.plain())
 		}
 	}
@@ -132,7 +132,7 @@ func cmdCommands(args []string) {
 		return
 	}
 	var b strings.Builder
-	commandVersion(&b, version)
+	writeListedVersion(&b, version)
 	if len(args) == 1 {
 		word := args[0]
 		if !set.commandDetails(&b, word) {
@@ -187,7 +187,7 @@ func helpCommandSummary() {
 		return
 	}
 	var b strings.Builder
-	commandVersion(&b, version)
+	writeListedVersion(&b, version)
 	if len(set.Cmds) == 0 {
 		b.WriteString("  No user-defined commands are available.\n")
 	}
@@ -212,7 +212,7 @@ func showUserCommandHelp(word string) bool {
 	set.unreadableDiagnostics(&b)
 	if b.Len() != 0 {
 		var heading strings.Builder
-		commandVersion(&heading, version)
+		writeListedVersion(&heading, version)
 		say("%s%s", heading.String(), strings.TrimSuffix(b.String(), "\n"))
 	}
 	if !found && set.Refused[word] != "" {

@@ -28,7 +28,7 @@
 - **以英文為準，繁體中文跟著英文。** `README`、`docs/guide`、`docs/development` 和本文件旁邊都有 `.zh-TW.md`。改其中一個時，同一個 pull request 也要在同樣的位置改另一個，指令、選項和路徑都一致。不會寫中文的話，改英文檔並在 pull request 裡註明，由擁有者在合併前補上翻譯。
 - **公開文件只描述目前的狀態。** 不寫「新增於」、不寫歷史、不寫計畫。README 不寫版本號。
 - **名稱。** 「TopicTree」是產品名，`topictree` 是指令；指令、選項、鍵和路徑用程式碼格式，不翻譯。
-- `TestHelpComplete` 檢查指令條目，以及有限的原始碼掃描找到的選項是否出現在說明的任一處，並設有例外。`TestDocsNameKnownCommands` 檢查行內程式碼及程式碼區塊中 `topictree` 後的第一個指令詞，也會在一般文字中查找特定的停用寫法。它會掃描根目錄的 README，以及 `docs/`、`template/`、`template/docs/`、`go/assistant/core/` 和 `go/assistant/templates/` 裡的 Markdown 檔案。請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例。
+- `TestHelpComplete` 檢查說明表是否有指令條目，以及有限的原始碼掃描找到的選項在說明中是否附有解釋。部分選項有例外。`TestDocsNameKnownCommands` 檢查行內程式碼及程式碼區塊中 `topictree` 後的第一個指令詞，也會在一般文字中查找特定的停用寫法。它會掃描根目錄的 README，以及 `docs/`、`template/`、`template/docs/`、`go/assistant/core/` 和 `go/assistant/templates/` 裡的 Markdown 檔案。請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例。
 
 ### Commit 與 pull request
 
@@ -38,6 +38,8 @@
 - **AI 協助的內容。** 若修改是由 AI 助手撰寫或大幅參與，pull request 說明的最後一行寫 `🤖 Written by an AI assistant (<tool>).` 或 `🤖 Written with an AI assistant (<tool>).`。開 pull request 的人要讀過、跑過其中的內容，並為它負責。
 
 ## 發 pull request 前的檢查
+
+以 `main` 為目標分支的 pull request，以及推送到 `main` 時，GitHub Actions 會在 Ubuntu 上執行 vet、啟用競態偵測的單元測試、腳本測試和全部八組案例測試，在 Windows 上只執行 vet 和 Windows 的 `chat` 測試。分組測試失敗時，執行資料夾會附在該次 workflow 的執行結果中。
 
 在 repository 根目錄、執行 `sh go/build.sh bin` 之後：
 

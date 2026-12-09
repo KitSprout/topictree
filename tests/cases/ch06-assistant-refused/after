@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../chat-lib.sh"
+CODEX_THREAD_ID=t1 "$TT" chat; echo "exit: $?"
+AI_AGENT=1 "$TT" chat; echo "exit: $?"

@@ -35,6 +35,7 @@
 需要設定 `TOPICTREE_JOB` 或 `TOPICTREE_LOCK_WAIT` 的 job 或腳本，要在啟動前就在自己的環境裡設好。
 
 **Commit 名稱。** TopicTree 以資料庫的 `author` 名義 commit；資料庫沒有設定時，以 `TopicTree <host> <<host>@topictree.invalid>` 名義。在 Claude Code 裡，`topictree identity <name>` 為目前使用的設定資料夾（`CLAUDE_CONFIG_DIR`，或 `~/.claude`；這個資料夾必須已經存在）取一個專屬的名稱，由 1 到 40 個小寫字母、數字和連字號組成，以字母開頭：TopicTree 在它的 session 裡做的 commit 會帶有 `<name> <<name>@topictree.invalid>`，這樣就能分辨每個帳號的寫入。`topictree identity` 印出這個名稱，`--remove` 把它拿掉。名稱存在 TopicTree 的設定檔裡。
+由助手執行時（在助手的 shell、job 或替它執行的指令裡），`topictree git -w <worktree> commit` 的 commit，以及在那裡 `merge`、`pull` 或完成合併時的 merge commit，作者與 committer 都是 `<name> <<name>@assistant.topictree.invalid>`，而不是 git 本身的身分：`<name>` 是設定資料夾的名稱；沒有名稱時是 `assistant-<host>`。它們的 hook 看到的也是同一個身分；不論 git 的簽署設定為何，這些 commit 都不簽署，因為那裡的金鑰是使用者的。檢查在 commit 時、在 `check -w` 裡和 push 時，都把這種 commit 當成助手的 commit。`assistant.topictree.invalid` 這個網域是保留的：`owners` 項目或 `author.email` 用了這個網域，就是 `check` 會回報的問題，寫入指令會停下，這個項目也不會被採用。不是助手執行時，worktree 的 commit 仍用 git 本身的身分。
 
 ### 離線安裝
 
@@ -51,8 +52,8 @@ sh install.sh --from ./release
 一台機器可以放好幾個資料庫，每個資料庫有自己的資料庫資料夾，例如一個個人資料庫和一個家庭資料庫。每個資料庫在自己的 `topictree.yaml` 裡為自己取名稱：`name: <name>`（小寫字母、數字和連字號，以字母開頭，最多 30 個字元），這樣它在每台機器上都是同一個名稱；它的 `about` 幾行說明它放什麼。
 
 - 對設定裡取了名稱的資料庫執行 `topictree init --dir <folder> …`，會把 `store.<name>=<folder>` 存進 TopicTree 的設定檔，放在已經存下的資料庫旁邊。第二個資料庫需要名稱；一個名稱或一個資料夾只存一次；`init` 絕不會把已存下的資料庫從設定檔裡拿掉：它會在變更任何東西之前拒絕，並說明接下來怎麼做。只有資料夾已經不再是資料庫資料夾的已存資料庫才會被取代，`init` 也會說明這一點。
-- 其中一個資料庫是主要資料庫：沒有指名資料庫的指令就在它裡面執行。`topictree init … --primary` 讓這個資料庫成為主要資料庫（設定檔裡的 `primary=<name>`）。只有一個資料庫的機器不需要設定。有兩個以上的資料庫卻沒有主要資料庫時，沒有指名資料庫的指令會被拒絕。
-- 每個有名稱的資料庫都有一個短指令，是 `init` 在程式旁邊建立的、指向 `topictree` 的連結：`tt` 加上資料庫名稱的第一個字母（`home` 是 `tth`，`personal` 是 `ttp`），或是 `--cmd <word>` 指定的字。`tth <command> …` 就是 `topictree <command> … --store home`，而 `tt` 用於主要資料庫或唯一的資料庫。沒有名稱的資料庫使用 `tt`。另一個資料庫、那裡已有的檔案，或 PATH 上另一個程式已經使用的字會被拒絕。`setup claude` 會為 PATH 上指向 TopicTree 的短指令加入權限項目。它會允許 `Bash(tth *)` 等項目，並在 `topictree` 會詢問時同樣詢問。在 Windows 上，建立符號連結需要多數使用者沒有的權限，所以這個指令是硬連結，`topictree` 更新後它仍指向舊程式：更新後再執行一次 `init`。
+- 其中一個資料庫是主要資料庫：沒有指名資料庫的指令就在它裡面執行。`topictree init … --primary` 將具名資料庫設為主要資料庫（設定檔裡的 `primary=<name>`）。機器上只有一個資料庫時，預設使用它。有兩個以上的資料庫卻沒有主要資料庫時，沒有指名資料庫的指令會被拒絕。
+- 每個有名稱的資料庫都有一個短指令，是 `init` 在程式旁邊建立的、指向 `topictree` 的連結：`tt` 加上資料庫名稱的第一個字母（`home` 是 `tth`，`personal` 是 `ttp`），或是 `--cmd <word>` 指定的字。`tth <command> …` 就是 `topictree <command> … --store home`，而 `tt` 用於主要資料庫或唯一的資料庫。只有一個資料庫時，有無名稱都會取得 `tt`。可以在已初始化的資料庫重新執行 `topictree init --dir <folder> --host <name>`，重建遺失的短指令。顯示中的資料庫的短指令遺失、被別的檔案佔用、是指向別處的連結，或從 PATH 執行到另一個同名程式時，`status` 會印出一行說明，並附上該怎麼做：這個重新執行的指令，或在 PATH 上另一個程式已用了這個字時改用 `--cmd <word>`。另一個資料庫、那裡已有的檔案，或 PATH 上另一個程式已經使用的字會被拒絕。`setup claude` 會為 PATH 上指向 TopicTree 的短指令加入權限項目。它會允許 `Bash(tth *)` 等項目，並在 `topictree` 會詢問時同樣詢問。在 Windows 上，建立符號連結需要多數使用者沒有的權限，所以這個指令是硬連結，`topictree` 更新後它仍指向舊程式：更新後再執行一次 `init`。
 - 在指令名稱之後加 `--store <name>` 指名資料庫：`topictree add note --topic boiler --store home`。放在指令名稱之前會被拒絕，這樣比對指令名稱的權限項目總是看得到這個指令。`--store all` 會在每個資料庫裡依序執行一個讀取指令（`now`、`log`、`find`、`topic list`、`settings`、`check`、`status`），每個資料庫前面有一行說明是哪個資料庫；寫入或 `--json` 只指名一個資料庫。
 - 有兩個以上的資料庫時，寫入的最後一句會說明寫進了哪個資料庫，TopicTree 印出的每個指令都帶有 `--store <name>`，提案也會記住它是在哪個資料庫裡建立的：在別的資料庫執行 `confirm`、`discard` 或 `status <id>`，會說明是哪個資料庫存著它。`topictree status` 會說明它顯示的是哪個資料庫，以及這台機器上的其他資料庫。因為資料庫缺少某個主題、頁面種類或 id 而拒絕時，會說明是哪個資料庫有它，附上它的 `--store`，並且不建議在這個資料庫 `topic add`。
 - 資料庫把給助手的規則放在自己 repository 的一個檔案裡，由 `topictree.yaml` 的 `rules: <path>` 指定（一個短檔案：最多約 200 行）。修改這個檔案需要使用者確認，就像修改設定一樣。`topictree rules --store <name>` 會印出這個資料庫的 `about` 幾行，以及資料庫資料夾目前 commit 上的規則；它不 fetch，而且一定以 0 結束，印不出來時會說明原因。
@@ -67,8 +68,9 @@ sh install.sh --from ./release
 - 只有一個資料庫時，`skills/topictree/` 放共用的核心說明、該資料庫的政策，以及連到各政策檔的情境表。有多個資料庫時，核心說明放在 `skills/topictree/`，各資料庫的描述、政策與情境表分別放在 `skills/topictree-<name>/`。
 - Setup 會印出每個 skill 資料夾的完整路徑，標示新安裝的資料夾或 TopicTree 的版本變動，並逐一列出新增、修改、移除及保留的檔案。有範本或資料庫檔案作為來源時，也會一併列出。移除資料夾時會說明原因，未變更的 skill 則各列一行。
 - `setup claude --check` 預覽同樣的 skill 與權限變更，不會寫入任何檔案。`setup claude --skills` 更新 skill，逐一列出待更新的權限項目，並提示執行 `topictree setup claude` 套用。安裝程式替換執行檔後會執行只更新 skill 的設定，並印出結果。手動替換執行檔後，請執行 `topictree setup claude`。
-- `status` 用安裝時寫入的 `.sources` 清單判斷 skill 是否需要重新設定。資料庫政策變更後，各機器在執行 setup 時更新。
-- Claude Code 在每個 session 開始時列出 skill 描述。描述超過 1,536 個字元時，setup 會提醒它在清單中會被截短。設定完成後，開啟新的 session 來使用已安裝的 skill。
+- `status` 用安裝時寫入的 `.sources` 清單判斷 skill 是否需要重新設定。資料庫政策變更後，各機器在執行 setup 時更新。含有資料庫部分的 skill 會寫明這些部分來自哪個資料庫資料夾，以及 setup 從那裡安裝的檔案，讓助手到那裡修改，而不是改已安裝的 skill。check in 一個 setup 會從資料庫 skill 資料夾安裝的檔案後，最後會提醒執行 `topictree setup claude`。
+- Skill 的描述只寫何時使用。只有一個資料庫時，描述先放該資料庫的 `description.md`，再接核心的觸發句。沒有 `description.md` 時，先放核心的觸發句，再接政策範本的觸發句；`description.md` 即使是空的，也會取代範本的觸發句。有多個資料庫時，各資料庫的 skill 寫上資料庫名稱和它的 `description.md`，沒有時用範本的觸發句。每個資料庫共通的規則列在核心說明的開頭附近，`topictree settings` 也會印出。
+- Claude Code 在每個 session 開始時列出 skill 描述。描述（連同 `when_to_use`）超過 1,024 個字元時，setup 會提醒，並印出超出的文字；`<` 和 `>` 依 Claude Code 顯示的 `&lt;`、`&gt;` 計算。資料庫自己的 skill（`skill: own`）和完整的額外 skill 照原樣安裝，只會收到這個提醒。設定完成後，開啟新的 session 來使用已安裝的 skill。
 - Setup 在 `settings.json` 的 `permissions` 清單裡加入下列項目：
   - allow `Bash(topictree *)`，以及資料庫資料夾和它的 worktree 資料夾的 `Read`、`Edit`：`topictree` 執行時、讀取和修改這個資料夾時都不跳提示；
   - ask `Bash(topictree confirm *)`、`Bash(topictree init *)`、`Bash(topictree setup *)`、`Bash(topictree identity *)` 和 `Bash(topictree deinit *)`：確認，以及每一個會變更這台機器設定的指令，只要單獨寫成一個指令，每次都會詢問使用者（第一次設定時還沒有任何項目，由 Claude Code 自己的權限模式判斷）；
@@ -81,7 +83,7 @@ sh install.sh --from ./release
 
 ### 資料庫政策與其他 skill
 
-資料庫的 `skills/` 資料夾由資料庫管理，也可在 `topictree.yaml` 用 `skills:` 指定路徑。內建政策範本有 `decisions`、`notes-tasks`、`topics` 與 `topic-pages`。資料庫裡同名的檔案優先。新增政策檔時，第一行寫 `when: <情境>`，就會在情境表多一列。資料庫要補充的描述放在 `description.md`，現行規則仍放在 `rules:` 指定的檔案。
+資料庫的 `skills/` 資料夾由資料庫管理，也可在 `topictree.yaml` 用 `skills:` 指定路徑。內建政策範本有 `decisions`、`notes-tasks`、`topics` 與 `topic-pages`。資料庫裡同名的檔案優先。新增政策檔時，第一行寫 `when: <情境>`，就會在情境表多一列。資料庫的描述放在 `description.md`，以「Use when…」句子寫明何時該使用這個 skill。它會取代範本的觸發句，所以請把想保留的觸發句寫進去；setup 會印出被取代的文字。現行規則仍放在 `rules:` 指定的檔案。
 
 - `topictree skill list` 會列出範本、使用情境，以及資料庫副本所依據的基準。
 - `topictree skill copy <template>` 建立帶有版本標記的副本，並將原始範本存到 `skills/base/`。請一併 check in 這兩個檔案。沒有標記的副本仍會用作資料庫政策，setup 和 status 會提示其基準未知。
@@ -92,6 +94,22 @@ sh install.sh --from ./release
 **升級手動修改過的個人 skill。** 手動固定的舊 skill 的 `VERSION` 可能只寫了版本號，或寫的是較新的執行檔版本。如果 setup 或 status 提示有這種 skill，對每個改過的內建範本執行 `topictree skill copy`，把改動移到副本裡。將其他政策檔移入資料庫的 skill 資料夾並加上 `when:` 行，也可以用 `skill: own` 安裝完整的自訂 skill。如果資料庫已有移過去的政策，便可略過複製。將訊息指出的舊資料夾移到一旁，再執行 `topictree setup claude`。若有其他方式安裝、setup 無法替換的資料夾，也會列出。替換受管理的 skill 時，setup 會保留並列出 `.sources` 清單未記錄的本機檔案。如果新檔案會覆蓋其中之一，請先將該本機檔案移到一旁，再執行 setup。
 
 在 `topictree.yaml` 設定 `reminders: {topic_page: false}`，即可關閉寫入紀錄後的主題頁提醒。預設開啟。`topictree settings` 會顯示 skill 資料夾、skill 模式與提醒設定。
+
+### 開啟對話
+
+`topictree chat [<參數>…]` 在你指定的資料夾啟動助手程式，開新終端機時就不必在家目錄開對話。資料夾和程式寫在 `chat.yaml`，放在 TopicTree 設定檔旁（macOS 是 `~/Library/Application Support/topictree/`，Linux 是 `~/.config/topictree/`，Windows 是 `%AppData%\topictree\`）：
+
+```yaml
+dir: ~/notes        # 絕對路徑，或以 ~/ 開頭
+run: [claude]       # 程式與固定放在前面的參數
+```
+
+`chat` 後面的參數全部原樣交給程式：`topictree chat -c` 就是在那個資料夾執行 `claude -c`，`tt chat -c` 也一樣。程式名稱含路徑分隔符號時，相對於 `dir` 解讀；以 `~/` 開頭時，從家目錄解讀；否則在 `PATH` 上尋找。在 Windows 上，`.cmd` 或 `.bat` 程式經由 `cmd.exe` 執行，含有 `&`、`%` 或 `^` 的參數可能被改變。chat 不需要資料庫，結束時沿用程式的結束碼。
+
+- 在助手的 shell（Claude Code、Codex，以及 TopicTree 認得的其他 agent）、自訂指令和 job 裡執行 chat 會被拒絕。
+- `dir` 是這台機器的資料庫資料夾、位在其中或包含其中之一時也會被拒絕。這項檢查只涵蓋開始的資料夾；程式自己的選項仍可指定其他資料夾。
+- TopicTree 描述當前呼叫的變數（例如 `TOPICTREE_DEPTH`、`TOPICTREE_STORE_DIR` 和 `TOPICTREE_CONFIRMED`）不會傳給程式，所以在對話裡可以正常使用 `topictree confirm`。你自己的設定（例如 `TOPICTREE_LOCK_WAIT`）會照常傳入。
+- 名為 `chat` 的自訂指令會被回報為內建指令名稱。
 
 ## 資料庫裡有什麼
 
@@ -112,7 +130,7 @@ sh install.sh --from ./release
 
 ## 指令
 
-`topictree help` 列出內建指令，最後附上所選資料庫的自訂指令摘要。`topictree help <command>` 說明單一指令。`topictree help add <kind>` 列出資料庫所宣告的某一個種類及其適用寫法。`topictree settings` 印出資料庫的種類、欄位和狀態。
+`topictree help` 依類別列出內建指令，最後附上所選資料庫的自訂指令摘要。`topictree help <command>` 說明完整寫法、標準輸入、選項和範例。`topictree help options` 說明通用選項、結束碼和環境變數。`topictree help add <kind>` 列出資料庫所宣告的某一個種類及其適用寫法。`topictree settings` 印出資料庫的種類、欄位和狀態。
 
 | 類別 | 指令 |
 |---|---|
@@ -127,14 +145,15 @@ sh install.sh --from ./release
 | 同步 | `sync`、`sync off`、`sync on`、`resolve`、`resolve --drop <n>` |
 | 檢查 | `check [--full]`、`check -w <worktree>`、`check file`、`check --staged`、`check changes`、`scan`、`repair <id or path>` |
 | 分支 | `worktree add\|list\|remove`、`git [-w <worktree>] <command>`、`pr create\|list\|view\|drop` |
-| 設定 | `init`、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
+| 設定 | `init`、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
 
-- 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`，否則在 stdin 一直開著的地方（例如某些助理的 shell）會一直等待。
+- 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`。否則遇到一直開著的 pipe 會一直等待；stdin 是開著但沒有內容的 socket 時（例如某些助手的 shell），約一秒後會在沒有文字的情況下繼續，並說明這件事。
 - `--set <key>=<value>` 設定資料庫宣告的欄位，`<key>=` 則清空它；狀態一律寫成 `--set state=<s>`，不論資料庫把它的狀態欄位叫什麼。
 - 結束碼：0 完成並已 push（印出「Already: …」、沒有東西需要寫入時也是 0）；1 被拒絕，或保留為提案、或放在 pull request 分支上，設定的分支上什麼都沒寫入；3 已寫入這個資料庫資料夾、尚未 push（下一次寫入或 `topictree sync` 會 push；讀取不會），或 pull request 分支已 commit、尚未 push（由 `topictree sync` push）；對 `setup key` 而言，表示金鑰還在等著加到 GitHub 上。
 - 拒絕時會指出哪裡有問題，以及正確的寫法。寫入的指令拒絕的是它自己的變更會帶進來的東西，而不是資料庫原本就有的內容。
 - 決定、筆記、修正或重新歸檔，如果與過去 24 小時內（依資料庫的當地時間）在同一個主題上寫入的同種類、同文字的紀錄重複（修正或重新歸檔：針對同一筆紀錄），會以 `already recorded as <id>` 拒絕（exit 1），這樣重複的呼叫不會寫入兩次。用同樣的字描述的新事件，要在文字裡寫出區別它的地方，例如時間或不同之處。
-- 給 `topictree find` 的字如果是某個任務的編號（`T12`），也會找到用 id 指向那個任務的項目，例如欄位裡寫著那個 id 的筆記。
+- 如果只給 `topictree find` 完整的項目 id 或任務編號，指令會列出指定的項目，每個只列一次。仍指向現行主題的舊 id 會找到該主題。找不到的 id 或編號，以及多個頁面共用的編號，都會寫到 stderr。找到的項目在文字和 `--json` 輸出中都照常篩選及總計。
+- 查詢含其他搜尋詞，或使用 `--all-words` 時，每個字都必須符合同一個項目。這時任務編號也會找到用 id 指向該任務的項目，例如欄位裡寫著該 id 的筆記。用 `topictree find --all-words T12 T15` 找出同時提到兩個任務的項目。
 - `find --by page` 依頁面分組頁面、條目和核取方塊，紀錄則歸在 `(none)` 那一列。每個頁面列會顯示頁面的 ID（若有），並以第一個一級標題作為標題。頁面沒有一級標題時會顯示路徑。若層級或欄位也叫 `page`，請用 `level:page` 或 `field:page`。每個 `--by` 各產生一張表。每個 `--sum <field>` 除了提供整體總和，也為各列加總並計算略過的待填和無效值。涉及多個值的表格會把同一項目算入它的每個值。
 - `--test` 把一筆紀錄標記為只為測試而寫；`topictree find --test` 列出這類紀錄。
 - `now <topic>` 會標出主題頁裡最舊的 `as of <yyyy>-<mm>-<dd>` 日期超過 90 天的每一行，標記為 `[old: as of <date>, <n> days]`，並在上方加一行說明有幾行；只有輸出帶這些標記，不會因為日期而拒絕或詢問。
@@ -192,19 +211,21 @@ TopicTree 將 `TOPICTREE_STORE` 設為所選資料庫的名稱（未命名時為
 
 #### 誰會被詢問，以及使用哪份檔案
 
-TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGENT` 辨識助手，透過 `TOPICTREE_JOB` 辨識 job，並從巢狀呼叫繼承的資訊辨識呼叫者。使用者自己下的指令即使設了 `ask: true` 也會立即執行。助手和 job 的呼叫也會立即執行，只有設了 `ask: true` 的項目才會先提出確認。
+TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGENT` 辨識助手，透過 `TOPICTREE_JOB` 辨識 job，並從巢狀呼叫繼承的資訊辨識呼叫者。使用者直接呼叫時，即使設了 `ask: true` 也會立即執行，並讀取磁碟上的資料庫指令檔與 `commands:` 設定。巢狀呼叫依最初呼叫者的身分處理，確認後才執行的指令也是如此。
 
-使用者直接呼叫時，會使用磁碟上的 `commands:` 設定和資料庫指令定義，因此可在 check-in 前試用變更。助手和 job 則從同一個 HEAD 快照讀取兩者。若 `run` 直接指定資料庫內的相對程式路徑，該路徑須是在 HEAD 追蹤的一般檔案。磁碟上的位元組必須與提交中的 blob 完全相同，且 Git 不能回報該檔案有已暫存或未暫存的變更。確認時會再次檢查。兩類呼叫都從磁碟讀取本機檔案。
+助手和 job 從同一個 HEAD 快照讀取資料庫指令定義與 `commands:` 設定。若這個資料庫資料夾還沒有該版本的確認紀錄，TopicTree 會先提出確認。版本包含完整定義（包括說明和範例），以及納入版本的資料庫檔案在 HEAD 的 blob ID。還原到確認過的版本時，原有確認仍有效。確認紀錄保存在這個資料庫資料夾的 Git 目錄裡，新 clone 或升級後都從空白開始。排程 job 在資料庫指令的版本首次確認之前會略過該指令。已確認的版本和本機指令仍依 `ask: true` 的設定逐次詢問。TopicTree 從磁碟讀取本機檔案，且要求檔案位於所有 TopicTree 資料庫資料夾之外。
 
-當助手或 job 呼叫 `ask: true` 的項目時，TopicTree 會把 `topictree: proposed <id>`、實際要執行的呼叫及可直接執行的確認指令寫到 stderr，並以結束碼 1 結束。此時子行程尚未執行。TopicTree 不讀取 stdin，並將提案存為資料庫 Git 目錄裡的私有檔案。用 `topictree status` 列出待確認的提案，再用 `topictree status <id>` 核對提案和儲存的呼叫內容，然後交給使用者查看。確認文字包含來源、解析後的程式、確切的引數、工作目錄、PATH 和 `env` 覆寫值。請勿將機密放在 `env` 或引數裡，因為這些值會顯示並儲存。確認文字經跳脫處理後，超過七行或 500 位元組就會被拒絕。
+助手或 job 呼叫資料庫指令時，TopicTree 會將 `run` 項目或 `sh` 常值字詞所指定、由 Git 追蹤的一般檔案納入版本。`run` 引數以工作目錄和資料庫根目錄為基準檢查，`sh` 字詞則在移除 shell 引號後，以工作目錄為基準檢查。透過 `PATH` 或項目的 `env: PATH` 覆寫值等方式解析到資料庫內的執行檔，必須是由 Git 追蹤的一般檔案，也會納入版本。這些檔案的位元組必須與提交中的 blob 完全相同，且不能有已暫存或未暫存的變更。Shell 展開、`sh` 文字自己改變的工作目錄或 PATH（`cd`、`PATH=… tool`），以及僅由子行程使用的檔案（例如由腳本載入的程式庫，或定義中未指名的配方檔），都不在版本範圍內。在 PATH 上找得到的 `run` 引數視為程式，因為 `env` 之類的包裝程式會執行它的引數。
 
-使用者同意後，照印出的樣子執行 `topictree confirm <id> '<text>'`。TopicTree 會重新檢查指令定義及呼叫內容，然後先取用提案，再將 stdin 接到空裝置並啟動子行程。子行程會沿用提出提案的 Claude Code 工作階段，供巢狀寫入記錄身分及檢查資料庫規則。如果定義或呼叫內容已變更，請重新提出這次呼叫。提案已取用但無法啟動時，確認會傳回 127。用 `topictree discard <id>` 可丟棄待確認的提案。
+提出確認時，TopicTree 會把 `topictree: proposed <id>`、原因、實際要執行的呼叫及確認指令寫到 stderr，並以結束碼 1 結束。此時子行程尚未執行，stdin 也保持未讀取。重複相同的待確認呼叫會沿用原提案。用 `topictree status` 列出提案，再用 `topictree status <id>` 查看完整的呼叫內容與 blob ID，然後交給使用者核對。確認文字包含來源、解析後的程式、確切引數、工作目錄、PATH、`env` 覆寫值，以及列出計入檔案與短 blob ID 的一行。空間不足時，TopicTree 先用摘要和項目數顯示 PATH，還不夠時再將檔案清單縮為檔案數與版本摘要。縮短後的 PATH 那一行會指向詳細狀態。確認時，TopicTree 以提案記下的 PATH 重建呼叫，而不是確認時所在 shell 的 PATH，子行程也以那個 PATH 執行，所以 job 或助手的提案可以在 PATH 不同的終端機確認。提案記下的 PATH 裡的每個資料夾，都必須也在確認時所在 shell 的 PATH 上，順序不拘（指令定義在 `env` 設了 `PATH` 時除外）。經由符號連結到達的資料夾，只有在沿途的連結和資料夾都屬於 root 時，才算是連結目標，例如 `/bin` 連到 `/usr/bin`。否則 `confirm` 會拒絕，列出多出來的資料夾，並印出加上它們的確認指令，檢查過後再執行。確認文字經 shell 跳脫處理後若仍超過七行或 500 位元組，就會拒絕提案。請勿將機密放在 `env` 或引數裡，因為這些值會顯示並儲存。
 
-`ask` 用來預防誤操作。它依賴助手偵測，並仰賴 Claude Code 的權限規則比對直接寫出的確認指令。未設定助手識別變數的工具可以立即執行指令，確認指令的其他寫法也可能不在 Claude Code 規則的範圍內。確認核准的是這次呼叫。腳本內容不在核准範圍內，shell 文字、直譯器的引數及腳本的相依檔案仍可讀取磁碟上的檔案。
+使用者同意後，照印出的樣子執行 `topictree confirm <id> '<text>'`。TopicTree 會重新比對指令定義、完整呼叫，以及計入的檔案在 HEAD 和磁碟上的內容。若內容已變更，或提案由較舊版本產生，請重新執行原指令以提出確認。確認資料庫指令時，TopicTree 會先記下核准的版本並取用提案，再將 stdin 接到空裝置後啟動子行程。若確認紀錄寫入失敗，提案仍會保留，子行程也不會啟動。若啟動失敗，則回傳 127，版本仍維持已確認。子行程沿用提出提案時的 Claude Code 工作階段，供巢狀寫入使用。用 `topictree discard <id>` 可丟棄提案而不留下確認紀錄。
 
-執行資料庫指令前沒有信任確認步驟。任何能 push 到資料庫分支的人，都可以提供新的指令，commit 納入後就能在各台機器執行，其中也包括對助手與 job 立即執行的指令。腳本使用呼叫者的權限執行。執行器不檢查腳本直接做的檔案或 Git 操作，會觸發已安裝的 Git hook 的操作仍會執行那些 hook。
+版本確認用來防止未察覺的變更。助手偵測依賴環境變數，Claude Code 則在權限規則比對到直接執行的確認指令時詢問使用者。這些檢查是防誤操作的措施，無法作為防範惡意助手的安全邊界。腳本以呼叫者的權限執行，仍可讀取磁碟上的現有檔案。腳本直接進行的檔案或 Git 操作，沿用呼叫者的權限與適用的 Git hook。
 
 #### 編輯指令檔
+
+用 `topictree check file <repository path> <file on disk>` 檢查資料庫指令檔的草稿。第一個路徑是 `topictree.yaml` 中 `commands:` 設定的路徑，預設為 `commands.yaml`。TopicTree 會檢查草稿中的指令定義，以及它們在資料庫中的 `cwd` 資料夾，有問題時結束碼為 1。
 
 編輯資料庫指令檔後，用 `topictree checkin <path>` 檢入。變更需要確認，若有更嚴格的路由，會送到 pull request 分支或被拒絕。若變更了 `commands:` 的設定，新舊兩個檔案路徑都適用同一個規則。手動 commit 適用與設定檔編輯相同的路由規則。
 
@@ -216,7 +237,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 `topictree check` 也會回報指令檔問題。它檢查的現行定義與 `topictree commands` 相同，遇到名稱衝突時會指出兩個檔案。由助手或 job 執行時，也會回報工作副本中 HEAD 沒有的定義問題，並標上 `[working copy]`。這些問題會計入 `check` 的結果，使結束碼為 1，內建寫入指令仍可使用。使用 `--store all` 時，會將每個資料庫的指令檔與共用的本機指令檔比對。本機指令的定義錯誤只會列出一次，本機指令的 `cwd` 資料夾問題會列在受影響的資料庫下。
 
-用 `topictree help <word>` 或 `topictree commands <word>` 查看詳細說明。明確指定資料庫或已登錄多個資料庫時，具名資料庫的指令用法和範例會在指令名稱後立刻加上 `--store <name>`。`topictree help` 的末尾附上所選資料庫的指令摘要，並指出無法讀取的指令檔。沒有資料庫時也能查看內建說明。
+用 `topictree help <word>` 或 `topictree commands <word>` 查看詳細說明。`options` 是通用說明的保留字。`topictree commands` 會回報同名的自訂指令與保留字衝突。明確指定資料庫或已登錄多個資料庫時，具名資料庫的指令用法和範例會在指令名稱後立刻加上 `--store <name>`。`topictree help` 的末尾附上所選資料庫的指令摘要，並指出無法讀取的指令檔。沒有資料庫時也能查看內建說明。
 
 ### 依欄位篩選
 
@@ -293,7 +314,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 - **在資料庫資料夾裡**：頁面、任務頁、`topictree.yaml`、清單檔、指令檔或資料庫自己的檔案直接修改，再用 `topictree checkin <path>…` check in（主題頁要加 `--why '<one line>'`）。多個路徑合成一個 commit，依其中最嚴格的路由處理。`topictree.yaml`、清單檔和指令檔要等使用者確認，除非更嚴格的路由把它們送去 pull request 或拒絕它們。`checkin` 拒絕只能新增的紀錄資料夾裡的紀錄，那裡的紀錄只能透過各自的指令變更。
 - 任務資料夾或自訂頁面種類的資料夾可以包含 `asset` 資料夾。每個資產資料夾都要用實際路徑各寫一個 `paths` 項目。未指定的 `write` 和 `route` 會沿用上層設定。用 `topictree checkin` 納入資產檔案。裡面的 Markdown 會當成資產，更深一層的種類只能指定為 `excluded`。
-- **在 worktree 裡**，處理較大的修改，或資料庫資料夾的路由擋下的內容：`topictree worktree add <name>` 從遠端上設定的分支建立一個分支，放在 `<store folder>.worktrees/<name>`；`topictree git -w <name> commit` 和 `push` 用來 commit 和 push；`topictree check -w <name>` 檢查整個分支；`topictree pr create <name>` 開出 pull request，標題、一個空行和說明從 stdin 傳入；使用者合併後，`topictree worktree remove <name>` 移除 worktree 和已合併的分支，遠端上的也一起移除。`topictree pr view <number>` 會附上 TopicTree 對該 pull request 各個 commit 的檢查結果，作為給使用者在合併前參考的建議判斷。
+- **在 worktree 裡**，處理較大的修改，或資料庫資料夾的路由擋下的內容：`topictree worktree add <name>` 從遠端上設定的分支建立一個分支，放在 `<store folder>.worktrees/<name>`；`topictree git -w <name> commit` 和 `push` 用來 commit 和 push（整個訊息都放在 `-m` 裡：摘要、一個空行，然後是內文，trailer 放在最後，可用加引號的 heredoc 傳入：`-m "$(cat <<'EOF'`、訊息各行，然後 `EOF` 和 `)"` 各自獨立一行，也就是 commit 被拒絕時印出的寫法；多個 `-m` 會以段落相接；以 TopicTree 自己的鍵（例如 `Topic:` 或 `Session:`）開頭的行會被拒絕；不讀 stdin，放在 stdin 的文字會被拒絕）；`topictree check -w <name>` 檢查整個分支；`topictree pr create <name>` 開出 pull request，標題、一個空行和說明從 stdin 傳入；使用者合併後，`topictree worktree remove <name>` 移除 worktree 和已合併的分支，遠端上的也一起移除。`topictree pr view <number>` 會附上 TopicTree 對該 pull request 各個 commit 的檢查結果，作為給使用者在合併前參考的建議判斷。
 
 ## 檢查、警示與修復
 
@@ -303,6 +324,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 - 每段文字只依拒收規則掃描一次：結果存在資料庫資料夾的 git 資料夾裡（`.git/topictree/scan-cache`，不會 push），依文字內容、放行的種類和程式的原始碼記錄，之後讀到同樣的文字就沿用；兩種方式得到的結果相同。TopicTree 自己的 push 只在 push 前檢查一次，pre-push hook 不會再檢查同一段範圍。手動的 push 照樣完整檢查。
 - 從遠端來的 commit 不論內容都會納入。其中若有外洩內容，會發出 ALERT，指出檔案、行、commit，以及移除那一行的步驟；其他問題放進待修清單。
 - `topictree check` 列出資料庫的問題，每項附上修正方式。`status` 和每次同步都會摘要資料庫的待修清單。設定或資料的問題可以靠修改設定或清單、靠一筆取代該值的新紀錄，或靠 `topictree repair <id or path>`（修正後的完整檔案從 stdin 傳入）修復，後者需要使用者確認。
+- 在頁面的 frontmatter 中，YAML 會在未加引號的值遇到 ` #`（空格或 tab 後接 `#`）時結束這個值，並把該行其餘部分當成註解，因此 `note: waiting on Issue #10 fix` 只會讀到 `waiting on Issue`。刻意寫在值後面的註解看起來完全一樣，也會被回報。寫成 `#…` 的值（`issue: #10`、`tags:` 下的 `- #home`、`due: # yyyy-mm-dd`）會被讀成空值，也以同樣方式回報。以 `#` 開頭的值請加上引號（`issue: "#10"`），格式提示請寫在自己的一行；問題的修正說明會給出照這樣改寫後的那一行。明確的 null（`~` 或 `null`）後面接註解時，會回報為截斷；修正方式只有把註解移到自己的一行，因為加上引號會把 null 變成文字。`check` 和 `check file` 會逐一回報這樣的值及其 key 和行號，包括頁面和頁面種類範本的 frontmatter。頁面或範本含有這樣的值時，`checkin` 會拒絕，即使這個值在修改前就已存在。其他寫入指令只拒絕自己的變更會帶進的這種值：在已含有這種值的頁面加上條目，仍會寫入。`update` 會拒絕變更值被截斷的 key，並指出是哪一個。新頁面的截斷值若來自範本的某一行，`add` 會拒絕，並指出範本的那一行。請為值加上引號（`note: "waiting on Issue #10 fix"`），或把註解移到自己的一行。加引號的值、區塊值（`|` 或 `>`），以及前面沒有空格的 `#`（例如網址中的）不會被截斷。TopicTree 自己寫入時會為這類值加上引號，填入範本預留位置的值也一樣；範本在填入的值後面留有自己的註解時，填入的值一律加上引號（`plain: {title} # the note` 會寫成 `plain: "lamp" # the note`）。
 - 若工作資料夾中已追蹤的檔案使用 CRLF 換行，`check` 在 git 索引的同一個檔案路徑也保留 CRLF 時會回報。
 - 如果 `check` 找到已追蹤的檔案，將其中的 CRLF 轉成 LF 後和 Git 索引完全相同，就會對整個資料庫資料夾回報一次 `checkout-crlf`。`check` 會檢查有變更的檔案，即使 Git 回報資料夾乾淨，也會抽查已追蹤的檔案。它會略過符號連結及經過符號連結的路徑、宣告為 `kind: excluded` 的路徑，以及 Git 屬性為 `eol=crlf` 的檔案。
 
@@ -326,6 +348,26 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 - `topictree sync` 的第一行用固定的文字說明結果（`sync: nothing to push`、`sync: pushed <n>`、`sync: re-applied <k>, pushed <n>`、`sync: no remote`、`sync: refused, <reason>`、`sync: stopped, <reason>`）。
 - `topictree find --json` 印出一份帶有 `version` 的文件；同一個版本內只會新增鍵。
 - 資料庫資料夾可以和其他用一般 git 的寫入者共用：TopicTree 的 commit 只包含資料庫資料夾的 HEAD 加上它自己的變更，絕不會納入其他寫入者已 stage 或尚未 commit 的變更。
+
+## 升級
+
+升級一台機器之前：
+
+1. 閱讀該版本 Release 的說明。其中的升級步驟會寫出這個版本需要你做的事：要修正的設定、要修改的腳本、要清理的權限項目、要重新確認的指令（排程 job 在你確認之前會略過資料庫指令）。
+2. 執行 `topictree sync`，再執行 `topictree status`。status 會列出等待確認的提案、尚未 push 的 commit、中斷的寫入或同步，以及資料庫的待修清單。逐一確認或捨棄等待中的提案（`topictree confirm …` 或 `topictree discard <id>`）。舊版本提出的指令提案，升級後可能因為格式過舊被拒絕：這時捨棄它，請助手或 job 重新執行該指令。若有中斷的同步，再執行一次 `topictree sync`。
+3. 把資料庫資料夾裡你自己的手動修改 check in（`topictree checkin <path>`）或還原，不留下未 commit 的變更。
+4. 執行 `topictree check`。從空的待修清單開始，就容易分辨哪些是新版本才回報的問題。
+
+機器上有多個資料庫時，每個資料庫都要做步驟 2 到 4（`--store <name>`；`status` 和 `check` 可用 `--store all`）。
+
+接著升級：重新執行安裝程式（README 的「安裝」），或替換執行檔。寫入這個資料庫的每台機器都要升級：尚未升級的機器，可能在升級前都不再接收遠端的內容。
+
+升級之後：
+
+1. `topictree version` 會顯示新版本。
+2. 執行 `topictree setup claude`。安裝程式只更新 skill；setup 還會更新權限項目。`topictree status` 會列出仍有差異的 skill。
+3. 如果 `topictree status` 指出資料庫資料夾的 hook 執行的是另一個版本，或在 Windows 上短指令仍執行舊程式，再執行一次 `topictree init --dir <folder> --host <name>`；對已設定好的資料庫資料夾重新執行是安全的。
+4. 執行 `topictree check`，並完成 Release 其餘的升級步驟。
 
 ## 讓機器離開資料庫
 
@@ -360,7 +402,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 已知的限制：
 
-- 區分使用者的 commit 和助手的 commit，依據的是作者 e-mail 和用於識別助手 shell、job 和繼承呼叫來源的環境變數；這不是安全邊界。`git commit --no-verify` 和 `git push --no-verify` 會跳過 hook，而 git 在快轉合併、cherry-pick、rebase 或 revert 時不執行 commit hook；這類 commit 在 push 前只依作者 e-mail 判斷，所以在 git 身分是使用者本人的機器上，它會被當成使用者的 commit 通過。因此助手不在資料庫資料夾裡執行任何會改變資料庫資料夾的一般 git 指令；skill 裡寫明了這一點。
+- 區分使用者的 commit 和助手的 commit，依據的是作者 e-mail 和用於識別助手 shell、job 和繼承呼叫來源的環境變數；這不是安全邊界。`git commit --no-verify` 和 `git push --no-verify` 會跳過 hook，而 git 在快轉合併、cherry-pick、rebase 或 revert 時不執行 commit hook；這類 commit 在 push 前只依作者 e-mail 判斷，所以在 git 身分是使用者本人的機器上，它會被當成使用者的 commit 通過。（TopicTree 在助手執行時做的 worktree commit 帶有助手的身分，所以不在此列。）因此助手不在資料庫資料夾裡執行任何會改變資料庫資料夾的一般 git 指令；skill 裡寫明了這一點。
 - 確認是在做 commit 時辨認的：跳過 hook 的 commit，在 push 前不會被抓出是未經確認的。
 - TopicTree 自己的 push 會在 `TOPICTREE_PUSH_CHECKED` 裡寫明它檢查過的範圍；把這個變數設成剛好那段範圍的 push，hook 不會再檢查，和 `--no-verify` 一樣。`.git/topictree/scan-cache` 裡的掃描結果，能寫入資料庫資料夾 git 資料夾的人都改得動，hook 從那裡執行的程式副本也一樣。
 - Claude Code 對 `topictree confirm` 的 ask 規則，只比對直接寫成 `topictree confirm …` 的呼叫；用別的寫法（用路徑執行程式、指令字放在變數裡、腳本檔）不會被比對到。`confirm` 仍會拒絕不是這個變更的文字；剩下的只能靠使用者的注意。

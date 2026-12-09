@@ -20,3 +20,5 @@ Read each matching file before acting.
 | The user asks to remember something, work worth remembering is done, or a task is set, updated or finished. | [notes-tasks.md](notes-tasks.md) |
 | Writing or updating a topic page, another page, an entry, a checkbox or an attachment. | [topic-pages.md](topic-pages.md) |
 | Filing something under a topic or changing the topic tree. | [topics.md](topics.md) |
+
+This skill's store parts would come from `<run>/home-store/skills`, which holds none yet; add them there, check them in, then run `topictree setup claude`.

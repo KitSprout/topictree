@@ -170,7 +170,11 @@ func optionalText() string {
 	if replay != nil {
 		return replay.text
 	}
-	if stdinIsTerminal() {
+	switch stdinNow() {
+	case stdinNothing:
+		return ""
+	case stdinSilent:
+		noteSilentStdin()
 		return ""
 	}
 	b, _ := io.ReadAll(os.Stdin)

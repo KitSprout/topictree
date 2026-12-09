@@ -1,0 +1,1 @@
+chat starts the program chat.yaml names, found on PATH, in its folder (~/ is HOME): its fixed arguments first, then every argument after chat unchanged, --store and -- included; TT_STORE_DIR does not reach it.

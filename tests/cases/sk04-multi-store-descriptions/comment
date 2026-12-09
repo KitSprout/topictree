@@ -1,0 +1,1 @@
+With several stores, the shared core holds the core's triggers; a store with description.md gets its label and that text, a store without one its label and the template triggers.

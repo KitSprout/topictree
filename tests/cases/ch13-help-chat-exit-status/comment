@@ -1,0 +1,1 @@
+help chat names chat's own exit status (its program's), not the writes' exit codes.

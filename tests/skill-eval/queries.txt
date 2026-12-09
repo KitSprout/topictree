@@ -1,0 +1,21 @@
+# One query per line: <should|shouldnot> <train|validate> <text>
+# should: a session with the demo store's skill installed should load it.
+# shouldnot: a near miss that should not load it.
+should train The nightly backup to the NAS failed again, what did we decide about which pool to use?
+should train Note that I replaced the UPS battery today.
+should train We decided to put the office on its own Wi-Fi access point. Record that.
+should train Is the firmware update for the UPS still open?
+should train What's left to do for the house network?
+should validate The office Wi-Fi keeps dropping. Didn't we measure the signal there last month?
+should validate Mark the backup pool task as done, we went with the mirrored pool.
+should validate From now on, always ask me before you change anything on the router.
+should validate Remember that the switch in the hallway is a managed one.
+shouldnot train How do I undo the last git commit but keep my changes?
+shouldnot train Write a Python function that parses an ISO 8601 date.
+shouldnot train What's the difference between a mirrored pool and RAIDZ in ZFS, in general?
+shouldnot train What does the VA rating on a UPS mean when I compare models to buy?
+shouldnot train Fix the failing unit test in this repository's parser module.
+shouldnot validate Recommend a good note-taking app for a student.
+shouldnot validate How do I measure Wi-Fi signal strength from the command line on a Mac?
+shouldnot validate Write a shell script that copies a folder to a NAS with rsync and logs failures.
+shouldnot validate Explain what Wi-Fi 6 changes compared to Wi-Fi 5, for a blog post.

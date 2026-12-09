@@ -28,7 +28,7 @@ Use the table in [What a change updates](docs/development.md#what-a-change-updat
 - **English is correct; the Traditional Chinese file follows it.** `README`, `docs/guide`, `docs/development` and this file each have a `.zh-TW.md` beside them. A change to one is made to the other in the same pull request, at the same place, with the same commands, options and paths. If you cannot write Chinese, change the English file and say so in the pull request; the owner completes the translation before merging.
 - **Published documents describe the current state.** No "new in", no history, no plans. The README names no version.
 - **Names.** "TopicTree" is the product, `topictree` the command; commands, options, keys and paths stay in code format, untranslated.
-- `TestHelpComplete` checks command entries and looks anywhere in help for options found by a limited source scan, with exceptions. `TestDocsNameKnownCommands` checks the first `topictree` command word in code spans and blocks and selected retired forms in prose too. It scans root READMEs and Markdown files in `docs/`, `template/`, `template/docs/`, `go/assistant/core/` and `go/assistant/templates/`. Review subcommands and options yourself, including examples in both contributor guides and the PR template.
+- `TestHelpComplete` checks the help table for command entries and explained options found by a limited source scan, with exceptions. `TestDocsNameKnownCommands` checks the first `topictree` command word in code spans and blocks and selected retired forms in prose too. It scans root READMEs and Markdown files in `docs/`, `template/`, `template/docs/`, `go/assistant/core/` and `go/assistant/templates/`. Review subcommands and options yourself, including examples in both contributor guides and the PR template.
 
 ### Commits and the pull request
 
@@ -38,6 +38,8 @@ Use the table in [What a change updates](docs/development.md#what-a-change-updat
 - **AI-assisted work.** When an AI assistant wrote or substantially shaped the change, the pull request description ends with one line, `🤖 Written by an AI assistant (<tool>).` or `🤖 Written with an AI assistant (<tool>).`. A person who opens the pull request has read and run what it contains, and answers for it.
 
 ## Checks before a pull request
+
+GitHub Actions runs vet, race-enabled unit tests, the scripted suite and all eight case shards on Ubuntu for pull requests to `main` and pushes to `main`, and on Windows vet and the Windows `chat` test only. Failed case shards attach their run folders to the workflow run.
 
 Run from the repository's root, after `sh go/build.sh bin`:
 

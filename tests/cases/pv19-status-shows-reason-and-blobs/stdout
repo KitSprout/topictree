@@ -1,0 +1,20 @@
+command proposal <proposal-id>: scripted
+made 2026-11-27T09:30:00 (just now), by "job:preview"
+"Run the script"
+not yet confirmed on this machine
+store "" "<store>"
+command "scripted" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "sh script" "scripted"
+cwd ".", stdin null
+PATH "/bin:/usr/bin"
+files
+script f9b62eca98c9cba49e9399917f3bc16cdc05ceaa
+topictree confirm <proposal-id> 'store "" "<store>"
+command "scripted" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "sh script" "scripted"
+cwd ".", stdin null
+PATH "/bin:/usr/bin"
+files script f9b62eca98c9'
+To drop it: topictree discard <proposal-id>

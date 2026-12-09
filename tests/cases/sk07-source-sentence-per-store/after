@@ -1,0 +1,1 @@
+cd "$(dirname "$1")/claude/skills" && for s in topictree topictree-home topictree-personal; do echo "$s: $(grep -c 'store parts' "$s/SKILL.md")"; grep 'store parts' "$s/SKILL.md"; done

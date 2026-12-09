@@ -1,0 +1,6 @@
+topictree 0.13.0 (source <source>); store folder: <store> (from store_dir in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
+short command tt: <run>/links/tt is a link to <run>/old/topictree, not to this topictree; remove the link, then topictree init --dir <store> --host nas makes it again
+remote: origin is set
+automatic sync: on
+last fetch: <seconds> s ago
+commits not pushed: 0

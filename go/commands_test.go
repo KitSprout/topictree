@@ -53,6 +53,9 @@ func stubCommandGit(t *testing.T, files map[string]string) {
 	previous := commandsGit
 	t.Cleanup(func() { commandsGit = previous })
 	commandsGit = func(args ...string) (string, error) {
+		if len(args) > 2 && args[0] == "-C" {
+			args = args[2:]
+		}
 		if reflect.DeepEqual(args, []string{"rev-parse", "HEAD"}) {
 			return commandTestCommit + "\n", nil
 		}
@@ -397,6 +400,23 @@ func commandProblemsMatch(set commandSet, codes ...string) bool {
 		}
 	}
 	return true
+}
+
+func TestCommandsRefuseLocalFileInStore(t *testing.T) {
+	store := eolTestRepo(t)
+	gitIn(t, store, "config", "--local", "topictree.host", t.Name())
+	path := filepath.Join(store, "config", defaultCommandsFile)
+	content := commandEntry("mine", "Run the local command.")
+	writeCommandTestFile(t, path, content)
+
+	file := parseCommandFile(content, nil, "local", path, "")
+	if len(file.definitions) != 0 || file.refusal == "" || len(file.problems) != 1 {
+		t.Fatalf("expected the local file to be refused: %+v", file)
+	}
+	problem := file.problems[0]
+	if problem.Code != "command-local-in-store" || problem.Path != path || problem.Stops {
+		t.Fatalf("expected a local file problem that leaves other writes available: %+v", problem)
+	}
 }
 
 func TestCommandsRejectSymlinks(t *testing.T) {

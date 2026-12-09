@@ -1,0 +1,8 @@
+set -eu
+. "$(dirname "$0")/../../command-proposals.sh"
+prepare "$1"
+code=0
+HOME="$store" XDG_CONFIG_HOME="$store/Library/Application Support" APPDATA="$store/Library/Application Support" \
+    run_tt check >"$run/check.out" || code=$?
+[ "$code" -eq 1 ]
+grep -F 'the local commands file is inside a TopicTree store folder.' "$run/check.out"

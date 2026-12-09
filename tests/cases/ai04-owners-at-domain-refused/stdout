@@ -1,0 +1,4 @@
+topictree.yaml:4: owners: 'claude-mac@assistant.topictree.invalid' is at assistant.topictree.invalid, the domain of an assistant's commits. Fix: write the e-mail of a person who commits to this store by hand; until then the entry is not counted.
+Missing list files, each read as an empty list: lists/area.md, lists/owner.md.
+1 problem in 1 file.
+topictree.yaml has 1 problem that stops writing commands until it is fixed.

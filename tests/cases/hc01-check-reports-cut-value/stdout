@@ -1,0 +1,2 @@
+tasks/2026-12-01 Seal the window.md:4: description's value stops at ' #' and the rest is a comment. Fix: quote the value, or move the comment to its own line.
+1 problem in 1 file.

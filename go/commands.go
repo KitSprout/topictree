@@ -23,27 +23,31 @@ const (
 
 // userCommand is a checked definition. File is relative to the store for a
 // repository command and absolute for a local command.
+// Omit empty fields from its JSON encoding to preserve existing entry digests
+// when an optional field is added.
 type userCommand struct {
-	Word, About, Usage, Help string
-	Args                     []cmdArg
-	Examples                 []cmdExample
-	Run                      []string
-	Sh                       string
-	Ask                      bool
-	Env                      map[string]string
-	Cwd                      string
-	OS                       []string
-	Source                   string // repository or local
-	File                     string
-	Commit                   string // the full commit id when read at HEAD
+	Word, About, Usage, Help string            `json:",omitempty"`
+	Args                     []cmdArg          `json:",omitempty"`
+	Examples                 []cmdExample      `json:",omitempty"`
+	Run                      []string          `json:",omitempty"`
+	Sh                       string            `json:",omitempty"`
+	Ask                      bool              `json:",omitempty"`
+	Env                      map[string]string `json:",omitempty"`
+	Cwd                      string            `json:",omitempty"`
+	OS                       []string          `json:",omitempty"`
+	Source                   string            `json:",omitempty"` // repository or local
+	File                     string            `json:",omitempty"`
+	Commit                   string            `json:"-"` // the full commit id when read at HEAD
 }
 
 type cmdArg struct {
-	Name, About string
-	Required    bool
+	Name, About string `json:",omitempty"`
+	Required    bool   `json:",omitempty"`
 }
 
-type cmdExample struct{ Run, About string }
+type cmdExample struct {
+	Run, About string `json:",omitempty"`
+}
 
 type commandSet struct {
 	Cmds                 map[string]*userCommand
@@ -51,11 +55,16 @@ type commandSet struct {
 	Refused              map[string]string
 	Problems             []Problem
 	DiskDiff             map[string]string // new, changed or removed relative to HEAD
+	localRefusal         string
 	settingsReadProblems []Problem
 	workingCopyProblems  map[Problem]bool // additional diagnostics included by check
 }
 
 func isBuiltinWord(w string) bool { return commands[w] }
+
+func reservedCommandWord(w string) bool {
+	return isBuiltinWord(w) || w == helpOptionsWord
+}
 
 func localCommandsFile() string {
 	if config := configFile(); config != "" {
@@ -75,6 +84,7 @@ type commandFile struct {
 	path               string
 	definitions        map[string]*commandDefinition
 	problems           []Problem
+	refusal            string
 	unreadable         bool
 	settingsUnreadable bool
 }
@@ -126,6 +136,7 @@ func loadCommandsWithLocal(agent bool, local commandFile, checkDraft bool) comma
 		}
 	}
 
+	set.localRefusal = local.refusal
 	local.validateCwds()
 	set.Problems = append(set.Problems, local.problems...)
 	for _, f := range []commandFile{active, local} {
@@ -141,7 +152,7 @@ func loadCommandsWithLocal(agent bool, local commandFile, checkDraft bool) comma
 		}
 	}
 	for word, entry := range local.definitions {
-		if isBuiltinWord(word) {
+		if reservedCommandWord(word) {
 			continue
 		}
 		if repo := active.definitions[word]; repo != nil {
@@ -247,6 +258,10 @@ func readRepositoryCommands(committed bool) commandFile {
 	}
 	path := s.CommandsPath()
 	text, err = read(path, maxCommandsSize)
+	return parseRepositoryCommands(text, err, path, commit)
+}
+
+func parseRepositoryCommands(text string, err error, path, commit string) commandFile {
 	file := parseCommandFile(text, err, "repository", path, commit)
 	file.validateCwds()
 	return file
@@ -255,6 +270,36 @@ func readRepositoryCommands(committed bool) commandFile {
 func readLocalCommands() commandFile {
 	path, text, err := readLocalCommandsFile()
 	return parseCommandFile(text, err, "local", path, "")
+}
+
+func localCommandsInStore(path string) bool {
+	if path == "" {
+		return false
+	}
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	dir, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return false
+	}
+	inStore := func(dir string) bool {
+		for {
+			if isStoreFolder(dir) {
+				return true
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				return false
+			}
+			dir = parent
+		}
+	}
+	if inStore(dir) {
+		return true
+	}
+	resolved, err := filepath.EvalSymlinks(dir)
+	return err == nil && resolved != dir && inStore(resolved)
 }
 
 func readLocalCommandsFile() (path, text string, err error) {
@@ -293,16 +338,15 @@ func readCommittedCommandsFile(commit, path string, limit int64) (string, error)
 		if out == "" {
 			return "", os.ErrNotExist
 		}
-		meta, name, _ := strings.Cut(out, "\t")
-		fields := strings.Fields(meta)
-		if name != p+"\x00" || len(fields) != 3 || !fullID(fields[2]) {
-			return "", fmt.Errorf("Git did not return the tree entry for %q", p)
+		entry, err := parseCommandTreeEntry(out, p)
+		if err != nil {
+			return "", err
 		}
 		if i < len(parts)-1 {
-			if fields[0] != "040000" || fields[1] != "tree" {
+			if entry.mode != "040000" || entry.kind != "tree" {
 				return "", fmt.Errorf("%q is not a plain folder", p)
 			}
-		} else if modeKind(fields[0]) != "file" || fields[1] != "blob" {
+		} else if modeKind(entry.mode) != "file" || entry.kind != "blob" {
 			return "", fmt.Errorf("%q is not a plain file", p)
 		}
 	}
@@ -323,6 +367,17 @@ func readCommittedCommandsFile(commit, path string, limit int64) (string, error)
 		return "", fmt.Errorf("Git returned incomplete contents for %q", path)
 	}
 	return text, err
+}
+
+type commandTreeEntry struct{ mode, kind, id string }
+
+func parseCommandTreeEntry(out, path string) (commandTreeEntry, error) {
+	meta, name, _ := strings.Cut(out, "\t")
+	fields := strings.Fields(meta)
+	if name != path+"\x00" || len(fields) != 3 || !fullID(fields[2]) {
+		return commandTreeEntry{}, fmt.Errorf("Git did not return the tree entry for %q", path)
+	}
+	return commandTreeEntry{mode: fields[0], kind: fields[1], id: fields[2]}, nil
 }
 
 func commandFileTooLarge(path string, limit int64) error {
@@ -384,6 +439,11 @@ func parseCommandFile(text string, err error, source, file, commit string) comma
 	if errors.Is(err, os.ErrNotExist) {
 		return f
 	}
+	if source == "local" && localCommandsInStore(file) {
+		f.refusal = fmt.Sprintf("local commands file %q is inside a TopicTree store folder", file)
+		f.problems = []Problem{newProblem(file, 1, "command-local-in-store")}
+		return f
+	}
 	if err != nil {
 		return unreadableCommands(file, err)
 	}
@@ -422,7 +482,7 @@ func parseCommandFile(text string, err error, source, file, commit string) comma
 			prev.values = append(prev.values, value)
 			prev.cmd = nil
 			prev.reason = "duplicate command word"
-			if isBuiltinWord(word) {
+			if reservedCommandWord(word) {
 				code = "command-builtin-name"
 				prev.reason = "the word is a built-in command"
 			}
@@ -432,7 +492,7 @@ func parseCommandFile(text string, err error, source, file, commit string) comma
 		entry := &commandDefinition{line: key.Line, values: []*yaml.Node{value}}
 		f.definitions[word] = entry
 		switch {
-		case isBuiltinWord(word):
+		case reservedCommandWord(word):
 			code = "command-builtin-name"
 			entry.reason = "the word is a built-in command"
 		case !commandNodeIs(key, yaml.ScalarNode, "!!str"):

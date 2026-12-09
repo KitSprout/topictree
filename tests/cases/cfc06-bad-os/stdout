@@ -1,0 +1,2 @@
+config/tools.yaml:1: command 'preview' is refused: os must be a non-empty list of unique darwin, linux or windows values. Fix: correct the command entry.
+1 problem in 1 file.

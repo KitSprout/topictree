@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -96,6 +97,10 @@ type launch struct {
 }
 
 func (l launch) describe() string {
+	return l.describeWithPath(strconv.QuoteToASCII(l.PathUsed))
+}
+
+func (l launch) describeWithPath(pathText string) string {
 	var b strings.Builder
 	file := l.File
 	if l.Source == "repository" {
@@ -113,7 +118,7 @@ func (l launch) describe() string {
 		b.WriteByte(' ')
 		b.WriteString(strconv.QuoteToASCII(arg))
 	}
-	fmt.Fprintf(&b, "\ncwd %s, stdin %s\nPATH %s", strconv.QuoteToASCII(cwd), stdin, strconv.QuoteToASCII(l.PathUsed))
+	fmt.Fprintf(&b, "\ncwd %s, stdin %s\nPATH %s", strconv.QuoteToASCII(cwd), stdin, pathText)
 	if len(l.Env) != 0 {
 		b.WriteString("\nenv")
 		for _, env := range l.Env {
@@ -137,7 +142,14 @@ func launchErrorCode(err error) int {
 }
 
 func buildLaunch(c *userCommand, child []string, storeDir string) (launch, error) {
-	l := launch{Source: c.Source, File: c.File, PathUsed: os.Getenv("PATH"), StoreDir: storeDir, Word: c.Word}
+	return buildLaunchWithPath(c, child, storeDir, os.Getenv("PATH"))
+}
+
+// buildLaunchWithPath builds the launch as if PATH were path. Confirming a
+// proposal passes the proposal's PATH, so a job's or an assistant's proposal
+// can be confirmed from a shell with another PATH.
+func buildLaunchWithPath(c *userCommand, child []string, storeDir, path string) (launch, error) {
+	l := launch{Source: c.Source, File: c.File, PathUsed: path, StoreDir: storeDir, Word: c.Word}
 	if c.Source == "repository" {
 		l.File = filepath.Join(storeDir, filepath.FromSlash(c.File))
 	}
@@ -236,7 +248,9 @@ func lookUpCommandProgram(program, storeDir, path string, pathOverridden bool) (
 			}
 		}()
 	}
-	if pathOverridden {
+	// A confirmation passes the proposal's PATH. lookOnCommandPath skips the
+	// Windows search of the current folder, which the proposal refused anyway.
+	if pathOverridden || path != os.Getenv("PATH") {
 		return lookOnCommandPath(program, path)
 	}
 	resolved, err := exec.LookPath(program)
@@ -264,51 +278,30 @@ func lookOnCommandPath(program, path string) (string, error) {
 	return "", &exec.Error{Name: program, Err: exec.ErrNotFound}
 }
 
-func checkAgentProgram(c *userCommand, storeDir, program string) error {
-	if c.Source != "repository" || len(c.Run) == 0 || !relativeProgram(c.Run[0]) {
-		return nil
-	}
-	rel, err := filepath.Rel(storeDir, program)
-	if err != nil {
-		return err
-	}
-	path := filepath.ToSlash(rel)
-	readTree := func(commit string) (string, error) {
-		return commandsGit("-C", storeDir, "--literal-pathspecs", "ls-tree", "-z", commit, "--", path)
-	}
-	head, err := readTree("HEAD")
-	if err != nil {
-		return fmt.Errorf("cannot check run program %q: %w", path, err)
-	}
-	fields := strings.Fields(head)
-	if len(fields) < 4 || modeKind(fields[0]) != "file" || fields[1] != "blob" {
-		return fmt.Errorf("run program %q is not a tracked plain file at HEAD", path)
-	}
-	if c.Commit != "" {
-		snapshot, err := readTree(c.Commit)
+func checkAgentProgram(l launch, files map[string]string) error {
+	for _, path := range slices.Sorted(maps.Keys(files)) {
+		what := commandFileLabel(l, path)
+		if err := checkLaunchPath(l.StoreDir, filepath.FromSlash(path), false); err != nil {
+			return fmt.Errorf("cannot check %s: %w", what, err)
+		}
+		status, err := commandsGit("-C", l.StoreDir, "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=all", "--", path)
 		if err != nil {
-			return fmt.Errorf("cannot check run program %q: %w", path, err)
+			return fmt.Errorf("cannot check %s: %w", what, err)
 		}
-		if snapshot != head {
-			return fmt.Errorf("run program %q changed since the command was read. Run it again", path)
+		// Status can hide edits to paths with certain index flags. Compare
+		// the disk bytes with the committed blob even when status is clean.
+		if status == "" {
+			blob, err := commandsGit("-C", l.StoreDir, "hash-object", "--no-filters", "--", path)
+			if err != nil {
+				return fmt.Errorf("cannot check %s: %w", what, err)
+			}
+			if strings.TrimSpace(blob) == files[path] {
+				continue
+			}
 		}
+		return fmt.Errorf("%s differs from HEAD. Use the committed script or check in the edit", what)
 	}
-	status, err := commandsGit("-C", storeDir, "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=all", "--", path)
-	if err != nil {
-		return fmt.Errorf("cannot check run program %q: %w", path, err)
-	}
-	// Status can hide working-tree edits to paths with certain index flags.
-	// Compare the bytes the child would execute with the committed blob.
-	if status == "" {
-		blob, err := commandsGit("-C", storeDir, "hash-object", "--no-filters", "--", path)
-		if err != nil {
-			return fmt.Errorf("cannot check run program %q: %w", path, err)
-		}
-		if strings.TrimSpace(blob) == fields[2] {
-			return nil
-		}
-	}
-	return fmt.Errorf("run program %q differs from HEAD. Use the committed script or check in the edit", path)
+	return nil
 }
 
 func commandEnvKey(key string) string {
@@ -336,6 +329,16 @@ func childEnv(l launch, depth int, by, session string) []string {
 		skip["TOPICTREE_JOB"] = true
 		if job, ok := strings.CutPrefix(by, "job:"); ok {
 			overrides = append(overrides, "TOPICTREE_JOB="+job)
+		}
+		// Run with the PATH the proposal recorded, unless the entry sets one.
+		if !slices.ContainsFunc(l.Env, func(e string) bool {
+			key, _, _ := strings.Cut(e, "=")
+			return commandEnvKey(key) == "PATH"
+		}) {
+			skip[commandEnvKey("PATH")] = true
+			if l.PathUsed != "" {
+				overrides = append(overrides, "PATH="+l.PathUsed)
+			}
 		}
 	}
 	for _, entry := range overrides {
@@ -421,7 +424,7 @@ func runUserCommand(word string, args []string) int {
 		return code
 	}
 	unknown := func() int { return report(1, "unknown command '%s'; see topictree help", word) }
-	if !reCmdWord.MatchString(word) || isBuiltinWord(word) {
+	if !reCmdWord.MatchString(word) || reservedCommandWord(word) {
 		return unknown()
 	}
 	name, child, err := splitCommandArgs(args)
@@ -452,6 +455,9 @@ func runUserCommand(word string, args []string) int {
 	}
 	c := set.Cmds[word]
 	if c == nil {
+		if set.localRefusal != "" {
+			return report(1, "%s: %s", word, set.localRefusal)
+		}
 		return unknown()
 	}
 	if commandDepth() >= maxCommandDepth {
@@ -466,14 +472,26 @@ func runUserCommand(word string, args []string) int {
 		return report(code, "%s: %v", word, err)
 	}
 	l.Store = store.name
-	if agent {
-		if err := checkAgentProgram(c, store.dir, l.Program); err != nil {
+	if agent && (c.Source == "repository" || c.Ask) {
+		version, err := versionOf(c, l)
+		if err != nil {
 			return report(1, "%s: %v", word, err)
 		}
-	}
-	if agent && c.Ask {
-		proposeCommand(c, l, child)
-		return 1
+		if err := checkAgentProgram(l, version.Files); err != nil {
+			return report(1, "%s: %v", word, err)
+		}
+		if c.Source == "repository" && !confirmedHas(store.dir, word, version) {
+			reason := "unconfirmed"
+			if confirmedAny(store.dir, word) {
+				reason = "changed"
+			}
+			proposeCommand(c, l, child, version, reason)
+			return 1
+		}
+		if c.Ask {
+			proposeCommand(c, l, child, version, "ask")
+			return 1
+		}
 	}
 	code, err := startLaunch(l, commandDepth()+1, commandProvenance(), "")
 	if err != nil {

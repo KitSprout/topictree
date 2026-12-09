@@ -1,0 +1,2 @@
+mkdir -p "$1/skills"
+printf 'when: The user asks about the boiler.\n\n# Boiler\n' >"$1/skills/boiler.md"

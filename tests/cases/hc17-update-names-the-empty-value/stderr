@@ -1,0 +1,1 @@
+topictree: tasks/2026-12-01 Seal the window.md:4: description's value is empty: YAML reads '#' and the rest of the line as a comment, so update changes nothing in it: write it as description: "#10" if #10 is the value, or move #10 to a line of its own, and check it in with topictree checkin 'tasks/2026-12-01 Seal the window.md'. Nothing written.

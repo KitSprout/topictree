@@ -1,0 +1,4 @@
+tasks/2026-12-01 Seal the window.md:4: state's value stops at ' #' and the rest is a comment. Fix: quote the value, or move the comment to its own line.
+tasks/2026-12-01 Seal the window.md:5: owner's value stops at ' #' and the rest is a comment. Fix: quote the value, or move the comment to its own line.
+tasks/2026-12-01 Seal the window.md:7: aliases's value stops at ' #' and the rest is a comment. Fix: quote the value, or move the comment to its own line.
+3 problems in 1 file.

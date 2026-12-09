@@ -233,6 +233,9 @@ func TestAgentRefusesDirtyScript(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			commandsGit = func(args ...string) (string, error) {
+				if slices.Contains(args, "rev-parse") {
+					return commandTestCommit + "\n", nil
+				}
 				if args[len(args)-1] != "scripts/preview" {
 					t.Fatalf("Git was not limited to the script path: %q", args)
 				}
@@ -248,8 +251,13 @@ func TestAgentRefusesDirtyScript(t *testing.T) {
 					return tc.status, tc.gitErr
 				}
 			}
-			if err := checkAgentProgram(c, store, program); (err == nil) != (tc.name == "clean") {
-				t.Errorf("checkAgentProgram = %v", err)
+			l := launch{StoreDir: store, Dir: store, Program: program}
+			version, err := versionOf(c, l)
+			if err == nil {
+				err = checkAgentProgram(l, version.Files)
+			}
+			if (err == nil) != (tc.name == "clean") {
+				t.Errorf("checking repository launch: %v", err)
 			}
 		})
 	}
@@ -265,17 +273,52 @@ func TestAgentRefusesScriptEditsHiddenFromStatus(t *testing.T) {
 			gitIn(t, store, "add", "--", rel)
 			gitIn(t, store, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Add script")
 			c := &userCommand{Source: "repository", Run: []string{"./" + rel}, Commit: gitIn(t, store, "rev-parse", "HEAD")}
+			l := launch{StoreDir: store, Dir: store, Program: program}
 			gitIn(t, store, "update-index", "--"+flag, "--", rel)
-			if err := checkAgentProgram(c, store, program); err != nil {
+			version, err := versionOf(c, l)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := checkAgentProgram(l, version.Files); err != nil {
 				t.Fatalf("committed script: %v", err)
 			}
 			writeCommandTestFile(t, program, "edited\n")
 			if status := gitIn(t, store, "status", "--porcelain", "--", rel); status != "" {
 				t.Fatalf("Git reported the edit: %q", status)
 			}
-			if err := checkAgentProgram(c, store, program); err == nil || !strings.Contains(err.Error(), "differs from HEAD") {
+			if err := checkAgentProgram(l, version.Files); err == nil || !strings.Contains(err.Error(), "differs from HEAD") {
 				t.Errorf("edited script: got %v, want a refusal for differing from HEAD", err)
 			}
 		})
+	}
+}
+
+func TestProposalRunUsesRecordedPath(t *testing.T) {
+	t.Setenv("PATH", "/confirmer/bin")
+	dir := t.TempDir()
+	pathOf := func(l launch) []string {
+		var got []string
+		for _, entry := range childEnv(l, 1, "job:daily", "") {
+			if key, value, _ := strings.Cut(entry, "="); commandEnvKey(key) == "PATH" {
+				got = append(got, value)
+			}
+		}
+		return got
+	}
+	l := launch{StoreDir: dir, Dir: dir, Store: "home", Word: "preview", PathUsed: "/job/bin", NullStdin: true}
+	if got := pathOf(l); !slices.Equal(got, []string{"/job/bin"}) {
+		t.Errorf("proposal run PATH = %q, want the recorded /job/bin", got)
+	}
+	l.Env = []string{"PATH=/entry/bin"}
+	if got := pathOf(l); !slices.Equal(got, []string{"/entry/bin"}) {
+		t.Errorf("proposal run with an entry PATH = %q, want /entry/bin", got)
+	}
+	l.Env, l.PathUsed = nil, ""
+	if got := pathOf(l); len(got) != 0 {
+		t.Errorf("proposal recorded without PATH ran with %q", got)
+	}
+	l.NullStdin, l.PathUsed = false, "/job/bin"
+	if got := pathOf(l); !slices.Equal(got, []string{"/confirmer/bin"}) {
+		t.Errorf("direct run PATH = %q, want the caller's", got)
 	}
 }

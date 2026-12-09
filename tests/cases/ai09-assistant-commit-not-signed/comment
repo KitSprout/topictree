@@ -1,0 +1,1 @@
+An assistant's worktree commit is not signed, even where git's config asks for signing: a key would sign under another identity, or none is found for the assistant's.

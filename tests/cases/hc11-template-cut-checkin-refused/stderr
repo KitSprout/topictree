@@ -1,0 +1,1 @@
+topictree: the change would leave a problem: templates/device.md:2: room's value stops at ' #' and the rest is a comment. Fix: quote the value, or move the comment to its own line. Nothing written.

@@ -1,0 +1,1 @@
+topictree: the change would leave a problem: tasks/2026-12-02 Paint the door.md:4: issue's value is empty: YAML reads '#' and the rest of the line as a comment. Fix: write it as issue: "#10" if #10 is the value, or move #10 to a line of its own. Nothing written.

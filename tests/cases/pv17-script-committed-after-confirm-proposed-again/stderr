@@ -1,0 +1,17 @@
+topictree: proposed <proposal-id>
+topictree: scripted: "Run the script"
+topictree: changed since it was confirmed on this machine
+store "" "<store>"
+command "scripted" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "sh script" "scripted"
+cwd ".", stdin null
+PATH "/bin:/usr/bin"
+files script cd3a47a56b4c
+topictree confirm <proposal-id> 'store "" "<store>"
+command "scripted" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "sh script" "scripted"
+cwd ".", stdin null
+PATH "/bin:/usr/bin"
+files script cd3a47a56b4c'

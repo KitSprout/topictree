@@ -1,0 +1,6 @@
+HOME=<run>/home
+XDG_CONFIG_HOME=<run>/home/Library/Application Support
+APPDATA=<run>/home/Library/Application Support
+CLAUDE_CONFIG_DIR=<run>/claude
+TT_TEST_LINK_DIR=<run>/links
+CHAT_FAKE_EXIT=7

@@ -1,0 +1,9 @@
+Repository commands from HEAD (disk differences relative to HEAD)
+  inspect [disk: removed] (repository config/tools.yaml, ask: false, os: all) — Inspect the site.
+  publish [disk: changed] (repository config/tools.yaml, ask: true, os: darwin, linux, windows) — Build the HTML pages.
+Refused commands
+  chat — the word is a built-in command
+Other disk differences
+  draft [disk: new]
+Problems
+  config/tools.yaml:19: command 'chat' is a built-in name. Fix: choose another command word.

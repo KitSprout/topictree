@@ -1,0 +1,15 @@
+topictree: proposed <proposal-id>
+topictree: plain: "Run the edited command"
+topictree: changed since it was confirmed on this machine
+store "" "<store>"
+command "plain" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "echo plain ran" "plain"
+cwd ".", stdin null
+PATH "/bin:/usr/bin"
+topictree confirm <proposal-id> 'store "" "<store>"
+command "plain" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "echo plain ran" "plain"
+cwd ".", stdin null
+PATH "/bin:/usr/bin"'

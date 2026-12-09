@@ -36,10 +36,11 @@ func snapshotLocalCommands() checkLocalCommands {
 }
 
 func (snapshot checkLocalCommands) parse() commandFile {
+	var err error
 	if snapshot.ReadError != "" {
-		return unreadableCommands(snapshot.Path, errors.New(snapshot.ReadError))
+		err = errors.New(snapshot.ReadError)
 	}
-	return parseCommandFile(string(snapshot.Text), nil, "local", snapshot.Path, "")
+	return parseCommandFile(string(snapshot.Text), err, "local", snapshot.Path, "")
 }
 
 func commandsForCheck() commandSet {
@@ -381,6 +382,21 @@ func fileCheck(path, file string) {
 		if p.Path == path || brought[p.plain()] {
 			ps = append(ps, p)
 			lines = append(lines, p.plain())
+		}
+	}
+	s := before.Settings
+	if path == s.CommandsPath() && !s.FormatBad && !slices.ContainsFunc(s.Problems, commandsSettingsUnreadable) {
+		text := ""
+		var err error
+		if len(b) > maxCommandsSize {
+			err = commandFileTooLarge(path, maxCommandsSize)
+		} else {
+			text = string(b)
+		}
+		commands := parseRepositoryCommands(text, err, path, "")
+		for _, p := range commands.problems {
+			ps = append(ps, p)
+			lines = append(lines, escapeDisplay(p.String()))
 		}
 	}
 	if n := printProblems(os.Stdout, lines, ps, nil); n > 0 {
@@ -732,7 +748,7 @@ func cmdScan(args []string) {
 	case len(args) != 0:
 		die("usage: topictree scan [--json], with the text on stdin")
 	}
-	if stdinIsTerminal() {
+	if stdinNow() != stdinReads {
 		die("pass the text on stdin: topictree scan <<'EOF' (text) EOF")
 	}
 	b, err := io.ReadAll(os.Stdin)

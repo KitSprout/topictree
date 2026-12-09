@@ -1,0 +1,5 @@
+arg: resume
+arg: --last
+pwd: <run>/talk
+PWD: <run>/talk
+topictree variables: none

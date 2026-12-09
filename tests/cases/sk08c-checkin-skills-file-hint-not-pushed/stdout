@@ -1,0 +1,6 @@
+skills/boiler.md (new file)
++when: The user asks about the boiler.
++
++# Boiler
+Run topictree setup claude to update the skill on this machine.
+Checked in skills/boiler.md; written in this store folder. Automatic sync is off for this store folder: topictree sync pushes it (commits waiting: 1).

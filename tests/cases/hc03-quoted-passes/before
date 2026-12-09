@@ -1,0 +1,3 @@
+f="$1/tasks/2026-12-01 Seal the window.md"
+sed -i.bak 's/^description: waiting on Issue #10 fix$/description: "waiting on Issue #10 fix"/' "$f"
+rm "$f.bak"

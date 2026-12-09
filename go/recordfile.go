@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"math/big"
 	"path"
@@ -136,9 +137,10 @@ type RecordFile struct {
 	lists  map[string][]string // the list keys
 	listAt map[string][]int
 	fields map[string]*FieldValue
-	order  string // the time the record is ordered by
-	page   bool   // a page's frontmatter, read with the record reader's forms
-	folder string // the records folder it is read in, ending with /
+	order  string     // the time the record is ordered by
+	page   bool       // a page's frontmatter, read with the record reader's forms
+	cuts   []cutValue // a page's values cut by an inline comment, at their file lines
+	folder string     // the records folder it is read in, ending with /
 }
 
 // add notes a problem of the record, with the key it is about and the record
@@ -388,6 +390,154 @@ func readRecordFile(rel string, s *Settings, ls *Lists) (r *RecordFile, ok bool)
 	return r, true
 }
 
+// cutValue is a plain value that a YAML comment cuts short: the top-level key
+// it stands under and the line its comment is on, in the YAML text the node
+// was read from. Empty: nothing stands before the comment, so YAML reads the
+// value as empty (issue: #10); Lead is then what the line starts with, its
+// own key and colon, or the dash of a list's entry. Null: the value is an
+// explicit null (~ or null). Comment is the comment, for an empty or a null
+// value, whose fix names it.
+type cutValue struct {
+	Key     string
+	Line    int
+	Empty   bool
+	Null    bool
+	Lead    string
+	Comment string
+}
+
+// code is the problem a cut value is.
+func (c cutValue) code() string {
+	if c.Empty {
+		return valueCommented
+	}
+	return valueCut
+}
+
+// args are the arguments of the problem's wording: what is cut, and how it
+// is repaired.
+func (c cutValue) args() []any {
+	switch {
+	case c.Empty && c.Lead == "-":
+		return []any{fixed("an entry of " + shown(c.Key, false)), c.Lead + " " + yamlQuoted(c.Comment), c.Comment}
+	case c.Empty:
+		return []any{fixed(shown(c.Key, false) + "'s value"), c.Lead + " " + yamlQuoted(c.Comment), c.Comment}
+	case c.Null:
+		return []any{c.Key, fixed(fmt.Sprintf(valueNullFix, shown(c.Comment, false)))}
+	}
+	return []any{c.Key, fixed(valueCutFix)}
+}
+
+// problem is the cut value as a problem of the file at path.
+func (c cutValue) problem(path string) Problem {
+	return newProblem(path, c.Line, c.code(), c.args()...)
+}
+
+// what says what is wrong with a cut value, and fix how it is repaired,
+// without a full stop.
+func (c cutValue) what() string {
+	return strings.TrimSuffix(c.problem("").Msg, ".")
+}
+
+func (c cutValue) fix() string {
+	return strings.TrimSuffix(c.problem("").Fix, ".")
+}
+
+// reEmptyEntry is a list's entry with nothing before its comment, which it
+// captures.
+var reEmptyEntry = regexp.MustCompile(`^\s*-[ \t]+(#.*?)[ \t\r]*$`)
+
+// inlineCommentCuts finds the plain values, of a key or a list's entry at any
+// depth, that a comment follows on their line: a value written with " #" in
+// it, which YAML ends there, looks exactly like one, and a value written as
+// "#…" leaves nothing before the comment. A quoted value, a block and a #
+// with no blank before it (a URL's fragment) are never cut, and ~ or null
+// alone is never read as empty. lines is the text the node was read from:
+// it places the comment of a value written over several lines, and tells an
+// empty entry followed by a comment (which YAML gives to the next node) from
+// one without.
+func inlineCommentCuts(node *yaml.Node, lines []string) []cutValue {
+	if node.Kind == yaml.DocumentNode && len(node.Content) == 1 {
+		node = node.Content[0]
+	}
+	if node.Kind != yaml.MappingNode {
+		return nil
+	}
+	empty := func(n *yaml.Node) bool {
+		return n.Kind == yaml.ScalarNode && n.Style == 0 && n.Value == ""
+	}
+	var out []cutValue
+	var walk func(key string, n *yaml.Node)
+	pairs := func(top string, n *yaml.Node) {
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			k, v := n.Content[i], n.Content[i+1]
+			key := top
+			if key == "" {
+				key = k.Value
+			}
+			if empty(v) && k.LineComment != "" && v.Line == k.Line && n.Style&yaml.FlowStyle == 0 {
+				out = append(out, cutValue{Key: key, Line: k.Line, Empty: true, Lead: yamlScalar(k.Value) + ":", Comment: k.LineComment})
+				continue
+			}
+			walk(key, v)
+		}
+	}
+	walk = func(key string, n *yaml.Node) {
+		switch n.Kind {
+		case yaml.ScalarNode:
+			if n.Style&^yaml.TaggedStyle == 0 && n.Value != "" && n.LineComment != "" {
+				c := cutValue{Key: key, Line: commentLine(lines, n.Line, n.LineComment)}
+				if n.ShortTag() == "!!null" {
+					c.Null, c.Comment = true, n.LineComment
+				}
+				out = append(out, c)
+			}
+		case yaml.SequenceNode:
+			for _, it := range n.Content {
+				if empty(it) && n.Style&yaml.FlowStyle == 0 && it.Line >= 1 && it.Line <= len(lines) {
+					if m := reEmptyEntry.FindStringSubmatch(lines[it.Line-1]); m != nil {
+						out = append(out, cutValue{Key: key, Line: it.Line, Empty: true, Lead: "-", Comment: m[1]})
+						continue
+					}
+				}
+				walk(key, it)
+			}
+		case yaml.MappingNode:
+			pairs(key, n)
+		}
+	}
+	pairs("", node)
+	return out
+}
+
+// commentLine is the line, from 1, that ends with a comment after a blank,
+// from a value's first line on: the value's last line, where it is cut. A
+// plain value holds no " #" before its end, so the first such line is it.
+func commentLine(lines []string, from int, comment string) int {
+	for i := from - 1; i >= 0 && i < len(lines); i++ {
+		l := strings.TrimRight(lines[i], " \t")
+		if strings.HasSuffix(l, " "+comment) || strings.HasSuffix(l, "\t"+comment) {
+			return i + 1
+		}
+	}
+	return from
+}
+
+// frontmatterCuts gives the values an inline comment cuts short in a
+// frontmatter's lines, at the file's lines (the frontmatter starts on the
+// second); none when the lines do not read as YAML.
+func frontmatterCuts(head []string) []cutValue {
+	var doc yaml.Node
+	if yaml.Unmarshal([]byte(strings.Join(head, "\n")+"\n"), &doc) != nil {
+		return nil
+	}
+	cuts := inlineCommentCuts(&doc, head)
+	for i := range cuts {
+		cuts[i].Line++
+	}
+	return cuts
+}
+
 // header reads the YAML header into r.Header. It returns false when the
 // header cannot be read at all.
 func (r *RecordFile) header(text string) bool {
@@ -433,6 +583,13 @@ func (r *RecordFile) header(text string) bool {
 		return true
 	}
 	forms(root)
+	if r.page {
+		for _, c := range inlineCommentCuts(root, strings.Split(text, "\n")) {
+			c.Line++ // the header starts on the file's second line
+			r.cuts = append(r.cuts, c)
+			r.add(c.Line, c.code(), c.args()...)
+		}
+	}
 	for i := 0; i+1 < len(root.Content); i += 2 {
 		k, v := root.Content[i], root.Content[i+1]
 		line := k.Line + 1

@@ -490,6 +490,12 @@ func TestSettingsProblems(t *testing.T) {
 					t.Errorf("%v", s.Owners)
 				}
 			}},
+		{"an owner and an author at the assistants' domain", "owners:\n  - ok@example.com\n  - claude-mac@assistant.topictree.invalid\nformat: 3\nauthor: {email: bot@assistant.topictree.invalid}\n", []string{"3 assistant-mail", "5 assistant-mail"},
+			func(t *testing.T, s *Settings) {
+				if fmt.Sprint(s.Owners) != "[ok@example.com]" || s.AuthorMail != "" {
+					t.Errorf("%v %q", s.Owners, s.AuthorMail)
+				}
+			}},
 		{"format", head + "format: two\n", []string{"3 value"}, nil},
 		{"format with a sign", head + "format: +2\n", []string{"3 value"}, nil},
 		{"an older format", head + "format: 1\n", []string{"3 format-not3"},

@@ -1,0 +1,13 @@
+R=$(dirname "$1")
+HOME="$R/home" XDG_CONFIG_HOME="$R/home/Library/Application Support" CLAUDE_CONFIG_DIR="$R/claude" TZ=Asia/Taipei
+export HOME XDG_CONFIG_HOME CLAUDE_CONFIG_DIR TZ
+TT="$(dirname "$0")/../../bin/topictree"
+mkdir -p "$R/claude"
+CLAUDECODE=1 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" identity claude-mac >/dev/null 2>&1
+for h in prepare-commit-msg post-commit; do
+  printf '#!/bin/sh\necho "%s $(git config user.name) <$(git config user.email)> own:${TOPICTREE_OWN_COMMIT:-no}" >>"%s/hook-saw"\n' "$h" "$R" >"$1/.git/hooks/$h"
+  chmod +x "$1/.git/hooks/$h"
+done
+git -C "$1" worktree add -q --no-track -b nas/lamp "$1.worktrees/lamp" origin/dev &&
+	printf -- "- shed: The shed.\n" >>"$1.worktrees/lamp/lists/area.md" &&
+	git -C "$1.worktrees/lamp" add -A

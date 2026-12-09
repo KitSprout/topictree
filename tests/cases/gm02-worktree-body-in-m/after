@@ -1,0 +1,2 @@
+git -C "$1.worktrees/lamp" log -1 --format=%B
+git -C "$1.worktrees/lamp" log -1 --format='%(trailers:only,unfold)'

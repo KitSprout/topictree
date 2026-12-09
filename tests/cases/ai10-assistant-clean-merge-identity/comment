@@ -1,0 +1,1 @@
+An assistant's run whose pull merges the configured branch cleanly into a worktree's branch makes the merge commit under the assistant's identity, unsigned.

@@ -1,0 +1,1 @@
+A named store's short command gone from where init puts it, while another program of that name is on the PATH, is named with choosing another word with --cmd, since a plain rerun of init refuses the word.

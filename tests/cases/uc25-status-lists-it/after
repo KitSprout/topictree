@@ -3,5 +3,5 @@ tt=$(dirname "$0")/../../bin/topictree
 id=$(cat "$(dirname "$1")/proposal-id")
 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$tt" status >"$(dirname "$1")/status.out"
 test ! -e "$1/ran"
-grep -F "  $id  command  topictree preview  (made 2026-11-27T09:30:00, just now)" "$(dirname "$1")/status.out"
+grep -F "  $id  command  topictree preview  (made 2026-11-27T09:30:00, just now, asks for confirmation)" "$(dirname "$1")/status.out"
 printf '%s\n' "$id, $id: c0123456789a c0123456789abc c0123456789abg"

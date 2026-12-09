@@ -1,0 +1,3 @@
+tasks/2026-12-03 Fix the gate.md:4: description's value stops at ' #' and the rest is a comment. Fix: quote the value, or move the comment to its own line.
+tasks/2026-12-03 Fix the gate.md:6: aliases's value stops at ' #' and the rest is a comment. Fix: quote the value, or move the comment to its own line.
+2 problems in 1 file.

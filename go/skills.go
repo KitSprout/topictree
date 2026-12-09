@@ -21,7 +21,7 @@ const (
 	skillSources         = ".sources"
 	skillSourceSeparator = " <- "
 	splitSkillsAt        = "0.11.0"
-	descriptionMax       = 1536
+	descriptionMax       = 1024
 )
 
 var templates = []string{"decisions", "notes-tasks", "topics", "topic-pages"}
@@ -112,6 +112,8 @@ type skillPlan struct {
 	files        map[string]skillInput
 	description  []skillInput
 	manifest     skillSourceRecord
+	replacedBy   string // the store's description.md that replaced the template description, as setup names it
+	source       string // the store's skills folder its store parts come from; "" for none
 }
 
 type skillLayout struct {
@@ -138,6 +140,8 @@ func (p *skillPlan) addCore() {
 		p.files[n] = embeddedSkillInput("core", n)
 	}
 	p.description = append(p.description, embeddedSkillInput("core", "description.md"))
+	// The rules list in the body has its own source.
+	p.description = append(p.description, embeddedSkillInput("core", "rules.md"))
 }
 
 func planSkills(stores []storeEntry) (skillLayout, error) {
@@ -182,6 +186,10 @@ func planSkills(stores []storeEntry) (skillLayout, error) {
 	}
 	for _, p := range layout.folders {
 		hashes := map[string]string{"VERSION": skillHash(skillVersion())}
+		if p.source != "" {
+			// the folder the body's source sentence names
+			hashes["SOURCE"] = skillHash([]byte(p.source))
+		}
 		for n, f := range p.files {
 			hashes[n+skillSourceSeparator+f.path] = skillHash(f.text)
 		}
@@ -202,10 +210,22 @@ func (s skillStore) addToLayout(folders map[string]*skillPlan, p *skillPlan, mul
 		return s.readWhole(p, root)
 	}
 	p.policy = true
-	p.description = append(p.description, embeddedSkillInput("templates", "description.md"))
+	p.source = root
 	for _, t := range templates {
 		p.files[t+".md"] = embeddedSkillInput("templates", t+".md")
 	}
+	// A store's own description.md replaces the template description.
+	own := false
+	defer func() {
+		switch {
+		case !own:
+			p.description = append(p.description, embeddedSkillInput("templates", "description.md"))
+		case multi:
+			p.replacedBy = s.name + "'s " + s.Skills + "/description.md"
+		default:
+			p.replacedBy = filepath.Join(s.dir, filepath.FromSlash(s.Skills), "description.md")
+		}
+	}()
 	entries, err := os.ReadDir(root)
 	if os.IsNotExist(err) {
 		return nil
@@ -271,6 +291,7 @@ func (s skillStore) addToLayout(folders map[string]*skillPlan, p *skillPlan, mul
 		f := skillInput{path: filepath.Join(root, n), text: b}
 		if n == "description.md" {
 			p.description = append(p.description, f)
+			own = true
 		} else {
 			p.files[n] = f
 		}
@@ -346,34 +367,35 @@ func (p *skillPlan) assemble(multi bool) (map[string][]byte, error) {
 		return out, nil
 	}
 
-	var desc []string
-	var rules, custom string
+	// The description holds triggers only: a store's label among several,
+	// the store's own description.md, the core's triggers, and the template
+	// triggers for a store without its own text.
+	var core, template, custom string
 	for _, f := range p.description {
 		switch f.path {
 		case "assistant/core/description.md":
-			desc = append(desc, strings.TrimSpace(strings.ReplaceAll(skillFirstLine(f.text), "{{rules}}", "")))
-			var numbered []string
-			for i, r := range assistantRules() {
-				numbered = append(numbered, fmt.Sprintf("(%d) %s", i+1, r))
-			}
-			rules = "Rules in every TopicTree store: " + strings.Join(numbered, " ")
+			core = strings.TrimSpace(skillFirstLine(f.text))
+		case "assistant/core/rules.md":
 		case "assistant/templates/description.md":
-			desc = append(desc, strings.TrimSpace(string(f.text)))
+			template = strings.TrimSpace(string(f.text))
 		default:
 			custom = strings.Join(strings.Fields(string(f.text)), " ")
 		}
 	}
+	var desc []string
 	if multi && p.policy {
-		name := strings.TrimPrefix(p.name, sharedSkill+"-")
-		desc = append([]string{"TopicTree store " + name + ". Use before reading or writing it."}, desc...)
+		desc = append(desc, "TopicTree store "+strings.TrimPrefix(p.name, sharedSkill+"-")+". Use before reading or writing it.")
 	}
-	if rules != "" {
-		desc = append(desc, rules)
-	}
-	if custom != "" {
-		desc = append(desc, custom)
+	for _, d := range []string{custom, core, template} {
+		if d != "" {
+			desc = append(desc, d)
+		}
 	}
 	quoted, _ := json.Marshal(strings.Join(desc, " "))
+	var rules strings.Builder
+	for i, r := range assistantRules() {
+		fmt.Fprintf(&rules, "%d. %s\n", i+1, r)
+	}
 
 	var situations strings.Builder
 	if p.policy {
@@ -399,12 +421,14 @@ func (p *skillPlan) assemble(multi bool) (map[string][]byte, error) {
 			label := strings.NewReplacer("|", "\\|", "[", "\\[", "]", "\\]").Replace(n)
 			fmt.Fprintf(&situations, "| %s | [%s](%s) |\n", strings.ReplaceAll(when, "|", "\\|"), label, url.PathEscape(n))
 		}
+		situations.WriteString("\n" + p.sourceSentence() + "\n")
 	} else {
 		situations.WriteString("Choose the store first using [folder.md](folder.md). Read its `topictree-<name>` skill and the files for the situation before acting.\n")
 	}
 	if p.core {
 		out["SKILL.md"] = []byte(strings.NewReplacer(
 			"{{name}}", p.name, "{{description}}", string(quoted),
+			"{{rules}}", strings.TrimSuffix(rules.String(), "\n"),
 			"{{situations}}", strings.TrimSuffix(situations.String(), "\n"),
 		).Replace(string(out["SKILL.md"])))
 	} else {
@@ -413,6 +437,52 @@ func (p *skillPlan) assemble(multi bool) (map[string][]byte, error) {
 	}
 	warnSkillDescription(p.name, out["SKILL.md"])
 	return out, nil
+}
+
+// sourceSentence says once where the skill's store parts come from, naming
+// the inputs setup installs from that folder.
+func (p *skillPlan) sourceSentence() string {
+	var inputs []string
+	for n, f := range p.files {
+		if !strings.HasPrefix(f.path, "assistant/") {
+			inputs = append(inputs, "`"+n+"`")
+		}
+	}
+	for _, f := range p.description {
+		if !strings.HasPrefix(f.path, "assistant/") {
+			inputs = append(inputs, "`description.md`")
+		}
+	}
+	if len(inputs) == 0 {
+		return "This skill's store parts would come from `" + p.source + "`, which holds none yet; add them there, check them in, then run `topictree setup claude`."
+	}
+	slices.Sort(inputs)
+	return "This skill's store parts come from `" + p.source + "` (" + strings.Join(inputs, ", ") + "); edit them there, check them in, then run `topictree setup claude`."
+}
+
+// skillInstalls says whether setup claude installs the store path rel, a
+// file in the store's skills folder, or did before rel changed: a file at its
+// top, a folder's SKILL.md or a file of a folder there whose SKILL.md has
+// says the store holds, or with skill: own any file; never the rules file,
+// the base copies or, as setup skips them, the hidden files at the top of a
+// skills folder whose skill TopicTree assembles.
+func skillInstalls(set *Settings, rel string, has func(skillFile string) bool) bool {
+	r, ok := strings.CutPrefix(rel, set.Skills+"/")
+	if !ok || r == "" || rel == set.Rules {
+		return false
+	}
+	parts := strings.Split(r, "/")
+	switch {
+	case len(parts) > 1 && parts[0] == "base":
+		return false
+	case set.OwnSkill:
+		return true
+	case strings.HasPrefix(parts[0], "."):
+		return false
+	case len(parts) == 1 || len(parts) == 2 && parts[1] == "SKILL.md":
+		return true
+	}
+	return has(set.Skills + "/" + parts[0] + "/SKILL.md")
 }
 
 func warnSkillDescription(name string, b []byte) {
@@ -424,9 +494,39 @@ func warnSkillDescription(name string, b []byte) {
 		Description string `yaml:"description"`
 		WhenToUse   string `yaml:"when_to_use"`
 	}
-	if yaml.Unmarshal([]byte(strings.TrimPrefix(lines[0], "---\n")), &data) == nil {
-		if n := utf8.RuneCountInString(data.Description) + utf8.RuneCountInString(data.WhenToUse); n > descriptionMax {
-			say("Claude Code: %s's description is %d characters; the skill listing truncates it at %d.", name, n, descriptionMax)
+	if yaml.Unmarshal([]byte(strings.TrimPrefix(lines[0], "---\n")), &data) != nil {
+		return
+	}
+	shown := shownLength(data.Description)
+	if n := shown + shownLength(data.WhenToUse); n > descriptionMax {
+		var beyond []string
+		for _, t := range []string{cutText(data.Description, descriptionMax), cutText(data.WhenToUse, max(descriptionMax-shown, 0))} {
+			if t != "" {
+				beyond = append(beyond, t)
+			}
+		}
+		say("Claude Code: %s's description is %d characters, above %d; text beyond the limit: %s", name, n, descriptionMax, strings.Join(beyond, " "))
+	}
+}
+
+// descriptionEscapes give a description as Claude Code shows it: < and > escaped.
+// & is left as typed.
+var descriptionEscapes = strings.NewReplacer("<", "&lt;", ">", "&gt;")
+
+// shownLength counts the characters of s as Claude Code shows them.
+func shownLength(s string) int {
+	return utf8.RuneCountInString(s) + 3*(strings.Count(s, "<")+strings.Count(s, ">"))
+}
+
+// cutText is the text of s beyond max shown characters, as shown: a
+// character, or an escape, that does not fit whole is part of it.
+func cutText(s string, max int) string {
+	n := 0
+	for i, r := range s {
+		n += shownLength(string(r))
+		if n > max {
+			return descriptionEscapes.Replace(s[i:])
 		}
 	}
+	return ""
 }

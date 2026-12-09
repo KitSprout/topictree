@@ -671,7 +671,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		if over.put[settingsFile] != nil {
 			refuseSettingsNeeds(after, bad)
 		}
-		refuseWriteProblem(bad[0])
+		refuseWriteProblem(bad[0], true)
 	}
 	var changes []nameStatus
 	touchesSettings := false
@@ -827,6 +827,15 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		shas[op.path] = storeBlob(op.new)
 		mark.WriteString(op.path + "\t-\n")
 	}
+	// What setup claude installed before the change: a removed skill folder
+	// leaves the installed skill behind until setup runs.
+	installs := false
+	for _, p := range paths {
+		if skillInstalls(after.Settings, p, func(f string) bool { return stood(f) != "-" }) {
+			installs = true
+			break
+		}
+	}
 	// The mark lets a later call finish this one when it is killed between its
 	// commit and what follows: the files a record of it needs, and its proposal.
 	if err := writeAtomic(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
@@ -851,6 +860,14 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 	said(notes)
 	say("%s", shownChange(all))
 	said(s.asideRedone(paths))
+	// A committed change to what setup claude installs waits for it on this
+	// machine; said before the push outcome, so a push that waits shows it too.
+	for _, p := range paths {
+		if installs || skillInstalls(after.Settings, p, func(f string) bool { return exists(filepath.Join(s.copy, filepath.FromSlash(f))) }) {
+			say("Run topictree setup claude to update the skill on this machine.")
+			break
+		}
+	}
 	s.finish(doneLine(files))
 }
 
@@ -860,11 +877,11 @@ func checkinProblems(side *scopeSide, base source, over *overSource) []Problem {
 	if side != nil {
 		if a := sideAt(over); a != nil {
 			if before, after, ok := scopedChangeProblems(side, a, paths); ok {
-				return writeProblems(before, after, paths)
+				return writeProblems(before, after, paths, true)
 			}
 		}
 	}
-	return writeProblems(loadStore(base).Problems, loadStore(over).Problems, paths)
+	return writeProblems(loadStore(base).Problems, loadStore(over).Problems, paths, true)
 }
 
 // shownChange is a change as a successful write prints it: the whole of it

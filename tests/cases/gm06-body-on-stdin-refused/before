@@ -1,0 +1,3 @@
+git -C "$1" worktree add -q --no-track -b nas/lamp "$1.worktrees/lamp" origin/dev &&
+	printf -- "- shed: The shed.\n" >>"$1.worktrees/lamp/lists/area.md" &&
+	git -C "$1.worktrees/lamp" add -A

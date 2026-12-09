@@ -279,6 +279,7 @@ func updateSkills(d string, plan skillLayout, check bool) error {
 		if err != nil {
 			return err
 		}
+		update.replacedBy = plan.folders[name].replacedBy
 		report(name, update)
 	}
 	old := obsoleteSkills(root, prior, plan.folders)
@@ -325,6 +326,7 @@ func updateSkills(d string, plan skillLayout, check bool) error {
 		if err != nil {
 			return err
 		}
+		update.replacedBy = plan.folders[sharedSkill].replacedBy
 		report(sharedSkill, update)
 	} else if !sharedProtected {
 		update := newSkillUpdate(filepath.Join(root, sharedSkill))
@@ -491,6 +493,7 @@ type skillFileChange struct {
 
 type skillUpdate struct {
 	dir, version          string
+	replacedBy            string // the store's description.md that replaced the template description
 	newFolder, hadSources bool
 	files                 map[string]skillFileChange
 }
@@ -534,6 +537,15 @@ func (u *skillUpdate) print(check bool) {
 			} else {
 				say("  %-7s  %s%s", action.done, name, f.source)
 			}
+		}
+	}
+	// Named only when the skill is written, so an unchanged skill stays quiet.
+	if u.replacedBy != "" {
+		template := strings.TrimSpace(string(assistantText("templates", "description.md")))
+		if check {
+			say("  the template description would be replaced by %s; it says: %s", u.replacedBy, template)
+		} else {
+			say("  the template description was replaced by %s; it said: %s", u.replacedBy, template)
 		}
 	}
 }

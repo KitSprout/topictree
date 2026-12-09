@@ -1,0 +1,3 @@
+topictree: no chat.yaml: create <run>/home/Library/Application Support/topictree/chat.yaml with the folder to start in and the program to run, for example:
+dir: ~/notes
+run: [claude]

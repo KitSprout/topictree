@@ -51,10 +51,10 @@ It keeps what you decide, what is still to do and what you have learned as Markd
 
 Each machine needs git 2.38 or later and a POSIX shell (on Windows, Git Bash from Git for Windows).
 
-**One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or `wget`, and `sha256sum` or `shasum`. After replacing the binary, it tries to update Claude Code's personal skills if a store and Claude Code are set up. Run it again to update. [Installing without network access](docs/guide.md#installing-without-network-access)
+**One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or `wget`, and `sha256sum` or `shasum`. After replacing the binary, it tries to update Claude Code's personal skills if a store and Claude Code are set up. Run it again to update; before that, see [Upgrading](docs/guide.md#upgrading). [Installing without network access](docs/guide.md#installing-without-network-access)
 
 ```
-curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
+curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 ```
 
 Options go after `sh -s --`, for example `… | sh -s -- --dir /usr/local/bin`; `TOPICTREE_INSTALL_DIR` also sets the folder. Run `which -a topictree` to see the installed copies on your PATH in search order.
@@ -110,7 +110,7 @@ topictree init --dir ~/topictree/notes --host desktop --remote git@github.com:yo
 
 A machine can hold several stores (a personal and a household one, say): each names itself with `name:` in its `topictree.yaml`, `init --dir` saves each folder by that name, `init --primary` picks the store a command that names none works in, and `--store <name>` after the command word picks another ([the guide](docs/guide.md#several-stores-on-one-machine)).
 
-**3. Write and read.** Text goes in on stdin. A command that can take text waits for it when stdin is not a terminal, so in a script or an assistant's shell give it a heredoc or `</dev/null`.
+**3. Write and read.** Text goes in on stdin. A command that can take text reads it when stdin is not a terminal, so in a script or an assistant's shell give it a heredoc or `</dev/null`.
 
 ```
 # A topic is a value of the store's topic tree, whose top level is `area`.
@@ -130,7 +130,7 @@ topictree log ups      # the topic's notes and task entries
 - **Exit codes:** 0 done and pushed; 1 refused or proposed, nothing written; 3 written here but not pushed: do not repeat it, the next write or `topictree sync` pushes it.
 - **What is waiting:** `topictree status` lists proposals and unpushed commits; `topictree now` lists every open task.
 - **Decisions** carry the words they rest on: their text ends with `## Words`, `## Premises` and `## Overrides` (`topictree help add decision`).
-- **Help:** `topictree help` lists the built-in commands and summarizes the selected store's user-defined commands. `topictree help <command>` explains one. The [guide](docs/guide.md) covers task states, topic pages, sync and conflicts, and the checks. The [data format](template/README.md) covers every kind of record.
+- **Help:** `topictree help` groups the built-in commands and summarizes the selected store's user-defined commands. `topictree help <command>` shows full forms, options and examples. Use `topictree help options` for general options and environment variables. Assistants and jobs propose repository command versions that have yet to be confirmed on this machine. The [guide](docs/guide.md) covers task states, topic pages, sync and conflicts, and the checks. The [data format](template/README.md) covers every kind of record.
 
 ## With Claude Code
 

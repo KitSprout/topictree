@@ -1,0 +1,21 @@
+publish:
+  about: Build the HTML pages.
+  usage: publish [--dry-run] <target>
+  help: |
+    Builds the pages and copies them to the target folder.
+    Run this after editing the site.
+  args:
+    - {name: target, about: destination folder, required: true}
+    - {name: --dry-run, about: show the planned copies}
+  examples:
+    - {run: publish blog, about: copy pages to the blog}
+    - {run: publish --dry-run blog}
+  run: [just, publish]
+  ask: true
+  os: [darwin, linux, windows]
+inspect:
+  about: Inspect the site.
+  run: [just, inspect]
+chat:
+  about: A reserved command word.
+  run: [just, inspect]

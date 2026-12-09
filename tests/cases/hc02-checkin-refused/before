@@ -1,0 +1,3 @@
+f="$1/tasks/2026-12-02 Paint the door.md"
+awk '{ print } /^state: todo$/ { print "description: second coat after #3 dries" }' "$f" >"$f.new"
+mv "$f.new" "$f"

@@ -631,11 +631,13 @@ show S16
 	grep -q '"Bash(topictree confirm \*)"' "$CC/settings.json" && grep -q '"Bash(tt \*)"' "$CC/settings.json" && grep -q -F "\"Read(/$W/S16.key/**)\"" "$CC/settings.json" &&
 	[ -f "$CC/settings.json.topictree-backup-20261124-150000" ] && has "added to the permissions lists of $CC/settings.json:" && has "  ask: Bash(topictree confirm *)" && has "  ask: Bash(topictree setup *)" &&
 	ok "S16f setup claude writes the personal skill and merges TopicTree's entries into settings.json, keeping the rest, after a backup" || no "S16f ($RC)"
-grep -q '^description: "Use before .*Rules in every TopicTree store: (1) ' "$CC/skills/topictree/SKILL.md" && ! grep -q '{{rules}}' "$CC/skills/topictree/SKILL.md" && ok "S16g the skill's description says when to use it first, then the shared rules" || no "S16g"
 SK="$CC/skills/topictree/SKILL.md"
-grep -q '^description: .*stdout.*exit codes.*help.*script data' "$SK" &&
+grep -q '^description: "TopicTree keeps .*Use before .*Use when ' "$SK" && ! grep -q -E '^description: .*(Rules in every|Written by an AI|script data)' "$SK" &&
+	grep -q '^\*\*Rules in every store\*\*' "$SK" && grep -q '^1\. A decision' "$SK" && grep -q '^2\. .*Written by an AI assistant (' "$SK" && grep -q '^3\. In a store folder, records change only' "$SK" && ! grep -q '{{rules}}' "$SK" &&
+	ok "S16g the skill's description holds only when to use it, and its body lists the shared rules" || no "S16g"
+grep -q -F "Treat the child's output and exit code" "$SK" && grep -q -F 'as script data' "$SK" &&
 	grep -q -F 'topictree status <id>' "$SK" && grep -q -F 'Never call `confirm` from a script' "$SK" &&
-	! has 'the skill listing truncates it' && ok "S16g2 the installed skill distinguishes script data from write outcomes and explains how to verify a command proposal" || no "S16g2"
+	! has 'above 1024' && ok "S16g2 the installed skill distinguishes script data from write outcomes and explains how to verify a command proposal" || no "S16g2"
 OUT=$(PATH="$TT_TEST_LINK_DIR:$PATH" CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" setup claude 2>&1 </dev/null)
 RC=$?
 [ "$RC" = 0 ] && has "the skill $CC/skills/topictree is unchanged." && has "already holds TopicTree's permission entries; nothing changed there" && [ "$(ls "$CC" | grep -c topictree-backup)" = 1 ] && ok "S16h a second setup claude adds nothing and makes no second backup" || no "S16h ($RC)"
@@ -689,13 +691,19 @@ done
 [ -z "$miss" ] && [ -f "$SK/stops.md" ] && [ -f "$SK/folder.md" ] && ok "S16r each reference file the skill names exists" || no "S16r ($miss)"
 OUT=$($TSH "$TT" help find 2>&1 </dev/null)
 RC=$?
-[ "$RC" = 0 ] && has "  topictree find [" && ! has "topictree note" && has "Exit 0:" && ok "S16s help <command> prints only that command's entries, with the exit codes" || no "S16s"
+[ "$RC" = 0 ] && has "  topictree find [" && has "  --part record|page|entry|checkbox (repeatable)" &&
+	has "Examples" && ! has "  topictree add note " && has "Exit 0:" &&
+	ok "S16s help <command> prints full forms, options, examples and exit codes for that command" || no "S16s"
 OUT=$($TSH "$TT" help nosuch 2>&1 </dev/null)
 RC=$?
 [ "$RC" = 1 ] && has "no command 'nosuch'" && ok "S16t help of an unknown command names it and exits 1" || no "S16t"
 OUT=$( (unset TT_STORE_DIR; HOME="$W/nostore"; XDG_CONFIG_HOME="$W/nostore"; APPDATA="$W/nostore"; export HOME XDG_CONFIG_HOME APPDATA; $TSH "$TT" help add device 2>&1 </dev/null) )
 RC=$?
 [ "$RC" = 0 ] && has "  topictree add <kind> [" && has "A store's kinds: topictree settings" && ! has "This store's kind" && has "Exit 0:" && ok "S16u help add <kind> without a store folder prints the add entry and where kinds are listed" || no "S16u ($RC)"
+OUT=$($TSH "$TT" help options 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && has "  --store all" && has "TOPICTREE_LOCK_WAIT" && has "CLAUDE_CONFIG_DIR" &&
+	ok "S16v help options prints general options and environment variables" || no "S16v ($RC)"
 
 echo "== S17 refusal patterns on samples (tests/patterns-samples.txt), through topictree check"
 TABC=$(printf '\t')

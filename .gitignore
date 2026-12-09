@@ -1,2 +1,6 @@
 # The binaries built for the tests and the Release (sh go/build.sh bin).
 /bin/
+
+# A binary built by hand with go build in go/.
+/go/topictree
+/go/topictree.exe

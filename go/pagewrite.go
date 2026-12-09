@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"reflect"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -98,6 +99,97 @@ func fillHolders(t string, vals map[string]string) string {
 	return b.String() + t
 }
 
+// reValueLine splits a frontmatter line into what comes before its value (a
+// key and its colon, plain or quoted, or a list's dash, which may come before
+// such a key) and the value with what follows it.
+var reValueLine = regexp.MustCompile(`^(\s*(?:-\s+)?(?:[^\s#{"'-][^:{]*|"[^"{]*"|'[^'{]*'):\s+|\s*-\s+)(\S.*)$`)
+
+// fillValue fills the placeholders of a template's frontmatter line so that
+// the filled value reads back as the text given: a plain value is written as
+// a page's values are, quoted when YAML would read it otherwise (a " #" in a
+// title would start a comment, a ": " would start a map); a quoted value takes
+// what is filled in escaped for its quotes. The template's own comment after
+// the value stays as it is, and a plain value it follows is written quoted,
+// empty or not, since YAML would read it as cut short or as empty. A line of
+// another shape is filled as it stands.
+func fillValue(l string, vals map[string]string) string {
+	if fillHolders(l, vals) == l {
+		return l
+	}
+	m := reValueLine.FindStringSubmatch(l)
+	if m == nil {
+		return fillHolders(l, vals)
+	}
+	pre, v := m[1], m[2]
+	switch q := v[0]; {
+	case q == '"' || q == '\'':
+		end := closingQuote(v)
+		if end < 0 {
+			return fillHolders(l, vals)
+		}
+		esc := map[string]string{}
+		for name, x := range vals {
+			if q == '"' {
+				x = strings.TrimSuffix(strings.TrimPrefix(yamlQuoted(x), `"`), `"`)
+			} else {
+				x = strings.ReplaceAll(x, "'", "''")
+			}
+			esc[name] = x
+		}
+		return pre + fillHolders(v[:end+1], esc) + v[end+1:]
+	case strings.ContainsRune("[|>&*!%@`", rune(q)):
+		return fillHolders(l, vals)
+	case q == '{' && !holdsPlaceholderFirst(v, vals):
+		return fillHolders(l, vals)
+	}
+	value, rest := v, ""
+	for i := 1; i < len(v); i++ {
+		if v[i] == '#' && (v[i-1] == ' ' || v[i-1] == '\t') {
+			value, rest = v[:i], v[i:]
+			break
+		}
+	}
+	trimmed := strings.TrimRight(value, " \t")
+	rest = value[len(trimmed):] + rest
+	filled := fillHolders(trimmed, vals)
+	switch {
+	case strings.TrimSpace(rest) != "":
+		// a plain value the comment follows reads as cut, and a comment
+		// alone after the key as an empty value
+		return pre + yamlQuoted(filled) + rest
+	case filled == "":
+		return strings.TrimRight(pre, " \t") + rest
+	}
+	return pre + pageScalar(filled) + rest
+}
+
+// holdsPlaceholderFirst says whether a value starts with a placeholder that
+// is filled, not with a flow map.
+func holdsPlaceholderFirst(v string, vals map[string]string) bool {
+	j := strings.IndexByte(v, '}')
+	if j < 0 {
+		return false
+	}
+	_, ok := vals[v[1:j]]
+	return ok
+}
+
+// closingQuote finds the quote that closes a quoted YAML value, -1 when none.
+func closingQuote(v string) int {
+	q := v[0]
+	for i := 1; i < len(v); i++ {
+		switch {
+		case q == '"' && v[i] == '\\':
+			i++
+		case v[i] == q && q == '\'' && i+1 < len(v) && v[i+1] == '\'':
+			i++
+		case v[i] == q:
+			return i
+		}
+	}
+	return -1
+}
+
 // uses says whether a template holds the placeholder {name}.
 func uses(t, name string) bool { return strings.Contains(t, "{"+name+"}") }
 
@@ -182,6 +274,7 @@ func buildPage(sto *Store, base source, k *PageKind, in pageInput, id string) (c
 		}
 	}
 	body := ""
+	var origin []int // for each line of the body, the template's line it is as written; 0 for none
 	if k.Template != "" {
 		if s.Unread(k.Template) {
 			return "", fmt.Sprintf("the kind's template, %s, lies in a path TopicTree does not read", k.Template)
@@ -195,6 +288,11 @@ func buildPage(sto *Store, base source, k *PageKind, in pageInput, id string) (c
 		}
 		t := strings.TrimRight(normalizeText(b), "\n")
 		lines := strings.Split(t, "\n")
+		// the template's frontmatter: its lines up to the closing ---
+		fmEnd := -1
+		if _, at, closed, has := frontmatterLines(lines); has && closed {
+			fmEnd = at - 1
+		}
 		placed := false
 		var out []string
 		for i := 0; i < len(lines); i++ {
@@ -202,6 +300,9 @@ func buildPage(sto *Store, base source, k *PageKind, in pageInput, id string) (c
 			if strings.TrimSpace(l) == "{text}" {
 				placed = true
 				if in.text != "" {
+					for range strings.Split(in.text, "\n") {
+						origin = append(origin, 0)
+					}
 					out = append(out, strings.Split(in.text, "\n")...)
 					continue
 				}
@@ -211,11 +312,21 @@ func buildPage(sto *Store, base source, k *PageKind, in pageInput, id string) (c
 				}
 				continue
 			}
-			l = fillHolders(l, vals)
+			was := l
+			if i > 0 && i < fmEnd {
+				l = fillValue(l, vals)
+			} else {
+				l = fillHolders(l, vals)
+			}
 			if uses(l, "text") {
 				// the text goes in last, so that braces it holds stay as written
 				placed = true
 				l = strings.ReplaceAll(l, "{text}", in.text)
+			}
+			if l == was {
+				origin = append(origin, i+1)
+			} else {
+				origin = append(origin, 0)
 			}
 			out = append(out, l)
 		}
@@ -298,19 +409,31 @@ func buildPage(sto *Store, base source, k *PageKind, in pageInput, id string) (c
 		}
 	}
 	lines := strings.Split(body, "\n")
+	copied := map[int]int{} // a page's line that is a template's line as written, to that line
 	if head, bodyAt, closed, has := frontmatterLines(lines); has && closed {
 		skip := false
-		for _, l := range head {
+		for j, l := range head {
 			top := l != "" && l[0] != ' ' && l[0] != '\t' && l[0] != '-' && l[0] != '#'
 			if top {
 				key, _, _ := strings.Cut(l, ":")
 				skip = contains(mine, strings.Trim(strings.TrimSpace(key), `"'`))
 			}
 			if !skip {
+				if j+1 < len(origin) && origin[j+1] > 0 {
+					copied[strings.Count(fm.String(), "\n")+2] = origin[j+1]
+				}
 				fm.WriteString(l + "\n")
 			}
 		}
 		lines = lines[bodyAt:]
+	}
+	if !in.sample {
+		// A value the template's own line leaves cut is the template's to repair.
+		for _, cut := range frontmatterCuts(strings.Split(strings.TrimSuffix(fm.String(), "\n"), "\n")) {
+			if at := copied[cut.Line]; at > 0 {
+				return "", fmt.Sprintf("%s:%d: %s, and a new page copies this line of the template as it stands: fix it in the template: %s", k.Template, at, cut.what(), cut.fix())
+			}
+		}
 	}
 	text := strings.TrimLeft(strings.Join(lines, "\n"), "\n")
 	if fm.Len() > 0 {
@@ -1336,7 +1459,7 @@ func addEntry(id string, o *wopts, text string) {
 		sec := k.Entries[si]
 		if op == "entry" && uses(sec.Start, "title") && strings.TrimSpace(text) == "" {
 			const what = "entry (its first line is the entry's title, then its text)"
-			if replay == nil && stdinIsTerminal() {
+			if replay == nil && stdinNow() != stdinReads {
 				die("pass the %s on stdin through a quoted heredoc: topictree ... <<'EOF' (text) EOF. Nothing written.", what)
 			}
 			die("the %s is empty. Nothing written.", what)

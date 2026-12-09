@@ -1,0 +1,1 @@
+TT_STORE_DIR="$1" sh bin/topictree find --all-words Q5 --kind task

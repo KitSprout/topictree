@@ -53,10 +53,10 @@
 
 每台機器需要 git 2.38 或更新版本，以及 POSIX shell（Windows 上用 Git for Windows 的 Git Bash）。
 
-**一條指令。** 下載這個系統用的程式和 Release 的 `SHA256SUMS`，校驗檔案後放進 `~/.local/bin`（`--dir <資料夾>` 指定其他資料夾，`--version <標籤>` 指定其他 Release）。需要 `curl` 或 `wget`，以及 `sha256sum` 或 `shasum`；替換執行檔後，如果已設定資料庫和 Claude Code，會嘗試更新個人 skill。再執行一次就是更新。[離線安裝](docs/guide.zh-TW.md#離線安裝)
+**一條指令。** 下載這個系統用的程式和 Release 的 `SHA256SUMS`，校驗檔案後放進 `~/.local/bin`（`--dir <資料夾>` 指定其他資料夾，`--version <標籤>` 指定其他 Release）。需要 `curl` 或 `wget`，以及 `sha256sum` 或 `shasum`；替換執行檔後，如果已設定資料庫和 Claude Code，會嘗試更新個人 skill。再執行一次就是更新；更新前請先看[升級](docs/guide.zh-TW.md#升級)。[離線安裝](docs/guide.zh-TW.md#離線安裝)
 
 ```
-curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
+curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 ```
 
 選項放在 `sh -s --` 後面，例如 `… | sh -s -- --dir /usr/local/bin`；也可以用 `TOPICTREE_INSTALL_DIR` 指定資料夾。執行 `which -a topictree` 可依搜尋順序列出 PATH 上的所有副本。
@@ -112,7 +112,7 @@ topictree init --dir ~/topictree/notes --host desktop --remote git@github.com:yo
 
 一台機器可以放好幾個資料庫（例如一個個人資料庫和一個家庭資料庫）：每個資料庫在自己的 `topictree.yaml` 裡用 `name:` 為自己取名稱，`init --dir` 依這個名稱存下每個資料夾，`init --primary` 選出沒有指名資料庫的指令所用的資料庫，在指令名稱之後加 `--store <name>` 則選另一個（[使用指南](docs/guide.zh-TW.md#一台機器上的多個資料庫)）。
 
-**3. 寫入和讀取。** 文字從 stdin 輸入。可以接收文字的指令，在 stdin 不是終端機時會等待輸入，所以在腳本或助手的 shell 裡，要給它 heredoc 或 `</dev/null`。
+**3. 寫入和讀取。** 文字從 stdin 輸入。可以接收文字的指令，在 stdin 不是終端機時會讀取輸入，所以在腳本或助手的 shell 裡，要給它 heredoc 或 `</dev/null`。
 
 ```
 # 主題是資料庫主題樹裡的值，主題樹的頂層是 `area`。
@@ -132,7 +132,7 @@ topictree log ups      # 這個主題的筆記和任務紀錄
 - **結束代碼：** 0 完成並已 push；1 被拒絕或成為提案，什麼都沒寫；3 已寫在本機但還沒 push：不要重複執行，下一次寫入或 `topictree sync` 會把它 push 出去。
 - **等待中的事項：** `topictree status` 列出提案和還沒 push 的 commit；`topictree now` 列出所有未完成的任務。
 - **決定** 會附上它所依據的原話：內文最後要有 `## Words`、`## Premises` 和 `## Overrides`（見 `topictree help add decision`）。
-- **說明：** `topictree help` 列出內建指令，並附上所選資料庫的自訂指令摘要。`topictree help <command>` 說明單一指令。[使用指南](docs/guide.zh-TW.md)涵蓋任務狀態、主題頁、同步和衝突，以及各項檢查。[資料格式（英文）](template/README.md)說明每一種紀錄。
+- **說明：** `topictree help` 依類別列出內建指令，並附上所選資料庫的自訂指令摘要。`topictree help <command>` 顯示完整寫法、選項和範例。用 `topictree help options` 查看通用選項和環境變數。助手和排程 job 會先提出這台機器尚未確認的資料庫指令版本。[使用指南](docs/guide.zh-TW.md)涵蓋任務狀態、主題頁、同步和衝突，以及各項檢查。[資料格式（英文）](template/README.md)說明每一種紀錄。
 
 ## 搭配 Claude Code
 

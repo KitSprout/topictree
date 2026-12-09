@@ -1,0 +1,1 @@
+author.email at assistant.topictree.invalid, the domain of an assistant's worktree commits, is a problem and is not used, so a store cannot make an assistant's commits pass as TopicTree's own.

@@ -1,0 +1,1 @@
+sed -n 's/^description: //p' "$(dirname "$1")/claude/skills/topictree/SKILL.md"

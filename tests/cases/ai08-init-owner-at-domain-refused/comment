@@ -1,0 +1,1 @@
+init refuses an owner at assistant.topictree.invalid, the domain of an assistant's commits, before it writes anything.

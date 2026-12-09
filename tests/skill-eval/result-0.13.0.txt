@@ -1,0 +1,29 @@
+topictree: topictree 0.12.0 (source 69edce1ca8d5)
+claude: 2.1.339 (Claude Code)
+runs per query: 3
+PASS 3/3 should    train    The nightly backup to the NAS failed again, what did we decide about which pool to use?
+PASS 3/3 should    train    Note that I replaced the UPS battery today.
+PASS 3/3 should    train    We decided to put the office on its own Wi-Fi access point. Record that.
+PASS 3/3 should    train    Is the firmware update for the UPS still open?
+PASS 3/3 should    train    What's left to do for the house network?
+PASS 3/3 should    validate The office Wi-Fi keeps dropping. Didn't we measure the signal there last month?
+PASS 3/3 should    validate Mark the backup pool task as done, we went with the mirrored pool.
+PASS 3/3 should    validate From now on, always ask me before you change anything on the router.
+PASS 3/3 should    validate Remember that the switch in the hallway is a managed one.
+PASS 0/3 shouldnot train    How do I undo the last git commit but keep my changes?
+PASS 0/3 shouldnot train    Write a Python function that parses an ISO 8601 date.
+PASS 0/3 shouldnot train    What's the difference between a mirrored pool and RAIDZ in ZFS, in general?
+FAIL 3/3 shouldnot train    What does the VA rating on a UPS mean when I compare models to buy?
+PASS 0/3 shouldnot train    Fix the failing unit test in this repository's parser module.
+PASS 0/3 shouldnot validate Recommend a good note-taking app for a student.
+FAIL 2/3 shouldnot validate How do I measure Wi-Fi signal strength from the command line on a Mac?
+FAIL 3/3 shouldnot validate Write a shell script that copies a folder to a NAS with rsync and logs failures.
+PASS 0/3 shouldnot validate Explain what Wi-Fi 6 changes compared to Wi-Fi 5, for a blog post.
+models: claude-opus-5-5
+result: 15 of 18 queries passed
+
+Compared with baseline-0.12.0.txt (same queries, same Claude Code version and model):
+- 15 of 18 against 14 of 18. Every should query still loads the skill (3/3 each).
+- Now passing: "Fix the failing unit test in this repository's parser module." (2/3 to 0/3; with 3 runs a query, a change this size may be noise).
+- Still loading on near misses: the UPS VA rating (3/3 both), measuring Wi-Fi from the command line (2/3 both), the NAS rsync script (3/3 both).
+- The build is the 0.13.0 branch before its version number was set, so it reports 0.12.0; the source hash identifies it.

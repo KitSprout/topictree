@@ -1,0 +1,1 @@
+A body put on stdin (a heredoc) is refused: a worktree commit does not read stdin, and the body would be lost. Nothing is committed.

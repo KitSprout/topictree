@@ -1,0 +1,1 @@
+cd "$(dirname "$1")/claude/skills" && for s in topictree topictree-home topictree-personal; do sed -n 's/^description: //p' "$s/SKILL.md"; done

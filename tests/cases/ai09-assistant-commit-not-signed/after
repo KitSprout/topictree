@@ -1,0 +1,2 @@
+git -C "$1.worktrees/lamp" log -1 --format='%an <%ae>: %s'
+git -C "$1.worktrees/lamp" cat-file commit HEAD | grep -c '^gpgsig' || true

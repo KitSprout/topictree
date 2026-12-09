@@ -1,0 +1,2 @@
+mkdir -p "$(dirname "$1")/claude" "$1/skills"
+printf 'Use when the user asks about the garden,\nthe lawn   or the greenhouse.\n' >"$1/skills/description.md"

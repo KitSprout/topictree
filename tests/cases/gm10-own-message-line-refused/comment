@@ -1,0 +1,1 @@
+A line of the caller's message that starts with one of TopicTree's own keys (here Topic:) is refused before the lock: it would read as TopicTree's own line. Nothing is committed.

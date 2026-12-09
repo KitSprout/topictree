@@ -1,0 +1,2 @@
+TT="$(cd "$(dirname "$0")/../.." && pwd)/bin/topictree"
+TT_STORE_DIR="$1" sh "$TT" check 2>&1 | grep -F chat

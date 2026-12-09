@@ -4,7 +4,7 @@
 # read from a local folder. The verified binary is put in place before it
 # updates Claude Code's personal skills. The installer never asks for root.
 #
-#   curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
+#   curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 #   curl -fsSL …/install.sh | sh -s -- --version v<version> --dir /usr/local/bin
 #
 # Options: --version <tag> (default: the latest Release), --dir <folder> (default:

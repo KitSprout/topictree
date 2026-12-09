@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../chat-lib.sh"
+register_store "$1"
+fake_assistant
+chat_yaml "$1/records" "[$FAKE]"

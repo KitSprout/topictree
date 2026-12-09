@@ -1,0 +1,1 @@
+The home's devices and network: the NAS and its disks, pools and backups; the router, switches, Wi-Fi and VPN; the UPS and the wiring. Use when the user mentions any of these, a device in a room, a firmware update, a backup or a network problem, or asks what was decided, bought, set up or changed for them before, or what is still to do for the house.

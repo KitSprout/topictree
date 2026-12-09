@@ -1,0 +1,1 @@
+Files in the skills folder that setup claude does not install (a folder without SKILL.md, the base copies) get no setup claude line.

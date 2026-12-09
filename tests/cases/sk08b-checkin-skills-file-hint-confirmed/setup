@@ -1,0 +1,1 @@
+printf "  'skills/': {route: ask}\n" >>"$1/topictree.yaml"

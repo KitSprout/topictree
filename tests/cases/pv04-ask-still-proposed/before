@@ -1,0 +1,4 @@
+set -eu
+. "$(dirname "$0")/../../command-proposals.sh"
+prepare "$1"
+seed_confirmed asked ee6f488ac2f8a9451489dd937df91921304a60c6957edbc5848106fe1abbac4d

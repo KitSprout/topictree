@@ -153,6 +153,18 @@ func routeOfProblem(code, kind, key string) string {
 // value, a topic, a page kind, a state or a tree level.
 const nameForm = "lowercase letters and digits, with hyphens only between them"
 
+// valueCut is a page's frontmatter value that an inline comment cuts short;
+// valueCutFix is how it is repaired, and valueNullFix how it is when the
+// value is an explicit null, which quoting would turn into text.
+// valueCommented is one that a comment leaves empty (issue: #10); its fix
+// names the line's own rewrite.
+const (
+	valueCut       = "page-value-cut"
+	valueCutFix    = "quote the value, or move the comment to its own line"
+	valueNullFix   = "move %s to a line of its own"
+	valueCommented = "page-value-commented"
+)
+
 const (
 	pageTopicDisallowed = "page-topic-none"
 	topiclessKind       = "the kind '%[1]s' takes no topic (topic: none in topictree.yaml), so"
@@ -169,10 +181,11 @@ var problemText = map[string][2]string{
 	"settings-not-plain": {"not read: %[1]s.", "put a plain file in its place; until then the commands that read or write records stop (check, status and sync still run)."},
 	"no-owners":          {"the file names no owners.", "add owners: with the e-mail commit identities of the people who commit to this store by hand; until then the commands that read or write records stop (check, status and sync still run)."},
 	// user-defined commands
-	"command-invalid":      {"command '%[1]s' is refused: %[2]s.", "correct the command entry."},
-	"command-builtin-name": {"command '%[1]s' is a built-in name.", "choose another command word."},
-	"command-collision":    {"command '%[1]s' also appears in %[2]s; both entries are refused.", "rename or remove one entry."},
-	"commands-unreadable":  {"commands could not be read: %[1]s.", "correct the setting or restore a readable, plain YAML commands file."},
+	"command-invalid":        {"command '%[1]s' is refused: %[2]s.", "correct the command entry."},
+	"command-builtin-name":   {"command '%[1]s' is a built-in name.", "choose another command word."},
+	"command-collision":      {"command '%[1]s' also appears in %[2]s; both entries are refused.", "rename or remove one entry."},
+	"commands-unreadable":    {"commands could not be read: %[1]s.", "correct the setting or restore a readable, plain YAML commands file."},
+	"command-local-in-store": {"the local commands file is inside a TopicTree store folder.", "keep the local commands file in a per-user config folder outside all store folders."},
 	// any file of TopicTree's
 	"normalize":     {"the file needs normalizing: %[1]s.", "save it without a byte order mark, with LF line endings, in NFC; until then TopicTree reads it as if it were."},
 	"rule-leak":     {"the line looks like %[1]s.", "take it out: nothing that looks like a key, password or personal contact detail is kept in the store."},
@@ -196,6 +209,8 @@ var problemText = map[string][2]string{
 	"shape":       {"%[1]s must be %[2]s, not %[3]s.", "%[4]s; until then %[5]s."},
 	"value":       {"%[1]s: '%[2]s' is not %[3]s.", "write %[4]s; until then %[5]s."},
 	"empty":       {"%[1]s is empty.", "write %[2]s; until then %[3]s."},
+	// the domain TopicTree keeps for an assistant's worktree commits
+	"assistant-mail": {"%[1]s: '%[2]s' is at assistant.topictree.invalid, the domain of an assistant's commits.", "write %[3]s; until then %[4]s."},
 	// refuse.add, the store's own patterns
 	"refuse-entry": {"an entry of refuse.add has no %[1]s.", "give each entry a label: and a match:; until then the entry is left out."},
 	"refuse-label": {"refuse.add: the label '%[1]s' is %[2]s.", "choose another label; until then the entry is left out."},
@@ -418,6 +433,8 @@ var problemText = map[string][2]string{
 	"page-near-miss":    {"'%[1]s' starts like an entry of \"%[2]s\" but does not match it, so it starts an entry of its own, marked invalid.", "write it as the template has it, or change the line so that it no longer starts like one."},
 	"page-minute-twice": {"a second entry at %[1]s on this page; its id %[2]s moves when an entry is added above it.", "give it another minute."},
 	"page-anchor-twice": {"the anchor ^%[1]s, or the id it gives, belongs to an earlier item of this page, so this item's id, %[2]s, moves with the page.", "give this item a mark of its own, or take the mark off."},
+	valueCut:            {"%[1]s's value stops at ' #' and the rest is a comment.", "%[2]s."},
+	valueCommented:      {"%[1]s is empty: YAML reads '#' and the rest of the line as a comment.", "write it as %[2]s if %[3]s is the value, or move %[3]s to a line of its own."},
 	"page-checkbox":     {"[%[1]s] is not a checkbox state: Obsidian shows it as complete, and topictree reads it as invalid.", "write [ ] (open), [x] (done) or [-] (dropped)."},
 }
 
@@ -433,7 +450,8 @@ var pageCodes = map[string]string{"rec-yaml": "page-yaml", "rec-header-form": "p
 var repairOnly = map[string]bool{
 	"checkout-crlf": true, "command-builtin-name": true, "command-collision": true,
 	"command-invalid": true, "commands-unreadable": true, "field-no-type": true,
-	"normalize": true, "rule-leak": true, "rule-conflict": true,
+	"command-local-in-store": true,
+	"normalize":              true, "rule-leak": true, "rule-conflict": true,
 }
 
 // writeFix holds, for the problems whose Fix is worded for a stored file, how

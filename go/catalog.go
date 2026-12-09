@@ -278,6 +278,7 @@ func loadCatalog(s *Settings, ls *Lists) *Catalog {
 	c.closedTree()
 	c.openTopics()
 	c.readPages()
+	c.templateCuts()
 	c.serialTwice() // a serial value is held once across pages and records
 	c.parentCheck() // a task's parent names a task page
 	c.placings()

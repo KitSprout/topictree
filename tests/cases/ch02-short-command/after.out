@@ -1,0 +1,13 @@
+tt
+ttp
+arg: -c
+pwd: <run>/talk
+PWD: <run>/talk
+topictree variables: none
+exit: 0
+arg: --store
+arg: personal
+pwd: <run>/talk
+PWD: <run>/talk
+topictree variables: none
+exit: 0

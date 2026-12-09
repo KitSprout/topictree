@@ -163,9 +163,9 @@ func cmdIdentity(args []string) {
 	switch {
 	case len(args) == 0:
 		if _, n := nameOf(d, readConfig()); n != "" {
-			say("Claude Code config folder %s: name %s (TopicTree's commits in its sessions: %s <%s@topictree.invalid>).", d, n, n, n)
+			say("Claude Code config folder %s: name %s (TopicTree's commits in its sessions: %s <%s@topictree.invalid>; an assistant's worktree commits: %s <%s@assistant.topictree.invalid>).", d, n, n, n, n, n)
 		} else {
-			say("Claude Code config folder %s: no name (TopicTree's commits in its sessions carry the store's author, else TopicTree <host>).", d)
+			say("Claude Code config folder %s: no name (TopicTree's commits in its sessions carry the store's author, else TopicTree <host>; an assistant's worktree commits carry assistant-<host>).", d)
 		}
 	case args[0] == "--remove":
 		var old string
@@ -189,7 +189,7 @@ func cmdIdentity(args []string) {
 		case old == "":
 			say("%s gives TopicTree no name; nothing changed.", d)
 		default:
-			say("Removed the name %s of %s; TopicTree's commits in its sessions carry the store's author, else TopicTree <host>.", old, d)
+			say("Removed the name %s of %s; TopicTree's commits in its sessions carry the store's author, else TopicTree <host>, and an assistant's worktree commits assistant-<host>.", old, d)
 		}
 	default:
 		n := args[0]
@@ -234,6 +234,6 @@ func cmdIdentity(args []string) {
 		if old != "" && old != n {
 			replacing = ", replacing " + old
 		}
-		say("Commits TopicTree makes in Claude Code sessions of %s carry the name %s (%s@topictree.invalid)%s; saved in %s.", d, n, n, replacing, configFile())
+		say("Commits TopicTree makes in Claude Code sessions of %s carry the name %s (%s@topictree.invalid, and %s@assistant.topictree.invalid on an assistant's worktree commits)%s; saved in %s.", d, n, n, n, replacing, configFile())
 	}
 }

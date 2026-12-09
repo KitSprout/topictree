@@ -509,9 +509,10 @@ const commitCheckedVar = "TOPICTREE_COMMIT_CHECKED"
 // commit on that HEAD tells the hook so (commitCheckedVar).
 var checkedFrom string
 
-// inOwners says whether an e-mail is one of the owners on every side given.
+// inOwners says whether an e-mail is one of the owners on every side given;
+// an e-mail at the assistants' domain never is.
 func inOwners(mail string, sides []*Settings) bool {
-	if mail == "" || len(sides) == 0 {
+	if mail == "" || len(sides) == 0 || atAssistantDomain(mail) {
 		return false
 	}
 	for _, s := range sides {

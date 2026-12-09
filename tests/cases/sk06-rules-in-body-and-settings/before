@@ -1,0 +1,2 @@
+mkdir -p "$(dirname "$1")/claude"
+CLAUDE_CONFIG_DIR="$(dirname "$1")/claude" TT_STORE_DIR="$1" sh "$(cd "$(dirname "$0")/../.." && pwd)/bin/topictree" setup claude --skills >/dev/null

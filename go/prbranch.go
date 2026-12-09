@@ -458,7 +458,7 @@ func prCreateBranch(branch string) {
 		body = hw("Merging this pull request confirms these changes, each of which needs the user's confirmation (listed by topictree):\n- ") + strings.Join(named, "\n- ") + "\n\n" + body
 	}
 	if !hasDisclosure(body) {
-		say("note: the description has no disclosure line; an assistant ends it with \"🤖 Written by an AI assistant (<product>).\" (or \"Written with\").")
+		say("note: the description has no disclosure line; an assistant ends it with \"🤖 Written by an AI assistant (the assistant product's name, such as Claude Code).\" (or \"Written with\").")
 	}
 	f := st.tt("pr-body")
 	if err := writeAtomic(f, []byte(body+"\n"), 0o644); err != nil {

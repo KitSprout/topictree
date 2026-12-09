@@ -1,0 +1,3 @@
+fix1 fails TopicTree's checks (2 commit(s) beyond dev, checked one by one and as a whole):
+Daily/2026/11/2026-11-15.md:1: the change touches the protected section '## Agent Log': only the user changes a protected section.
+1 problem.

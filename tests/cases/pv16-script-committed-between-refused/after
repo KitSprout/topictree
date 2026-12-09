@@ -1,0 +1,7 @@
+set -eu
+. "$(dirname "$0")/../../command-proposals.sh"
+prepare "$1"
+test ! -e "$store/.git/topictree/confirmed-commands"
+echo "no versions recorded"
+test -f "$store/.git/topictree/proposals/$(cat "$run/proposal-id")"
+echo "proposal kept"

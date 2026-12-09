@@ -1,0 +1,2 @@
+git -C "$1.worktrees/lamp" log -1 --format='%an <%ae> / %cn <%ce>: %s'
+cat "$(dirname "$1")/hook-saw"

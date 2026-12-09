@@ -1,0 +1,1 @@
+printf '%s\n' '- 2026-12-05 Sealed the frame.' >>"$1/tasks/2026-12-01 Seal the window.md"

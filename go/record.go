@@ -71,6 +71,11 @@ func yamlScalar(v string) string {
 	if plainSafe(v) {
 		return v
 	}
+	return yamlQuoted(v)
+}
+
+// yamlQuoted writes a value in double quotes, escaped as YAML reads it back.
+func yamlQuoted(v string) string {
 	var b strings.Builder
 	b.WriteByte('"')
 	for _, r := range v {

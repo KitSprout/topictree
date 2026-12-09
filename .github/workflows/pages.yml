@@ -1,6 +1,6 @@
 # Builds the product page from the published Release's tag and publishes it,
 # its assets, and the tag's install.sh to GitHub Pages. Install with:
-#   curl --proto '=https' --tlsv1.2 -fsSL https://kitsprout.github.io/topictree/install.sh | sh
+#   curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 # The repository's Pages source must be "GitHub Actions" (Settings, Pages).
 # It can also be run by hand for the latest Release.
 name: pages

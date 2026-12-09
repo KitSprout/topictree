@@ -1,0 +1,15 @@
+topictree: proposed <proposal-id>
+topictree: asked: "Run with approval"
+topictree: asks for confirmation
+store "" "<store>"
+command "asked" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "echo asked ran" "asked"
+cwd ".", stdin null
+PATH "/bin:/usr/bin"
+topictree confirm <proposal-id> 'store "" "<store>"
+command "asked" from "repository" "commands.yaml"
+program "/bin/sh"
+argv "sh" "-c" "echo asked ran" "asked"
+cwd ".", stdin null
+PATH "/bin:/usr/bin"'
