@@ -103,6 +103,19 @@ DEC() { # statement, words
 	printf '%s\n\n## Words\n%s\n\n## Premises\nA premise.\n\n## Overrides\nnothing\n' "$1" "$2"
 }
 PTR() { printf '> Read this page through topictree now %s: the decisions in force shown there override it.' "$1"; }
+# wait_for <path>: wait until <path> exists (a holder of the store folder's
+# lock creates it once it holds the lock: TT_TEST_HOLD_MARK), at most 20 s.
+wait_for() {
+	wait_for_n=0
+	while [ ! -e "$1" ]; do
+		wait_for_n=$((wait_for_n + 1))
+		if [ "$wait_for_n" -gt 200 ]; then
+			echo "wait_for: $1 never appeared" >&2
+			return 1
+		fi
+		sleep 0.1
+	done
+}
 
 echo "== S0 the binary for this machine is built from the current source"
 want=$(sh "$BASE/../go/build.sh" --sum 2>/dev/null)
@@ -950,19 +963,6 @@ unset TT_BUDGET
 has "too long" && has "0 of them are in the parts shown below" && ok "S21w over the budget, a marked line outside the parts shown is not claimed as shown" || no "S21w"
 
 echo "== S22 commit messages by the convention; the session field; sync merges; init's rules; the placement warning; no downgrade"
-# wait_for <path>: wait until <path> exists (a holder of the store folder's
-# lock creates it once it holds the lock: TT_TEST_HOLD_MARK), at most 20 s.
-wait_for() {
-	wait_for_n=0
-	while [ ! -e "$1" ]; do
-		wait_for_n=$((wait_for_n + 1))
-		if [ "$wait_for_n" -gt 200 ]; then
-			echo "wait_for: $1 never appeared" >&2
-			return 1
-		fi
-		sleep 0.1
-	done
-}
 msg() { MSG=$(g "$1" log -1 --format=%B "${2:-HEAD}"); printf '%s\n' "$MSG" | sed "s/^/    [msg] /"; }
 mhas() { printf '%s\n' "$MSG" | grep -q -x -F -e "$1"; }
 git clone -q --bare -b main "$W/seed" "$W/c22.git"
