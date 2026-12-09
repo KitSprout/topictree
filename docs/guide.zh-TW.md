@@ -349,6 +349,26 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 - `topictree find --json` 印出一份帶有 `version` 的文件；同一個版本內只會新增鍵。
 - 資料庫資料夾可以和其他用一般 git 的寫入者共用：TopicTree 的 commit 只包含資料庫資料夾的 HEAD 加上它自己的變更，絕不會納入其他寫入者已 stage 或尚未 commit 的變更。
 
+## 升級
+
+升級一台機器之前：
+
+1. 閱讀該版本 Release 的說明。其中的升級步驟會寫出這個版本需要你做的事：要修正的設定、要修改的腳本、要清理的權限項目、要重新確認的指令（排程 job 在你確認之前會略過資料庫指令）。
+2. 執行 `topictree sync`，再執行 `topictree status`。status 會列出等待確認的提案、尚未 push 的 commit、中斷的寫入或同步，以及資料庫的待修清單。逐一確認或捨棄等待中的提案（`topictree confirm …` 或 `topictree discard <id>`）。舊版本提出的指令提案，升級後可能因為格式過舊被拒絕：這時捨棄它，請助手或 job 重新執行該指令。若有中斷的同步，再執行一次 `topictree sync`。
+3. 把資料庫資料夾裡你自己的手動修改 check in（`topictree checkin <path>`）或還原，不留下未 commit 的變更。
+4. 執行 `topictree check`。從空的待修清單開始，就容易分辨哪些是新版本才回報的問題。
+
+機器上有多個資料庫時，每個資料庫都要做步驟 2 到 4（`--store <name>`；`status` 和 `check` 可用 `--store all`）。
+
+接著升級：重新執行安裝程式（README 的「安裝」），或替換執行檔。寫入這個資料庫的每台機器都要升級：尚未升級的機器，可能在升級前都不再接收遠端的內容。
+
+升級之後：
+
+1. `topictree version` 會顯示新版本。
+2. 執行 `topictree setup claude`。安裝程式只更新 skill；setup 還會更新權限項目。`topictree status` 會列出仍有差異的 skill。
+3. 如果 `topictree status` 指出資料庫資料夾的 hook 執行的是另一個版本，或在 Windows 上短指令仍執行舊程式，再執行一次 `topictree init --dir <folder> --host <name>`；對已設定好的資料庫資料夾重新執行是安全的。
+4. 執行 `topictree check`，並完成 Release 其餘的升級步驟。
+
 ## 讓機器離開資料庫
 
 `topictree deinit` 讓機器離開一個資料庫；在有多個資料庫的機器上，用 `--store <name>` 指名是哪一個。每次執行時 Claude Code 都會詢問使用者（它的詢問項目）。

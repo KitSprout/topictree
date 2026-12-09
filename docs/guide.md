@@ -349,6 +349,26 @@ Changes that two machines made to different parts of one file are combined by gi
 - `topictree find --json` prints one document with a `version`; keys are only added within a version.
 - A store folder can be shared with other writers that use plain git: TopicTree's commits hold the store folder's HEAD plus their own change and never take in another writer's staged or uncommitted changes.
 
+## Upgrading
+
+Before upgrading a machine:
+
+1. Read the Release's notes. Their upgrade steps say what that version needs from you: settings to fix, scripts to change, permission entries to clean up, commands to confirm again (scheduled jobs skip a repository command until you confirm it).
+2. Run `topictree sync`, then `topictree status`. Status lists proposals waiting for confirmation, commits not pushed, an interrupted write or sync, and the store's repair list. Confirm or discard each waiting proposal (`topictree confirm …` or `topictree discard <id>`). A command proposal made by an older version can be refused as an old format after the upgrade: then discard it and have the assistant or job run the command again. Run `topictree sync` again for an interrupted sync.
+3. Check in or undo your own hand edits in the store folder (`topictree checkin <path>`), so that nothing uncommitted is left behind.
+4. Run `topictree check`. Starting from an empty repair list makes the problems the new version reports easy to tell apart.
+
+On a machine with several stores, do steps 2 to 4 for each store (`--store <name>`, or `--store all` for `status` and `check`).
+
+Then upgrade: run the installer again (the README, "Install") or replace the binary. Upgrade every machine that writes to the store: a machine not yet upgraded may stop taking in the remote until it is.
+
+After upgrading:
+
+1. `topictree version` names the new version.
+2. Run `topictree setup claude`. The installer only refreshes the skills; setup also updates the permission entries. `topictree status` names skill differences that remain.
+3. If `topictree status` says the store folder's hooks run another version, or on Windows the short command still runs the old program, run `topictree init --dir <folder> --host <name>` again; it is safe on a store folder already set up.
+4. Run `topictree check` and follow the Release's remaining upgrade steps.
+
 ## Leaving a machine
 
 `topictree deinit` takes a store off the machine; on a machine with several stores, `--store <name>` names which. Claude Code asks the user each time it runs (its ask entry).
