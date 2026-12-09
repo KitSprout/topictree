@@ -19,6 +19,7 @@
 It keeps what you decide, what is still to do and what you have learned as Markdown files in a git repository of your own, sorted by topic. Every machine you use, and every assistant session on it, reads and writes them through one command, `topictree`, so a decision made on one machine today is still there, with its reasons, on another next month.
 
 <p align="center">
+  🌐 <a href="https://kitsprout.github.io/topictree/">Website</a> ·
   🚀 <a href="#quick-start">Quick start</a> ·
   📦 <a href="https://github.com/KitSprout/topictree/releases/latest">Download</a> ·
   📖 <a href="docs/guide.md">Guide</a> ·
