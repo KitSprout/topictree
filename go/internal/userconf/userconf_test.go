@@ -3,6 +3,7 @@ package userconf
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -36,13 +37,29 @@ func TestSetLineKeepsOtherLines(t *testing.T) {
 }
 
 func TestSetLineRefusesUnreadableFile(t *testing.T) {
-	p := home(t)
-	os.Mkdir(p, 0o755)
-	if _, _, err := Save("a", "1"); err == nil {
-		t.Fatal("Save over an unreadable config succeeded")
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a file this user cannot read")
 	}
-	if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
-		t.Errorf("the folder was replaced")
+	p := home(t)
+	want := "# c\na=1\nb=2\n"
+	os.WriteFile(p, []byte(want), 0o644)
+	if err := os.Chmod(p, 0); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(p, 0o644)
+	if _, _, err := Save("c", "3"); err == nil {
+		t.Error("Save over an unreadable config succeeded")
+	}
+	if _, err := DropLine("a"); err == nil {
+		t.Error("DropLine over an unreadable config succeeded")
+	}
+	fi, err := os.Stat(p)
+	if err != nil || fi.Mode().Perm() != 0 {
+		t.Fatalf("the file was replaced: %v %v", fi, err)
+	}
+	os.Chmod(p, 0o644)
+	if b, _ := os.ReadFile(p); string(b) != want {
+		t.Errorf("file now %q", b)
 	}
 }
 
