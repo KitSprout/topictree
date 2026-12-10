@@ -146,8 +146,13 @@ main() {
 	mv -f "$dir/.$name.new.$$" "$dir/$name" || die "cannot put $name in $dir"
 	say "Installed $dir/$name: $("$dir/$name" version 2>/dev/null | head -n 1)"
 	skill_status=0
-	skill_output=$("$dir/$name" setup claude --skills 2>"$tmp/claude-setup.err" </dev/null) || skill_status=$?
-	[ -z "$skill_output" ] || say "$skill_output"
+	cdir=${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}
+	if [ ! -d "$cdir" ]; then
+		say "Claude Code not found ($cdir does not exist); Claude Code skill setup skipped."
+	else
+		skill_output=$("$dir/$name" setup claude --skills 2>"$tmp/claude-setup.err" </dev/null) || skill_status=$?
+		[ -z "$skill_output" ] || say "$skill_output"
+	fi
 	if [ "$skill_status" -ne 0 ]; then
 		say "Claude Code skill setup did not finish. Run topictree setup claude once Claude Code and the store are ready."
 	elif [ -s "$tmp/claude-setup.err" ]; then

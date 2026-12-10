@@ -2725,11 +2725,11 @@ if [ -f "$W/rel71/SHA256SUMS" ]; then
 	fi
 	OUT=$($TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
 	RC=$?
-	[ "$RC" = 0 ] && [ -x "$W/inst71local/topictree" ] && has "Run topictree setup claude" &&
+	[ "$RC" = 0 ] && [ -x "$W/inst71local/topictree" ] && has "Claude Code not found" && ! has "Run topictree setup claude" && ! has "did not finish" &&
 		ok "S71d offline install works without a saved store or Claude Code" || no "S71d ($RC)"
 	OUT=$(TT_STORE_DIR="$W/A" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
 	RC=$?
-	[ "$RC" = 0 ] && has "Run topictree setup claude" &&
+	[ "$RC" = 0 ] && has "Claude Code not found ($W/no-claude does not exist)" && ! has "Run topictree setup claude" && ! has "did not finish" &&
 		ok "S71e offline install works when Claude Code's folder is missing" || no "S71e ($RC)"
 	mkdir -p "$W/claude71"
 	printf '{"model":"custom"}\n' >"$W/claude71/settings.json"
