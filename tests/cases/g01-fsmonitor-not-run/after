@@ -1,4 +1,6 @@
 R=$(dirname "$1")
+TT="$(dirname "$0")/../../bin/topictree"
+GIT_TRACE="$R/trace" TT_STORE_DIR="$1" sh "$TT" status >/dev/null 2>&1
 for f in fsmonitor-ran trace; do
   if [ -e "$R/$f" ]; then echo "$f exists"; else echo "no $f"; fi
 done

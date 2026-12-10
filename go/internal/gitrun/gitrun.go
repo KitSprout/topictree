@@ -111,20 +111,19 @@ func AllLines(s string, n int) string {
 // TopicTree's git at another repository, index, configuration or program (an
 // SSH command among them, which would win over the folder's key). The hooks
 // keep them: git sets them for the hooks it runs.
-var RepoEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
-	"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX", "GIT_CONFIG",
+var RepoEnv = append(append([]string{}, LocationEnv...), "GIT_CONFIG",
 	"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_EXEC_PATH",
 	"GIT_TEMPLATE_DIR", "GIT_EXTERNAL_DIFF", "GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "GIT_PAGER",
-	"GIT_SSH", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT", "GIT_ASKPASS", "GIT_PROXY_COMMAND"}
+	"GIT_SSH", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT", "GIT_ASKPASS", "GIT_PROXY_COMMAND")
 
 // PathspecEnv are the settings that change how git reads the paths TopicTree
 // names (as globs, ignoring case), dropped in every command, the hooks'
 // checks included: git never sets them for a hook.
 var PathspecEnv = []string{"GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS", "GIT_LITERAL_PATHSPECS"}
 
-// LocationEnv are the settings that point git at another repository, index or
-// program of git's own; a call that reads the caller's environment on purpose
-// (the author a commit would carry) still drops them.
+// LocationEnv are the settings that point git at another repository or index; a call that
+// reads the caller's environment on purpose (the author a commit would carry)
+// still drops them.
 var LocationEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
 	"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX"}
 

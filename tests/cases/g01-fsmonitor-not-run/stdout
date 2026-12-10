@@ -1,6 +1,2 @@
-topictree 0.13.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
-remote: origin is set
-automatic sync: on
-last fetch: <seconds> s ago
-commits not pushed: 0
-files changed in the store folder and not checked in: lists/area.md (topictree checkin <path>… checks in an edit of yours; one that is not yours is left, and the user told)
+Reminder: topics/home.md exists; if this record changes what it says, edit it and run topictree checkin topics/home.md --why '<one line>'.
+Recorded note 20261127-093000-nas-0000 (records/2026-11/27/20261127-093000-nas-0000.md); pushed.
