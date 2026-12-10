@@ -434,7 +434,7 @@ var helpTable = []helpEntry{
 		Notes: []string{
 			"chat.yaml lies beside TopicTree's config file and holds dir (absolute, or starting with ~/) and run (the program, which may also start with ~/, and its fixed arguments), for example dir: ~/notes and run: [claude].",
 			"Every argument after chat goes to the program unchanged: topictree chat -c is claude -c in that folder. It works the same through a short command.",
-			"Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program.",
+			"Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program, nor do git's location variables (GIT_DIR and the like).",
 		},
 		Examples: []string{"topictree chat", "topictree chat -c"},
 	},
