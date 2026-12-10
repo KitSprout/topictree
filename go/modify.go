@@ -172,13 +172,16 @@ func rewriteKeys(base source, p, content string, changes []keyChange, who string
 		lines = append(append(append([]string{"---"}, add...), "---"), lines...)
 	default:
 		head = append([]string{}, head...)
+		// A cut's line is a line of the file as it was: the key's lines are
+		// looked up in that copy, while head moves as keys are rewritten.
+		orig := append([]string{}, head...)
 		for _, c := range changes {
 			from, to, n := keyExtent(head, c.key)
 			hv := before.FM.Header[c.key]
-			if n == 1 {
+			if of, ot, on := keyExtent(orig, c.key); on == 1 {
 				// A value a comment cuts short or leaves empty: its line is named.
 				for _, cut := range before.FM.cuts {
-					if cut.Line >= from+2 && cut.Line <= to+1 { // head[0] is the file's second line
+					if cut.Line >= of+2 && cut.Line <= ot+1 { // head[0] is the file's second line
 						return "", fmt.Sprintf("%s:%d: %s, so %s changes nothing in it: %s, and check it in with topictree checkin %s", p, cut.Line, cut.what(), who, cut.fix(), shellWords([]string{p}))
 					}
 				}
