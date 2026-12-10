@@ -2,5 +2,5 @@
 register_store "$1"
 new_store home "$R/home-store"
 rm -rf "$R/home-store"
-sed -i.bak "/^store.home=/d; /^cmd.home=/d" "$XDG_CONFIG_HOME/topictree/config"
+unregister_store home
 rm -f "$R/links/tth"

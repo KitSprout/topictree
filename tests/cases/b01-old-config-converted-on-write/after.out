@@ -1,0 +1,28 @@
+# Carried over from the file before 0.14.0:
+# the user's own note
+
+primary = work
+
+[unknown]
+foo = bar
+
+[store "main"]
+folder = <store>
+confirm_commands = on
+
+[store "work"]
+folder = <run>/work
+command = ttw
+confirm_commands = on
+
+[pr]
+gh = /opt/tools/gh
+gh_config = <run>/gh-config
+glab = /opt/tools/glab
+glab_config = <run>/glab-config
+glab_create = --allow-write
+
+[identity]
+<run>/other-claude = Other Name
+<run>/claude = claude-mac
+backup: the old file's bytes

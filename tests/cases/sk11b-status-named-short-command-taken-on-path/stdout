@@ -1,4 +1,4 @@
-topictree 0.13.0 (source <source>); store folder: <store> (from store.personal in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
+topictree 0.13.0 (source <source>); store folder: <store> (from [store "personal"] in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
 short command ttp: missing from <run>/links, and <run>/other/ttp on the PATH is another program, so init does not make it; choose another with topictree init --dir <store> --host nas --cmd <word>
 remote: origin is set
 automatic sync: on

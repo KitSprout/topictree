@@ -1,0 +1,1 @@
+topictree: the repository's topictree.yaml gives name: Bad_Name, which is not a store's name: lowercase letters, digits and hyphens, starting with a letter, at most 30 long (not all), such as personal or home; correct it in the repository, then run topictree init again. Nothing changed.

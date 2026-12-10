@@ -14,8 +14,11 @@
 
 1. 安裝指令（見 README 的「安裝」）。
 2. 在重開機後仍會保留的儲存位置上，建立一次資料庫資料夾：
-   `topictree init --dir <absolute path> --host <this machine's name> --remote <data repository URL> --branch <branch>`。
-   - `--dir` 會把路徑以 `store_dir=<path>`（設定裡為資料庫取了名稱的，以 `store.<name>=<path>`，見下方「一台機器上的多個資料庫」）存進 TopicTree 自己的設定檔 `<config folder>/topictree/config`（Linux 是 `~/.config` 或 `$XDG_CONFIG_HOME`；macOS 是 `~/Library/Application Support`；Windows 是 `%AppData%`）。之後每次呼叫都從那裡讀，`topictree status` 會說明路徑從哪裡來。之後對另一個資料夾執行 `init --dir` 時，如果那個資料庫的設定為它取了名稱，就把它加在第一個旁邊；只有在存下的資料夾已經不再是資料庫資料夾時，才會取代存下的路徑，並說明這一點。
+   `topictree init --host <this machine's name> --remote <data repository URL> --branch <branch>`。
+   - 不加 `--dir` 時，還沒有已存資料庫使用的 remote 會先 clone 到 `~/topictree`（Windows 是 `%USERPROFILE%\topictree`；不存在時會建立）裡的暫時資料夾，讀到資料庫的 `name:` 之後，再把資料夾改名為 `~/topictree/<name>`（沒有名稱的資料庫是 `main`）。同名的資料夾已經存在時，`init` 會停下，不覆蓋任何東西；clone 失敗或在改名之前被拒絕時，不會留下任何東西。被中斷的 `init` 留下的暫時資料夾，超過一小時後會由之後的 `init` 移除。`~/topictree` 本身是 git repo 或已存資料庫的資料夾時，`init` 拒絕這種放法。沒有 `--remote`，或 `--remote` 是已存資料庫的 remote 時，`init` 和以前一樣作用在那個已存資料庫上。
+   - `--dir <absolute path>` 把資料庫資料夾放到別處。資料庫應該放在專屬的上層資料夾裡，例如 `~/topictree`：TopicTree 會在資料庫資料夾旁邊放 `<name>.key`（資料庫資料夾的金鑰）和 `<name>.worktrees`（它的 worktree），專屬的上層資料夾讓它們放在一起，遠離你的專案，也遠離任何助手 session 的工作目錄。
+   - `--name <store name>` 為新的資料庫取名稱：`init` 寫入的 `topictree.yaml` 會有 `name: <store name>`。repo 已經有 `topictree.yaml` 時，除非 `--name` 和檔案裡的名稱相同，否則會被拒絕。`name:` 不是合格的資料庫名稱（小寫字母、數字和連字號，以字母開頭，最多 30 個字元）時，`init` 會說明這條規則並停下，而不是把它當成 store main。
+   - `init` 會把路徑存進 TopicTree 自己的設定檔 `<config folder>/topictree/config`（Linux 是 `~/.config` 或 `$XDG_CONFIG_HOME`；macOS 是 `~/Library/Application Support`；Windows 是 `%AppData%`），放在以資料庫自己的名稱（設定裡的 `name:`）命名的區段 `[store "<name>"]`；設定沒有取名稱的資料庫放在 `[store "main"]`，這樣的資料庫稱為 store main（見下方「TopicTree 的設定檔」與「一台機器上的多個資料庫」）。之後每次呼叫都從那裡讀，`topictree status` 會說明路徑從哪裡來（`from [store "main"] in <設定檔>`）。之後對另一個資料夾執行 `init` 時，會以它自己的名稱把它加在第一個旁邊；只有在存下的同名資料庫的資料夾已經不再是資料庫資料夾時，才會取代它，並說明這一點。
    - 主機名稱由小寫字母、數字和連字號組成；它會寫進在這裡寫入的每一筆紀錄的 id。
    - 分支是這個資料庫的機器寫入的那個分支，即設定的分支。
    - 在還沒有 `topictree.yaml` 的 repo 裡，`init` 會寫一份並 push：至少要給一次 `--owner <e-mail>`（每位會手動 commit 到資料庫的人的 commit e-mail）；找不到這台機器的時區時再加 `--timezone <zone>`。在已經有這個檔的 repo 裡，這兩個選項都會被拒絕：設定只能在使用者確認後變更。
@@ -27,15 +30,51 @@
    - **在 GitHub 上**，資料庫資料夾可以有自己的金鑰：`topictree setup key`（需要 OpenSSH 的 `ssh` 和 `ssh-keygen`）。它在資料庫資料夾旁邊產生一把 SSH 金鑰（`<store folder>.key/`，不在任何 repo 裡），印出公鑰和要加入公鑰的 repo 頁面，並以 exit 3 停下，直到 GitHub 接受這把金鑰為止。請手動在那個頁面加入一次，作為勾選「Allow write access」的 deploy key，然後再執行同一個指令：它會檢查這把金鑰能讀也能寫，確認後才讓資料庫資料夾改用它。在那之前，資料庫資料夾保留原本的憑證。GitHub 公布的主機金鑰已內建，而這把金鑰使用的 ssh 指令不讀取使用者自己的任何 ssh 設定。任何 session 都不會讀取或印出這把金鑰。
    - **在 GitLab 或其他主機上**，資料庫資料夾用機器已有的 git 登入來 fetch 和 push；`setup key` 在那裡會拒絕並說明原因。
 4. `topictree pr` 要用到主機的命令列工具。工具的位置只由使用者在環境變數或 TopicTree 的設定檔裡設定，所以 `topictree` 指令的任何選項都無法決定 TopicTree 要執行哪個程式。其他功能都不需要這個工具。
-   - 在 GitHub 上的資料庫（資料庫的 `host` 設定是 `github`，或沒寫）：從 PATH 找 `gh`，或用 `TOPICTREE_GH`（設定檔的 `gh`）指定的位置；gh 把登入資料放在別處時，用 `TOPICTREE_GH_CONFIG`（`gh_config`）指定 gh 的設定資料夾。只有在資料庫的遠端在 github.com，或 `topictree.yaml` 寫了 `host: github` 時，`init` 才會回報找到 `gh` 的位置（或找不到）；在其他主機上、且沒寫 `host` 的資料庫，不會有 `gh` 這一行。
-   - 在 GitLab 上的資料庫（`topictree.yaml` 裡寫 `host: gitlab`）：從 PATH 以 `glab` 這個名稱找 `glab` 或相容於 glab 的指令，或用 `TOPICTREE_GLAB`（`glab`）指定的位置；`TOPICTREE_GLAB_CONFIG`（`glab_config`）指定 glab 的設定資料夾。`TOPICTREE_GLAB_CREATE`（`glab_create`）放要額外傳給該工具 `mr create` 的選項，給需要 glab 沒有的選項的相容指令使用。**這裡寫的內容會原封不動傳給 `mr create`，排在 TopicTree 自己的選項之前**：指定別的專案、或讓 merge request 自動合併的選項都會真的生效，所以只寫那個工具需要的東西。用 glab 時請留空。
+   - 在 GitHub 上的資料庫（資料庫的 `host` 設定是 `github`，或沒寫）：從 PATH 找 `gh`，或用 `TOPICTREE_GH`（設定檔 `[pr]` 區段的 `gh`）指定的位置；gh 把登入資料放在別處時，用 `TOPICTREE_GH_CONFIG`（`[pr]` 的 `gh_config`）指定 gh 的設定資料夾。只有在資料庫的遠端在 github.com，或 `topictree.yaml` 寫了 `host: github` 時，`init` 才會回報找到 `gh` 的位置（或找不到）；在其他主機上、且沒寫 `host` 的資料庫，不會有 `gh` 這一行。
+   - 在 GitLab 上的資料庫（`topictree.yaml` 裡寫 `host: gitlab`）：從 PATH 以 `glab` 這個名稱找 `glab` 或相容於 glab 的指令，或用 `TOPICTREE_GLAB`（`[pr]` 的 `glab`）指定的位置；`TOPICTREE_GLAB_CONFIG`（`[pr]` 的 `glab_config`）指定 glab 的設定資料夾。`TOPICTREE_GLAB_CREATE`（`[pr]` 的 `glab_create`）放要額外傳給該工具 `mr create` 的選項，給需要 glab 沒有的選項的相容指令使用。**這裡寫的內容會原封不動傳給 `mr create`，排在 TopicTree 自己的選項之前**：指定別的專案、或讓 merge request 自動合併的選項都會真的生效，所以只寫那個工具需要的東西。用 glab 時請留空。
    - 工具自己保管它的登入。在 GitLab 上的資料庫，工具從資料庫資料夾的遠端讀取專案，所以資料庫資料夾除了 `origin` 還有別的遠端時，`topictree pr` 會停下。
 5. 把資料庫資料夾放在沒有 session 工作的地方：任何助手 session 的工作目錄（主要的，或用 `--add-dir` 加入的）都不能是資料庫資料夾、位於資料庫資料夾裡面或包含資料庫資料夾。資料 repo README 的「Where a machine's TopicTree folder goes」說明資料庫資料夾該放在哪裡；在助手的 shell 裡呼叫 `topictree` 時，工作目錄與資料庫資料夾重疊就會發出警告。資料庫資料夾的 worktree 放在它旁邊的 `<store folder>.worktrees/`，金鑰放在 `<store folder>.key/`。
 
 需要設定 `TOPICTREE_JOB` 或 `TOPICTREE_LOCK_WAIT` 的 job 或腳本，要在啟動前就在自己的環境裡設好。
 
-**Commit 名稱。** TopicTree 以資料庫的 `author` 名義 commit；資料庫沒有設定時，以 `TopicTree <host> <<host>@topictree.invalid>` 名義。在 Claude Code 裡，`topictree identity <name>` 為目前使用的設定資料夾（`CLAUDE_CONFIG_DIR`，或 `~/.claude`；這個資料夾必須已經存在）取一個專屬的名稱，由 1 到 40 個小寫字母、數字和連字號組成，以字母開頭：TopicTree 在它的 session 裡做的 commit 會帶有 `<name> <<name>@topictree.invalid>`，這樣就能分辨每個帳號的寫入。`topictree identity` 印出這個名稱，`--remove` 把它拿掉。名稱存在 TopicTree 的設定檔裡。
+**Commit 名稱。** TopicTree 以資料庫的 `author` 名義 commit；資料庫沒有設定時，以 `TopicTree <host> <<host>@topictree.invalid>` 名義。在 Claude Code 裡，`topictree identity <name>` 為目前使用的設定資料夾（`CLAUDE_CONFIG_DIR`，或 `~/.claude`；這個資料夾必須已經存在）取一個專屬的名稱，由 1 到 40 個小寫字母、數字和連字號組成，以字母開頭：TopicTree 在它的 session 裡做的 commit 會帶有 `<name> <<name>@topictree.invalid>`，這樣就能分辨每個帳號的寫入。`topictree identity` 印出這個名稱，`--remove` 把它拿掉。名稱存在 TopicTree 設定檔的 `[identity]` 區段，寫成一行 `<設定資料夾> = <name>`（例如 `/Users/you/.claude = claude-mac`）；資料夾以解析完符號連結後的路徑寫入。
 由助手執行時（在助手的 shell、job 或替它執行的指令裡），`topictree git -w <worktree> commit` 的 commit，以及在那裡 `merge`、`pull` 或完成合併時的 merge commit，作者與 committer 都是 `<name> <<name>@assistant.topictree.invalid>`，而不是 git 本身的身分：`<name>` 是設定資料夾的名稱；沒有名稱時是 `assistant-<host>`。它們的 hook 看到的也是同一個身分；不論 git 的簽署設定為何，這些 commit 都不簽署，因為那裡的金鑰是使用者的。檢查在 commit 時、在 `check -w` 裡和 push 時，都把這種 commit 當成助手的 commit。`assistant.topictree.invalid` 這個網域是保留的：`owners` 項目或 `author.email` 用了這個網域，就是 `check` 會回報的問題，寫入指令會停下，這個項目也不會被採用。不是助手執行時，worktree 的 commit 仍用 git 本身的身分。
+
+### TopicTree 的設定檔
+
+設定檔屬於這台機器：它從不同步，固定放在 `<config folder>/topictree/config`，沒有任何設定或環境變數可以搬動它。它是純文字，可以直接閱讀和手動編輯。`[...]` 這樣的一行開始一個區段，以 `#` 開頭的一行是註解，其他每一行都是 `key = value`（`=` 之後的整行內容，去掉前後空白；不加引號）。整台機器的設定放在最前面，接著每個資料庫一個區段，然後是 `topictree pr`、`topictree identity` 和使用紀錄的區段。範例（路徑與名稱為虛構）：
+
+```
+primary = work
+
+[store "work"]
+folder = /Users/you/topictree/work
+command = tw
+confirm_commands = on
+
+[store "main"]
+folder = /Users/you/topictree/main
+confirm_commands = on
+
+[pr]
+gh = /opt/homebrew/bin/gh
+
+[identity]
+/Users/you/.claude = Your Name
+
+[log]
+usage = off
+```
+
+- 資料庫的區段記錄資料庫資料夾（`folder`）、它的短指令（`command`，見下方「一台機器上的多個資料庫」）和 `confirm_commands`；`init` 為新資料庫寫入 `on`，之後保留原值。`topictree.yaml` 沒有 `name:` 的資料庫就是 store main：`[store "main"]`、`--store main`，`init` 對它執行過後短指令是 `ttm`。一台機器只有一個 store main，所以第二個沒有名稱的資料庫會被拒絕；有名稱的資料庫可以放在它旁邊。
+- 寫了兩次的區段當成一個區段讀；寫了兩次的鍵取最後一個值，執行時會在標準錯誤說明。一個資料庫寫了兩個不同的 `folder` 時會被拒絕，直到刪掉其中一行。
+- TopicTree 不認得的鍵會保留在 `[unknown]` 區段，絕不丟棄。
+
+**TopicTree 0.13 以前的設定檔。** 這些版本寫的是沒有區段的 `key=value` 行（`store_dir=<path>`、`store.<name>=<path>`、`cmd.<name>=<word>`、`primary=<name>`、`commit_name:<folder>=<name>`、`gh=<path>` 和其他 `pr` 的鍵）。每個指令都照原樣讀這種檔案：`store_dir` 就是 store main。第一個寫入設定檔的指令（`init`、`setup claude`、`identity`、`deinit`；安裝程式和 `upgrade` 會執行 `setup claude`）會轉換它：先把舊檔案複製到設定檔旁邊的 `backups/config-before-0.14.0`（第二份加上 `-2`，依此類推；絕不覆寫），再寫入區段，把使用者的註解行保留在最上面，並說明這件事。無法安全轉換時，什麼都不寫，舊檔案照常可用，每次執行都會在標準錯誤說明原因。0.13 版之後再加進已轉換檔案的行（回退後的 `store.<name>=`、`cmd.<name>=`）會照舊有的意思讀取，並在下次寫入時移進它們的區段。
+
+**回到 0.13。** 0.13 版在有區段的檔案裡找不到資料庫。要回去時，把 `backups/config-before-0.14.0` 還原成設定檔，再手動重做之後的變更（加入的資料庫、用 `identity` 存的名稱）。
+
+**資料庫資料夾放在哪裡。** 給資料庫一個專用的上層資料夾，例如 `~/topictree/`，每個資料庫資料夾以名稱放在裡面（`~/topictree/<name>`）：資料庫資料夾的 `<name>.worktrees/` 和 `<name>.key/` 放在它旁邊，所以它們會在一起、在其他專案之外，助理對話的工作目錄也不會碰巧包含它們。這個上層資料夾不要放在其他 repository 裡。放設定資料夾的 dotfiles repository 應忽略設定檔旁邊的 `backups/` 資料夾：裡面是設定檔的舊副本。設定檔是指向這種 repository 的符號連結時，它會保持是連結：TopicTree 寫入它指向的檔案。
 
 ### 離線安裝
 
@@ -51,9 +90,10 @@ sh install.sh --from ./release
 
 一台機器可以放好幾個資料庫，每個資料庫有自己的資料庫資料夾，例如一個個人資料庫和一個家庭資料庫。每個資料庫在自己的 `topictree.yaml` 裡為自己取名稱：`name: <name>`（小寫字母、數字和連字號，以字母開頭，最多 30 個字元），這樣它在每台機器上都是同一個名稱；它的 `about` 幾行說明它放什麼。
 
-- 對設定裡取了名稱的資料庫執行 `topictree init --dir <folder> …`，會把 `store.<name>=<folder>` 存進 TopicTree 的設定檔，放在已經存下的資料庫旁邊。第二個資料庫需要名稱；一個名稱或一個資料夾只存一次；`init` 絕不會把已存下的資料庫從設定檔裡拿掉：它會在變更任何東西之前拒絕，並說明接下來怎麼做。只有資料夾已經不再是資料庫資料夾的已存資料庫才會被取代，`init` 也會說明這一點。
-- 其中一個資料庫是主要資料庫：沒有指名資料庫的指令就在它裡面執行。`topictree init … --primary` 將具名資料庫設為主要資料庫（設定檔裡的 `primary=<name>`）。機器上只有一個資料庫時，預設使用它。有兩個以上的資料庫卻沒有主要資料庫時，沒有指名資料庫的指令會被拒絕。
-- 每個有名稱的資料庫都有一個短指令，是 `init` 在程式旁邊建立的、指向 `topictree` 的連結：`tt` 加上資料庫名稱的第一個字母（`home` 是 `tth`，`personal` 是 `ttp`），或是 `--cmd <word>` 指定的字。`tth <command> …` 就是 `topictree <command> … --store home`，而 `tt` 用於主要資料庫或唯一的資料庫。只有一個資料庫時，有無名稱都會取得 `tt`。可以在已初始化的資料庫重新執行 `topictree init --dir <folder> --host <name>`，重建遺失的短指令。顯示中的資料庫的短指令遺失、被別的檔案佔用、是指向別處的連結，或從 PATH 執行到另一個同名程式時，`status` 會印出一行說明，並附上該怎麼做：這個重新執行的指令，或在 PATH 上另一個程式已用了這個字時改用 `--cmd <word>`。另一個資料庫、那裡已有的檔案，或 PATH 上另一個程式已經使用的字會被拒絕。`setup claude` 會為 PATH 上指向 TopicTree 的短指令加入權限項目。它會允許 `Bash(tth *)` 等項目，並在 `topictree` 會詢問時同樣詢問。在 Windows 上，建立符號連結需要多數使用者沒有的權限，所以這個指令是硬連結，`topictree` 更新後它仍指向舊程式：更新後再執行一次 `init`。
+- `topictree init …` 會把資料庫以 `[store "<name>"]` 存進 TopicTree 的設定檔，放在已經存下的資料庫旁邊；設定沒有取名稱的資料庫是 store main。不加 `--dir` 時，它的資料夾是 `~/topictree/<name>`。一個名稱或一個資料夾只存一次，所以 store main 旁邊的第二個沒有名稱的資料庫會被拒絕；`init` 絕不會把已存下的資料庫從設定檔裡拿掉：它會在變更任何東西之前拒絕，並說明接下來怎麼做。只有資料夾已經不再是資料庫資料夾的已存資料庫才會被取代，`init` 也會說明這一點。
+- 資料庫的名稱可以改變：之後在 `topictree.yaml` 加上、修改或拿掉 `name:`。資料夾不會改名。`topictree status` 會指出這件事（`store main's topictree.yaml now names it home; topictree init --store main --host <host> renames it here (the folder stays where it is).`），對這個資料庫再執行一次 `init` 就會把它的區段改名：資料夾和 `confirm_commands` 不變，`primary` 跟著改，由舊名稱產生的短指令（`ttm`）換成新名稱的（`tth`）；用 `--cmd` 選的短指令會保留。新名稱已被另一個已存資料庫使用時會被拒絕。無法讀取的 `topictree.yaml`（不是有效的 YAML、不是一般檔案、最上層不是 `key: value` 設定，或沒有 `format: 3`）讀不出名稱；在名稱有影響的地方，`init` 會拒絕並指出問題，在修正之前什麼都不改：已存的資料庫、沒有 `--dir`（資料夾以資料庫名稱命名），以及給了 `--name` 時。尚未存過、以 `--dir` 指定資料夾的資料庫，會以 store main 設定，讓 `topictree check` 指出問題，再用 `topictree checkin topictree.yaml` 修復。
+- 其中一個資料庫是主要資料庫：沒有指名資料庫的指令就在它裡面執行。`topictree init … --primary` 將資料庫設為主要資料庫（設定檔裡的 `primary = <name>`），store main 也可以。機器上只有一個資料庫時，預設使用它。有兩個以上的資料庫卻沒有主要資料庫時，沒有指名資料庫的指令會被拒絕。
+- 每個資料庫都有一個短指令，是 `init` 在程式旁邊建立的、指向 `topictree` 的連結：`tt` 加上資料庫名稱的第一個字母（`home` 是 `tth`，`personal` 是 `ttp`，store main 是 `ttm`），或是 `--cmd <word>` 指定的字。`tth <command> …` 就是 `topictree <command> … --store home`，而 `tt` 用於主要資料庫或唯一的資料庫。舊版存下的 store main 保留它的 `tt`，下次 `init` 對它執行時再取得 `ttm`。可以在已初始化的資料庫重新執行 `topictree init --dir <folder> --host <name>`，重建遺失的短指令。顯示中的資料庫的短指令遺失、被別的檔案佔用、是指向別處的連結，或從 PATH 執行到另一個同名程式時，`status` 會印出一行說明，並附上該怎麼做：這個重新執行的指令，或在 PATH 上另一個程式已用了這個字時改用 `--cmd <word>`。另一個資料庫、那裡已有的檔案，或 PATH 上另一個程式已經使用的字會被拒絕；但對一個已存、卻還沒存下短指令的資料庫（舊版存下的 store main）再次執行 `init` 且沒有給 `--cmd` 時，預設的字已被佔用就不建立，`init` 繼續執行並說明原因（`note: store main's short command would be ttm, and …; init makes none (choose one with --cmd <word>).`）。`setup claude` 會為 PATH 上指向 TopicTree 的短指令加入權限項目。它會允許 `Bash(tth *)` 等項目，並在 `topictree` 會詢問時同樣詢問。在 Windows 上，建立符號連結需要多數使用者沒有的權限，所以這個指令是硬連結，`topictree` 更新後它仍指向舊程式：更新後再執行一次 `init`。
 - 在指令名稱之後加 `--store <name>` 指名資料庫：`topictree add note --topic boiler --store home`。放在指令名稱之前會被拒絕，這樣比對指令名稱的權限項目總是看得到這個指令。`--store all` 會在每個資料庫裡依序執行一個讀取指令（`now`、`log`、`find`、`topic list`、`settings`、`check`、`status`），每個資料庫前面有一行說明是哪個資料庫；寫入或 `--json` 只指名一個資料庫。
 - 有兩個以上的資料庫時，寫入的最後一句會說明寫進了哪個資料庫，TopicTree 印出的每個指令都帶有 `--store <name>`，提案也會記住它是在哪個資料庫裡建立的：在別的資料庫執行 `confirm`、`discard` 或 `status <id>`，會說明是哪個資料庫存著它。`topictree status` 會說明它顯示的是哪個資料庫，以及這台機器上的其他資料庫。因為資料庫缺少某個主題、頁面種類或 id 而拒絕時，會說明是哪個資料庫有它，附上它的 `--store`，並且不建議在這個資料庫 `topic add`。
 - 資料庫把給助手的規則放在自己 repository 的一個檔案裡，由 `topictree.yaml` 的 `rules: <path>` 指定（一個短檔案：最多約 200 行）。修改這個檔案需要使用者確認，就像修改設定一樣。`topictree rules --store <name>` 會印出這個資料庫的 `about` 幾行，以及資料庫資料夾目前 commit 上的規則；它不 fetch，而且一定以 0 結束，印不出來時會說明原因。
@@ -149,7 +189,7 @@ run: [claude]       # 程式與固定放在前面的參數
 | 同步 | `sync`、`sync off`、`sync on`、`resolve`、`resolve --drop <n>` |
 | 檢查 | `check [--full]`、`check -w <worktree>`、`check file`、`check --staged`、`check changes`、`scan`、`repair <id or path>` |
 | 分支 | `worktree add\|list\|remove`、`git [-w <worktree>] <command>`、`pr create\|list\|view\|drop` |
-| 設定 | `init`、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
+| 設定 | `init [--dir <folder>] [--name <store name>]`（不加 `--dir` 時，新的資料庫放在 `~/topictree/<name>`）、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
 
 - 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`。否則遇到一直開著的 pipe 會一直等待；stdin 是開著但沒有內容的 socket 時（例如某些助手的 shell），約一秒後會在沒有文字的情況下繼續，並說明這件事。
 - `--set <key>=<value>` 設定資料庫宣告的欄位，`<key>=` 則清空它；狀態一律寫成 `--set state=<s>`，不論資料庫把它的狀態欄位叫什麼。
@@ -211,7 +251,7 @@ publish:
 
 立即執行時，子行程沿用 stdin、stdout 和 stderr。結束碼直接傳回，含義依子行程的慣例。找不到或無法啟動程式時傳回 127，包括相對路徑指向的程式不存在時。相對路徑無效或含有符號連結時會拒絕執行，並傳回 1。在 Unix 上因訊號終止時傳回 128 加上訊號編號。TopicTree 自己的診斷會寫到 stderr，並以 `topictree:` 開頭。立即執行時會使用資料庫目前的 checkout，無須鎖定資料庫，也不會 fetch 或執行整體資料庫檢查。建立和取用提案時會執行一般的資料庫設定檢查並取得鎖，啟動子行程前會釋放鎖。
 
-TopicTree 將 `TOPICTREE_STORE` 設為所選資料庫的名稱（未命名時為空）、`TOPICTREE_STORE_DIR` 設為它的絕對路徑、`TOPICTREE_COMMAND` 設為指令名稱，並將 `TOPICTREE_COMMAND_FILE` 設為來源檔案的路徑。`TOPICTREE_DEPTH` 從 1 開始，深度 5 的子行程不能再啟動另一個自訂指令。`TOPICTREE_BY` 的值為 `agent` 或 `job:<name>`，使用者直接呼叫時為空。巢狀呼叫 TopicTree 預設沿用繼承的資料庫絕對路徑，即使指令變更設定檔的位置也是如此。明確指定 `--store` 時，則會從巢狀呼叫的設定檔選取資料庫。巢狀呼叫會保留原本的助手或 job 身分，即使由使用者確認後才執行也一樣。巢狀寫入依各自的路由與檢查執行。`confirm` 和 `discard` 必須在自訂指令之外執行，`batch` 只接受它支援的內建寫入指令。
+TopicTree 將 `TOPICTREE_STORE` 設為所選資料庫的名稱（store main 為 `main`；只有 `TT_STORE_DIR` 指定、而設定檔沒有存下的資料夾才為空）、`TOPICTREE_STORE_DIR` 設為它的絕對路徑、`TOPICTREE_COMMAND` 設為指令名稱，並將 `TOPICTREE_COMMAND_FILE` 設為來源檔案的路徑。`TOPICTREE_DEPTH` 從 1 開始，深度 5 的子行程不能再啟動另一個自訂指令。`TOPICTREE_BY` 的值為 `agent` 或 `job:<name>`，使用者直接呼叫時為空。巢狀呼叫 TopicTree 預設沿用繼承的資料庫絕對路徑，即使指令變更設定檔的位置也是如此。明確指定 `--store` 時，則會從巢狀呼叫的設定檔選取資料庫。巢狀呼叫會保留原本的助手或 job 身分，即使由使用者確認後才執行也一樣。巢狀寫入依各自的路由與檢查執行。`confirm` 和 `discard` 必須在自訂指令之外執行，`batch` 只接受它支援的內建寫入指令。
 
 #### 誰會被詢問，以及使用哪份檔案
 

@@ -171,6 +171,7 @@ type Settings struct {
 	Loc         *time.Location
 	Language    string
 	Name        string   // the store's name, the same on every machine: what --store and the config file name it by
+	BadName     string   // a name: written that is not a store's name, as written (init refuses it)
 	Rules       string   // the file of the store's rules for assistants, a path in the store; "" for none
 	Commands    string   // the store's commands file; "" when the setting cannot be used
 	Removable   bool     // remove_records: true: repair <id> --remove may remove a valid record, as a proposal the user confirms
@@ -671,10 +672,16 @@ func (l *loader) top(root *yaml.Node) {
 		}
 	}
 	if v := get("name"); v != nil {
-		if t, ok := l.text(v, "name", "the store has no name"); ok {
+		if t, ok := l.text(v, "name", "the store has no name"); !ok {
+			s.BadName = shapeOf(v) // a list or a map
+			if v.Kind == yaml.ScalarNode {
+				s.BadName = strconv.Quote(v.Value) // control characters
+			}
+		} else {
 			if storeNameOK(t) {
 				s.Name = t
 			} else {
+				s.BadName = t
 				l.add(v.Line, "value", "name", t, "a store's name", "lowercase letters, digits and hyphens, starting with a letter, at most 30 long (not all), such as personal or home", "the store has no name")
 			}
 		}

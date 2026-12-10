@@ -71,7 +71,10 @@ func TestSetupCheckNamesLocalCommandsEntry(t *testing.T) {
 	t.Setenv(storeDirEnv, "")
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	if _, _, err := userconf.Save("store_dir", store); err != nil {
+	if _, err := userconf.Update(func(f *userconf.File) error {
+		f.PutStore(userconf.Store{Name: "main", Folder: store})
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	want := "  ask: Edit(" + rulePath(localCommandsFile()) + ")\n"
@@ -201,14 +204,20 @@ func TestConfigConcurrent(t *testing.T) {
 	isolateConfig(t)
 	done := make(chan error)
 	for i := 0; i < 24; i++ {
-		go func(i int) { _, _, err := userconf.Save("k"+string(rune('a'+i)), "v"); done <- err }(i)
+		go func(i int) {
+			_, err := userconf.Update(func(f *userconf.File) error {
+				f.Set("identity", "/k"+string(rune('a'+i)), "v")
+				return nil
+			})
+			done <- err
+		}(i)
 	}
 	for i := 0; i < 24; i++ {
 		if err := <-done; err != nil {
 			t.Fatal(err)
 		}
 	}
-	if n := len(userconf.Read()); n != 24 {
+	if n := len(userconf.Load().Keys("identity")); n != 24 {
 		t.Errorf("%d keys kept of 24", n)
 	}
 }
@@ -283,7 +292,7 @@ func TestSessionName(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", d)
 	t.Setenv("CLAUDECODE", "")
 	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "")
-	if _, _, err := userconf.Save(nameKey(d), "claude-mac"); err != nil {
+	if _, err := userconf.Update(func(f *userconf.File) error { f.Set("identity", nameKey(d), "claude-mac"); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if n := sessionName(); n != "" {
@@ -293,7 +302,7 @@ func TestSessionName(t *testing.T) {
 	if n := sessionName(); n != "claude-mac" {
 		t.Errorf("in Claude Code: %q", n)
 	}
-	if _, _, err := userconf.Save(nameKey(d), "Claude Mac"); err != nil {
+	if _, err := userconf.Update(func(f *userconf.File) error { f.Set("identity", nameKey(d), "Claude Mac"); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if n := sessionName(); n != "" {
@@ -314,7 +323,14 @@ func isolateConfig(t *testing.T) string {
 // a config file that cannot be read is never replaced.
 func TestConfigLockAndUnreadableFile(t *testing.T) {
 	isolateConfig(t)
-	if _, _, err := userconf.Save("store_dir", "/data/a"); err != nil {
+	save := func() error {
+		_, err := userconf.Update(func(f *userconf.File) error { f.Set("identity", "/k", "v"); return nil })
+		return err
+	}
+	if _, err := userconf.Update(func(f *userconf.File) error {
+		f.PutStore(userconf.Store{Name: "main", Folder: "/data/a"})
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	f := userconf.Path()
@@ -324,7 +340,7 @@ func TestConfigLockAndUnreadableFile(t *testing.T) {
 	if err := os.Symlink(other, f+".lock"); err != nil {
 		t.Skip("no symbolic links here")
 	}
-	if _, _, err := userconf.Save("k", "v"); err == nil {
+	if err := save(); err == nil {
 		t.Error("a link at the lock's path was taken")
 	}
 	if b, _ := os.ReadFile(other); string(b) != "keep this line\n" {
@@ -332,7 +348,7 @@ func TestConfigLockAndUnreadableFile(t *testing.T) {
 	}
 	_ = os.Remove(f + ".lock")
 	if err := os.Link(other, f+".lock"); err == nil { // a hard link too
-		if _, _, err := userconf.Save("k", "v"); err == nil {
+		if err := save(); err == nil {
 			t.Error("a hard link at the lock's path was taken")
 		}
 		if b, _ := os.ReadFile(other); string(b) != "keep this line\n" {
@@ -345,11 +361,11 @@ func TestConfigLockAndUnreadableFile(t *testing.T) {
 	}
 	_ = os.Chmod(f, 0)
 	defer os.Chmod(f, 0o644)
-	if _, _, err := userconf.Save("k", "v"); err == nil {
+	if err := save(); err == nil {
 		t.Error("an unreadable config file was replaced")
 	}
 	_ = os.Chmod(f, 0o644)
-	if userconf.Read()["store_dir"] != "/data/a" {
+	if s, _ := userconf.Load().Store("main"); s.Folder != "/data/a" {
 		t.Error("the config file lost a key")
 	}
 }
@@ -363,17 +379,17 @@ func TestNameOfSameFolder(t *testing.T) {
 	dir := filepath.Join(d, "claude")
 	_ = os.Mkdir(dir, 0o755)
 	other := d + string(filepath.Separator) + "." + string(filepath.Separator) + "claude"
-	if ks, n := nameOf(dir, map[string]string{"commit_name:" + other: "older"}); n != "older" || len(ks) != 1 {
+	if ks, n := nameOf(dir, identityFile(other, "older")); n != "older" || len(ks) != 1 {
 		t.Errorf("another spelling: %v %s", ks, n)
 	}
 	link := filepath.Join(d, "link")
 	if err := os.Symlink(dir, link); err == nil {
-		if ks, n := nameOf(dir, map[string]string{"commit_name:" + link: "older"}); n != "" || len(ks) != 0 {
+		if ks, n := nameOf(dir, identityFile(link, "older")); n != "" || len(ks) != 0 {
 			t.Errorf("a saved link was followed: %v %s", ks, n)
 		}
 	}
 	gone := filepath.Join(d, "gone")
-	if _, n := nameOf(gone, map[string]string{"commit_name:" + gone: "x"}); n != "" {
+	if _, n := nameOf(gone, identityFile(gone, "x")); n != "" {
 		t.Errorf("a missing folder kept its name %q", n)
 	}
 }
@@ -531,5 +547,22 @@ func TestMergeOld013Settings(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(f); !strings.Contains(string(got), `"model": "custom"`) && !strings.Contains(string(got), `"model":"custom"`) {
 		t.Errorf("model changed: %s", got)
+	}
+}
+
+// setup claude converts an old config file first and says so once.
+func TestSetupClaudeConverts(t *testing.T) {
+	isolateConfig(t)
+	writeConfig(t, "store_dir=/data/a\n")
+	out := stdoutOf(t, "", func() { convertConfig() })
+	got := readConfig(t)
+	if !strings.Contains(got, `[store "main"]`) {
+		t.Errorf("not converted:\n%s", got)
+	}
+	if n := strings.Count(out, "Converted "+userconf.Path()+" to the sectioned format; the file before is kept at "); n != 1 {
+		t.Errorf("conversion line printed %d times:\n%s", n, out)
+	}
+	if out := stdoutOf(t, "", func() { convertConfig() }); out != "" {
+		t.Errorf("a second run said %q", out)
 	}
 }

@@ -726,7 +726,7 @@ func noProposalHere(id string) {
 		stores, _ := registry()
 		here := chooseStore()
 		for _, s := range stores {
-			if s.name == "" || filepath.Clean(s.dir) == filepath.Clean(here.dir) {
+			if filepath.Clean(s.dir) == filepath.Clean(here.dir) {
 				continue
 			}
 			if fi, err := os.Stat(filepath.Join(s.dir, ".git", "topictree", "proposals", id)); err == nil && fi.Mode().IsRegular() {

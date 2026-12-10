@@ -1,0 +1,1 @@
+A folder ~/topictree/<name> that is there already stops init without --dir, which names it and --dir; the clone in the temporary folder is removed and the existing folder is left as it was.

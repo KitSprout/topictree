@@ -1,0 +1,9 @@
+store main's topictree.yaml now names it home; topictree init --store main --host nas renames it here (the folder stays where it is).
+primary = home
+
+[store "home"]
+folder = <run>/main-store
+command = tth
+confirm_commands = on
+links before: tt ttm 
+links after: tt tth 

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -14,22 +15,23 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 	"topictree/internal/atomicfile"
 	"topictree/internal/userconf"
 )
 
-// Several stores on one machine. TopicTree's config file names each store
-// folder by the store's own name, the name: of its topictree.yaml
-// (store.<name>=<folder>), and, with two or more stores, the primary store
-// (primary=<name>), which a call uses when it names none; until one is set, a
-// call that names no store is refused. store_dir=<folder> is a store without
-// a name: the one store of a machine, as every machine had before names. A
-// call names a store with --store <name> after its command word, so that an
-// option never stands before the word a permission entry matches.
+// Several stores on one machine. TopicTree's config file has a section per
+// store folder, named by the store's own name, the name: of its
+// topictree.yaml ([store "<name>"] with folder = <folder>); a store whose
+// topictree.yaml gives no name is store main. With two or more stores, the
+// primary store (primary = <name>) is the one a call uses when it names none;
+// until one is set, a call that names no store is refused. A call names a
+// store with --store <name> after its command word, so that an option never
+// stands before the word a permission entry matches.
 
 // storeEntry is one store the config file names.
 type storeEntry struct {
-	name string // "" for store_dir
+	name string // never "" for a store of the config file
 	dir  string
 }
 
@@ -42,51 +44,41 @@ var callStore struct {
 	given bool
 }
 
-// registry reads the stores the config file names, the unnamed one first and
-// the others by name, and the primary store's name as written.
-func registry() (stores []storeEntry, primary string) {
-	ls, err := userconf.Lines()
-	if err != nil || userconf.Path() == "" {
-		return nil, ""
-	}
-	return registryOf(ls)
+// configWarned is set once the config file's warnings were printed.
+var configWarned bool
+
+// loadConfig reads the config file, printing what it found odd on standard
+// error once per run.
+func loadConfig() *userconf.File {
+	f := userconf.Load()
+	warnConfig(func() *userconf.File { return f })
+	return f
 }
 
-// registryOf reads the stores named by the config file's lines.
-func registryOf(ls []string) (stores []storeEntry, primary string) {
-	unnamed := ""
-	for _, l := range ls {
-		t := strings.TrimSpace(l)
-		if t == "" || strings.HasPrefix(t, "#") {
-			continue
-		}
-		k, v, ok := strings.Cut(t, "=")
-		if !ok {
-			continue
-		}
-		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-		switch {
-		case k == "store_dir" && v != "":
-			unnamed = v
-		case k == "primary":
-			primary = v
-		case strings.HasPrefix(k, "store.") && v != "" && storeNameOK(strings.TrimPrefix(k, "store.")):
-			stores = append(stores, storeEntry{strings.TrimPrefix(k, "store."), v})
+// registry reads the stores the config file names, by name, and the primary
+// store's name as written.
+func registry() (stores []storeEntry, primary string) {
+	if userconf.Path() == "" {
+		return nil, ""
+	}
+	f := loadConfig()
+	return storesOf(f), f.Primary()
+}
+
+// storesOf lists the stores of a config file that have a folder.
+func storesOf(f *userconf.File) []storeEntry {
+	var stores []storeEntry
+	for _, s := range f.Stores() {
+		if s.Folder != "" {
+			stores = append(stores, storeEntry{s.Name, s.Folder})
 		}
 	}
-	sort.SliceStable(stores, func(i, j int) bool { return stores[i].name < stores[j].name })
-	if unnamed != "" {
-		same := false
-		for _, s := range stores {
-			if filepath.Clean(s.dir) == filepath.Clean(unnamed) {
-				same = true
-			}
-		}
-		if !same {
-			stores = append([]storeEntry{{"", unnamed}}, stores...)
-		}
-	}
-	return stores, primary
+	return stores
+}
+
+// storeFrom is where a store's folder path came from, for messages.
+func storeFrom(name string) string {
+	return `[store "` + name + `"] in ` + userconf.Path()
 }
 
 // storeNameOK says whether a word can be a store's name: lowercase letters,
@@ -134,7 +126,7 @@ func takeStoreOpt(rest []string) []string {
 // choose it.
 type chosenStore struct {
 	dir, from string // the folder, and where its path came from
-	name      string // the store's name, "" for a store without one
+	name      string // the store's name; "" only for a folder the switch names that the config file does not
 	primary   bool   // the machine's primary store (or its one store)
 	multi     bool   // the machine has two or more stores
 	err       string // why no store can be chosen
@@ -147,13 +139,13 @@ var chosenCache *chosenStore
 var printStore string
 
 // effectivePrimary is the primary store's name: its one store's, or the
-// primary= line's while it names a store of the config file.
+// primary line's while it names a store of the config file.
 func effectivePrimary(stores []storeEntry, primary string) string {
 	if len(stores) == 1 {
 		return stores[0].name
 	}
 	for _, s := range stores {
-		if s.name != "" && s.name == primary {
+		if s.name == primary {
 			return primary
 		}
 	}
@@ -201,17 +193,16 @@ func chooseStore() chosenStore {
 			return c
 		}
 		for _, s := range stores {
-			if s.name != "" && s.name == callStore.name {
-				c.dir, c.from, c.name = s.dir, "store."+s.name+" in "+userconf.Path(), s.name
+			if s.name == callStore.name {
+				c.dir, c.from, c.name = s.dir, storeFrom(s.name), s.name
 				c.primary = s.name == prim
+				c.refuseTwoFolders()
 				return c
 			}
 		}
 		switch {
 		case len(stores) == 0:
 			c.err = fmt.Sprintf("--store %s names no store: no store is saved on this machine; topictree init --dir <folder> --host <name> --remote <url> --branch <branch> sets one up. Nothing written.", callStore.name)
-		case len(stores) == 1 && stores[0].name == "":
-			c.err = fmt.Sprintf("--store %s names no store: this machine has one store, %s, and its topictree.yaml gives it no name; leave --store out. Nothing written.", callStore.name, stores[0].dir)
 		default:
 			c.err = fmt.Sprintf("--store %s names no store on this machine; its stores: %s. Nothing written.", callStore.name, storeList(stores, prim))
 		}
@@ -223,16 +214,15 @@ func chooseStore() chosenStore {
 	case len(stores) == 1:
 		s := stores[0]
 		c.dir, c.name, c.primary = s.dir, s.name, true
-		c.from = "store_dir in " + userconf.Path()
-		if s.name != "" {
-			c.from = "store." + s.name + " in " + userconf.Path()
-		}
+		c.from = storeFrom(s.name)
+		c.refuseTwoFolders()
 		return c
 	}
 	for _, s := range stores {
-		if s.name != "" && s.name == prim {
+		if s.name == prim {
 			c.dir, c.name, c.primary = s.dir, s.name, true
-			c.from = "store." + s.name + " in " + userconf.Path() + ", the primary store"
+			c.from = storeFrom(s.name) + ", the primary store"
+			c.refuseTwoFolders()
 			return c
 		}
 	}
@@ -240,15 +230,30 @@ func chooseStore() chosenStore {
 	return c
 }
 
+// refuseTwoFolders refuses the chosen store when a hand-edited config file
+// gives it two different folders.
+func (c *chosenStore) refuseTwoFolders() {
+	if why := twoFolders(c.name); why != "" {
+		c.err = why + " Nothing written."
+		c.dir, c.from = "", ""
+	}
+}
+
+// twoFolders is "" or the refusal of a store a hand-edited config file gives
+// two different folders, without its closing sentence.
+func twoFolders(name string) string {
+	if why := loadConfig().StoreErr(name); why != "" {
+		return why + "; keep one folder line in its section."
+	}
+	return ""
+}
+
 // storeList names the stores with their folders, the primary marked.
 func storeList(stores []storeEntry, prim string) string {
 	var out []string
 	for _, s := range stores {
-		n := s.name
-		if n == "" {
-			n = "(no name)"
-		}
-		if s.name != "" && s.name == prim {
+		n := "store " + s.name
+		if s.name == prim {
 			n += " (primary)"
 		}
 		out = append(out, n+" at "+s.dir)
@@ -334,104 +339,112 @@ func isStoreFolder(dir string) bool {
 // initPlan is what init keeps in the config file for the store folder it
 // sets up, decided before anything changes.
 type initPlan struct {
-	name     string // the store's name, from its topictree.yaml; "" for none
+	name     string // the store's name: its topictree.yaml's, main for none
+	unnamed  bool   // its topictree.yaml gives no name
 	withDir  bool   // init --dir: the folder's path is saved
 	primary  bool   // init --primary
-	drop     []string
-	replaced string // the folder of a store that is gone, whose line the new one replaces
+	replaced string // the folder of a store that is gone, whose section the new one takes
 	cmd      string // the store's short command
 	oldCmd   string // the short command it had, when --cmd gives another
+	rename   string // the name the folder is saved under, when its topictree.yaml now names it another
+	cmdNote  string // why the store gets no short command, when its default word is taken
+	saved    bool   // the folder is saved already: init runs on it again
 }
 
 // planInit decides how init registers the store folder dir, whose
-// topictree.yaml gives name, and refuses what would put a registered store
-// out of the config file: a second store is added by its name beside the
-// first, and a name or a folder is registered once.
-func planInit(dir string, withDir bool, name string, primary, fresh bool, cmdWord string) initPlan {
-	p := initPlan{name: name, withDir: withDir, primary: primary}
+// topictree.yaml gives yamlName ("" for a store called main; nameRead false
+// when the file could not be read, so a saved name is never changed), and refuses what
+// would put a registered store out of the config file: a second store is
+// added by its name beside the first, and a name or a folder is registered
+// once.
+func planInit(dir string, withDir bool, yamlName string, nameRead, primary, fresh bool, cmdWord, cmdLeft string) initPlan {
+	name := storeName(yamlName)
+	p := initPlan{name: name, unnamed: yamlName == "", withDir: withDir, primary: primary}
 	left := " Nothing changed."
 	if fresh {
 		left = " The clone is left there."
 	}
-	p.planCmd(cmdWord, left)
-	if primary && name == "" {
-		die("--primary makes a store with a name the primary store, and %s gives this one none; its owner adds name: <name> to it (topictree checkin %s, which the user confirms).%s", settingsFile, settingsFile, left)
+	if why := twoFolders(name); why != "" {
+		die("%s%s", why, left)
 	}
 	stores, _ := registry()
-	if !withDir {
-		if primary {
-			found := false
-			for _, s := range stores {
-				if s.name == name && filepath.Clean(s.dir) == filepath.Clean(dir) {
-					found = true
-				}
-			}
-			if !found {
-				die("--primary makes a store this machine has saved the primary store, and store %s is not saved here; run topictree init --dir %s --host <name> --primary.%s", name, dir, left)
-			}
+	// a folder saved under another name than its topictree.yaml's now is
+	// renamed: the name was added, changed or taken out
+	for _, s := range stores {
+		if nameRead && filepath.Clean(s.dir) == filepath.Clean(dir) && s.name != name {
+			p.rename = s.name
+		}
+	}
+	if p.rename != "" {
+		if why := twoFolders(p.rename); why != "" {
+			die("%s%s", why, left)
+		}
+	}
+	if withDir || p.rename != "" || isSaved(name, dir) {
+		if cmdLeft == "" {
+			cmdLeft = left
+		}
+		p.saved = p.rename != "" || isSaved(name, dir)
+		p.planCmd(cmdWord, cmdLeft) // a folder the switch names gets no short command
+	}
+	if !withDir && p.rename == "" {
+		if primary && !isSaved(name, dir) {
+			die("--primary makes a store this machine has saved the primary store, and store %s is not saved here; run topictree init --dir %s --host <name> --primary.%s", name, dir, left)
 		}
 		return p
 	}
 	for _, s := range stores {
-		if filepath.Clean(s.dir) != filepath.Clean(dir) {
+		if filepath.Clean(s.dir) == filepath.Clean(dir) || s.name != name {
 			continue
 		}
-		switch {
-		case s.name == name:
-			return p // init run again on a saved store
-		case s.name == "":
-			p.drop = append(p.drop, "store_dir") // the store has a name now
-		default:
-			die("%s is saved on this machine as store %s, and its %s now names it %s; take it off first (topictree deinit --store %s), then run topictree init --dir again.%s", dir, s.name, settingsFile, orNone(name), s.name, left)
+		if !isStoreFolder(s.dir) {
+			p.replaced = s.dir
+			continue
 		}
-	}
-	var others []storeEntry
-	for _, s := range stores {
-		if filepath.Clean(s.dir) != filepath.Clean(dir) {
-			others = append(others, s)
+		if p.rename != "" {
+			now := "now names it " + name
+			if yamlName == "" {
+				now = "now gives it no name, which makes it store main"
+			}
+			die("store %s's %s %s, and store %s is saved on this machine at %s already, and a machine holds a store once; take that one off first (topictree deinit --store %s), then run topictree init again.%s", p.rename, settingsFile, now, name, s.dir, name, left)
 		}
-	}
-	for _, s := range others {
-		gone := !isStoreFolder(s.dir)
-		switch {
-		case name == "" && gone && s.name == "":
-			// the one store's folder is gone: the new folder takes its place (said)
-		case name == "":
-			die("this machine has the store %s, and a second store needs a name: the %s at %s gives none. Its owner adds name: <name> to it (topictree checkin %s, which the user confirms), then run topictree init --dir again. To move this machine's store to another folder, take it off first: topictree deinit.%s", storeList(others, ""), settingsFile, dir, settingsFile, left)
-		case s.name == name && gone:
-			p.drop, p.replaced = append(p.drop, "store."+name), s.dir
-		case s.name == name:
-			die("store %s is saved on this machine at %s already, and a machine holds a store once; to use %s instead, take the other off first: topictree deinit --store %s.%s", name, s.dir, dir, name, left)
-		case s.name == "" && gone:
-			p.drop, p.replaced = append(p.drop, "store_dir"), s.dir
-		case s.name == "":
-			die("this machine's store at %s has no name, so a second store cannot be added beside it: its owner adds name: <name> to that store's %s (topictree checkin %s, which the user confirms), and topictree init --dir %s saves it by that name; then run this init again.%s", s.dir, settingsFile, settingsFile, s.dir, left)
-		}
+		die("store %s is saved on this machine at %s already, and a machine holds a store once; to use %s instead, take the other off first: topictree deinit --store %s.%s", name, s.dir, dir, name, left)
 	}
 	return p
 }
 
 // planCmd chooses the store's short command: --cmd's word, the one it has,
 // or tt and its name's first letter; a word another store or program has is
-// refused.
+// refused, except the default word of a saved store with no command saved
+// (one an older version saved, init run on it again), which is left unmade
+// with a note.
 func (p *initPlan) planCmd(word, left string) {
-	if p.name == "" {
-		if word != "" {
-			die("--cmd gives a store with a name its short command, and %s gives this one none; its owner adds name: <name> to it (topictree checkin %s, which the user confirms).%s", settingsFile, settingsFile, left)
-		}
-		return
-	}
 	had := storeCmdsOf()[p.name]
 	given := word != ""
 	if !given {
 		word = had
 	}
+	if p.rename != "" {
+		// a renamed store keeps a command chosen with --cmd; the one made
+		// from its old name is made again from the new
+		had = storeCmdsOf()[p.rename]
+		if !given {
+			word = had
+			if had == primaryCmd+p.rename[:1] {
+				word = ""
+			}
+		}
+	}
 	if word == "" {
 		word = primaryCmd + p.name[:1]
 	}
-	if why := cmdTaken(word, p.name); why != "" {
+	if why := cmdTaken(word, p.name, p.rename); why != "" {
 		if given {
 			die("--cmd %s cannot be store %s's command: %s.%s", word, p.name, why, left)
+		}
+		if had == "" && p.saved {
+			p.cmdNote = fmt.Sprintf("note: store %s's short command would be %s, and %s; init makes none (choose one with --cmd <word>).", p.name, word, why)
+			return
 		}
 		die("store %s's short command would be %s, and %s: choose another with --cmd <word>.%s", p.name, word, why, left)
 	}
@@ -441,72 +454,96 @@ func (p *initPlan) planCmd(word, left string) {
 	}
 }
 
-func orNone(name string) string {
-	if name == "" {
-		return "nothing"
-	}
-	return name
-}
-
 // save writes the plan into the config file and says what it saved; the
-// call's store is then the folder init set up.
+// call's store is then the folder init set up. A store's new section gets
+// confirm_commands = on; a section that has it keeps its value.
 func (p initPlan) save(dir string) {
-	if p.withDir && p.name != "" {
-		err := userconf.With(func() error {
-			for _, k := range p.drop {
-				if _, err := userconf.DropLine(k); err != nil {
-					return err
+	oldPrim := effectivePrimary(registry())
+	saved := false
+	backup, err := userconf.Update(func(f *userconf.File) error {
+		if p.rename != "" {
+			if old, ok := f.Store(p.rename); ok && filepath.Clean(old.Folder) == filepath.Clean(dir) {
+				if p.replaced != "" {
+					f.RemoveStore(p.name)
+				}
+				if !f.RenameStore(p.rename, p.name) {
+					return errRenameTaken // another init saved the new name meanwhile
 				}
 			}
-			_, _, err := userconf.SetLine("store."+p.name, dir)
-			return err
-		})
+		}
+		cur, ok := f.Store(p.name)
 		switch {
-		case err != nil:
-			say("note: could not save the store folder's path in %s (%v); later calls cannot find store %s.", userconf.Path(), err, p.name)
-		case p.replaced != "":
+		case p.withDir:
+			if !ok {
+				cur = userconf.Store{Name: p.name, ConfirmCommands: "on"}
+			}
+			cur.Folder = dir
+		case !ok || filepath.Clean(cur.Folder) != filepath.Clean(dir):
+			return nil // init without --dir on a folder the file does not save
+		}
+		saved = true
+		if p.cmd != "" {
+			cur.Command = p.cmd
+		}
+		f.PutStore(cur)
+		if p.primary {
+			f.SetPrimary(p.name)
+		}
+		return nil
+	})
+	switch {
+	case errors.Is(err, errRenameTaken):
+		say("note: store %s was not renamed to store %s: store %s is saved in %s now; nothing was written there.%s", p.rename, p.name, p.name, userconf.Path(), keptBackup(backup))
+		saved = false
+	case err != nil:
+		say("note: could not save store %s in %s (%v); later calls cannot find it there.%s", p.name, userconf.Path(), err, keptBackup(backup))
+		saved = false
+	default:
+		saidConverted(backup)
+	}
+	switch {
+	case saved && p.rename != "":
+		say("Renamed store %s to store %s in %s, as its %s names it now; the folder stays at %s.", p.rename, p.name, userconf.Path(), settingsFile, dir)
+	case saved && p.withDir:
+		if p.replaced != "" {
 			say("Saved the store folder's path in %s as store %s, replacing %s, which holds no store folder; later calls read it there.", userconf.Path(), p.name, p.replaced)
-		default:
+		} else {
 			say("Saved the store folder's path in %s as store %s; later calls read it there.", userconf.Path(), p.name)
 		}
 	}
-	if p.cmd != "" && isSaved(p.name, dir) {
-		if _, _, err := userconf.Save("cmd."+p.name, p.cmd); err != nil {
-			say("note: could not save store %s's command in %s (%v).", p.name, userconf.Path(), err)
-		} else {
-			if p.oldCmd != "" && isOurs(cmdFile(p.oldCmd)) {
-				_ = os.Remove(cmdFile(p.oldCmd))
-			}
-			if primaryCmdFree() {
-				makeCmd(primaryCmd, "<command> … works in the primary store")
-			}
-			makeCmd(p.cmd, "<command> … works in store "+p.name)
-		}
+	if saved && p.cmdNote != "" {
+		say("%s", p.cmdNote)
 	}
-	if p.name == "" && isSaved("", dir) && primaryCmdFree() {
-		makeCmd(primaryCmd, "<command> … works in the only store")
+	if saved && p.cmd != "" {
+		if p.oldCmd != "" && isOurs(cmdFile(p.oldCmd)) {
+			_ = os.Remove(cmdFile(p.oldCmd))
+		}
+		if primaryCmdFree() {
+			makeCmd(primaryCmd, "<command> … works in the primary store")
+		}
+		makeCmd(p.cmd, "<command> … works in store "+p.name)
 	}
 	stores, primary := registry()
-	if p.primary {
-		old := effectivePrimary(stores, primary)
-		if _, _, err := userconf.Save("primary", p.name); err != nil {
-			say("note: could not save the primary store in %s (%v).", userconf.Path(), err)
-		} else if old != "" && old != p.name {
-			say("Store %s is this machine's primary store now, in place of %s: a command that names no store works in it.", p.name, old)
+	if saved && p.primary {
+		if oldPrim != "" && oldPrim != p.name && oldPrim != p.rename {
+			say("Store %s is this machine's primary store now, in place of store %s: a command that names no store works in it.", p.name, oldPrim)
 		} else {
 			say("Store %s is this machine's primary store: a command that names no store works in it.", p.name)
 		}
-		stores, primary = registry()
 	}
 	prim := effectivePrimary(stores, primary)
 	if len(stores) >= 2 && prim == "" && p.withDir {
 		say("This machine has %d stores and no primary store, so a command that names none is refused: add --store <name> after the command word, or make one the primary (topictree init --store <name> --host <its host name> --primary).", len(stores))
 	}
 	// what init prints from here on is about this store
-	chosenCache = &chosenStore{dir: dir, name: p.name, primary: p.name != "" && p.name == prim, multi: len(stores) >= 2}
+	name := p.name
+	if !isSaved(p.name, dir) && p.unnamed {
+		name = "" // a folder the switch names, as chooseStore has it
+	}
+	chosenCache = &chosenStore{dir: dir, name: name, primary: name != "" && name == prim, multi: len(stores) >= 2}
 	printStore = ""
-	if chosenCache.multi && p.name != "" {
-		printStore = p.name
+	if chosenCache.multi && name != "" {
+		printStore = name
 	}
 }
 
@@ -584,17 +621,11 @@ func runAll(cmd string, rest []string) int {
 			fmt.Fprintln(std.out)
 		}
 		head := "== store " + s.name
-		if s.name == "" {
-			head = "== the store without a name"
-		}
-		if s.name != "" && s.name == prim {
+		if s.name == prim {
 			head += " (primary)"
 		}
 		fmt.Fprintf(std.out, "%s, %s\n", head, s.dir)
-		args := append([]string{cmd}, rest...)
-		if s.name != "" {
-			args = append(args, storeOpt, s.name)
-		}
+		args := append(append([]string{cmd}, rest...), storeOpt, s.name)
 		c := exec.Command(self, args...)
 		c.Env = append(os.Environ(), storeDirEnv+"="+s.dir)
 		c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
@@ -810,7 +841,8 @@ func machineRules(copy string) permissionRules {
 // ---- short commands
 
 // primaryCmd is the short command of the primary store; each other store
-// gets tt and its name's first letter (cmd.<name>=<word> in the config file).
+// gets tt and its name's first letter (command = <word> in its section of
+// the config file).
 const primaryCmd = "tt"
 
 // reCmdWord is a word a short command can be.
@@ -819,9 +851,9 @@ var reCmdWord = regexp.MustCompile(`^[a-z][a-z0-9-]{0,19}$`)
 // storeCmdsOf reads the short commands the config file names, by store.
 func storeCmdsOf() map[string]string {
 	out := map[string]string{}
-	for k, v := range userconf.Read() {
-		if strings.HasPrefix(k, "cmd.") && reCmdWord.MatchString(v) {
-			out[strings.TrimPrefix(k, "cmd.")] = v
+	for _, s := range loadConfig().Stores() {
+		if reCmdWord.MatchString(s.Command) {
+			out[s.Name] = s.Command
 		}
 	}
 	return out
@@ -895,7 +927,7 @@ func isOurs(p string) bool {
 }
 
 // cmdTaken says why a word cannot be a store's short command, "" when it can.
-func cmdTaken(word, name string) string {
+func cmdTaken(word string, names ...string) string {
 	switch {
 	case !reCmdWord.MatchString(word) || word == "topictree" || word == "all":
 		return "a short command is a word of lowercase letters, digits and hyphens, starting with a letter, at most 20 long, and not topictree"
@@ -903,7 +935,7 @@ func cmdTaken(word, name string) string {
 		return primaryCmd + " is the primary store's command"
 	}
 	for other, w := range storeCmdsOf() {
-		if w == word && other != name {
+		if w == word && !slices.Contains(names, other) {
 			return "it is store " + other + "'s command"
 		}
 	}
@@ -946,7 +978,7 @@ func shortCmdLines(host string) []string {
 	if c.primary {
 		words = append(words, primaryCmd)
 	}
-	if w := storeCmdsOf()[c.name]; c.name != "" && w != "" {
+	if w := storeCmdsOf()[c.name]; w != "" {
 		words = append(words, w)
 	}
 	var out []string
@@ -1098,10 +1130,7 @@ func cmdDeinit(args []string) {
 		die("deinit takes off a store this machine saves in TopicTree's config file. Nothing changed.")
 	}
 	dir := filepath.Clean(c.dir)
-	what := "the store at " + dir
-	if c.name != "" {
-		what = "store " + c.name
-	}
+	what := "store " + c.name
 	present := isStoreFolder(dir)
 	var prs []*prBranchInfo
 	if present {
@@ -1116,32 +1145,26 @@ func cmdDeinit(args []string) {
 	}
 	stores, primary := registry()
 	word := storeCmdsOf()[c.name]
-	err := userconf.With(func() error {
-		keys := []string{"store_dir"}
-		if c.name != "" {
-			keys = []string{"store." + c.name, "cmd." + c.name}
-			if primary == c.name {
-				keys = append(keys, "primary")
-			}
+	removed := false
+	backup, err := userconf.Update(func(f *userconf.File) error {
+		if s, ok := f.Store(c.name); ok && filepath.Clean(s.Folder) == dir {
+			removed = f.RemoveStore(c.name)
 		}
-		for _, k := range keys {
-			if k == "store_dir" {
-				if v := userconf.Read()["store_dir"]; filepath.Clean(v) != dir {
-					continue
-				}
-			}
-			if _, err := userconf.DropLine(k); err != nil {
-				return err
-			}
+		if removed && f.Primary() == c.name {
+			f.SetPrimary("")
 		}
 		return nil
 	})
 	if err != nil {
-		die("could not take %s out of %s: %v. Nothing changed.", what, userconf.Path(), err)
+		die("could not take %s out of %s: %v. Nothing changed.%s", what, userconf.Path(), err, keptBackup(backup))
+	}
+	saidConverted(backup)
+	if !removed {
+		die("%s is no longer saved at %s in %s: the file changed since this call read it. Nothing taken off; run topictree deinit again.", what, dir, userconf.Path())
 	}
 	say("Took %s out of %s.", what, userconf.Path())
 	last := len(stores) <= 1
-	if c.name != "" && c.name == primary && len(stores) > 2 {
+	if c.name == primary && len(stores) > 2 {
 		say("It was the primary store: a command that names no store is refused until another is made the primary (topictree init --store <name> --host <its host name> --primary).")
 	}
 	if word != "" && isOurs(cmdFile(word)) && os.Remove(cmdFile(word)) == nil {
@@ -1234,7 +1257,7 @@ func elsewhere(what, value string) []string {
 	stores, _ := registry()
 	var out []string
 	for _, s := range stores {
-		if s.name == "" || filepath.Clean(s.dir) == filepath.Clean(c.dir) || !isStoreFolder(s.dir) {
+		if filepath.Clean(s.dir) == filepath.Clean(c.dir) || !isStoreFolder(s.dir) {
 			continue
 		}
 		if storeHolds(s, what, value) {
@@ -1305,4 +1328,110 @@ func quoted(msg string) string {
 		}
 	}
 	return ""
+}
+
+// saidConverted tells that a writing command converted the config file; the
+// backup is the path Update or Convert returned, "" when nothing was converted.
+// What the old file's reading found odd (an unknown key kept under
+// [unknown], say) goes to standard error, unless this run printed it already.
+func saidConverted(backup string) {
+	if backup == "" {
+		return
+	}
+	say("Converted %s to the sectioned format; the file before is kept at %s.", userconf.Path(), backup)
+	warnConfig(func() *userconf.File {
+		b, err := os.ReadFile(backup)
+		if err != nil {
+			return nil
+		}
+		f, _ := userconf.Parse(string(b))
+		return f
+	})
+}
+
+// warnConfig prints a config file's warnings on standard error, once per run:
+// the first file read, or the old file a conversion replaced.
+func warnConfig(read func() *userconf.File) {
+	if configWarned {
+		return
+	}
+	configWarned = true
+	if f := read(); f != nil {
+		for _, w := range f.Warnings() {
+			fmt.Fprintf(std.err, "topictree: %s\n", w)
+		}
+	}
+}
+
+// storeName is the name a store goes by: its topictree.yaml's name:, or main
+// for a store whose topictree.yaml gives none.
+func storeName(yamlName string) string {
+	if yamlName == "" {
+		return "main"
+	}
+	return yamlName
+}
+
+// errRenameTaken stops a rename whose new name another init saved meanwhile.
+var errRenameTaken = errors.New("the new name is saved already")
+
+// initTempPrefix starts the name of the temporary folder init clones into
+// before it knows the store's name.
+const initTempPrefix = ".topictree-init-"
+
+// defaultStoreParent is the folder init puts a new store in when no --dir
+// names one: topictree in the home folder, the store's key and worktrees
+// folders beside it.
+func defaultStoreParent() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, "topictree"), nil
+}
+
+// initTempDir makes an empty temporary folder in parent for init's clone,
+// first removing those a killed init left there an hour ago or more; a
+// younger one may be an init's that is still running.
+func initTempDir(parent string) (string, error) {
+	if ents, err := os.ReadDir(parent); err == nil {
+		for _, e := range ents {
+			if !e.IsDir() || !strings.HasPrefix(e.Name(), initTempPrefix) {
+				continue
+			}
+			if fi, err := e.Info(); err == nil && time.Since(fi.ModTime()) >= time.Hour {
+				_ = os.RemoveAll(filepath.Join(parent, e.Name()))
+			}
+		}
+	}
+	d, err := os.MkdirTemp(parent, initTempPrefix)
+	if err != nil {
+		return "", err
+	}
+	// as a folder git clone makes: a store's folder is not private
+	if err := os.Chmod(d, 0o755); err != nil {
+		_ = os.Remove(d)
+		return "", err
+	}
+	return d, nil
+}
+
+// initPlacement is the store folder init without --dir works in: a saved
+// store's (the one the call or the machine chooses, or the one whose remote
+// --remote names), or, for a --remote no saved store has, a new folder in
+// the default parent (deflt).
+func initPlacement(remote string) (dir string, deflt bool) {
+	if remote == "" || callStore.given || os.Getenv(storeDirEnv) != "" ||
+		(os.Getenv(commandStoreDirVar) != "" && commandDepth() >= 1) {
+		return copyPath(), false
+	}
+	stores, _ := registry()
+	for _, s := range stores {
+		if origin, _ := git("-C", s.dir, "remote", "get-url", "origin"); origin == remote {
+			callStore.name, callStore.given = s.name, true
+			chosenCache = nil
+			return copyPath(), false
+		}
+	}
+	return "", true
 }

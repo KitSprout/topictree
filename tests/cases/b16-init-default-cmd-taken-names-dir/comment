@@ -1,0 +1,1 @@
+init without --dir with a --cmd that is taken (tt, the primary store's command) is refused after the clone is renamed to ~/topictree/work; the refusal says the clone is left there and how to reuse it with --dir.

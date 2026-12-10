@@ -178,7 +178,7 @@ status [--json] | status <proposal id>
 version [--source]
 commands [<word>]
 help [<command>…]
-init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
+init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
 deinit
 setup claude [--check | --skills]
 setup key

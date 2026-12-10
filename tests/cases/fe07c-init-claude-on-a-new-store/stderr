@@ -1,1 +1,1 @@
-topictree: topictree init does not take --claude; usage: topictree init [--dir <folder>] --host <lowercase name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
+topictree: topictree init does not take --claude; usage: topictree init [--dir <folder>] --host <lowercase name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]

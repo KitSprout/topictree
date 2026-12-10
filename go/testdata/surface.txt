@@ -2051,7 +2051,9 @@ assistantText:
     /
 atAssistantDomain:
     @
-atomicfile.Write:
+atomicfile.SyncDir:
+    windows
+atomicfile.write:
     .*.tmp
 authorEnv:
     GIT_AUTHOR_NAME=
@@ -2624,14 +2626,12 @@ childEnv:
 chooseStore:
     all
     --store all is taken by the reading commands (now, log, find, topic list, settings, check, status); a write names one store. Nothing written.
-    store.
-     in 
     --store %s names no store: no store is saved on this machine; topictree init --dir <folder> --host <name> --remote <url> --branch <branch> sets one up. Nothing written.
-    --store %s names no store: this machine has one store, %s, and its topictree.yaml gives it no name; leave --store out. Nothing written.
     --store %s names no store on this machine; its stores: %s. Nothing written.
-    store_dir in 
     , the primary store
     this machine has %d stores (%s) and no primary store, so a command that names none is refused: add --store <name> after the command word (topictree settings --store <name> says what a store is for), or make one the primary: topictree init --store <name> --host <its host name> --primary. Nothing written.
+chosenStore.refuseTwoFolders:
+     Nothing written.
 claimCommand:
     the text given does not match command proposal %s. Run topictree status %s to see the confirmation command
     topictree %s
@@ -2876,15 +2876,11 @@ cmdDeinit:
     %s
     no store is saved on this machine, so there is none to take off. Nothing changed.
     deinit takes off a store this machine saves in TopicTree's config file. Nothing changed.
-    the store at 
     store 
     %s is not taken off this machine yet: its store folder holds %s, which deleting the folder would lose. topictree status and topictree worktree list show them: push, confirm or discard, redo and drop, or check in each first. Nothing changed.
     ; 
-    store_dir
-    store.
-    cmd.
-    primary
-    could not take %s out of %s: %v. Nothing changed.
+    could not take %s out of %s: %v. Nothing changed.%s
+    %s is no longer saved at %s in %s: the file changed since this call read it. Nothing taken off; run topictree deinit again.
     Took %s out of %s.
     It was the primary store: a command that names no store is refused until another is made the primary (topictree init --store <name> --host <its host name> --primary).
     Removed the command %s (%s).
@@ -2970,22 +2966,29 @@ cmdIdentity:
     Claude Code config folder %s: name %s (TopicTree's commits in its sessions: %s <%s@topictree.invalid>; an assistant's worktree commits: %s <%s@assistant.topictree.invalid>).
     Claude Code config folder %s: no name (TopicTree's commits in its sessions carry the store's author, else TopicTree <host>; an assistant's worktree commits carry assistant-<host>).
     --remove
-    could not change %s: %v. Nothing changed.
+    could not change %s: %v. Nothing changed.%s
     %s gives TopicTree no name; nothing changed.
     Removed the name %s of %s; TopicTree's commits in its sessions carry the store's author, else TopicTree <host>, and an assistant's worktree commits assistant-<host>.
     a commit name is 1 to 40 lowercase letters, digits and hyphens, starting with a letter (got '%s'). Nothing saved.
-    could not save the name in %s: %v. Nothing saved.
+    could not save the name in %s: %v. Nothing saved.%s
     %s already gives TopicTree the name %s; nothing changed.
     , replacing 
     Commits TopicTree makes in Claude Code sessions of %s carry the name %s (%s@topictree.invalid, and %s@assistant.topictree.invalid on an assistant's worktree commits)%s; saved in %s.
 cmdInit:
+    --name takes a store's name: lowercase letters, digits and hyphens, starting with a letter, at most 30 long (not all), such as personal or home; '%s' is not one. Nothing changed.
     --dir takes an absolute path (got '%s'). Nothing changed.
     %s is set (%s) and overrides a saved path, so --dir %s would not be used by later calls; unset %s or leave --dir out. Nothing changed.
     usage: %s; the host name is lowercase letters, digits and hyphens, not a Windows-reserved name
     --owner takes the e-mail of a commit identity; '%s' is not one. Nothing changed.
     --owner takes the e-mail of a person who commits to this store by hand; '%s' is at assistant.topictree.invalid, the domain of an assistant's commits. Nothing changed.
     --timezone takes an IANA zone name such as Asia/Taipei; '%s' is not one this topictree knows. Nothing changed.
+    the home folder, where a new store's folder goes, is not known (%v); choose the store folder with --dir <folder>. Nothing changed.
+    cannot make %s for the store folder: %v; choose another with --dir <folder>. Nothing changed.
     .git
+    %s, where a new store's folder goes, is itself a git repository (an older store's folder, say), and a store is not put inside another repository; choose the store folder with --dir <folder>. Nothing changed.
+    %s, where a new store's folder goes, is store %s's folder; choose the store folder with --dir <folder>. Nothing changed.
+    cannot make a temporary folder in %s for the clone: %v. Nothing changed.
+    a temporary folder in 
     no store folder at %s; add --remote <url> to clone one
     %s exists and is not empty; choose an empty or new folder
     main
@@ -3000,6 +3003,7 @@ cmdInit:
     --
     could not clone branch '%s' of the remote into %s: %s
     init
+    could not make the store folder in %s: %s
     could not make the store folder %s: %s
     -C
     remote
@@ -3045,8 +3049,13 @@ cmdInit:
     --count
     ..refs/heads/
     the local branch '%s' holds %s commit(s) the remote's '%s' does not; push or move them before topictree init switches to it. Nothing changed.
+     Nothing changed.
+     The clone is left there.
+     The clone is left there; run topictree init again, adding --dir 
+    .
     Nothing was changed.
     The clone is left there; run topictree init again with them.
+    The clone is left there; run topictree init again with them, adding --dir 
     the repository at %s has no %s, and topictree init writes one: add --owner <e-mail> for each person who commits to this store by hand, and --timezone <zone> unless this machine's zone is the store's. %s
     no TZ, and the system's zone file names none
     TZ
@@ -3054,6 +3063,7 @@ cmdInit:
     ', which names no zone topictree knows
     this machine's time zone has no name topictree can read (%s); add --timezone <zone>, such as Asia/Taipei. %s
      The clone is left there; run topictree init again without them.
+     The clone is left there; run topictree init again without them, adding --dir 
     the repository at %s has a %s, and topictree init changes nothing in it: a change of the settings is the user's own, confirmed edit. Leave --owner and --timezone out.%s
     core.autocrlf
     false
@@ -3070,10 +3080,6 @@ cmdInit:
     \n
     last-fetch
     TopicTree store folder %s: host %s, branch %s.
-    store_dir
-    note: could not save the store folder's path in %s (%v); later calls cannot find the store folder.
-    Saved the store folder's path in %s, replacing %s; later calls read it there.
-    Saved the store folder's path in %s; later calls read it there.
     note: the store cannot be used yet: %s topictree check shows what is wrong.
     note: the store has %s in %s; topictree check lists them.
     format problem
@@ -3947,10 +3953,12 @@ confirmedVar:
 continuation:
     -
     - 
+convertConfig:
+    note: could not convert %s: %v; TopicTree keeps reading it as it is.
 copyPath:
     %s
     the store folder's path is not set: run topictree init --dir <folder> --host <name> --remote <url> --branch <branch> once (it saves the path for later calls). Nothing written.
-    %s must be an absolute path (got '%s')
+    the store folder's path must be an absolute path (got '%s', from %s)
 countOf:
     1 
     %d %ss
@@ -4196,6 +4204,8 @@ defaultStates:
     closed-done
     dropped
     closed-cancelled
+defaultStoreParent:
+    topictree
 definitionOK:
     (retired)
     (was:
@@ -4425,6 +4435,8 @@ eolTextPath:
     .md
     .yaml
     .yml
+errRenameTaken:
+    the new name is saved already
 escapeConfirmText:
     '
     '\\''
@@ -4903,9 +4915,10 @@ gateWhy:
     a page made from its declaration reads back with an invalid line (%s)
 ghCommand:
     TOPICTREE_GH
+    pr
     gh
-    TOPICTREE_GH (%s) is not the absolute path of a program; the user sets it in the shell, or as gh in TopicTree's config file
-    topictree pr needs GitHub's gh command, which is not on the PATH; the user can put it there, or set TOPICTREE_GH to its path (and TOPICTREE_GH_CONFIG to gh's config folder), or the keys gh and gh_config in TopicTree's config file
+    %s (%s) is not the absolute path of a program; the user sets TOPICTREE_GH in the shell, or [pr] gh in TopicTree's config file
+    topictree pr needs GitHub's gh command, which is not on the PATH; the user can put it there, or set TOPICTREE_GH to its path (and TOPICTREE_GH_CONFIG to gh's config folder), or [pr] gh and gh_config in TopicTree's config file (%s)
     GH_PROMPT_DISABLED=1
     GH_NO_UPDATE_NOTIFIER=1
     NO_COLOR=1
@@ -5121,9 +5134,10 @@ gitrun.namePrefix:
     windows
 glabCommand:
     TOPICTREE_GLAB
+    pr
     glab
-    TOPICTREE_GLAB (%s) is not the absolute path of a program; the user sets it in the shell, or as glab in TopicTree's config file
-    topictree pr needs glab, or a glab-compatible command, in a store whose host setting is gitlab, and none is on the PATH; the user can put it there, or set TOPICTREE_GLAB to its path (and TOPICTREE_GLAB_CONFIG to its config folder), or the keys glab and glab_config in TopicTree's config file
+    %s (%s) is not the absolute path of a program; the user sets TOPICTREE_GLAB in the shell, or [pr] glab in TopicTree's config file
+    topictree pr needs glab, or a glab-compatible command, in a store whose host setting is gitlab, and none is on the PATH; the user can put it there, or set TOPICTREE_GLAB to its path (and TOPICTREE_GLAB_CONFIG to its config folder), or [pr] glab and glab_config in TopicTree's config file (%s)
     GLAB_NO_PROMPT=1
     NO_COLOR=1
     GLAB_PAGER=cat
@@ -5133,6 +5147,7 @@ glabCommand:
     GLAB_CONFIG_DIR=
 glabCreateOptions:
     TOPICTREE_GLAB_CREATE
+    pr
     glab_create
 glabDropped:
     GITLAB_REPO=
@@ -5711,11 +5726,14 @@ helpTable:
     With sync off, writes stay in this store folder and reading commands stay off the network. Run topictree sync to push.
     topictree sync off
     topictree sync on
-    init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
+    init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
     Set up a store folder on this machine and save its path.
     --dir
     <folder>
-    Use this absolute path for the store folder.
+    Use this absolute path for the store folder. Without it, a remote no saved store has is cloned into ~/topictree/<store name>.
+    --name
+    <store name>
+    Name a new store; it is written into the topictree.yaml init writes. An existing topictree.yaml's name must match.
     --host
     <name>
     Give the store folder its machine name using lowercase letters, digits and hyphens.
@@ -5736,10 +5754,12 @@ helpTable:
     <word>
     Choose a short command for a named store instead of tt and the first letter of its name.
     A new store needs --owner. A second store is saved beside the first by the name in its topictree.yaml.
+    Without --dir, the clone goes into a temporary folder in ~/topictree and is renamed to the store's name once it is read; a folder of that name that is there already stops init.
+    When a saved store's topictree.yaml names it another name, init renames its section; the folder stays where it is.
     A new clone uses core.autocrlf=false and core.eol=lf.
     A single store gets tt whether or not it has a name. With several stores, tt selects the primary store if one is set.
     It is safe to rerun topictree init --dir <folder> --host <name> on an initialized store to recreate a missing short command.
-    topictree init --dir "$store_dir" --host "$host" --remote "$remote" --branch main
+    topictree init --host "$host" --remote "$remote" --branch main
     topictree init --dir "$store_dir" --host "$host"
     deinit
     Remove a store's setup from this machine.
@@ -6119,41 +6139,51 @@ initGH:
     --get
     remote.origin.url
     TOPICTREE_GH
+    pr
     gh
-    gh for topictree pr: %s (TOPICTREE_GH or gh in TopicTree's config file).
+    gh for topictree pr: %s (%s).
     gh for topictree pr: %s (on the PATH).
-    gh is not on the PATH: topictree pr needs it; the user can put it there or set TOPICTREE_GH (and TOPICTREE_GH_CONFIG), or the keys gh and gh_config in TopicTree's config file. Everything else works without it.
+    gh is not on the PATH: topictree pr needs it; the user can put it there or set TOPICTREE_GH (and TOPICTREE_GH_CONFIG), or [pr] gh and gh_config in TopicTree's config file (%s). Everything else works without it.
 initGlab:
     .
-    , with these extra options for mr create (TOPICTREE_GLAB_CREATE or glab_create in TopicTree's config file): 
+    TOPICTREE_GLAB_CREATE
+    pr
+    glab_create
+    , with these extra options for mr create (
+    ): 
      
     TOPICTREE_GLAB
     glab
-    glab for topictree pr: %s (TOPICTREE_GLAB or glab in TopicTree's config file)%s
+    glab for topictree pr: %s (%s)%s
     glab for topictree pr: %s (on the PATH)%s
-     TOPICTREE_GLAB_CREATE or glab_create holds: 
-    glab is not on the PATH: topictree pr needs it, or a glab-compatible command, in a store whose host setting is gitlab; the user can put it there or set TOPICTREE_GLAB (and TOPICTREE_GLAB_CONFIG, TOPICTREE_GLAB_CREATE), or the keys glab, glab_config and glab_create in TopicTree's config file. Everything else works without it.%s
+     holds: 
+    glab is not on the PATH: topictree pr needs it, or a glab-compatible command, in a store whose host setting is gitlab; the user can put it there or set TOPICTREE_GLAB (and TOPICTREE_GLAB_CONFIG, TOPICTREE_GLAB_CREATE), or [pr] glab, glab_config and glab_create in TopicTree's config file (%s). Everything else works without it.%s
+initPlacement:
+    -C
+    remote
+    get-url
+    origin
 initPlan.planCmd:
-    --cmd gives a store with a name its short command, and %s gives this one none; its owner adds name: <name> to it (topictree checkin %s, which the user confirms).%s
     --cmd %s cannot be store %s's command: %s.%s
+    note: store %s's short command would be %s, and %s; init makes none (choose one with --cmd <word>).
     store %s's short command would be %s, and %s: choose another with --cmd <word>.%s
 initPlan.save:
-    store.
-    note: could not save the store folder's path in %s (%v); later calls cannot find store %s.
+    on
+    note: store %s was not renamed to store %s: store %s is saved in %s now; nothing was written there.%s
+    note: could not save store %s in %s (%v); later calls cannot find it there.%s
+    Renamed store %s to store %s in %s, as its %s names it now; the folder stays at %s.
     Saved the store folder's path in %s as store %s, replacing %s, which holds no store folder; later calls read it there.
     Saved the store folder's path in %s as store %s; later calls read it there.
-    cmd.
-    note: could not save store %s's command in %s (%v).
+    %s
     <command> … works in the primary store
     <command> … works in store 
-    <command> … works in the only store
-    primary
-    note: could not save the primary store in %s (%v).
-    Store %s is this machine's primary store now, in place of %s: a command that names no store works in it.
+    Store %s is this machine's primary store now, in place of store %s: a command that names no store works in it.
     Store %s is this machine's primary store: a command that names no store works in it.
     This machine has %d stores and no primary store, so a command that names none is refused: add --store <name> after the command word, or make one the primary (topictree init --store <name> --host <its host name> --primary).
+initTempPrefix:
+    .topictree-init-
 initUsage:
-    topictree init [--dir <folder>] --host <lowercase name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
+    topictree init [--dir <folder>] --host <lowercase name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
 inlineCommentCuts:
     :
     !!null
@@ -6370,6 +6400,9 @@ keepLocalSkillFiles:
     .
     could not preserve local skill folder %s: %w
     could not preserve local skill file %s: %w
+keptBackup:
+     The file before is kept at 
+    .
 keyExtent:
     :
     "
@@ -7155,10 +7188,8 @@ modeOf:
     100644
 nameForm:
     lowercase letters and digits, with hyphens only between them
-nameKey:
-    commit_name:
 nameOf:
-    commit_name:
+    identity
 namedBy:
     ref
     replaces
@@ -7356,8 +7387,6 @@ openTopic:
     '%s' is a value of the tree's list, %s, not an open topic: its line changes by an edit of that file checked in with topictree checkin %s, which the user confirms, or in a worktree (topictree worktree add <name>), which the user's merge of the pull request confirms, or by the user's own edit. Nothing written.
 optionalText:
     \n
-orNone:
-    nothing
 orWords:
     , 
      or 
@@ -7624,6 +7653,7 @@ parseInit:
     --dir
     --primary
     --cmd
+    --name
     topictree init does not take %s; usage: %s
 parseNameStatusZ:
     \x00
@@ -7740,6 +7770,12 @@ placeCheckedIn:
     warning: %s could not be written in the store folder (%v): the commit holds the version checked in, and the store folder still holds the earlier one; the next topictree write puts it there once it can be written. Tell the user.
     warning: %s was changed again after this check-in was proposed: the version proposed is committed, and the file is left as it is now (topictree checkin %s checks the newer change in).
     warning: %s was changed while topictree checked it in: the version read is committed, and the file is left as it is now (topictree checkin %s checks the newer change in).
+placeClone:
+    cannot enter %s: %v. Nothing changed.
+     Nothing changed.
+    store %s is saved on this machine at %s already; to set it up there again, run topictree init --store %s --host <name>, or name another place with --dir <folder>. Nothing changed.
+    %s is there already, and topictree init does not put a store over it; to use that folder, or another, name it with --dir <folder>. Nothing changed.
+    cannot rename the clone to %s: %v. Nothing changed.
 placeOptions:
     --topic <t>
     --also <t>,…
@@ -7786,16 +7822,13 @@ plainURL:
 planInit:
      Nothing changed.
      The clone is left there.
-    --primary makes a store with a name the primary store, and %s gives this one none; its owner adds name: <name> to it (topictree checkin %s, which the user confirms).%s
+    %s%s
     --primary makes a store this machine has saved the primary store, and store %s is not saved here; run topictree init --dir %s --host <name> --primary.%s
-    store_dir
-    %s is saved on this machine as store %s, and its %s now names it %s; take it off first (topictree deinit --store %s), then run topictree init --dir again.%s
-    this machine has the store %s, and a second store needs a name: the %s at %s gives none. Its owner adds name: <name> to it (topictree checkin %s, which the user confirms), then run topictree init --dir again. To move this machine's store to another folder, take it off first: topictree deinit.%s
-    store.
+    now names it 
+    now gives it no name, which makes it store main
+    store %s's %s %s, and store %s is saved on this machine at %s already, and a machine holds a store once; take that one off first (topictree deinit --store %s), then run topictree init again.%s
     store %s is saved on this machine at %s already, and a machine holds a store once; to use %s instead, take the other off first: topictree deinit --store %s.%s
-    this machine's store at %s has no name, so a second store cannot be added beside it: its owner adds name: <name> to that store's %s (topictree checkin %s, which the user confirms), and topictree init --dir %s saves it by that name; then run this init again.%s
 planSkills:
-    the store at %s needs a name before its skill can be installed beside other stores
     could not read the skill settings of the store at %s: %w
     -
     VERSION
@@ -9465,6 +9498,12 @@ refuseMissingTaskNeeds:
     topictree update %s --set %s=<value> before changing state
     --set %s=<value>
     the task is %s and has no %s. Fix: %s %s.\nNothing written.
+refuseNames:
+    the repository's %s cannot be read, so topictree init cannot tell the store's name: %s Correct it in the repository, then run topictree init again.%s
+    the repository's %s gives name: %s, which is not a store's name: lowercase letters, digits and hyphens, starting with a letter, at most 30 long (not all), such as personal or home; correct it in the repository, then run topictree init again.%s
+    names it 
+    gives it no name, which makes it store main
+    --name %s names a new store, and the repository's %s %s; leave --name out.%s
 refuseSettingsNeeds:
     page-needs
     %s in %s without %s: %s
@@ -9478,12 +9517,6 @@ refused:
     see above
 refusedKindList:
     , 
-registryOf:
-    #
-    =
-    store_dir
-    primary
-    store.
 rejectCommaSet:
     ,
     --set
@@ -9494,6 +9527,8 @@ reminderKeys:
     topic_page
 removeCommandProposal:
     cannot remove command proposal %s: %v
+removeIdentity:
+    identity
 removeStoreSkills:
     skills
     -
@@ -9508,6 +9543,11 @@ removedHistory:
     merge-base
     --is-ancestor
     it carries history that was removed from the configured branch (commit %s is no longer on it); make the branch again from the configured branch as it is now
+renameLine:
+    <name>
+    now names it 
+    now gives it no name, which makes it store main
+    store %s's %s %s; topictree init --store %s --host %s renames it here (the folder stays where it is).
 renumber:
     rebase
     HEAD
@@ -9687,6 +9727,7 @@ run:
     topictree: 
     help
     rules
+    topictree: %s\n
     hook
     all
 runAll:
@@ -9703,7 +9744,6 @@ runAll:
     --full
     cannot share the local commands file with the store checks: %v
     == store 
-    == the store without a name
      (primary)
     %s, %s\n
     =
@@ -9731,6 +9771,8 @@ runUserCommand:
     ask
 said:
     %s
+saidConverted:
+    Converted %s to the sectioned format; the file before is kept at %s.
 sameAt:
     diff
     --quiet
@@ -9762,6 +9804,8 @@ sampleValue:
     sample
     link
     [[sample]]
+saveIdentity:
+    identity
 say:
     \n
 sayMergeConfirms:
@@ -10347,8 +10391,6 @@ storeCmds:
     ;)\n
     :
      
-storeCmdsOf:
-    cmd.
 storeCommandPath:
     .
 storeCommands:
@@ -10383,6 +10425,9 @@ storeCommands:
     commands
 storeDirEnv:
     TT_STORE_DIR
+storeFrom:
+    [store "
+    "] in 
 storeHolds:
     id
     -C
@@ -10407,10 +10452,12 @@ storeHolds:
 storeHost:
     github
 storeList:
-    (no name)
+    store 
      (primary)
      at 
     , 
+storeName:
+    main
 storeNameOK:
     all
 storeOpt:
@@ -10780,6 +10827,8 @@ trustedPathTarget:
 truthValues:
     true
     false
+twoFolders:
+    ; keep one folder line in its section.
 unchangeable:
     add-only
 unescapeLink:
@@ -10795,6 +10844,15 @@ unreadFolders3:
     .
     excluded
     record
+unreadName:
+    top
+unreadSettings:
+    yaml
+    settings-not-plain
+    top
+    format-not3
+    %s:%d: %s
+     is not valid YAML.
 unreadableCommands:
     commands-unreadable
 unsafeTitle:
@@ -10879,33 +10937,157 @@ userWarned:
     ; a correction is a later record
     ; set its 
     ; the commit is the user's, so it is not refused; topictree check changes lists it
-userconf.DropLine:
-    =
-    #
+userconf.ConversionProblem:
+    the config file %s cannot be read (%v); TopicTree runs as if it held no settings
     \n
-userconf.Lines:
+     
+userconf.File.Pairs:
+    \x00
+    primary
+    store "
+    "
+    folder
+    command
+    confirm_commands
+userconf.File.Render:
+    primary = 
+     = 
+    [
+    ]
+    folder
+    command
+    confirm_commands
+    [store "
+    "]
+    \n
+userconf.File.RenderOld:
+    =
+    primary=
+    main
+    store_dir=
+    store.
+    cmd.
+    [store "
+    "] confirm_commands
+    commit_name:
+    [log] 
+    \n
+userconf.File.SetPrimary:
+    primary
+userconf.File.StoreErr:
+    store %s has two different folders in the config file: %s
+     and 
+userconf.File.newOldStore:
+    on
+userconf.File.setItem:
+    %s is set twice in [%s]; the last value is used
+userconf.Parse:
+    ﻿
     \r\n
     \n
+    #
+    =
+    primary
+    top
 userconf.Path:
     topictree
     config
-userconf.Read:
-    \r\n
-    \n
-    #
-    =
-userconf.ReadStrict:
-    #
-    =
-userconf.SetLine:
-    =
-    #
-    # TopicTree's settings for this user on this machine (topictree init --dir writes store_dir).
-    \n
-userconf.Value:
-     in 
-userconf.With:
+userconf.Update:
     .lock
+userconf.Value:
+    [
+    ] 
+     in 
+userconf.backupFile:
+    backups
+    config-before-0.14.0
+    -
+userconf.carriedHeader:
+    # Carried over from the file before 0.14.0:
+userconf.checkRender:
+    the config file could not be converted safely: %s
+userconf.isAbs:
+    /
+    \\\\
+userconf.lines:
+    \n
+userconf.oldHeader:
+    # TopicTree's settings for this user on this machine (topictree init --dir writes store_dir).
+userconf.pairName:
+    \x00
+    [
+    ] 
+userconf.parser.assign:
+    store
+    folder
+    command
+    confirm_commands
+    store %s has folder set twice
+    store %s has command set twice; the last value is used
+    store %s has confirm_commands set twice; the last value is used
+    unknown
+    log
+    identity
+    pr
+userconf.parser.dup:
+    %s is set twice; the last value is used
+userconf.parser.finish:
+    on
+    store.
+    main
+    store_dir
+    %s has no store folder (no %s); kept under [unknown]
+    store_dir differs from store.main; kept under [unknown]
+userconf.parser.header:
+    store "
+    "
+    store
+    the header [%s] has an invalid store name; its settings are kept under [unknown]
+    other
+    the header [%s] is not known; its settings are kept under [unknown]
+userconf.parser.line:
+    #
+    =
+    line %d is not a setting (no =); kept as a comment: %s
+    # 
+userconf.parser.oldKey:
+    store_dir
+    store.
+    cmd.
+    main
+    commit_name:
+    primary
+    top
+    pr
+userconf.parser.unknown:
+    store
+    store "
+    ".
+    pr
+    identity
+    .
+    other
+    unknown key %s; kept under [unknown]
+userconf.prKeys:
+    gh
+    gh_config
+    glab
+    glab_config
+    glab_create
+userconf.reStoreNameOK:
+    ^[a-z][a-z0-9-]*$
+userconf.secIdentity:
+    identity
+userconf.secLog:
+    log
+userconf.secPr:
+    pr
+userconf.secUnknown:
+    unknown
+userconf.storeNameOK:
+    all
+userconf.writeTarget:
+    the config file %s is a link to %s, which cannot be followed (%v); nothing was written
 uses:
     {
     }
@@ -10975,6 +11157,8 @@ waitingOutcome:
     commit
      on the remote not taken in, because this store folder's own commits wait to be pushed; topictree sync, or the next write, takes 
      in
+warnConfig:
+    topictree: %s\n
 warnPrefix:
     topictree
 warnSettings:
@@ -11281,6 +11465,7 @@ writeSettings:
       - 
     \n
     timezone: 
+    name: 
     paths:\n  'records/': {kind: record}\n  'pages/': {kind: page}\n  'lists/': {kind: list}\n  'tasks/': {kind: task}\n
     %v. Nothing written.
     cannot write %s: %v
@@ -11387,8 +11572,10 @@ cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices 
 cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
 commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/gitrun topictree/internal/userconf
 commit.go: fmt os regexp strings
-internal/userconf/userconf.go: os path/filepath strings topictree/internal/atomicfile topictree/internal/filelock
-internal/atomicfile/atomicfile.go: os path/filepath
+internal/userconf/userconf.go: os path/filepath
+internal/userconf/format.go: fmt path/filepath regexp sort strings
+internal/userconf/io.go: fmt os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
+internal/atomicfile/atomicfile.go: os path/filepath runtime
 internal/gitrun/gitrun.go: bytes context errors fmt os os/exec runtime strconv strings time unicode/utf8
 help.go: fmt slices strings unicode/utf8
 hooks.go: fmt os path/filepath runtime sort strings topictree/internal/atomicfile
@@ -11439,7 +11626,7 @@ stdin.go: fmt os time
 stdin_other.go: os
 stdin_peek.go: os runtime syscall unsafe
 store.go: crypto/sha256 encoding/hex fmt io sort strings
-stores.go: bytes crypto/sha256 encoding/hex encoding/json fmt os os/exec path/filepath regexp runtime slices sort strings topictree/internal/atomicfile topictree/internal/userconf
+stores.go: bytes crypto/sha256 encoding/hex encoding/json errors fmt os os/exec path/filepath regexp runtime slices sort strings time topictree/internal/atomicfile topictree/internal/userconf
 sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 totals.go: fmt io math/big sort strconv strings time
@@ -12089,12 +12276,13 @@ Examples
   topictree sync off
   topictree sync on
 
-  topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
+  topictree init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
 
 Set up a store folder on this machine and save its path.
 
 Options
-  --dir <folder> — Use this absolute path for the store folder.
+  --dir <folder> — Use this absolute path for the store folder. Without it, a remote no saved store has is cloned into ~/topictree/<store name>.
+  --name <store name> — Name a new store; it is written into the topictree.yaml init writes. An existing topictree.yaml's name must match.
   --host <name> — Give the store folder its machine name using lowercase letters, digits and hyphens.
   --remote <url> — Clone this remote, or name the remote of an existing clone.
   --branch <name> — Use this branch. A new clone defaults to main.
@@ -12105,6 +12293,10 @@ Options
 
 A new store needs --owner. A second store is saved beside the first by the name in its topictree.yaml.
 
+Without --dir, the clone goes into a temporary folder in ~/topictree and is renamed to the store's name once it is read; a folder of that name that is there already stops init.
+
+When a saved store's topictree.yaml names it another name, init renames its section; the folder stays where it is.
+
 A new clone uses core.autocrlf=false and core.eol=lf.
 
 A single store gets tt whether or not it has a name. With several stores, tt selects the primary store if one is set.
@@ -12112,7 +12304,7 @@ A single store gets tt whether or not it has a name. With several stores, tt sel
 It is safe to rerun topictree init --dir <folder> --host <name> on an initialized store to recreate a missing short command.
 
 Examples
-  topictree init --dir "$store_dir" --host "$host" --remote "$remote" --branch main
+  topictree init --host "$host" --remote "$remote" --branch main
   topictree init --dir "$store_dir" --host "$host"
 
   topictree deinit

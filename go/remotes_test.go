@@ -215,3 +215,13 @@ func TestGhNoteWanted(t *testing.T) {
 		}
 	}
 }
+
+// The pr settings are read from the config file's [pr] section.
+func TestPrKeysFromSection(t *testing.T) {
+	isolateConfig(t)
+	t.Setenv("TOPICTREE_GLAB_CREATE", "")
+	writeConfig(t, "[pr]\nglab_create = --draft --fill\n")
+	if got := glabCreateOptions(); strings.Join(got, "|") != "--draft|--fill" {
+		t.Errorf("glabCreateArgs = %v", got)
+	}
+}

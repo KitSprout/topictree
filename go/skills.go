@@ -148,13 +148,6 @@ func planSkills(stores []storeEntry) (skillLayout, error) {
 	layout := skillLayout{folders: make(map[string]*skillPlan)}
 	shared := newSkillPlan(sharedSkill, "")
 	layout.folders[sharedSkill] = shared
-	if len(stores) > 1 {
-		for _, s := range stores {
-			if s.name == "" {
-				return layout, fmt.Errorf("the store at %s needs a name before its skill can be installed beside other stores", s.dir)
-			}
-		}
-	}
 	for _, store := range stores {
 		s, err := skillStoreSettings(store.dir)
 		if err != nil {

@@ -1,0 +1,5 @@
+TopicTree store folder <run>/main-store: host nas, branch dev.
+Renamed store main to store home in <run>/home/Library/Application Support/topictree/config, as its topictree.yaml names it now; the folder stays at <run>/main-store.
+Made the command tth, a link to topictree in <run>/links: tth <command> … works in store home.
+TopicTree's hook line is in place in <run>/main-store/.git/hooks (pre-commit and pre-push).
+A push without a prompt works.

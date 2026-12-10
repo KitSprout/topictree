@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+new_store "" "$R/other"
+rm -rf "$R/other"
+unregister_store main
+rm -f "$R/links/ttm"

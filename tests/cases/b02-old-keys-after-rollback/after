@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+sh "$TT" init --store x --host nas >/dev/null 2>&1
+echo "init: $?"
+cat "$XDG_CONFIG_HOME/topictree/config"

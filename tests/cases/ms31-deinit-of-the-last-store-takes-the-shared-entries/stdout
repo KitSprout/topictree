@@ -1,4 +1,5 @@
-Took the store at <store> out of <run>/home/Library/Application Support/topictree/config.
+Took store main out of <run>/home/Library/Application Support/topictree/config.
+Removed the command ttm (<run>/links/ttm).
 Removed the command tt (<run>/links/tt).
 Claude Code: removed the skill <run>/claude/skills/topictree (no store is left on this machine; topictree setup claude writes it again).
 Claude Code: took out of the permissions lists of <run>/claude/settings.json:
@@ -8,6 +9,7 @@ Claude Code: took out of the permissions lists of <run>/claude/settings.json:
   allow: Read(/<store>.worktrees/**)
   allow: Edit(/<store>.worktrees/**)
   allow: Bash(tt *)
+  allow: Bash(ttm *)
   ask: Bash(topictree confirm *)
   ask: Bash(topictree init *)
   ask: Bash(topictree setup *)
@@ -21,6 +23,11 @@ Claude Code: took out of the permissions lists of <run>/claude/settings.json:
   ask: Bash(tt setup *)
   ask: Bash(tt identity *)
   ask: Bash(tt deinit *)
+  ask: Bash(ttm confirm *)
+  ask: Bash(ttm init *)
+  ask: Bash(ttm setup *)
+  ask: Bash(ttm identity *)
+  ask: Bash(ttm deinit *)
   deny: Read(/<store>.key/**)
   deny: Edit(/<store>.key/**)
   deny: Edit(/<store>/.git/**)

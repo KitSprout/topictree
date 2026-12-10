@@ -1,0 +1,7 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+out=$(TT_STALE=999999 "$TT_TEST_LINK_DIR/tt" status 2>&1)
+echo "tt status: $?"
+printf '%s\n' "$out" | head -n 1
+TT_STALE=999999 "$TT_TEST_LINK_DIR/tt" which-store 2>&1
+ls "$TT_TEST_LINK_DIR"
+cmp -s "$XDG_CONFIG_HOME/topictree/config" "$R/config-old" && echo "config: the old file, unchanged"

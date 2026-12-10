@@ -1,1 +1,4 @@
-store_dir=<run>/first
+[store "main"]
+folder = <run>/first
+command = ttm
+confirm_commands = on

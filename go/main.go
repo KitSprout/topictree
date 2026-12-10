@@ -77,6 +77,9 @@ func run(args []string) (code int) {
 	rulesCall = cmd == "rules"
 	gitrun.Unset(gitrun.PathspecEnv)
 	gitrun.UnsetUnsafe()
+	if p := userconf.ConversionProblem(); p != "" {
+		fmt.Fprintf(std.err, "topictree: %s\n", p)
+	}
 	// git's own hooks keep the variables git sets for them; every other call
 	// drops them.
 	if cmd != "hook" {
@@ -369,6 +372,9 @@ func cmdStatus(args []string) {
 	if l := storesLine(); l != "" {
 		say("%s", l)
 	}
+	if l := renameLine(st.host); l != "" {
+		say("%s", l)
+	}
 	said(shortCmdLines(st.host))
 	said(skillStatus(st.copy))
 	if b, err := os.ReadFile(st.tt("binary-version")); err == nil {
@@ -484,6 +490,27 @@ func cmdStatus(args []string) {
 	st.pagesNote(std.out)
 }
 
+// renameLine is what status says when the shown store is saved under a name
+// its topictree.yaml no longer gives: init renames its section.
+func renameLine(host string) string {
+	c := chooseStore()
+	if c.dir == "" || c.name == "" || !isSaved(c.name, c.dir) {
+		return ""
+	}
+	s := loadSettings()
+	if s.Missing || unreadName(s) || s.BadName != "" || storeName(s.Name) == c.name {
+		return ""
+	}
+	if host == "" || !hostOK(host) {
+		host = "<name>"
+	}
+	now := "now names it " + s.Name
+	if s.Name == "" {
+		now = "now gives it no name, which makes it store main"
+	}
+	return fmt.Sprintf("store %s's %s %s; topictree init --store %s --host %s renames it here (the folder stays where it is).", c.name, settingsFile, now, c.name, host)
+}
+
 func hostOK(h string) bool { return slugOK(h) && len(h) <= 30 }
 
 // initOpts is what topictree init is given.
@@ -492,9 +519,10 @@ type initOpts struct {
 	owners                              []string
 	primary                             bool   // --primary: the store becomes the machine's primary store
 	cmd                                 string // --cmd: the store's short command
+	name                                string // --name: a new store's name, written into its topictree.yaml
 }
 
-const initUsage = "topictree init [--dir <folder>] --host <lowercase name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]"
+const initUsage = "topictree init [--dir <folder>] --host <lowercase name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]"
 
 func parseInit(args []string) initOpts {
 	var o initOpts
@@ -524,6 +552,8 @@ func parseInit(args []string) initOpts {
 			o.primary = true
 		case "--cmd":
 			o.cmd = val()
+		case "--name":
+			o.name = val()
 		default:
 			die("topictree init does not take %s; usage: %s", a, initUsage)
 		}
@@ -536,7 +566,12 @@ func cmdInit(args []string) {
 	needGit()
 	st.forceHooks = true // init installs its own version: the way to roll back on purpose
 	// --dir names the store folder and saves its path for later calls;
-	// without it the path comes from the environment or the saved one.
+	// without it the path comes from the environment or the saved one, and
+	// a --remote no saved store has is cloned into the default parent.
+	deflt := false
+	if o.name != "" && !storeNameOK(o.name) {
+		die("--name takes a store's name: lowercase letters, digits and hyphens, starting with a letter, at most 30 long (not all), such as personal or home; '%s' is not one. Nothing changed.", o.name)
+	}
 	if o.dir != "" {
 		if !filepath.IsAbs(o.dir) {
 			die("--dir takes an absolute path (got '%s'). Nothing changed.", o.dir)
@@ -547,7 +582,7 @@ func cmdInit(args []string) {
 		st.copy = filepath.Clean(o.dir)
 		printStore = "" // the folder may be no saved store yet; save says which it is
 	} else {
-		st.copy = copyPath()
+		st.copy, deflt = initPlacement(o.remote)
 	}
 	if !hostOK(o.host) {
 		die("usage: %s; the host name is lowercase letters, digits and hyphens, not a Windows-reserved name", initUsage)
@@ -567,7 +602,43 @@ func cmdInit(args []string) {
 	}
 	br := o.branch
 	fresh := false
+	// The default placement clones into a temporary folder in the parent and
+	// renames it to the store's name once it is read; until then every
+	// refusal removes the temporary folder.
+	parent, temp, into := "", "", ""
+	defer func() {
+		if temp != "" {
+			_ = os.Chdir(parent)
+			_ = os.RemoveAll(temp)
+		}
+	}()
+	if deflt {
+		var err error
+		if parent, err = defaultStoreParent(); err != nil {
+			die("the home folder, where a new store's folder goes, is not known (%v); choose the store folder with --dir <folder>. Nothing changed.", err)
+		}
+		if err := os.MkdirAll(parent, 0o755); err != nil {
+			die("cannot make %s for the store folder: %v; choose another with --dir <folder>. Nothing changed.", parent, err)
+		}
+		if exists(filepath.Join(parent, ".git")) {
+			die("%s, where a new store's folder goes, is itself a git repository (an older store's folder, say), and a store is not put inside another repository; choose the store folder with --dir <folder>. Nothing changed.", parent)
+		}
+		stores, _ := registry()
+		for _, s := range stores {
+			if filepath.Clean(s.dir) == filepath.Clean(parent) {
+				die("%s, where a new store's folder goes, is store %s's folder; choose the store folder with --dir <folder>. Nothing changed.", parent, s.name)
+			}
+		}
+		if temp, err = initTempDir(parent); err != nil {
+			die("cannot make a temporary folder in %s for the clone: %v. Nothing changed.", parent, err)
+		}
+		st.copy = temp
+		into = "a temporary folder in " + parent
+	}
 	if fi, err := os.Stat(filepath.Join(st.copy, ".git")); err != nil || !fi.IsDir() {
+		if into == "" {
+			into = st.copy
+		}
 		if o.remote == "" {
 			die("no store folder at %s; add --remote <url> to clone one", st.copy)
 		}
@@ -582,18 +653,25 @@ func cmdInit(args []string) {
 			// commit, the settings init writes.
 			heads, _, lerr := gitCmd(time.Minute, nil, "ls-remote", "--heads", "--", o.remote)
 			if lerr != nil || strings.TrimSpace(heads) != "" {
-				die("could not clone branch '%s' of the remote into %s: %s", br, st.copy, gitrun.FirstLine(errOut, err))
+				die("could not clone branch '%s' of the remote into %s: %s", br, into, gitrun.FirstLine(errOut, err))
 			}
 			// git clone took back what it made; nothing else is removed here
 			if _, errOut, err := gitCmd(time.Minute, nil, "init", "-q", "-b", br, st.copy); err != nil {
+				if deflt {
+					die("could not make the store folder in %s: %s", into, gitrun.FirstLine(errOut, err))
+				}
 				die("could not make the store folder %s: %s", st.copy, gitrun.FirstLine(errOut, err))
 			}
 			if _, errOut, err := gitCmd(time.Minute, nil, "-C", st.copy, "remote", "add", "origin", o.remote); err != nil {
-				die("could not name the remote in %s: %s", st.copy, gitrun.FirstLine(errOut, err))
+				die("could not name the remote in %s: %s", into, gitrun.FirstLine(errOut, err))
 			}
 			st.emptyRemote = true
 		}
 		fresh = true
+	}
+	if deflt {
+		st.copy = placeClone(parent, temp, o.name)
+		temp = ""
 	}
 	if err := os.Chdir(st.copy); err != nil {
 		die("cannot enter %s: %v", st.copy, err)
@@ -665,7 +743,20 @@ func cmdInit(args []string) {
 	}
 	// What the config file is to hold for this store folder: a second store is
 	// added beside the first by its name, never in its place.
-	plan := planInit(st.copy, o.dir != "", settings.Name, o.primary, fresh, o.cmd)
+	left := " Nothing changed."
+	if fresh {
+		left = " The clone is left there."
+	}
+	refuseNames(settings, o.name, left, unreadRefused(deflt, st.copy))
+	name := settings.Name
+	if settings.Missing {
+		name = o.name // the topictree.yaml init writes gives it
+	}
+	cmdLeft := "" // a refused --cmd after the default placement's rename: the clone is reused with --dir
+	if deflt {
+		cmdLeft = " The clone is left there; run topictree init again, adding --dir " + shellWords([]string{st.copy}) + "."
+	}
+	plan := planInit(st.copy, o.dir != "" || deflt, name, !unreadName(settings), o.primary, fresh, o.cmd, cmdLeft)
 	// Every refusal comes before anything in the repository is changed. A
 	// repository without topictree.yaml gets one, from --owner and the zone; one
 	// that has it keeps it as it is.
@@ -675,6 +766,9 @@ func cmdInit(args []string) {
 		where := "Nothing was changed."
 		if fresh {
 			where = "The clone is left there; run topictree init again with them."
+			if deflt {
+				where = "The clone is left there; run topictree init again with them, adding --dir " + shellWords([]string{st.copy}) + "."
+			}
 		}
 		if len(o.owners) == 0 {
 			die("the repository at %s has no %s, and topictree init writes one: add --owner <e-mail> for each person who commits to this store by hand, and --timezone <zone> unless this machine's zone is the store's. %s", st.copy, settingsFile, where)
@@ -692,6 +786,9 @@ func cmdInit(args []string) {
 		where := "" // a clone this call made is said, as above
 		if fresh {
 			where = " The clone is left there; run topictree init again without them."
+			if deflt {
+				where = " The clone is left there; run topictree init again without them, adding --dir " + shellWords([]string{st.copy}) + "."
+			}
 		}
 		die("the repository at %s has a %s, and topictree init changes nothing in it: a change of the settings is the user's own, confirmed edit. Leave --owner and --timezone out.%s", st.copy, settingsFile, where)
 	}
@@ -732,21 +829,11 @@ func cmdInit(args []string) {
 		}
 	}
 	say("TopicTree store folder %s: host %s, branch %s.", st.copy, st.host, st.branch)
-	if o.dir != "" && plan.name == "" {
-		if changed, old, err := userconf.Save("store_dir", st.copy); err != nil {
-			say("note: could not save the store folder's path in %s (%v); later calls cannot find the store folder.", userconf.Path(), err)
-		} else if changed && old != "" && filepath.Clean(old) != st.copy {
-			// a re-run that replaces a saved path says so
-			say("Saved the store folder's path in %s, replacing %s; later calls read it there.", userconf.Path(), old)
-		} else if changed {
-			say("Saved the store folder's path in %s; later calls read it there.", userconf.Path())
-		}
-	}
 	plan.save(st.copy)
 	st.installHooks()
 	wrote := false
 	if settings.Missing {
-		wrote = writeSettings(o.owners, zone)
+		wrote = writeSettings(o.owners, zone, o.name)
 	}
 	sto := loadStore(workSource())
 	if why := sto.unusable(); why != "" {
@@ -777,9 +864,113 @@ func cmdInit(args []string) {
 	}
 }
 
+// placeClone renames init's temporary clone in parent to the store's name,
+// as its topictree.yaml gives it (or --name, for a store without one), and
+// returns the store folder; a name that cannot be used, or a folder of that
+// name that is there already, is refused, the temporary clone left for the
+// caller to remove.
+func placeClone(parent, temp, given string) string {
+	if err := os.Chdir(temp); err != nil {
+		die("cannot enter %s: %v. Nothing changed.", temp, err)
+	}
+	settings := loadSettings()
+	refuseNames(settings, given, " Nothing changed.", true)
+	name := settings.Name
+	if settings.Missing {
+		name = given
+	}
+	final := filepath.Join(parent, storeName(name))
+	// a store this machine has saved is set up again where it is, not cloned
+	// a second time (its remote may be written another way)
+	stores, _ := registry()
+	for _, s := range stores {
+		if s.name == storeName(name) && isStoreFolder(s.dir) {
+			die("store %s is saved on this machine at %s already; to set it up there again, run topictree init --store %s --host <name>, or name another place with --dir <folder>. Nothing changed.", s.name, s.dir, s.name)
+		}
+	}
+	if err := os.Chdir(parent); err != nil {
+		die("cannot enter %s: %v. Nothing changed.", parent, err)
+	}
+	if _, err := os.Lstat(final); err == nil {
+		die("%s is there already, and topictree init does not put a store over it; to use that folder, or another, name it with --dir <folder>. Nothing changed.", final)
+	}
+	if err := os.Rename(temp, final); err != nil {
+		die("cannot rename the clone to %s: %v. Nothing changed.", final, err)
+	}
+	return final
+}
+
+// unreadSettings names why topictree.yaml cannot be read, as check names it.
+func unreadSettings(s *Settings) string {
+	for _, p := range s.Problems {
+		if p.Code == "yaml" || p.Code == "settings-not-plain" || p.Code == "top" || p.Code == "format-not3" {
+			return fmt.Sprintf("%s:%d: %s", p.Path, p.Line, p.Msg)
+		}
+	}
+	return settingsFile + " is not valid YAML."
+}
+
+// unreadName says whether topictree.yaml's name could not be read: the file
+// is not valid YAML, not a plain file, holds no key: value mapping at its
+// top (a list or a lone value), or has no format: 3 (it is not read further).
+func unreadName(s *Settings) bool {
+	if s.Broken || s.NotPlain != "" || s.NotFormat3 {
+		return true
+	}
+	for _, p := range s.Problems {
+		if p.Code == "top" {
+			return true
+		}
+	}
+	return false
+}
+
+// unreadRefused says whether init refuses a topictree.yaml whose name it
+// cannot read for the store folder dir: where the name decides something,
+// in the default placement (the folder is named by it) or for a folder
+// saved already (its section would be renamed). A store not saved yet in a
+// folder the user named is set up under the name it falls back to, so that
+// check and done can repair the file.
+func unreadRefused(deflt bool, dir string) bool {
+	if deflt {
+		return true
+	}
+	stores, _ := registry()
+	for _, s := range stores {
+		if filepath.Clean(s.dir) == filepath.Clean(dir) {
+			return true
+		}
+	}
+	return false
+}
+
+// refuseNames refuses a topictree.yaml whose name cannot be read when
+// refuseUnread says the name matters, or when --name is to be compared with
+// it; a name: in topictree.yaml that is not a store's name; and a --name
+// that is not the name an existing topictree.yaml gives.
+func refuseNames(s *Settings, given, left string, refuseUnread bool) {
+	if unreadName(s) {
+		if refuseUnread || given != "" {
+			die("the repository's %s cannot be read, so topictree init cannot tell the store's name: %s Correct it in the repository, then run topictree init again.%s", settingsFile, unreadSettings(s), left)
+		}
+		return
+	}
+	if s.BadName != "" {
+		die("the repository's %s gives name: %s, which is not a store's name: lowercase letters, digits and hyphens, starting with a letter, at most 30 long (not all), such as personal or home; correct it in the repository, then run topictree init again.%s", settingsFile, s.BadName, left)
+	}
+	if given == "" || s.Missing || given == storeName(s.Name) {
+		return
+	}
+	now := "names it " + s.Name
+	if s.Name == "" {
+		now = "gives it no name, which makes it store main"
+	}
+	die("--name %s names a new store, and the repository's %s %s; leave --name out.%s", given, settingsFile, now, left)
+}
+
 // writeSettings writes a new topictree.yaml and commits it as topictree's own
 // commit; the caller pushes.
-func writeSettings(owners []string, zone string) (wrote bool) {
+func writeSettings(owners []string, zone, name string) (wrote bool) {
 	st.needHost()
 	// As any write: under the lock, after taking in what the remote holds, so
 	// that a topictree.yaml another machine wrote meanwhile is kept.
@@ -796,6 +987,9 @@ func writeSettings(owners []string, zone string) (wrote bool) {
 		b.WriteString("  - " + yamlScalar(m) + "\n")
 	}
 	b.WriteString("timezone: " + yamlScalar(zone) + "\n")
+	if name != "" {
+		b.WriteString("name: " + name + "\n")
+	}
 	b.WriteString("paths:\n  'records/': {kind: record}\n  'pages/': {kind: page}\n  'lists/': {kind: list}\n  'tasks/': {kind: task}\n")
 	if err := plainFile(settingsFile); err != nil {
 		die("%v. Nothing written.", err)
@@ -837,12 +1031,12 @@ func initGH() {
 	if !ghNoteWanted(kind, written, url) {
 		return
 	}
-	if p := userconf.Get("TOPICTREE_GH", "gh"); p != "" {
-		say("gh for topictree pr: %s (TOPICTREE_GH or gh in TopicTree's config file).", p)
+	if p, from := userconf.Value("TOPICTREE_GH", "pr", "gh"); p != "" {
+		say("gh for topictree pr: %s (%s).", p, from)
 	} else if p, err := exec.LookPath("gh"); err == nil {
 		say("gh for topictree pr: %s (on the PATH).", p)
 	} else {
-		say("gh is not on the PATH: topictree pr needs it; the user can put it there or set TOPICTREE_GH (and TOPICTREE_GH_CONFIG), or the keys gh and gh_config in TopicTree's config file. Everything else works without it.")
+		say("gh is not on the PATH: topictree pr needs it; the user can put it there or set TOPICTREE_GH (and TOPICTREE_GH_CONFIG), or [pr] gh and gh_config in TopicTree's config file (%s). Everything else works without it.", userconf.Path())
 	}
 }
 
@@ -852,18 +1046,20 @@ func initGH() {
 func initGlab() {
 	extra := "."
 	if o := glabCreateOptions(); len(o) > 0 {
-		extra = ", with these extra options for mr create (TOPICTREE_GLAB_CREATE or glab_create in TopicTree's config file): " + strings.Join(o, " ")
+		_, from := userconf.Value("TOPICTREE_GLAB_CREATE", "pr", "glab_create")
+		extra = ", with these extra options for mr create (" + from + "): " + strings.Join(o, " ")
 	}
-	if p := userconf.Get("TOPICTREE_GLAB", "glab"); p != "" {
-		say("glab for topictree pr: %s (TOPICTREE_GLAB or glab in TopicTree's config file)%s", p, extra)
+	if p, from := userconf.Value("TOPICTREE_GLAB", "pr", "glab"); p != "" {
+		say("glab for topictree pr: %s (%s)%s", p, from, extra)
 	} else if p, err := exec.LookPath("glab"); err == nil {
 		say("glab for topictree pr: %s (on the PATH)%s", p, extra)
 	} else {
 		set := ""
 		if o := glabCreateOptions(); len(o) > 0 {
-			set = " TOPICTREE_GLAB_CREATE or glab_create holds: " + strings.Join(o, " ")
+			_, from := userconf.Value("TOPICTREE_GLAB_CREATE", "pr", "glab_create")
+			set = " " + from + " holds: " + strings.Join(o, " ")
 		}
-		say("glab is not on the PATH: topictree pr needs it, or a glab-compatible command, in a store whose host setting is gitlab; the user can put it there or set TOPICTREE_GLAB (and TOPICTREE_GLAB_CONFIG, TOPICTREE_GLAB_CREATE), or the keys glab, glab_config and glab_create in TopicTree's config file. Everything else works without it.%s", set)
+		say("glab is not on the PATH: topictree pr needs it, or a glab-compatible command, in a store whose host setting is gitlab; the user can put it there or set TOPICTREE_GLAB (and TOPICTREE_GLAB_CONFIG, TOPICTREE_GLAB_CREATE), or [pr] glab, glab_config and glab_create in TopicTree's config file (%s). Everything else works without it.%s", userconf.Path(), set)
 	}
 }
 
