@@ -9,8 +9,8 @@
 #
 # Options: --version <tag> (default: the latest Release), --dir <folder> (default:
 # $TOPICTREE_INSTALL_DIR, else ~/.local/bin), --from <folder> (local Release
-# files). Needs sha256sum or shasum, and curl or wget for downloads. On Windows
-# it runs in Git Bash and writes topictree.exe.
+# files). Needs sha256sum or shasum, and curl, or a wget that can be limited to
+# HTTPS, for downloads. On Windows it runs in Git Bash and writes topictree.exe.
 set -eu
 
 # Everything runs from main, called on the last line: a download cut short
@@ -99,6 +99,11 @@ main() {
 			fi
 		elif command -v wget >/dev/null 2>&1; then
 			if wget --help 2>&1 | grep -q -- --https-only && wget --help 2>&1 | grep -q -- --secure-protocol; then
+				# --https-only limits only the links wget follows, not the address it is given.
+				case $base in
+				https://*) ;;
+				*) die "wget downloads only from an https:// address; install curl, or give an https:// address" ;;
+				esac
 				fetch() { wget --https-only --secure-protocol=TLSv1_2 -q -O "$2" "$1"; }
 			else
 				die "this wget cannot be limited to HTTPS with TLS 1.2 or later; install curl and run the installer again"
@@ -115,8 +120,11 @@ main() {
 		die "neither sha256sum nor shasum is installed, so the download cannot be checked"
 	fi
 
-	tmp=$(mktemp -d "${TMPDIR:-/tmp}/topictree.XXXXXX" 2>/dev/null || mktemp -d -t topictree)
+	tmp=$(mktemp -d "${TMPDIR:-/tmp}/topictree.XXXXXX" 2>/dev/null || mktemp -d -t topictree 2>/dev/null) ||
+		die "cannot make a temporary folder (TMPDIR=${TMPDIR:-/tmp})"
 	trap 'rm -f "$tmp/$asset" "$tmp/SHA256SUMS" "$tmp/claude-setup.err"; rmdir "$tmp" 2>/dev/null || :' EXIT
+	# A killed install removes its folder too: dash runs no EXIT trap on a signal.
+	trap 'exit 1' HUP INT TERM
 
 	if [ -n "$from" ]; then
 		say "Reading $asset and SHA256SUMS from $from …"

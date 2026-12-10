@@ -2817,6 +2817,11 @@ EOF
 		[ "$(grep -c -e --https-only "$W/wget71l.args")" = "$N71" ] &&
 		[ "$(grep -c -e --secure-protocol=TLSv1_2 "$W/wget71l.args")" = "$N71" ] &&
 		ok "S71l a wget that can be limited is called with HTTPS only and TLS 1.2 on every download" || no "S71l ($RC)"
+	rm -f "$W/wget71l.args"
+	OUT=$(PATH="$W/bin71k" TT_DOWNLOAD_BASE="http://127.0.0.1:9/x" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71o" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "wget downloads only from an https:// address" && [ ! -e "$W/inst71o" ] && [ ! -e "$W/wget71l.args" ] &&
+		ok "S71o wget is refused a base that is not https://, and is never called" || no "S71o ($RC)"
 	if command -v curl >/dev/null 2>&1; then
 		mkdir -p "$W/tmp71m" "$W/claude71m"
 		OUT=$(TMPDIR="$W/tmp71m" TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71m" TT_DOWNLOAD_BASE="file://$W/rel71" $TSH "$BASE/../install.sh" --dir "$W/inst71m" 2>&1 </dev/null)
