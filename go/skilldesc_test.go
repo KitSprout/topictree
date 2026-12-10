@@ -357,3 +357,29 @@ func TestSkillManifestNamesTheSourceFolder(t *testing.T) {
 		t.Errorf("the manifest is the same after skills: changed: %v", after)
 	}
 }
+
+func TestSkillSettingsChanged(t *testing.T) {
+	base := func() *Settings { return &Settings{Skills: "skills", Rules: "rules.md"} }
+	moved := base()
+	moved.Skills = "assistant"
+	own := base()
+	own.OwnSkill = true
+	rules := base()
+	rules.Rules = "other.md"
+	for _, c := range []struct {
+		name          string
+		before, after *Settings
+		want          bool
+	}{
+		{"same", base(), base(), false},
+		{"skills changed", base(), moved, true},
+		{"skill own toggled", base(), own, true},
+		{"rules changed", base(), rules, true},
+		{"nil before", nil, base(), false},
+		{"nil after", base(), nil, false},
+	} {
+		if got := skillSettingsChanged(c.before, c.after); got != c.want {
+			t.Errorf("%s: skillSettingsChanged = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

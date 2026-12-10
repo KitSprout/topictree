@@ -837,6 +837,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 			break
 		}
 	}
+	installs = installs || touchesSettings && skillSettingsChanged(set, after.Settings)
 	// The mark lets a later call finish this one when it is killed between its
 	// commit and what follows: the files a record of it needs, and its proposal.
 	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {

@@ -68,7 +68,7 @@ sh install.sh --from ./release
 - 只有一個資料庫時，`skills/topictree/` 放共用的核心說明、該資料庫的政策，以及連到各政策檔的情境表。有多個資料庫時，核心說明放在 `skills/topictree/`，各資料庫的描述、政策與情境表分別放在 `skills/topictree-<name>/`。
 - Setup 會印出每個 skill 資料夾的完整路徑，標示新安裝的資料夾或 TopicTree 的版本變動，並逐一列出新增、修改、移除及保留的檔案。有範本或資料庫檔案作為來源時，也會一併列出。移除資料夾時會說明原因，未變更的 skill 則各列一行。
 - `setup claude --check` 預覽同樣的 skill 與權限變更，不會寫入任何檔案。`setup claude --skills` 更新 skill，逐一列出待更新的權限項目，並提示執行 `topictree setup claude` 套用。安裝程式替換執行檔後會執行只更新 skill 的設定，並印出結果。手動替換執行檔後，請執行 `topictree setup claude`。
-- `status` 用安裝時寫入的 `.sources` 清單判斷 skill 是否需要重新設定。資料庫政策變更後，各機器在執行 setup 時更新。含有資料庫部分的 skill 會寫明這些部分來自哪個資料庫資料夾，以及 setup 從那裡安裝的檔案，讓助手到那裡修改，而不是改已安裝的 skill。check in 一個 setup 會從資料庫 skill 資料夾安裝的檔案後，最後會提醒執行 `topictree setup claude`。
+- `status` 用安裝時寫入的 `.sources` 清單判斷 skill 是否需要重新設定。資料庫政策變更後，各機器在執行 setup 時更新。含有資料庫部分的 skill 會寫明這些部分來自哪個資料庫資料夾，以及 setup 從那裡安裝的檔案，讓助手到那裡修改，而不是改已安裝的 skill。check in 一個 setup 會從資料庫 skill 資料夾安裝的檔案後，最後會提醒執行 `topictree setup claude`；check in 的 `topictree.yaml` 若改了 `skills:`、`skill:` 或 `rules:`，也一樣。
 - Skill 的描述只寫何時使用。只有一個資料庫時，描述先放該資料庫的 `description.md`，再接核心的觸發句。沒有 `description.md` 時，先放核心的觸發句，再接政策範本的觸發句；`description.md` 即使是空的，也會取代範本的觸發句。有多個資料庫時，各資料庫的 skill 寫上資料庫名稱和它的 `description.md`，沒有時用範本的觸發句。每個資料庫共通的規則列在核心說明的開頭附近，`topictree settings` 也會印出。
 - Claude Code 在每個 session 開始時列出 skill 描述。描述（連同 `when_to_use`）超過 1,024 個字元時，setup 會提醒，並印出超出的文字；`<` 和 `>` 依 Claude Code 顯示的 `&lt;`、`&gt;` 計算。資料庫自己的 skill（`skill: own`）和完整的額外 skill 照原樣安裝，只會收到這個提醒。設定完成後，開啟新的 session 來使用已安裝的 skill。
 - Setup 在 `settings.json` 的 `permissions` 清單裡加入下列項目：
