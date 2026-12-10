@@ -303,7 +303,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 ## 同步，以及兩台機器改了同一個檔案時
 
-自動同步開啟時，寫入的指令會在寫入前 fetch 並整合遠端，寫入後 push；讀取的指令（`now`、`log`、`find`、`topic list`、`settings`、`check`）在上次 fetch 超過一分鐘時會 fetch，並納入可以快轉的部分；它們從不 commit、push 或刪除。`topictree sync off` 讓這個資料庫資料夾的寫入只留在本機、讀取不連網路，直到執行 `topictree sync`；`topictree sync on` 把自動同步開回來，下一次寫入或 `topictree sync` 會 push 在等待的 commit；這個開關只屬於這個資料庫資料夾。`topictree sync` 會說明從遠端納入了幾個 commit（`took in 2 commits, pushed 1`）。`topictree status` 顯示在等待的東西。
+自動同步開啟時，寫入的指令會在寫入前 fetch 並整合遠端，寫入後 push；讀取的指令（`now`、`log`、`find`、`topic list`、`settings`、`check`）在上次 fetch 超過一分鐘時會 fetch，並納入可以快轉的部分；它們從不 commit、push 或刪除。`topictree sync off` 讓這個資料庫資料夾的寫入只留在本機、讀取不連網路，直到執行 `topictree sync`；`topictree sync on` 把自動同步開回來，下一次寫入或 `topictree sync` 會 push 在等待的 commit；這個開關只屬於這個資料庫資料夾。`topictree sync` 會在結果之後說明這次 sync 從遠端 fetch 了幾個 commit（`pushed 1; took in 2 commits`）。`topictree status` 顯示在等待的東西。
 
 資料庫的 `sync` 設定決定遠端移動後如何整合：`merge`（預設）或 `rebase`（把這個資料庫資料夾尚未 push 的 commit 重新套用到遠端的最新位置）。兩者都不改寫已 push 的 commit，也不強制任何操作。整合之後，push 之前會再檢查一次這個資料庫資料夾尚未 push 的 commit。
 
@@ -348,7 +348,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 - 在 job 的環境中設定 `TOPICTREE_JOB=<name>`，就會記下寫入是哪個 job 做的（紀錄裡的 `job:`、commit 裡的 `Job:`）。
 - `topictree batch` 一次接受多筆寫入，從 stdin 每筆一行 JSON：`{"args": ["entry", "Q5"], "text": "Bought the hinges"}`，也就是指令的參數，以及它原本會從 stdin 讀的文字（空白行會略過）。它接受 `add`、`entry`、`update`、`checkbox`、`fix`、`refile`、`topic add|update|rename|merge` 和 `anchor`。這些寫入在資料庫資料夾的一個暫用 worktree（位於它的 git 資料夾裡）中依序執行，每一筆都是它自己的指令、經過它自己的檢查，並在那裡有它自己的 commit，那裡什麼都不 push。每一筆都通過時，資料庫資料夾的分支會移到暫用 worktree 的最後一個 commit，保留每一筆寫入的 commit，接著 push 一次；結束碼和單一寫入相同。不是有效 JSON、或指定其他指令的一行，會在任何寫入執行之前拒絕整個批次；被拒絕、或需要使用者確認（提案）的寫入，會以那筆寫入自己的拒絕訊息拒絕整個批次，並指出它在哪一行；被拒絕的批次不會在資料庫資料夾裡寫入任何東西（exit 1）。批次和一般寫入一樣從資料庫資料夾開始（先納入遠端的內容），並在資料庫資料夾的鎖之下落地；若期間有其他寫入移動了分支，或它變更的檔案有尚未 commit 的修改，就會被拒絕。`--dry-run` 執行同樣的步驟，印出每一筆寫入的結果和批次變更的檔案，不在資料庫資料夾裡寫入任何東西。一個批次只寫入一個資料庫：機器上有多個資料庫時，`--store <name>` 要給 `topictree batch` 本身，某一行自己給了 `--store` 會拒絕整個批次。尚未看過該資料庫目前規則的 Claude Code session，會在任何寫入執行之前被擋下一次。
 - `TOPICTREE_LOCK_WAIT=<seconds>` 設定寫入或同步等待資料庫資料夾的鎖的時間（預設 30 秒）；逾時會印出固定的文字並以 exit 1 結束。
-- `topictree sync` 的第一行用固定的文字說明結果（`sync: nothing to push`、`sync: pushed <n>`、`sync: re-applied <k>, pushed <n>`、`sync: no remote`、`sync: refused, <reason>`、`sync: stopped, <reason>`）。
+- `topictree sync` 的第一行用固定的文字說明結果（`sync: nothing to push`、`sync: pushed <n>`、`sync: re-applied <k>, pushed <n>`、`sync: no remote`、`sync: refused, <reason>`、`sync: stopped, <reason>`）。這次 sync 若 fetch 到新的 commit，結果的文字之後會接上 `; took in <n> commit(s)`（`sync: pushed 2; took in 1 commit`）。
 - `topictree find --json` 印出一份帶有 `version` 的文件；同一個版本內只會新增鍵。
 - 資料庫資料夾可以和其他用一般 git 的寫入者共用：TopicTree 的 commit 只包含資料庫資料夾的 HEAD 加上它自己的變更，絕不會納入其他寫入者已 stage 或尚未 commit 的變更。
 

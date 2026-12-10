@@ -2215,7 +2215,7 @@ t P29 status
 has "pushes held back since" && has "the push failed" && ok "S29i2 a read that takes the remote in keeps the push-failed stop" || no "S29i2"
 printf '#!/bin/sh\nexit 0\n' >"$W/r29.git/hooks/pre-receive"
 t P29 sync
-[ "$RC" = 0 ] && has "pushed 2" && ok "S29j the waiting commit is pushed by the next sync, with the merge of what the remote gained" || no "S29j ($RC)"
+[ "$RC" = 0 ] && has "sync: pushed 2" && ok "S29j the waiting commit is pushed by the next sync, with the merge of what the remote gained" || no "S29j ($RC)"
 # rebase: a commit whose change the remote holds already is left out; a merge
 # commit is not re-applied, the commits it joined are.
 g raw29 pull -q origin dev
@@ -2233,7 +2233,7 @@ g raw29 add docs/same.md
 g raw29 commit -q -m 'docs: the same file, made on the other machine'
 g raw29 push -q origin dev
 t P29 sync
-[ "$RC" = 0 ] && has "nothing to push" && [ "$(g P29 rev-parse HEAD)" = "$(git -C "$W/r29.git" rev-parse dev)" ] &&
+[ "$RC" = 0 ] && has "sync: nothing to push" && [ "$(g P29 rev-parse HEAD)" = "$(git -C "$W/r29.git" rev-parse dev)" ] &&
 	ok "S29k rebase leaves out a commit whose change the remote holds already" || no "S29k ($RC)"
 g P29 switch -q -c side29
 printf 'from the side branch\n' >"$W/P29/docs/side.md"
@@ -2250,7 +2250,7 @@ g raw29 add docs/remote.md
 g raw29 commit -q -m 'docs: a remote file'
 g raw29 push -q origin dev
 t P29 sync
-[ "$RC" = 0 ] && has "re-applied 2, pushed 2" && [ -z "$(g P29 log --merges --format=%H refs/remotes/origin/dev~2..HEAD)" ] &&
+[ "$RC" = 0 ] && has "sync: re-applied 2, pushed 2" && [ -z "$(g P29 log --merges --format=%H refs/remotes/origin/dev~2..HEAD)" ] &&
 	[ -f "$W/P29/docs/side.md" ] && [ -f "$W/P29/docs/dev.md" ] && [ -f "$W/P29/docs/remote.md" ] &&
 	ok "S29l rebase re-applies the commits a hand merge joined, not the merge" || no "S29l ($RC)"
 # A normalization is committed on HEAD alone: another writer's staged change
@@ -2383,7 +2383,7 @@ printf 'one more hand note\n' >"$W/P29/docs/retry.md"
 g P29 add docs/retry.md
 g P29 commit -q -m 'docs: a hand note pushed after a retry'
 t P29 sync
-[ "$RC" = 0 ] && has "re-applied 1, pushed 1" && [ -f "$W/r29.git/moved-once" ] && [ "$(g P29 rev-parse HEAD)" = "$(git -C "$W/r29.git" rev-parse dev)" ] &&
+[ "$RC" = 0 ] && has "sync: re-applied 1, pushed 1" && [ -f "$W/r29.git/moved-once" ] && [ "$(g P29 rev-parse HEAD)" = "$(git -C "$W/r29.git" rev-parse dev)" ] &&
 	ok "S29t a push refused once while the remote moved is combined again and pushed; the count is not doubled" || no "S29t ($RC)"
 printf '#!/bin/sh\nexit 0\n' >"$W/r29.git/hooks/pre-receive"
 # rebase keeps a commit that was empty from the start; it leaves out, and
@@ -2395,7 +2395,7 @@ g raw29 add docs/remote2.md
 g raw29 commit -q -m 'docs: another remote file'
 g raw29 push -q origin dev
 t P29 sync
-[ "$RC" = 0 ] && has "re-applied 1, pushed 1" && [ "$(g P29 log -1 --format=%s)" = "a marker, empty from the start" ] &&
+[ "$RC" = 0 ] && has "sync: re-applied 1, pushed 1" && [ "$(g P29 log -1 --format=%s)" = "a marker, empty from the start" ] &&
 	ok "S29u rebase keeps a commit that was empty from the start" || no "S29u ($RC)"
 # init's own commit of a new topictree.yaml brings no warning that it is missing.
 git init -q --bare -b dev "$W/w29.git"
@@ -2458,7 +2458,7 @@ printf 'format: 3\nowners: [owner@example.invalid]\ntimezone: Asia/Taipei\npaths
 g raw30 commit -q -am 'settings: room is optional again'
 g raw30 push -q origin dev
 t H30 sync
-[ "$RC" = 0 ] && has "pushed" && [ "$(g H30 rev-parse HEAD)" = "$(git -C "$W/r30.git" rev-parse dev)" ] &&
+[ "$RC" = 0 ] && has "sync: pushed" && [ "$(g H30 rev-parse HEAD)" = "$(git -C "$W/r30.git" rev-parse dev)" ] &&
 	ok "S30g once a later commit resolves the problem, sync pushes every waiting commit" || no "S30g ($RC)"
 t H30 status
 r1=$RC
@@ -2573,7 +2573,7 @@ t R60 sync
 r1=$RC
 o1=$OUT
 t R60 check changes
-[ "$r1" = 0 ] && printf '%s\n' "$o1" | grep -q "pushed" && has "a record changed by hand (+1 -1 lines)" && ok "S60l it passes the check before the push, and check changes lists it" || no "S60l ($r1 $RC)"
+[ "$r1" = 0 ] && printf '%s\n' "$o1" | grep -q "sync: pushed" && has "a record changed by hand (+1 -1 lines)" && ok "S60l it passes the check before the push, and check changes lists it" || no "S60l ($r1 $RC)"
 printf '\nOne more term.\n' >>"$W/R60/Legal/terms.md"
 g R60 -c user.name=Agent -c user.email=agent@example.invalid commit -q --no-verify -am "past the hook"
 t R60 sync

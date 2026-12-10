@@ -1235,10 +1235,6 @@ func cmdSync(args []string) {
 		}
 	}
 	ok = ok && st.pushOut()
-	in := tookIn(took)
-	if in != "" {
-		in += ", " // joins "took in N commits" to what follows
-	}
 	if ok {
 		st.prPushWaiting3() // only once the configured branch went through
 	}
@@ -1280,25 +1276,8 @@ func cmdSync(args []string) {
 			say("Pushed %s.", strings.Join(out, ", and "))
 		}
 		say("Pull-request branches waiting in this store folder: %d; the next topictree sync pushes them.", len(st.prFailed))
-	case what != "":
-		switch {
-		case st.pushed == 0:
-			say("sync: %spushed %s", in, what)
-		case st.reapplied > 0:
-			say("sync: %sre-applied %d, pushed %d, and %s", in, st.reapplied, st.pushed, what)
-		default:
-			say("sync: %spushed %d, and %s", in, st.pushed, what)
-		}
-	case st.pushed == 0:
-		if took > 0 {
-			say("sync: %s; nothing to push", tookIn(took))
-		} else {
-			say("sync: nothing to push")
-		}
-	case st.reapplied > 0:
-		say("sync: %sre-applied %d, pushed %d", in, st.reapplied, st.pushed)
 	default:
-		say("sync: %spushed %d", in, st.pushed)
+		say("%s", syncOutcomeLine(took, st.pushed, st.reapplied, what))
 	}
 	std.out.Write(held.Bytes())
 	loadStore(workSource()).repairList()
@@ -1356,6 +1335,30 @@ func settingsBring(before, after source, bad Problem) bool {
 		}
 	}
 	return false
+}
+
+// syncOutcomeLine is the first line of a sync that went through: the outcome
+// in fixed opening words, then what the sync took in, when it took anything.
+func syncOutcomeLine(took, pushed, reapplied int, what string) string {
+	var line string
+	switch {
+	case what != "" && pushed == 0:
+		line = "pushed " + what
+	case what != "" && reapplied > 0:
+		line = fmt.Sprintf("re-applied %d, pushed %d, and %s", reapplied, pushed, what)
+	case what != "":
+		line = fmt.Sprintf("pushed %d, and %s", pushed, what)
+	case pushed == 0:
+		line = "nothing to push"
+	case reapplied > 0:
+		line = fmt.Sprintf("re-applied %d, pushed %d", reapplied, pushed)
+	default:
+		line = fmt.Sprintf("pushed %d", pushed)
+	}
+	if in := tookIn(took); in != "" {
+		line += "; " + in
+	}
+	return "sync: " + line
 }
 
 // tookIn says how many commits sync took in from the remote; "" for none.

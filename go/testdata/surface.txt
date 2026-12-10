@@ -3441,9 +3441,9 @@ cmdSync:
     rev-list
     --count
     ..
-    , 
     the pull-request branch 
     the pull-request branches 
+    , 
     sync: %s
     %s
     Pushed %s.
@@ -3453,13 +3453,6 @@ cmdSync:
     %d of %s
     , and 
     Pull-request branches waiting in this store folder: %d; the next topictree sync pushes them.
-    sync: %spushed %s
-    sync: %sre-applied %d, pushed %d, and %s
-    sync: %spushed %d, and %s
-    sync: %s; nothing to push
-    sync: nothing to push
-    sync: %sre-applied %d, pushed %d
-    sync: %spushed %d
     Commits waiting: %s.
     0
     ?
@@ -10499,6 +10492,15 @@ syncMode:
 syncModes:
     merge
     rebase
+syncOutcomeLine:
+    pushed 
+    re-applied %d, pushed %d, and %s
+    pushed %d, and %s
+    nothing to push
+    re-applied %d, pushed %d
+    pushed %d
+    ; 
+    sync: 
 syncStopJSON:
     null
     {"state":
