@@ -89,15 +89,20 @@ main() {
 		# The test suite reads the files from a folder of its own.
 		base=${TT_DOWNLOAD_BASE:-$base}
 
-		# Only HTTPS, TLS 1.2 or later, as rustup asks of curl; the suite's folder is a file: URL.
+		# Only HTTPS, TLS 1.2 or later, with curl and with wget (as rustup asks of
+		# curl); the suite's folder is a file: URL, which only curl reads.
 		if command -v curl >/dev/null 2>&1; then
 			if [ -n "${TT_DOWNLOAD_BASE:-}" ]; then
-				fetch() { curl -fsSL -o "$2" "$1"; }
+				fetch() { curl --proto '=https,file' --tlsv1.2 -fsSL -o "$2" "$1"; }
 			else
 				fetch() { curl --proto '=https' --tlsv1.2 -fsSL -o "$2" "$1"; }
 			fi
 		elif command -v wget >/dev/null 2>&1; then
-			fetch() { wget -q -O "$2" "$1"; }
+			if wget --help 2>&1 | grep -q -- --https-only && wget --help 2>&1 | grep -q -- --secure-protocol; then
+				fetch() { wget --https-only --secure-protocol=TLSv1_2 -q -O "$2" "$1"; }
+			else
+				die "this wget cannot be limited to HTTPS with TLS 1.2 or later; install curl and run the installer again"
+			fi
 		else
 			die "neither curl nor wget is installed"
 		fi
@@ -110,8 +115,8 @@ main() {
 		die "neither sha256sum nor shasum is installed, so the download cannot be checked"
 	fi
 
-	tmp=$(mktemp -d 2>/dev/null || mktemp -d -t topictree)
-	trap 'rm -f "$tmp/$asset" "$tmp/SHA256SUMS"; rmdir "$tmp" 2>/dev/null || :' EXIT
+	tmp=$(mktemp -d "${TMPDIR:-/tmp}/topictree.XXXXXX" 2>/dev/null || mktemp -d -t topictree)
+	trap 'rm -f "$tmp/$asset" "$tmp/SHA256SUMS" "$tmp/claude-setup.err"; rmdir "$tmp" 2>/dev/null || :' EXIT
 
 	if [ -n "$from" ]; then
 		say "Reading $asset and SHA256SUMS from $from …"
