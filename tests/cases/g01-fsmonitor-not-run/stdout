@@ -1,0 +1,6 @@
+topictree 0.13.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
+remote: origin is set
+automatic sync: on
+last fetch: <seconds> s ago
+commits not pushed: 0
+files changed in the store folder and not checked in: lists/area.md (topictree checkin <path>… checks in an edit of yours; one that is not yours is left, and the user told)

@@ -5052,6 +5052,15 @@ gitrun.FirstLine:
     \n
     hint:
     unknown error
+gitrun.LocationEnv:
+    GIT_DIR
+    GIT_WORK_TREE
+    GIT_INDEX_FILE
+    GIT_OBJECT_DIRECTORY
+    GIT_ALTERNATE_OBJECT_DIRECTORIES
+    GIT_COMMON_DIR
+    GIT_NAMESPACE
+    GIT_PREFIX
 gitrun.NetTimeout:
     TT_NET_SECS
 gitrun.PathspecEnv:
@@ -5086,11 +5095,18 @@ gitrun.RepoEnv:
     GIT_PROXY_COMMAND
 gitrun.Run:
     -C
+    -c
+    core.fsmonitor=false
     git
     GIT_TERMINAL_PROMPT=0
     LC_ALL=C
     LANGUAGE=C
     timed out after %s
+gitrun.UnsafeEnv:
+    GIT_SSL_NO_VERIFY
+gitrun.UnsetUnsafe:
+    =
+    GIT_TRACE
 gitrun.Version:
     version
     \n
@@ -10191,16 +10207,10 @@ stagedApartWorktree3:
 stagedAuthor:
     var
     GIT_AUTHOR_IDENT
-    =
-    GIT_DIR
-    GIT_WORK_TREE
-    GIT_INDEX_FILE
-    GIT_OBJECT_DIRECTORY
-    GIT_ALTERNATE_OBJECT_DIRECTORIES
-    GIT_COMMON_DIR
-    GIT_NAMESPACE
-    GIT_PREFIX
     GIT_EXEC_PATH
+    =
+    -c
+    core.fsmonitor=false
     git
     GIT_TERMINAL_PROMPT=0
     LC_ALL=C
@@ -11329,7 +11339,7 @@ catalog.go: sort strings
 chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings topictree/internal/userconf
 chat_unix.go: fmt os syscall
 chat_windows.go: errors os os/exec os/signal
-check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp sort strings
+check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp slices sort strings topictree/internal/gitrun
 cmdcheck.go: bytes encoding/json errors fmt io os os/exec path/filepath slices sort strconv strings time
 cmdconfirmed.go: fmt maps os path/filepath slices strings topictree/internal/atomicfile
 cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io regexp strconv strings time unicode

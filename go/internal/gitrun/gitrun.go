@@ -27,7 +27,7 @@ func NetTimeout() time.Duration {
 // Run runs git in the current folder, with prefix before args unless args
 // start with -C (in a worktree, through its git folder) and env added to git's
 // environment (TopicTree's identity on the commits it makes, a temporary
-// index). timeout 0 means none.
+// index). Every call runs with core.fsmonitor off. timeout 0 means none.
 func Run(prefix []string, timeout time.Duration, stdin []byte, env []string, args ...string) (stdout, stderr string, err error) {
 	ctx := context.Background()
 	if timeout > 0 {
@@ -38,6 +38,8 @@ func Run(prefix []string, timeout time.Duration, stdin []byte, env []string, arg
 	if len(prefix) > 0 && (len(args) == 0 || args[0] != "-C") {
 		args = append(append([]string{}, prefix...), args...)
 	}
+	// -c comes before -C; no program of core.fsmonitor runs in any call.
+	args = append([]string{"-c", "core.fsmonitor=false"}, args...)
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "LC_ALL=C", "LANGUAGE=C"), env...)
 	cmd.WaitDelay = 5 * time.Second
@@ -119,6 +121,29 @@ var RepoEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT
 // names (as globs, ignoring case), dropped in every command, the hooks'
 // checks included: git never sets them for a hook.
 var PathspecEnv = []string{"GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS", "GIT_LITERAL_PATHSPECS"}
+
+// LocationEnv are the settings that point git at another repository, index or
+// program of git's own; a call that reads the caller's environment on purpose
+// (the author a commit would carry) still drops them.
+var LocationEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+	"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX"}
+
+// UnsafeEnv are settings that weaken git's checks of the remote. UnsetUnsafe
+// drops them, and every GIT_TRACE* variable (they write what git does, headers
+// and credentials included, to a file the caller names).
+var UnsafeEnv = []string{"GIT_SSL_NO_VERIFY"}
+
+// UnsetUnsafe removes UnsafeEnv and every variable named GIT_TRACE* from this
+// process's environment.
+func UnsetUnsafe() {
+	Unset(UnsafeEnv)
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(k, "GIT_TRACE") {
+			_ = os.Unsetenv(k)
+		}
+	}
+}
 
 // Unset removes the named variables from this process's environment.
 func Unset(names []string) {

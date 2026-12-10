@@ -76,6 +76,7 @@ func run(args []string) (code int) {
 	cmd, rest := args[0], args[1:]
 	rulesCall = cmd == "rules"
 	gitrun.Unset(gitrun.PathspecEnv)
+	gitrun.UnsetUnsafe()
 	// git's own hooks keep the variables git sets for them; every other call
 	// drops them.
 	if cmd != "hook" {

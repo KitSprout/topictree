@@ -1,0 +1,5 @@
+R=$(dirname "$1")
+printf '#!/bin/sh\ntouch "%s/fsmonitor-ran"\nexit 0\n' "$R" >"$R/fsm.sh"
+chmod +x "$R/fsm.sh"
+git -C "$1" config core.fsmonitor "$R/fsm.sh"
+printf -- "- shed: The shed.\n" >>"$1/lists/area.md"

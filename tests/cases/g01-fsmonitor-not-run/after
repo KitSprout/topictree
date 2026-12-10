@@ -1,0 +1,4 @@
+R=$(dirname "$1")
+for f in fsmonitor-ran trace; do
+  if [ -e "$R/$f" ]; then echo "$f exists"; else echo "no $f"; fi
+done
