@@ -42,7 +42,7 @@ func ghCommand() (string, []string) {
 		}
 		p = lp
 	}
-	env := append(cleanEnv(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1", "GH_PAGER=cat")
+	env := append(hostToolEnv(cleanEnv()), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1", "GH_PAGER=cat")
 	if c := userconf.Get("TOPICTREE_GH_CONFIG", "gh_config"); c != "" {
 		env = append(env, "GH_CONFIG_DIR="+c)
 	}
@@ -80,6 +80,12 @@ func plainURL(url string) string {
 
 var rePlainURL = regexp.MustCompile(`^(?i)(https?://)[^/@]*@`)
 
+// hostToolEnv adds to the environment of gh and glab, which run git
+// themselves, what keeps a core.fsmonitor program of the store from running.
+func hostToolEnv(base []string) []string {
+	return append(base, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.fsmonitor", "GIT_CONFIG_VALUE_0=false")
+}
+
 // glabDropped are the session's variables that are not passed on to the GitLab
 // CLI: each names another project or another remote than the store folder's own, and
 // the CLI is named no project. The variables that name a host or hold a login
@@ -106,7 +112,7 @@ func glabCommand() (string, []string) {
 	}
 	var env []string
 next:
-	for _, e := range cleanEnv() {
+	for _, e := range hostToolEnv(cleanEnv()) {
 		for _, d := range glabDropped {
 			if strings.HasPrefix(e, d) {
 				continue next
@@ -463,7 +469,7 @@ func prCreate(name string) {
 		body = hw("Merging this pull request leaves these values unlisted, where the pages hold them as before (its list files' changes):\n- ") + strings.Join(left, "\n- ") + "\n\n" + body
 	}
 	if !hasDisclosure(body) {
-		say("note: the description has no disclosure line; an assistant ends it with \"🤖 Written by an AI assistant (the assistant product's name, such as Claude Code).\" (or \"Written with\").")
+		say("note: the description has no disclosure line; an assistant ends it with one line, 🤖 Written by an AI assistant (Name). or 🤖 Written with an AI assistant (Name)., with Name replaced by the assistant product's own name, such as Claude Code.")
 	}
 	f := gitPath("topictree-pr-body")
 	if err := atomicfile.Write(f, []byte(body+"\n"), 0o644); err != nil {

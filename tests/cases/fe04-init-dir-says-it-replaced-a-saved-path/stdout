@@ -2,5 +2,4 @@ TopicTree store folder <store>: host nas, branch dev.
 Saved the store folder's path in <run>/home/Library/Application Support/topictree/config, replacing <run>/first; later calls read it there.
 Made the command tt, a link to topictree in <run>/links: tt <command> … works in the only store.
 TopicTree's hook line is in place in <store>/.git/hooks (pre-commit and pre-push).
-gh for topictree pr: gh-stand-in (TOPICTREE_GH or gh in TopicTree's config file).
 A push without a prompt works.

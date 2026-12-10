@@ -2725,11 +2725,11 @@ if [ -f "$W/rel71/SHA256SUMS" ]; then
 	fi
 	OUT=$($TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
 	RC=$?
-	[ "$RC" = 0 ] && [ -x "$W/inst71local/topictree" ] && has "Run topictree setup claude" &&
+	[ "$RC" = 0 ] && [ -x "$W/inst71local/topictree" ] && has "Claude Code not found" && has "Run topictree setup claude after installing it" && ! has "did not finish" &&
 		ok "S71d offline install works without a saved store or Claude Code" || no "S71d ($RC)"
 	OUT=$(TT_STORE_DIR="$W/A" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
 	RC=$?
-	[ "$RC" = 0 ] && has "Run topictree setup claude" &&
+	[ "$RC" = 0 ] && has "Claude Code not found ($W/no-claude does not exist)" && has "Run topictree setup claude after installing it" && ! has "did not finish" &&
 		ok "S71e offline install works when Claude Code's folder is missing" || no "S71e ($RC)"
 	mkdir -p "$W/claude71"
 	printf '{"model":"custom"}\n' >"$W/claude71/settings.json"
@@ -2776,9 +2776,75 @@ if [ -f "$W/rel71/SHA256SUMS" ]; then
 	RC=$?
 	[ "$RC" = 1 ] && has "could not read $W/nosums71/SHA256SUMS" && [ ! -e "$W/inst71nosums" ] &&
 		ok "S71 offline install requires the checksum file" || no "S71 missing checksums ($RC)"
+	if command -v curl >/dev/null 2>&1; then
+		OUT=$(TT_DOWNLOAD_BASE="http://127.0.0.1:9/x" $TSH "$BASE/../install.sh" --dir "$W/inst71j" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 1 ] && has "could not download" && has 'Protocol "http"' && [ ! -e "$W/inst71j" ] &&
+			ok "S71j a plain http download base is refused, with nothing installed" || no "S71j ($RC)"
+	fi
+	# A PATH that holds only what install.sh calls, so that wget is the one downloader.
+	mkdir -p "$W/bin71k"
+	for c in uname mktemp awk cut chmod cp mv mkdir rm rmdir head cat sh grep sha256sum shasum; do
+		p71=$(command -v "$c") && [ -x "$p71" ] && ln -sf "$p71" "$W/bin71k/$c"
+	done
+	T71=${TSH%% *}
+	T71R=${TSH#"$T71"}
+	T71=$(command -v "$T71")
+	printf '#!/bin/sh\ncase $1 in --help) echo "Usage: wget [OPTION]... [URL]..."; exit 0 ;; esac\nexit 1\n' >"$W/bin71k/wget"
+	chmod 755 "$W/bin71k/wget"
+	OUT=$(PATH="$W/bin71k" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71k" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "install curl" && [ ! -e "$W/inst71k" ] &&
+		ok "S71k a wget that cannot be limited to HTTPS with TLS 1.2 is refused" || no "S71k ($RC)"
+	cat >"$W/bin71k/wget" <<EOF
+#!/bin/sh
+case \$1 in --help) printf '  --https-only\n  --secure-protocol=PR\n'; exit 0 ;; esac
+printf '%s\n' "\$*" >>"$W/wget71l.args"
+out=
+for a in "\$@"; do
+	[ "\$prev" = -O ] && out=\$a
+	prev=\$a
+	url=\$a
+done
+cp "$W/rel71/\${url##*/}" "\$out"
+EOF
+	chmod 755 "$W/bin71k/wget"
+	rm -f "$W/wget71l.args"
+	OUT=$(PATH="$W/bin71k" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71l" 2>&1 </dev/null)
+	RC=$?
+	N71=$(grep -c . "$W/wget71l.args")
+	[ "$RC" = 0 ] && [ -x "$W/inst71l/topictree" ] && [ "$N71" -ge 2 ] &&
+		[ "$(grep -c -e --https-only "$W/wget71l.args")" = "$N71" ] &&
+		[ "$(grep -c -e --secure-protocol=TLSv1_2 "$W/wget71l.args")" = "$N71" ] &&
+		ok "S71l a wget that can be limited is called with HTTPS only and TLS 1.2 on every download" || no "S71l ($RC)"
+	rm -f "$W/wget71l.args"
+	OUT=$(PATH="$W/bin71k" TT_DOWNLOAD_BASE="http://127.0.0.1:9/x" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71o" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "wget downloads only from an https:// address" && [ ! -e "$W/inst71o" ] && [ ! -e "$W/wget71l.args" ] &&
+		ok "S71o wget is refused a base that is not https://, and is never called" || no "S71o ($RC)"
+	if command -v curl >/dev/null 2>&1; then
+		mkdir -p "$W/tmp71m" "$W/claude71m"
+		OUT=$(TMPDIR="$W/tmp71m" TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71m" TT_DOWNLOAD_BASE="file://$W/rel71" $TSH "$BASE/../install.sh" --dir "$W/inst71m" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 0 ] && [ -x "$W/inst71m/topictree" ] && [ -z "$(ls -A "$W/tmp71m")" ] &&
+			ok "S71m the installer leaves no temporary file, claude-setup.err included" || no "S71m ($RC)"
+		mkdir -p "$W/tmp71p" "$W/bin71p"
+		real71p=$(command -v curl)
+		cat >"$W/bin71p/curl" <<EOF
+#!/bin/sh
+ls "\$TMPDIR" >>"$W/curl71p.log"
+exec "$real71p" "\$@"
+EOF
+		chmod 755 "$W/bin71p/curl"
+		rm -f "$W/curl71p.log"
+		OUT=$(PATH="$W/bin71p:$PATH" TMPDIR="$W/tmp71p" TT_STORE_DIR="$W/A" TT_DOWNLOAD_BASE="file://$W/rel71" $TSH "$BASE/../install.sh" --dir "$W/inst71p" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 0 ] && [ -x "$W/inst71p/topictree" ] && grep -q '^topictree\.' "$W/curl71p.log" &&
+			ok "S71p the installer makes its temporary folder under TMPDIR" || no "S71p ($RC)"
+	fi
 	OUT=$($TSH "$BASE/../install.sh" --from 2>&1 </dev/null)
 	RC=$?
-	[ "$RC" = 1 ] && has "--from needs a folder" && ok "S71j a missing local folder argument is refused" || no "S71j ($RC)"
+	[ "$RC" = 1 ] && has "--from needs a folder" && ok "S71n a missing local folder argument is refused" || no "S71n ($RC)"
 
 	OUT=$($TSH "$BASE/../install.sh" --dir 2>&1 </dev/null)
 	RC=$?

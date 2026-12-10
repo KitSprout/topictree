@@ -3435,6 +3435,9 @@ cmdSync:
     on
     usage: topictree sync | topictree sync off | topictree sync on
     sync: refused, %s
+    rev-parse
+    --verify
+    -q
     the pull-request branch 
     the pull-request branches 
     , 
@@ -3447,12 +3450,6 @@ cmdSync:
     %d of %s
     , and 
     Pull-request branches waiting in this store folder: %d; the next topictree sync pushes them.
-    sync: pushed %s
-    sync: re-applied %d, pushed %d, and %s
-    sync: pushed %d, and %s
-    sync: nothing to push
-    sync: re-applied %d, pushed %d
-    sync: pushed %d
     Commits waiting: %s.
     0
     ?
@@ -4916,6 +4913,8 @@ ghCommand:
     TOPICTREE_GH_CONFIG
     gh_config
     GH_CONFIG_DIR=
+ghNoteWanted:
+    github
 git:
     \n
     git %s: %s
@@ -5052,14 +5051,7 @@ gitrun.FirstLine:
     \n
     hint:
     unknown error
-gitrun.NetTimeout:
-    TT_NET_SECS
-gitrun.PathspecEnv:
-    GIT_GLOB_PATHSPECS
-    GIT_NOGLOB_PATHSPECS
-    GIT_ICASE_PATHSPECS
-    GIT_LITERAL_PATHSPECS
-gitrun.RepoEnv:
+gitrun.LocationEnv:
     GIT_DIR
     GIT_WORK_TREE
     GIT_INDEX_FILE
@@ -5068,6 +5060,14 @@ gitrun.RepoEnv:
     GIT_COMMON_DIR
     GIT_NAMESPACE
     GIT_PREFIX
+gitrun.NetTimeout:
+    TT_NET_SECS
+gitrun.PathspecEnv:
+    GIT_GLOB_PATHSPECS
+    GIT_NOGLOB_PATHSPECS
+    GIT_ICASE_PATHSPECS
+    GIT_LITERAL_PATHSPECS
+gitrun.RepoEnv:
     GIT_CONFIG
     GIT_CONFIG_PARAMETERS
     GIT_CONFIG_COUNT
@@ -5083,19 +5083,42 @@ gitrun.RepoEnv:
     GIT_SSH_COMMAND
     GIT_SSH_VARIANT
     GIT_ASKPASS
+    SSH_ASKPASS
+    SSH_ASKPASS_REQUIRE
     GIT_PROXY_COMMAND
 gitrun.Run:
     -C
+    -c
+    core.fsmonitor=false
     git
     GIT_TERMINAL_PROMPT=0
     LC_ALL=C
     LANGUAGE=C
     timed out after %s
+gitrun.UnsafeEnv:
+    GIT_SSL_NO_VERIFY
+    GIT_CURL_VERBOSE
+    GIT_REDIRECT_STDIN
+    GIT_REDIRECT_STDOUT
+    GIT_REDIRECT_STDERR
+gitrun.Unset:
+    windows
+    =
+gitrun.UnsetUnsafe:
+    =
+    GIT_ALLOW_PROTOCOL
+    :
+    ext
+    GIT_TRACE
 gitrun.Version:
     version
     \n
     unknown
     .
+gitrun.nameEqual:
+    windows
+gitrun.namePrefix:
+    windows
 glabCommand:
     TOPICTREE_GLAB
     glab
@@ -5727,7 +5750,7 @@ helpTable:
     Start your assistant program in the folder this machine's chat.yaml names.
     chat.yaml lies beside TopicTree's config file and holds dir (absolute, or starting with ~/) and run (the program, which may also start with ~/, and its fixed arguments), for example dir: ~/notes and run: [claude].
     Every argument after chat goes to the program unchanged: topictree chat -c is claude -c in that folder. It works the same through a short command.
-    Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program.
+    Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program, nor do git's location variables (GIT_DIR and the like).
     topictree chat
     topictree chat -c
     setup claude [--check | --skills]
@@ -5953,6 +5976,10 @@ hostTool.view:
     view
     pr
     --repo
+hostToolEnv:
+    GIT_CONFIG_COUNT=1
+    GIT_CONFIG_KEY_0=core.fsmonitor
+    GIT_CONFIG_VALUE_0=false
 hunks:
     @@ line %d
      
@@ -6088,6 +6115,9 @@ initClaude3:
     %s
 initGH:
     gitlab
+    config
+    --get
+    remote.origin.url
     TOPICTREE_GH
     gh
     gh for topictree pr: %s (TOPICTREE_GH or gh in TopicTree's config file).
@@ -7822,7 +7852,7 @@ prCreate:
     \n- 
     \n\n
     Merging this pull request leaves these values unlisted, where the pages hold them as before (its list files' changes):\n- 
-    note: the description has no disclosure line; an assistant ends it with "🤖 Written by an AI assistant (the assistant product's name, such as Claude Code)." (or "Written with").
+    note: the description has no disclosure line; an assistant ends it with one line, 🤖 Written by an AI assistant (Name). or 🤖 Written with an AI assistant (Name)., with Name replaced by the assistant product's own name, such as Claude Code.
     topictree-pr-body
     cannot write the description: %v
     %v. The branch is pushed; nothing else was done.
@@ -7855,7 +7885,7 @@ prCreateBranch:
     Merging this pull request confirms these changes, each of which needs the user's confirmation (listed by topictree):\n- 
     \n- 
     \n\n
-    note: the description has no disclosure line; an assistant ends it with "🤖 Written by an AI assistant (the assistant product's name, such as Claude Code)." (or "Written with").
+    note: the description has no disclosure line; an assistant ends it with one line, 🤖 Written by an AI assistant (Name). or 🤖 Written with an AI assistant (Name)., with Name replaced by the assistant product's own name, such as Claude Code.
     pr-body
     cannot write the description: %v
     %v. The branch is pushed; nothing else was done.
@@ -9646,12 +9676,8 @@ rulesFor:
     Read(
     /**)
     Edit(
-    Bash(topictree confirm *)
-    Bash(topictree init *)
-    Bash(topictree setup *)
-    Bash(topictree identity *)
-    Bash(topictree deinit *)
-    )
+    /.git/**)
+    /*/.git)
 rulesPathOK:
     /
     \\
@@ -9913,6 +9939,15 @@ shapeOf:
     a list
     a map
     a single value
+sharedRules:
+    Bash(topictree confirm *)
+    Bash(topictree init *)
+    Bash(topictree setup *)
+    Bash(topictree identity *)
+    Bash(topictree deinit *)
+    Edit(
+    )
+    /proposals/**)
 sharedSkill:
     topictree
 shellQuotedEscape:
@@ -10191,16 +10226,10 @@ stagedApartWorktree3:
 stagedAuthor:
     var
     GIT_AUTHOR_IDENT
-    =
-    GIT_DIR
-    GIT_WORK_TREE
-    GIT_INDEX_FILE
-    GIT_OBJECT_DIRECTORY
-    GIT_ALTERNATE_OBJECT_DIRECTORIES
-    GIT_COMMON_DIR
-    GIT_NAMESPACE
-    GIT_PREFIX
     GIT_EXEC_PATH
+    =
+    -c
+    core.fsmonitor=false
     git
     GIT_TERMINAL_PROMPT=0
     LC_ALL=C
@@ -10464,6 +10493,15 @@ syncMode:
 syncModes:
     merge
     rebase
+syncOutcomeLine:
+    pushed 
+    re-applied %d, pushed %d, and %s
+    pushed %d, and %s
+    nothing to push
+    re-applied %d, pushed %d
+    pushed %d
+    ; 
+    sync: 
 syncStopJSON:
     null
     {"state":
@@ -10577,6 +10615,13 @@ todoText:
     page
 todoTopic:
     (no topic)
+tookCount:
+    rev-list
+    --count
+    ..
+tookIn:
+    took in 1 commit
+    took in %d commits
 topKeys:
     owners
     format
@@ -11326,10 +11371,10 @@ wtNameOK:
 == format 2 sources: imports
 batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 catalog.go: sort strings
-chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings topictree/internal/userconf
+chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings topictree/internal/gitrun topictree/internal/userconf
 chat_unix.go: fmt os syscall
 chat_windows.go: errors os os/exec os/signal
-check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp sort strings
+check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp slices sort strings topictree/internal/gitrun
 cmdcheck.go: bytes encoding/json errors fmt io os os/exec path/filepath slices sort strconv strings time
 cmdconfirmed.go: fmt maps os path/filepath slices strings topictree/internal/atomicfile
 cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io regexp strconv strings time unicode
@@ -11344,7 +11389,7 @@ commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp ru
 commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath strings topictree/internal/atomicfile topictree/internal/filelock
 internal/atomicfile/atomicfile.go: os path/filepath
-internal/gitrun/gitrun.go: bytes context errors fmt os os/exec strconv strings time unicode/utf8
+internal/gitrun/gitrun.go: bytes context errors fmt os os/exec runtime strconv strings time unicode/utf8
 help.go: fmt slices strings unicode/utf8
 hooks.go: fmt os path/filepath runtime sort strings topictree/internal/atomicfile
 output.go: io os
@@ -11376,7 +11421,7 @@ proposal.go: bytes crypto/sha256 encoding/gob encoding/hex fmt io os path/filepa
 record.go: fmt math/rand/v2 path/filepath regexp strconv strings time unicode
 recordfile.go: errors fmt go.yaml.in/yaml/v3 io math/big path regexp sort strconv strings time
 routes.go: fmt os sort strings
-rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
+rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
 scoped.go: path/filepath sort strconv strings time
 gone2.go: 
 reads3.go: encoding/json fmt os path/filepath strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
@@ -11394,7 +11439,7 @@ stdin.go: fmt os time
 stdin_other.go: os
 stdin_peek.go: os runtime syscall unsafe
 store.go: crypto/sha256 encoding/hex fmt io sort strings
-stores.go: bytes crypto/sha256 encoding/hex encoding/json fmt os os/exec path/filepath regexp runtime sort strings topictree/internal/atomicfile topictree/internal/userconf
+stores.go: bytes crypto/sha256 encoding/hex encoding/json fmt os os/exec path/filepath regexp runtime slices sort strings topictree/internal/atomicfile topictree/internal/userconf
 sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 totals.go: fmt io math/big sort strconv strings time
@@ -12089,7 +12134,7 @@ chat.yaml lies beside TopicTree's config file and holds dir (absolute, or starti
 
 Every argument after chat goes to the program unchanged: topictree chat -c is claude -c in that folder. It works the same through a short command.
 
-Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program.
+Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program, nor do git's location variables (GIT_DIR and the like).
 
 Examples
   topictree chat

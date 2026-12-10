@@ -229,10 +229,12 @@ func TestRulesInBodyOnly(t *testing.T) {
 // Rule 2's example line is recognised as a disclosure.
 func TestDisclosureStillRecognised(t *testing.T) {
 	rule := assistantRules()[1]
-	_, line, ok := strings.Cut(rule, ": ")
-	if !ok {
+	_, line, ok := strings.Cut(rule, "one line, ")
+	line, _, ok2 := strings.Cut(line, ", with Name replaced")
+	if !ok || !ok2 {
 		t.Fatalf("rule 2 has no example line: %q", rule)
 	}
+	line = strings.ReplaceAll(line, "(Name)", "(Claude Code)")
 	for _, l := range strings.Split(line, " or 🤖") {
 		if !strings.HasPrefix(l, "🤖") {
 			l = "🤖" + l
@@ -355,5 +357,31 @@ func TestSkillManifestNamesTheSourceFolder(t *testing.T) {
 	writeSkillTestFile(t, filepath.Join(store, settingsFile), "format: 3\nowners: [owner@example.invalid]\nskills: assistant\n")
 	if after := manifest(); maps.Equal(before, after) {
 		t.Errorf("the manifest is the same after skills: changed: %v", after)
+	}
+}
+
+func TestSkillSettingsChanged(t *testing.T) {
+	base := func() *Settings { return &Settings{Skills: "skills", Rules: "rules.md"} }
+	moved := base()
+	moved.Skills = "assistant"
+	own := base()
+	own.OwnSkill = true
+	rules := base()
+	rules.Rules = "other.md"
+	for _, c := range []struct {
+		name          string
+		before, after *Settings
+		want          bool
+	}{
+		{"same", base(), base(), false},
+		{"skills changed", base(), moved, true},
+		{"skill own toggled", base(), own, true},
+		{"rules changed", base(), rules, true},
+		{"nil before", nil, base(), false},
+		{"nil after", base(), nil, false},
+	} {
+		if got := skillSettingsChanged(c.before, c.after); got != c.want {
+			t.Errorf("%s: skillSettingsChanged = %v, want %v", c.name, got, c.want)
+		}
 	}
 }

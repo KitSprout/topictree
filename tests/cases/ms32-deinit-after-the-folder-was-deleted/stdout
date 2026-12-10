@@ -14,6 +14,8 @@ Claude Code: took out of the permissions lists of <run>/claude/settings.json:
   ask: Bash(tth deinit *)
   deny: Read(/<run>/home-store.key/**)
   deny: Edit(/<run>/home-store.key/**)
+  deny: Edit(/<run>/home-store/.git/**)
+  deny: Edit(/<run>/home-store.worktrees/*/.git)
 The file as it was is kept in <run>/claude/settings.json.topictree-backup-20261127-013000.
 Left for the user to do by hand:
   the store folder <run>/home-store is gone already; delete <run>/home-store.worktrees and <run>/home-store.key where they are there;

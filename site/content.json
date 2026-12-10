@@ -25,7 +25,7 @@
     "commands_at_a_glance": "Commands at a glance",
     "copied": "Copied",
     "copy_install_command_title": "Copy install command\" title=\"Copy",
-    "curl_or_wget_and": "curl or wget, and sha256sum or shasum",
+    "curl_or_wget_and": "curl or a wget limited to HTTPS (GNU wget), and sha256sum or shasum",
     "default": "Default",
     "description": "TopicTree is a command-line tool your AI assistant uses to keep decisions, notes and tasks as Markdown in a Git repository, one store per need, every write checked.",
     "device": "Device",

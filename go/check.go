@@ -10,8 +10,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
+
+	"topictree/internal/gitrun"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -954,17 +957,17 @@ func stagedAuthor() string {
 		}
 		return mailOf(out)
 	}
+	skip := append(append([]string{}, gitrun.LocationEnv...), "GIT_EXEC_PATH")
 	var env []string
 	for _, kv := range callerEnv {
 		k, _, _ := strings.Cut(kv, "=")
-		switch k {
-		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-			"GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX", "GIT_EXEC_PATH":
+		if slices.ContainsFunc(skip, func(n string) bool { return gitrun.SameName(k, n) }) {
 			continue
 		}
 		env = append(env, kv)
 	}
-	args := append(append([]string{}, wtArgs...), "var", "GIT_AUTHOR_IDENT")
+	args := append([]string{"-c", "core.fsmonitor=false"}, wtArgs...)
+	args = append(args, "var", "GIT_AUTHOR_IDENT")
 	cmd := exec.Command("git", args...)
 	cmd.Env = append(env, "GIT_TERMINAL_PROMPT=0", "LC_ALL=C", "LANGUAGE=C")
 	out, err := cmd.Output()

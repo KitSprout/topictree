@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"topictree/internal/userconf"
 )
 
 func TestCutTitleAndSummary(t *testing.T) {
@@ -64,8 +65,8 @@ func TestRulesFor(t *testing.T) {
 	r := rulesFor("/boot/topictree")
 	got := strings.Join(r.Allow, " ") + " | " + strings.Join(r.Ask, " ") + " | " + strings.Join(r.Deny, " ")
 	want := "Bash(topictree *) Read(//boot/topictree/**) Edit(//boot/topictree/**) Read(//boot/topictree.worktrees/**) Edit(//boot/topictree.worktrees/**)" +
-		" | Bash(topictree confirm *) Bash(topictree init *) Bash(topictree setup *) Bash(topictree identity *) Bash(topictree deinit *) Edit(" + rulePath(localCommandsFile()) + ")" +
-		" | Read(//boot/topictree.key/**) Edit(//boot/topictree.key/**)"
+		" | Bash(topictree confirm *) Bash(topictree init *) Bash(topictree setup *) Bash(topictree identity *) Bash(topictree deinit *) Edit(" + rulePath(localCommandsFile()) + ") Edit(" + rulePath(userconf.Path()) + ") Edit(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), chatFile)) + ")" +
+		" | Read(//boot/topictree.key/**) Edit(//boot/topictree.key/**) Edit(//boot/topictree/.git/**) Edit(//boot/topictree.worktrees/*/.git) Edit(" + rulePath(filepath.Dir(userconf.Path())) + "/proposals/**)"
 	if got != want {
 		t.Errorf("rules:\n%s\nwant:\n%s", got, want)
 	}
@@ -96,8 +97,8 @@ func TestMergeSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(added) != 12 { // Bash(topictree *) was there already
-		t.Errorf("added %d entries, want 12: %v", len(added), added)
+	if len(added) != 17 { // Bash(topictree *) was there already
+		t.Errorf("added %d entries, want 17: %v", len(added), added)
 	}
 	if b, _ := os.ReadFile(backup); string(b) != orig || !strings.HasSuffix(backup, ".topictree-backup-20261124-150000") {
 		t.Errorf("backup %s holds %q", backup, b)
@@ -128,7 +129,7 @@ func TestMergeSettings(t *testing.T) {
 		t.Errorf("a second merge: %v %q %v", added, backup, err)
 	}
 	nf := dir + "/new/settings.json"
-	if added, backup, err := mergeSettings(nf, r); err != nil || len(added) != 13 || backup != "" {
+	if added, backup, err := mergeSettings(nf, r); err != nil || len(added) != 18 || backup != "" {
 		t.Errorf("a new file: %v %q %v", added, backup, err)
 	}
 	for _, bad := range []string{"[1]", "{\"permissions\": []}", "{\"permissions\": {\"allow\": \"x\"}}", "{} x"} {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -407,5 +408,128 @@ func TestMergeSettingsConcurrent(t *testing.T) {
 		if !strings.Contains(string(got), "Read(//data/store"+strconv.Itoa(i)+"/**)") {
 			t.Errorf("the entries of store %d were lost", i)
 		}
+	}
+}
+
+func TestRulesDenyGitFolders(t *testing.T) {
+	isolateConfig(t)
+	for _, c := range []string{"/data/store", "/data/a \"quoted\" & folder"} {
+		r := rulesFor(c)
+		for _, want := range []string{"Edit(" + rulePath(c) + "/.git/**)", "Edit(" + rulePath(c+".worktrees") + "/*/.git)"} {
+			if !slices.Contains(r.Deny, want) {
+				t.Errorf("rulesFor(%q) does not deny %q: %v", c, want, r.Deny)
+			}
+		}
+	}
+}
+
+func TestRulesConfigFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
+	t.Setenv("APPDATA", filepath.Join(home, "AppData"))
+	c := filepath.Dir(filepath.Dir(userconf.Path()))
+	r := rulesFor("/data/store")
+	if want := "Edit(" + rulePath(filepath.Join(c, "topictree", "config")) + ")"; !slices.Contains(r.Ask, want) {
+		t.Errorf("no ask entry %q in %v", want, r.Ask)
+	}
+	if want := "Edit(" + rulePath(filepath.Join(c, "topictree")) + "/proposals/**)"; !slices.Contains(r.Deny, want) {
+		t.Errorf("no deny entry %q in %v", want, r.Deny)
+	}
+}
+
+// Where no config folder can be named, there is no config file to ask about
+// and no proposals folder to deny; the Bash entries stay.
+func TestSharedRulesWithoutConfigFolder(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("APPDATA", "")
+	if userconf.Path() != "" {
+		t.Skip("this system names a config folder without HOME")
+	}
+	r := sharedRules()
+	if len(r.Deny) != 0 {
+		t.Errorf("deny entries without a config folder: %v", r.Deny)
+	}
+	for _, a := range r.Ask {
+		if strings.HasPrefix(a, "Edit(") {
+			t.Errorf("ask entry %q without a config folder", a)
+		}
+	}
+	for _, want := range []string{"Bash(topictree confirm *)", "Bash(topictree deinit *)"} {
+		if !slices.Contains(r.Ask, want) {
+			t.Errorf("ask entries lack %q: %v", want, r.Ask)
+		}
+	}
+}
+
+func TestDeinitKeepsSharedRules(t *testing.T) {
+	isolateConfig(t)
+	cd := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", cd)
+	f := filepath.Join(cd, "settings.json")
+	one, two := "/data/one", "/data/two"
+	for _, s := range []string{one, two} {
+		if _, _, err := mergeSettings(f, rulesFor(s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sh := sharedRules()
+	if len(sh.Ask) == 0 || len(sh.Deny) == 0 {
+		t.Fatalf("shared rules are empty: %v", sh)
+	}
+	stdoutOf(t, "", func() { deinitClaude(one, "one", "", false) })
+	if !hasRules(f, sh) {
+		t.Error("deinit removed shared rules while a store remains")
+	}
+	if hasRules(f, permissionRules{Deny: []string{"Edit(" + rulePath(one) + "/.git/**)"}}) {
+		t.Error("the first store's git deny stayed")
+	}
+	if !hasRules(f, permissionRules{Deny: []string{"Edit(" + rulePath(two) + "/.git/**)"}}) {
+		t.Error("the second store's git deny was removed")
+	}
+	stdoutOf(t, "", func() { deinitClaude(two, "two", "", true) })
+	for _, a := range append(append([]string{}, sh.Ask...), sh.Deny...) {
+		if hasRules(f, permissionRules{Ask: []string{a}}) || hasRules(f, permissionRules{Deny: []string{a}}) {
+			t.Errorf("shared entry %q stayed after the last deinit", a)
+		}
+	}
+}
+
+// A settings file with what 0.13.0 wrote gains exactly the new entries.
+func TestMergeOld013Settings(t *testing.T) {
+	isolateConfig(t)
+	const s = "/data/store"
+	p, k, wt := rulePath(s), rulePath(s+".key"), rulePath(s+".worktrees")
+	old := permissionRules{
+		Allow: []string{"Bash(topictree *)", "Read(" + p + "/**)", "Edit(" + p + "/**)", "Read(" + wt + "/**)", "Edit(" + wt + "/**)"},
+		Ask:   []string{"Bash(topictree confirm *)", "Bash(topictree init *)", "Bash(topictree setup *)", "Bash(topictree identity *)", "Bash(topictree deinit *)", "Edit(" + rulePath(localCommandsFile()) + ")"},
+		Deny:  []string{"Read(" + k + "/**)", "Edit(" + k + "/**)"},
+	}
+	f := filepath.Join(t.TempDir(), "settings.json")
+	if _, _, err := mergeSettings(f, old); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(f)
+	b = bytes.Replace(b, []byte("{"), []byte("{\"model\":\"custom\","), 1)
+	_ = os.WriteFile(f, b, 0o644)
+	added, _, err := mergeSettings(f, rulesFor(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"ask: Edit(" + rulePath(userconf.Path()) + ")",
+		"ask: Edit(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), chatFile)) + ")",
+		"deny: Edit(" + p + "/.git/**)",
+		"deny: Edit(" + wt + "/*/.git)",
+		"deny: Edit(" + rulePath(filepath.Dir(userconf.Path())) + "/proposals/**)",
+	}
+	slices.Sort(added)
+	slices.Sort(want)
+	if !slices.Equal(added, want) {
+		t.Errorf("added %v, want %v", added, want)
+	}
+	if got, _ := os.ReadFile(f); !strings.Contains(string(got), `"model": "custom"`) && !strings.Contains(string(got), `"model":"custom"`) {
+		t.Errorf("model changed: %s", got)
 	}
 }

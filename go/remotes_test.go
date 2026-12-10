@@ -2,6 +2,8 @@ package main
 
 import (
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -163,6 +165,29 @@ func TestGlabDropped(t *testing.T) {
 	}
 }
 
+// gh and glab run git themselves: each gets core.fsmonitor off through the
+// environment, once, and no other GIT_CONFIG_* variable.
+func TestHostToolEnvFsmonitorOff(t *testing.T) {
+	t.Setenv("TOPICTREE_GH", "/bin/sh")
+	t.Setenv("TOPICTREE_GLAB", "/bin/sh")
+	t.Setenv("GIT_CONFIG_COUNT", "5")
+	t.Setenv("GIT_CONFIG_KEY_0", "core.pager")
+	t.Setenv("GIT_CONFIG_GLOBAL", "/elsewhere")
+	for name, f := range map[string]func() (string, []string){"gh": ghCommand, "glab": glabCommand} {
+		_, env := f()
+		var got []string
+		for _, e := range env {
+			if strings.HasPrefix(e, "GIT_CONFIG") {
+				got = append(got, e)
+			}
+		}
+		want := []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.fsmonitor", "GIT_CONFIG_VALUE_0=false"}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: GIT_CONFIG entries %q; want %q", name, got, want)
+		}
+	}
+}
+
 // cutOnce is strings.Cut, kept apart so that this file needs no more imports.
 func cutOnce(s, sep string) (string, string, bool) {
 	for i := 0; i+len(sep) <= len(s); i++ {
@@ -171,4 +196,22 @@ func cutOnce(s, sep string) (string, string, bool) {
 		}
 	}
 	return s, "", false
+}
+
+func TestGhNoteWanted(t *testing.T) {
+	for _, c := range []struct {
+		kind    string
+		written bool
+		url     string
+		want    bool
+	}{
+		{"github", false, "/srv/repo.git", false},
+		{"github", false, "git@github.com:o/r.git", true},
+		{"github", true, "/srv/repo.git", true},
+		{"gitlab", false, "git@github.com:o/r.git", false},
+	} {
+		if got := ghNoteWanted(c.kind, c.written, c.url); got != c.want {
+			t.Errorf("ghNoteWanted(%q, %v, %q) = %v, want %v", c.kind, c.written, c.url, got, c.want)
+		}
+	}
 }

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -27,7 +28,7 @@ func NetTimeout() time.Duration {
 // Run runs git in the current folder, with prefix before args unless args
 // start with -C (in a worktree, through its git folder) and env added to git's
 // environment (TopicTree's identity on the commits it makes, a temporary
-// index). timeout 0 means none.
+// index). Every call runs with core.fsmonitor off. timeout 0 means none.
 func Run(prefix []string, timeout time.Duration, stdin []byte, env []string, args ...string) (stdout, stderr string, err error) {
 	ctx := context.Background()
 	if timeout > 0 {
@@ -38,6 +39,8 @@ func Run(prefix []string, timeout time.Duration, stdin []byte, env []string, arg
 	if len(prefix) > 0 && (len(args) == 0 || args[0] != "-C") {
 		args = append(append([]string{}, prefix...), args...)
 	}
+	// -c comes before -C; no program of core.fsmonitor runs in any call.
+	args = append([]string{"-c", "core.fsmonitor=false"}, args...)
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "LC_ALL=C", "LANGUAGE=C"), env...)
 	cmd.WaitDelay = 5 * time.Second
@@ -109,20 +112,92 @@ func AllLines(s string, n int) string {
 // TopicTree's git at another repository, index, configuration or program (an
 // SSH command among them, which would win over the folder's key). The hooks
 // keep them: git sets them for the hooks it runs.
-var RepoEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
-	"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX", "GIT_CONFIG",
+var RepoEnv = append(append([]string{}, LocationEnv...), "GIT_CONFIG",
 	"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_EXEC_PATH",
 	"GIT_TEMPLATE_DIR", "GIT_EXTERNAL_DIFF", "GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "GIT_PAGER",
-	"GIT_SSH", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT", "GIT_ASKPASS", "GIT_PROXY_COMMAND"}
+	"GIT_SSH", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT", "GIT_ASKPASS", "SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "GIT_PROXY_COMMAND")
 
 // PathspecEnv are the settings that change how git reads the paths TopicTree
 // names (as globs, ignoring case), dropped in every command, the hooks'
 // checks included: git never sets them for a hook.
 var PathspecEnv = []string{"GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS", "GIT_LITERAL_PATHSPECS"}
 
-// Unset removes the named variables from this process's environment.
+// LocationEnv are the settings that point git at another repository or index; a call that
+// reads the caller's environment on purpose (the author a commit would carry)
+// still drops them.
+var LocationEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+	"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX"}
+
+// UnsafeEnv are settings that weaken git's checks of the remote or write
+// what git does to a place the caller names (GIT_ALLOW_PROTOCOL is filtered,
+// not dropped). UnsetUnsafe drops them, and every
+// GIT_TRACE* variable (they write what git does, headers and credentials
+// included, to a file the caller names).
+var UnsafeEnv = []string{"GIT_SSL_NO_VERIFY", "GIT_CURL_VERBOSE",
+	"GIT_REDIRECT_STDIN", "GIT_REDIRECT_STDOUT", "GIT_REDIRECT_STDERR"}
+
+// nameEqual says whether two environment variable names are the same: names
+// are case-insensitive on Windows, case-sensitive elsewhere.
+func nameEqual(goos, a, b string) bool {
+	if goos == "windows" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
+
+// namePrefix says whether the variable name k starts with prefix, by the same rule.
+func namePrefix(goos, k, prefix string) bool {
+	if goos == "windows" {
+		return len(k) >= len(prefix) && strings.EqualFold(k[:len(prefix)], prefix)
+	}
+	return strings.HasPrefix(k, prefix)
+}
+
+// SameName says whether two environment variable names are the same on this
+// system.
+func SameName(a, b string) bool { return nameEqual(runtime.GOOS, a, b) }
+
+// UnsetUnsafe removes UnsafeEnv and every variable named GIT_TRACE* from this
+// process's environment, and takes ext out of GIT_ALLOW_PROTOCOL (a list the
+// caller set to restrict git stays; one left empty allows nothing).
+func UnsetUnsafe() {
+	Unset(UnsafeEnv)
+	for _, kv := range os.Environ() {
+		k, v, _ := strings.Cut(kv, "=")
+		if !nameEqual(runtime.GOOS, k, "GIT_ALLOW_PROTOCOL") {
+			continue
+		}
+		var keep []string
+		for _, p := range strings.Split(v, ":") {
+			if !strings.EqualFold(p, "ext") {
+				keep = append(keep, p)
+			}
+		}
+		_ = os.Setenv(k, strings.Join(keep, ":"))
+	}
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		if namePrefix(runtime.GOOS, k, "GIT_TRACE") {
+			_ = os.Unsetenv(k)
+		}
+	}
+}
+
+// Unset removes the named variables from this process's environment, whatever
+// the case of their names on Windows.
 func Unset(names []string) {
-	for _, k := range names {
-		_ = os.Unsetenv(k)
+	for _, n := range names {
+		_ = os.Unsetenv(n)
+	}
+	if runtime.GOOS != "windows" {
+		return
+	}
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		for _, n := range names {
+			if nameEqual(runtime.GOOS, k, n) {
+				_ = os.Unsetenv(k)
+			}
+		}
 	}
 }

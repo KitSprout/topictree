@@ -1002,6 +1002,7 @@ func (s *State) pushOut() bool {
 		_, err := gitNetEnv([]string{pushCheckedVar + "=" + r + ".." + head}, "push", "-q", "origin", head+":refs/heads/"+s.branch)
 		if err == nil {
 			s.pushed = n
+			s.pushedOnto = r
 			if werr := s.writeBase(head); werr != nil {
 				say("note: the store folder's git folder cannot be written (%v): a later rewind of the remote may not be seen. Tell the user.", werr)
 			}
@@ -1226,7 +1227,18 @@ func cmdSync(args []string) {
 		panic(exitErr{code: 1, msg: ""})
 	}
 	st.rewritten, st.reapplied = false, 0
-	ok := st.syncIn() && st.pushOut()
+	before, _ := git("rev-parse", "--verify", "-q", st.remoteRef())
+	ok := st.syncIn()
+	st.pushedOnto = ""
+	ok = ok && st.pushOut()
+	// What the remote gained while this call ran, up to what its last push
+	// went onto: a push retry takes in what a second fetch found, and the
+	// push itself moves the remote ref onto our own commits.
+	upto := st.pushedOnto
+	if upto == "" {
+		upto = st.remoteRef()
+	}
+	took := tookCount(before, upto)
 	if ok {
 		st.prPushWaiting3() // only once the configured branch went through
 	}
@@ -1268,21 +1280,8 @@ func cmdSync(args []string) {
 			say("Pushed %s.", strings.Join(out, ", and "))
 		}
 		say("Pull-request branches waiting in this store folder: %d; the next topictree sync pushes them.", len(st.prFailed))
-	case what != "":
-		switch {
-		case st.pushed == 0:
-			say("sync: pushed %s", what)
-		case st.reapplied > 0:
-			say("sync: re-applied %d, pushed %d, and %s", st.reapplied, st.pushed, what)
-		default:
-			say("sync: pushed %d, and %s", st.pushed, what)
-		}
-	case st.pushed == 0:
-		say("sync: nothing to push")
-	case st.reapplied > 0:
-		say("sync: re-applied %d, pushed %d", st.reapplied, st.pushed)
 	default:
-		say("sync: pushed %d", st.pushed)
+		say("%s", syncOutcomeLine(took, st.pushed, st.reapplied, what))
 	}
 	std.out.Write(held.Bytes())
 	loadStore(workSource()).repairList()
@@ -1340,4 +1339,53 @@ func settingsBring(before, after source, bad Problem) bool {
 		}
 	}
 	return false
+}
+
+// syncOutcomeLine is the first line of a sync that went through: the outcome
+// in fixed opening words, then what the sync took in, when it took anything.
+func syncOutcomeLine(took, pushed, reapplied int, what string) string {
+	var line string
+	switch {
+	case what != "" && pushed == 0:
+		line = "pushed " + what
+	case what != "" && reapplied > 0:
+		line = fmt.Sprintf("re-applied %d, pushed %d, and %s", reapplied, pushed, what)
+	case what != "":
+		line = fmt.Sprintf("pushed %d, and %s", pushed, what)
+	case pushed == 0:
+		line = "nothing to push"
+	case reapplied > 0:
+		line = fmt.Sprintf("re-applied %d, pushed %d", reapplied, pushed)
+	default:
+		line = fmt.Sprintf("pushed %d", pushed)
+	}
+	if in := tookIn(took); in != "" {
+		line += "; " + in
+	}
+	return "sync: " + line
+}
+
+// tookCount counts the commits from the remote ref's value before a sync to
+// upto; 0 when the ref did not exist before.
+func tookCount(before, upto string) int {
+	if before == "" {
+		return 0
+	}
+	c, err := git("rev-list", "--count", before+".."+upto)
+	if err != nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(strings.TrimSpace(c))
+	return n
+}
+
+// tookIn says how many commits sync took in from the remote; "" for none.
+func tookIn(n int) string {
+	switch {
+	case n <= 0:
+		return ""
+	case n == 1:
+		return "took in 1 commit"
+	}
+	return fmt.Sprintf("took in %d commits", n)
 }

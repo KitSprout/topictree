@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"topictree/internal/gitrun"
 	"topictree/internal/userconf"
 
 	"go.yaml.in/yaml/v3"
@@ -35,7 +36,11 @@ const chatExample = "dir: ~/notes\nrun: [claude]"
 // there think it runs in that call (refuse confirm as nested, work in a fixed
 // store, mark its commits as TopicTree's own and confirmed), so the program
 // does not get them; the user's own settings (TOPICTREE_LOCK_WAIT,
-// TOPICTREE_GH…, TOPICTREE_GLAB…) stay.
+// TOPICTREE_GH…, TOPICTREE_GLAB…) stay. Git's location variables
+// (gitrun.LocationEnv) are dropped as well, by chatRemoved: inherited, they
+// would point the session's git at the repository of this call instead of the
+// one its folder is in. The user's other git settings (GIT_SSH_COMMAND,
+// GIT_EDITOR) stay.
 var chatRemovedVars = []string{
 	commandDepthVar, commandByVar, "TOPICTREE_COMMAND", "TOPICTREE_COMMAND_FILE",
 	commandStoreVar, commandStoreDirVar, storeDirEnv, ownCommitVar, confirmedVar,
@@ -238,7 +243,9 @@ func readChatConfig(path string) (dir string, run []string, err error) {
 	return dir, run, nil
 }
 
-// chatEnv is the environment chat passes on: env without chatRemovedVars.
+// chatEnv is the environment chat passes on: env without chatRemovedVars, the
+// chatRemovedPrefix names and git's location variables (gitrun.LocationEnv), so the
+// session's git finds its repository from its folder.
 func chatEnv(env []string) []string {
 	var out []string
 	for _, kv := range env {
@@ -253,6 +260,11 @@ func chatEnv(env []string) []string {
 
 func chatRemoved(name string) bool {
 	for _, v := range chatRemovedVars {
+		if chatSameName(name, v) {
+			return true
+		}
+	}
+	for _, v := range gitrun.LocationEnv {
 		if chatSameName(name, v) {
 			return true
 		}
