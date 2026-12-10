@@ -9654,12 +9654,8 @@ rulesFor:
     Read(
     /**)
     Edit(
-    Bash(topictree confirm *)
-    Bash(topictree init *)
-    Bash(topictree setup *)
-    Bash(topictree identity *)
-    Bash(topictree deinit *)
-    )
+    /.git/**)
+    /*/.git)
 rulesPathOK:
     /
     \\
@@ -9921,6 +9917,15 @@ shapeOf:
     a list
     a map
     a single value
+sharedRules:
+    Bash(topictree confirm *)
+    Bash(topictree init *)
+    Bash(topictree setup *)
+    Bash(topictree identity *)
+    Bash(topictree deinit *)
+    Edit(
+    )
+    /proposals/**)
 sharedSkill:
     topictree
 shellQuotedEscape:
@@ -11378,7 +11383,7 @@ proposal.go: bytes crypto/sha256 encoding/gob encoding/hex fmt io os path/filepa
 record.go: fmt math/rand/v2 path/filepath regexp strconv strings time unicode
 recordfile.go: errors fmt go.yaml.in/yaml/v3 io math/big path regexp sort strconv strings time
 routes.go: fmt os sort strings
-rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
+rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
 scoped.go: path/filepath sort strconv strings time
 gone2.go: 
 reads3.go: encoding/json fmt os path/filepath strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
@@ -11396,7 +11401,7 @@ stdin.go: fmt os time
 stdin_other.go: os
 stdin_peek.go: os runtime syscall unsafe
 store.go: crypto/sha256 encoding/hex fmt io sort strings
-stores.go: bytes crypto/sha256 encoding/hex encoding/json fmt os os/exec path/filepath regexp runtime sort strings topictree/internal/atomicfile topictree/internal/userconf
+stores.go: bytes crypto/sha256 encoding/hex encoding/json fmt os os/exec path/filepath regexp runtime slices sort strings topictree/internal/atomicfile topictree/internal/userconf
 sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 totals.go: fmt io math/big sort strconv strings time

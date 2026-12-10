@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"topictree/internal/atomicfile"
@@ -1172,7 +1173,13 @@ func deinitClaude(dir, name, word string, last bool) {
 		return
 	}
 	one := rulesFor(dir)
-	drop := permissionRules{Deny: one.Deny}
+	shared := sharedRules()
+	drop := permissionRules{}
+	for _, a := range one.Deny {
+		if !slices.Contains(shared.Deny, a) {
+			drop.Deny = append(drop.Deny, a)
+		}
+	}
 	for _, a := range one.Allow {
 		if strings.HasPrefix(a, "Read(") || strings.HasPrefix(a, "Edit(") {
 			drop.Allow = append(drop.Allow, a)
@@ -1183,8 +1190,10 @@ func deinitClaude(dir, name, word string, last bool) {
 		drop.Allow, drop.Ask = append(drop.Allow, w.Allow...), append(drop.Ask, w.Ask...)
 	}
 	if last {
-		// The local commands Edit rule is shared by all stores.
-		drop.Allow, drop.Ask = append(drop.Allow, one.Allow...), append(drop.Ask, one.Ask...)
+		// The shared rules (including the local commands and config file Edit
+		// rules) go with the last store.
+		drop.Allow, drop.Ask = append(drop.Allow, one.Allow...), append(drop.Ask, shared.Ask...)
+		drop.Deny = append(drop.Deny, shared.Deny...)
 		w := shortCmdEntries(primaryCmd)
 		drop.Allow, drop.Ask = append(drop.Allow, w.Allow...), append(drop.Ask, w.Ask...)
 	}
