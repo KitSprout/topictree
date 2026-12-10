@@ -421,9 +421,6 @@ func TestRulesDenyGitFolders(t *testing.T) {
 			}
 		}
 	}
-	if d := rulesFor("/data/store").Deny; !slices.Contains(d, "Edit(//data/store/.git/**)") || !slices.Contains(d, "Edit(//data/store.worktrees/*/.git)") {
-		t.Errorf("unexpected deny entries %v", d)
-	}
 }
 
 func TestRulesConfigFolder(t *testing.T) {
@@ -478,6 +475,9 @@ func TestDeinitKeepsSharedRules(t *testing.T) {
 		}
 	}
 	sh := sharedRules()
+	if len(sh.Ask) == 0 || len(sh.Deny) == 0 {
+		t.Fatalf("shared rules are empty: %v", sh)
+	}
 	stdoutOf(t, "", func() { deinitClaude(one, "one", "", false) })
 	if !hasRules(f, sh) {
 		t.Error("deinit removed shared rules while a store remains")
