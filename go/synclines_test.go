@@ -23,3 +23,39 @@ func TestSyncOutcomeLine(t *testing.T) {
 		}
 	}
 }
+
+// tookCount counts up to the value a push went onto, not past it: the
+// commits the push added are the store folder's own.
+func TestTookCount(t *testing.T) {
+	storeIn(t, nil)
+	var c []string
+	for _, a := range [][]string{{"init", "-q"}} {
+		if _, err := git(a...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 4; i++ {
+		if _, err := git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "c"); err != nil {
+			t.Fatal(err)
+		}
+		h, err := git("rev-parse", "HEAD")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c = append(c, h)
+	}
+	for _, k := range []struct {
+		before, upto string
+		want         int
+	}{
+		{"", c[3], 0},
+		{c[0], c[0], 0},
+		{c[0], c[2], 2},
+		{c[0], c[3], 3},
+		{c[0], "no-such-ref", 0},
+	} {
+		if got := tookCount(k.before, k.upto); got != k.want {
+			t.Errorf("tookCount(%.7s, %.7s) = %d, want %d", k.before, k.upto, got, k.want)
+		}
+	}
+}

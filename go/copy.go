@@ -76,6 +76,7 @@ type State struct {
 	syncStopped                bool            // the combination before a write stopped: the write stays unpushed
 	emptyRemote                bool            // init on a remote that holds no branch at all: its first push makes the configured branch
 	reapplied, pushed          int             // what the last sync re-applied and pushed
+	pushedOnto                 string          // the remote ref value the last push went onto
 	checked                    string          // the range the check before the push last passed
 	journal                    string          // the journal file while a write is in progress
 	forceHooks                 bool            // topictree init: install this version's binary even over a newer one

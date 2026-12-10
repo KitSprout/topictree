@@ -1002,6 +1002,7 @@ func (s *State) pushOut() bool {
 		_, err := gitNetEnv([]string{pushCheckedVar + "=" + r + ".." + head}, "push", "-q", "origin", head+":refs/heads/"+s.branch)
 		if err == nil {
 			s.pushed = n
+			s.pushedOnto = r
 			if werr := s.writeBase(head); werr != nil {
 				say("note: the store folder's git folder cannot be written (%v): a later rewind of the remote may not be seen. Tell the user.", werr)
 			}
@@ -1228,13 +1229,16 @@ func cmdSync(args []string) {
 	st.rewritten, st.reapplied = false, 0
 	before, _ := git("rev-parse", "--verify", "-q", st.remoteRef())
 	ok := st.syncIn()
-	took := 0 // counted before the push moves the remote ref too
-	if before != "" {
-		if c, err := git("rev-list", "--count", before+".."+st.remoteRef()); err == nil {
-			took, _ = strconv.Atoi(strings.TrimSpace(c))
-		}
-	}
+	st.pushedOnto = ""
 	ok = ok && st.pushOut()
+	// What the remote gained while this call ran, up to what its last push
+	// went onto: a push retry takes in what a second fetch found, and the
+	// push itself moves the remote ref onto our own commits.
+	upto := st.pushedOnto
+	if upto == "" {
+		upto = st.remoteRef()
+	}
+	took := tookCount(before, upto)
 	if ok {
 		st.prPushWaiting3() // only once the configured branch went through
 	}
@@ -1359,6 +1363,20 @@ func syncOutcomeLine(took, pushed, reapplied int, what string) string {
 		line += "; " + in
 	}
 	return "sync: " + line
+}
+
+// tookCount counts the commits from the remote ref's value before a sync to
+// upto; 0 when the ref did not exist before.
+func tookCount(before, upto string) int {
+	if before == "" {
+		return 0
+	}
+	c, err := git("rev-list", "--count", before+".."+upto)
+	if err != nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(strings.TrimSpace(c))
+	return n
 }
 
 // tookIn says how many commits sync took in from the remote; "" for none.

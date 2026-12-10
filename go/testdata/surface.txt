@@ -3438,9 +3438,6 @@ cmdSync:
     rev-parse
     --verify
     -q
-    rev-list
-    --count
-    ..
     the pull-request branch 
     the pull-request branches 
     , 
@@ -10618,6 +10615,10 @@ todoText:
     page
 todoTopic:
     (no topic)
+tookCount:
+    rev-list
+    --count
+    ..
 tookIn:
     took in 1 commit
     took in %d commits
