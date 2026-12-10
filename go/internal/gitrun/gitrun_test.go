@@ -2,6 +2,7 @@ package gitrun
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -79,7 +80,7 @@ func TestRunDisablesFsmonitor(t *testing.T) {
 	}
 	ran := filepath.Join(tmp, "ran")
 	hook := filepath.Join(tmp, "fsm.sh")
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\ntouch '"+ran+"'\nexit 0\n"), 0o755); err != nil {
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\ntouch \"$(dirname \"$0\")/ran\"\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(repo)
@@ -89,6 +90,17 @@ func TestRunDisablesFsmonitor(t *testing.T) {
 		}
 	}
 	if err := os.WriteFile(filepath.Join(repo, "f"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A control: plain git runs the program here, so its absence below means
+	// Run stopped it.
+	if out, err := exec.Command("git", "status", "--porcelain").CombinedOutput(); err != nil {
+		t.Fatalf("plain status: %v %s", err, out)
+	}
+	if _, err := os.Stat(ran); err != nil {
+		t.Skip("git does not run the fsmonitor program on this machine, so the check would prove nothing")
+	}
+	if err := os.Remove(ran); err != nil {
 		t.Fatal(err)
 	}
 	if _, e, err := Run(nil, 0, nil, nil, "status", "--porcelain"); err != nil {

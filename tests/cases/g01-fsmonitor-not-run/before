@@ -1,4 +1,4 @@
 R=$(dirname "$1")
-printf '#!/bin/sh\ntouch "%s/fsmonitor-ran"\nexit 0\n' "$R" >"$R/fsm.sh"
+printf '#!/bin/sh\ntouch "$(dirname "$0")/fsmonitor-ran"\nexit 0\n' >"$R/fsm.sh"
 chmod +x "$R/fsm.sh"
 git -C "$1" config core.fsmonitor "$R/fsm.sh"

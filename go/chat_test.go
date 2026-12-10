@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"topictree/internal/gitrun"
 	"topictree/internal/userconf"
 )
 
@@ -99,7 +100,11 @@ func TestChatEnv(t *testing.T) {
 }
 
 func TestChatEnvDropsGitLocation(t *testing.T) {
-	got := chatEnv([]string{"GIT_DIR=/x", "GIT_WORK_TREE=/y", "GIT_SSH_COMMAND=ssh -i k", "HOME=/h"})
+	var in []string
+	for _, n := range gitrun.LocationEnv {
+		in = append(in, n+"=/x")
+	}
+	got := chatEnv(append(in, "GIT_SSH_COMMAND=ssh -i k", "HOME=/h"))
 	want := []string{"GIT_SSH_COMMAND=ssh -i k", "HOME=/h"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("chatEnv = %q, want %q", got, want)
