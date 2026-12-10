@@ -5100,7 +5100,6 @@ gitrun.Run:
     timed out after %s
 gitrun.UnsafeEnv:
     GIT_SSL_NO_VERIFY
-    GIT_ALLOW_PROTOCOL
     GIT_CURL_VERBOSE
     GIT_REDIRECT_STDIN
     GIT_REDIRECT_STDOUT
@@ -5110,6 +5109,9 @@ gitrun.Unset:
     =
 gitrun.UnsetUnsafe:
     =
+    GIT_ALLOW_PROTOCOL
+    :
+    ext
     GIT_TRACE
 gitrun.Version:
     version

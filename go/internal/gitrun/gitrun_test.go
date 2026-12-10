@@ -101,13 +101,13 @@ func TestRunDisablesFsmonitor(t *testing.T) {
 
 func TestUnsetUnsafe(t *testing.T) {
 	for _, k := range []string{"GIT_SSL_NO_VERIFY", "GIT_TRACE", "GIT_TRACE2_EVENT", "GIT_TRACE_PACKET", "GIT_DIR_KEEP",
-		"GIT_ALLOW_PROTOCOL", "GIT_CURL_VERBOSE", "GIT_REDIRECT_STDIN", "GIT_REDIRECT_STDOUT", "GIT_REDIRECT_STDERR",
+		"GIT_CURL_VERBOSE", "GIT_REDIRECT_STDIN", "GIT_REDIRECT_STDOUT", "GIT_REDIRECT_STDERR",
 		"GIT_SSL_CAINFO", "HTTPS_PROXY"} {
 		t.Setenv(k, "1")
 	}
 	UnsetUnsafe()
 	for _, k := range []string{"GIT_SSL_NO_VERIFY", "GIT_TRACE", "GIT_TRACE2_EVENT", "GIT_TRACE_PACKET",
-		"GIT_ALLOW_PROTOCOL", "GIT_CURL_VERBOSE", "GIT_REDIRECT_STDIN", "GIT_REDIRECT_STDOUT", "GIT_REDIRECT_STDERR"} {
+		"GIT_CURL_VERBOSE", "GIT_REDIRECT_STDIN", "GIT_REDIRECT_STDOUT", "GIT_REDIRECT_STDERR"} {
 		if _, ok := os.LookupEnv(k); ok {
 			t.Errorf("%s still set", k)
 		}
@@ -119,6 +119,29 @@ func TestUnsetUnsafe(t *testing.T) {
 		if _, ok := os.LookupEnv(k); !ok {
 			t.Errorf("%s was unset; TLS and proxy settings are taken as given", k)
 		}
+	}
+}
+
+func TestUnsetUnsafeFiltersAllowProtocol(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"https:ssh", "https:ssh"},
+		{"https:ext", "https"},
+		{"ext", ""},
+		{"EXT:file", "file"},
+		{"ext:Ext", ""},
+	} {
+		t.Setenv("GIT_ALLOW_PROTOCOL", c.in)
+		UnsetUnsafe()
+		got, ok := os.LookupEnv("GIT_ALLOW_PROTOCOL")
+		if !ok || got != c.want {
+			t.Errorf("%q: got %q (set %v), want %q set", c.in, got, ok, c.want)
+		}
+	}
+	t.Setenv("GIT_ALLOW_PROTOCOL", "x")
+	_ = os.Unsetenv("GIT_ALLOW_PROTOCOL")
+	UnsetUnsafe()
+	if v, ok := os.LookupEnv("GIT_ALLOW_PROTOCOL"); ok {
+		t.Errorf("an unset variable became %q", v)
 	}
 }
 

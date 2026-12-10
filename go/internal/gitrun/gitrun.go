@@ -129,10 +129,11 @@ var LocationEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OB
 	"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX"}
 
 // UnsafeEnv are settings that weaken git's checks of the remote or write
-// what git does to a place the caller names. UnsetUnsafe drops them, and every
+// what git does to a place the caller names (GIT_ALLOW_PROTOCOL is filtered,
+// not dropped). UnsetUnsafe drops them, and every
 // GIT_TRACE* variable (they write what git does, headers and credentials
 // included, to a file the caller names).
-var UnsafeEnv = []string{"GIT_SSL_NO_VERIFY", "GIT_ALLOW_PROTOCOL", "GIT_CURL_VERBOSE",
+var UnsafeEnv = []string{"GIT_SSL_NO_VERIFY", "GIT_CURL_VERBOSE",
 	"GIT_REDIRECT_STDIN", "GIT_REDIRECT_STDOUT", "GIT_REDIRECT_STDERR"}
 
 // nameEqual says whether two environment variable names are the same: names
@@ -157,9 +158,23 @@ func namePrefix(goos, k, prefix string) bool {
 func SameName(a, b string) bool { return nameEqual(runtime.GOOS, a, b) }
 
 // UnsetUnsafe removes UnsafeEnv and every variable named GIT_TRACE* from this
-// process's environment.
+// process's environment, and takes ext out of GIT_ALLOW_PROTOCOL (a list the
+// caller set to restrict git stays; one left empty allows nothing).
 func UnsetUnsafe() {
 	Unset(UnsafeEnv)
+	for _, kv := range os.Environ() {
+		k, v, _ := strings.Cut(kv, "=")
+		if !nameEqual(runtime.GOOS, k, "GIT_ALLOW_PROTOCOL") {
+			continue
+		}
+		var keep []string
+		for _, p := range strings.Split(v, ":") {
+			if !strings.EqualFold(p, "ext") {
+				keep = append(keep, p)
+			}
+		}
+		_ = os.Setenv(k, strings.Join(keep, ":"))
+	}
 	for _, kv := range os.Environ() {
 		k, _, _ := strings.Cut(kv, "=")
 		if namePrefix(runtime.GOOS, k, "GIT_TRACE") {
