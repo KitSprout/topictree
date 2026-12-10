@@ -2828,6 +2828,19 @@ EOF
 		RC=$?
 		[ "$RC" = 0 ] && [ -x "$W/inst71m/topictree" ] && [ -z "$(ls -A "$W/tmp71m")" ] &&
 			ok "S71m the installer leaves no temporary file, claude-setup.err included" || no "S71m ($RC)"
+		mkdir -p "$W/tmp71p" "$W/bin71p"
+		real71p=$(command -v curl)
+		cat >"$W/bin71p/curl" <<EOF
+#!/bin/sh
+ls "\$TMPDIR" >>"$W/curl71p.log"
+exec "$real71p" "\$@"
+EOF
+		chmod 755 "$W/bin71p/curl"
+		rm -f "$W/curl71p.log"
+		OUT=$(PATH="$W/bin71p:$PATH" TMPDIR="$W/tmp71p" TT_STORE_DIR="$W/A" TT_DOWNLOAD_BASE="file://$W/rel71" $TSH "$BASE/../install.sh" --dir "$W/inst71p" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 0 ] && [ -x "$W/inst71p/topictree" ] && grep -q '^topictree\.' "$W/curl71p.log" &&
+			ok "S71p the installer makes its temporary folder under TMPDIR" || no "S71p ($RC)"
 	fi
 	OUT=$($TSH "$BASE/../install.sh" --from 2>&1 </dev/null)
 	RC=$?
