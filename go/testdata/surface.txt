@@ -5096,6 +5096,14 @@ gitrun.Run:
     timed out after %s
 gitrun.UnsafeEnv:
     GIT_SSL_NO_VERIFY
+    GIT_ALLOW_PROTOCOL
+    GIT_CURL_VERBOSE
+    GIT_REDIRECT_STDIN
+    GIT_REDIRECT_STDOUT
+    GIT_REDIRECT_STDERR
+gitrun.Unset:
+    windows
+    =
 gitrun.UnsetUnsafe:
     =
     GIT_TRACE
@@ -5104,6 +5112,10 @@ gitrun.Version:
     \n
     unknown
     .
+gitrun.nameEqual:
+    windows
+gitrun.namePrefix:
+    windows
 glabCommand:
     TOPICTREE_GLAB
     glab
@@ -11351,7 +11363,7 @@ commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp ru
 commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath strings topictree/internal/atomicfile topictree/internal/filelock
 internal/atomicfile/atomicfile.go: os path/filepath
-internal/gitrun/gitrun.go: bytes context errors fmt os os/exec strconv strings time unicode/utf8
+internal/gitrun/gitrun.go: bytes context errors fmt os os/exec runtime strconv strings time unicode/utf8
 help.go: fmt slices strings unicode/utf8
 hooks.go: fmt os path/filepath runtime sort strings topictree/internal/atomicfile
 output.go: io os

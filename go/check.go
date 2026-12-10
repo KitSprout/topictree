@@ -961,7 +961,7 @@ func stagedAuthor() string {
 	var env []string
 	for _, kv := range callerEnv {
 		k, _, _ := strings.Cut(kv, "=")
-		if slices.Contains(skip, k) {
+		if slices.ContainsFunc(skip, func(n string) bool { return gitrun.SameName(k, n) }) {
 			continue
 		}
 		env = append(env, kv)

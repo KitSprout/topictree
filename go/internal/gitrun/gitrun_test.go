@@ -100,16 +100,47 @@ func TestRunDisablesFsmonitor(t *testing.T) {
 }
 
 func TestUnsetUnsafe(t *testing.T) {
-	for _, k := range []string{"GIT_SSL_NO_VERIFY", "GIT_TRACE", "GIT_TRACE2_EVENT", "GIT_TRACE_PACKET", "GIT_DIR_KEEP"} {
+	for _, k := range []string{"GIT_SSL_NO_VERIFY", "GIT_TRACE", "GIT_TRACE2_EVENT", "GIT_TRACE_PACKET", "GIT_DIR_KEEP",
+		"GIT_ALLOW_PROTOCOL", "GIT_CURL_VERBOSE", "GIT_REDIRECT_STDIN", "GIT_REDIRECT_STDOUT", "GIT_REDIRECT_STDERR",
+		"GIT_SSL_CAINFO", "HTTPS_PROXY"} {
 		t.Setenv(k, "1")
 	}
 	UnsetUnsafe()
-	for _, k := range []string{"GIT_SSL_NO_VERIFY", "GIT_TRACE", "GIT_TRACE2_EVENT", "GIT_TRACE_PACKET"} {
+	for _, k := range []string{"GIT_SSL_NO_VERIFY", "GIT_TRACE", "GIT_TRACE2_EVENT", "GIT_TRACE_PACKET",
+		"GIT_ALLOW_PROTOCOL", "GIT_CURL_VERBOSE", "GIT_REDIRECT_STDIN", "GIT_REDIRECT_STDOUT", "GIT_REDIRECT_STDERR"} {
 		if _, ok := os.LookupEnv(k); ok {
 			t.Errorf("%s still set", k)
 		}
 	}
 	if _, ok := os.LookupEnv("GIT_DIR_KEEP"); !ok {
 		t.Error("the control variable was unset")
+	}
+	for _, k := range []string{"GIT_SSL_CAINFO", "HTTPS_PROXY"} {
+		if _, ok := os.LookupEnv(k); !ok {
+			t.Errorf("%s was unset; TLS and proxy settings are taken as given", k)
+		}
+	}
+}
+
+func TestNameCase(t *testing.T) {
+	cases := []struct {
+		goos       string
+		a, b       string
+		eq, prefix bool
+	}{
+		{"windows", "git_dir", "GIT_DIR", true, true},
+		{"windows", "Git_Trace2", "GIT_TRACE", false, true},
+		{"linux", "git_dir", "GIT_DIR", false, false},
+		{"linux", "GIT_DIR", "GIT_DIR", true, true},
+		{"darwin", "git_trace", "GIT_TRACE", false, false},
+		{"linux", "GIT_TRACE2", "GIT_TRACE", false, true},
+	}
+	for _, c := range cases {
+		if got := nameEqual(c.goos, c.a, c.b); got != c.eq {
+			t.Errorf("nameEqual(%s,%s,%s)=%v", c.goos, c.a, c.b, got)
+		}
+		if got := namePrefix(c.goos, c.a, c.b); got != c.prefix {
+			t.Errorf("namePrefix(%s,%s,%s)=%v", c.goos, c.a, c.b, got)
+		}
 	}
 }

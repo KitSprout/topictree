@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -127,10 +128,33 @@ var PathspecEnv = []string{"GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_IC
 var LocationEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
 	"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX"}
 
-// UnsafeEnv are settings that weaken git's checks of the remote. UnsetUnsafe
-// drops them, and every GIT_TRACE* variable (they write what git does, headers
-// and credentials included, to a file the caller names).
-var UnsafeEnv = []string{"GIT_SSL_NO_VERIFY"}
+// UnsafeEnv are settings that weaken git's checks of the remote or write
+// what git does to a place the caller names. UnsetUnsafe drops them, and every
+// GIT_TRACE* variable (they write what git does, headers and credentials
+// included, to a file the caller names).
+var UnsafeEnv = []string{"GIT_SSL_NO_VERIFY", "GIT_ALLOW_PROTOCOL", "GIT_CURL_VERBOSE",
+	"GIT_REDIRECT_STDIN", "GIT_REDIRECT_STDOUT", "GIT_REDIRECT_STDERR"}
+
+// nameEqual says whether two environment variable names are the same: names
+// are case-insensitive on Windows, case-sensitive elsewhere.
+func nameEqual(goos, a, b string) bool {
+	if goos == "windows" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
+
+// namePrefix says whether the variable name k starts with prefix, by the same rule.
+func namePrefix(goos, k, prefix string) bool {
+	if goos == "windows" {
+		return len(k) >= len(prefix) && strings.EqualFold(k[:len(prefix)], prefix)
+	}
+	return strings.HasPrefix(k, prefix)
+}
+
+// SameName says whether two environment variable names are the same on this
+// system.
+func SameName(a, b string) bool { return nameEqual(runtime.GOOS, a, b) }
 
 // UnsetUnsafe removes UnsafeEnv and every variable named GIT_TRACE* from this
 // process's environment.
@@ -138,15 +162,27 @@ func UnsetUnsafe() {
 	Unset(UnsafeEnv)
 	for _, kv := range os.Environ() {
 		k, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(k, "GIT_TRACE") {
+		if namePrefix(runtime.GOOS, k, "GIT_TRACE") {
 			_ = os.Unsetenv(k)
 		}
 	}
 }
 
-// Unset removes the named variables from this process's environment.
+// Unset removes the named variables from this process's environment, whatever
+// the case of their names on Windows.
 func Unset(names []string) {
-	for _, k := range names {
-		_ = os.Unsetenv(k)
+	for _, n := range names {
+		_ = os.Unsetenv(n)
+	}
+	if runtime.GOOS != "windows" {
+		return
+	}
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		for _, n := range names {
+			if nameEqual(runtime.GOOS, k, n) {
+				_ = os.Unsetenv(k)
+			}
+		}
 	}
 }
