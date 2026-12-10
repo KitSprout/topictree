@@ -441,6 +441,31 @@ func TestRulesConfigFolder(t *testing.T) {
 	}
 }
 
+// Where no config folder can be named, there is no config file to ask about
+// and no proposals folder to deny; the Bash entries stay.
+func TestSharedRulesWithoutConfigFolder(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("APPDATA", "")
+	if userconf.Path() != "" {
+		t.Skip("this system names a config folder without HOME")
+	}
+	r := sharedRules()
+	if len(r.Deny) != 0 {
+		t.Errorf("deny entries without a config folder: %v", r.Deny)
+	}
+	for _, a := range r.Ask {
+		if strings.HasPrefix(a, "Edit(") {
+			t.Errorf("ask entry %q without a config folder", a)
+		}
+	}
+	for _, want := range []string{"Bash(topictree confirm *)", "Bash(topictree deinit *)"} {
+		if !slices.Contains(r.Ask, want) {
+			t.Errorf("ask entries lack %q: %v", want, r.Ask)
+		}
+	}
+}
+
 func TestDeinitKeepsSharedRules(t *testing.T) {
 	isolateConfig(t)
 	cd := t.TempDir()
@@ -453,9 +478,6 @@ func TestDeinitKeepsSharedRules(t *testing.T) {
 		}
 	}
 	sh := sharedRules()
-	if len(sh.Ask) == 0 || len(sh.Deny) == 0 {
-		t.Fatalf("shared rules are empty: %v", sh)
-	}
 	stdoutOf(t, "", func() { deinitClaude(one, "one", "", false) })
 	if !hasRules(f, sh) {
 		t.Error("deinit removed shared rules while a store remains")

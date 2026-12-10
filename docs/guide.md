@@ -77,7 +77,7 @@ A machine can hold several stores, each in a store folder of its own: a personal
   - ask `Edit(<absolute path to the local commands.yaml>)` for [edits to the local commands file](#editing-command-files);
   - ask `Edit(<absolute path to TopicTree's config file>)`: the config file is not edited by Claude Code's editing tools without the user's say;
   - deny `Read` and `Edit` of the key folder;
-  - deny `Edit` of the store folder's git folder and of each worktree's `.git`: the git configuration, hooks, confirmations and scan results are never edited by Claude Code's editing tools (Claude Code also asks before any edit under `.git` by itself);
+  - deny `Edit` of the store folder's git folder and of each worktree's `.git`: the git configuration, hooks, confirmations and scan results are never edited by Claude Code's editing tools (in its default permission modes, Claude Code also asks before any edit under `.git` by itself);
   - deny `Edit` of TopicTree's `proposals` folder in the config folder.
 
   Setup prints each permission entry it adds and the full path of the settings file. Existing entries are kept without duplication. Before changing an existing file, setup backs it up to `settings.json.topictree-backup-<date>-<time>`. To undo the permission changes, remove the printed entries or restore the backup. If setup created the file, its report tells you how to undo that. Run setup again after adding or moving a store or when the installer reports that permissions need updating.
@@ -363,14 +363,12 @@ Before upgrading a machine:
 
 On a machine with several stores, do steps 2 to 4 for each store (`--store <name>`, or `--store all` for `status` and `check`).
 
-After updating, run `topictree setup claude` again to add new permission entries (the 0.14.0 entries deny edits of the store's git folders and of TopicTree's `proposals` folder, and ask before edits of the config file).
-
 Then upgrade: run the installer again (the README, "Install") or replace the binary. Upgrade every machine that writes to the store: a machine not yet upgraded may stop taking in the remote until it is.
 
 After upgrading:
 
 1. `topictree version` names the new version.
-2. Run `topictree setup claude`. The installer only refreshes the skills; setup also updates the permission entries. `topictree status` names skill differences that remain.
+2. Run `topictree setup claude`. The installer only refreshes the skills; setup also updates the permission entries, adding any a newer version brings. `topictree status` names skill differences that remain.
 3. If `topictree status` says the store folder's hooks run another version, or on Windows the short command still runs the old program, run `topictree init --dir <folder> --host <name>` again; it is safe on a store folder already set up.
 4. Run `topictree check` and follow the Release's remaining upgrade steps.
 

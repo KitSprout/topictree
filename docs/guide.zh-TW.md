@@ -77,8 +77,8 @@ sh install.sh --from ./release
   - ask `Edit(<本機 commands.yaml 的絕對路徑>)`，適用於[編輯本機指令檔](#編輯指令檔)；
   - ask `Edit(<TopicTree 設定檔的絕對路徑>)`：Claude Code 的編輯工具不經使用者同意，不會修改設定檔；
   - deny 金鑰資料夾的 `Read` 和 `Edit`；
-  - deny 資料庫資料夾的 git 資料夾，以及每個 worktree 的 `.git` 的 `Edit`：git 設定、hook、確認紀錄和掃描結果，Claude Code 的編輯工具一律不修改（Claude Code 本身對 `.git` 底下的任何修改也會先詢問）；
-  - deny 設定資料夾裡 TopicTree 的 `proposals` 資料夾的 `Edit`。
+  - deny `Edit` 資料庫資料夾的 git 資料夾，以及每個 worktree 的 `.git`：git 設定、hook、確認紀錄和掃描結果，Claude Code 的編輯工具一律不修改（在預設的權限模式下，Claude Code 本身對 `.git` 底下的任何修改也會先詢問）；
+  - deny `Edit` 設定資料夾裡 TopicTree 的 `proposals` 資料夾。
 
   Setup 會逐一印出新增的權限項目，以及設定檔的完整路徑。已存在的項目不會重複加入。修改既有檔案前，setup 會先備份到 `settings.json.topictree-backup-<date>-<time>`。要還原權限，移除印出的項目或還原備份。如果設定檔是 setup 新建的，輸出會說明如何復原。新增或搬移資料庫，或安裝程式提示權限需要更新時，請再執行 setup。
 
@@ -363,14 +363,12 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 機器上有多個資料庫時，每個資料庫都要做步驟 2 到 4（`--store <name>`；`status` 和 `check` 可用 `--store all`）。
 
-更新後，請再執行 `topictree setup claude`，加入新的權限項目（0.14.0 的項目禁止修改資料庫的 git 資料夾和 TopicTree 的 `proposals` 資料夾，並在修改設定檔前詢問）。
-
 接著升級：重新執行安裝程式（README 的「安裝」），或替換執行檔。寫入這個資料庫的每台機器都要升級：尚未升級的機器，可能在升級前都不再接收遠端的內容。
 
 升級之後：
 
 1. `topictree version` 會顯示新版本。
-2. 執行 `topictree setup claude`。安裝程式只更新 skill；setup 還會更新權限項目。`topictree status` 會列出仍有差異的 skill。
+2. 執行 `topictree setup claude`。安裝程式只更新 skill；setup 還會更新權限項目，並加入新版本帶來的項目。`topictree status` 會列出仍有差異的 skill。
 3. 如果 `topictree status` 指出資料庫資料夾的 hook 執行的是另一個版本，或在 Windows 上短指令仍執行舊程式，再執行一次 `topictree init --dir <folder> --host <name>`；對已設定好的資料庫資料夾重新執行是安全的。
 4. 執行 `topictree check`，並完成 Release 其餘的升級步驟。
 
