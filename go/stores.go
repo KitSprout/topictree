@@ -13,6 +13,8 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"topictree/internal/atomicfile"
+	"topictree/internal/userconf"
 )
 
 // Several stores on one machine. TopicTree's config file names each store
@@ -42,8 +44,8 @@ var callStore struct {
 // registry reads the stores the config file names, the unnamed one first and
 // the others by name, and the primary store's name as written.
 func registry() (stores []storeEntry, primary string) {
-	ls, err := configLines()
-	if err != nil || configFile() == "" {
+	ls, err := userconf.Lines()
+	if err != nil || userconf.Path() == "" {
 		return nil, ""
 	}
 	return registryOf(ls)
@@ -199,7 +201,7 @@ func chooseStore() chosenStore {
 		}
 		for _, s := range stores {
 			if s.name != "" && s.name == callStore.name {
-				c.dir, c.from, c.name = s.dir, "store."+s.name+" in "+configFile(), s.name
+				c.dir, c.from, c.name = s.dir, "store."+s.name+" in "+userconf.Path(), s.name
 				c.primary = s.name == prim
 				return c
 			}
@@ -220,16 +222,16 @@ func chooseStore() chosenStore {
 	case len(stores) == 1:
 		s := stores[0]
 		c.dir, c.name, c.primary = s.dir, s.name, true
-		c.from = "store_dir in " + configFile()
+		c.from = "store_dir in " + userconf.Path()
 		if s.name != "" {
-			c.from = "store." + s.name + " in " + configFile()
+			c.from = "store." + s.name + " in " + userconf.Path()
 		}
 		return c
 	}
 	for _, s := range stores {
 		if s.name != "" && s.name == prim {
 			c.dir, c.name, c.primary = s.dir, s.name, true
-			c.from = "store." + s.name + " in " + configFile() + ", the primary store"
+			c.from = "store." + s.name + " in " + userconf.Path() + ", the primary store"
 			return c
 		}
 	}
@@ -449,27 +451,27 @@ func orNone(name string) string {
 // call's store is then the folder init set up.
 func (p initPlan) save(dir string) {
 	if p.withDir && p.name != "" {
-		err := withConfig(func() error {
+		err := userconf.With(func() error {
 			for _, k := range p.drop {
-				if _, err := dropConfigLine(k); err != nil {
+				if _, err := userconf.DropLine(k); err != nil {
 					return err
 				}
 			}
-			_, _, err := setConfigLine("store."+p.name, dir)
+			_, _, err := userconf.SetLine("store."+p.name, dir)
 			return err
 		})
 		switch {
 		case err != nil:
-			say("note: could not save the store folder's path in %s (%v); later calls cannot find store %s.", configFile(), err, p.name)
+			say("note: could not save the store folder's path in %s (%v); later calls cannot find store %s.", userconf.Path(), err, p.name)
 		case p.replaced != "":
-			say("Saved the store folder's path in %s as store %s, replacing %s, which holds no store folder; later calls read it there.", configFile(), p.name, p.replaced)
+			say("Saved the store folder's path in %s as store %s, replacing %s, which holds no store folder; later calls read it there.", userconf.Path(), p.name, p.replaced)
 		default:
-			say("Saved the store folder's path in %s as store %s; later calls read it there.", configFile(), p.name)
+			say("Saved the store folder's path in %s as store %s; later calls read it there.", userconf.Path(), p.name)
 		}
 	}
 	if p.cmd != "" && isSaved(p.name, dir) {
-		if _, _, err := saveConfig("cmd."+p.name, p.cmd); err != nil {
-			say("note: could not save store %s's command in %s (%v).", p.name, configFile(), err)
+		if _, _, err := userconf.Save("cmd."+p.name, p.cmd); err != nil {
+			say("note: could not save store %s's command in %s (%v).", p.name, userconf.Path(), err)
 		} else {
 			if p.oldCmd != "" && isOurs(cmdFile(p.oldCmd)) {
 				_ = os.Remove(cmdFile(p.oldCmd))
@@ -486,8 +488,8 @@ func (p initPlan) save(dir string) {
 	stores, primary := registry()
 	if p.primary {
 		old := effectivePrimary(stores, primary)
-		if _, _, err := saveConfig("primary", p.name); err != nil {
-			say("note: could not save the primary store in %s (%v).", configFile(), err)
+		if _, _, err := userconf.Save("primary", p.name); err != nil {
+			say("note: could not save the primary store in %s (%v).", userconf.Path(), err)
 		} else if old != "" && old != p.name {
 			say("Store %s is this machine's primary store now, in place of %s: a command that names no store works in it.", p.name, old)
 		} else {
@@ -578,7 +580,7 @@ func runAll(cmd string, rest []string) int {
 	code := 0
 	for i, s := range stores {
 		if i > 0 {
-			fmt.Println()
+			fmt.Fprintln(std.out)
 		}
 		head := "== store " + s.name
 		if s.name == "" {
@@ -587,7 +589,7 @@ func runAll(cmd string, rest []string) int {
 		if s.name != "" && s.name == prim {
 			head += " (primary)"
 		}
-		fmt.Printf("%s, %s\n", head, s.dir)
+		fmt.Fprintf(std.out, "%s, %s\n", head, s.dir)
 		args := append([]string{cmd}, rest...)
 		if s.name != "" {
 			args = append(args, storeOpt, s.name)
@@ -610,12 +612,12 @@ func runAll(cmd string, rest []string) int {
 		}
 	}
 	if len(localProblems) > 0 {
-		fmt.Println("\n== local commands")
+		fmt.Fprintln(std.out, "\n== local commands")
 		var lines []string
 		for _, p := range localProblems {
 			lines = append(lines, escapeDisplay(p.String()))
 		}
-		printProblems(os.Stdout, lines, localProblems, nil)
+		printProblems(std.out, lines, localProblems, nil)
 		code = max(code, 1)
 	}
 	return code
@@ -713,7 +715,7 @@ func (s *State) markRulesSeen(id string) {
 	}
 	dir := s.tt("rules-seen")
 	if os.MkdirAll(dir, 0o755) == nil {
-		_ = writeAtomic(filepath.Join(dir, k), []byte(id+"\n"), 0o644)
+		_ = atomicfile.Write(filepath.Join(dir, k), []byte(id+"\n"), 0o644)
 	}
 }
 
@@ -726,7 +728,7 @@ func cmdRules(args []string) {
 	}
 	st.setup()
 	_, id, text := storeRules()
-	fmt.Print(text)
+	fmt.Fprint(std.out, text)
 	st.markRulesSeen(id)
 }
 
@@ -816,7 +818,7 @@ var reCmdWord = regexp.MustCompile(`^[a-z][a-z0-9-]{0,19}$`)
 // storeCmdsOf reads the short commands the config file names, by store.
 func storeCmdsOf() map[string]string {
 	out := map[string]string{}
-	for k, v := range readConfig() {
+	for k, v := range userconf.Read() {
 		if strings.HasPrefix(k, "cmd.") && reCmdWord.MatchString(v) {
 			out[strings.TrimPrefix(k, "cmd.")] = v
 		}
@@ -1113,7 +1115,7 @@ func cmdDeinit(args []string) {
 	}
 	stores, primary := registry()
 	word := storeCmdsOf()[c.name]
-	err := withConfig(func() error {
+	err := userconf.With(func() error {
 		keys := []string{"store_dir"}
 		if c.name != "" {
 			keys = []string{"store." + c.name, "cmd." + c.name}
@@ -1123,20 +1125,20 @@ func cmdDeinit(args []string) {
 		}
 		for _, k := range keys {
 			if k == "store_dir" {
-				if v := readConfig()["store_dir"]; filepath.Clean(v) != dir {
+				if v := userconf.Read()["store_dir"]; filepath.Clean(v) != dir {
 					continue
 				}
 			}
-			if _, err := dropConfigLine(k); err != nil {
+			if _, err := userconf.DropLine(k); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		die("could not take %s out of %s: %v. Nothing changed.", what, configFile(), err)
+		die("could not take %s out of %s: %v. Nothing changed.", what, userconf.Path(), err)
 	}
-	say("Took %s out of %s.", what, configFile())
+	say("Took %s out of %s.", what, userconf.Path())
 	last := len(stores) <= 1
 	if c.name != "" && c.name == primary && len(stores) > 2 {
 		say("It was the primary store: a command that names no store is refused until another is made the primary (topictree init --store <name> --host <its host name> --primary).")

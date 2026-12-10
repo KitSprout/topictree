@@ -6,7 +6,7 @@
 
 ## Repo 結構
 
-- `go/`：Go 原始碼、拒收規則（`patterns.txt`，編譯進程式）、給助手的文字（`assistant/`，編譯進程式）、vendor 進來的模組（`vendor/`，屬於原始碼的一部分）、單元測試和 `build.sh`。
+- `go/`：Go 原始碼、拒收規則（`patterns.txt`，編譯進程式）、給助手的文字（`assistant/`，編譯進程式）、vendor 進來的模組（`vendor/`，屬於原始碼的一部分）、程式自己的內部套件（`internal/`：`filelock`、`atomicfile`、`userconf`、`gitrun`）、單元測試和 `build.sh`。
   - `assistant/core/`：skill 的機制部分（`SKILL.md`、`folder.md`、`stops.md`）、描述的觸發句（`description.md` 第一行），以及每個資料庫共通的規則（`rules.md` 裡 `- ` 開頭的各行；`topictree settings` 會印出，`setup claude` 會列在 skill 本文裡）。
   - `assistant/templates/`：政策範本（`decisions.md`、`notes-tasks.md`、`topics.md`、`topic-pages.md`），各以 `when:` 那一行開頭；以及 `description.md`，skill 描述中的政策觸發句，用於沒有自己 `description.md` 的資料庫。資料庫可以把範本複製到自己的 `skills/` 資料夾（`topictree skill copy`）；`topictree setup claude` 會把核心、資料庫的政策檔和它自己的檔案組成要安裝的 skill。
 - `tests/`：測試用的啟動程式（`bin/topictree`，執行 repo 的 `bin/` 裡這台機器用的執行檔）、腳本測試（`test.sh`，也測試 `install.sh` 並建置產品頁）、案例測試（`cases.sh`，每個案例在 `cases/` 底下一個資料夾，共用的範例資料庫在 `stores/`），腳本測試和單元測試共用的拒收規則樣本，以及 skill 觸發評估（`skill-eval/`，手動執行，不在 CI 中）。
@@ -35,7 +35,7 @@
 |---|---|
 | 任何行為 | 一個案例（`tests/cases/<name>/`）或單元測試，變更前失敗、變更後通過 |
 | 指令、選項或訊息 | 更新 `go/help.go` 中受影響的說明和案例輸出。CLI 有變更時，在兩份使用指南、根目錄的兩份 README、`template/`、`go/assistant/`、兩份貢獻指南和 `.github/pull_request_template.md` 搜尋舊寫法。若 `TestHelpForms` 有檢查變更的寫法，也要更新。 |
-| 原始碼檔案或程式介面 | 將新增的頂層正式 Go 原始碼檔案登錄到 `go/surface_test.go` 的 `formatTwoFiles`。收錄的文字、匯入項目、設定鍵或預設值，或問題的屬性有變時，重新產生 `go/testdata/surface.txt` 並檢查差異。 |
+| 原始碼檔案或程式介面 | 將新增的正式 Go 原始碼檔案（頂層或 `go/internal/` 下）登錄到 `go/surface_test.go` 的 `formatTwoFiles`。收錄的文字、匯入項目、設定鍵或預設值，或問題的屬性有變時，重新產生 `go/testdata/surface.txt` 並檢查差異。 |
 | 問題代碼 | 更新 `go/problems.go` 及適用的測試，包括設定（`TestSettingsProblems`）、清單（`TestListProblems`）、頁面（`TestPageProblems`）或紀錄（`TestRecordProblems` 及適用時的 `TestRepairRouteSentences`）。代碼、措辭或阻擋寫入的行為有變時，更新介面清單。 |
 | 拒收規則（`go/patterns.txt`） | 在 `tests/patterns-samples.txt` 加入應拒收和相近但應放行的範例（`TestPatternSamples`、`TestScanSpans` 和 `tests/test.sh`）。重新命名標籤時，決定如何處理既有 `refuse.allow` 設定和決策的 `allow` 值，分別用舊值測試，並在 `template/README.md` 和 Release 說明記載任何遷移步驟。 |
 | 使用者看到或要做的事 | 更新 `docs/guide.md` 和 `docs/guide.zh-TW.md`。安裝或初次使用有變時，也更新 `README.md` 和 `README.zh-TW.md`。 |
@@ -55,7 +55,7 @@
 
 ## 建置
 
-測試執行 git 忽略的 `bin/` 資料夾中的執行檔。兩套 shell 測試都會比對 `topictree version --source` 和 `go/build.sh --sum`，不一致時記為測試失敗並繼續執行。校驗和依路徑順序計算，納入各檔案相對於 `go/` 的路徑及內容，包括 `go/go.mod`、`go/go.sum`、`go/patterns.txt`、頂層非測試的 `go/*.go`，以及 `go/assistant/` 和 `go/vendor/` 下的每個一般檔案。這些輸入有變時要重新建置，建置方式（`go/build.sh`）或工具鏈有變時也要重新建置，因為校驗和未涵蓋後兩者。已安裝 Go 時，在 repo 根目錄建置所有目標。
+測試執行 git 忽略的 `bin/` 資料夾中的執行檔。兩套 shell 測試都會比對 `topictree version --source` 和 `go/build.sh --sum`，不一致時記為測試失敗並繼續執行。校驗和依路徑順序計算，納入各檔案相對於 `go/` 的路徑及內容，包括 `go/go.mod`、`go/go.sum`、`go/patterns.txt`、頂層非測試的 `go/*.go`、`go/internal/` 下非測試的 `.go` 檔，以及 `go/assistant/` 和 `go/vendor/` 下的每個一般檔案。這些輸入有變時要重新建置，建置方式（`go/build.sh`）或工具鏈有變時也要重新建置，因為校驗和未涵蓋後兩者。已安裝 Go 時，在 repo 根目錄建置所有目標。
 
 ```
 sh go/build.sh bin

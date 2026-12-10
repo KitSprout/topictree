@@ -100,5 +100,5 @@ func noteSilentStdin() {
 		return
 	}
 	silentNoted = true
-	fmt.Fprintf(os.Stderr, "topictree: note: stdin is open with nothing on it, so no text is read; pass </dev/null when there is no text, or the text through a quoted heredoc.\n")
+	fmt.Fprintf(std.err, "topictree: note: stdin is open with nothing on it, so no text is read; pass </dev/null when there is no text, or the text through a quoted heredoc.\n")
 }

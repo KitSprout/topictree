@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"topictree/internal/userconf"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -68,7 +69,7 @@ func cmdChat(argv0 string, args []string) int {
 
 // chatFailed prints why chat did not start and gives its exit status.
 func chatFailed(err error) int {
-	fmt.Fprintln(os.Stderr, "topictree: "+err.Error())
+	fmt.Fprintln(std.err, "topictree: "+err.Error())
 	return 1
 }
 
@@ -146,7 +147,7 @@ func chatRefusal() error {
 
 // chatConfigPath is chat.yaml's path, beside TopicTree's config file.
 func chatConfigPath() (string, error) {
-	f := configFile()
+	f := userconf.Path()
 	if f == "" {
 		return "", fmt.Errorf("the system names no user config folder (HOME, or on Windows %%AppData%%, is not set), so chat has no %s to read", chatFile)
 	}
@@ -274,10 +275,10 @@ func chatSameName(a, b string) bool {
 func chatStores(argv0 string) ([]string, error) {
 	_ = argv0 // a short command's store is one of the config file's
 	var out []string
-	if configFile() != "" {
-		ls, err := configLines()
+	if userconf.Path() != "" {
+		ls, err := userconf.Lines()
 		if err != nil {
-			return nil, fmt.Errorf("cannot read %s, which chat needs to keep away from this machine's store folders. Make it readable.", configFile())
+			return nil, fmt.Errorf("cannot read %s, which chat needs to keep away from this machine's store folders. Make it readable.", userconf.Path())
 		}
 		stores, _ := registryOf(ls)
 		for _, s := range stores {

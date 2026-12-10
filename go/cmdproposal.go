@@ -182,11 +182,11 @@ func proposeCommand(c *userCommand, l launch, args []string, v commandVersion, r
 		}
 	}
 
-	fmt.Fprintf(os.Stderr, "topictree: proposed %s\n", p.ID)
-	fmt.Fprintf(os.Stderr, "topictree: %s: %s\n", p.Word, strconv.QuoteToASCII(p.About))
-	fmt.Fprintf(os.Stderr, "topictree: %s\n", p.reasonText())
-	fmt.Fprintln(os.Stderr, text)
-	fmt.Fprintln(os.Stderr, confirmLine(p.ID, text))
+	fmt.Fprintf(std.err, "topictree: proposed %s\n", p.ID)
+	fmt.Fprintf(std.err, "topictree: %s: %s\n", p.Word, strconv.QuoteToASCII(p.About))
+	fmt.Fprintf(std.err, "topictree: %s\n", p.reasonText())
+	fmt.Fprintln(std.err, text)
+	fmt.Fprintln(std.err, confirmLine(p.ID, text))
 }
 
 const oldCommandProposal = "command proposal %s uses an old format; ask the assistant to run it again"
@@ -256,7 +256,7 @@ func confirmCommand(id, text string) int {
 	p := claimCommand(id, text)
 	code, err := startLaunch(p.Launch, p.Depth+1, p.By, p.Session)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "topictree: command proposal %s consumed, did not start: %v\n", id, err)
+		fmt.Fprintf(std.err, "topictree: command proposal %s consumed, did not start: %v\n", id, err)
 		return 127
 	}
 	return code

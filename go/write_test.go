@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"topictree/internal/gitrun"
 	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
@@ -611,8 +612,8 @@ func TestAllLines(t *testing.T) {
 		{"備份備份", 8, "備份..."},
 		{"備份備份", 12, "備份備份"},
 	} {
-		if got := allLines(c.in, c.n); got != c.want || !utf8.ValidString(got) {
-			t.Errorf("allLines(%q, %d) = %q, want %q", c.in, c.n, got, c.want)
+		if got := gitrun.AllLines(c.in, c.n); got != c.want || !utf8.ValidString(got) {
+			t.Errorf("gitrun.AllLines(%q, %d) = %q, want %q", c.in, c.n, got, c.want)
 		}
 	}
 }

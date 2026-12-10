@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"topictree/internal/userconf"
 )
 
 // clearChatCallers takes away every variable that makes chat refuse to start,
@@ -182,7 +183,7 @@ func TestChatConfigDirUnavailable(t *testing.T) {
 // starting anything.
 func TestChatPlan(t *testing.T) {
 	clearChatCallers(t)
-	cfg := configFile()
+	cfg := userconf.Path()
 	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
 		t.Fatal(err)
 	}

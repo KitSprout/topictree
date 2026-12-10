@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 )
 
 // topictree resolve: the way out of a sync
@@ -76,7 +77,7 @@ func (s *State) saveAside(a *asideInfo) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	return writeAtomic(filepath.Join(dir, "info"), []byte(b.String()), 0o644)
+	return atomicfile.Write(filepath.Join(dir, "info"), []byte(b.String()), 0o644)
 }
 
 func (s *State) dropAside(n int) {
@@ -220,7 +221,7 @@ func cmdResolve(args []string) {
 	}
 	if base := s.baseOr(""); base != "" && !gitOK("merge-base", "--is-ancestor", base, r) {
 		s.rewritten = true
-		s.rewrittenMsg(os.Stderr)
+		s.rewrittenMsg(std.err)
 		die("nothing changed")
 	}
 	// the remote head remembered before anything is placed, as syncIn does: a
@@ -255,7 +256,7 @@ func cmdResolve(args []string) {
 		if s.advice {
 			say("%s", s.pend)
 		}
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	// A merge among the store folder's unpushed commits is not re-applied (the commits
 	// it joined are). One that holds changes of its own, made by hand while
@@ -379,7 +380,7 @@ func cmdResolve(args []string) {
 			mine[p] = []byte(out)
 			f := filepath.Join(dir, filepath.FromSlash(p))
 			if err := os.MkdirAll(filepath.Dir(f), 0o755); err == nil {
-				_ = writeAtomic(f, []byte(out), 0o644)
+				_ = atomicfile.Write(f, []byte(out), 0o644)
 			}
 		}
 	}
@@ -448,7 +449,7 @@ func cmdResolve(args []string) {
 	loadStore(workSource()).repairList()
 	if !pushed {
 		say("Commits waiting: %s.", pendingCount(s.remoteRef()))
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 }
 

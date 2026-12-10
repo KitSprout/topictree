@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -1189,12 +1191,12 @@ func (s *State) editTree(tree, from, to string, content []byte, mode string) (st
 	}
 	for _, step := range steps {
 		if _, errOut, err := gitCmdEnv(0, nil, env, step...); err != nil {
-			return "", fmt.Errorf("%s", firstLine(errOut, err))
+			return "", fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
 		}
 	}
 	out, errOut, err := gitCmdEnv(0, nil, env, "write-tree")
 	if err != nil {
-		return "", fmt.Errorf("%s", firstLine(errOut, err))
+		return "", fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
 	}
 	return strings.TrimSpace(out), nil
 }
@@ -1323,7 +1325,7 @@ func (s *State) replaceOwn(fromPath, from, to, toPath string, content []byte) er
 		}
 		mark.WriteString(p + "\t" + stood + "\n")
 	}
-	if err := writeAtomic(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
 		return fmt.Errorf("cannot write in the store folder's git folder: %v", err)
 	}
 	if _, err := git("update-ref", "-m", "topictree: this call's own commit written again", s.headRef(), next, head); err != nil {
@@ -1543,7 +1545,7 @@ func (s *State) renumberCommit(c *numberClash) (string, string, error) {
 		}
 		mark.WriteString(p + "\t" + stood + "\n")
 	}
-	if err := writeAtomic(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
 		return "", "", fmt.Errorf("cannot write in the store folder's git folder: %v", err)
 	}
 	expectHead = head
@@ -1607,7 +1609,7 @@ func (s *State) renumberHistory(c *numberClash) (string, string, error) {
 	run := func(args ...string) (string, error) {
 		out, errOut, err := gitCmdEnv(0, nil, []string{"GIT_INDEX_FILE=" + idx}, args...)
 		if err != nil {
-			return "", fmt.Errorf("%s", firstLine(errOut, err))
+			return "", fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
 		}
 		return strings.TrimSpace(out), nil
 	}
@@ -1695,7 +1697,7 @@ func (s *State) renumberHistory(c *numberClash) (string, string, error) {
 		}
 		mark.WriteString(p + "\t" + stood + "\n")
 	}
-	if err := writeAtomic(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
 		return "", "", fmt.Errorf("cannot write in the store folder's git folder: %v", err)
 	}
 	if _, err := git("update-ref", "-m", "topictree: renumber "+c.ours, "HEAD", onto, head); err != nil {

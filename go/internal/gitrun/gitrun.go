@@ -1,0 +1,128 @@
+// Package gitrun runs git for TopicTree: in the C locale, never prompting,
+// with a time limit when asked. It holds no state of a call: the caller passes
+// the arguments that point git at a worktree's git folder.
+package gitrun
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+// NetTimeout bounds every git command that talks to the remote.
+func NetTimeout() time.Duration {
+	if n, err := strconv.Atoi(os.Getenv("TT_NET_SECS")); err == nil && n > 0 {
+		return time.Duration(n) * time.Second
+	}
+	return 60 * time.Second
+}
+
+// Run runs git in the current folder, with prefix before args unless args
+// start with -C (in a worktree, through its git folder) and env added to git's
+// environment (TopicTree's identity on the commits it makes, a temporary
+// index). timeout 0 means none.
+func Run(prefix []string, timeout time.Duration, stdin []byte, env []string, args ...string) (stdout, stderr string, err error) {
+	ctx := context.Background()
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+	if len(prefix) > 0 && (len(args) == 0 || args[0] != "-C") {
+		args = append(append([]string{}, prefix...), args...)
+	}
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "LC_ALL=C", "LANGUAGE=C"), env...)
+	cmd.WaitDelay = 5 * time.Second
+	if stdin != nil {
+		cmd.Stdin = bytes.NewReader(stdin)
+	}
+	var o, e bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &o, &e
+	err = cmd.Run()
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		err = fmt.Errorf("timed out after %s", timeout)
+	}
+	return o.String(), e.String(), err
+}
+
+// Version is the version of the git on the PATH, as major and minor.
+func Version() (major, minor int, text string) {
+	out, _, err := Run(nil, 0, nil, nil, "version")
+	out = strings.TrimRight(out, "\n")
+	if err != nil {
+		return 0, 0, "unknown"
+	}
+	f := strings.Fields(out) // git version 2.56.0 (…)
+	if len(f) < 3 {
+		return 0, 0, out
+	}
+	p := strings.SplitN(f[2], ".", 3)
+	if len(p) >= 2 {
+		major, _ = strconv.Atoi(p[0])
+		minor, _ = strconv.Atoi(p[1])
+	}
+	return major, minor, f[2]
+}
+
+// AtLeast says whether the git on the PATH is this version or later.
+func AtLeast(major, minor int) bool {
+	a, b, _ := Version()
+	return a > major || a == major && b >= minor
+}
+
+// FirstLine gives the first meaningful line of git's error output.
+func FirstLine(errOut string, err error) string {
+	for _, l := range strings.Split(errOut, "\n") {
+		l = strings.TrimSpace(l)
+		if l != "" && !strings.HasPrefix(l, "hint:") {
+			return l
+		}
+	}
+	if err != nil {
+		return err.Error()
+	}
+	return "unknown error"
+}
+
+// AllLines joins git's error output into one line, cut to n bytes at most,
+// never inside a character.
+func AllLines(s string, n int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if len(s) > n {
+		for n > 0 && !utf8.RuneStart(s[n]) {
+			n--
+		}
+		s = s[:n] + "..."
+	}
+	return s
+}
+
+// RepoEnv are the git settings in the environment that would point
+// TopicTree's git at another repository, index, configuration or program (an
+// SSH command among them, which would win over the folder's key). The hooks
+// keep them: git sets them for the hooks it runs.
+var RepoEnv = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+	"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX", "GIT_CONFIG",
+	"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_EXEC_PATH",
+	"GIT_TEMPLATE_DIR", "GIT_EXTERNAL_DIFF", "GIT_EDITOR", "GIT_SEQUENCE_EDITOR", "GIT_PAGER",
+	"GIT_SSH", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT", "GIT_ASKPASS", "GIT_PROXY_COMMAND"}
+
+// PathspecEnv are the settings that change how git reads the paths TopicTree
+// names (as globs, ignoring case), dropped in every command, the hooks'
+// checks included: git never sets them for a hook.
+var PathspecEnv = []string{"GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS", "GIT_LITERAL_PATHSPECS"}
+
+// Unset removes the named variables from this process's environment.
+func Unset(names []string) {
+	for _, k := range names {
+		_ = os.Unsetenv(k)
+	}
+}

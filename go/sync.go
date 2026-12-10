@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 )
 
 // Combining the store folder with the remote, the check before the push, and
@@ -93,7 +96,7 @@ func (s *State) recordStop() {
 	}
 	one := func(v string) string { return strings.Join(strings.Fields(v), " ") }
 	body := "since: " + since + "\nstate: " + state + "\nreason: " + reason + "\ncommit: " + one(commit) + "\noutcome: " + one(s.outcome) + "\n"
-	_ = writeAtomic(s.tt("sync-stop"), []byte(body), 0o644)
+	_ = atomicfile.Write(s.tt("sync-stop"), []byte(body), 0o644)
 }
 
 // readStop is the kept stop, if there is one.
@@ -197,7 +200,7 @@ func (s *State) switchAutoSync(on bool) {
 		}
 		say("automatic sync turned on for this store folder: writes fetch, combine and push again.")
 	default:
-		if err := writeAtomic(s.tt("sync"), []byte("off\n"), 0o644); err != nil {
+		if err := atomicfile.Write(s.tt("sync"), []byte("off\n"), 0o644); err != nil {
 			die("cannot turn automatic sync off: %v", err)
 		}
 		say("automatic sync turned off for this store folder: writes stay here, and topictree sync pushes them; reading commands do not fetch.")
@@ -315,8 +318,8 @@ func (s *State) syncIn() bool {
 			return s.stop("stopped, diverged in the safe form: "+why,
 				"the remote moved and this store folder holds commits it lacks; while "+why+", sync takes the remote in by fast-forward only and never merges. Fix "+settingsFile+" (topictree check lists its problems), then run topictree sync again", true)
 		}
-		if !gitAtLeast(2, 38) {
-			_, _, v := gitVersion()
+		if !gitrun.AtLeast(2, 38) {
+			_, _, v := gitrun.Version()
 			return s.stop("stopped, git "+v+" cannot combine; TopicTree needs git 2.38 or later",
 				"combining with the remote needs git 2.38 or later; this machine's git is "+v, false)
 		}
@@ -441,7 +444,7 @@ func mergeTree(a, b string) (tree string, conflict []string, err error) {
 		}
 		return "", conflict, nil
 	}
-	return "", nil, fmt.Errorf("%s", firstLine(errOut, err))
+	return "", nil, fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
 }
 
 // commitTree makes a commit object of a tree, with these parents and this
@@ -458,7 +461,7 @@ func commitTree(tree string, parents []string, msg string, env []string) (string
 	}
 	out, errOut, err := gitCmdEnv(0, nil, env, append(args, "-F", f)...)
 	if err != nil {
-		return "", fmt.Errorf("%s", firstLine(errOut, err))
+		return "", fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
 	}
 	return strings.TrimSpace(out), nil
 }
@@ -654,7 +657,7 @@ func (s *State) putInPlace(old, next string) bool {
 	}
 	// A call killed between updating the files and moving the branch leaves
 	// the combination staged: the mark lets the next call finish it.
-	if err := writeAtomic(s.tt("placing"), []byte(old+" "+next+"\n"), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("placing"), []byte(old+" "+next+"\n"), 0o644); err != nil {
 		w := strings.TrimSuffix(err.Error(), ".")
 		return s.stop("stopped, the store folder could not be updated: "+w, "the store folder could not be updated: "+w+"; nothing was changed. Tell the user", true)
 	}
@@ -776,7 +779,7 @@ func (s *State) uncommittedStop(errOut string, err error) bool {
 	if m := reEntry.FindStringSubmatch(errOut); m != nil {
 		return s.uncommittedAt(m[1])
 	}
-	l := strings.TrimSuffix(firstLine(errOut, err), ".")
+	l := strings.TrimSuffix(gitrun.FirstLine(errOut, err), ".")
 	return s.stop("stopped, the store folder could not be updated: "+l, "the store folder could not be updated: "+l+"; nothing was changed. Tell the user", true)
 }
 
@@ -962,7 +965,7 @@ func (s *State) pushOut() bool {
 				_ = os.WriteFile(s.tt("last-fetch"), []byte(strconv.FormatInt(time.Now().Unix(), 10)+"\n"), 0o644)
 				if r, err := git("rev-parse", s.remoteRef()); err == nil {
 					s.sawRemote(r, start)
-					_ = writeAtomic(s.basePath(), []byte(r+"\n"), 0o644)
+					_ = atomicfile.Write(s.basePath(), []byte(r+"\n"), 0o644)
 				}
 			}
 			s.emptyRemote = false
@@ -1047,17 +1050,17 @@ func (s *State) finish(what string) {
 	what += storeWhere()
 	if s.scratch {
 		say("%s; made in the batch.", what)
-		panic(exitErr{0, ""})
+		panic(exitErr{code: 0, msg: ""})
 	}
 	if !hasRemote() {
 		say("%s; this store folder has no remote, so nothing is pushed.", what)
-		s.pagesNote(os.Stdout)
-		panic(exitErr{0, ""})
+		s.pagesNote(std.out)
+		panic(exitErr{code: 0, msg: ""})
 	}
 	if s.autoSyncOff() {
 		say("%s; written in this store folder. Automatic sync is off for this store folder: topictree sync pushes it (commits waiting: %s).", what, pendingCount(s.remoteRef()))
-		s.pagesNote(os.Stdout)
-		panic(exitErr{3, ""})
+		s.pagesNote(std.out)
+		panic(exitErr{code: 3, msg: ""})
 	}
 	if s.syncStopped && strings.HasPrefix(s.outcome, "stopped, uncommitted change in ") {
 		// The file that stopped the combination may be the one this write has
@@ -1075,8 +1078,8 @@ func (s *State) finish(what string) {
 			say("note: the pull-request branch %s; topictree sync pushes it.", f)
 		}
 		say("%s; pushed.", what)
-		s.pagesNote(os.Stdout)
-		panic(exitErr{0, ""})
+		s.pagesNote(std.out)
+		panic(exitErr{code: 0, msg: ""})
 	}
 	// Format 3: a number the remote took while this store folder held it unpushed
 	// stops the push until that task is given another.
@@ -1087,12 +1090,12 @@ func (s *State) finish(what string) {
 			once = "one of the two is closed"
 		}
 		say("Commits waiting: %s; they are pushed once %s.", pendingCount(s.remoteRef()), once)
-		s.pagesNote(os.Stdout)
-		panic(exitErr{3, ""})
+		s.pagesNote(std.out)
+		panic(exitErr{code: 3, msg: ""})
 	}
 	say("%s, written in this store folder but NOT pushed: %s", what, s.pend)
 	if s.rewritten {
-		s.rewrittenMsg(os.Stdout)
+		s.rewrittenMsg(std.out)
 	}
 	// A read never pushes, so the next call need not retry
 	// (a confirmed conversion too: its commit is format 3's).
@@ -1106,8 +1109,8 @@ func (s *State) finish(what string) {
 	} else {
 		say("Commits waiting: %s. Do not repeat this write; the next write or topictree sync pushes %s. Tell the user if it stays.", n, it)
 	}
-	s.pagesNote(os.Stdout)
-	panic(exitErr{3, ""})
+	s.pagesNote(std.out)
+	panic(exitErr{code: 3, msg: ""})
 }
 
 // prepareWrite: the lock, the repair of an interrupted call, then, with
@@ -1144,7 +1147,7 @@ func (s *State) takeIn() {
 	s.rewritten = false
 	s.syncStopped = !s.syncIn()
 	if s.rewritten {
-		s.rewrittenMsg(os.Stderr)
+		s.rewrittenMsg(std.err)
 		die("nothing written")
 	}
 	if s.newerFormat != "" {
@@ -1203,11 +1206,11 @@ func cmdSync(args []string) {
 	// What the repair of an interrupted call and the ALERTs say comes after the
 	// outcome's line; a refusal before the sync begins is an outcome too.
 	var held bytes.Buffer
-	sayTo = &held
+	std.say = &held
 	defer func() {
-		if sayTo == &held {
-			sayTo = os.Stdout
-			os.Stdout.Write(held.Bytes())
+		if std.say == io.Writer(&held) {
+			std.say = std.out
+			std.out.Write(held.Bytes())
 		}
 	}()
 	if msg := refused(func() {
@@ -1217,17 +1220,17 @@ func cmdSync(args []string) {
 		st.lockOrDie()
 		st.recover(true)
 	}); msg != "" {
-		sayTo = os.Stdout
+		std.say = std.out
 		say("sync: refused, %s", msg)
-		os.Stdout.Write(held.Bytes())
-		panic(exitErr{1, ""})
+		std.out.Write(held.Bytes())
+		panic(exitErr{code: 1, msg: ""})
 	}
 	st.rewritten, st.reapplied = false, 0
 	ok := st.syncIn() && st.pushOut()
 	if ok {
 		st.prPushWaiting3() // only once the configured branch went through
 	}
-	sayTo = os.Stdout
+	std.say = std.out
 	what := "" // the pull-request branches sync pushed
 	switch len(st.prPushed) {
 	case 0:
@@ -1246,7 +1249,7 @@ func cmdSync(args []string) {
 			say("Pushed %s.", what)
 		}
 		if st.rewritten {
-			st.rewrittenMsg(os.Stdout)
+			st.rewrittenMsg(std.out)
 		}
 	case !hasRemote():
 		say("sync: no remote")
@@ -1281,29 +1284,29 @@ func cmdSync(args []string) {
 	default:
 		say("sync: pushed %d", st.pushed)
 	}
-	os.Stdout.Write(held.Bytes())
+	std.out.Write(held.Bytes())
 	loadStore(workSource()).repairList()
 	if ok && len(st.prFailed) > 0 {
 		say("Commits waiting: %s.", pendingCount(st.remoteRef()))
-		st.pagesNote(os.Stdout)
-		panic(exitErr{3, ""})
+		st.pagesNote(std.out)
+		panic(exitErr{code: 3, msg: ""})
 	}
 	if ok {
-		st.pagesNote(os.Stdout)
+		st.pagesNote(std.out)
 		return
 	}
 	if st.rewritten {
 		// Refused: the store folder is reset, and nothing it holds is pushed again.
-		st.pagesNote(os.Stdout)
-		panic(exitErr{1, ""})
+		st.pagesNote(std.out)
+		panic(exitErr{code: 1, msg: ""})
 	}
 	n := pendingCount(st.remoteRef())
 	say("Commits waiting: %s.", n)
-	st.pagesNote(os.Stdout)
+	st.pagesNote(std.out)
 	if n != "0" && n != "?" {
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
-	panic(exitErr{1, ""})
+	panic(exitErr{code: 1, msg: ""})
 }
 
 // settingsBring says whether a problem is one that the new head's settings

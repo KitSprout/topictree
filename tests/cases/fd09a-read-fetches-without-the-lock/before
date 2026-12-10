@@ -1,3 +1,4 @@
+. "$(dirname "$0")/../../after-lib.sh"
 TT="$(dirname "$0")/../../bin/topictree"
-(printf 'Holder.\n' | CLAUDECODE=1 TT_TEST_HOLD=6 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" add note --topic garden >"$1/../hold.out" 2>&1 &)
-sleep 1
+(printf 'Holder.\n' | CLAUDECODE=1 TT_TEST_HOLD_MARK="$1/../held" TT_TEST_HOLD=6 TT_TEST_NOW=2026-11-27T01:30:00Z TT_STORE_DIR="$1" sh "$TT" add note --topic garden >"$1/../hold.out" 2>&1 &)
+wait_for "$1/../held" || exit 1

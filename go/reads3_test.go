@@ -145,9 +145,9 @@ func statusJSONUnusable(t *testing.T, run func()) string {
 		t.Fatal(err)
 	}
 	defer out.Close()
-	prev := os.Stdout
-	os.Stdout = out
-	defer func() { os.Stdout = prev }()
+	prev := std
+	std.out = out
+	defer func() { std = prev }()
 	run()
 	b, err := os.ReadFile(out.Name())
 	if err != nil {

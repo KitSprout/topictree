@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 )
 
 // Format 3's reads. A reading command takes the remote in only by
@@ -65,7 +67,7 @@ func (s *State) lastRemote() string {
 // The ref update is tried again while another git holds its lock.
 func (s *State) sawRemote(r string, start time.Time) {
 	if r == "" {
-		_ = writeAtomic(s.tt("remote-missing"), []byte("\n"), 0o644)
+		_ = atomicfile.Write(s.tt("remote-missing"), []byte("\n"), 0o644)
 		_, _ = git("update-ref", "-d", s.fetchRef())
 	} else {
 		_ = os.Remove(s.tt("remote-missing"))
@@ -85,7 +87,7 @@ func (s *State) markSeen(start time.Time) {
 	if prev, ok := s.lastSeen(); ok && !start.After(prev) {
 		return
 	}
-	_ = writeAtomic(s.tt("remote-seen"), []byte(strconv.FormatInt(start.UnixNano(), 10)+"\n"), 0o644)
+	_ = atomicfile.Write(s.tt("remote-seen"), []byte(strconv.FormatInt(start.UnixNano(), 10)+"\n"), 0o644)
 }
 
 func (s *State) lastSeen() (time.Time, bool) {
@@ -216,7 +218,7 @@ func (s *State) noteSeen(what string, v seen3) {
 	if s.seenSince(what, v) != "" || v.head == "" {
 		return
 	}
-	_ = writeAtomic(s.tt("read-seen"), []byte(what+" "+v.head+" "+s.stamp()+"\n"), 0o644)
+	_ = atomicfile.Write(s.tt("read-seen"), []byte(what+" "+v.head+" "+s.stamp()+"\n"), 0o644)
 }
 
 // fetchStamp is the last fetch's time, in the store's time zone, for a state
@@ -333,7 +335,7 @@ func (s *State) refresh3(force bool) bool {
 		// configured refspec's origin/<branch>, which moves only under the
 		// lock.
 		args := []string{"fetch", "-q", "--no-tags", "--refmap="}
-		if gitAtLeast(2, 29) {
+		if gitrun.AtLeast(2, 29) {
 			args = append(args, "--no-write-fetch-head") // FETCH_HEAD stays a write's, which may be fetching meanwhile
 		}
 		t0 = time.Now()
@@ -377,7 +379,7 @@ func (s *State) refresh3(force bool) bool {
 		if asked {
 			s.keepLocked(func() {
 				if !s.staleSince(t0) {
-					s.rewrittenMsg(sayTo)
+					s.rewrittenMsg(std.say)
 					say("Showing this store folder as it is.")
 					s.readStop3("stopped, the remote branch was rewritten")
 				}
@@ -519,13 +521,13 @@ func statusJSONFrom(workingSource func() source) {
 	if why := unusableSettings(s, st.copy); why != "" {
 		unusable = jsonString(why)
 	}
-	fmt.Printf(`{"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s`,
+	fmt.Fprintf(std.out, `{"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s`,
 		jsonString(st.branch), jsonString(auto), since, pending, st.seen3().n, syncStopJSON(), unusable)
 	if notices := skillStatus(st.copy); len(notices) > 0 {
 		b, _ := json.Marshal(notices)
-		fmt.Printf(`,"skill_notices":%s`, b)
+		fmt.Fprintf(std.out, `,"skill_notices":%s`, b)
 	}
-	fmt.Println("}")
+	fmt.Fprintln(std.out, "}")
 }
 
 // openReadNamed is openRead for a read that names a topic: a name the store
@@ -593,5 +595,5 @@ func (s *State) restoreRemoteRef(before string) error {
 // writeBase remembers the remote head, by a rename, so that a file left
 // read-only is replaced as well.
 func (s *State) writeBase(r string) error {
-	return writeAtomic(s.basePath(), []byte(r+"\n"), 0o644)
+	return atomicfile.Write(s.basePath(), []byte(r+"\n"), 0o644)
 }

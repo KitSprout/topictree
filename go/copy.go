@@ -1,6 +1,10 @@
 package main
 
 import (
+	"topictree/internal/atomicfile"
+	"topictree/internal/filelock"
+	"topictree/internal/gitrun"
+
 	"bufio"
 	"errors"
 	"fmt"
@@ -15,22 +19,47 @@ import (
 	"time"
 )
 
-var errLocked = errors.New("locked")
-
 // exitErr ends the command with a code; its message goes to stderr.
 type exitErr struct {
 	code int
 	msg  string
+	kind string // why it stopped, for the usage log; refusalKind fills it in
 }
 
-func die(format string, a ...any) { panic(exitErr{1, fmt.Sprintf(storeCmds(format), a...)}) }
+// The kinds of refusal a call can end with.
+const (
+	kindRefused = "refused"          // refused, nothing written
+	kindUsage   = "usage"            // an unknown command or option
+	kindLocked  = "locked"           // another session holds the store folder's lock
+	kindPending = "pending"          // written here, push pending
+	kindDropped = "proposal-dropped" // a kept proposal can no longer be made
+)
 
-// sayTo is where say prints: standard output, or standard error for a command
-// whose standard output a program reads (find --json), so that what the store folder's
-// refresh says (a note, an ALERT) never breaks that document.
-var sayTo io.Writer = os.Stdout
+// refusalKind is the kind set where the call stopped, else the kind its exit
+// code means: pending for 3, refused for 1, none for 0.
+func (e exitErr) refusalKind() string {
+	switch {
+	case e.kind != "":
+		return e.kind
+	case e.code == 3:
+		return kindPending
+	case e.code == 1:
+		return kindRefused
+	}
+	return ""
+}
 
-func say(format string, a ...any) { fmt.Fprintf(sayTo, storeCmds(format)+"\n", a...) }
+func die(format string, a ...any) { dieKind("", format, a...) }
+
+// dieKind is die with the refusal's kind.
+func dieKind(kind, format string, a ...any) {
+	panic(exitErr{code: 1, msg: fmt.Sprintf(storeCmds(format), a...), kind: kind})
+}
+
+// say prints a line to std.say: standard output, or standard error for a
+// command whose standard output a program reads (find --json), so that what
+// the store folder's refresh says (a note, an ALERT) never breaks that document.
+func say(format string, a ...any) { fmt.Fprintf(std.say, storeCmds(format)+"\n", a...) }
 
 // State is one call's view of the store folder.
 type State struct {
@@ -165,7 +194,7 @@ func placementNote(copy string) {
 		where = "contains the store folder"
 	}
 	if where != "" {
-		fmt.Fprintf(os.Stderr, "WARNING (TopicTree): this agent's working directory, %s, %s (%s). No session works there: the folder changes only through topictree, and a session may change files in its working directories without asking. Start sessions in another folder; the data repository's README, \"Where a machine's TopicTree folder goes\", says where the folder belongs.\n", c, where, f)
+		fmt.Fprintf(std.err, "WARNING (TopicTree): this agent's working directory, %s, %s (%s). No session works there: the folder changes only through topictree, and a session may change files in its working directories without asking. Start sessions in another folder; the data repository's README, \"Where a machine's TopicTree folder goes\", says where the folder belongs.\n", c, where, f)
 	}
 }
 
@@ -174,31 +203,6 @@ func binaryName() string {
 		return "topictree.exe"
 	}
 	return "topictree"
-}
-
-// writeAtomic writes a file through a temporary file of its own and a rename,
-// so two calls at once never see a partial file.
-func writeAtomic(path string, data []byte, mode os.FileMode) error {
-	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
-	if err != nil {
-		return err
-	}
-	tmp := f.Name()
-	_, werr := f.Write(data)
-	cerr := f.Close()
-	if werr == nil {
-		werr = cerr
-	}
-	if werr == nil {
-		werr = os.Chmod(tmp, mode)
-	}
-	if werr == nil {
-		werr = os.Rename(tmp, path)
-	}
-	if werr != nil {
-		_ = os.Remove(tmp)
-	}
-	return werr
 }
 
 // refreshBinary keeps a copy of this binary in .git/topictree: the program
@@ -222,8 +226,8 @@ func (s *State) refreshBinary() {
 		self, err := os.Executable()
 		if err == nil {
 			data, err2 := os.ReadFile(self)
-			if err2 == nil && writeAtomic(s.tt(binaryName()), data, 0o755) == nil {
-				_ = writeAtomic(s.tt("binary-version"), []byte(stamp+"\n"), 0o644)
+			if err2 == nil && atomicfile.Write(s.tt(binaryName()), data, 0o755) == nil {
+				_ = atomicfile.Write(s.tt("binary-version"), []byte(stamp+"\n"), 0o644)
 			}
 		}
 	}
@@ -305,7 +309,7 @@ func (s *State) lock(wait time.Duration) error {
 	if s.unlock != nil {
 		return nil // held already by this call (several page check-ins in one commit)
 	}
-	un, err := lockFile(s.tt("lock"), wait)
+	un, err := filelock.File(s.tt("lock"), wait)
 	if err != nil {
 		return err
 	}
@@ -318,13 +322,17 @@ func (s *State) lockOrDie() {
 		return
 	}
 	if err := s.lock(lockWait()); err != nil {
-		if errors.Is(err, errLocked) {
-			die("another session is writing to this store folder; try again in a minute. Nothing written.")
+		if errors.Is(err, filelock.ErrLocked) {
+			dieKind(kindLocked, "another session is writing to this store folder; try again in a minute. Nothing written.")
 		}
 		die("cannot take the store folder's lock: %v", err)
 	}
 	if n, err := strconv.Atoi(os.Getenv("TT_TEST_HOLD")); err == nil && n > 0 {
-		time.Sleep(time.Duration(n) * time.Second) // tests: hold the lock
+		// tests: hold the lock, saying so first in the file TT_TEST_HOLD_MARK names
+		if mark := os.Getenv("TT_TEST_HOLD_MARK"); mark != "" {
+			_ = os.WriteFile(mark, nil, 0o644)
+		}
+		time.Sleep(time.Duration(n) * time.Second)
 	}
 }
 
@@ -375,7 +383,7 @@ func (s *State) writeJournal(j journal) {
 	if j.confirmed != "" {
 		b.WriteString("confirmed " + j.confirmed + "\n")
 	}
-	if err := writeAtomic(s.tt("journal"), []byte(b.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("journal"), []byte(b.String()), 0o644); err != nil {
 		die("cannot write the journal: %v", err)
 	}
 	s.journal = s.tt("journal")
@@ -574,7 +582,7 @@ func plainFile(p string) error {
 // git commit -F: no length limit on the command line, and no stdin needed.
 func writeMessage(msg string) (string, error) {
 	f := st.tt("commit-message")
-	return f, writeAtomic(f, []byte(msg), 0o644)
+	return f, atomicfile.Write(f, []byte(msg), 0o644)
 }
 
 // commitPaths commits exactly these paths, as the working tree holds them, on
@@ -592,7 +600,7 @@ func commitPaths(s *Settings, msg string, paths ...string) error {
 	args := append([]string{"commit", "-q", "--no-gpg-sign", "--cleanup=whitespace", "-F", f, "--"}, paths...)
 	_, errOut, err := gitCmdEnv(0, nil, append(identEnv(s), ownEnv()...), args...)
 	if err != nil {
-		return fmt.Errorf("%s", allLines(errOut, refusalRoom))
+		return fmt.Errorf("%s", gitrun.AllLines(errOut, refusalRoom))
 	}
 	return nil
 }
@@ -627,8 +635,8 @@ func commitOnHead(s *Settings, msg string, blobs map[string]string, modes ...map
 		}
 		return "100644"
 	}
-	if !gitAtLeast(2, 36) {
-		_, _, v := gitVersion()
+	if !gitrun.AtLeast(2, 36) {
+		_, _, v := gitrun.Version()
 		return fmt.Errorf("this commit needs git 2.36 or later; this machine's git is %s", v)
 	}
 	head, err := git("rev-parse", "HEAD")
@@ -657,7 +665,7 @@ func commitOnHead(s *Settings, msg string, blobs map[string]string, modes ...map
 	run := func(args ...string) (string, error) {
 		out, errOut, err := gitCmdEnv(0, nil, env, args...)
 		if err != nil {
-			return "", fmt.Errorf("%s", allLines(errOut+" "+firstLine("", err), refusalRoom))
+			return "", fmt.Errorf("%s", gitrun.AllLines(errOut+" "+gitrun.FirstLine("", err), refusalRoom))
 		}
 		return strings.TrimSpace(out), nil
 	}

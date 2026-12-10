@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"topictree/internal/userconf"
 )
 
 // Format 3's setup commands: topictree
@@ -146,7 +147,7 @@ func sessionName() string {
 	if !keyable(realFolder(d)) {
 		return ""
 	}
-	if _, n := nameOf(d, readConfig()); reCommitName.MatchString(n) {
+	if _, n := nameOf(d, userconf.Read()); reCommitName.MatchString(n) {
 		return n
 	}
 	return ""
@@ -162,22 +163,22 @@ func cmdIdentity(args []string) {
 	}
 	switch {
 	case len(args) == 0:
-		if _, n := nameOf(d, readConfig()); n != "" {
+		if _, n := nameOf(d, userconf.Read()); n != "" {
 			say("Claude Code config folder %s: name %s (TopicTree's commits in its sessions: %s <%s@topictree.invalid>; an assistant's worktree commits: %s <%s@assistant.topictree.invalid>).", d, n, n, n, n, n)
 		} else {
 			say("Claude Code config folder %s: no name (TopicTree's commits in its sessions carry the store's author, else TopicTree <host>; an assistant's worktree commits carry assistant-<host>).", d)
 		}
 	case args[0] == "--remove":
 		var old string
-		err := withConfig(func() error {
-			cfg, err := readConfigStrict() // a file that cannot be read is no "no name"
+		err := userconf.With(func() error {
+			cfg, err := userconf.ReadStrict() // a file that cannot be read is no "no name"
 			if err != nil {
 				return err
 			}
 			var ks []string
 			ks, old = nameOf(d, cfg)
 			for _, k := range ks { // every spelling of the folder goes
-				if _, err := dropConfigLine(k); err != nil {
+				if _, err := userconf.DropLine(k); err != nil {
 					return err
 				}
 			}
@@ -185,7 +186,7 @@ func cmdIdentity(args []string) {
 		})
 		switch {
 		case err != nil:
-			die("could not change %s: %v. Nothing changed.", configFile(), err)
+			die("could not change %s: %v. Nothing changed.", userconf.Path(), err)
 		case old == "":
 			say("%s gives TopicTree no name; nothing changed.", d)
 		default:
@@ -198,8 +199,8 @@ func cmdIdentity(args []string) {
 		}
 		var old string
 		same := false
-		err := withConfig(func() error {
-			cfg, err := readConfigStrict()
+		err := userconf.With(func() error {
+			cfg, err := userconf.ReadStrict()
 			if err != nil {
 				return err
 			}
@@ -211,12 +212,12 @@ func cmdIdentity(args []string) {
 			}
 			// the name is written first, the other spellings go after, so that
 			// a failure leaves the folder named
-			if _, _, err := setConfigLine(nameKey(d), n); err != nil {
+			if _, _, err := userconf.SetLine(nameKey(d), n); err != nil {
 				return err
 			}
 			for _, k := range ks {
 				if k != nameKey(d) {
-					if _, err := dropConfigLine(k); err != nil {
+					if _, err := userconf.DropLine(k); err != nil {
 						return err
 					}
 				}
@@ -225,7 +226,7 @@ func cmdIdentity(args []string) {
 		})
 		switch {
 		case err != nil:
-			die("could not save the name in %s: %v. Nothing saved.", configFile(), err)
+			die("could not save the name in %s: %v. Nothing saved.", userconf.Path(), err)
 		case same:
 			say("%s already gives TopicTree the name %s; nothing changed.", d, n)
 			return
@@ -234,6 +235,6 @@ func cmdIdentity(args []string) {
 		if old != "" && old != n {
 			replacing = ", replacing " + old
 		}
-		say("Commits TopicTree makes in Claude Code sessions of %s carry the name %s (%s@topictree.invalid, and %s@assistant.topictree.invalid on an assistant's worktree commits)%s; saved in %s.", d, n, n, n, replacing, configFile())
+		say("Commits TopicTree makes in Claude Code sessions of %s carry the name %s (%s@topictree.invalid, and %s@assistant.topictree.invalid on an assistant's worktree commits)%s; saved in %s.", d, n, n, n, replacing, userconf.Path())
 	}
 }

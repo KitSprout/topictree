@@ -1,6 +1,10 @@
 package main
 
 import (
+	"topictree/internal/atomicfile"
+	"topictree/internal/filelock"
+	"topictree/internal/gitrun"
+
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -135,7 +139,7 @@ func (s *State) sweepScratches() {
 			continue
 		}
 		dir := filepath.Join(s.batchDir(), e.Name())
-		un, err := lockFileGone(dir+".lock", 0)
+		un, err := filelock.FileGone(dir+".lock", 0)
 		if err != nil {
 			continue // a batch at work holds it
 		}
@@ -163,8 +167,8 @@ func cmdBatch(args []string) {
 	}
 	ws := readBatch()
 	st.needHost()
-	if !gitAtLeast(2, 36) {
-		_, _, v := gitVersion()
+	if !gitrun.AtLeast(2, 36) {
+		_, _, v := gitrun.Version()
 		die("a batch needs git 2.36 or later; this machine's git is %s. Nothing written.", v)
 	}
 	if !dry {
@@ -183,17 +187,17 @@ func cmdBatch(args []string) {
 	st.sweepScratches()
 	name := fmt.Sprintf("%d-%x", os.Getpid(), time.Now().UnixNano()&0xffffff)
 	dir := filepath.Join(st.batchDir(), name)
-	un, err := lockFileGone(dir+".lock", 0)
+	un, err := filelock.FileGone(dir+".lock", 0)
 	if err != nil {
 		die("cannot take the lock of the batch's scratch worktree: %v. Nothing written.", err)
 	}
 	defer un()
 	if _, errOut, err := gitCmd(0, nil, "worktree", "add", "--detach", "--no-checkout", "-q", dir, start); err != nil {
-		die("cannot make the batch's scratch worktree: %s. Nothing written.", firstLine(errOut, err))
+		die("cannot make the batch's scratch worktree: %s. Nothing written.", gitrun.FirstLine(errOut, err))
 	}
 	defer dropScratch(dir)
 	if _, errOut, err := gitCmd(0, nil, "-C", dir, "reset", "-q", "--hard"); err != nil {
-		die("cannot fill the batch's scratch worktree: %s. Nothing written.", firstLine(errOut, err))
+		die("cannot fill the batch's scratch worktree: %s. Nothing written.", gitrun.FirstLine(errOut, err))
 	}
 	self, err := os.Executable()
 	if err != nil {
@@ -202,9 +206,9 @@ func cmdBatch(args []string) {
 	for _, w := range ws {
 		say("line %d, topictree %s:", w.line, shellWords(w.args))
 		out, errOut, code := runInScratch(self, dir, w)
-		os.Stdout.WriteString(out)
+		io.WriteString(std.out, out)
 		if code == 0 {
-			os.Stderr.WriteString(errOut) // what the write warned of
+			io.WriteString(std.err, errOut) // what the write warned of
 		} else {
 			why := strings.TrimSpace(errOut)
 			lines := strings.Split(why, "\n")
@@ -363,7 +367,7 @@ func (s *State) land(start, head string) {
 		}
 		mark.WriteString(p + "\t" + stood + "\n")
 	}
-	if err := writeAtomic(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
 		die("batch: cannot write in the store folder's git folder: %v. No write of the batch is written.", err)
 	}
 	if _, err := git("update-ref", "-m", "topictree batch: "+strconv.Itoa(countRange(start, head))+" commits", s.headRef(), head, start); err != nil {

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -123,7 +122,7 @@ func parseFind(args []string) *findQuery {
 			q.test = true
 		case strings.HasPrefix(a, "-"):
 			all := append(append([]string{}, findValueOptions...), findFlags...)
-			die("find: unknown option %s; it takes %s and %s", a, strings.Join(all[:len(all)-1], ", "), all[len(all)-1])
+			dieKind(kindUsage, "find: unknown option %s; it takes %s and %s", a, strings.Join(all[:len(all)-1], ", "), all[len(all)-1])
 		default:
 			q.words = append(q.words, findWord{arg: a, key: strings.ToLower(norm.NFC.String(a))})
 		}
@@ -409,7 +408,7 @@ func haystack(it *Item) []string {
 func cmdFind(args []string) {
 	q := parseFind(args)
 	if q.json {
-		sayTo = os.Stderr // standard output holds the one document
+		std.say = std.err // standard output holds the one document
 	}
 	sto := openReadNamed(q.topic)
 	s, c := sto.Settings, sto.Cat
@@ -423,7 +422,7 @@ func cmdFind(args []string) {
 		}
 	}
 	for _, n := range q.notes {
-		fmt.Fprintln(os.Stderr, "topictree: "+n)
+		fmt.Fprintln(std.err, "topictree: "+n)
 	}
 	var items []*Item
 	for _, it := range c.Items {
@@ -433,7 +432,7 @@ func cmdFind(args []string) {
 	}
 	for _, f := range q.where {
 		if out := leftOut(f.pending, f.invalid); out != "" {
-			fmt.Fprintf(os.Stderr, "topictree: find: --where %s left out: %s\n", f.arg, out)
+			fmt.Fprintf(std.err, "topictree: find: --where %s left out: %s\n", f.arg, out)
 		}
 	}
 	var totals *Totals
@@ -441,10 +440,10 @@ func cmdFind(args []string) {
 		totals = q.totals(items)
 	}
 	if q.json {
-		printFindJSON(os.Stdout, items, totals, s, q.text, q.whereArgs)
+		printFindJSON(std.out, items, totals, s, q.text, q.whereArgs)
 		return
 	}
-	printFindText(os.Stdout, items, totals, q.text)
+	printFindText(std.out, items, totals, q.text)
 }
 
 // prepareWords selects the named items or prepares the all-words matcher.

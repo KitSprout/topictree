@@ -23,6 +23,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/gitrun"
+	"topictree/internal/userconf"
 )
 
 const (
@@ -54,13 +56,13 @@ func run(args []string) (code int) {
 			}
 			if rulesCall && e.code != 0 {
 				// The rules command reports why it could not read on standard output.
-				fmt.Println("topictree: " + e.msg)
+				fmt.Fprintln(std.out, "topictree: "+e.msg)
 				e.code = 0
 			} else if e.msg != "" {
-				fmt.Fprintln(os.Stderr, "topictree: "+e.msg)
+				fmt.Fprintln(std.err, "topictree: "+e.msg)
 			}
 			if e.code == 1 {
-				st.pagesNote(os.Stderr)
+				st.pagesNote(std.err)
 			}
 			code = e.code
 		}
@@ -73,12 +75,12 @@ func run(args []string) (code int) {
 	startDir, _ = os.Getwd()
 	cmd, rest := args[0], args[1:]
 	rulesCall = cmd == "rules"
-	dropPathspecEnv()
+	gitrun.Unset(gitrun.PathspecEnv)
 	// git's own hooks keep the variables git sets for them; every other call
 	// drops them.
 	if cmd != "hook" {
 		callerEnv = os.Environ()
-		dropRepoEnv()
+		gitrun.Unset(gitrun.RepoEnv)
 	}
 	if cmd != "hook" && isBuiltinWord(cmd) {
 		rest = takeStoreOpt(rest) // after the command word only: the word is always first
@@ -185,7 +187,7 @@ func dispatch(cmd string, rest []string) int {
 		die("chat is taken only as the first word of a call: topictree chat [<arguments>…]")
 	default:
 		if replay != nil {
-			die("unknown command '%s'; see topictree help", cmd)
+			dieKind(kindUsage, "unknown command '%s'; see topictree help", cmd)
 		}
 		return runUserCommand(cmd, rest)
 	}
@@ -478,7 +480,7 @@ func cmdStatus(args []string) {
 			say("credential: the folder's key %s exists but is not in use yet (topictree setup key)", st.keyFile())
 		}
 	}
-	st.pagesNote(os.Stdout)
+	st.pagesNote(std.out)
 }
 
 func hostOK(h string) bool { return slugOK(h) && len(h) <= 30 }
@@ -579,14 +581,14 @@ func cmdInit(args []string) {
 			// commit, the settings init writes.
 			heads, _, lerr := gitCmd(time.Minute, nil, "ls-remote", "--heads", "--", o.remote)
 			if lerr != nil || strings.TrimSpace(heads) != "" {
-				die("could not clone branch '%s' of the remote into %s: %s", br, st.copy, firstLine(errOut, err))
+				die("could not clone branch '%s' of the remote into %s: %s", br, st.copy, gitrun.FirstLine(errOut, err))
 			}
 			// git clone took back what it made; nothing else is removed here
 			if _, errOut, err := gitCmd(time.Minute, nil, "init", "-q", "-b", br, st.copy); err != nil {
-				die("could not make the store folder %s: %s", st.copy, firstLine(errOut, err))
+				die("could not make the store folder %s: %s", st.copy, gitrun.FirstLine(errOut, err))
 			}
 			if _, errOut, err := gitCmd(time.Minute, nil, "-C", st.copy, "remote", "add", "origin", o.remote); err != nil {
-				die("could not name the remote in %s: %s", st.copy, firstLine(errOut, err))
+				die("could not name the remote in %s: %s", st.copy, gitrun.FirstLine(errOut, err))
 			}
 			st.emptyRemote = true
 		}
@@ -730,13 +732,13 @@ func cmdInit(args []string) {
 	}
 	say("TopicTree store folder %s: host %s, branch %s.", st.copy, st.host, st.branch)
 	if o.dir != "" && plan.name == "" {
-		if changed, old, err := saveConfig("store_dir", st.copy); err != nil {
-			say("note: could not save the store folder's path in %s (%v); later calls cannot find the store folder.", configFile(), err)
+		if changed, old, err := userconf.Save("store_dir", st.copy); err != nil {
+			say("note: could not save the store folder's path in %s (%v); later calls cannot find the store folder.", userconf.Path(), err)
 		} else if changed && old != "" && filepath.Clean(old) != st.copy {
 			// a re-run that replaces a saved path says so
-			say("Saved the store folder's path in %s, replacing %s; later calls read it there.", configFile(), old)
+			say("Saved the store folder's path in %s, replacing %s; later calls read it there.", userconf.Path(), old)
 		} else if changed {
-			say("Saved the store folder's path in %s; later calls read it there.", configFile())
+			say("Saved the store folder's path in %s; later calls read it there.", userconf.Path())
 		}
 	}
 	plan.save(st.copy)
@@ -768,7 +770,7 @@ func cmdInit(args []string) {
 		}
 		if _, err := gitNet("push", "-q", "--dry-run", "origin", src+":refs/heads/"+st.branch); err != nil {
 			say("WARNING: a push from this store folder does not work without a prompt: %v. If that is a credential problem, set a credential git can use non-interactively in this store folder's own configuration; until then records stay in this store folder (exit 3).", err)
-			panic(exitErr{3, ""})
+			panic(exitErr{code: 3, msg: ""})
 		}
 		say("A push without a prompt works.")
 	}
@@ -810,7 +812,7 @@ func writeSettings(owners []string, zone string) (wrote bool) {
 	}
 	set := loadSettings()
 	if err := commitPaths(set, plainMessage("init "+st.host+": "+settingsFile, "init", nil, set), settingsFile); err != nil {
-		fmt.Fprintln(os.Stderr, err.Error())
+		fmt.Fprintln(std.err, err.Error())
 		undo("the commit was refused")
 	}
 	return true
@@ -823,7 +825,7 @@ func initGH() {
 		initGlab()
 		return
 	}
-	if p := cfg("TOPICTREE_GH", "gh"); p != "" {
+	if p := userconf.Get("TOPICTREE_GH", "gh"); p != "" {
 		say("gh for topictree pr: %s (TOPICTREE_GH or gh in TopicTree's config file).", p)
 	} else if p, err := exec.LookPath("gh"); err == nil {
 		say("gh for topictree pr: %s (on the PATH).", p)
@@ -840,7 +842,7 @@ func initGlab() {
 	if o := glabCreateOptions(); len(o) > 0 {
 		extra = ", with these extra options for mr create (TOPICTREE_GLAB_CREATE or glab_create in TopicTree's config file): " + strings.Join(o, " ")
 	}
-	if p := cfg("TOPICTREE_GLAB", "glab"); p != "" {
+	if p := userconf.Get("TOPICTREE_GLAB", "glab"); p != "" {
 		say("glab for topictree pr: %s (TOPICTREE_GLAB or glab in TopicTree's config file)%s", p, extra)
 	} else if p, err := exec.LookPath("glab"); err == nil {
 		say("glab for topictree pr: %s (on the PATH)%s", p, extra)
@@ -867,7 +869,7 @@ func cmdHook(args []string) {
 			break
 		}
 		for _, w := range res.warnings {
-			fmt.Fprintln(os.Stderr, "topictree check: warning: "+w)
+			fmt.Fprintln(std.err, "topictree check: warning: "+w)
 		}
 		if len(res.problems) > 0 {
 			err = fmt.Errorf("%s", first(res.problems, stagedWhere()))
@@ -879,10 +881,10 @@ func cmdHook(args []string) {
 		}
 		err = prePushCheck(os.Stdin, url)
 	default:
-		die("unknown hook %s", args[0])
+		dieKind(kindUsage, "unknown hook %s", args[0])
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "topictree check: "+err.Error())
-		panic(exitErr{1, ""})
+		fmt.Fprintln(std.err, "topictree check: "+err.Error())
+		panic(exitErr{code: 1, msg: ""})
 	}
 }

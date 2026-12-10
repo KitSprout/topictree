@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
-	"os"
 	"sort"
 	"strings"
 )
@@ -460,6 +459,6 @@ func openRead() *Store {
 	st.refreshIfStale()
 	sto := loadStore(workSource())
 	sto.mustRead()
-	sto.problemLines(os.Stderr)
+	sto.problemLines(std.err)
 	return sto
 }

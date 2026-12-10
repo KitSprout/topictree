@@ -168,20 +168,20 @@ func storeCheck(full bool) {
 	if sto.Lists != nil {
 		missing = sto.Lists.missing()
 	}
-	n := printProblems(os.Stdout, lines, ps, missing)
+	n := printProblems(std.out, lines, ps, missing)
 	for _, p := range sto.Settings.Warnings {
-		fmt.Fprintln(os.Stdout, "warning: "+p.plain())
+		fmt.Fprintln(std.out, "warning: "+p.plain())
 	}
-	assetNote(os.Stdout, sto.Settings)
-	st.pagesNote(os.Stdout)
+	assetNote(std.out, sto.Settings)
+	st.pagesNote(std.out)
 	if full {
-		n += fullReport(os.Stdout, sto)
+		n += fullReport(std.out, sto)
 		if indexDiffers(sto) {
 			n++
 		}
 	}
 	if n > 0 {
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 }
 
@@ -337,7 +337,7 @@ func indexDiffers(sto *Store) bool {
 		more = fmt.Sprintf(" and %d more", len(drift)-3)
 		drift = drift[:3]
 	}
-	fmt.Fprintf(os.Stdout, "The store's index differs from a full read: %s%s. It is built again.\n", strings.Join(drift, "; "), more)
+	fmt.Fprintf(std.out, "The store's index differs from a full read: %s%s. It is built again.\n", strings.Join(drift, "; "), more)
 	if x, err := buildIndex(filepath.Join(commonGitDir(), "topictree", "index"), head, at.Settings, at.Lists); err == nil {
 		ixAt[head] = x
 		keepIndex(x)
@@ -399,8 +399,8 @@ func fileCheck(path, file string) {
 			lines = append(lines, escapeDisplay(p.String()))
 		}
 	}
-	if n := printProblems(os.Stdout, lines, ps, nil); n > 0 {
-		panic(exitErr{1, ""})
+	if n := printProblems(std.out, lines, ps, nil); n > 0 {
+		panic(exitErr{code: 1, msg: ""})
 	}
 }
 
@@ -446,7 +446,7 @@ func stagedList(args []string) {
 	}
 	say("%s", res.who)
 	if len(res.problems) > 0 {
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 }
 
@@ -659,7 +659,7 @@ func changesList(args []string) {
 	}
 	st.setup()
 	if asJSON {
-		sayTo = os.Stderr // what the refresh says never breaks the document
+		std.say = std.err // what the refresh says never breaks the document
 	}
 	st.refreshIfStale()
 	var list []handChange
@@ -677,10 +677,10 @@ func changesList(args []string) {
 			items = append(items, fmt.Sprintf(`{"date":%s,"commit":%s,"author":%s,"path":%s,"kind":%s,"change":%s,"added":%d,"removed":%d,"restored":%v}`,
 				jsonString(hc.date), jsonString(hc.commit), jsonString(hc.author), jsonString(hc.path), jsonString(hc.kind), jsonString(hc.change), hc.added, hc.removed, hc.restored))
 		}
-		fmt.Println(`{"changes":[` + strings.Join(items, ",") + `]}`)
+		fmt.Fprintln(std.out, `{"changes":[`+strings.Join(items, ",")+`]}`)
 		return
 	}
-	sayTo = os.Stdout
+	std.say = std.out
 	if len(list) == 0 {
 		if when != "" {
 			say("No change of an archived body, of a record by hand or of a task closed without an entry in that time.")
@@ -770,7 +770,7 @@ func cmdScan(args []string) {
 		for _, h := range hits {
 			items = append(items, fmt.Sprintf(`{"line":%d,"start":%d,"end":%d,"label":%s,"kind":%s}`, h.line, h.start, h.end, jsonString(h.label), jsonString(kindOfLabel(h.label))))
 		}
-		fmt.Println(`{"hits":[` + strings.Join(items, ",") + `]}`)
+		fmt.Fprintln(std.out, `{"hits":[`+strings.Join(items, ",")+`]}`)
 	} else if len(hits) == 0 {
 		say("No hit.")
 	} else {
@@ -780,7 +780,7 @@ func cmdScan(args []string) {
 		say("%s. Nothing of the text is shown or kept.", countOf(len(hits), "hit"))
 	}
 	if len(hits) > 0 {
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 }
 

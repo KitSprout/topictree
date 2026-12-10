@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"topictree/internal/atomicfile"
 )
 
 // checkin <path>…: the one check-in of what was edited by hand in the
@@ -235,7 +236,7 @@ func putFile(p string, content []byte) error {
 	if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
 		return err
 	}
-	return writeAtomic(f, content, 0o644)
+	return atomicfile.Write(f, content, 0o644)
 }
 
 // placeCheckedIn gives the store folder's files what a check-in committed,
@@ -838,7 +839,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 	}
 	// The mark lets a later call finish this one when it is killed between its
 	// commit and what follows: the files a record of it needs, and its proposal.
-	if err := writeAtomic(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
 		die("cannot write in the store folder's git folder: %v. Nothing written.", err)
 	}
 	if err := commitOnHead(idSet, msg, shas, modes); err != nil {

@@ -281,7 +281,7 @@ func ixCommit(c string, s *Settings, ls *Lists) *ixStore {
 		moved = true
 		if !ixNoted && st.gitDir != "" {
 			ixNoted = true
-			fmt.Fprintf(os.Stderr, "topictree: the store's index was built from every file (%s).\n", why)
+			fmt.Fprintf(std.err, "topictree: the store's index was built from every file (%s).\n", why)
 		}
 	}
 	x.commit = c

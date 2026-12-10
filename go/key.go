@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 )
 
 // TopicTree's own credential on a machine: an SSH key beside the folder
@@ -114,12 +116,12 @@ func (s *State) setupKey() {
 	if !exists(s.keyFile()) {
 		cmd := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "topictree "+s.host, "-f", s.keyFile())
 		if out, err := cmd.CombinedOutput(); err != nil {
-			die("ssh-keygen could not make the key: %s", allLines(string(out)+" "+err.Error(), 300))
+			die("ssh-keygen could not make the key: %s", gitrun.AllLines(string(out)+" "+err.Error(), 300))
 		}
 		made = true
 	}
 	_ = os.Chmod(s.keyFile(), 0o600)
-	if err := writeAtomic(filepath.Join(dir, "known_hosts"), []byte(githubHostKeys), 0o644); err != nil {
+	if err := atomicfile.Write(filepath.Join(dir, "known_hosts"), []byte(githubHostKeys), 0o644); err != nil {
 		die("cannot write %s: %v", filepath.Join(dir, "known_hosts"), err)
 	}
 	pub, err := os.ReadFile(s.keyFile() + ".pub")
@@ -129,9 +131,9 @@ func (s *State) setupKey() {
 	sshURL := "git@github.com:" + repo + ".git"
 	cmd := s.sshCommand()
 	read := func() error {
-		_, errOut, err := gitCmd(netTimeout(), nil, "-c", "core.sshCommand="+cmd, "ls-remote", "-q", sshURL, "refs/heads/"+s.branch)
+		_, errOut, err := gitCmd(gitrun.NetTimeout(), nil, "-c", "core.sshCommand="+cmd, "ls-remote", "-q", sshURL, "refs/heads/"+s.branch)
 		if err != nil {
-			return fmt.Errorf("%s", firstLine(errOut, err))
+			return fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
 		}
 		return nil
 	}
@@ -145,7 +147,7 @@ func (s *State) setupKey() {
 		say("Add it once, by hand: open https://github.com/%s/settings/keys/new, title it \"topictree %s\", paste this public key, tick \"Allow write access\", and click \"Add key\":", repo, s.host)
 		say("%s", strings.TrimSpace(string(pub)))
 		say("Then run %s again. Until then this store folder keeps its current credential; nothing else changed.", again)
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	// Write access: a dry run that has nothing to update still opens the
 	// receive side, which GitHub refuses to a read-only key.
@@ -153,10 +155,10 @@ func (s *State) setupKey() {
 	if !gitOK("rev-parse", "-q", "--verify", src) {
 		src = "HEAD"
 	}
-	if _, errOut, err := gitCmd(netTimeout(), nil, "-c", "core.sshCommand="+cmd, "push", "-q", "--dry-run", sshURL, src+":refs/heads/"+s.branch); err != nil {
-		say("GitHub accepts the key for reading but a push with it fails (%s).", firstLine(errOut, err))
+	if _, errOut, err := gitCmd(gitrun.NetTimeout(), nil, "-c", "core.sshCommand="+cmd, "push", "-q", "--dry-run", sshURL, src+":refs/heads/"+s.branch); err != nil {
+		say("GitHub accepts the key for reading but a push with it fails (%s).", gitrun.FirstLine(errOut, err))
 		say("If the key was added without write access: on https://github.com/%s/settings/keys delete it and add it again with \"Allow write access\" ticked, then run %s again. This store folder keeps its current credential until then.", repo, again)
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	if url != sshURL {
 		if _, err := git("remote", "set-url", "origin", sshURL); err != nil {

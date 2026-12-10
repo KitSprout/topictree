@@ -1,6 +1,9 @@
 package main
 
 import (
+	"topictree/internal/atomicfile"
+	"topictree/internal/filelock"
+
 	"bufio"
 	"bytes"
 	"embed"
@@ -105,7 +108,7 @@ var stdinTerminal = func() bool {
 
 // askClaude asks in the terminal whether to set up Claude Code too.
 func askClaude(d string) bool {
-	fmt.Fprintf(os.Stdout, "Set up Claude Code for TopicTree too: write the personal skill %s and add TopicTree's permission entries to %s (backed up first)? [y/N] ", filepath.Join(d, "skills", "topictree"), filepath.Join(d, "settings.json"))
+	fmt.Fprintf(std.out, "Set up Claude Code for TopicTree too: write the personal skill %s and add TopicTree's permission entries to %s (backed up first)? [y/N] ", filepath.Join(d, "skills", "topictree"), filepath.Join(d, "settings.json"))
 	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 	a := strings.ToLower(strings.TrimSpace(line))
 	return a == "y" || a == "yes"
@@ -333,7 +336,7 @@ func mergeSettings(path string, r permissionRules) (added []string, backup strin
 // a lock file beside that file, which every caller that names the file finds,
 // removed again when the merge is done.
 func lockSettings(path string) (func(), error) {
-	return lockBesideGone(path + ".topictree-lock")
+	return filelock.BesideGone(path + ".topictree-lock")
 }
 
 // mergeSettingsLocked is mergeSettings under the lock lockSettings holds.
@@ -377,7 +380,7 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 	} else if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, "", err
 	}
-	if err := writeAtomic(path, out.Bytes(), mode); err != nil {
+	if err := atomicfile.Write(path, out.Bytes(), mode); err != nil {
 		return nil, backup, err
 	}
 	return added, backup, nil

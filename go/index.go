@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"topictree/internal/atomicfile"
 )
 
 // The kept index: what each file of the store gives that other files depend
@@ -425,7 +426,7 @@ func (x *ixStore) save() error {
 		if name == names[i] {
 			return nil
 		}
-		if err := writeAtomic(filepath.Join(x.dir, name), data, 0o644); err != nil {
+		if err := atomicfile.Write(filepath.Join(x.dir, name), data, 0o644); err != nil {
 			return err
 		}
 		if names[i] != "" {
@@ -454,7 +455,7 @@ func (x *ixStore) save() error {
 	for _, n := range x.factNam {
 		b.WriteString("f " + n + "\n")
 	}
-	if err := writeAtomic(filepath.Join(x.dir, "manifest"), []byte(b.String()), 0o644); err != nil {
+	if err := atomicfile.Write(filepath.Join(x.dir, "manifest"), []byte(b.String()), 0o644); err != nil {
 		return err
 	}
 	x.dirty, x.fdirty = map[int]bool{}, map[int]bool{}

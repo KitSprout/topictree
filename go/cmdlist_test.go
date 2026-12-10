@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"topictree/internal/userconf"
 )
 
 func commandListStore(t *testing.T, disk, head string) {
@@ -35,11 +36,11 @@ func wantCommandOutput(t *testing.T, want, word string, args ...string) {
 func captureCommandOutput(t *testing.T, word string, args ...string) string {
 	t.Helper()
 	var out bytes.Buffer
-	previous := sayTo
+	previous := std
 	previousCall, previousDir, previousEnv, previousRules := call, startDir, callerEnv, rulesCall
-	sayTo = &out
+	std.out, std.say = &out, &out
 	defer func() {
-		sayTo = previous
+		std = previous
 		call, startDir, callerEnv, rulesCall = previousCall, previousDir, previousEnv, previousRules
 	}()
 	if code := run(append([]string{word}, args...)); code != 0 {
@@ -141,7 +142,7 @@ func TestHelpUserCommandStore(t *testing.T) {
 				writeCommandTestFile(t, filepath.Join(primary, defaultCommandsFile), contents)
 				cfg += "store.primary=" + primary + "\nprimary=primary\n"
 			}
-			writeCommandTestFile(t, configFile(), cfg)
+			writeCommandTestFile(t, userconf.Path(), cfg)
 			var options []string
 			wantStore := "primary"
 			if tc.store != "" {

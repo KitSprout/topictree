@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 )
 
 // topictree git: a short list of git commands, run in the machine's folder or
@@ -289,7 +291,7 @@ func cmdGit(args []string) {
 			die("%v; %s", err, "topictree git help lists what it runs")
 		}
 		if code := gitRun(w, append([]string{sub}, argv...)...); code != 0 {
-			panic(exitErr{1, ""})
+			panic(exitErr{code: 1, msg: ""})
 		}
 	case "worktree":
 		if len(rest) == 0 || rest[0] != "list" {
@@ -303,7 +305,7 @@ func cmdGit(args []string) {
 			argv = append(argv, a)
 		}
 		if code := gitRun(wtree{path: st.copy}, append([]string{"worktree", "list"}, argv...)...); code != 0 {
-			panic(exitErr{1, ""})
+			panic(exitErr{code: 1, msg: ""})
 		}
 	case "fetch":
 		if len(rest) > 0 {
@@ -678,7 +680,7 @@ func worktreeCommit(w wtree, title string, titleSet bool, paths []string) {
 		die("%s Nothing committed.", why)
 	}
 	f := gitPath("topictree-commit-message")
-	if err := writeAtomic(f, []byte(msg), 0o644); err != nil {
+	if err := atomicfile.Write(f, []byte(msg), 0o644); err != nil {
 		unstageAll()
 		die("cannot write the commit message: %v", err)
 	}
@@ -691,7 +693,7 @@ func worktreeCommit(w wtree, title string, titleSet bool, paths []string) {
 	// user's own from git's config, and is not signed
 	if _, errOut, err := gitCmdEnv(0, nil, assistantEnv(), commitArgs...); err != nil {
 		unstageAll()
-		die("the commit was refused: %s. Nothing committed.", allLines(errOut, refusalRoom))
+		die("the commit was refused: %s. Nothing committed.", gitrun.AllLines(errOut, refusalRoom))
 	}
 	var ps []string
 	for _, e := range entries {
@@ -856,7 +858,7 @@ func finishMerge(w wtree) {
 		}
 	}
 	if _, errOut, err := gitCmdEnv(0, nil, assistantEnv(), append([]string{"commit", "-q", "--no-edit", "--cleanup=strip"}, assistantSign()...)...); err != nil {
-		die("the merge commit was refused: %s", allLines(errOut, refusalRoom))
+		die("the merge commit was refused: %s", gitrun.AllLines(errOut, refusalRoom))
 	}
 	// the paths the merge brings into the branch, for the repair advice
 	// should the index not take them
@@ -919,7 +921,7 @@ func worktreeMerge(w wtree) {
 	}
 	target := st.target()
 	if base := st.baseOr(""); base != "" && gitOK("cat-file", "-e", base+"^{commit}") && !gitOK("merge-base", "--is-ancestor", base, target) {
-		st.rewrittenMsg(os.Stderr)
+		st.rewrittenMsg(std.err)
 		die("the configured branch was rewritten; nothing merged")
 	}
 	if gitOK("merge-base", "--is-ancestor", target, "HEAD") {
@@ -943,10 +945,10 @@ func worktreeMerge(w wtree) {
 	if exists(gitPath("MERGE_HEAD")) {
 		u, _ := git("diff", "--name-only", "--diff-filter=U")
 		say("The merge stopped on conflicts in: %s. Edit those files in %s, then topictree git -w %s commit; or undo it with topictree git -w %s merge --abort.", strings.Join(strings.Fields(u), ", "), w.path, w.name, w.name)
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 	_ = os.Remove(marker)
-	die("the merge failed: %s", allLines(errOut, 300))
+	die("the merge failed: %s", gitrun.AllLines(errOut, 300))
 }
 
 // mergeAbort undoes a merge in a worktree, only one topictree began.

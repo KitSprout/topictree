@@ -1,6 +1,8 @@
 package main
 
 import (
+	"topictree/internal/filelock"
+
 	"bufio"
 	"os"
 	"path/filepath"
@@ -140,15 +142,15 @@ func TestInForceAndReplacers(t *testing.T) {
 
 func TestLock(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "lock")
-	un, err := lockFile(p, time.Second)
+	un, err := filelock.File(p, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := lockFile(p, 300*time.Millisecond); err != errLocked {
+	if _, err := filelock.File(p, 300*time.Millisecond); err != filelock.ErrLocked {
 		t.Errorf("a second lock was granted while the first is held: %v", err)
 	}
 	un()
-	un2, err := lockFile(p, time.Second)
+	un2, err := filelock.File(p, time.Second)
 	if err != nil {
 		t.Fatalf("lock not free after release: %v", err)
 	}

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 )
 
 // Worktrees of the machine's folder: <folder>.worktrees/<name>, each on its
@@ -253,7 +254,7 @@ func (s *State) fetchAll() bool {
 		s.pend = "cannot reach the remote: " + err.Error()
 		return false
 	}
-	_ = writeAtomic(s.tt("last-fetch"), []byte(fmt.Sprintf("%d\n", time.Now().Unix())), 0o644)
+	_ = atomicfile.Write(s.tt("last-fetch"), []byte(fmt.Sprintf("%d\n", time.Now().Unix())), 0o644)
 	r, err := git("-C", s.copy, "rev-parse", "-q", "--verify", s.remoteRef())
 	if err != nil || r == "" {
 		s.sawRemote("", start) // the branch is gone: nothing to take in
@@ -288,7 +289,7 @@ func (s *State) fetchOrDie() {
 	s.rewritten = false
 	if !s.fetchAll() {
 		if s.rewritten {
-			s.rewrittenMsg(os.Stderr)
+			s.rewrittenMsg(std.err)
 			die("nothing changed")
 		}
 		die("%s. Nothing changed.", s.pend)

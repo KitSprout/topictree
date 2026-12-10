@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package filelock
 
 import (
 	"errors"
@@ -11,9 +11,9 @@ import (
 
 const errSharingViolation = syscall.Errno(32)
 
-// lockFile takes the store folder's lock: the lock file opened with no sharing, which
+// File takes the store folder's lock: the lock file opened with no sharing, which
 // Windows releases when the process ends, however it ends.
-func lockFile(path string, wait time.Duration) (func(), error) {
+func File(path string, wait time.Duration) (func(), error) {
 	p, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, err
@@ -29,15 +29,15 @@ func lockFile(path string, wait time.Duration) (func(), error) {
 			return nil, err
 		}
 		if time.Now().After(deadline) {
-			return nil, errLocked
+			return nil, ErrLocked
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
 }
 
-// hardLinked: Windows' lock file is opened with no sharing and never
+// HardLinked: Windows' lock file is opened with no sharing and never
 // truncated through another name here; it is taken as having one name.
-func hardLinked(fi os.FileInfo) bool { return false }
+func HardLinked(fi os.FileInfo) bool { return false }
 
 // Windows' access right and flag for a file removed when its last handle closes.
 const (
@@ -45,10 +45,10 @@ const (
 	fileFlagDeleteOnClose = 0x04000000
 )
 
-// lockFileGone is lockFile for a lock file that is removed when the lock is
+// FileGone is File for a lock file that is removed when the lock is
 // released, so that nothing stays behind in a folder that is not TopicTree's
 // own: the file is opened with no sharing and deleted when its handle closes.
-func lockFileGone(path string, wait time.Duration) (func(), error) {
+func FileGone(path string, wait time.Duration) (func(), error) {
 	p, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, err
@@ -64,7 +64,7 @@ func lockFileGone(path string, wait time.Duration) (func(), error) {
 			return nil, err
 		}
 		if time.Now().After(deadline) {
-			return nil, errLocked
+			return nil, ErrLocked
 		}
 		time.Sleep(200 * time.Millisecond)
 	}

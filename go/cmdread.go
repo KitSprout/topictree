@@ -115,7 +115,7 @@ func printTree(args []string, name string) {
 	}
 	sto := openRead()
 	c := sto.Cat
-	w := os.Stdout
+	w := std.out
 	children := map[*TreeNode][]*TreeNode{} // a node -> the open topics that hang under it
 	var homeless []*TreeNode
 	for _, t := range c.topics {
@@ -161,7 +161,7 @@ func printTree(args []string, name string) {
 	for _, n := range homeless {
 		fmt.Fprintf(w, "%s - %s%s\n", n.Name, c.described(n), c.nodeMarks(n, true))
 	}
-	st.pagesNote(os.Stdout)
+	st.pagesNote(std.out)
 }
 
 // matched says how an item is matched by a node, as find --topic matches: ""
@@ -214,7 +214,7 @@ func cmdLog(args []string) {
 		case a == "--all":
 			all = true
 		case strings.HasPrefix(a, "-"):
-			die("unknown option %s for topictree log; it takes --all.", a)
+			dieKind(kindUsage, "unknown option %s for topictree log; it takes --all.", a)
 		default:
 			pos = append(pos, a)
 		}
@@ -224,7 +224,7 @@ func cmdLog(args []string) {
 	}
 	sto := openReadNamed(pos[0])
 	c := sto.Cat
-	node := nodeOrDie(c, pos[0], os.Stdout)
+	node := nodeOrDie(c, pos[0], std.out)
 	var lines []string
 	for _, it := range c.Items {
 		r := it.Rec
@@ -322,9 +322,9 @@ func cmdLog(args []string) {
 	if len(lines) == 0 {
 		say("No notes, progress, fixes or page check-ins for %s.", node.Name)
 	} else {
-		fmt.Println(strings.Join(lines, "\n"))
+		fmt.Fprintln(std.out, strings.Join(lines, "\n"))
 	}
-	st.pagesNote(os.Stdout)
+	st.pagesNote(std.out)
 }
 
 // shownText is a record's text as a list prints it: no control character but
@@ -826,7 +826,7 @@ func (c *Catalog) pageState(node *TreeNode) (at string, gone bool) {
 func cmdNow(args []string) {
 	for _, a := range args {
 		if strings.HasPrefix(a, "-") {
-			die("unknown option %s for topictree now; it takes a topic, or nothing for every open task.", a)
+			dieKind(kindUsage, "unknown option %s for topictree now; it takes a topic, or nothing for every open task.", a)
 		}
 	}
 	if len(args) > 1 {
@@ -838,8 +838,8 @@ func cmdNow(args []string) {
 	}
 	sto := openReadNamed(name)
 	if len(args) == 0 {
-		sto.openTodos(os.Stdout)
-		st.pagesNote(os.Stdout)
+		sto.openTodos(std.out)
+		st.pagesNote(std.out)
 		return
 	}
 	s, c := sto.Settings, sto.Cat
@@ -1051,23 +1051,23 @@ func cmdNow(args []string) {
 	text := b.String()
 	abs := filepath.Join(st.copy, filepath.FromSlash(pg))
 	if pg == "" {
-		fmt.Print(text)
-		st.pagesNote(os.Stdout)
+		fmt.Fprint(std.out, text)
+		st.pagesNote(std.out)
 		return
 	}
 	if err := plainFile(pg); err != nil {
-		fmt.Print(text)
+		fmt.Fprint(std.out, text)
 		say("\nnote: %v, so the page is not shown; tell the user.", err)
-		st.pagesNote(os.Stdout)
+		st.pagesNote(std.out)
 		return
 	}
 	if !exists(pg) {
-		fmt.Print(text)
+		fmt.Fprint(std.out, text)
 		// A value of the tree may have a page; only a topic is asked for one.
 		if !node.Closed && pg != "" {
-			fmt.Print(pageTemplate(node.Name, s.Pages))
+			fmt.Fprint(std.out, pageTemplate(node.Name, s.Pages))
 		}
-		st.pagesNote(os.Stdout)
+		st.pagesNote(std.out)
 		return
 	}
 	raw, _ := os.ReadFile(pg)
@@ -1118,12 +1118,12 @@ func cmdNow(args []string) {
 		head += " Check those values where they are read before relying on them, then update the page and check it in.\n"
 	}
 	head += "\n"
-	fmt.Print(text + head)
+	fmt.Fprint(std.out, text+head)
 	if !fits {
 		say("(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)", abs)
 	}
-	fmt.Print(out)
-	st.pagesNote(os.Stdout)
+	fmt.Fprint(std.out, out)
+	st.pagesNote(std.out)
 }
 
 // ---- what a topic page cites

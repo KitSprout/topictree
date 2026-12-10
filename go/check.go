@@ -94,7 +94,7 @@ func addsSettings(before, after source) bool {
 // would check the format against cannot be used: the format waits, and the
 // rules that need no settings are checked all the same.
 func warnSettings(why string) {
-	fmt.Fprintf(os.Stderr, "%s: warning: %s The format is not checked until it is fixed (topictree check lists the problems); leaks, add-only records, plain files and conflict markers still are.\n", warnPrefix, why)
+	fmt.Fprintf(std.err, "%s: warning: %s The format is not checked until it is fixed (topictree check lists the problems); leaks, add-only records, plain files and conflict markers still are.\n", warnPrefix, why)
 }
 
 // rawOwners reads the owners a topictree.yaml names, whatever else it holds:

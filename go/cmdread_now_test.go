@@ -115,9 +115,9 @@ func nowStdout(t *testing.T, dir string, args []string) []byte {
 		t.Fatal(err)
 	}
 	defer out.Close()
-	oldState, oldStdout, oldSayTo := st, os.Stdout, sayTo
-	defer func() { st, os.Stdout, sayTo = oldState, oldStdout, oldSayTo }()
-	st, os.Stdout, sayTo = &State{copy: dir, ready: true}, out, out
+	oldState, oldStd := st, std
+	defer func() { st, std = oldState, oldStd }()
+	st, std.out, std.say = &State{copy: dir, ready: true}, out, out
 	cmdNow(args)
 	got, err := os.ReadFile(out.Name())
 	if err != nil {

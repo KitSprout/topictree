@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"topictree/internal/gitrun"
 )
 
 // Only an address whose part before @ is exactly noreply or no-reply,
@@ -129,7 +130,7 @@ func TestCombineOffTheWorkingTree(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no git")
 	}
-	if !gitAtLeast(2, 38) {
+	if !gitrun.AtLeast(2, 38) {
 		t.Skip("git older than 2.38")
 	}
 	dir := chdirTemp(t)
