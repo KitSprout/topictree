@@ -122,6 +122,19 @@ func TestUnsetUnsafe(t *testing.T) {
 	}
 }
 
+func TestUnsetRepoEnvDropsAskpass(t *testing.T) {
+	names := []string{"GIT_ASKPASS", "SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "GIT_SSH_COMMAND", "GIT_DIR"}
+	for _, k := range names {
+		t.Setenv(k, "1")
+	}
+	Unset(RepoEnv)
+	for _, k := range names {
+		if _, ok := os.LookupEnv(k); ok {
+			t.Errorf("%s still set after dropping RepoEnv", k)
+		}
+	}
+}
+
 func TestNameCase(t *testing.T) {
 	cases := []struct {
 		goos       string
