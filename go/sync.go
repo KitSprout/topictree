@@ -1226,7 +1226,19 @@ func cmdSync(args []string) {
 		panic(exitErr{code: 1, msg: ""})
 	}
 	st.rewritten, st.reapplied = false, 0
-	ok := st.syncIn() && st.pushOut()
+	before, _ := git("rev-parse", "--verify", "-q", st.remoteRef())
+	ok := st.syncIn()
+	took := 0 // counted before the push moves the remote ref too
+	if before != "" {
+		if c, err := git("rev-list", "--count", before+".."+st.remoteRef()); err == nil {
+			took, _ = strconv.Atoi(strings.TrimSpace(c))
+		}
+	}
+	ok = ok && st.pushOut()
+	in := tookIn(took)
+	if in != "" {
+		in += ", " // joins "took in N commits" to what follows
+	}
 	if ok {
 		st.prPushWaiting3() // only once the configured branch went through
 	}
@@ -1271,18 +1283,22 @@ func cmdSync(args []string) {
 	case what != "":
 		switch {
 		case st.pushed == 0:
-			say("sync: pushed %s", what)
+			say("sync: %spushed %s", in, what)
 		case st.reapplied > 0:
-			say("sync: re-applied %d, pushed %d, and %s", st.reapplied, st.pushed, what)
+			say("sync: %sre-applied %d, pushed %d, and %s", in, st.reapplied, st.pushed, what)
 		default:
-			say("sync: pushed %d, and %s", st.pushed, what)
+			say("sync: %spushed %d, and %s", in, st.pushed, what)
 		}
 	case st.pushed == 0:
-		say("sync: nothing to push")
+		if took > 0 {
+			say("sync: %s; nothing to push", tookIn(took))
+		} else {
+			say("sync: nothing to push")
+		}
 	case st.reapplied > 0:
-		say("sync: re-applied %d, pushed %d", st.reapplied, st.pushed)
+		say("sync: %sre-applied %d, pushed %d", in, st.reapplied, st.pushed)
 	default:
-		say("sync: pushed %d", st.pushed)
+		say("sync: %spushed %d", in, st.pushed)
 	}
 	std.out.Write(held.Bytes())
 	loadStore(workSource()).repairList()
@@ -1340,4 +1356,15 @@ func settingsBring(before, after source, bad Problem) bool {
 		}
 	}
 	return false
+}
+
+// tookIn says how many commits sync took in from the remote; "" for none.
+func tookIn(n int) string {
+	switch {
+	case n <= 0:
+		return ""
+	case n == 1:
+		return "took in 1 commit"
+	}
+	return fmt.Sprintf("took in %d commits", n)
 }

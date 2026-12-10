@@ -303,7 +303,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 ## 同步，以及兩台機器改了同一個檔案時
 
-自動同步開啟時，寫入的指令會在寫入前 fetch 並整合遠端，寫入後 push；讀取的指令（`now`、`log`、`find`、`topic list`、`settings`、`check`）在上次 fetch 超過一分鐘時會 fetch，並納入可以快轉的部分；它們從不 commit、push 或刪除。`topictree sync off` 讓這個資料庫資料夾的寫入只留在本機、讀取不連網路，直到執行 `topictree sync` 或 `topictree sync on`；這個開關只屬於這個資料庫資料夾。`topictree status` 顯示在等待的東西。
+自動同步開啟時，寫入的指令會在寫入前 fetch 並整合遠端，寫入後 push；讀取的指令（`now`、`log`、`find`、`topic list`、`settings`、`check`）在上次 fetch 超過一分鐘時會 fetch，並納入可以快轉的部分；它們從不 commit、push 或刪除。`topictree sync off` 讓這個資料庫資料夾的寫入只留在本機、讀取不連網路，直到執行 `topictree sync`；`topictree sync on` 把自動同步開回來，下一次寫入或 `topictree sync` 會 push 在等待的 commit；這個開關只屬於這個資料庫資料夾。`topictree sync` 會說明從遠端納入了幾個 commit（`took in 2 commits, pushed 1`）。`topictree status` 顯示在等待的東西。
 
 資料庫的 `sync` 設定決定遠端移動後如何整合：`merge`（預設）或 `rebase`（把這個資料庫資料夾尚未 push 的 commit 重新套用到遠端的最新位置）。兩者都不改寫已 push 的 commit，也不強制任何操作。整合之後，push 之前會再檢查一次這個資料庫資料夾尚未 push 的 commit。
 

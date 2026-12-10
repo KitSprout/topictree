@@ -303,7 +303,7 @@ Several changes can share one confirmation. Values added to one list file, or fi
 
 ## Sync, and when two machines change the same file
 
-With automatic sync on, a writing command fetches and combines the remote before it writes and pushes after it; reading commands (`now`, `log`, `find`, `topic list`, `settings`, `check`) fetch when the last fetch is more than a minute old and take in what is a fast-forward; they never commit, push or delete. `topictree sync off` keeps this store folder's writes local and its reads off the network until `topictree sync` or `topictree sync on`; the switch is this store folder's own. `topictree status` shows what waits.
+With automatic sync on, a writing command fetches and combines the remote before it writes and pushes after it; reading commands (`now`, `log`, `find`, `topic list`, `settings`, `check`) fetch when the last fetch is more than a minute old and take in what is a fast-forward; they never commit, push or delete. `topictree sync off` keeps this store folder's writes local and its reads off the network until `topictree sync` runs; `topictree sync on` turns automatic sync back on, and the next write or `topictree sync` pushes what waits; the switch is this store folder's own. `topictree sync` names how many commits it took in from the remote (`took in 2 commits, pushed 1`). `topictree status` shows what waits.
 
 The store's `sync` setting says how a moved remote is combined: `merge` (the default) or `rebase`, which re-applies this store folder's unpushed commits on the remote's head. Neither rewrites a pushed commit, and nothing is forced. After combining, the store folder's unpushed commits are checked again before the push.
 
