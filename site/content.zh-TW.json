@@ -25,7 +25,7 @@
     "commands_at_a_glance": "指令一覽",
     "copied": "已複製",
     "copy_install_command_title": "複製安裝指令\" title=\"複製",
-    "curl_or_wget_and": "curl 或 wget，以及 sha256sum 或 shasum",
+    "curl_or_wget_and": "curl 或可限定只用 HTTPS 的 wget（GNU wget），以及 sha256sum 或 shasum",
     "default": "預設",
     "description": "TopicTree 是 AI 助手用來存放紀錄的命令列工具：決定、筆記和任務以 Markdown 存在 Git repo 裡，每種需要一個資料庫，每次寫入都會檢查。",
     "device": "設備",
