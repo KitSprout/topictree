@@ -7858,7 +7858,7 @@ prCreate:
     \n- 
     \n\n
     Merging this pull request leaves these values unlisted, where the pages hold them as before (its list files' changes):\n- 
-    note: the description has no disclosure line; an assistant ends it with "🤖 Written by an AI assistant (the assistant product's name, such as Claude Code)." (or "Written with").
+    note: the description has no disclosure line; an assistant ends it with one line, 🤖 Written by an AI assistant (Name). or 🤖 Written with an AI assistant (Name)., with Name replaced by the assistant product's own name, such as Claude Code.
     topictree-pr-body
     cannot write the description: %v
     %v. The branch is pushed; nothing else was done.
@@ -7891,7 +7891,7 @@ prCreateBranch:
     Merging this pull request confirms these changes, each of which needs the user's confirmation (listed by topictree):\n- 
     \n- 
     \n\n
-    note: the description has no disclosure line; an assistant ends it with "🤖 Written by an AI assistant (the assistant product's name, such as Claude Code)." (or "Written with").
+    note: the description has no disclosure line; an assistant ends it with one line, 🤖 Written by an AI assistant (Name). or 🤖 Written with an AI assistant (Name)., with Name replaced by the assistant product's own name, such as Claude Code.
     pr-body
     cannot write the description: %v
     %v. The branch is pushed; nothing else was done.
