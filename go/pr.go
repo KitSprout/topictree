@@ -42,7 +42,7 @@ func ghCommand() (string, []string) {
 		}
 		p = lp
 	}
-	env := append(cleanEnv(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1", "GH_PAGER=cat")
+	env := append(hostToolEnv(cleanEnv()), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1", "GH_PAGER=cat")
 	if c := userconf.Get("TOPICTREE_GH_CONFIG", "gh_config"); c != "" {
 		env = append(env, "GH_CONFIG_DIR="+c)
 	}
@@ -80,6 +80,12 @@ func plainURL(url string) string {
 
 var rePlainURL = regexp.MustCompile(`^(?i)(https?://)[^/@]*@`)
 
+// hostToolEnv adds to the environment of gh and glab, which run git
+// themselves, what keeps a core.fsmonitor program of the store from running.
+func hostToolEnv(base []string) []string {
+	return append(base, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.fsmonitor", "GIT_CONFIG_VALUE_0=false")
+}
+
 // glabDropped are the session's variables that are not passed on to the GitLab
 // CLI: each names another project or another remote than the store folder's own, and
 // the CLI is named no project. The variables that name a host or hold a login
@@ -106,7 +112,7 @@ func glabCommand() (string, []string) {
 	}
 	var env []string
 next:
-	for _, e := range cleanEnv() {
+	for _, e := range hostToolEnv(cleanEnv()) {
 		for _, d := range glabDropped {
 			if strings.HasPrefix(e, d) {
 				continue next

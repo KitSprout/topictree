@@ -2,6 +2,8 @@ package main
 
 import (
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -159,6 +161,29 @@ func TestGlabDropped(t *testing.T) {
 	for _, e := range []string{"GITLAB_REPO=someone/else", "GITLAB_GROUP=g", "GITLAB_HEAD_REPO=someone/fork", "GLAB_REMOTE_ALIAS=upstream", "GIT_DIR=/elsewhere"} {
 		if has[e] {
 			t.Errorf("the CLI's environment holds %s", e)
+		}
+	}
+}
+
+// gh and glab run git themselves: each gets core.fsmonitor off through the
+// environment, once, and no other GIT_CONFIG_* variable.
+func TestHostToolEnvFsmonitorOff(t *testing.T) {
+	t.Setenv("TOPICTREE_GH", "/bin/sh")
+	t.Setenv("TOPICTREE_GLAB", "/bin/sh")
+	t.Setenv("GIT_CONFIG_COUNT", "5")
+	t.Setenv("GIT_CONFIG_KEY_0", "core.pager")
+	t.Setenv("GIT_CONFIG_GLOBAL", "/elsewhere")
+	for name, f := range map[string]func() (string, []string){"gh": ghCommand, "glab": glabCommand} {
+		_, env := f()
+		var got []string
+		for _, e := range env {
+			if strings.HasPrefix(e, "GIT_CONFIG") {
+				got = append(got, e)
+			}
+		}
+		want := []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.fsmonitor", "GIT_CONFIG_VALUE_0=false"}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: GIT_CONFIG entries %q; want %q", name, got, want)
 		}
 	}
 }
