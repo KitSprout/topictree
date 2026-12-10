@@ -229,10 +229,12 @@ func TestRulesInBodyOnly(t *testing.T) {
 // Rule 2's example line is recognised as a disclosure.
 func TestDisclosureStillRecognised(t *testing.T) {
 	rule := assistantRules()[1]
-	_, line, ok := strings.Cut(rule, ": ")
-	if !ok {
+	_, line, ok := strings.Cut(rule, "one line, ")
+	line, _, ok2 := strings.Cut(line, ", with Name replaced")
+	if !ok || !ok2 {
 		t.Fatalf("rule 2 has no example line: %q", rule)
 	}
+	line = strings.ReplaceAll(line, "(Name)", "(Claude Code)")
 	for _, l := range strings.Split(line, " or 🤖") {
 		if !strings.HasPrefix(l, "🤖") {
 			l = "🤖" + l

@@ -1,7 +1,7 @@
 Store <store>: format 3, time zone Asia/Taipei, prose en
 Rules for assistants (every store):
   - A decision's ## Words section holds the user's own words exactly as typed, each passage in quote marks, and nothing without the user's own words is recorded as their decision.
-  - A pull request, merge request, issue or comment you write in a store's repository ends with one line: 🤖 Written by an AI assistant (the assistant product's name, such as Claude Code). or 🤖 Written with an AI assistant (the assistant product's name, such as Claude Code).
+  - A pull request, merge request, issue or comment you write in a store's repository ends with one line, 🤖 Written by an AI assistant (Name). or 🤖 Written with an AI assistant (Name)., with Name replaced by the assistant product's own name, such as Claude Code.
   - In a store folder, records change only through topictree's commands (unless the records folder is write: edit), other files, list files among them, are checked in with topictree checkin, and topictree git is the only git you run there.
 skills: skills
 skill: shared
