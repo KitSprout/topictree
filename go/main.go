@@ -819,11 +819,22 @@ func writeSettings(owners []string, zone string) (wrote bool) {
 	return true
 }
 
+// ghNoteWanted says whether init mentions gh: the store's host is github and
+// either topictree.yaml writes it or the remote is on github.com.
+func ghNoteWanted(kind string, written bool, url string) bool {
+	return kind == "github" && (written || githubHost(url))
+}
+
 // initGH says whether topictree pr can find gh: TOPICTREE_GH or the config
 // file's gh (set by the user), else the PATH.
 func initGH() {
-	if kind, _ := storeHost(); kind == "gitlab" {
+	kind, written := storeHost()
+	if kind == "gitlab" {
 		initGlab()
+		return
+	}
+	url, _ := git("config", "--get", "remote.origin.url")
+	if !ghNoteWanted(kind, written, url) {
 		return
 	}
 	if p := userconf.Get("TOPICTREE_GH", "gh"); p != "" {

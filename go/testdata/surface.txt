@@ -4916,6 +4916,8 @@ ghCommand:
     TOPICTREE_GH_CONFIG
     gh_config
     GH_CONFIG_DIR=
+ghNoteWanted:
+    github
 git:
     \n
     git %s: %s
@@ -6112,6 +6114,9 @@ initClaude3:
     %s
 initGH:
     gitlab
+    config
+    --get
+    remote.origin.url
     TOPICTREE_GH
     gh
     gh for topictree pr: %s (TOPICTREE_GH or gh in TopicTree's config file).

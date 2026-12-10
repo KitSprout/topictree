@@ -3,5 +3,4 @@ Saved the store folder's path in <run>/home/Library/Application Support/topictre
 Made the command tth, a link to topictree in <run>/links: tth <command> … works in store home.
 This machine has 2 stores and no primary store, so a command that names none is refused: add --store <name> after the command word, or make one the primary (topictree init --store <name> --host <its host name> --primary).
 TopicTree's hook line is in place in <run>/home-store/.git/hooks (pre-commit and pre-push).
-gh for topictree pr: gh-stand-in (TOPICTREE_GH or gh in TopicTree's config file).
 A push without a prompt works.
