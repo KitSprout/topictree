@@ -71,9 +71,10 @@ func rulesFor(copy string) permissionRules {
 // store goes. topictree confirm always asks the user, in every mode that
 // asks; so do the commands that change Claude Code's settings, the saved
 // store path or commit identities: init, setup (claude and key), identity and
-// deinit. Edits of the local commands file and of TopicTree's config file ask
-// too, and Claude Code's editing tools never edit the machine proposals
-// folder in the config folder.
+// deinit. Edits of the local commands file, of TopicTree's config file and of
+// chat.yaml (whose run: names a program chat starts) ask too, and Claude
+// Code's editing tools never edit the machine proposals folder in the config
+// folder.
 func sharedRules() permissionRules {
 	r := permissionRules{
 		Ask: []string{"Bash(topictree confirm *)", "Bash(topictree init *)", "Bash(topictree setup *)", "Bash(topictree identity *)", "Bash(topictree deinit *)"},
@@ -86,6 +87,11 @@ func sharedRules() permissionRules {
 	if config := userconf.Path(); config != "" {
 		if path, err := filepath.Abs(config); err == nil {
 			r.Ask = append(r.Ask, "Edit("+rulePath(path)+")")
+			if chat, err := chatConfigPath(); err == nil {
+				if cp, err := filepath.Abs(chat); err == nil {
+					r.Ask = append(r.Ask, "Edit("+rulePath(cp)+")")
+				}
+			}
 			r.Deny = append(r.Deny, "Edit("+rulePath(filepath.Dir(path))+"/proposals/**)")
 		}
 	}

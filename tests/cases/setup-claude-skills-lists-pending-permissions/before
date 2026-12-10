@@ -5,7 +5,7 @@ export TT_STORE_DIR="$1" CLAUDE_CONFIG_DIR="$R/claude"
 mkdir -p "$CLAUDE_CONFIG_DIR"
 sh "$TT" setup claude >/dev/null
 D="$CLAUDE_CONFIG_DIR/settings.json"
-sed '/"Bash(topictree deinit /d; /"Edit(.*\/topictree\/commands\.yaml)"/d; /"Edit(.*\/topictree\/config)"/d; s/"Bash(topictree identity \*)",/"Bash(topictree identity *)"/' "$D" >"$R/settings-before"
+sed '/"Bash(topictree deinit /d; /"Edit(.*\/topictree\/commands\.yaml)"/d; /"Edit(.*\/topictree\/config)"/d; /"Edit(.*\/topictree\/chat\.yaml)"/d; s/"Bash(topictree identity \*)",/"Bash(topictree identity *)"/' "$D" >"$R/settings-before"
 cp "$R/settings-before" "$D"
 mkdir -p "$1/skills"
 printf 'when: Reviewing a change.\n\nReview the change.\n' >"$1/skills/review.md"

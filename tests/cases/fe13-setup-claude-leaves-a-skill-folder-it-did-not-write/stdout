@@ -12,6 +12,7 @@ Claude Code: added to the permissions lists of <run>/claude/settings.json:
   ask: Bash(topictree deinit *)
   ask: Edit(/<run>/home/Library/Application Support/topictree/commands.yaml)
   ask: Edit(/<run>/home/Library/Application Support/topictree/config)
+  ask: Edit(/<run>/home/Library/Application Support/topictree/chat.yaml)
   deny: Read(/<store>.key/**)
   deny: Edit(/<store>.key/**)
   deny: Edit(/<store>/.git/**)

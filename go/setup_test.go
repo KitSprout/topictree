@@ -519,6 +519,7 @@ func TestMergeOld013Settings(t *testing.T) {
 	}
 	want := []string{
 		"ask: Edit(" + rulePath(userconf.Path()) + ")",
+		"ask: Edit(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), chatFile)) + ")",
 		"deny: Edit(" + p + "/.git/**)",
 		"deny: Edit(" + wt + "/*/.git)",
 		"deny: Edit(" + rulePath(filepath.Dir(userconf.Path())) + "/proposals/**)",
