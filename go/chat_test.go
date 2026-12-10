@@ -98,6 +98,14 @@ func TestChatEnv(t *testing.T) {
 	}
 }
 
+func TestChatEnvDropsGitLocation(t *testing.T) {
+	got := chatEnv([]string{"GIT_DIR=/x", "GIT_WORK_TREE=/y", "GIT_SSH_COMMAND=ssh -i k", "HOME=/h"})
+	want := []string{"GIT_SSH_COMMAND=ssh -i k", "HOME=/h"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("chatEnv = %q, want %q", got, want)
+	}
+}
+
 func TestChatRefusesStoreOverlap(t *testing.T) {
 	root := t.TempDir()
 	if r, err := filepath.EvalSymlinks(root); err == nil {

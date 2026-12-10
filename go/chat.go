@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"topictree/internal/gitrun"
 	"topictree/internal/userconf"
 
 	"go.yaml.in/yaml/v3"
@@ -253,6 +254,11 @@ func chatEnv(env []string) []string {
 
 func chatRemoved(name string) bool {
 	for _, v := range chatRemovedVars {
+		if chatSameName(name, v) {
+			return true
+		}
+	}
+	for _, v := range gitrun.LocationEnv {
 		if chatSameName(name, v) {
 			return true
 		}

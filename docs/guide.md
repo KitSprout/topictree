@@ -111,7 +111,7 @@ Every argument after `chat` goes to the program unchanged: `topictree chat -c` i
 
 - chat is refused in an assistant's shell (Claude Code, Codex and the other agents TopicTree recognises), inside a user-defined command and in a job.
 - It is refused when `dir` is a store folder of this machine, lies inside one or holds one. The check covers the starting folder only; a program's own options can still choose another.
-- TopicTree's variables that describe the call it runs in (such as `TOPICTREE_DEPTH`, `TOPICTREE_STORE_DIR` and `TOPICTREE_CONFIRMED`) do not reach the program, so `topictree confirm` works in the session. Your own settings, such as `TOPICTREE_LOCK_WAIT`, do.
+- TopicTree's variables that describe the call it runs in (such as `TOPICTREE_DEPTH`, `TOPICTREE_STORE_DIR` and `TOPICTREE_CONFIRMED`) do not reach the program, so `topictree confirm` works in the session. Git's location variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_COMMON_DIR`, `GIT_NAMESPACE` and `GIT_PREFIX`) do not reach it either, so the session's own git finds its repository from the folder. Your own settings, such as `TOPICTREE_LOCK_WAIT` and `GIT_SSH_COMMAND`, do.
 - A user-defined command named `chat` is reported as a built-in name.
 
 ## What a store holds

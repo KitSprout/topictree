@@ -111,7 +111,7 @@ run: [claude]       # 程式與固定放在前面的參數
 
 - 在助手的 shell（Claude Code、Codex，以及 TopicTree 認得的其他 agent）、自訂指令和 job 裡執行 chat 會被拒絕。
 - `dir` 是這台機器的資料庫資料夾、位在其中或包含其中之一時也會被拒絕。這項檢查只涵蓋開始的資料夾；程式自己的選項仍可指定其他資料夾。
-- TopicTree 描述當前呼叫的變數（例如 `TOPICTREE_DEPTH`、`TOPICTREE_STORE_DIR` 和 `TOPICTREE_CONFIRMED`）不會傳給程式，所以在對話裡可以正常使用 `topictree confirm`。你自己的設定（例如 `TOPICTREE_LOCK_WAIT`）會照常傳入。
+- TopicTree 描述當前呼叫的變數（例如 `TOPICTREE_DEPTH`、`TOPICTREE_STORE_DIR` 和 `TOPICTREE_CONFIRMED`）不會傳給程式，所以在對話裡可以正常使用 `topictree confirm`。git 的位置變數（`GIT_DIR`、`GIT_WORK_TREE`、`GIT_INDEX_FILE`、`GIT_OBJECT_DIRECTORY`、`GIT_ALTERNATE_OBJECT_DIRECTORIES`、`GIT_COMMON_DIR`、`GIT_NAMESPACE` 和 `GIT_PREFIX`）同樣不會傳入，對話裡的 git 會依所在資料夾找到自己的儲存庫。你自己的設定（例如 `TOPICTREE_LOCK_WAIT` 和 `GIT_SSH_COMMAND`）會照常傳入。
 - 名為 `chat` 的自訂指令會被回報為內建指令名稱。
 
 ## 資料庫裡有什麼
