@@ -64,7 +64,7 @@ sh go/build.sh bin
 要用官方 Go 映像檔建置，請以唯讀方式掛載原始碼，並在本機寫出執行檔。
 
 ```
-docker run --rm -v "$PWD/go":/src:ro golang:1.27.3 sh /src/build.sh --tar > /tmp/topictree-bin.tar
+docker run --rm -v "$PWD/go":/src:ro golang:1.27.5 sh /src/build.sh --tar > /tmp/topictree-bin.tar
 mkdir -p bin && tar -xf /tmp/topictree-bin.tar -C bin
 ```
 
@@ -72,7 +72,7 @@ release workflow 使用這個映像檔從標籤建置。要重現相同的執行
 
 ## 測試
 
-CI 使用 Go 1.27.3，在 `go/` 執行 `go vet ./...` 和 `go test -race -timeout 30m ./...`。Shell 測試會先建置執行檔，再用 Ubuntu 的 `/bin/sh` 執行。CI 依 C locale 排序案例名稱，將從零開始的索引除以八，按餘數分組。分組測試失敗時，CI 會上傳該組的執行資料夾，內含日誌和失敗的案例。Windows job 執行 `go vet ./...` 和僅限 Windows 的 `chat` 測試（`TestChatWindowsChild`：chat 以子行程等待程式，並以它的結束碼結束）；其餘單元測試和 shell 測試都假設在 Unix 系統上執行。CI 不涵蓋在 Windows 上執行 `chat` 時按 Ctrl-C 的情況。
+CI 使用 Go 1.27.5，在 `go/` 執行 `go vet ./...` 和 `go test -race -timeout 30m ./...`。Shell 測試會先建置執行檔，再用 Ubuntu 的 `/bin/sh` 執行。CI 依 C locale 排序案例名稱，將從零開始的索引除以八，按餘數分組。分組測試失敗時，CI 會上傳該組的執行資料夾，內含日誌和失敗的案例。Windows job 執行 `go vet ./...` 和僅限 Windows 的 `chat` 測試（`TestChatWindowsChild`：chat 以子行程等待程式，並以它的結束碼結束）；其餘單元測試和 shell 測試都假設在 Unix 系統上執行。CI 不涵蓋在 Windows 上執行 `chat` 時按 Ctrl-C 的情況。
 
 macOS workflow（`macos.yml`）在推送到 `main` 時和手動觸發時（Actions → macOS → Run workflow）執行，pull request 不會觸發：一個 job 跑單元測試和腳本測試，案例分四組（同樣的規則，除以四取餘數），因為在 macOS 上測試要久得多（見下文）。發布前確認它在 `main` 上最近一次執行通過；若那次失敗或被取消，就手動執行一次。govulncheck workflow 在 pull request、推送到 `main`、每週一和手動觸發時，用 Go 漏洞資料庫檢查 Go 模組，以及 CI 所用 Go 版本的標準函式庫。
 

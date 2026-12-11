@@ -34,9 +34,9 @@ jobs:
       - name: Build the binaries from the tag's source
         run: |
           mkdir -p bin
-          docker run --rm -v "$PWD/go:/src:ro" golang:1.27.3 sh /src/build.sh --tar > bin.tar
+          docker run --rm -v "$PWD/go:/src:ro" golang:1.27.5 sh /src/build.sh --tar > bin.tar
           tar -xf bin.tar -C bin
-          sum=$(docker run --rm -v "$PWD/go:/src:ro" golang:1.27.3 sh /src/build.sh --sum)
+          sum=$(docker run --rm -v "$PWD/go:/src:ro" golang:1.27.5 sh /src/build.sh --sum)
           for f in bin/topictree-*; do
             grep -q -F "$sum" "$f" || { echo "::error::$f does not carry the source checksum $sum"; exit 1; }
           done
