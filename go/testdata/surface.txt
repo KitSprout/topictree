@@ -11061,6 +11061,8 @@ upgrade.ErrChecksum:
     the download does not match its checksum
 upgrade.ErrNoRelease:
     no such release or file
+upgrade.ErrSwappedNotSynced:
+    the new program is in place but its folder entry may not be on disk yet
 upgrade.Leftovers:
     .
     .new-
@@ -11104,7 +11106,7 @@ upgrade.Stage:
     .new-*
 upgrade.Swap:
     syncing %s: %w
-    the new program is in place but %s could not be synced: %w
+    %w (syncing %s: %v)
     .old
     %s.old-%d
     no free name for the old program beside %s

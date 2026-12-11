@@ -34,6 +34,9 @@ var (
 	ErrNoRelease = errors.New("no such release or file")
 	// ErrChecksum means a downloaded file does not match its checksum.
 	ErrChecksum = errors.New("the download does not match its checksum")
+	// ErrSwappedNotSynced is returned by Swap when the target already holds
+	// the new program but the folder entry may not be on disk yet.
+	ErrSwappedNotSynced = errors.New("the new program is in place but its folder entry may not be on disk yet")
 )
 
 // Limits on what is read; variables so that tests can lower them.
