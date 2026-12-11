@@ -120,7 +120,7 @@ var helpTable = []helpEntry{
 		Notes: []string{
 			"The listing includes refusals and file problems and exits 0.",
 			"Repository definitions come from HEAD for assistants and jobs, and from disk for the user. Disk marks are relative to HEAD.",
-			"Assistants and jobs propose repository command versions that have not been confirmed on this machine.",
+			"Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off.",
 		},
 		Examples: []string{"topictree commands", "topictree commands build-pages"},
 	},
@@ -402,7 +402,7 @@ var helpTable = []helpEntry{
 		Forms: []string{"init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]"}, Group: helpSetup,
 		Summary: "Set up a store folder on this machine and save its path.",
 		Options: []helpOption{
-			{Name: "--dir", Value: "<folder>", Explain: "Use this absolute path for the store folder. Without it, a remote no saved store has is cloned into ~/topictree/<store name>."},
+			{Name: "--dir", Value: "<folder>", Explain: "Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name>; otherwise init works on the saved store."},
 			{Name: "--name", Value: "<store name>", Explain: "Name a new store; it is written into the topictree.yaml init writes. An existing topictree.yaml's name must match."},
 			{Name: "--host", Value: "<name>", Explain: "Give the store folder its machine name using lowercase letters, digits and hyphens."},
 			{Name: "--remote", Value: "<url>", Explain: "Clone this remote, or name the remote of an existing clone."},

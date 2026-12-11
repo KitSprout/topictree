@@ -6,3 +6,4 @@ CLAUDE_CONFIG_DIR=<run>/claude
 TZ=Asia/Taipei
 TT_STORE_DIR=
 TT_TEST_LINK_DIR=<run>/links
+PATH=/usr/bin:/bin

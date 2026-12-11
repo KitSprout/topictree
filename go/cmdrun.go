@@ -480,7 +480,9 @@ func runUserCommand(word string, args []string) int {
 		if err := checkAgentProgram(l, version.Files); err != nil {
 			return report(1, "%s: %v", word, err)
 		}
-		if c.Source == "repository" && !confirmedHas(store.dir, word, version) {
+		// confirm_commands = off in the store's section skips this check;
+		// ask: true below still asks.
+		if confirmOn, _ := confirmFor(store); c.Source == "repository" && confirmOn && !confirmedHas(store.dir, word, version) {
 			reason := "unconfirmed"
 			if confirmedAny(store.dir, word) {
 				reason = "changed"

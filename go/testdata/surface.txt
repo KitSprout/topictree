@@ -2021,6 +2021,9 @@ asStaged3:
     ?
     100644
     100755
+asideNames:
+    .old
+    %s.old-%d
 askClaude:
     Set up Claude Code for TopicTree too: write the personal skill %s and add TopicTree's permission entries to %s (backed up first)? [y/N] 
     skills
@@ -2100,6 +2103,8 @@ batchScratch:
     --
     topictree
     batch
+binaryMarker:
+    topictree init does not take %s; usage:
 binaryName:
     windows
     topictree.exe
@@ -3605,6 +3610,9 @@ commandBool:
     true
 commandByVar:
     TOPICTREE_BY
+commandConfirmCovers:
+    topictree: confirming approves this version of 
+     for any arguments, not only these; ask: true in its definition asks on every call.
 commandDepthVar:
     TOPICTREE_DEPTH
 commandDiscovery:
@@ -3941,6 +3949,13 @@ confirmLine:
      
     topictree confirm 
     '
+confirmOf:
+    on
+    off
+    repository commands: confirmation off (confirm_commands = off in [store "%s"] of %s)
+    %s (confirm_commands = %s on line %d of %s is neither on nor off; read as on)
+confirmOnLine:
+    repository commands: confirmation on
 confirmedAdd:
     %s %s\n
     cannot write %s: %w
@@ -4435,6 +4450,8 @@ eolTextPath:
     .md
     .yaml
     .yml
+errNameTaken:
+    the name is saved already
 errRenameTaken:
     the new name is saved already
 escapeConfirmText:
@@ -5526,7 +5543,7 @@ helpTable:
     List user-defined commands or explain one word.
     The listing includes refusals and file problems and exits 0.
     Repository definitions come from HEAD for assistants and jobs, and from disk for the user. Disk marks are relative to HEAD.
-    Assistants and jobs propose repository command versions that have not been confirmed on this machine.
+    Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off.
     topictree commands
     topictree commands build-pages
     add note --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]
@@ -5730,7 +5747,7 @@ helpTable:
     Set up a store folder on this machine and save its path.
     --dir
     <folder>
-    Use this absolute path for the store folder. Without it, a remote no saved store has is cloned into ~/topictree/<store name>.
+    Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name>; otherwise init works on the saved store.
     --name
     <store name>
     Name a new store; it is written into the topictree.yaml init writes. An existing topictree.yaml's name must match.
@@ -6169,10 +6186,12 @@ initPlan.planCmd:
     store %s's short command would be %s, and %s: choose another with --cmd <word>.%s
 initPlan.save:
     on
+    note: store %s was not saved: store %s is saved in %s at %s now; nothing was written there.%s
     note: store %s was not renamed to store %s: store %s is saved in %s now; nothing was written there.%s
     note: could not save store %s in %s (%v); later calls cannot find it there.%s
     Renamed store %s to store %s in %s, as its %s names it now; the folder stays at %s.
     Saved the store folder's path in %s as store %s, replacing %s, which holds no store folder; later calls read it there.
+    confirm_commands is on again for the new folder (it was %s).
     Saved the store folder's path in %s as store %s; later calls read it there.
     %s
     <command> … works in the primary store
@@ -6985,8 +7004,10 @@ loader.top:
     a tag such as en or zh-Hant
     name
     the store has no name
+    ""
     a store's name
     lowercase letters, digits and hyphens, starting with a letter, at most 30 long (not all), such as personal or home
+    *
     rules
     the store has no rules file
     a file's path in the store
@@ -7097,11 +7118,13 @@ mainTopic:
     topic
     slug
 makeCmd:
+    note: could not renew the command %s in %s (%v); %s works without it.
+    topictree
+     (the old file, which Windows holds open, is removed by a later init)
+    Renewed the command %s, a hard link to topictree in %s: %s %s%s.
     a link
-    windows
     a hard link (after an update of topictree, run topictree init again to renew it)
     note: could not make the command %s in %s (%v); %s works without it.
-    topictree
     Made the command %s, %s to topictree in %s: %s %s.
 manyListField:
     list
@@ -7286,6 +7309,8 @@ nodeText:
      fields=%q
      rec 
      last 
+nonEmpty:
+    %s needs a value; usage: %s
 norm0:
     \n
 normalize:
@@ -8987,6 +9012,7 @@ proposeCommand:
     topictree: proposed %s\n
     topictree: %s: %s\n
     topictree: %s\n
+    repository
 protectedSkillMessages:
     Claude Code: left the hand-pinned old skill %s as it is.
     Run
@@ -9499,7 +9525,9 @@ refuseMissingTaskNeeds:
     --set %s=<value>
     the task is %s and has no %s. Fix: %s %s.\nNothing written.
 refuseNames:
-    the repository's %s cannot be read, so topictree init cannot tell the store's name: %s Correct it in the repository, then run topictree init again.%s
+    Correct it in the repository, then run topictree init again.
+    Convert the store to format 3 outside TopicTree, then write format: 3 and run topictree init again.
+    the repository's %s cannot be read, so topictree init cannot tell the store's name: %s %s%s
     the repository's %s gives name: %s, which is not a store's name: lowercase letters, digits and hyphens, starting with a letter, at most 30 long (not all), such as personal or home; correct it in the repository, then run topictree init again.%s
     names it 
     gives it no name, which makes it store main
@@ -9548,6 +9576,9 @@ renameLine:
     now names it 
     now gives it no name, which makes it store main
     store %s's %s %s; topictree init --store %s --host %s renames it here (the folder stays where it is).
+renewStaleLink:
+    every name %s.old… is taken
+    %v; and %s could not be put back (%v): it is at %s
 renumber:
     rebase
     HEAD
@@ -9811,6 +9842,8 @@ say:
 sayMergeConfirms:
     On %s each of these would need the user's confirmation; on this branch it passes, and the user's merge of the pull request confirms it:
       %s
+sayWouldConvert:
+    %s is in the format before 0.14.0; topictree setup claude without --check converts it to the sectioned format, keeping the file before in backups/.
 scanCache.flush:
     \n
 scanCache.leak:
@@ -10016,8 +10049,10 @@ shortCmdLines:
     short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; topictree works without it
     short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; choose another with %s --cmd <word>
     short command %s: missing from %s; %s makes it again
+    short command %s: made in %s, which is not on the PATH; add %s to PATH or use topictree
     short command %s: %s runs %s from the PATH, another program, not the link in %s
     short command %s: %s is a link to %s, not to this topictree; remove the link, then %s makes it again%s
+    short command %s: %s is a topictree of another version; %s renews it
     short command %s: %s is another file, not topictree; move it away, then %s makes it again%s
 showUserCommandHelp:
     %s
@@ -10852,6 +10887,7 @@ unreadSettings:
     top
     format-not3
     %s:%d: %s
+    :1: the file holds no settings (it is empty or holds only comments).
      is not valid YAML.
 unreadableCommands:
     commands-unreadable
@@ -10941,6 +10977,8 @@ userconf.ConversionProblem:
     the config file %s cannot be read (%v); TopicTree runs as if it held no settings
     \n
      
+userconf.File.Folders:
+    store_dir
 userconf.File.Pairs:
     \x00
     primary
@@ -10954,6 +10992,7 @@ userconf.File.Render:
      = 
     [
     ]
+    folder = 
     folder
     command
     confirm_commands
@@ -11242,6 +11281,8 @@ wholeFile:
     pass the whole corrected file on stdin through a quoted heredoc: topictree repair <id or path> <<'EOF' (the file) EOF. Nothing written.
     the corrected file is empty. Nothing written.
     \n
+windowsLinks:
+    windows
 withBox:
      \t
     %s has no line '%s', the heading of that checkbox section; add the line by hand and check the page in with topictree checkin %s
@@ -11562,6 +11603,7 @@ chat_windows.go: errors os os/exec os/signal
 check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp slices sort strings topictree/internal/gitrun
 cmdcheck.go: bytes encoding/json errors fmt io os os/exec path/filepath slices sort strconv strings time
 cmdconfirmed.go: fmt maps os path/filepath slices strings topictree/internal/atomicfile
+confirmswitch.go: fmt path/filepath topictree/internal/userconf
 cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io regexp strconv strings time unicode
 cmdkinds.go: fmt io strings unicode/utf8
 cmdlist.go: fmt maps path/filepath slices strconv strings unicode unicode/utf8
@@ -11573,7 +11615,7 @@ cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
 commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/gitrun topictree/internal/userconf
 commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath
-internal/userconf/format.go: fmt path/filepath regexp sort strings
+internal/userconf/format.go: fmt path/filepath regexp sort strconv strings
 internal/userconf/io.go: fmt os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
 internal/atomicfile/atomicfile.go: os path/filepath runtime
 internal/gitrun/gitrun.go: bytes context errors fmt os os/exec runtime strconv strings time unicode/utf8
@@ -11621,6 +11663,7 @@ skill_install.go: bytes encoding/json fmt maps os path path/filepath slices stri
 skill_templates.go: bytes fmt os path/filepath strings topictree/internal/atomicfile
 skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
 source.go: fmt golang.org/x/text/unicode/norm os path slices sort strconv strings time topictree/internal/gitrun
+stalelink.go: bytes errors fmt io/fs os
 stateneeds.go: fmt strings
 stdin.go: fmt os time
 stdin_other.go: os
@@ -11810,7 +11853,7 @@ The listing includes refusals and file problems and exits 0.
 
 Repository definitions come from HEAD for assistants and jobs, and from disk for the user. Disk marks are relative to HEAD.
 
-Assistants and jobs propose repository command versions that have not been confirmed on this machine.
+Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off.
 
 Examples
   topictree commands
@@ -12281,7 +12324,7 @@ Examples
 Set up a store folder on this machine and save its path.
 
 Options
-  --dir <folder> — Use this absolute path for the store folder. Without it, a remote no saved store has is cloned into ~/topictree/<store name>.
+  --dir <folder> — Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name>; otherwise init works on the saved store.
   --name <store name> — Name a new store; it is written into the topictree.yaml init writes. An existing topictree.yaml's name must match.
   --host <name> — Give the store folder its machine name using lowercase letters, digits and hyphens.
   --remote <url> — Clone this remote, or name the remote of an existing clone.

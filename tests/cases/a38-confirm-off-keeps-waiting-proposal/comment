@@ -1,0 +1,1 @@
+A command proposal made while confirmation was on stays confirmable after confirm_commands is set off, and an assistant's checkin of an edit to the commands file is still proposed.

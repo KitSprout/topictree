@@ -281,9 +281,10 @@ func chatSameName(a, b string) bool {
 	return a == b
 }
 
-// chatStores are the store folders chat keeps away from: every store of the
-// config file, read strictly (a file that cannot be read refuses), and the
-// folders the store variables name.
+// chatStores are the store folders chat keeps away from: every folder the
+// config file names for a store (both of a store refused for two, a store_dir
+// kept beside a different store main), read strictly (a file that cannot be
+// read refuses), and the folders the store variables name.
 func chatStores(argv0 string) ([]string, error) {
 	_ = argv0 // a short command's store is one of the config file's
 	var out []string
@@ -292,9 +293,7 @@ func chatStores(argv0 string) ([]string, error) {
 		if err != nil {
 			return nil, fmt.Errorf("cannot read %s, which chat needs to keep away from this machine's store folders. Make it readable.", userconf.Path())
 		}
-		for _, s := range storesOf(f) {
-			out = append(out, s.dir)
-		}
+		out = append(out, f.Folders()...)
 	}
 	for _, v := range []string{storeDirEnv, commandStoreDirVar} {
 		if d := os.Getenv(v); d != "" {

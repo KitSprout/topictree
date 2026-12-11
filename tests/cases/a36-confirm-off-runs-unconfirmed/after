@@ -1,0 +1,7 @@
+set -eu
+test -f "$1/ran"
+test ! -d "$1/.git/topictree/proposals" || test -z "$(ls "$1/.git/topictree/proposals")"
+test ! -s "$1/.git/topictree/confirmed-commands"
+. "$(dirname "$0")/../../stores-lib.sh"
+config
+TT_STORE_DIR="$1" sh "$TT" status | grep '^repository commands: ' | sed "s|$XDG_CONFIG_HOME|<config>|"

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -344,5 +345,47 @@ func TestUpdateDanglingLink(t *testing.T) {
 	}
 	if fi, err := os.Lstat(p); err != nil || fi.Mode()&os.ModeSymlink == 0 {
 		t.Errorf("the link was replaced: %v %v", fi, err)
+	}
+}
+
+// Folders names every folder the file gives a store: both folder lines of a
+// store refused for them, a store_dir kept beside a different store.main, and
+// a section's folder a later old-style key overrides.
+func TestFoldersNamesEveryStoreFolder(t *testing.T) {
+	for name, c := range map[string]struct {
+		text string
+		want []string
+	}{
+		"two folder lines":            {"[store \"work\"]\nfolder = /p/a\nfolder = /p/b\n", []string{"/p/a", "/p/b"}},
+		"store_dir beside store.main": {"store.main=/p/a\nstore_dir=/p/b\n", []string{"/p/a", "/p/b"}},
+		"store_dir in [unknown]":      {"[store \"main\"]\nfolder = /p/a\n\n[unknown]\nstore_dir = /p/b\n", []string{"/p/a", "/p/b"}},
+		"store_dir appended":          {"[store \"main\"]\nfolder = /p/a\nstore_dir=/p/b\n", []string{"/p/a", "/p/b"}},
+		"store.x appended":            {"[store \"x\"]\nfolder = /p/a\n[log]\nstore.x=/p/b\n", []string{"/p/a", "/p/b"}},
+		"one store":                   {"[store \"x\"]\nfolder = /p/a\n", []string{"/p/a"}},
+	} {
+		f, _ := Parse(c.text)
+		got := f.Folders()
+		sort.Strings(got)
+		if strings.Join(got, " ") != strings.Join(c.want, " ") {
+			t.Errorf("%s: Folders() = %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+// A write that does not touch a store refused for two folder lines keeps
+// both lines, so the refusal stays until the user keeps one.
+func TestUpdateKeepsTwoFolderLines(t *testing.T) {
+	p := home(t)
+	os.WriteFile(p, []byte("[store \"work\"]\n# where\nfolder = /p/a\nfolder = /p/b\nfolder = /p/a\n"), 0o644)
+	if _, err := Update(func(f *File) error { f.Set("log", "usage", "off"); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	f, _ := Parse(string(b))
+	if f.StoreErr("work") == "" || !strings.Contains(string(b), "# where\nfolder = /p/b\nfolder = /p/a\n") {
+		t.Errorf("after the write:\n%s", b)
+	}
+	if s, _ := f.Store("work"); s.Folder != "/p/a" {
+		t.Errorf("folder %q, want the last line's /p/a", s.Folder)
 	}
 }

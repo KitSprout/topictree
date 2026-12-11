@@ -55,3 +55,26 @@ func TestWriteDurable(t *testing.T) {
 		t.Errorf("leftovers: %v", ents)
 	}
 }
+
+// The mode is set before the temporary file is synced, so the sync that makes
+// the content durable carries the mode too.
+func TestWriteDurableModeBeforeSync(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file modes are not Unix permissions on Windows")
+	}
+	var at os.FileMode
+	syncFile = func(f *os.File) error {
+		if fi, err := f.Stat(); err == nil {
+			at = fi.Mode().Perm()
+		}
+		return f.Sync()
+	}
+	t.Cleanup(func() { syncFile = (*os.File).Sync })
+	p := filepath.Join(t.TempDir(), "f")
+	if err := WriteDurable(p, []byte("new"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if at != 0o640 {
+		t.Errorf("mode at the sync %v, want 0640", at)
+	}
+}

@@ -1,4 +1,5 @@
 topictree 0.13.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
+repository commands: confirmation on
 remote: origin is set
 automatic sync: on
 last fetch: <seconds> s ago

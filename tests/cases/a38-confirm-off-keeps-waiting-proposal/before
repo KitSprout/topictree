@@ -1,0 +1,12 @@
+set -eu
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+code=0
+PATH=/bin:/usr/bin CLAUDECODE=1 sh "$TT" plain 2>"$R/propose.err" || code=$?
+[ "$code" -eq 1 ]
+sed -n 's/^topictree: proposed //p' "$R/propose.err" >"$R/proposal-id"
+test -s "$R/proposal-id"
+sed -n '/^store /,/^topictree confirm /{ /^topictree confirm /!{ /^topictree: confirming approves /!p; }; }' "$R/propose.err" >"$R/proposal-text"
+test -s "$R/proposal-text"
+c="$XDG_CONFIG_HOME/topictree/config"
+sed 's/^confirm_commands = on$/confirm_commands = off/' "$c" >"$c.tmp" && mv "$c.tmp" "$c"

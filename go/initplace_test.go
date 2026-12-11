@@ -143,8 +143,7 @@ func TestPlanInitRenames(t *testing.T) {
 	for _, withDir := range []bool{false, true} {
 		isolateConfig(t)
 		resetStoreChoice(t)
-		links := t.TempDir()
-		t.Setenv("TT_TEST_LINK_DIR", links)
+		links := isolateLinks(t)
 		d := t.TempDir()
 		a := storeFolderAt(t, filepath.Join(d, "a"))
 		b := storeFolderAt(t, filepath.Join(d, "b"))
@@ -188,7 +187,7 @@ func TestPlanInitRenames(t *testing.T) {
 func TestSaveRenameTaken(t *testing.T) {
 	isolateConfig(t)
 	resetStoreChoice(t)
-	t.Setenv("TT_TEST_LINK_DIR", t.TempDir())
+	isolateLinks(t)
 	d := t.TempDir()
 	a, b := filepath.Join(d, "a"), filepath.Join(d, "b")
 	text := "[store \"main\"]\nfolder = " + a + "\nconfirm_commands = on\n\n[store \"home\"]\nfolder = " + b + "\nconfirm_commands = on\n"
@@ -207,7 +206,7 @@ func TestSaveRenameTaken(t *testing.T) {
 func TestRenamePrimarySaysOnce(t *testing.T) {
 	isolateConfig(t)
 	resetStoreChoice(t)
-	t.Setenv("TT_TEST_LINK_DIR", t.TempDir())
+	isolateLinks(t)
 	d := t.TempDir()
 	a := storeFolderAt(t, filepath.Join(d, "a"))
 	b := storeFolderAt(t, filepath.Join(d, "b"))
@@ -296,7 +295,7 @@ func TestPlaceCloneRefusesUnreadableSettings(t *testing.T) {
 func TestPlanInitNoRenameWithoutName(t *testing.T) {
 	isolateConfig(t)
 	resetStoreChoice(t)
-	t.Setenv("TT_TEST_LINK_DIR", t.TempDir())
+	isolateLinks(t)
 	d := t.TempDir()
 	a := storeFolderAt(t, filepath.Join(d, "a"))
 	writeConfig(t, "[store \"work\"]\nfolder = "+a+"\ncommand = ttw\n")
@@ -309,15 +308,16 @@ func TestPlanInitNoRenameWithoutName(t *testing.T) {
 	}
 }
 
-// init refuses a topictree.yaml it cannot read (not valid YAML, not a plain
-// file, or no key: value mapping at its top) only where the name matters: the
+// init refuses a topictree.yaml whose name it cannot read (not valid YAML, no
+// key: value mapping at its top, empty or comments only, or no format: 3)
+// only where the name matters: the
 // folder is a saved store's, a default placement needs the name for the
 // folder, or --name is to be compared with it. A store not saved yet in a
 // folder the user named is set up as it was, for check and done to repair.
 func TestRefuseNamesUnreadable(t *testing.T) {
 	isolateConfig(t)
 	resetStoreChoice(t)
-	t.Setenv("TT_TEST_LINK_DIR", t.TempDir())
+	isolateLinks(t)
 	d := t.TempDir()
 	saved := storeFolderAt(t, filepath.Join(d, "saved"))
 	unsaved := storeFolderAt(t, filepath.Join(d, "unsaved"))
@@ -330,6 +330,8 @@ func TestRefuseNamesUnreadable(t *testing.T) {
 		{"scalar", "just words\n"},
 		{"no-format", "owners: [a@example.invalid]\nname: work\n"},
 		{"format2", "format: 2\nowners: [a@example.invalid]\nname: work\n"},
+		{"empty", ""},
+		{"comments", "# settings to come\n\n"},
 	} {
 		for _, c := range []struct {
 			dir     string
@@ -357,14 +359,19 @@ func TestRefuseNamesUnreadable(t *testing.T) {
 			if c.refused && !strings.Contains(msg, "cannot be read, so topictree init cannot tell the store's name: topictree.yaml:") {
 				t.Errorf("%s: refusal %q", tc.kind, msg)
 			}
+			// a store without format: 3 is converted outside TopicTree, not corrected
+			if notThree := tc.kind == "no-format" || tc.kind == "format2"; c.refused && notThree != strings.Contains(msg, "Convert the store to format 3 outside TopicTree, then write format: 3 and run topictree init again.") {
+				t.Errorf("%s: refusal %q", tc.kind, msg)
+			}
 		}
 	}
 }
 
 // status says nothing of a rename when the shown store's topictree.yaml holds
-// no key: value mapping, or no format: 3: its name was not read.
-func TestRenameLineTopNotMapping(t *testing.T) {
-	for _, text := range []string{"- format: 3\n- name: work\n", "owners: [a@example.invalid]\nname: other\n"} {
+// no key: value mapping, nothing but comments, or no format: 3: its name was
+// not read.
+func TestRenameLineNameUnread(t *testing.T) {
+	for _, text := range []string{"- format: 3\n- name: work\n", "# settings to come\n", "owners: [a@example.invalid]\nname: other\n"} {
 		renameLineUnread(t, text)
 	}
 }
@@ -391,8 +398,7 @@ func renameLineUnread(t *testing.T, text string) {
 func TestPlanCmdDefaultTaken(t *testing.T) {
 	isolateConfig(t)
 	resetStoreChoice(t)
-	links := t.TempDir()
-	t.Setenv("TT_TEST_LINK_DIR", links)
+	links := isolateLinks(t)
 	d := t.TempDir()
 	a := storeFolderAt(t, filepath.Join(d, "a"))
 	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\nconfirm_commands = on\n")
@@ -433,12 +439,64 @@ func TestPlanCmdDefaultTaken(t *testing.T) {
 func TestPlanCmdLeftHint(t *testing.T) {
 	isolateConfig(t)
 	resetStoreChoice(t)
-	t.Setenv("TT_TEST_LINK_DIR", t.TempDir())
+	isolateLinks(t)
 	d := t.TempDir()
 	a := storeFolderAt(t, filepath.Join(d, "work"))
 	hint := " The clone is left there; run topictree init again, adding --dir " + a + "."
 	msg := refusalOf(t, func() { planInit(a, true, "work", true, false, true, "tt", hint) })
 	if !strings.HasPrefix(msg, "--cmd tt cannot be store work's command") || !strings.HasSuffix(msg, hint) {
 		t.Errorf("refusal %q", msg)
+	}
+}
+
+// save takes over a gone store's section only while it still holds the folder
+// planInit found gone: a store of that name another init saved meanwhile at
+// another folder is kept, and nothing is written.
+func TestSaveReplacedTakenMeanwhile(t *testing.T) {
+	for _, rename := range []string{"", "main"} {
+		isolateConfig(t)
+		resetStoreChoice(t)
+		isolateLinks(t)
+		d := t.TempDir()
+		a, b, gone := filepath.Join(d, "a"), filepath.Join(d, "b"), filepath.Join(d, "gone")
+		text := "[store \"home\"]\nfolder = " + b + "\nconfirm_commands = on\n"
+		if rename != "" {
+			text = "[store \"main\"]\nfolder = " + a + "\nconfirm_commands = on\n\n" + text
+		}
+		writeConfig(t, text)
+		out := stdoutOf(t, "", func() { initPlan{name: "home", withDir: true, rename: rename, replaced: gone}.save(a) })
+		if got := readConfig(t); got != text {
+			t.Errorf("rename %q: config changed:\n%s", rename, got)
+		}
+		if !strings.Contains(out, "store home is saved in") || !strings.Contains(out, "nothing was written there") {
+			t.Errorf("rename %q: said:\n%s", rename, out)
+		}
+	}
+}
+
+// init taking over a gone store's section writes confirm_commands = on for
+// the new folder, which may be another repository, and says so when the old
+// section had another value; its short command is kept.
+func TestSaveReplacedConfirmsAgain(t *testing.T) {
+	for _, tc := range []struct{ old, note string }{
+		{"confirm_commands = off\n", "confirm_commands is on again for the new folder (it was off)"},
+		{"confirm_commands = maybe\n", "confirm_commands is on again for the new folder (it was maybe)"},
+		{"confirm_commands = on\n", ""},
+		{"", ""},
+	} {
+		isolateConfig(t)
+		resetStoreChoice(t)
+		isolateLinks(t)
+		d := t.TempDir()
+		a, gone := filepath.Join(d, "a"), filepath.Join(d, "gone")
+		writeConfig(t, "[store \"home\"]\nfolder = "+gone+"\ncommand = tth\n"+tc.old)
+		out := stdoutOf(t, "", func() { initPlan{name: "home", withDir: true, replaced: gone}.save(a) })
+		want := "[store \"home\"]\nfolder = " + a + "\ncommand = tth\nconfirm_commands = on\n"
+		if got := readConfig(t); !strings.HasSuffix(got, want) {
+			t.Errorf("old %q: config:\n%s\nwant it to end with:\n%s", tc.old, got, want)
+		}
+		if tc.note != "" && !strings.Contains(out, tc.note) || tc.note == "" && strings.Contains(out, "on again") {
+			t.Errorf("old %q: said:\n%s", tc.old, out)
+		}
 	}
 }

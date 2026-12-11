@@ -1,0 +1,13 @@
+store home: exit 1
+topictree: plain: "Run, then exit 3"
+topictree: not yet confirmed on this machine
+store "home" "<store>"
+[store "home"]
+folder = <store>
+command = tth
+confirm_commands = on
+
+[store "work"]
+folder = <run>/work
+command = ttw
+confirm_commands = off

@@ -1,5 +1,7 @@
 topictree 0.13.0 (source <source>); store folder: <store> (from [store "main"] in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
+repository commands: confirmation on
 short command tt: tt runs <run>/other/tt from the PATH, another program, not the link in <run>/links
+short command ttm: made in <run>/links, which is not on the PATH; add <run>/links to PATH or use topictree
 remote: origin is set
 automatic sync: on
 last fetch: <seconds> s ago

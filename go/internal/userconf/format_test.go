@@ -298,7 +298,7 @@ func TestSettersAndRename(t *testing.T) {
 
 func TestUnknownHeaders(t *testing.T) {
 	f, _ := Parse("[weird]\na = 1\n[store \"Bad\"]\nfolder = /p\n[identity]\nrelative = x\n")
-	if f.Get("unknown", "weird.a") != "1" || f.Get("unknown", `store "Bad".folder`) != "/p" || f.Get("unknown", "identity.relative") != "x" {
+	if f.Get("unknown", `"weird".a`) != "1" || f.Get("unknown", `"store \"Bad\"".folder`) != "/p" || f.Get("unknown", "identity.relative") != "x" {
 		t.Errorf("pairs %q", f.Pairs())
 	}
 	if len(f.Warnings()) != 5 {
@@ -344,7 +344,7 @@ func TestUnknownKeysVerbatim(t *testing.T) {
 	}
 	f, _ = Parse("[store]\nx = /p\n")
 	g, _ = Parse(f.Render())
-	if len(g.Stores()) != 0 || g.Get("unknown", "store.x") != "/p" {
+	if len(g.Stores()) != 0 || g.Get("unknown", `"store".x`) != "/p" {
 		t.Errorf("hand-made: %q", g.Pairs())
 	}
 	f, _ = Parse("store.Bad=/p\n")
@@ -430,5 +430,23 @@ func TestFolderlessWarningNamesRightKey(t *testing.T) {
 	f, _ = Parse("cmd.=tt\n")
 	if w := f.Warnings(); len(w) != 1 || !strings.Contains(w[0], "no store_dir") {
 		t.Errorf("%q", w)
+	}
+}
+
+// Keys of two unknown headers stay apart in [unknown], through a write too:
+// [x] y.z and [x.y] z are two keys.
+func TestUnknownHeadersStayApart(t *testing.T) {
+	f, _ := Parse("[x]\ny.z = 1\n[x.y]\nz = 2\n")
+	for _, w := range f.Warnings() {
+		if strings.Contains(w, "twice") {
+			t.Errorf("warning %q", w)
+		}
+	}
+	g, _ := Parse(f.Render())
+	if d := firstDiff(f.Pairs(), g.Pairs()); d != "" {
+		t.Errorf("render lost %s:\n%s", d, f.Render())
+	}
+	if n := len(g.Keys("unknown")); n != 2 {
+		t.Errorf("[unknown] holds %d keys after a write:\n%s", n, f.Render())
 	}
 }

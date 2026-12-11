@@ -1,0 +1,5 @@
+[store "main"]
+folder = <store>
+command = ttm
+confirm_commands = off
+repository commands: confirmation off (confirm_commands = off in [store "main"] of <config>/topictree/config)

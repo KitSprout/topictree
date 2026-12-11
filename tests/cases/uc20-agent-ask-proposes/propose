@@ -9,5 +9,5 @@ PATH="${2:-/bin:/usr/bin}" TT_STORE_DIR="$store" TOPICTREE_JOB=preview TT_TEST_N
 [ "$code" -eq 1 ]
 sed -n 's/^topictree: proposed //p' "$run/propose.err" >"$run/proposal-id"
 test -s "$run/proposal-id"
-sed -n '/^store /,/^topictree confirm /{ /^topictree confirm /!p; }' "$run/propose.err" >"$run/proposal-text"
+sed -n '/^store /,/^topictree confirm /{ /^topictree confirm /!{ /^topictree: confirming approves /!p; }; }' "$run/propose.err" >"$run/proposal-text"
 test -s "$run/proposal-text"

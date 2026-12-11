@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+remote_store "" "$R/work.git"

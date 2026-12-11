@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -50,6 +51,7 @@ type File struct {
 	secs       map[string]*sect
 	warns      []string
 	rewrite    bool
+	named      []string // every store folder the text gave, used or not
 }
 
 const (
@@ -300,7 +302,8 @@ func (p *parser) unknown(key, val string, pre []string) {
 	case "pr", "identity":
 		key = p.cur.kind + "." + key
 	case "other":
-		key = p.cur.name + "." + key
+		// the header in quotes, so that [x] y.z and [x.y] z stay two keys
+		key = strconv.Quote(p.cur.name) + "." + key
 	}
 	f.warn("unknown key %s; kept under [unknown]", key)
 	f.setItem(secUnknown, key, val, pre)
@@ -321,6 +324,7 @@ func (p *parser) oldKey(key, val string, pre []string) bool {
 		if val != "" {
 			p.dup(key)
 			p.storeDir, p.sdPre = val, pre
+			f.named = append(f.named, val)
 		}
 	case strings.HasPrefix(key, "store."):
 		rewrite()
@@ -330,6 +334,7 @@ func (p *parser) oldKey(key, val string, pre []string) bool {
 		} else {
 			p.dup(key)
 			p.oldStore = append(p.oldStore, oldStoreKey{key, n, val, false, pre})
+			f.named = append(f.named, val)
 		}
 	case strings.HasPrefix(key, "cmd."):
 		rewrite()
@@ -380,6 +385,7 @@ func (p *parser) assign(no int, key, val string, pre []string) {
 		}
 		switch key {
 		case "folder":
+			f.named = append(f.named, val)
 			if s.Folder != "" {
 				f.warn("store %s has folder set twice", s.Name)
 			}
@@ -562,6 +568,29 @@ func (f *File) StoreErr(name string) string {
 	return fmt.Sprintf("store %s has two different folders in the config file: %s", name, strings.Join(s.folders, " and "))
 }
 
+// Folders lists every store folder the file names, each once: the stores'
+// folders, both folders of a store refused for two (StoreErr), a store_dir
+// kept under [unknown] beside a different store main, and a folder a later
+// old-style key overrode as the text was read. Chat keeps away from all of
+// them.
+func (f *File) Folders() []string {
+	all := append([]string(nil), f.named...)
+	for _, n := range f.storeNames() {
+		all = append(all, f.stores[n].folders...)
+		all = append(all, f.stores[n].Folder)
+	}
+	all = append(all, f.Get(secUnknown, "store_dir"))
+	var out []string
+	seen := map[string]bool{}
+	for _, d := range all {
+		if d != "" && !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 // PutStore adds a store, or replaces the one of that name in place (its
 // comments stay). A name a store cannot have is ignored.
 func (f *File) PutStore(s Store) {
@@ -710,10 +739,17 @@ func (f *File) Render() string {
 	for _, n := range f.storeNames() {
 		s := f.stores[n]
 		var b strings.Builder
+		// a store refused for two folders keeps both lines, the folder in
+		// use last, so that the refusal stays until the user keeps one
+		fpre := s.fpre
+		for _, d := range s.otherFolders() {
+			b.WriteString(lines(fpre, "folder = "+d))
+			fpre = nil
+		}
 		for _, kv := range []struct {
 			k, v string
 			pre  []string
-		}{{"folder", s.Folder, s.fpre}, {"command", s.Command, s.cpre}, {"confirm_commands", s.ConfirmCommands, s.ccpre}} {
+		}{{"folder", s.Folder, fpre}, {"command", s.Command, s.cpre}, {"confirm_commands", s.ConfirmCommands, s.ccpre}} {
 			if kv.v != "" {
 				b.WriteString(lines(kv.pre, kv.k+" = "+kv.v))
 			}
@@ -748,6 +784,9 @@ func (f *File) Pairs() []string {
 	for n, s := range f.stores {
 		sec := `store "` + n + `"`
 		add(sec, "folder", s.Folder)
+		for _, d := range s.otherFolders() {
+			add(sec, "folder", d)
+		}
 		add(sec, "command", s.Command)
 		add(sec, "confirm_commands", s.ConfirmCommands)
 	}
@@ -812,6 +851,21 @@ func (s *sect) itemsOrNil() []item {
 	for _, it := range s.items {
 		if it.val != "" {
 			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// otherFolders are the folders of a store refused for two besides the one in
+// use.
+func (s *sstore) otherFolders() []string {
+	if len(s.folders) < 2 {
+		return nil
+	}
+	var out []string
+	for _, d := range s.folders {
+		if d != s.Folder {
+			out = append(out, d)
 		}
 	}
 	return out

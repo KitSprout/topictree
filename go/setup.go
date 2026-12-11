@@ -34,7 +34,11 @@ func cmdSetup(args []string) {
 		} else if len(args) != 1 {
 			die("usage: %s", setupUsage)
 		}
-		convertConfig()
+		if mode == "--check" {
+			sayWouldConvert()
+		} else {
+			convertConfig()
+		}
 		stores := skillStores("")
 		copy := ""
 		if len(stores) == 0 || os.Getenv(storeDirEnv) != "" || callStore.given {
@@ -59,7 +63,7 @@ func cmdSetup(args []string) {
 }
 
 // convertConfig brings an old-format config file to the sectioned format, as
-// every form of setup claude does first; a failure is a note, and TopicTree
+// setup claude and setup claude --skills do first; a failure is a note, and TopicTree
 // keeps reading the file as it is.
 func convertConfig() {
 	backup, err := userconf.Convert()
@@ -68,6 +72,19 @@ func convertConfig() {
 		return
 	}
 	saidConverted(backup)
+}
+
+// sayWouldConvert is setup claude --check's word on an old-format config
+// file, which it leaves as it is: setup claude without --check converts it.
+// A file that would not convert safely is named by every run already.
+func sayWouldConvert() {
+	b, err := os.ReadFile(userconf.Path())
+	if err != nil || userconf.ConversionProblem() != "" {
+		return
+	}
+	if _, old := userconf.Parse(string(b)); old {
+		say("%s is in the format before 0.14.0; topictree setup claude without --check converts it to the sectioned format, keeping the file before in backups/.", userconf.Path())
+	}
 }
 
 // claudeConfigFolder is the Claude Code config folder in use, which must

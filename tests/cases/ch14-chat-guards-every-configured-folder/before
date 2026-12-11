@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../chat-lib.sh"
+fake_assistant
+mkdir -p "$R/one/talk" "$R/two/talk" "$R/three/talk" "$CLAUDE_CONFIG_DIR"
+mkdir -p "$XDG_CONFIG_HOME/topictree"
+printf '[store "work"]\nfolder = %s\nfolder = %s\n' "$R/one" "$R/two" >"$XDG_CONFIG_HOME/topictree/config"
+chat_yaml "$R/one/talk" "[$FAKE]"

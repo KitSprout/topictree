@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+remote_store '*a' "$R/alias.git"
+sed -i.bak 's/^timezone: /timezone: \&a /' "$R/alias.git.seed/topictree.yaml" && rm -f "$R/alias.git.seed/topictree.yaml.bak"
+git -C "$R/alias.git.seed" -c user.name=seed -c user.email=seed@example.invalid commit -q -am "name as an alias"
+git -C "$R/alias.git.seed" push -q "$R/alias.git" main
+remote_store '""' "$R/empty.git"

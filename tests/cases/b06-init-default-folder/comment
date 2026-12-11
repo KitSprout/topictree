@@ -1,1 +1,1 @@
-init without --dir clones a remote no saved store has into a temporary folder in ~/topictree (made if missing), renames it to the name its topictree.yaml gives, and saves it as that store with confirm_commands = on; no temporary folder is left.
+init without --dir clones a --remote that no saved store uses into a temporary folder in ~/topictree (made if missing), renames it to the name its topictree.yaml gives, and saves it as that store with confirm_commands = on; no temporary folder is left.

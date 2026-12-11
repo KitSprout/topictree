@@ -372,6 +372,8 @@ func cmdStatus(args []string) {
 	if l := storesLine(); l != "" {
 		say("%s", l)
 	}
+	_, confirmLine := confirmFor(chooseStore())
+	say("%s", confirmLine)
 	if l := renameLine(st.host); l != "" {
 		say("%s", l)
 	}
@@ -547,18 +549,27 @@ func parseInit(args []string) initOpts {
 		case "--owner":
 			o.owners = append(o.owners, val())
 		case "--dir":
-			o.dir = val()
+			o.dir = nonEmpty(a, val())
 		case "--primary":
 			o.primary = true
 		case "--cmd":
-			o.cmd = val()
+			o.cmd = nonEmpty(a, val())
 		case "--name":
-			o.name = val()
+			o.name = nonEmpty(a, val())
 		default:
 			die("topictree init does not take %s; usage: %s", a, initUsage)
 		}
 	}
 	return o
+}
+
+// nonEmpty refuses an empty value for an init option that would otherwise
+// read as not given.
+func nonEmpty(opt, v string) string {
+	if v == "" {
+		die("%s needs a value; usage: %s", opt, initUsage)
+	}
+	return v
 }
 
 func cmdInit(args []string) {
@@ -907,14 +918,18 @@ func unreadSettings(s *Settings) string {
 			return fmt.Sprintf("%s:%d: %s", p.Path, p.Line, p.Msg)
 		}
 	}
+	if s.Empty {
+		return settingsFile + ":1: the file holds no settings (it is empty or holds only comments)."
+	}
 	return settingsFile + " is not valid YAML."
 }
 
 // unreadName says whether topictree.yaml's name could not be read: the file
 // is not valid YAML, not a plain file, holds no key: value mapping at its
-// top (a list or a lone value), or has no format: 3 (it is not read further).
+// top (a list or a lone value), is empty or holds only comments, or has no
+// format: 3 (it is not read further).
 func unreadName(s *Settings) bool {
-	if s.Broken || s.NotPlain != "" || s.NotFormat3 {
+	if s.Broken || s.NotPlain != "" || s.NotFormat3 || s.Empty {
 		return true
 	}
 	for _, p := range s.Problems {
@@ -951,7 +966,11 @@ func unreadRefused(deflt bool, dir string) bool {
 func refuseNames(s *Settings, given, left string, refuseUnread bool) {
 	if unreadName(s) {
 		if refuseUnread || given != "" {
-			die("the repository's %s cannot be read, so topictree init cannot tell the store's name: %s Correct it in the repository, then run topictree init again.%s", settingsFile, unreadSettings(s), left)
+			fix := "Correct it in the repository, then run topictree init again."
+			if s.NotFormat3 && !s.Broken && s.NotPlain == "" {
+				fix = "Convert the store to format 3 outside TopicTree, then write format: 3 and run topictree init again."
+			}
+			die("the repository's %s cannot be read, so topictree init cannot tell the store's name: %s %s%s", settingsFile, unreadSettings(s), fix, left)
 		}
 		return
 	}

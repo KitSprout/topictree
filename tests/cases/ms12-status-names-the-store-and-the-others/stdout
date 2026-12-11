@@ -1,5 +1,8 @@
 topictree 0.13.0 (source <source>); store folder: <store> (from [store "personal"] in <run>/home/Library/Application Support/topictree/config, the primary store); host: nas; branch: dev
 store: personal (primary); the other stores on this machine: store home at <run>/home-store (a command names one with --store <name> after its word)
+repository commands: confirmation on
+short command tt: made in <run>/links, which is not on the PATH; add <run>/links to PATH or use topictree
+short command ttp: made in <run>/links, which is not on the PATH; add <run>/links to PATH or use topictree
 remote: origin is set
 automatic sync: on
 last fetch: <seconds> s ago

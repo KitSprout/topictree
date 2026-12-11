@@ -1,0 +1,170 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+)
+
+const testMarker = "xx topictree init does not take %s; usage: yy"
+
+func TestIsTopicTreeBinary(t *testing.T) {
+	d := t.TempDir()
+	with := filepath.Join(d, "with")
+	without := filepath.Join(d, "without")
+	if err := os.WriteFile(with, []byte("\x00\x01"+testMarker+"\x02"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(without, []byte("some other program"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !isTopicTreeBinary(with) {
+		t.Error("a file holding the marker is a topictree binary")
+	}
+	if isTopicTreeBinary(without) {
+		t.Error("a file without the marker is not")
+	}
+	if isTopicTreeBinary(filepath.Join(d, "missing")) {
+		t.Error("a missing file is not")
+	}
+	if runtime.GOOS != "windows" {
+		ln := filepath.Join(d, "ln")
+		if err := os.Symlink(with, ln); err != nil {
+			t.Fatal(err)
+		}
+		if isTopicTreeBinary(ln) {
+			t.Error("a symbolic link is not a regular file")
+		}
+	}
+	if isTopicTreeBinary(d) {
+		t.Error("a folder is not")
+	}
+}
+
+func TestRenewStaleLink(t *testing.T) {
+	d := t.TempDir()
+	self := filepath.Join(d, "self")
+	if err := os.WriteFile(self, []byte(testMarker+" new"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	links := filepath.Join(d, "links")
+	if err := os.Mkdir(links, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f := filepath.Join(links, "tt")
+	if err := os.WriteFile(f, []byte(testMarker+" old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := renewStaleLink(f, self); err != nil {
+		t.Fatal(err)
+	}
+	a, err1 := os.Stat(f)
+	b, err2 := os.Stat(self)
+	if err1 != nil || err2 != nil || !os.SameFile(a, b) {
+		t.Errorf("f is not the same file as self: %v %v", err1, err2)
+	}
+	if _, err := os.Lstat(f + ".old"); err == nil {
+		t.Error("an .old file is left")
+	}
+}
+
+func TestRenewStaleLinkRestoresTheOriginalOnFailure(t *testing.T) {
+	d := t.TempDir()
+	self := filepath.Join(d, "self")
+	if err := os.WriteFile(self, []byte(testMarker+" new"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// self on another volume or a missing self makes the link fail
+	missing := filepath.Join(d, "missing")
+	links := filepath.Join(d, "links")
+	if err := os.Mkdir(links, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f := filepath.Join(links, "tt")
+	old := testMarker + " old"
+	if err := os.WriteFile(f, []byte(old), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := renewStaleLink(f, missing); err == nil {
+		t.Fatal("linking a missing file did not fail")
+	}
+	got, err := os.ReadFile(f)
+	if err != nil || string(got) != old {
+		t.Errorf("the original is not back: %q %v", got, err)
+	}
+	if _, err := os.Lstat(f + ".old"); err == nil {
+		t.Error("an .old file is left")
+	}
+}
+
+func TestRenewStaleLinkKeepsAnUsersOldFile(t *testing.T) {
+	d := t.TempDir()
+	self := filepath.Join(d, "self")
+	if err := os.WriteFile(self, []byte(testMarker+" new"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f := filepath.Join(d, "tt")
+	if err := os.WriteFile(f, []byte(testMarker+" old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mine := f + ".old"
+	if err := os.WriteFile(mine, []byte("my own notes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := renewStaleLink(f, self); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(mine); err != nil || string(b) != "my own notes" {
+		t.Errorf("the user's .old file: %q %v", b, err)
+	}
+	if ents, _ := filepath.Glob(f + ".old*"); len(ents) != 1 {
+		t.Errorf("files left: %v", ents)
+	}
+	a, _ := os.Stat(f)
+	b, _ := os.Stat(self)
+	if !os.SameFile(a, b) {
+		t.Error("f is not self")
+	}
+}
+
+func TestRenewStaleLinkReplacesAnEarlierTopicTreeOldFile(t *testing.T) {
+	d := t.TempDir()
+	self := filepath.Join(d, "self")
+	if err := os.WriteFile(self, []byte(testMarker+" new"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f := filepath.Join(d, "tt")
+	if err := os.WriteFile(f, []byte(testMarker+" old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f+".old", []byte(testMarker+" older"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := renewStaleLink(f, self); err != nil {
+		t.Fatal(err)
+	}
+	if ents, _ := filepath.Glob(f + ".old*"); len(ents) != 0 {
+		t.Errorf("files left: %v", ents)
+	}
+}
+
+func TestRemoveOldAsides(t *testing.T) {
+	d := t.TempDir()
+	f := filepath.Join(d, "tt")
+	if err := os.WriteFile(f+".old", []byte(testMarker), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f+".old-2", []byte("mine"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if left := removeOldAsides(f); left {
+		t.Error("reported one left")
+	}
+	if _, err := os.Lstat(f + ".old"); err == nil {
+		t.Error(".old with the marker is left")
+	}
+	if _, err := os.Lstat(f + ".old-2"); err != nil {
+		t.Error("a user's file was removed")
+	}
+}
