@@ -8380,6 +8380,7 @@ printTree:
     %s - %s%s\n
 priorSkillsChecked:
     /
+    %s is not a valid skill record: %w
     /VERSION
 problemKey:
     an entry of 

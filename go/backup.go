@@ -177,7 +177,7 @@ func backupFolders(parent string) []string {
 	return names
 }
 
-// sameBackup says whether dir holds exactly these relative paths and bytes.
+// sameBackup says whether dir holds exactly these relative paths, bytes and execute bits.
 func sameBackup(dir string, items []backupItem) bool {
 	have := map[string]string{}
 	haveExec := map[string]bool{}

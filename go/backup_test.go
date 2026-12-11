@@ -490,12 +490,79 @@ func TestBackupUnreadableSkillRecordFails(t *testing.T) {
 	}
 }
 
+func TestBackupFolderRecordLinkIsANote(t *testing.T) {
+	skipOnWindows(t, "symbolic links")
+	_, skills := backupMachine(t)
+	target := filepath.Join(t.TempDir(), "rec")
+	if err := os.WriteFile(target, []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{".sources", "VERSION"} {
+		link := filepath.Join(skills, "topictree-main", name)
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, notes, err := backupPlan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) == 0 {
+		t.Error("no items")
+	}
+	for _, name := range []string{".sources", "VERSION"} {
+		if !slices.Contains(notes, filepath.Join(skills, "topictree-main", name)) {
+			t.Errorf("notes %v lack the %s link", notes, name)
+		}
+	}
+}
+
+func TestBackupSharedRecordLinkFails(t *testing.T) {
+	skipOnWindows(t, "symbolic links")
+	_, skills := backupMachine(t)
+	rec := filepath.Join(skills, "topictree", ".sources")
+	b, err := os.ReadFile(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	real := filepath.Join(t.TempDir(), "rec")
+	if err := os.WriteFile(real, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(rec); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, rec); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = backupPlan()
+	if err == nil || !strings.Contains(err.Error(), rec) {
+		t.Errorf("err %v, want one naming %s", err, rec)
+	}
+}
+
+func TestBackupInvalidSharedRecordFails(t *testing.T) {
+	_, skills := backupMachine(t)
+	rec := filepath.Join(skills, "topictree", ".sources")
+	if err := os.WriteFile(rec, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := backupPlan()
+	if err == nil || !strings.Contains(err.Error(), rec) {
+		t.Errorf("err %v, want one naming %s", err, rec)
+	}
+}
+
 func TestBackupModeOnlyChangeMakesNewBackup(t *testing.T) {
 	skipOnWindows(t, "execute bits")
 	_, skills := backupMachine(t)
 	script := filepath.Join(skills, "topictree-main", "run.sh")
-	os.WriteFile(script, []byte("#!/bin/sh\n"), 0o644)
-	os.Chmod(script, 0o644)
+	if err := os.WriteFile(script, []byte("#!/bin/sh\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(script, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	parent := backupParent()
 	if _, same, err := makeBackup(parent, true); err != nil || same {
 		t.Fatal(same, err)
@@ -503,7 +570,9 @@ func TestBackupModeOnlyChangeMakesNewBackup(t *testing.T) {
 	if _, same, err := makeBackup(parent, true); err != nil || !same {
 		t.Fatalf("unchanged: same %v, %v", same, err)
 	}
-	os.Chmod(script, 0o755)
+	if err := os.Chmod(script, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if _, same, err := makeBackup(parent, true); err != nil || same {
 		t.Errorf("mode-only change: same %v, %v; want a new backup", same, err)
 	}
@@ -557,8 +626,12 @@ func TestBackupKeepsExecuteBit(t *testing.T) {
 	skipOnWindows(t, "execute bits")
 	_, skills := backupMachine(t)
 	script := filepath.Join(skills, "topictree-main", "run.sh")
-	os.WriteFile(script, []byte("#!/bin/sh\n"), 0o755)
-	os.Chmod(script, 0o755)
+	if err := os.WriteFile(script, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(script, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	r, err := backupRun(backupParent(), true)
 	if err != nil {
 		t.Fatal(err)
@@ -570,7 +643,10 @@ func TestBackupKeepsExecuteBit(t *testing.T) {
 	if fi.Mode().Perm() != 0o700 {
 		t.Errorf("mode %v; want 0700", fi.Mode().Perm())
 	}
-	fi, _ = os.Stat(filepath.Join(r.dir, "skills", "topictree-main", "SKILL.md"))
+	fi, err = os.Stat(filepath.Join(r.dir, "skills", "topictree-main", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if fi.Mode().Perm() != 0o600 {
 		t.Errorf("plain file mode %v, want 0600", fi.Mode().Perm())
 	}
