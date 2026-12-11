@@ -64,7 +64,7 @@ sh go/build.sh bin
 To build in the official Go image, mount the source read-only and write the binaries locally.
 
 ```
-docker run --rm -v "$PWD/go":/src:ro golang:1.27.3 sh /src/build.sh --tar > /tmp/topictree-bin.tar
+docker run --rm -v "$PWD/go":/src:ro golang:1.27.5 sh /src/build.sh --tar > /tmp/topictree-bin.tar
 mkdir -p bin && tar -xf /tmp/topictree-bin.tar -C bin
 ```
 
@@ -72,7 +72,7 @@ The release workflow uses this image to build from the tag. To reproduce its bin
 
 ## Testing
 
-CI uses Go 1.27.3 and runs `go vet ./...` and `go test -race -timeout 30m ./...` from `go/`. The shell jobs build their binaries before running with Ubuntu's `/bin/sh`. CI sorts case names in the C locale and assigns each case to one of eight shards by its zero-based index modulo eight. A failing shard uploads its run folder, which holds logs and any failed cases. The Windows job runs `go vet ./...` and the Windows-only `chat` test (`TestChatWindowsChild`: chat waits for the program as a child and exits with its code); the rest of the unit tests and the shell suites assume a Unix system. Ctrl-C while `chat` runs on Windows is not covered by CI.
+CI uses Go 1.27.5 and runs `go vet ./...` and `go test -race -timeout 30m ./...` from `go/`. The shell jobs build their binaries before running with Ubuntu's `/bin/sh`. CI sorts case names in the C locale and assigns each case to one of eight shards by its zero-based index modulo eight. A failing shard uploads its run folder, which holds logs and any failed cases. The Windows job runs `go vet ./...` and the Windows-only `chat` test (`TestChatWindowsChild`: chat waits for the program as a child and exits with its code); the rest of the unit tests and the shell suites assume a Unix system. Ctrl-C while `chat` runs on Windows is not covered by CI.
 
 The macOS workflow (`macos.yml`) runs the unit tests and the scripted suite in one job and the cases in four shards (the same rule, modulo four) on pushes to `main` and on demand (Actions, macOS, Run workflow), not on pull requests: the suites take far longer on macOS (see below). Before a release, check that its last run on `main` passed, and run it by hand if that run failed or was cancelled. The govulncheck workflow checks the Go module and the standard library of CI's Go version against the Go vulnerability database on pull requests, pushes to `main`, every Monday and on demand.
 
