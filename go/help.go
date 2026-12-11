@@ -443,7 +443,7 @@ var helpTable = []helpEntry{
 	},
 	{
 		Forms: []string{"backup [--dir <folder>]"}, Group: helpSetup,
-		Summary: "Copy this machine's TopicTree files to a dated folder; keep three.",
+		Summary: "Copy this machine's TopicTree files to a dated folder; the default place keeps three.",
 		Options: []helpOption{
 			{Name: "--dir", Value: "<folder>", Explain: "Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included."},
 		},

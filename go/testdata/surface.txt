@@ -2080,12 +2080,16 @@ backupDirInside:
     the backups folder beside the config file
     skills
     Claude Code's skills folder
-backupName:
+backupNameMatcher.MatchString:
+    2006-01-02-150405
+backupNamePattern:
     ^\\d{4}-\\d{2}-\\d{2}-\\d{6}(-\\d+)?$
 backupParent:
     backups
 backupPlan:
+    %s cannot be read: %w
     skills
+    the skills folder cannot be read: %w
     a skill folder cannot be read: %w
     skills/
 backupRun:
@@ -3647,9 +3651,9 @@ commandByVar:
     TOPICTREE_BY
 commandConfirmCovers:
     topictree: confirming runs 
-     with these arguments only; ask: true in its definition proposes every call.
+     with these arguments only; ask: true in its definition proposes every assistant or job call.
     topictree: confirming approves this version of 
-     for any arguments, not only these; to have every call proposed, give its definition ask: true.
+     for any arguments, not only these; to have every assistant or job call proposed, give its definition ask: true.
 commandDepthVar:
     TOPICTREE_DEPTH
 commandDiscovery:
@@ -5832,7 +5836,7 @@ helpTable:
     topictree chat
     topictree chat -c
     backup [--dir <folder>]
-    Copy this machine's TopicTree files to a dated folder; keep three.
+    Copy this machine's TopicTree files to a dated folder; the default place keeps three.
     Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included.
     Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.
     Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.
@@ -11734,7 +11738,7 @@ skill_install.go: bytes encoding/json fmt maps os path path/filepath slices stri
 skill_templates.go: bytes fmt os path/filepath strings topictree/internal/atomicfile
 skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
 source.go: fmt golang.org/x/text/unicode/norm os path slices sort strconv strings time topictree/internal/gitrun
-stalelink.go: bytes errors fmt io/fs os
+stalelink.go: bytes errors fmt io io/fs os
 stateneeds.go: fmt strings
 stdin.go: fmt os time
 stdin_other.go: os
@@ -11808,7 +11812,7 @@ Set up
   init --host <name> [options]  — Set up a store folder on this machine and save its path.
   deinit  — Remove a store's setup from this machine.
   chat [<arguments>…]  — Start your assistant program in the folder this machine's chat.yaml names.
-  backup [--dir <folder>]  — Copy this machine's TopicTree files to a dated folder; keep three.
+  backup [options]  — Copy this machine's TopicTree files to a dated folder; the default place keeps three.
   setup claude [--check | --skills]  — Assemble Claude Code skills and set store permissions.
   setup key  — Set up the store folder's GitHub key.
   skill list|copy|diff|rebase  — Manage the store's copies of policy templates.
@@ -12449,7 +12453,7 @@ Examples
 
   topictree backup [--dir <folder>]
 
-Copy this machine's TopicTree files to a dated folder; keep three.
+Copy this machine's TopicTree files to a dated folder; the default place keeps three.
 
 Options
   --dir <folder> — Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included.
