@@ -11058,8 +11058,6 @@ userconf.carriedHeader:
     # Carried over from the file before 0.14.0:
 userconf.checkRender:
     the config file could not be converted safely: %s
-userconf.cutSetting:
-    =
 userconf.isAbs:
     /
     \\\\
@@ -11101,6 +11099,7 @@ userconf.parser.header:
     the header [%s] is not known; its settings are kept under [unknown]
 userconf.parser.line:
     #
+    =
     line %d is not a setting (no =); kept as a comment: %s
     # 
 userconf.parser.oldKey:
@@ -11120,6 +11119,8 @@ userconf.parser.unknown:
     identity
     .
     other
+    =
+    \\x3d
     unknown key %s; kept under [unknown]
 userconf.prKeys:
     gh
