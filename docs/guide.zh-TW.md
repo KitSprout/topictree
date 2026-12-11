@@ -15,7 +15,7 @@
 1. 安裝指令（見 README 的「安裝」）。
 2. 在重開機後仍會保留的儲存位置上，建立一次資料庫資料夾：
    `topictree init --host <this machine's name> --remote <data repository URL> --branch <branch>`。
-   - 不加 `--dir` 時，沒有任何已存資料庫使用的 `--remote` 會先 clone 到 `~/topictree`（Windows 是 `%USERPROFILE%\topictree`；不存在時會建立）裡的暫時資料夾，讀到資料庫的 `name:` 之後，再把資料夾改名為 `~/topictree/<name>`（沒有名稱的資料庫是 `main`）。同名的資料夾已經存在時，`init` 會停下，不覆蓋任何東西；clone 失敗或在改名之前被拒絕時，不會留下任何東西。被中斷的 `init` 留下的暫時資料夾，超過一小時後會由之後的 `init` 移除。`~/topictree` 本身是 git repo 或已存資料庫的資料夾時，`init` 拒絕這種放法。沒有 `--remote`，或 `--remote` 是已存資料庫的 remote 時，`init` 和以前一樣作用在那個已存資料庫上。
+   - 不加 `--dir` 時，沒有任何已存資料庫使用的 `--remote`，在沒有選資料庫（`--store` 或 `TT_STORE_DIR`）時，會先 clone 到 `~/topictree`（Windows 是 `%USERPROFILE%\topictree`；不存在時會建立）裡的暫時資料夾，讀到資料庫的 `name:` 之後，再把資料夾改名為 `~/topictree/<name>`（沒有名稱的資料庫是 `main`）。同名的資料夾已經存在時，`init` 會停下，不覆蓋任何東西；clone 失敗或在改名之前被拒絕時，不會留下任何東西。被中斷的 `init` 留下的暫時資料夾，超過一小時後會由之後的 `init` 移除。`~/topictree` 本身是 git repo 或已存資料庫的資料夾時，`init` 拒絕這種放法。沒有 `--remote`、`--remote` 是已存資料庫的 remote，或已經選了資料庫時，`init` 和以前一樣作用在所選或相符的已存資料庫上。
    - `--dir <absolute path>` 把資料庫資料夾放到別處。資料庫應該放在專屬的上層資料夾裡，例如 `~/topictree`：TopicTree 會在資料庫資料夾旁邊放 `<store folder>.key`（資料庫資料夾的金鑰）和 `<store folder>.worktrees`（它的 worktree），不論資料夾叫什麼名稱，專屬的上層資料夾讓它們放在一起，遠離你的專案，也遠離任何助手 session 的工作目錄。
    - `--name <store name>` 為新的資料庫取名稱：`init` 寫入的 `topictree.yaml` 會有 `name: <store name>`。repo 已經有 `topictree.yaml` 時，除非 `--name` 和檔案裡的名稱相同，否則會被拒絕。`name:` 不是合格的資料庫名稱（小寫字母、數字和連字號，以字母開頭，最多 30 個字元，且不能是 `all`）時，包括加引號的空字串（`name: ""`）和 YAML 別名（`name: *a`），`init` 會說明這條規則並停下，而不是把它當成 store main。`--name`、`--dir` 或 `--cmd` 給了空值時會被拒絕並印出用法，不會當成沒給這個選項。
    - `init` 會把路徑存進 TopicTree 自己的設定檔 `<config folder>/topictree/config`（Linux 是 `~/.config` 或 `$XDG_CONFIG_HOME`；macOS 是 `~/Library/Application Support`；Windows 是 `%AppData%`），放在以資料庫自己的名稱（設定裡的 `name:`）命名的區段 `[store "<name>"]`；設定沒有取名稱的資料庫放在 `[store "main"]`，這樣的資料庫稱為 store main（見下方「TopicTree 的設定檔」與「一台機器上的多個資料庫」）。之後每次呼叫都從那裡讀，`topictree status` 會說明路徑從哪裡來（`from [store "main"] in <設定檔>`）。之後對另一個資料夾執行 `init` 時，會以它自己的名稱把它加在第一個旁邊；只有在存下的同名資料庫的資料夾已經不再是資料庫資料夾時，才會取代它，並說明這一點。
@@ -189,7 +189,7 @@ run: [claude]       # 程式與固定放在前面的參數
 | 同步 | `sync`、`sync off`、`sync on`、`resolve`、`resolve --drop <n>` |
 | 檢查 | `check [--full]`、`check -w <worktree>`、`check file`、`check --staged`、`check changes`、`scan`、`repair <id or path>` |
 | 分支 | `worktree add\|list\|remove`、`git [-w <worktree>] <command>`、`pr create\|list\|view\|drop` |
-| 設定 | `init [--dir <folder>] [--name <store name>]`（不加 `--dir` 時，還沒存過的 `--remote` 放在 `~/topictree/<name>`）、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
+| 設定 | `init [--dir <folder>] [--name <store name>]`（不加 `--dir` 且沒有選資料庫時，還沒存過的 `--remote` 放在 `~/topictree/<name>`）、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
 
 - 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`。否則遇到一直開著的 pipe 會一直等待；stdin 是開著但沒有內容的 socket 時（例如某些助手的 shell），約一秒後會在沒有文字的情況下繼續，並說明這件事。
 - `--set <key>=<value>` 設定資料庫宣告的欄位，`<key>=` 則清空它；狀態一律寫成 `--set state=<s>`，不論資料庫把它的狀態欄位叫什麼。
@@ -265,7 +265,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 提出確認時，TopicTree 會把 `topictree: proposed <id>`、原因、實際要執行的呼叫及確認指令寫到 stderr，並以結束碼 1 結束。此時子行程尚未執行，stdin 也保持未讀取。重複相同的待確認呼叫會沿用原提案。用 `topictree status` 列出提案，再用 `topictree status <id>` 查看完整的呼叫內容與 blob ID，然後交給使用者核對。確認文字顯示這次呼叫的來源、解析後的程式、引數、工作目錄、PATH、`env` 覆寫值，以及列出計入檔案與短 blob ID 的一行。空間不足時，TopicTree 先用摘要和項目數顯示 PATH，還不夠時再將檔案清單縮為檔案數與版本摘要。縮短後的 PATH 那一行會指向詳細狀態。確認時，TopicTree 以提案記下的 PATH 重建呼叫，而不是確認時所在 shell 的 PATH，子行程也以那個 PATH 執行，所以 job 或助手的提案可以在 PATH 不同的終端機確認。提案記下的 PATH 裡的每個資料夾，都必須也在確認時所在 shell 的 PATH 上，順序不拘（指令定義在 `env` 設了 `PATH` 時除外）。經由符號連結到達的資料夾，只有在沿途的連結和資料夾都屬於 root 時，才算是連結目標，例如 `/bin` 連到 `/usr/bin`。否則 `confirm` 會拒絕，列出多出來的資料夾，並印出加上它們的確認指令，檢查過後再執行。確認文字經 shell 跳脫處理後若仍超過七行或 500 位元組，就會拒絕提案。請勿將機密放在 `env` 或引數裡，因為這些值會顯示並儲存。
 
-確認沒有 `ask: true` 的資料庫指令，核准的是它的版本，而不是畫面上那一次呼叫：同一個版本之後可用任何引數執行，它的提案也會在確認指令之前印出一行這樣說明。確認有 `ask: true` 的指令（資料庫或本機）所提出的提案，只核准那一次呼叫，之後每一次呼叫都會再提出；資料庫指令的提案會在同一行說明這一點，本機指令的確認不記錄任何東西。要讓指令執行的檔案算在版本裡，就把檔名寫成它的引數（`make -f Makefile`、`sh scripts/x.sh`），這些檔案的內容才會計入。引數有影響的指令請加上 `ask: true`，讓每一次助手或 job 的呼叫都詢問。腳本資料夾請在 `paths` 之下設為 `route: ask`，這樣腳本的變更在寫入前會先被詢問。
+確認沒有 `ask: true` 的資料庫指令，核准的是它的版本，而不是畫面上那一次呼叫：同一個版本之後可用任何引數執行，它的提案也會在確認指令之前印出一行這樣說明。確認有 `ask: true` 的指令（資料庫或本機）所提出的提案，只核准那一次呼叫，之後每一次呼叫都會再提出；資料庫指令的提案會另外印出一行說明這一點，本機指令的確認不記錄任何東西。要讓指令執行的檔案算在版本裡，就把檔名寫成它的引數（`make -f Makefile`、`sh scripts/x.sh`），這些檔案的內容才會計入。引數有影響的指令請加上 `ask: true`，讓每一次助手或 job 的呼叫都詢問。腳本資料夾請在 `paths` 之下設為 `route: ask`，這樣腳本的變更在寫入前會先被詢問。
 
 使用者同意後，照印出的樣子執行 `topictree confirm <id> '<text>'`。TopicTree 會重新比對指令定義、完整呼叫，以及計入的檔案在 HEAD 和磁碟上的內容。若內容已變更，或提案由較舊版本產生，請重新執行原指令以提出確認。確認資料庫指令時，TopicTree 會先記下核准的版本並取用提案，再將 stdin 接到空裝置後啟動子行程。若確認紀錄寫入失敗，提案仍會保留，子行程也不會啟動。若啟動失敗，則回傳 127，版本仍維持已確認。子行程沿用提出提案時的 Claude Code 工作階段，供巢狀寫入使用。用 `topictree discard <id>` 可丟棄提案而不留下確認紀錄。
 

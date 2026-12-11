@@ -402,7 +402,7 @@ var helpTable = []helpEntry{
 		Forms: []string{"init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]"}, Group: helpSetup,
 		Summary: "Set up a store folder on this machine and save its path.",
 		Options: []helpOption{
-			{Name: "--dir", Value: "<folder>", Explain: "Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name>; otherwise init works on the saved store."},
+			{Name: "--dir", Value: "<folder>", Explain: "Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name> unless a store is selected (--store or TT_STORE_DIR); otherwise init works on the selected or matching saved store."},
 			{Name: "--name", Value: "<store name>", Explain: "Name a new store; it is written into the topictree.yaml init writes. An existing topictree.yaml's name must match."},
 			{Name: "--host", Value: "<name>", Explain: "Give the store folder its machine name using lowercase letters, digits and hyphens."},
 			{Name: "--remote", Value: "<url>", Explain: "Clone this remote, or name the remote of an existing clone."},

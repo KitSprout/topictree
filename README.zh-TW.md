@@ -112,7 +112,7 @@ topictree init --host laptop --remote git@github.com:you/notes.git --branch main
 topictree init --host desktop --remote git@github.com:you/notes.git --branch main
 ```
 
-不加 `--dir` 時，這台機器還沒存過的 `--remote` 會 clone 到 `~/topictree/<name>`（Windows 是 `%USERPROFILE%\topictree\<name>`），名稱取自資料庫 `topictree.yaml` 裡的 `name:`（沒有名稱的資料庫，資料夾是 `main`）；沒有 `--remote`，或 `--remote` 是已存資料庫的 remote 時，`init` 作用在那個已存資料庫上；`--dir <absolute path>` 則把資料庫資料夾放到別處。資料庫應該放在專屬的上層資料夾裡，例如 `~/topictree`：TopicTree 會在資料庫資料夾旁邊放兩個資料夾，`<store folder>.key`（它的金鑰）和 `<store folder>.worktrees`（它的 worktree），專屬的上層資料夾讓這三者放在一起，遠離你的專案，也遠離任何助手 session 的工作目錄。
+不加 `--dir` 時，這台機器還沒存過的 `--remote`，在沒有選資料庫時，會 clone 到 `~/topictree/<name>`（Windows 是 `%USERPROFILE%\topictree\<name>`），名稱取自資料庫 `topictree.yaml` 裡的 `name:`（沒有名稱的資料庫，資料夾是 `main`）；沒有 `--remote`、`--remote` 是已存資料庫的 remote，或已經選了資料庫（`--store` 或 `TT_STORE_DIR`）時，`init` 作用在所選或相符的已存資料庫上；`--dir <absolute path>` 則把資料庫資料夾放到別處。資料庫應該放在專屬的上層資料夾裡，例如 `~/topictree`：TopicTree 會在資料庫資料夾旁邊放兩個資料夾，`<store folder>.key`（它的金鑰）和 `<store folder>.worktrees`（它的 worktree），專屬的上層資料夾讓這三者放在一起，遠離你的專案，也遠離任何助手 session 的工作目錄。
 
 一台機器可以放好幾個資料庫（例如一個個人資料庫和一個家庭資料庫）：每個資料庫在自己的 `topictree.yaml` 裡用 `name:` 為自己取名稱，`init` 依這個名稱存下每個資料夾，`init --primary` 選出沒有指名資料庫的指令所用的資料庫，在指令名稱之後加 `--store <name>` 則選另一個（[使用指南](docs/guide.zh-TW.md#一台機器上的多個資料庫)）。
 
@@ -136,7 +136,7 @@ topictree log ups      # 這個主題的筆記和任務紀錄
 - **結束代碼：** 0 完成並已 push；1 被拒絕或成為提案，什麼都沒寫；3 已寫在本機但還沒 push：不要重複執行，下一次寫入或 `topictree sync` 會把它 push 出去。
 - **等待中的事項：** `topictree status` 列出提案和還沒 push 的 commit；`topictree now` 列出所有未完成的任務。
 - **決定** 會附上它所依據的原話：內文最後要有 `## Words`、`## Premises` 和 `## Overrides`（見 `topictree help add decision`）。
-- **說明：** `topictree help` 依類別列出內建指令，並附上所選資料庫的自訂指令摘要。`topictree help <command>` 顯示完整寫法、選項和範例。用 `topictree help options` 查看通用選項和環境變數。助手和排程 job 會先提出這台機器尚未確認的資料庫指令版本，除非設定檔裡該資料庫的區段寫著 `confirm_commands = off`。[使用指南](docs/guide.zh-TW.md)涵蓋任務狀態、主題頁、同步和衝突，以及各項檢查。[資料格式（英文）](template/README.md)說明每一種紀錄。
+- **說明：** `topictree help` 依類別列出內建指令，並附上所選資料庫的自訂指令摘要。`topictree help <command>` 顯示完整寫法、選項和範例。用 `topictree help options` 查看通用選項和環境變數。助手和排程 job 會先提出這台機器尚未確認的資料庫指令版本，除非設定檔裡該資料庫的區段寫著 `confirm_commands = off`（只對 `topictree init` 設定的資料庫資料夾有效）。[使用指南](docs/guide.zh-TW.md)涵蓋任務狀態、主題頁、同步和衝突，以及各項檢查。[資料格式（英文）](template/README.md)說明每一種紀錄。
 
 ## 搭配 Claude Code
 

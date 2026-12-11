@@ -5751,7 +5751,7 @@ helpTable:
     Set up a store folder on this machine and save its path.
     --dir
     <folder>
-    Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name>; otherwise init works on the saved store.
+    Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name> unless a store is selected (--store or TT_STORE_DIR); otherwise init works on the selected or matching saved store.
     --name
     <store name>
     Name a new store; it is written into the topictree.yaml init writes. An existing topictree.yaml's name must match.
@@ -12339,7 +12339,7 @@ Examples
 Set up a store folder on this machine and save its path.
 
 Options
-  --dir <folder> — Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name>; otherwise init works on the saved store.
+  --dir <folder> — Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name> unless a store is selected (--store or TT_STORE_DIR); otherwise init works on the selected or matching saved store.
   --name <store name> — Name a new store; it is written into the topictree.yaml init writes. An existing topictree.yaml's name must match.
   --host <name> — Give the store folder its machine name using lowercase letters, digits and hyphens.
   --remote <url> — Clone this remote, or name the remote of an existing clone.
