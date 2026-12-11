@@ -43,7 +43,7 @@ func File(path string, wait time.Duration) (func(), error) {
 
 // HardLinked says whether a file has more than one name, so that writing it
 // would change a file of another name too.
-func HardLinked(fi os.FileInfo) bool {
+func HardLinked(path string, fi os.FileInfo) bool {
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	return ok && st.Nlink > 1
 }

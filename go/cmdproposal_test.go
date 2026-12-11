@@ -562,7 +562,6 @@ func TestMissingPathEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	link := filepath.Join(dir, "link")
-	needSymlink(t)
 	if err := os.Symlink(real, link); err != nil {
 		t.Fatal(err)
 	}

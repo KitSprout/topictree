@@ -14,6 +14,7 @@ import (
 // a binary built from other vendored code must not carry the checksum of the
 // source that is checked in.
 func TestBuildChecksumCoversTheVendoredSource(t *testing.T) {
+	skipOnWindows(t, "runs the POSIX build.sh, which releases run on Linux only")
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no sh here:", err)
 	}

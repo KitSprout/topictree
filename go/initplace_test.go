@@ -63,7 +63,6 @@ func TestDefaultStoreParent(t *testing.T) {
 // A temporary clone folder left by a killed init is removed once it is an
 // hour old; a younger one may belong to an init still running.
 func TestInitTempDirStale(t *testing.T) {
-	needSymlink(t)
 	parent := t.TempDir()
 	old := filepath.Join(parent, ".topictree-init-old")
 	young := filepath.Join(parent, ".topictree-init-young")
@@ -83,26 +82,30 @@ func TestInitTempDirStale(t *testing.T) {
 		t.Fatal(err)
 	}
 	// a prefixed link to a folder elsewhere is neither followed nor removed
+	// (checked only where a link can be made)
 	target := t.TempDir()
+	link := filepath.Join(parent, ".topictree-init-link")
+	linked := false
 	if err := os.WriteFile(filepath.Join(target, "keep.txt"), []byte("keep\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(parent, ".topictree-init-link")
-	if err := os.Symlink(target, link); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chtimes(target, time.Now().Add(-2*time.Hour), time.Now().Add(-2*time.Hour)); err != nil {
-		t.Fatal(err)
+	if err := os.Symlink(target, link); err == nil {
+		linked = true
+		if err := os.Chtimes(target, time.Now().Add(-2*time.Hour), time.Now().Add(-2*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	tmp, err := initTempDir(parent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, err := os.ReadFile(filepath.Join(target, "keep.txt")); err != nil || string(b) != "keep\n" {
-		t.Errorf("the link's target was changed: %q %v", b, err)
-	}
-	if _, err := os.Lstat(link); err != nil {
-		t.Errorf("the link was removed: %v", err)
+	if linked {
+		if b, err := os.ReadFile(filepath.Join(target, "keep.txt")); err != nil || string(b) != "keep\n" {
+			t.Errorf("the link's target was changed: %q %v", b, err)
+		}
+		if _, err := os.Lstat(link); err != nil {
+			t.Errorf("the link was removed: %v", err)
+		}
 	}
 	if fi, err := os.Stat(tmp); err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o755) {
 		t.Errorf("temporary folder mode: %v %v", fi.Mode(), err)
@@ -404,11 +407,11 @@ func renameLineUnread(t *testing.T, text string) {
 func TestPlanCmdDefaultTaken(t *testing.T) {
 	isolateConfig(t)
 	resetStoreChoice(t)
-	links := isolateLinks(t)
+	isolateLinks(t)
 	d := t.TempDir()
 	a := storeFolderAt(t, filepath.Join(d, "a"))
 	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\nconfirm_commands = on\n")
-	if err := os.WriteFile(filepath.Join(links, "ttm"), []byte("another program\n"), 0o755); err != nil {
+	if err := os.WriteFile(cmdFile("ttm"), []byte("another program\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	var p initPlan
@@ -419,11 +422,11 @@ func TestPlanCmdDefaultTaken(t *testing.T) {
 		t.Errorf("plan %+v", p)
 	}
 	out := stdoutOf(t, "", func() { p.save(a) })
-	want := "note: store main's short command would be ttm, and " + filepath.Join(links, "ttm") + " is there and is not topictree; init makes none (choose one with --cmd <word>)."
+	want := "note: store main's short command would be ttm, and " + cmdFile("ttm") + " is there and is not topictree; init makes none (choose one with --cmd <word>)."
 	if !strings.Contains(out, want) {
 		t.Errorf("said:\n%s", out)
 	}
-	if b, _ := os.ReadFile(filepath.Join(links, "ttm")); string(b) != "another program\n" {
+	if b, _ := os.ReadFile(cmdFile("ttm")); string(b) != "another program\n" {
 		t.Errorf("ttm changed: %q", b)
 	}
 	resetStoreChoice(t)

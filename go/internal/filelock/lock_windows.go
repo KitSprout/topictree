@@ -35,9 +35,26 @@ func File(path string, wait time.Duration) (func(), error) {
 	}
 }
 
-// HardLinked: Windows' lock file is opened with no sharing and never
-// truncated through another name here; it is taken as having one name.
-func HardLinked(fi os.FileInfo) bool { return false }
+// HardLinked says whether a file has more than one name, so that writing it
+// would change a file of another name too. Windows keeps the link count in the
+// file's handle information, so the file is opened for its attributes only.
+func HardLinked(path string, fi os.FileInfo) bool {
+	p, err := syscall.UTF16PtrFromString(path)
+	if err != nil {
+		return false
+	}
+	const shareAll = syscall.FILE_SHARE_READ | syscall.FILE_SHARE_WRITE | syscall.FILE_SHARE_DELETE
+	h, err := syscall.CreateFile(p, 0, shareAll, nil, syscall.OPEN_EXISTING, syscall.FILE_ATTRIBUTE_NORMAL, 0)
+	if err != nil {
+		return false
+	}
+	defer syscall.CloseHandle(h)
+	var info syscall.ByHandleFileInformation
+	if err := syscall.GetFileInformationByHandle(h, &info); err != nil {
+		return false
+	}
+	return info.NumberOfLinks > 1
+}
 
 // Windows' access right and flag for a file removed when its last handle closes.
 const (
