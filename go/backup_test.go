@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -651,5 +652,51 @@ func TestBackupKeepsExecuteBit(t *testing.T) {
 	}
 	if fi.Mode().Perm() != 0o600 {
 		t.Errorf("plain file mode %v, want 0600", fi.Mode().Perm())
+	}
+}
+
+// A backup run from an assistant's shell or a job deletes nothing: the older
+// backups stay, and it says so. A person's backup rotates as before.
+func TestBackupByAssistantKeepsOlder(t *testing.T) {
+	conf, _ := backupMachine(t)
+	parent := filepath.Join(conf, "backups")
+	base := time.Now().Add(-10 * time.Hour)
+	for i := range 4 {
+		d := filepath.Join(parent, time.Date(2026, 12, 1+i, 9, 0, 0, 0, time.Local).Format("2006-01-02-150405"))
+		os.MkdirAll(d, 0o755)
+		os.WriteFile(filepath.Join(d, "config"), []byte("x"), 0o600)
+		mt := base.Add(time.Duration(i) * time.Hour)
+		os.Chtimes(d, mt, mt)
+	}
+	partial := filepath.Join(parent, "2026-11-01-000000.partial")
+	os.MkdirAll(partial, 0o700)
+	old := time.Now().Add(-5 * time.Hour)
+	os.Chtimes(partial, old, old)
+	for i, env := range [][2]string{{"CLAUDECODE", "1"}, {"TOPICTREE_JOB", "nightly"}} {
+		t.Run(env[0], func(t *testing.T) {
+			t.Setenv(env[0], env[1])
+			os.WriteFile(filepath.Join(conf, "chat.yaml"), []byte("dir: ~/assistant"+strconv.Itoa(i)+"\n"), 0o644)
+			out, code := runCaptured(t, func() { cmdBackup(nil) })
+			if code != 0 || !strings.Contains(out, "Backed up ") || !strings.Contains(out, "Older backups were kept: only a backup a person runs removes them.") {
+				t.Errorf("backup gave %d %q", code, out)
+			}
+			if n := len(backupFolders(parent)); n != 5+i {
+				t.Errorf("%d backup folders, want %d: %v", n, 5+i, backupFolders(parent))
+			}
+			if _, err := os.Stat(partial); err != nil {
+				t.Errorf("the old .partial was removed: %v", err)
+			}
+		})
+	}
+	os.WriteFile(filepath.Join(conf, "chat.yaml"), []byte("dir: ~/person\n"), 0o644)
+	out, code := runCaptured(t, func() { cmdBackup(nil) })
+	if code != 0 || strings.Contains(out, "Older backups were kept") {
+		t.Errorf("a person's backup gave %d %q", code, out)
+	}
+	if n := len(backupFolders(parent)); n != backupKeep {
+		t.Errorf("a person's backup kept %d folders, want %d", n, backupKeep)
+	}
+	if _, err := os.Stat(partial); err == nil {
+		t.Error("a person's backup left the old .partial")
 	}
 }

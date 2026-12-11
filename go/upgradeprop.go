@@ -17,6 +17,7 @@ import (
 	"topictree/internal/atomicfile"
 	"topictree/internal/filelock"
 	"topictree/internal/userconf"
+	"unicode"
 )
 
 // Upgrade proposals. An upgrade that needs the user's confirmation (an
@@ -27,7 +28,9 @@ import (
 // any other. It holds the versions and the checksum the release was checked
 // against, never where to download it from: that is built into the program.
 // Claude Code's editing tools are denied the folder (rules.go); a file that is
-// a link, has a second name or does not read as a proposal is no proposal.
+// a link, has a second name, is larger than a proposal or does not read as one
+// whole is no proposal. One is kept, and confirmed and dropped, under
+// upgrade.lock (upgrade.go), as an upgrade runs.
 
 // upgradeProposal is a kept upgrade.
 type upgradeProposal struct {
@@ -42,12 +45,13 @@ var (
 )
 
 // upgradeFromProposal runs a confirmed upgrade proposal once its text and
-// versions are checked: it downloads exactly the pinned version, checks it
-// against the pinned checksum, runs the before-upgrade checks again, and
-// drops the proposal or keeps it as the outcome says. A test stands in for it.
+// versions are checked, with upgrade.lock held: it runs the before-upgrade
+// checks again, downloads exactly the pinned version and checks it against
+// the pinned checksum. A checksum the release no longer gives drops the
+// proposal; a check that stops the upgrade keeps it; the program replaced,
+// it is dropped. A test stands in for it.
 var upgradeFromProposal = func(p *upgradeProposal) int {
-	die("upgrade proposal %s holds: %s. The upgrade itself is not built into this topictree yet, so nothing is done; the proposal stays. Nothing written.", p.ID, p.text())
-	return 1
+	return upgradeRun{to: p.To, sum: p.SHA256, explicit: p.Explicit, force: p.Force, backup: p.Backup, proposal: p.ID}.run()
 }
 
 // upgradeProposalDir is the folder the upgrade proposal is kept in, "" when
@@ -95,8 +99,11 @@ func saveUpgradeProposal(p *upgradeProposal) error {
 	if dir == "" {
 		return errors.New("this machine has no config folder")
 	}
-	if !reUpgradeVersion.MatchString(p.From) || !reUpgradeVersion.MatchString(p.To) || !reUpgradeSum.MatchString(p.SHA256) {
-		return fmt.Errorf("an upgrade proposal needs two versions X.Y.Z and a SHA-256 checksum (got %q, %q, %q)", p.From, p.To, p.SHA256)
+	if p.Made == "" {
+		p.Made = time.Now().Format(upgradeMadeLayout)
+	}
+	if err := upgradeProposalProblem(p); err != nil {
+		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return err
@@ -121,9 +128,6 @@ func saveUpgradeProposal(p *upgradeProposal) error {
 	}
 	if !reUpgradeID.MatchString(p.ID) {
 		return fmt.Errorf("%q is not an upgrade proposal's id", p.ID)
-	}
-	if p.Made == "" {
-		p.Made = time.Now().Format(upgradeMadeLayout)
 	}
 	var b strings.Builder
 	for _, kv := range [][2]string{
@@ -156,6 +160,34 @@ func saveUpgradeProposal(p *upgradeProposal) error {
 // local time.
 const upgradeMadeLayout = "2006-01-02T15:04:05"
 
+// maxUpgradeProposal is the most a proposal file holds; a larger one is none.
+const maxUpgradeProposal = 4096
+
+// upgradeProposalProblem says why p cannot be a proposal, nil when it can:
+// two versions X.Y.Z, a SHA-256 checksum, the time it was made, a job's name
+// that is a name, a session without control characters.
+func upgradeProposalProblem(p *upgradeProposal) error {
+	if !reUpgradeVersion.MatchString(p.From) || !reUpgradeVersion.MatchString(p.To) || !reUpgradeSum.MatchString(p.SHA256) {
+		return fmt.Errorf("an upgrade proposal needs two versions X.Y.Z and a SHA-256 checksum (got %q, %q, %q)", p.From, p.To, p.SHA256)
+	}
+	if _, ok := parseVersion(p.From); !ok {
+		return fmt.Errorf("%q is not a version", p.From)
+	}
+	if _, ok := parseVersion(p.To); !ok {
+		return fmt.Errorf("%q is not a version", p.To)
+	}
+	if _, err := time.ParseInLocation(upgradeMadeLayout, p.Made, time.Local); err != nil {
+		return fmt.Errorf("an upgrade proposal's time %q is not in the form %s", p.Made, upgradeMadeLayout)
+	}
+	if p.Job != "" && !reSlug.MatchString(p.Job) {
+		return fmt.Errorf("an upgrade proposal's job %q is not a job's name", p.Job)
+	}
+	if strings.ContainsFunc(p.Session, unicode.IsControl) {
+		return fmt.Errorf("an upgrade proposal's session %q holds a control character", p.Session)
+	}
+	return nil
+}
+
 // loadUpgradeProposal reads the upgrade proposal id, nil when there is none
 // or the file is not one: a link, a file with a second name, a folder that is
 // a link, or a version, checksum or flag that does not read.
@@ -177,8 +209,10 @@ func loadUpgradeProposal(id string) *upgradeProposal {
 	if opened, err := f.Stat(); err != nil || !os.SameFile(named, opened) {
 		return nil // the name was changed between the look and the open
 	}
-	data, err := io.ReadAll(io.LimitReader(f, 4096))
-	if err != nil {
+	// read whole or not at all: a file cut short could read as another
+	// proposal ("to 0.14.10" as 0.14.1)
+	data, err := io.ReadAll(io.LimitReader(f, maxUpgradeProposal+1))
+	if err != nil || len(data) > maxUpgradeProposal {
 		return nil
 	}
 	p := &upgradeProposal{ID: id}
@@ -214,15 +248,11 @@ func loadUpgradeProposal(id string) *upgradeProposal {
 			default:
 				return nil
 			}
+		default:
+			return nil // a key no proposal holds
 		}
 	}
-	if !reUpgradeVersion.MatchString(p.From) || !reUpgradeVersion.MatchString(p.To) || !reUpgradeSum.MatchString(p.SHA256) {
-		return nil
-	}
-	if _, ok := parseVersion(p.From); !ok {
-		return nil
-	}
-	if _, ok := parseVersion(p.To); !ok {
+	if upgradeProposalProblem(p) != nil {
 		return nil
 	}
 	return p
@@ -256,11 +286,13 @@ func waitingUpgrade() *upgradeProposal {
 
 // text is the proposal's confirmation text.
 func (p *upgradeProposal) text() string {
-	verb := "upgrade"
-	if versionLess(p.To, p.From) {
-		verb = "downgrade"
+	t := "upgrade topictree from " + p.From + " to " + p.To
+	switch {
+	case p.To == p.From:
+		t = "reinstall topictree " + p.To
+	case versionLess(p.To, p.From):
+		t = "downgrade topictree from " + p.From + " to " + p.To
 	}
-	t := verb + " topictree from " + p.From + " to " + p.To
 	if p.Backup {
 		t += ", making a backup first"
 	}
@@ -319,11 +351,14 @@ func dropUpgradeProposal(id string) {
 	}
 }
 
-// confirmUpgrade is topictree confirm <u…> '<text>': the text must be the
-// proposal's, the proposal must have been made by this version, and its
-// version must be newer than this one unless it was named; then the upgrade
-// runs. A proposal that can no longer be made is dropped, saying why.
+// confirmUpgrade is topictree confirm <u…> '<text>', under upgrade.lock: the
+// text must be the proposal's, the proposal must have been made by this
+// version, and its version must be newer than this one unless it was named;
+// then the upgrade runs. A proposal that can no longer be made is dropped,
+// saying why.
 func confirmUpgrade(id, text string) int {
+	unlock := lockUpgrade()
+	defer unlock()
 	p := mustUpgradeProposal(id)
 	if text != p.text() {
 		die("the text given is not this proposal's text, so nothing is confirmed. Show the user the upgrade (topictree status %s prints it) and run exactly:\n%s\nNothing written.", p.ID, p.confirmLine())

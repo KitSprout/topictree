@@ -2093,7 +2093,7 @@ backupPlan:
     a skill record cannot be read: %w
     a skill folder cannot be read: %w
     skills/
-backupRun:
+backupRunAt:
     2006-01-02-150405
     .partial
     999 backups in one second
@@ -2816,6 +2816,7 @@ cmdAnchor:
     anchor 
     : 
 cmdBackup:
+    TOPICTREE_JOB
     --dir
     --dir must be an absolute path, not %s. Nothing backed up.
     %s is inside %s, where backups must not go. Choose another folder. Nothing backed up.
@@ -2829,6 +2830,7 @@ cmdBackup:
     files
     file
     Backed up %d %s to %s.
+    Older backups were kept: only a backup a person runs removes them.
 cmdBatch:
     --dry-run
     usage: topictree batch [--dry-run], the writes on stdin, one JSON line each
@@ -3614,6 +3616,18 @@ cmdUpdate:
     \n\r\t
     %s: a value holds no line break and no tab. Nothing written.
     %s is both given a value and cleared; give it once. Nothing written.
+cmdUpgrade:
+    --check
+    --force
+    --backup
+    --version
+    --version takes one version, X.Y.Z or vX.Y.Z; usage: %s
+    v
+    --version takes a version X.Y.Z or vX.Y.Z, not '%s'. Nothing written.
+    unknown option '%s'; usage: %s
+    --check takes no other option; usage: %s
+    upgrade is unavailable inside a user-defined command. Run it directly. Nothing written.
+    TOPICTREE_JOB
 cmdValue:
     topictree value add <list file> <value> [--under <closed value>] <<'EOF' (one-line definition) EOF
     usage: %s. Nothing written.
@@ -3807,6 +3821,7 @@ commands:
     commands
     chat
     backup
+    upgrade
 commandsForCheck:
     1
     cannot read the local commands snapshot: %v
@@ -4360,6 +4375,7 @@ dispatch:
     rules
     deinit
     backup
+    upgrade
     help
     --help
     -h
@@ -4640,9 +4656,9 @@ fileOp.show:
      -> 
 fileRoute:
      A change of the file itself is a repair: topictree repair <id or path>, with the whole corrected file on stdin, proposes it for the user's confirmation.
-filelock.Beside:
-    %s is not a plain file of its own (a link, or a file with another name); move it aside
 filelock.BesideGone:
+    %s is not a plain file of its own (a link, or a file with another name); move it aside
+filelock.BesideWait:
     %s is not a plain file of its own (a link, or a file with another name); move it aside
 filelock.ErrLocked:
     locked
@@ -4784,6 +4800,11 @@ fingerprint:
     \n
     \r
      
+finishAfterSwap:
+    topictree: 
+    %s
+finishByNewProgram:
+    %s
 finishMerge:
     diff
     --name-only
@@ -4909,6 +4930,9 @@ folderPhrase:
     asset
     asset folder
     folder of the kind 
+folderWritable:
+    .
+    .new-probe-*
 foreignRecords:
     ls-files
     --others
@@ -5845,14 +5869,30 @@ helpTable:
     Copy this machine's TopicTree files to a dated folder; the default place keeps three.
     Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included.
     Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.
-    Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.
+    Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Run from an assistant's shell or a job, it deletes nothing. Folders and files are private to the user.
     A backup is written as <name>.partial and renamed when complete; a .partial an interrupted run left in the default place is removed by the next backup there once it is an hour old.
     To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.
     topictree backup
     topictree backup --dir /Users/you/safe
+    upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]
+    Replace this program with the latest release, or say whether one is out.
+    --check
+    Only say whether a newer release is out. Nothing is downloaded or written.
+    --version
+    <X.Y.Z>
+    Install this release instead of the latest (vX.Y.Z works too), also the running one again.
+    --force
+    Go on past the before-upgrade checks; what they found is still printed.
+    --backup
+    Back up this machine's TopicTree files first, as topictree backup does.
+    Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.
+    Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each; --force goes on. A store folder that is missing is named and does not stop it.
+    From an assistant's shell or a job it makes a proposal instead: confirming it downloads that version again and checks it against the checksum kept in the proposal. Inside a user-defined command only --check runs.
+    Nothing checks for releases on its own: the network is used only when upgrade runs.
+    topictree upgrade --check
+    topictree upgrade --version 0.14.1 --backup
     setup claude [--check | --skills]
     Assemble Claude Code skills and set store permissions.
-    --check
     Show the changes without applying them.
     --skills
     Write only the skill files.
@@ -5900,7 +5940,6 @@ helpTable:
     worktree list
     worktree remove <name> [--force]
     Manage branches for hand edits beside the store folder.
-    --force
     Remove the worktree and discard its uncommitted changes. An unmerged branch is kept.
     topictree worktree add garden-edits
     topictree worktree remove garden-edits
@@ -6209,6 +6248,10 @@ indexStands:
     -r
     -z
     --no-renames
+init:
+    TT_TEST_UPGRADE_TARGET
+    1
+    TT_TEST_UPGRADE_NO_FINISH
 initClaude3:
     settings.json
     %s
@@ -6289,6 +6332,8 @@ installedSkill.legacyFiles:
     folder.md
     stops.md
     -
+installerCmd:
+    curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
 introduced:
     \x00
 isAncestor:
@@ -6303,6 +6348,9 @@ isStoreFolder:
     --local
     --get
     topictree.host
+isTopictreeProgram:
+    version
+    topictree 
 itemJSON:
     null
     id
@@ -7177,6 +7225,11 @@ localtimeLink:
     /etc/localtime
 lockSettings:
     .topictree-lock
+lockUpgrade:
+    the system names no user config folder (HOME, or on Windows %%AppData%%, is not set), where upgrade keeps its lock. Nothing written.
+    upgrade.lock
+    another topictree upgrade is running on this machine (it holds %s); wait for it to end, then run this again. Nothing written.
+    cannot take the upgrade lock %s: %v. Nothing written.
 lockWait:
     TOPICTREE_LOCK_WAIT
     +
@@ -7207,6 +7260,8 @@ makeCmd:
     a hard link (after an update of topictree, run topictree init again to renew it)
     note: could not make the command %s in %s (%v); %s works without it.
     Made the command %s, %s to topictree in %s: %s %s.
+makeUpgradeBackup:
+    the system names no user config folder
 manyListField:
     list
 mapBody:
@@ -7290,6 +7345,10 @@ modeOf:
     --
      
     100644
+mustAsset:
+    %v, so topictree upgrade has nothing to install. Nothing written.
+mustUpgradeTarget:
+    %v. The installer puts a release in a folder you can write: %s. Nothing written.
 nameForm:
     lowercase letters and digits, with hyphens only between them
 nameOf:
@@ -9106,6 +9165,10 @@ proposeCommand:
     topictree: %s: %s\n
     topictree: %s\n
     repository
+proposeUpgrade:
+    cannot keep the upgrade proposal: %v. Nothing written.
+    topictree: proposed %s\n
+    topictree: confirming downloads topictree %s again and checks it against the checksum kept in the proposal.\n
 protectedSkillMessages:
     Claude Code: left the hand-pinned old skill %s as it is.
     Run
@@ -9650,12 +9713,18 @@ rejectCommaSet:
     =
     --set %s=<value>
     give one --set per value: %s. Nothing written.
+releaseSum:
+    there is no release v%s at %s (or it has no SHA256SUMS). Nothing written.
+    cannot read the checksums of release v%s: %v. Nothing written.
+    release v%s gives no checksum for %s, the file for this system. Nothing written.
 reminderKeys:
     topic_page
 removeCommandProposal:
     cannot remove command proposal %s: %v
 removeIdentity:
     identity
+removeLeftovers:
+    Note: %s, left by an earlier upgrade, cannot be removed: %v
 removeOldPartials:
     .partial
 removeStoreSkills:
@@ -9672,6 +9741,8 @@ removedHistory:
     merge-base
     --is-ancestor
     it carries history that was removed from the configured branch (commit %s is no longer on it); make the branch again from the configured branch as it is now
+renameBackup:
+    windows
 renameLine:
     <name>
     now names it 
@@ -9715,6 +9786,16 @@ repairRoute:
 replaceEntryField:
     {
     }
+reportUpgradeBlocks:
+      store %s (%s): %s
+    \nNoted, not in the way:\n
+    \n
+    Settle it and run topictree upgrade again, or run topictree upgrade --force to upgrade past the checks.
+    The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard 
+     and propose topictree upgrade --force.
+    the before-upgrade checks found work in progress, so nothing is upgraded:\n%s%s\n%s Nothing written.
+    The before-upgrade checks found work in progress; going on past it (--force):\n%s%s
+    The before-upgrade checks noted, not in the way:\n%s
 requiredKeys:
     decision
     topic
@@ -9942,7 +10023,6 @@ saveIdentity:
     identity
 saveUpgradeProposal:
     this machine has no config folder
-    an upgrade proposal needs two versions X.Y.Z and a SHA-256 checksum (got %q, %q, %q)
     windows
     u
     %q is not an upgrade proposal's id
@@ -10096,6 +10176,7 @@ setsUpItself:
     commands
     chat
     backup
+    upgrade
     sync
     off
     on
@@ -10473,6 +10554,16 @@ stagedList:
     %s in what is staged.
     problem
     What is staged passes the commit check.
+stagedSource:
+    version
+    the downloaded topictree %s does not run here (%v). The program is unchanged. Nothing written.
+    \n
+    topictree 
+     (source 
+    the downloaded program says %q, not topictree %s: the release does not hold what it names. The program is unchanged. Nothing written.
+    --source
+     \t\r\n
+    the downloaded topictree %s does not name its source (%v, %q). The program is unchanged. Nothing written.
 stagedWhat:
     its removal
     a new file
@@ -10539,6 +10630,38 @@ storeBlob:
     -w
     --stdin
     cannot store the new content: %s. Nothing written.
+storeBlockers:
+    its folder is missing
+    its folder cannot be read: %v
+    its folder is not a store folder topictree init set up
+    .git
+    topictree
+    proposals
+    proposals waiting: %d (topictree status --store %s lists them)
+    -C
+    config
+    --local
+    --get
+    topictree.branch
+    main
+    refs/remotes/origin/
+    rev-list
+    --count
+    ..HEAD
+    rev-parse
+    -q
+    --verify
+    ^{commit}
+    commits not pushed: unknown (no origin/%s)
+    commits not pushed: unknown (%v)
+    0
+    commits not pushed: %s (topictree sync --store %s pushes them)
+    journal
+    an interrupted write (the next write in the store repairs it)
+    placing
+    an interrupted sync (topictree sync --store %s finishes it)
+    unplaced
+    files committed but not yet written in the store folder (the next write in the store tries again)
 storeCheck:
     %s Nothing written.
     checkout-crlf
@@ -11168,8 +11291,16 @@ upgrade.stagedSuffix:
     .exe
 upgrade.versionRE:
     ^[0-9]+\\.[0-9]+\\.[0-9]+$
-upgradeFromProposal:
-    upgrade proposal %s holds: %s. The upgrade itself is not built into this topictree yet, so nothing is done; the proposal stays. Nothing written.
+upgradeBackup:
+    could not back up: %v. The program is unchanged. Nothing written.
+    No backup needed: there are no TopicTree files on this machine to copy.
+    The latest backup, %s, holds the same files; none made.
+    Backed up this machine's TopicTree files to %s.
+upgradeCheck:
+    cannot find the latest release at %s: %v. Nothing written.
+    topictree %s is out (this is %s); topictree upgrade installs it
+    topictree %s is newer than the latest release, %s
+    topictree %s is the latest
 upgradeLine:
     \r\n
     the proposal's %s holds a line break
@@ -11177,6 +11308,18 @@ upgradeLine:
     \n
 upgradeMadeLayout:
     2006-01-02T15:04:05
+upgradeManualSteps:
+    To finish the upgrade, run with the new program:
+      topictree setup claude
+    -C
+    config
+    --local
+    --get
+    topictree.host
+    <name>
+      topictree init --store %s --host %s
+    Should the new program not run, the installer puts a release in place: 
+    \n
 upgradeProposal.confirmLine:
     topictree confirm 
      '
@@ -11191,14 +11334,20 @@ upgradeProposal.stale:
     it was made by topictree %s, and this is topictree %s.
     topictree %s is at or past %s.
 upgradeProposal.text:
-    upgrade
-    downgrade
-     topictree from 
+    upgrade topictree from 
      to 
+    reinstall topictree 
+    downgrade topictree from 
     , making a backup first
     , past the before-upgrade checks
 upgradeProposalDir:
     proposals
+upgradeProposalProblem:
+    an upgrade proposal needs two versions X.Y.Z and a SHA-256 checksum (got %q, %q, %q)
+    %q is not a version
+    an upgrade proposal's time %q is not in the form %s
+    an upgrade proposal's job %q is not a job's name
+    an upgrade proposal's session %q holds a control character
 upgradeProposalStatus:
     upgrade proposal %s: %s
     %s
@@ -11206,6 +11355,31 @@ upgradeProposalStatus:
     It can no longer be made: %s topictree confirm drops it when it is run; topictree discard %s drops it now.
     To confirm it, once the user agrees, run this command alone and exactly as it stands:
     To drop it: topictree discard %s
+upgradeRelease:
+    topictree/
+upgradeRun.run:
+    release v%s now gives %s the checksum %s, not %s, which proposal %s was made with: the release was published again or changed on the way. The proposal is dropped; the program is unchanged. Nothing written.
+    cannot download topictree %s: %v. The program is unchanged. Nothing written.
+    cannot write the new program beside %s: %v. The program is unchanged. Nothing written.
+    the program was not replaced: %v. Nothing written.
+    Replaced %s with topictree %s (it was topictree %s).
+    Note: %v. Should the machine stop before it is written, run topictree upgrade again.
+    The old program was moved to %s.
+upgradeTarget:
+    cannot tell where this program's file is
+    windows
+    this program, %s, is not named %s, and no topictree lies beside it to replace
+    topictree
+    .git
+    %s is a store folder's copy of topictree, which its hooks run; upgrade replaces the topictree you installed (the one on your PATH)
+    %s is not writable (%v), so %s cannot be replaced: it was installed by another user, or the folder is read-only
+upgradeUsage:
+    topictree upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]
+upgradeVersion:
+    topictree %s is older than this topictree, %s: going back to an older version is not built into topictree upgrade yet. The installer installs any release: %s -s -- --version v%s. Nothing written.
+    cannot find the latest release at %s: %v. Nothing written.
+    topictree %s is newer than the latest release, %s; nothing to upgrade.
+    topictree %s is the latest; nothing to upgrade.
 upgradeWaitingNote:
     upgrade proposal waiting: %s (%s, %s); topictree status %s shows it
 usableSettings:
@@ -11846,7 +12020,7 @@ wtNameOK:
     dev
 
 == format 2 sources: imports
-backup.go: crypto/sha256 errors fmt io io/fs os path/filepath regexp slices strings time topictree/internal/userconf
+backup.go: crypto/sha256 errors fmt io io/fs os path/filepath regexp runtime slices strings time topictree/internal/userconf
 batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 catalog.go: sort strings
 chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings topictree/internal/gitrun topictree/internal/userconf
@@ -11865,7 +12039,7 @@ cmdrun.go: errors fmt maps os os/exec os/signal path/filepath runtime slices str
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
 cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
 commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/gitrun topictree/internal/userconf
-upgradeprop.go: crypto/rand encoding/hex errors fmt io io/fs os path/filepath regexp runtime sort strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
+upgradeprop.go: crypto/rand encoding/hex errors fmt io io/fs os path/filepath regexp runtime sort strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf unicode
 commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath
 internal/userconf/format.go: fmt path/filepath regexp sort strconv strings
@@ -11880,6 +12054,9 @@ internal/upgrade/upgrade.go: bytes context crypto/sha256 crypto/tls encoding/hex
 internal/upgrade/swap_unix.go: fmt os path/filepath topictree/internal/atomicfile
 internal/upgrade/swap_windows.go: fmt os path/filepath topictree/internal/atomicfile
 internal/upgrade/hooks_upgradetest.go: os
+upgrade.go: context errors fmt io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
+upgradecheck.go: errors fmt io/fs os path/filepath strings
+upgrade_hooks_upgradetest.go: os
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 findwhere.go: fmt math/big regexp slices strings
@@ -11995,6 +12172,7 @@ Set up
   deinit  — Remove a store's setup from this machine.
   chat [<arguments>…]  — Start your assistant program in the folder this machine's chat.yaml names.
   backup [--dir <folder>]  — Back up TopicTree files; the default place keeps three.
+  upgrade [options]  — Replace this program with the latest release, or say whether one is out.
   setup claude [--check | --skills]  — Assemble Claude Code skills and set store permissions.
   setup key  — Set up the store folder's GitHub key.
   skill list|copy|diff|rebase  — Manage the store's copies of policy templates.
@@ -12642,7 +12820,7 @@ Options
 
 Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.
 
-Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.
+Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Run from an assistant's shell or a job, it deletes nothing. Folders and files are private to the user.
 
 A backup is written as <name>.partial and renamed when complete; a .partial an interrupted run left in the default place is removed by the next backup there once it is an hour old.
 
@@ -12651,6 +12829,28 @@ To restore, copy the files back to the config folder and the skill folders back 
 Examples
   topictree backup
   topictree backup --dir /Users/you/safe
+
+  topictree upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]
+
+Replace this program with the latest release, or say whether one is out.
+
+Options
+  --check — Only say whether a newer release is out. Nothing is downloaded or written.
+  --version <X.Y.Z> — Install this release instead of the latest (vX.Y.Z works too), also the running one again.
+  --force — Go on past the before-upgrade checks; what they found is still printed.
+  --backup — Back up this machine's TopicTree files first, as topictree backup does.
+
+Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.
+
+Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each; --force goes on. A store folder that is missing is named and does not stop it.
+
+From an assistant's shell or a job it makes a proposal instead: confirming it downloads that version again and checks it against the checksum kept in the proposal. Inside a user-defined command only --check runs.
+
+Nothing checks for releases on its own: the network is used only when upgrade runs.
+
+Examples
+  topictree upgrade --check
+  topictree upgrade --version 0.14.1 --backup
 
   topictree setup claude [--check | --skills]
 

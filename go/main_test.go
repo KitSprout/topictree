@@ -16,7 +16,16 @@ func TestMain(m *testing.M) {
 	os.Exit(runIsolated(m))
 }
 
+// testRoot is the run's own temporary folder, removed when the run ends;
+// origEnv is the environment the run started with, before TestMain gave it a
+// HOME of its own (a child go build needs the machine's caches).
+var (
+	testRoot string
+	origEnv  []string
+)
+
 func runIsolated(m *testing.M) int {
+	origEnv = os.Environ()
 	root, err := os.MkdirTemp("", "topictree-unit-")
 	if err != nil {
 		panic(err)
@@ -47,6 +56,7 @@ func runIsolated(m *testing.M) int {
 		os.Unsetenv(k)
 	}
 	copiesAt = filepath.Join(root, "copies")
+	testRoot = root
 	return m.Run()
 }
 

@@ -18,14 +18,17 @@ var ErrLocked = errors.New("locked")
 // (the config file, Claude Code's settings.json): the flock the store folder's
 // lock uses, waiting 10 s. A lock path that is a link or anything but a plain
 // file is refused, so that the lock never writes through it.
-func Beside(lock string) (func(), error) {
+func Beside(lock string) (func(), error) { return BesideWait(lock, 10*time.Second) }
+
+// BesideWait is Beside waiting as long as wait: 0 tries once.
+func BesideWait(lock string, wait time.Duration) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(lock), 0o755); err != nil {
 		return nil, err
 	}
 	if fi, err := os.Lstat(lock); err == nil && (!fi.Mode().IsRegular() || HardLinked(lock, fi)) {
 		return nil, fmt.Errorf("%s is not a plain file of its own (a link, or a file with another name); move it aside", lock)
 	}
-	return File(lock, 10*time.Second)
+	return File(lock, wait)
 }
 
 // BesideGone is Beside for a lock file in a folder that is not

@@ -1,0 +1,761 @@
+//go:build upgradetest
+
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"topictree/internal/filelock"
+	"topictree/internal/upgrade"
+	"topictree/internal/userconf"
+)
+
+// fakeProgramSource stands in for a release of topictree: it answers version
+// and version --source as topictree does, with the version it was built to
+// say.
+const fakeProgramSource = `package main
+
+import (
+	"fmt"
+	"os"
+)
+
+var v, s = "0.0.0", "fakesource"
+
+func main() {
+	switch {
+	case len(os.Args) == 3 && os.Args[1] == "version" && os.Args[2] == "--source":
+		fmt.Println(s)
+	case len(os.Args) == 2 && os.Args[1] == "version":
+		self, _ := os.Executable()
+		fmt.Printf("topictree %s (source %.12s), %s\n", v, s, self)
+	default:
+		fmt.Fprintln(os.Stderr, "fake topictree: nothing built for", os.Args[1:])
+		os.Exit(2)
+	}
+}
+`
+
+var (
+	fakeMu    sync.Mutex
+	fakeBuilt = map[string][]byte{}
+)
+
+// fakeProgram is a program for this system that says it is topictree
+// <says>; programs built with another extra differ in their bytes.
+func fakeProgram(t *testing.T, says, extra string) []byte {
+	t.Helper()
+	fakeMu.Lock()
+	defer fakeMu.Unlock()
+	key := says + "/" + extra
+	if b, ok := fakeBuilt[key]; ok {
+		return b
+	}
+	src := filepath.Join(testRoot, "fake-src")
+	if _, err := os.Stat(filepath.Join(src, "main.go")); err != nil {
+		if err := os.MkdirAll(src, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, "go.mod"), []byte("module fake\n\ngo 1.21\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, "main.go"), []byte(fakeProgramSource), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := filepath.Join(testRoot, "fake-bin", fmt.Sprint(len(fakeBuilt)), binaryName())
+	goTool := "go"
+	for _, kv := range origEnv {
+		if r, ok := strings.CutPrefix(kv, "GOROOT="); ok && r != "" {
+			goTool = filepath.Join(r, "bin", "go")
+		}
+	}
+	cmd := exec.Command(goTool, "build", "-trimpath", "-ldflags", "-X main.v="+says+" -X main.s=fakesource"+extra, "-o", out, ".")
+	cmd.Dir = src
+	cmd.Env = append(append([]string(nil), origEnv...), "GOTOOLCHAIN=local", "GOFLAGS=", "CGO_ENABLED=0")
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("building a fake topictree: %v\n%s", err, b)
+	}
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fakeBuilt[key] = b
+	return b
+}
+
+func sumOf(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
+}
+
+// fakeRelease serves releases as the release host does: <base>/latest
+// redirects to the newest tag, and each version has SHA256SUMS and the
+// program file for this system.
+type fakeRelease struct {
+	mu        sync.Mutex
+	latest    string
+	assets    map[string][]byte // by version
+	downloads int               // program files served
+}
+
+func (r *fakeRelease) ServeHTTP(w http.ResponseWriter, q *http.Request) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	asset, _ := upgrade.AssetName(runtime.GOOS, runtime.GOARCH)
+	p := strings.TrimPrefix(q.URL.Path, "/rel")
+	if p == "/latest" {
+		http.Redirect(w, q, "/rel/tag/v"+r.latest, http.StatusFound)
+		return
+	}
+	ver, name, _ := strings.Cut(strings.TrimPrefix(p, "/download/v"), "/")
+	data, ok := r.assets[ver]
+	switch {
+	case !ok || !strings.HasPrefix(p, "/download/v"):
+		http.NotFound(w, q)
+	case name == "SHA256SUMS":
+		fmt.Fprintf(w, "%s  %s\n%s  SHA256SUMS.sig\n", sumOf(data), asset, strings.Repeat("0", 64))
+	case name == asset:
+		r.downloads++
+		w.Write(data)
+	default:
+		http.NotFound(w, q)
+	}
+}
+
+func (r *fakeRelease) set(ver string, data []byte) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.assets[ver] = data
+}
+
+func (r *fakeRelease) setLatest(ver string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.latest = ver
+}
+
+func (r *fakeRelease) served() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.downloads
+}
+
+// upgradeBench is a machine running topictree <running>, a release host
+// whose newest release is <latest> and which holds the versions given, and
+// a program file the upgrade replaces in place of the test binary.
+type upgradeBench struct {
+	rel    *fakeRelease
+	target string
+	old    []byte
+}
+
+func newUpgradeBench(t *testing.T, running, latest string, versions ...string) *upgradeBench {
+	t.Helper()
+	upgradeMachine(t, running)
+	rel := &fakeRelease{latest: latest, assets: map[string][]byte{}}
+	for _, v := range versions {
+		rel.assets[v] = fakeProgram(t, v, "")
+	}
+	srv := httptest.NewServer(rel)
+	t.Cleanup(srv.Close)
+	t.Setenv("TT_TEST_RELEASE_BASE", srv.URL+"/rel")
+	bin := filepath.Join(t.TempDir(), "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := filepath.EvalSymlinks(bin); err == nil {
+		bin = r // the program's folder as upgrade names it, its links resolved
+	}
+	b := &upgradeBench{rel: rel, target: filepath.Join(bin, binaryName()), old: []byte("the old program\n")}
+	if err := os.WriteFile(b.target, b.old, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TT_TEST_UPGRADE_TARGET", b.target)
+	t.Setenv("TT_TEST_UPGRADE_NO_FINISH", "1")
+	return b
+}
+
+// holds says whether the target holds these bytes.
+func (b *upgradeBench) holds(t *testing.T, want []byte) bool {
+	t.Helper()
+	got, err := os.ReadFile(b.target)
+	return err == nil && string(got) == string(want)
+}
+
+// unchanged checks that the target is the old program, alone in its folder.
+func (b *upgradeBench) unchanged(t *testing.T) {
+	t.Helper()
+	if !b.holds(t, b.old) {
+		t.Error("the program file was changed")
+	}
+	if ents, _ := os.ReadDir(filepath.Dir(b.target)); len(ents) != 1 {
+		var names []string
+		for _, e := range ents {
+			names = append(names, e.Name())
+		}
+		t.Errorf("beside the program: %v", names)
+	}
+}
+
+// upgradeCall runs one command as main does, with what it printed on
+// standard output (and the message it stopped with), on standard error, its
+// exit code and its refusal's kind.
+func upgradeCall(t *testing.T, cmd string, rest ...string) (out, errOut string, code int, kind string) {
+	t.Helper()
+	o, e := captureStd(t)
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				x, ok := r.(exitErr)
+				if !ok {
+					panic(r)
+				}
+				code, kind = x.code, x.kind
+				o.WriteString(x.msg)
+			}
+		}()
+		code = dispatch(cmd, rest)
+	}()
+	return o.String(), e.String(), code, kind
+}
+
+func TestUpgradeCheck(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	for _, who := range []string{"person", "CLAUDECODE", "TOPICTREE_JOB"} {
+		if who != "person" {
+			t.Setenv(who, "nightly")
+		}
+		out, _, code, _ := upgradeCall(t, "upgrade", "--check")
+		if code != 0 || out != "topictree 0.14.1 is out (this is 0.14.0); topictree upgrade installs it\n" {
+			t.Errorf("%s: --check gave %d %q", who, code, out)
+		}
+	}
+	version = "0.14.1"
+	if out, _, code, _ := upgradeCall(t, "upgrade", "--check"); code != 0 || out != "topictree 0.14.1 is the latest\n" {
+		t.Errorf("--check at the latest gave %d %q", code, out)
+	}
+	version = "0.14.2"
+	if out, _, code, _ := upgradeCall(t, "upgrade", "--check"); code != 0 || out != "topictree 0.14.2 is newer than the latest release, 0.14.1\n" {
+		t.Errorf("--check past the latest gave %d %q", code, out)
+	}
+	if _, _, code, kind := upgradeCall(t, "upgrade", "--check", "--force"); code != 1 || kind != kindUsage {
+		t.Errorf("--check --force gave %d %q", code, kind)
+	}
+	for _, p := range []string{upgradeProposalDir(), filepath.Join(userconf.Dir(), "upgrade.lock")} {
+		if !gone(t, p) {
+			t.Errorf("--check wrote %s", p)
+		}
+	}
+	if b.rel.served() != 0 {
+		t.Error("--check downloaded the program")
+	}
+	b.unchanged(t)
+}
+
+func TestUpgradeNothingNewer(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.1", "0.14.1", "0.14.1")
+	if out, _, code, _ := upgradeCall(t, "upgrade"); code != 0 || out != "topictree 0.14.1 is the latest; nothing to upgrade.\n" {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	version = "0.14.2"
+	if out, _, code, _ := upgradeCall(t, "upgrade"); code != 0 || out != "topictree 0.14.2 is newer than the latest release, 0.14.1; nothing to upgrade.\n" {
+		t.Errorf("upgrade past the latest gave %d %q", code, out)
+	}
+	// an assistant is told the same, and nothing is proposed
+	t.Setenv("CLAUDECODE", "1")
+	if out, _, code, _ := upgradeCall(t, "upgrade"); code != 0 || !strings.HasSuffix(out, "nothing to upgrade.\n") {
+		t.Errorf("an assistant's upgrade gave %d %q", code, out)
+	}
+	if waitingUpgrade() != nil {
+		t.Error("an upgrade to nothing newer was proposed")
+	}
+	if b.rel.served() != 0 {
+		t.Error("the program was downloaded")
+	}
+	b.unchanged(t)
+}
+
+func TestUpgradeAssistantProposes(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	t.Setenv("CLAUDECODE", "1")
+	t.Setenv(claudeSessionVar, "ABCDEF1234567890")
+	out, errOut, code, _ := upgradeCall(t, "upgrade")
+	p := waitingUpgrade()
+	if p == nil {
+		t.Fatalf("no proposal kept; upgrade gave %d %q %q", code, out, errOut)
+	}
+	want := "topictree: proposed " + p.ID + "\n" +
+		"upgrade topictree from 0.14.0 to 0.14.1\n" +
+		"topictree: confirming downloads topictree 0.14.1 again and checks it against the checksum kept in the proposal.\n" +
+		"topictree confirm " + p.ID + " 'upgrade topictree from 0.14.0 to 0.14.1'\n"
+	if code != 1 || out != "" || errOut != want {
+		t.Errorf("upgrade gave %d %q\n%s\nwant\n%s", code, out, errOut, want)
+	}
+	if p.From != "0.14.0" || p.To != "0.14.1" || p.SHA256 != sumOf(b.rel.assets["0.14.1"]) || p.Session != "abcdef12" || p.Explicit || p.Backup || p.Force || p.Job != "" {
+		t.Errorf("kept %+v", p)
+	}
+	if b.rel.served() != 0 {
+		t.Error("proposing downloaded the program")
+	}
+	b.unchanged(t)
+
+	// a job proposes too, with its name; a name that is none is refused
+	t.Setenv("CLAUDECODE", "")
+	t.Setenv(claudeSessionVar, "")
+	t.Setenv("TOPICTREE_JOB", "nightly")
+	if _, _, code, _ := upgradeCall(t, "upgrade", "--force"); code != 1 {
+		t.Errorf("a job's upgrade gave %d", code)
+	}
+	if q := waitingUpgrade(); q == nil || q.Job != "nightly" || !q.Force || q.ID == p.ID || !gone(t, upgradeFile(p)) {
+		t.Errorf("a job's proposal %+v", q)
+	}
+	t.Setenv("TOPICTREE_JOB", "Nightly Run")
+	if out, _, code, _ := upgradeCall(t, "upgrade"); code != 1 || !strings.Contains(out, "is not a job's name") {
+		t.Errorf("a job with no name's upgrade gave %d %q", code, out)
+	}
+	b.unchanged(t)
+}
+
+func TestUpgradeInsideUserCommandRefused(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	t.Setenv(commandDepthVar, "1")
+	for _, args := range [][]string{nil, {"--version", "0.14.1"}, {"--force", "--backup"}} {
+		out, _, code, _ := upgradeCall(t, "upgrade", args...)
+		if code != 1 || !strings.Contains(out, "upgrade is unavailable inside a user-defined command") {
+			t.Errorf("upgrade %v gave %d %q", args, code, out)
+		}
+	}
+	if out, _, code, _ := upgradeCall(t, "upgrade", "--check"); code != 0 || !strings.Contains(out, "is out") {
+		t.Errorf("--check inside a command gave %d %q", code, out)
+	}
+	if waitingUpgrade() != nil || b.rel.served() != 0 {
+		t.Error("something was proposed or downloaded")
+	}
+	b.unchanged(t)
+}
+
+// blockerStore makes a store folder init could have set up, saved as name,
+// whose store main branch is pushed: origin/main is its HEAD.
+func blockerStore(t *testing.T, name string) string {
+	t.Helper()
+	parent := t.TempDir()
+	gitIn(t, parent, "init", "-q", name)
+	dir := filepath.Join(parent, name)
+	gitIn(t, dir, "config", "--local", "topictree.host", "nas")
+	gitIn(t, dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "one")
+	gitIn(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	saveStore(t, name, dir)
+	return dir
+}
+
+func saveStore(t *testing.T, name, dir string) {
+	t.Helper()
+	if _, err := userconf.Update(func(f *userconf.File) error {
+		f.PutStore(userconf.Store{Name: name, Folder: dir})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func putTestFile(t *testing.T, p, s string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpgradeBlockers(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	tt := func(dir, name string) string { return filepath.Join(dir, ".git", "topictree", name) }
+	putTestFile(t, filepath.Join(tt(blockerStore(t, "waiting"), "proposals"), "p0123ab"), "x\n")
+	putTestFile(t, filepath.Join(tt(blockerStore(t, "asks"), "proposals"), "c0123456789ab"), "x\n")
+	ahead := blockerStore(t, "ahead")
+	gitIn(t, ahead, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "two")
+	putTestFile(t, tt(blockerStore(t, "journal"), "journal"), "x\n")
+	putTestFile(t, tt(blockerStore(t, "placing"), "placing"), "a b\n")
+	putTestFile(t, tt(blockerStore(t, "unplaced"), "unplaced"), "notes.md\tx\n")
+	trunk := blockerStore(t, "trunk")
+	gitIn(t, trunk, "config", "--local", "topictree.branch", "trunk")
+	clean := blockerStore(t, "clean")
+	putTestFile(t, filepath.Join(tt(clean, "proposals"), "notes.txt"), "not a proposal\n")
+	gone := filepath.Join(t.TempDir(), "gone")
+	saveStore(t, "gone", gone)
+	plain := t.TempDir()
+	saveStore(t, "plain", plain)
+
+	type row struct {
+		name, why string
+		blocking  bool
+	}
+	want := []row{
+		{"ahead", "commits not pushed: 1 (topictree sync --store ahead pushes them)", true},
+		{"asks", "proposals waiting: 1 (topictree status --store asks lists them)", true},
+		{"gone", "its folder is missing", false},
+		{"journal", "an interrupted write (the next write in the store repairs it)", true},
+		{"placing", "an interrupted sync (topictree sync --store placing finishes it)", true},
+		{"plain", "its folder is not a store folder topictree init set up", false},
+		{"trunk", "commits not pushed: unknown (no origin/trunk)", false},
+		{"unplaced", "files committed but not yet written in the store folder (the next write in the store tries again)", true},
+		{"waiting", "proposals waiting: 1 (topictree status --store waiting lists them)", true},
+	}
+	var got []row
+	for _, s := range upgradeBlockers() {
+		got = append(got, row{s.name, s.why, s.blocking})
+		if s.dir == "" {
+			t.Errorf("%s: no folder", s.name)
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("blockers\n%+v\nwant\n%+v", got, want)
+	}
+
+	out, _, code, _ := upgradeCall(t, "upgrade")
+	if code != 1 || !strings.Contains(out, "topictree upgrade --force") || !strings.HasSuffix(out, "Nothing written.") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	for _, w := range want {
+		if !strings.Contains(out, "store "+w.name+" (") || !strings.Contains(out, w.why) {
+			t.Errorf("upgrade's refusal does not name store %s: %s", w.name, w.why)
+		}
+	}
+	// an assistant is refused the same way, and nothing is proposed
+	t.Setenv("CLAUDECODE", "1")
+	if out, _, code, _ := upgradeCall(t, "upgrade"); code != 1 || !strings.Contains(out, "topictree upgrade --force") {
+		t.Errorf("an assistant's upgrade gave %d %q", code, out)
+	}
+	if waitingUpgrade() != nil || b.rel.served() != 0 {
+		t.Error("a blocked upgrade proposed or downloaded")
+	}
+	b.unchanged(t)
+
+	// what does not block is said, and the upgrade goes on
+	t.Setenv("CLAUDECODE", "")
+	if _, err := userconf.Update(func(f *userconf.File) error {
+		for _, w := range want {
+			if w.blocking {
+				f.RemoveStore(w.name)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	out, _, code, _ = upgradeCall(t, "upgrade")
+	if code != 0 || !b.holds(t, b.rel.assets["0.14.1"]) {
+		t.Fatalf("upgrade past what does not block gave %d %q", code, out)
+	}
+	for _, w := range want {
+		if !w.blocking && !strings.Contains(out, "store "+w.name+" (") {
+			t.Errorf("store %s not named: %q", w.name, out)
+		}
+	}
+}
+
+func TestUpgradeForce(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	putTestFile(t, filepath.Join(blockerStore(t, "waiting"), ".git", "topictree", "proposals", "p0123ab"), "x\n")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--force")
+	if code != 0 || !b.holds(t, b.rel.assets["0.14.1"]) {
+		t.Fatalf("upgrade --force gave %d %q", code, out)
+	}
+	if !strings.Contains(out, "store waiting (") || !strings.Contains(out, "proposals waiting: 1") || !strings.Contains(out, "--force") {
+		t.Errorf("upgrade --force did not say what it went past: %q", out)
+	}
+	if !strings.Contains(out, "Replaced "+b.target+" with topictree 0.14.1 (it was topictree 0.14.0).") {
+		t.Errorf("upgrade --force did not say what it replaced: %q", out)
+	}
+	if l := upgrade.Leftovers(b.target); len(l) != 0 {
+		t.Errorf("left %v", l)
+	}
+}
+
+// A program reached through a link is replaced where it lies; the link stays.
+func TestUpgradeReplacesTheLinkedFile(t *testing.T) {
+	needSymlink(t)
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	link := filepath.Join(t.TempDir(), binaryName())
+	if err := os.Symlink(b.target, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TT_TEST_UPGRADE_TARGET", link)
+	if out, _, code, _ := upgradeCall(t, "upgrade"); code != 0 || !b.holds(t, b.rel.assets["0.14.1"]) {
+		t.Fatalf("upgrade gave %d %q", code, out)
+	}
+	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link was replaced: %v %v", fi, err)
+	}
+}
+
+// A program folder the user cannot write (installed by another user) is
+// refused before anything is downloaded, naming the installer; also when the
+// program is reached through a link from a folder the user can write.
+func TestUpgradeRefusesReadOnlyFolder(t *testing.T) {
+	skipOnWindows(t, "folder modes")
+	if os.Geteuid() == 0 {
+		t.Skip("root writes any folder")
+	}
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	bin := filepath.Dir(b.target)
+	if err := os.Chmod(bin, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(bin, 0o755) })
+	link := filepath.Join(t.TempDir(), binaryName())
+	if err := os.Symlink(b.target, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{b.target, link} {
+		t.Setenv("TT_TEST_UPGRADE_TARGET", target)
+		for _, agent := range []string{"", "1"} {
+			t.Setenv("CLAUDECODE", agent)
+			out, _, code, _ := upgradeCall(t, "upgrade")
+			if code != 1 || !strings.Contains(out, bin+" is not writable") || !strings.Contains(out, "install.sh") || !strings.HasSuffix(out, "Nothing written.") {
+				t.Errorf("%s (agent %q): upgrade gave %d %q", target, agent, code, out)
+			}
+		}
+	}
+	if waitingUpgrade() != nil || b.rel.served() != 0 {
+		t.Error("something was proposed or downloaded")
+	}
+	b.unchanged(t)
+}
+
+// A store folder's copy of the program, which its hooks run, is never
+// replaced by upgrade.
+func TestUpgradeRefusesInsideGitTopicTree(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	hooks := filepath.Join(t.TempDir(), "work", ".git", "topictree")
+	if err := os.MkdirAll(hooks, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	copyOf := filepath.Join(hooks, binaryName())
+	if err := os.WriteFile(copyOf, b.old, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TT_TEST_UPGRADE_TARGET", copyOf)
+	out, _, code, _ := upgradeCall(t, "upgrade")
+	if code != 1 || !strings.Contains(out, "a store folder's copy of topictree") || !strings.Contains(out, "install.sh") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	if got, _ := os.ReadFile(copyOf); string(got) != string(b.old) || b.rel.served() != 0 {
+		t.Error("the copy was replaced, or the program downloaded")
+	}
+	if ents, _ := os.ReadDir(hooks); len(ents) != 1 {
+		t.Errorf("%d files in %s", len(ents), hooks)
+	}
+}
+
+// The downloaded program must say it is the version asked for: a release
+// whose file says another is refused, and nothing is left beside the program.
+func TestUpgradeStagedMustReportVersion(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1")
+	b.rel.set("0.14.1", fakeProgram(t, "0.14.2", ""))
+	out, _, code, _ := upgradeCall(t, "upgrade")
+	if code != 1 || !strings.Contains(out, "topictree 0.14.2") || !strings.Contains(out, "not topictree 0.14.1") || !strings.HasSuffix(out, "Nothing written.") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	if b.rel.served() != 1 {
+		t.Errorf("%d downloads", b.rel.served())
+	}
+	b.unchanged(t)
+	// a file that does not run at all
+	b.rel.set("0.14.1", []byte("<html>not a program</html>\n"))
+	if out, _, code, _ := upgradeCall(t, "upgrade"); code != 1 || !strings.Contains(out, "does not run") {
+		t.Errorf("upgrade of a file that does not run gave %d %q", code, out)
+	}
+	b.unchanged(t)
+}
+
+// One upgrade at a time on a machine: a second is refused while the first
+// holds the upgrade lock, as are an assistant's proposal and a confirm.
+func TestUpgradeSecondRunRefused(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	p := saveTestUpgrade(t, upgradeProposal{From: "0.14.0", To: "0.14.1", SHA256: sumOf(b.rel.assets["0.14.1"])})
+	lock := filepath.Join(userconf.Dir(), "upgrade.lock")
+	unlock, err := filelock.File(lock, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range [][]string{{"upgrade"}, {"upgrade", "--version", "0.14.1"}, {"confirm", p.ID, p.text()}} {
+		out, _, code, _ := upgradeCall(t, c[0], c[1:]...)
+		if code != 1 || !strings.Contains(out, "another topictree upgrade is running on this machine") {
+			t.Errorf("%v gave %d %q", c, code, out)
+		}
+	}
+	t.Setenv("CLAUDECODE", "1")
+	if out, _, code, _ := upgradeCall(t, "upgrade", "--backup"); code != 1 || !strings.Contains(out, "another topictree upgrade") {
+		t.Errorf("an assistant's upgrade gave %d %q", code, out)
+	}
+	if q := waitingUpgrade(); q == nil || q.ID != p.ID || q.Backup {
+		t.Errorf("the waiting proposal changed: %+v", q)
+	}
+	b.unchanged(t)
+	unlock()
+	t.Setenv("CLAUDECODE", "")
+	if out, _, code, _ := upgradeCall(t, "confirm", p.ID, p.text()); code != 0 || !b.holds(t, b.rel.assets["0.14.1"]) {
+		t.Errorf("confirm once the lock is free gave %d %q", code, out)
+	}
+}
+
+// Files an interrupted upgrade or installer left beside the program are
+// removed by the next upgrade; other files stay.
+func TestLeftoverStagedRemoved(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	bin := filepath.Dir(b.target)
+	base := filepath.Base(b.target)
+	left := []string{"." + base + ".new-123456", "." + base + ".new-probe-99", "." + base + ".new.XyZ12"}
+	for _, n := range left {
+		putTestFile(t, filepath.Join(bin, n), "half a program")
+	}
+	putTestFile(t, filepath.Join(bin, "."+base+".other"), "keep")
+	putTestFile(t, filepath.Join(bin, "notes.txt"), "keep")
+	if out, _, code, _ := upgradeCall(t, "upgrade"); code != 0 || !b.holds(t, b.rel.assets["0.14.1"]) {
+		t.Fatalf("upgrade gave %d %q", code, out)
+	}
+	for _, n := range left {
+		if !gone(t, filepath.Join(bin, n)) {
+			t.Errorf("%s stayed", n)
+		}
+	}
+	for _, n := range []string{"." + base + ".other", "notes.txt"} {
+		if gone(t, filepath.Join(bin, n)) {
+			t.Errorf("%s was removed", n)
+		}
+	}
+}
+
+// proposeAsAssistant has an assistant's shell propose an upgrade with args
+// and returns the proposal.
+func proposeAsAssistant(t *testing.T, args ...string) *upgradeProposal {
+	t.Helper()
+	t.Setenv("CLAUDECODE", "1")
+	out, errOut, code, _ := upgradeCall(t, "upgrade", args...)
+	p := waitingUpgrade()
+	if code != 1 || p == nil {
+		t.Fatalf("upgrade %v gave %d %q %q", args, code, out, errOut)
+	}
+	return p
+}
+
+// The release changed after the proposal: its checksum is not the one kept,
+// so the confirm is refused and the proposal dropped.
+func TestConfirmUpgradeChecksumMoved(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	p := proposeAsAssistant(t)
+	b.rel.set("0.14.1", fakeProgram(t, "0.14.1", "republished"))
+	out, _, code, kind := upgradeCall(t, "confirm", p.ID, p.text())
+	if code != 1 || kind != kindDropped || !strings.Contains(out, "checksum") || !strings.Contains(out, p.SHA256) || !strings.Contains(out, "dropped") {
+		t.Errorf("confirm gave %d %q %q", code, kind, out)
+	}
+	if !gone(t, upgradeFile(p)) {
+		t.Error("the proposal stayed")
+	}
+	if b.rel.served() != 0 {
+		t.Error("the changed release was downloaded")
+	}
+	b.unchanged(t)
+}
+
+// A confirm installs the version proposed, not the newest one out by then.
+func TestConfirmUpgradePinned(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	p := proposeAsAssistant(t)
+	b.rel.set("0.14.2", fakeProgram(t, "0.14.2", ""))
+	b.rel.setLatest("0.14.2")
+	out, _, code, _ := upgradeCall(t, "confirm", p.ID, p.text())
+	if code != 0 || !b.holds(t, b.rel.assets["0.14.1"]) {
+		t.Fatalf("confirm gave %d %q", code, out)
+	}
+	if !gone(t, upgradeFile(p)) {
+		t.Error("the proposal stayed after the upgrade")
+	}
+}
+
+// The before-upgrade checks run again at the confirm: work that started
+// after the proposal refuses it, and the proposal stays.
+func TestConfirmUpgradeRechecks(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	p := proposeAsAssistant(t)
+	putTestFile(t, filepath.Join(blockerStore(t, "work"), ".git", "topictree", "proposals", "p0123ab"), "x\n")
+	out, _, code, _ := upgradeCall(t, "confirm", p.ID, p.text())
+	if code != 1 || !strings.Contains(out, "store work (") || !strings.Contains(out, "proposals waiting: 1") || !strings.Contains(out, "The proposal stays") {
+		t.Errorf("confirm gave %d %q", code, out)
+	}
+	if gone(t, upgradeFile(p)) {
+		t.Error("the proposal was dropped")
+	}
+	if b.rel.served() != 0 {
+		t.Error("the program was downloaded")
+	}
+	b.unchanged(t)
+}
+
+func TestUpgradeVersionWithV(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.2", "0.14.0", "0.14.1", "0.14.2")
+	for _, bad := range [][]string{{"--version", "0.14"}, {"--version", "latest"}, {"--version"}, {"--version", "0.14.1", "--version", "0.14.2"}, {"--now"}} {
+		if out, _, code, _ := upgradeCall(t, "upgrade", bad...); code != 1 {
+			t.Errorf("upgrade %v gave %d %q", bad, code, out)
+		}
+	}
+	if out, _, code, _ := upgradeCall(t, "upgrade", "--version", "v0.14.9"); code != 1 || !strings.Contains(out, "no release v0.14.9") {
+		t.Errorf("upgrade to a version never released gave %d %q", code, out)
+	}
+	if out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9"); code != 1 || !strings.Contains(out, "older") || !strings.Contains(out, "install.sh") {
+		t.Errorf("upgrade to an older version gave %d %q", code, out)
+	}
+	b.unchanged(t)
+	if out, _, code, _ := upgradeCall(t, "upgrade", "--version", "v0.14.1"); code != 0 || !b.holds(t, b.rel.assets["0.14.1"]) {
+		t.Fatalf("upgrade --version v0.14.1 gave %d %q", code, out)
+	}
+	// the running version again: a reinstall
+	if out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.14.0"); code != 0 || !b.holds(t, b.rel.assets["0.14.0"]) {
+		t.Fatalf("upgrade --version 0.14.0 gave %d %q", code, out)
+	}
+	p := proposeAsAssistant(t, "--version", "v0.14.0")
+	if !p.Explicit || p.To != "0.14.0" || p.text() != "reinstall topictree 0.14.0" {
+		t.Errorf("kept %+v, %q", p, p.text())
+	}
+}
+
+// An assistant's upgrade --backup is kept in its proposal and said in its
+// text; the confirm makes the backup before it replaces the program.
+func TestUpgradeProposalKeepsBackupFlag(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	if _, err := userconf.Update(func(f *userconf.File) error { f.Set("identity", "/k", "v"); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	p := proposeAsAssistant(t, "--backup")
+	if !p.Backup || p.text() != "upgrade topictree from 0.14.0 to 0.14.1, making a backup first" {
+		t.Fatalf("kept %+v, %q", p, p.text())
+	}
+	if len(backupFolders(backupParent())) != 0 {
+		t.Fatal("proposing made a backup")
+	}
+	out, _, code, _ := upgradeCall(t, "confirm", p.ID, p.text())
+	if code != 0 || !b.holds(t, b.rel.assets["0.14.1"]) {
+		t.Fatalf("confirm gave %d %q", code, out)
+	}
+	got := backupFolders(backupParent())
+	if len(got) != 1 || !strings.Contains(out, "Backed up ") || !strings.Contains(out, got[0]) {
+		t.Errorf("backups %v; confirm said %q", got, out)
+	}
+	if b, err := os.ReadFile(filepath.Join(backupParent(), got[0], "config")); err != nil || !strings.Contains(string(b), "/k") {
+		t.Errorf("the backup's config: %q %v", b, err)
+	}
+}

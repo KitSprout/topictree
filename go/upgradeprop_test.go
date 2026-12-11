@@ -134,14 +134,23 @@ func TestUpgradeProposalTampered(t *testing.T) {
 	got := stubUpgradeRun(t)
 	good := "made 2026-12-11T10:00:00\nfrom 0.14.0\nto 0.14.1\nsha256 " + testSum + "\nexplicit no\nbackup no\nforce no\n"
 	for name, body := range map[string]string{
-		"good":           good,
-		"bad version":    strings.Replace(good, "to 0.14.1", "to 0.14", 1),
-		"v version":      strings.Replace(good, "to 0.14.1", "to v0.14.1", 1),
-		"bad from":       strings.Replace(good, "from 0.14.0", "from latest", 1),
-		"short checksum": strings.Replace(good, testSum, testSum[:40], 1),
-		"no checksum":    strings.Replace(good, "sha256 "+testSum+"\n", "", 1),
-		"upper checksum": strings.Replace(good, testSum, strings.ToUpper(testSum), 1),
-		"bad flag":       strings.Replace(good, "explicit no", "explicit maybe", 1),
+		"good":            good,
+		"bad version":     strings.Replace(good, "to 0.14.1", "to 0.14", 1),
+		"v version":       strings.Replace(good, "to 0.14.1", "to v0.14.1", 1),
+		"bad from":        strings.Replace(good, "from 0.14.0", "from latest", 1),
+		"short checksum":  strings.Replace(good, testSum, testSum[:40], 1),
+		"no checksum":     strings.Replace(good, "sha256 "+testSum+"\n", "", 1),
+		"upper checksum":  strings.Replace(good, testSum, strings.ToUpper(testSum), 1),
+		"bad flag":        strings.Replace(good, "explicit no", "explicit maybe", 1),
+		"unknown key":     good + "mirror https://example.com/topictree\n",
+		"bad made":        strings.Replace(good, "made 2026-12-11T10:00:00", "made yesterday", 1),
+		"no made":         strings.Replace(good, "made 2026-12-11T10:00:00\n", "", 1),
+		"bad job":         good + "job Nightly Run\n",
+		"session control": good + "session ab\x1b[2Jcd\n",
+		// a file past the size read is refused whole, not cut: cut at 4096
+		// bytes, its "to 0.14.10" would read as 0.14.1
+		"oversized": strings.Replace(good, "to 0.14.1\n", "", 1) +
+			strings.Repeat("\n", 4096-len(strings.Replace(good, "to 0.14.1\n", "", 1))-len("to 0.14.1")) + "to 0.14.10\n",
 	} {
 		upgradeMachine(t, "0.14.0")
 		dir := upgradeProposalDir()
@@ -226,6 +235,8 @@ func TestUpgradeProposalText(t *testing.T) {
 		{upgradeProposal{From: "0.14.0", To: "0.14.10", Backup: true}, "upgrade topictree from 0.14.0 to 0.14.10, making a backup first"},
 		{upgradeProposal{From: "0.14.0", To: "0.15.0", Force: true}, "upgrade topictree from 0.14.0 to 0.15.0, past the before-upgrade checks"},
 		{upgradeProposal{From: "0.14.1", To: "0.14.0", Explicit: true, Backup: true, Force: true}, "downgrade topictree from 0.14.1 to 0.14.0, making a backup first, past the before-upgrade checks"},
+		{upgradeProposal{From: "0.14.1", To: "0.14.1", Explicit: true}, "reinstall topictree 0.14.1"},
+		{upgradeProposal{From: "0.14.1", To: "0.14.1", Explicit: true, Backup: true}, "reinstall topictree 0.14.1, making a backup first"},
 	} {
 		if got := c.p.text(); got != c.want {
 			t.Errorf("%+v: %q, want %q", c.p, got, c.want)
@@ -310,16 +321,21 @@ func TestConfirmUpgradeStale(t *testing.T) {
 	}
 }
 
-// Until the run is built, a confirm that passes its checks keeps the proposal.
-func TestConfirmUpgradeRunNotBuilt(t *testing.T) {
+// What a proposal file could not hold is never kept: a job's name that is
+// not a name, a session with control characters.
+func TestUpgradeProposalSaveRefuses(t *testing.T) {
 	upgradeMachine(t, "0.14.0")
-	p := saveTestUpgrade(t, upgradeProposal{From: "0.14.0", To: "0.14.1"})
-	out, code, _ := dispatchCaptured(t, "confirm", p.ID, p.text())
-	if code != 1 || !strings.Contains(out, "not built") {
-		t.Errorf("confirm gave %d %q", code, out)
+	for _, p := range []upgradeProposal{
+		{From: "0.14.0", To: "0.14.1", SHA256: testSum, Job: "Nightly Run"},
+		{From: "0.14.0", To: "0.14.1", SHA256: testSum, Session: "ab\x1bcd"},
+		{From: "0.14.0", To: "0.14.1", SHA256: testSum, Made: "yesterday"},
+	} {
+		if err := saveUpgradeProposal(&p); err == nil {
+			t.Errorf("kept %+v", p)
+		}
 	}
-	if gone(t, upgradeFile(p)) {
-		t.Error("the proposal was dropped")
+	if w := waitingUpgrade(); w != nil {
+		t.Errorf("waiting %+v", w)
 	}
 }
 

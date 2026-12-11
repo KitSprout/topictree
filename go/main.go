@@ -189,6 +189,8 @@ func dispatch(cmd string, rest []string) int {
 		cmdDeinit(rest)
 	case "backup":
 		cmdBackup(rest)
+	case "upgrade":
+		return cmdUpgrade(rest)
 	case "help", "--help", "-h":
 		help(rest)
 	case "chat":
