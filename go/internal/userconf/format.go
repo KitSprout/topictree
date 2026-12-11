@@ -303,7 +303,8 @@ func (p *parser) unknown(key, val string, pre []string) {
 		key = p.cur.kind + "." + key
 	case "other":
 		// the header in quotes, so that [x] y.z and [x.y] z stay two keys
-		key = strconv.Quote(p.cur.name) + "." + key
+		// no = in a key: the line is split at its first =, so = is escaped
+		key = strings.ReplaceAll(strconv.Quote(p.cur.name), "=", `\x3d`) + "." + key
 	}
 	f.warn("unknown key %s; kept under [unknown]", key)
 	f.setItem(secUnknown, key, val, pre)
@@ -604,6 +605,19 @@ func (f *File) PutStore(s Store) {
 	if s.Folder != "" {
 		cur.folders = []string{s.Folder}
 	}
+}
+
+// PutStoreFresh is PutStore for a section written anew: the comments that
+// stood inside the old section (above its folder, command and
+// confirm_commands lines) go; the ones above its header stay.
+func (f *File) PutStoreFresh(s Store) {
+	if !storeNameOK(s.Name) {
+		return
+	}
+	if cur := f.stores[s.Name]; cur != nil {
+		cur.fpre, cur.cpre, cur.ccpre = nil, nil, nil
+	}
+	f.PutStore(s)
 }
 
 func (f *File) RemoveStore(name string) bool {

@@ -185,6 +185,8 @@ func dispatch(cmd string, rest []string) int {
 		cmdRules(rest)
 	case "deinit":
 		cmdDeinit(rest)
+	case "backup":
+		cmdBackup(rest)
 	case "help", "--help", "-h":
 		help(rest)
 	case "chat":
@@ -613,6 +615,7 @@ func cmdInit(args []string) {
 	}
 	br := o.branch
 	fresh := false
+	heldNoStore := heldNoStoreAt(st.copy, deflt) // before any clone or setup
 	// The default placement clones into a temporary folder in the parent and
 	// renames it to the store's name once it is read; until then every
 	// refusal removes the temporary folder.
@@ -768,6 +771,7 @@ func cmdInit(args []string) {
 		cmdLeft = " The clone is left there; run topictree init again, adding --dir " + shellWords([]string{st.copy}) + "."
 	}
 	plan := planInit(st.copy, o.dir != "" || deflt, name, !unreadName(settings), o.primary, fresh, o.cmd, cmdLeft)
+	plan.heldNoStore = heldNoStore
 	// Every refusal comes before anything in the repository is changed. A
 	// repository without topictree.yaml gets one, from --owner and the zone; one
 	// that has it keeps it as it is.
@@ -803,6 +807,18 @@ func cmdInit(args []string) {
 		}
 		die("the repository at %s has a %s, and topictree init changes nothing in it: a change of the settings is the user's own, confirmed edit. Leave --owner and --timezone out.%s", st.copy, settingsFile, where)
 	}
+	// The folder held no store folder: a confirm_commands value saved for it
+	// was given for an earlier folder. It is set on before topictree.host
+	// below makes this one a folder init set up, so that a run stopped before
+	// plan.save cannot leave it honoured.
+	if heldNoStore {
+		was, backup, err := resetConfirmAt(st.copy)
+		if err != nil {
+			die("cannot set confirm_commands = on for %s in %s: %v.%s%s", st.copy, userconf.Path(), err, keptBackup(backup), left)
+		}
+		saidConverted(backup)
+		plan.confirmWas = was
+	}
 	// No identity goes into the folder's config: TopicTree sets its own on each
 	// commit, and the user's tools keep the user's.
 	for _, kv := range [][2]string{{"topictree.host", o.host}, {"core.autocrlf", "false"}, {"core.eol", "lf"},
@@ -811,6 +827,7 @@ func cmdInit(args []string) {
 			die("cannot configure the store folder: %v", err)
 		}
 	}
+	dieAt("init-after-host")
 	if cur != br {
 		if _, err := git("checkout", "-q", "-B", br, "refs/remotes/origin/"+br); err != nil {
 			die("cannot switch the store folder to '%s': %v", br, err)

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 )
@@ -12,15 +13,33 @@ import (
 // names a file in a link folder as a topictree binary.
 const binaryMarker = "topictree init does not take %s; usage:"
 
+// maxBinarySize is the largest file read for the marker.
+const maxBinarySize = 64 << 20
+
 // isTopicTreeBinary says whether a path is a regular file (not a link) that
 // holds topictree's marker text: a topictree of some version.
 func isTopicTreeBinary(path string) bool {
-	fi, err := os.Lstat(path)
-	if err != nil || !fi.Mode().IsRegular() {
+	if fi, err := os.Lstat(path); err != nil || !fi.Mode().IsRegular() {
 		return false
 	}
-	b, err := os.ReadFile(path)
-	return err == nil && bytes.Contains(b, []byte(binaryMarker))
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	// The opened file is the one measured and read: a file replaced or grown
+	// since the check above is still held to the limit.
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() || fi.Size() > maxBinarySize {
+		return false // not a file, or far larger than any release; not read
+	}
+	return markerWithin(f, maxBinarySize)
+}
+
+// markerWithin says whether r holds the marker within its first limit bytes
+// and is no longer than that.
+func markerWithin(r io.Reader, limit int64) bool {
+	b, err := io.ReadAll(io.LimitReader(r, limit+1))
+	return err == nil && int64(len(b)) <= limit && bytes.Contains(b, []byte(binaryMarker))
 }
 
 // asideNames are the names a replaced file is put aside under: f.old, then

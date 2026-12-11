@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+cd "$R/safe" && find . | sort
+sh "$TT" backup --dir "$1/inside" 2>&1
+echo "exit: $?"
+sh "$TT" backup --dir relative 2>&1
+echo "exit: $?"

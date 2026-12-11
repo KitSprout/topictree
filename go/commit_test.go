@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"topictree/internal/userconf"
@@ -122,7 +123,7 @@ func TestMergeSettings(t *testing.T) {
 	if strings.Index(string(b), `"model"`) > strings.Index(string(b), `"permissions"`) || strings.Index(string(b), `"permissions"`) > strings.Index(string(b), `"env"`) {
 		t.Errorf("the members' order changed: %s", b)
 	}
-	if fi, _ := os.Stat(f); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(f); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Errorf("mode %v, want 0600", fi.Mode().Perm())
 	}
 	if added, backup, err := mergeSettings(f, r); err != nil || len(added) != 0 || backup != "" {

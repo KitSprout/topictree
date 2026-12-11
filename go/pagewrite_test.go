@@ -232,6 +232,7 @@ func TestExecutableFileIsNamed(t *testing.T) {
 // file that does not exist is checked in as one. Root reads every file, so
 // the test skips there (the Linux suites run as root).
 func TestReadKeptUnreadable(t *testing.T) {
+	skipOnWindows(t, "a file is made unreadable with mode 000")
 	if os.Geteuid() == 0 {
 		t.Skip("root reads every file")
 	}
@@ -262,6 +263,7 @@ func TestReadKeptUnreadable(t *testing.T) {
 // folder is told, and the caller keeps the mark for a later write. Root
 // writes every folder, so the test skips there.
 func TestPlaceCheckedInTellsAFailure(t *testing.T) {
+	skipOnWindows(t, "a folder is made unwritable with mode bits")
 	if os.Geteuid() == 0 {
 		t.Skip("root writes every folder")
 	}
@@ -292,6 +294,7 @@ func TestPlaceCheckedInTellsAFailure(t *testing.T) {
 // file that still cannot be written keeps the mark, so that it tries again.
 // Root writes every folder, so the test skips there.
 func TestPlaceFilesKeepsTheMarkOnAFailure(t *testing.T) {
+	skipOnWindows(t, "a folder is made unwritable with mode bits")
 	if os.Geteuid() == 0 {
 		t.Skip("root writes every folder")
 	}

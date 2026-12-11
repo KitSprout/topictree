@@ -22,7 +22,7 @@ func Beside(lock string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(lock), 0o755); err != nil {
 		return nil, err
 	}
-	if fi, err := os.Lstat(lock); err == nil && (!fi.Mode().IsRegular() || HardLinked(fi)) {
+	if fi, err := os.Lstat(lock); err == nil && (!fi.Mode().IsRegular() || HardLinked(lock, fi)) {
 		return nil, fmt.Errorf("%s is not a plain file of its own (a link, or a file with another name); move it aside", lock)
 	}
 	return File(lock, 10*time.Second)
@@ -34,7 +34,7 @@ func BesideGone(lock string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(lock), 0o755); err != nil {
 		return nil, err
 	}
-	if fi, err := os.Lstat(lock); err == nil && (!fi.Mode().IsRegular() || HardLinked(fi)) {
+	if fi, err := os.Lstat(lock); err == nil && (!fi.Mode().IsRegular() || HardLinked(lock, fi)) {
 		return nil, fmt.Errorf("%s is not a plain file of its own (a link, or a file with another name); move it aside", lock)
 	}
 	return FileGone(lock, 10*time.Second)

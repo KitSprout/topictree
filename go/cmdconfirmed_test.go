@@ -87,6 +87,7 @@ func TestConfirmedUnreadableIsEmpty(t *testing.T) {
 }
 
 func TestConfirmedAtomic(t *testing.T) {
+	skipOnWindows(t, "a read-only folder is made with mode bits")
 	store := t.TempDir()
 	a, b := commandVersion{Entry: "first"}, commandVersion{Entry: "second"}
 	if err := confirmedAdd(store, "preview", a); err != nil {

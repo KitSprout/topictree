@@ -1,0 +1,1 @@
+The saved folder of a store whose section says confirm_commands = off, but which init did not set up (no topictree.host in its git config, as a repository cloned there by hand): an assistant's run of a repository command there does not start. Confirmation is on, so a proposal is due, and a proposal needs a store folder, so the call is refused naming the folder.

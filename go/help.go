@@ -120,7 +120,7 @@ var helpTable = []helpEntry{
 		Notes: []string{
 			"The listing includes refusals and file problems and exits 0.",
 			"Repository definitions come from HEAD for assistants and jobs, and from disk for the user. Disk marks are relative to HEAD.",
-			"Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off.",
+			"Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off (for the store folder topictree init set up).",
 		},
 		Examples: []string{"topictree commands", "topictree commands build-pages"},
 	},
@@ -402,7 +402,7 @@ var helpTable = []helpEntry{
 		Forms: []string{"init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]"}, Group: helpSetup,
 		Summary: "Set up a store folder on this machine and save its path.",
 		Options: []helpOption{
-			{Name: "--dir", Value: "<folder>", Explain: "Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name>; otherwise init works on the saved store."},
+			{Name: "--dir", Value: "<folder>", Explain: "Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name> unless a store is selected (--store or TT_STORE_DIR); otherwise init works on the selected or matching saved store."},
 			{Name: "--name", Value: "<store name>", Explain: "Name a new store; it is written into the topictree.yaml init writes. An existing topictree.yaml's name must match."},
 			{Name: "--host", Value: "<name>", Explain: "Give the store folder its machine name using lowercase letters, digits and hyphens."},
 			{Name: "--remote", Value: "<url>", Explain: "Clone this remote, or name the remote of an existing clone."},
@@ -440,6 +440,20 @@ var helpTable = []helpEntry{
 			"Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program, nor do git's location variables (GIT_DIR and the like).",
 		},
 		Examples: []string{"topictree chat", "topictree chat -c"},
+	},
+	{
+		Forms: []string{"backup [--dir <folder>]"}, Group: helpSetup,
+		Summary: "Copy this machine's TopicTree files to a dated folder; the default place keeps three.",
+		Options: []helpOption{
+			{Name: "--dir", Value: "<folder>", Explain: "Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included."},
+		},
+		Notes: []string{
+			"Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.",
+			"Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.",
+			"A backup is written as <name>.partial and renamed when complete; a .partial an interrupted run left in the default place is removed by the next backup there once it is an hour old.",
+			"To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.",
+		},
+		Examples: []string{"topictree backup", "topictree backup --dir /Users/you/safe"},
 	},
 	{
 		Forms: []string{"setup claude [--check | --skills]"}, Group: helpSetup,
@@ -585,6 +599,8 @@ func overviewForm(entry helpEntry) (form, summary string) {
 		return "check [file|changes] [options]", "List store, file or branch problems and changes."
 	case "skill":
 		return "skill list|copy|diff|rebase", "Manage the store's copies of policy templates."
+	case "backup":
+		return "backup [--dir <folder>]", "Back up TopicTree files; the default place keeps three."
 	case "git":
 		return "git [options] <command>", summary
 	case "worktree":

@@ -1,0 +1,3 @@
+TopicTree store folder <run>/wk: host nas, branch main.
+TopicTree's hook line is in place in <run>/wk/.git/hooks (pre-commit and pre-push).
+A push without a prompt works.

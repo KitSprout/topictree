@@ -2076,6 +2076,30 @@ authorsOf:
     --format=%ae
     ..
     --
+backupDirInside:
+    the backups folder beside the config file
+    skills
+    Claude Code's skills folder
+backupNameMatcher.MatchString:
+    2006-01-02-150405
+backupNamePattern:
+    ^\\d{4}-\\d{2}-\\d{2}-\\d{6}(-\\d+)?$
+backupParent:
+    backups
+backupPlan:
+    a TopicTree file cannot be read: %w
+    skills
+    the skills folder cannot be read: %w
+    a skill record cannot be read: %w
+    a skill folder cannot be read: %w
+    skills/
+backupRun:
+    2006-01-02-150405
+    .partial
+    999 backups in one second
+    %s-%d
+backupUsage:
+    topictree backup [--dir <folder>]
 bareClose.closeWay:
     set its 
      back to 
@@ -2791,6 +2815,20 @@ cmdAnchor:
     change
     anchor 
     : 
+cmdBackup:
+    --dir
+    --dir must be an absolute path, not %s. Nothing backed up.
+    %s is inside %s, where backups must not go. Choose another folder. Nothing backed up.
+    %s is inside a git work tree: machine settings must not go into a repository. Choose another folder. Nothing backed up.
+    usage: %s
+    the system names no user config folder (HOME, or on Windows %%AppData%%, is not set); name a folder with --dir. Nothing backed up.
+    could not back up: %v
+    Left out %s: a link is not followed.
+    There are no TopicTree files on this machine to back up; none made.
+    The latest backup, %s, holds the same files; none made.
+    files
+    file
+    Backed up %d %s to %s.
 cmdBatch:
     --dry-run
     usage: topictree batch [--dry-run], the writes on stdin, one JSON line each
@@ -3070,6 +3108,7 @@ cmdInit:
      The clone is left there; run topictree init again without them.
      The clone is left there; run topictree init again without them, adding --dir 
     the repository at %s has a %s, and topictree init changes nothing in it: a change of the settings is the user's own, confirmed edit. Leave --owner and --timezone out.%s
+    cannot set confirm_commands = on for %s in %s: %v.%s%s
     core.autocrlf
     false
     core.eol
@@ -3077,6 +3116,7 @@ cmdInit:
     core.quotepath
     commit.gpgsign
     cannot configure the store folder: %v
+    init-after-host
     checkout
     -B
     cannot switch the store folder to '%s': %v
@@ -3611,8 +3651,10 @@ commandBool:
 commandByVar:
     TOPICTREE_BY
 commandConfirmCovers:
+    topictree: confirming runs 
+     with these arguments only; ask: true in its definition proposes every assistant or job call.
     topictree: confirming approves this version of 
-     for any arguments, not only these; ask: true in its definition asks on every call.
+     for any arguments, not only these; to have every assistant or job call proposed, give its definition ask: true.
 commandDepthVar:
     TOPICTREE_DEPTH
 commandDiscovery:
@@ -3764,6 +3806,7 @@ commands:
     skill
     commands
     chat
+    backup
 commandsForCheck:
     1
     cannot read the local commands snapshot: %v
@@ -3945,6 +3988,8 @@ configuredBranch:
     main
 confirmCommand:
     topictree: command proposal %s consumed, did not start: %v\n
+confirmFor:
+    %s (confirm_commands = off in [store "%s"] of %s is not used: %s is not a folder topictree init set up)
 confirmLine:
      
     topictree confirm 
@@ -4309,6 +4354,7 @@ dispatch:
     hook
     rules
     deinit
+    backup
     help
     --help
     -h
@@ -5543,7 +5589,7 @@ helpTable:
     List user-defined commands or explain one word.
     The listing includes refusals and file problems and exits 0.
     Repository definitions come from HEAD for assistants and jobs, and from disk for the user. Disk marks are relative to HEAD.
-    Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off.
+    Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off (for the store folder topictree init set up).
     topictree commands
     topictree commands build-pages
     add note --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]
@@ -5747,7 +5793,7 @@ helpTable:
     Set up a store folder on this machine and save its path.
     --dir
     <folder>
-    Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name>; otherwise init works on the saved store.
+    Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name> unless a store is selected (--store or TT_STORE_DIR); otherwise init works on the selected or matching saved store.
     --name
     <store name>
     Name a new store; it is written into the topictree.yaml init writes. An existing topictree.yaml's name must match.
@@ -5790,6 +5836,15 @@ helpTable:
     Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program, nor do git's location variables (GIT_DIR and the like).
     topictree chat
     topictree chat -c
+    backup [--dir <folder>]
+    Copy this machine's TopicTree files to a dated folder; the default place keeps three.
+    Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included.
+    Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.
+    Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.
+    A backup is written as <name>.partial and renamed when complete; a .partial an interrupted run left in the default place is removed by the next backup there once it is an hour old.
+    To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.
+    topictree backup
+    topictree backup --dir /Users/you/safe
     setup claude [--check | --skills]
     Assemble Claude Code skills and set store permissions.
     --check
@@ -5921,6 +5976,8 @@ holders:
 holds:
     a list
     a single value
+holdsGitAbove:
+    .git
 holdsMarkdown:
     .
     dir
@@ -6182,6 +6239,10 @@ initPlacement:
     origin
 initPlan.planCmd:
     --cmd %s cannot be store %s's command: %s.%s
+     on the PATH is another program
+    note: store %s keeps its short command %s, and %s, so %s runs that one; init makes no link (choose another with --cmd <word>).
+     is there and is not topictree
+    note: store %s keeps its short command %s, and %s; init makes no link (choose another with --cmd <word>).
     note: store %s's short command would be %s, and %s; init makes none (choose one with --cmd <word>).
     store %s's short command would be %s, and %s: choose another with --cmd <word>.%s
 initPlan.save:
@@ -6190,9 +6251,10 @@ initPlan.save:
     note: store %s was not renamed to store %s: store %s is saved in %s now; nothing was written there.%s
     note: could not save store %s in %s (%v); later calls cannot find it there.%s
     Renamed store %s to store %s in %s, as its %s names it now; the folder stays at %s.
+    Saved the store folder's path in %s as store %s, replacing a section with no folder line; later calls read it there.
     Saved the store folder's path in %s as store %s, replacing %s, which holds no store folder; later calls read it there.
-    confirm_commands is on again for the new folder (it was %s).
     Saved the store folder's path in %s as store %s; later calls read it there.
+    confirm_commands is on again for the new folder (it was %s).
     %s
     <command> … works in the primary store
     <command> … works in store 
@@ -7452,6 +7514,9 @@ overviewForm:
     skill
     skill list|copy|diff|rebase
     Manage the store's copies of policy templates.
+    backup
+    backup [--dir <folder>]
+    Back up TopicTree files; the default place keeps three.
     git
     git [options] <command>
     worktree
@@ -7728,6 +7793,8 @@ pathPattern.match:
     mm
     dd
     -
+pathWithin:
+    ..
 pathsOf:
     diff-tree
     -r
@@ -8313,8 +8380,11 @@ printTree:
     %s%s: %s%s\n
     The store's tree has no values yet: %s holds none. A topic's home is a value of the tree; the user adds the first ones to that file.\n
     %s - %s%s\n
-priorSkills:
+priorSkillsChecked:
     /
+    it holds no object
+    %s is not a valid skill record: %w
+    /VERSION
 problemKey:
     an entry of 
 problemKeys:
@@ -9557,6 +9627,8 @@ removeCommandProposal:
     cannot remove command proposal %s: %v
 removeIdentity:
     identity
+removeOldPartials:
+    .partial
 removeStoreSkills:
     skills
     -
@@ -9644,6 +9716,8 @@ reservedName:
     nul
     com
     lpt
+resetConfirmAt:
+    on
 resolveUsage:
     topictree resolve | topictree resolve --drop <n>
 reviewDate:
@@ -9977,6 +10051,7 @@ setsUpItself:
     deinit
     commands
     chat
+    backup
     sync
     off
     on
@@ -10052,6 +10127,10 @@ shortCmdLines:
     short command %s: made in %s, which is not on the PATH; add %s to PATH or use topictree
     short command %s: %s runs %s from the PATH, another program, not the link in %s
     short command %s: %s is a link to %s, not to this topictree; remove the link, then %s makes it again%s
+    choose another with topictree init --store 
+     --cmd <word>
+    topictree works without it
+    short command %s: %s is a topictree of another version, and %s on the PATH is another program, so init does not renew it; %s
     short command %s: %s is a topictree of another version; %s renews it
     short command %s: %s is another file, not topictree; move it away, then %s makes it again%s
 showUserCommandHelp:
@@ -11106,6 +11185,8 @@ userconf.parser.unknown:
     identity
     .
     other
+    =
+    \\x3d
     unknown key %s; kept under [unknown]
 userconf.prKeys:
     gh
@@ -11595,6 +11676,7 @@ wtNameOK:
     dev
 
 == format 2 sources: imports
+backup.go: crypto/sha256 errors fmt io io/fs os path/filepath regexp slices strings time topictree/internal/userconf
 batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 catalog.go: sort strings
 chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings topictree/internal/gitrun topictree/internal/userconf
@@ -11659,11 +11741,11 @@ resolve.go: fmt os path/filepath sort strconv strings time topictree/internal/at
 scancache.go: crypto/sha1 encoding/hex os path/filepath sort strconv strings
 settings.go: errors fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm io os regexp strconv strings time time/tzdata unicode
 setup.go: os path/filepath regexp sort strings topictree/internal/userconf
-skill_install.go: bytes encoding/json fmt maps os path path/filepath slices strings topictree/internal/atomicfile
+skill_install.go: bytes encoding/json errors fmt io/fs maps os path path/filepath slices strings topictree/internal/atomicfile
 skill_templates.go: bytes fmt os path/filepath strings topictree/internal/atomicfile
 skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
 source.go: fmt golang.org/x/text/unicode/norm os path slices sort strconv strings time topictree/internal/gitrun
-stalelink.go: bytes errors fmt io/fs os
+stalelink.go: bytes errors fmt io io/fs os
 stateneeds.go: fmt strings
 stdin.go: fmt os time
 stdin_other.go: os
@@ -11737,6 +11819,7 @@ Set up
   init --host <name> [options]  — Set up a store folder on this machine and save its path.
   deinit  — Remove a store's setup from this machine.
   chat [<arguments>…]  — Start your assistant program in the folder this machine's chat.yaml names.
+  backup [--dir <folder>]  — Back up TopicTree files; the default place keeps three.
   setup claude [--check | --skills]  — Assemble Claude Code skills and set store permissions.
   setup key  — Set up the store folder's GitHub key.
   skill list|copy|diff|rebase  — Manage the store's copies of policy templates.
@@ -11853,7 +11936,7 @@ The listing includes refusals and file problems and exits 0.
 
 Repository definitions come from HEAD for assistants and jobs, and from disk for the user. Disk marks are relative to HEAD.
 
-Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off.
+Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off (for the store folder topictree init set up).
 
 Examples
   topictree commands
@@ -12324,7 +12407,7 @@ Examples
 Set up a store folder on this machine and save its path.
 
 Options
-  --dir <folder> — Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name>; otherwise init works on the saved store.
+  --dir <folder> — Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name> unless a store is selected (--store or TT_STORE_DIR); otherwise init works on the selected or matching saved store.
   --name <store name> — Name a new store; it is written into the topictree.yaml init writes. An existing topictree.yaml's name must match.
   --host <name> — Give the store folder its machine name using lowercase letters, digits and hyphens.
   --remote <url> — Clone this remote, or name the remote of an existing clone.
@@ -12374,6 +12457,25 @@ Refused in an assistant's shell, inside a user-defined command or a job, and whe
 Examples
   topictree chat
   topictree chat -c
+
+  topictree backup [--dir <folder>]
+
+Copy this machine's TopicTree files to a dated folder; the default place keeps three.
+
+Options
+  --dir <folder> — Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included.
+
+Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.
+
+Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.
+
+A backup is written as <name>.partial and renamed when complete; a .partial an interrupted run left in the default place is removed by the next backup there once it is an hour old.
+
+To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.
+
+Examples
+  topictree backup
+  topictree backup --dir /Users/you/safe
 
   topictree setup claude [--check | --skills]
 

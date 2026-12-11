@@ -43,9 +43,6 @@ func TestBesideRefusesSymlink(t *testing.T) {
 }
 
 func TestBesideRefusesHardLink(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("hard links are taken as one name on Windows")
-	}
 	dir := t.TempDir()
 	other := filepath.Join(dir, "other")
 	os.WriteFile(other, nil, 0o644)

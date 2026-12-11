@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -166,5 +167,40 @@ func TestRemoveOldAsides(t *testing.T) {
 	}
 	if _, err := os.Lstat(f + ".old-2"); err != nil {
 		t.Error("a user's file was removed")
+	}
+}
+
+// A file over the size cap is not read: it is not taken for a topictree.
+func TestIsTopicTreeBinarySizeCap(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "big")
+	if err := os.WriteFile(f, []byte(testMarker), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(f, 64<<20); err != nil {
+		t.Fatal(err)
+	}
+	if !isTopicTreeBinary(f) {
+		t.Error("a file at the cap is read")
+	}
+	if err := os.Truncate(f, 64<<20+1); err != nil {
+		t.Fatal(err)
+	}
+	if isTopicTreeBinary(f) {
+		t.Error("a file over the cap is not a topictree binary")
+	}
+}
+
+// A file that grew after it was measured is not read past the limit.
+func TestMarkerWithinLimit(t *testing.T) {
+	text := []byte(binaryMarker)
+	if !markerWithin(bytes.NewReader(text), 100) {
+		t.Error("marker inside the limit not found")
+	}
+	over := append(bytes.Repeat([]byte("x"), 100), text...)
+	if markerWithin(bytes.NewReader(over), 100) {
+		t.Error("a stream over the limit was accepted")
+	}
+	if markerWithin(bytes.NewReader([]byte("nothing")), 100) {
+		t.Error("no marker, yet found")
 	}
 }

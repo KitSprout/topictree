@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+cd "$XDG_CONFIG_HOME/topictree/backups" && ls | LC_ALL=C sort

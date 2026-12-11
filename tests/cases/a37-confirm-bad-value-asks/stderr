@@ -7,7 +7,7 @@ program "/bin/sh"
 argv "sh" "-c" "echo plain; touch ran; exit 3" "plain"
 cwd ".", stdin null
 PATH "/bin:/usr/bin"
-topictree: confirming approves this version of plain for any arguments, not only these; ask: true in its definition asks on every call.
+topictree: confirming approves this version of plain for any arguments, not only these; to have every assistant or job call proposed, give its definition ask: true.
 topictree confirm <proposal-id> 'store "main" "<store>"
 command "plain" from "repository" "commands.yaml"
 program "/bin/sh"

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -334,6 +335,11 @@ func TestMergeModes(t *testing.T) {
 	}
 	t.Setenv("GIT_ICASE_PATHSPECS", "1") // would make git read every path as a pathspec that fails
 	for _, name := range []string{"pages/:x.md", "pages/:!y.md", "pages/:(glob)z.md"} {
+		if runtime.GOOS == "windows" {
+			// NTFS forbids ':' in a name, and git refuses such a path there
+			t.Log("skipped on Windows: POSIX-only, a file name holding a colon")
+			continue
+		}
 		m := commit(tree(append(both, [3]string{"100644", "pages/lan.md", lan}, [3]string{"100755", name, tok})...), local, remote)
 		if err := commitCheck(m, true); err == nil {
 			t.Errorf("a merge adding %s (executable, a token inside, in neither parent) passed", name)

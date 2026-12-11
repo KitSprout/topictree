@@ -1,0 +1,6 @@
+TopicTree store folder <run>/home/topictree/work: host nas, branch main.
+Saved the store folder's path in <run>/home/Library/Application Support/topictree/config as store work; later calls read it there.
+confirm_commands is on again for the new folder (it was off).
+This machine has 2 stores and no primary store, so a command that names none is refused: add --store <name> after the command word, or make one the primary (topictree init --store <name> --host <its host name> --primary).
+TopicTree's hook line is in place in <run>/home/topictree/work/.git/hooks (pre-commit and pre-push).
+A push without a prompt works.

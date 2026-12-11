@@ -1,0 +1,9 @@
+[store "main"]
+folder = <store>
+command = ttm
+confirm_commands = off
+
+[store "work"]
+folder = <run>/home/topictree/work
+command = ttw
+confirm_commands = on

@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path"
@@ -57,10 +59,32 @@ func (s installedSkill) legacyFiles(name string) []string {
 }
 
 func priorSkills(root string) map[string]skillSourceRecord {
+	out, _ := priorSkillsChecked(root)
+	return out
+}
+
+// priorSkillsChecked is priorSkills that also reports the first file it could
+// not read for a reason other than being absent; what it did read is returned
+// either way.
+func priorSkillsChecked(root string) (map[string]skillSourceRecord, error) {
 	out := make(map[string]skillSourceRecord)
-	if b, err := readSkillFile(root, sharedSkill+"/"+skillSources); err == nil {
+	var first error
+	note := func(err error) {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) && first == nil {
+			first = err
+		}
+	}
+	b, err := readSkillFile(root, sharedSkill+"/"+skillSources)
+	note(err)
+	if err == nil {
 		var recorded map[string]skillSourceRecord
-		if json.Unmarshal(b, &recorded) == nil {
+		jerr := json.Unmarshal(b, &recorded)
+		if jerr == nil && recorded == nil {
+			jerr = errors.New("it holds no object") // JSON null
+		}
+		if jerr != nil {
+			note(fmt.Errorf("%s is not a valid skill record: %w", filepath.Join(root, sharedSkill, skillSources), jerr))
+		} else {
 			for name, r := range recorded {
 				if skillFolderName(name) {
 					out[name] = r
@@ -68,20 +92,37 @@ func priorSkills(root string) map[string]skillSourceRecord {
 			}
 		}
 	}
+	// A link or special file at a folder's own record counts as absent, as
+	// setup treats it; only a real read error is reported.
+	plain := func(rel string) bool {
+		fi, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel)))
+		return err != nil || fi.Mode().IsRegular()
+	}
 	entries, _ := os.ReadDir(root)
 	for _, e := range entries {
 		n := e.Name()
 		if n == sharedSkill || !e.IsDir() || !skillFolderName(n) {
 			continue
 		}
-		if b, err := readSkillFile(root, n+"/"+skillSources); err == nil {
+		if !plain(n + "/" + skillSources) {
+			continue
+		}
+		b, err := readSkillFile(root, n+"/"+skillSources)
+		note(err)
+		if err == nil {
 			var r skillSourceRecord
-			if json.Unmarshal(b, &r) == nil && r.Store != "" && r.Sources != nil && inspectInstalledSkill(root, n).ours {
-				out[n] = r
+			if json.Unmarshal(b, &r) == nil && r.Store != "" && r.Sources != nil {
+				if plain(n + "/VERSION") {
+					_, verr := readSkillFile(root, n+"/VERSION")
+					note(verr)
+				}
+				if inspectInstalledSkill(root, n).ours {
+					out[n] = r
+				}
 			}
 		}
 	}
-	return out
+	return out, first
 }
 
 func sameSkill(root string, p *skillPlan, current skillSourceRecord) bool {

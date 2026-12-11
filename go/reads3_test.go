@@ -60,6 +60,7 @@ func TestStatusJSONUnusableCases(t *testing.T) {
 }
 
 func TestStatusJSONReadsNoPages(t *testing.T) {
+	skipOnWindows(t, "a folder is made unreadable with mode 000")
 	const (
 		settings = head3 + folders3 + "  'pages/': {kind: page}\n"
 		page     = "pages/home.md"
@@ -167,6 +168,7 @@ func statusJSONUnusable(t *testing.T, run func()) string {
 // lists, asset or store kind's folder. Root reads every folder, so the test
 // skips there (the Linux suites run as root), as TestUnreadableFolder does.
 func TestUnreadableKindFolders3(t *testing.T) {
+	skipOnWindows(t, "a folder is made unreadable with mode 000")
 	if os.Geteuid() == 0 {
 		t.Skip("root reads every folder")
 	}

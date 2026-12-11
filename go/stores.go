@@ -336,6 +336,55 @@ func isStoreFolder(dir string) bool {
 	return h != ""
 }
 
+// heldNoStoreAt says whether the folder init sets up held no store folder
+// before the run. The default placement has no folder yet (dir is empty, and
+// a path read from the working folder would be that folder's): it always
+// clones into a new one.
+func heldNoStoreAt(dir string, deflt bool) bool {
+	return deflt || !isStoreFolder(dir)
+}
+
+// resetConfirmAt writes confirm_commands = on into each section that saves
+// dir with another value, for init on a folder that held no store folder: a
+// value there was given for an earlier folder. Init calls it before it sets
+// the folder up (topictree.host), so that a run stopped before save cannot
+// leave that value honoured for the new folder, with nothing to reset it when
+// init runs again. It returns the value it replaced, "" when it changed
+// nothing, and the backup a conversion of the file made.
+func resetConfirmAt(dir string) (was, backup string, err error) {
+	if userconf.Path() == "" {
+		return "", "", nil
+	}
+	stale := func(s userconf.Store) bool {
+		return s.Folder != "" && filepath.Clean(s.Folder) == filepath.Clean(dir) &&
+			s.ConfirmCommands != "" && s.ConfirmCommands != "on"
+	}
+	need := false
+	for _, s := range userconf.Load().Stores() {
+		need = need || stale(s)
+	}
+	if !need {
+		return "", "", nil // the file is not written, nor converted
+	}
+	backup, err = userconf.Update(func(f *userconf.File) error {
+		was = ""
+		for _, s := range f.Stores() {
+			if stale(s) {
+				if was == "" {
+					was = s.ConfirmCommands
+				}
+				s.ConfirmCommands = "on"
+				f.PutStore(s)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		was = ""
+	}
+	return was, backup, err
+}
+
 // initPlan is what init keeps in the config file for the store folder it
 // sets up, decided before anything changes.
 type initPlan struct {
@@ -349,6 +398,13 @@ type initPlan struct {
 	rename   string // the name the folder is saved under, when its topictree.yaml now names it another
 	cmdNote  string // why the store gets no short command, when its default word is taken
 	saved    bool   // the folder is saved already: init runs on it again
+	// heldNoStore: the folder held no store folder before this run began (no
+	// clone, no setup yet); not the clone a run makes. Its section is written
+	// fresh, confirm_commands = on, a short command kept.
+	heldNoStore bool
+	// confirmWas: the confirm_commands value resetConfirmAt replaced before
+	// the folder was set up, said by save.
+	confirmWas string
 }
 
 // planInit decides how init registers the store folder dir, whose
@@ -442,6 +498,17 @@ func (p *initPlan) planCmd(word, left string) {
 		if given {
 			die("--cmd %s cannot be store %s's command: %s.%s", word, p.name, why, left)
 		}
+		if !given && had != "" && word == had {
+			// the store's saved word stays; only the link is not made
+			if strings.HasSuffix(why, " on the PATH is another program") {
+				p.cmdNote = fmt.Sprintf("note: store %s keeps its short command %s, and %s, so %s runs that one; init makes no link (choose another with --cmd <word>).", p.name, word, why, word)
+				return
+			}
+			if strings.HasSuffix(why, " is there and is not topictree") {
+				p.cmdNote = fmt.Sprintf("note: store %s keeps its short command %s, and %s; init makes no link (choose another with --cmd <word>).", p.name, word, why)
+				return
+			}
+		}
 		if had == "" && p.saved {
 			p.cmdNote = fmt.Sprintf("note: store %s's short command would be %s, and %s; init makes none (choose one with --cmd <word>).", p.name, word, why)
 			return
@@ -456,19 +523,27 @@ func (p *initPlan) planCmd(word, left string) {
 
 // save writes the plan into the config file and says what it saved; the
 // call's store is then the folder init set up. A store's new section gets
-// confirm_commands = on; a section that has it keeps its value, except a gone
-// store's section taken over for a new folder, which gets on again.
+// confirm_commands = on; a section that has it keeps its value, except one
+// written fresh, which gets on again with only its short command kept: a gone
+// store's section taken over for a new folder, a section with no folder line
+// taken over (init --dir), and the section of a folder that held no store
+// folder before the run (heldNoStore). The old value is said, also when
+// resetConfirmAt set it on before the folder was set up (confirmWas).
 func (p initPlan) save(dir string) {
 	oldPrim := effectivePrimary(registry())
 	saved := false
 	takenAt := ""
-	wasConfirm := "" // the taken-over section's confirm_commands, when not on
+	wasConfirm := ""  // the section's confirm_commands when a fresh write left it not on
+	noFolder := false // the section taken over had no folder line
 	backup, err := userconf.Update(func(f *userconf.File) error {
-		wasConfirm = ""
+		wasConfirm, noFolder = "", false
+		cur, ok := f.Store(p.name)
+		folderless := ok && cur.Folder == ""
 		// planInit found the name free, saved at dir, or saved at p.replaced,
 		// a folder that is gone; another init may have saved it elsewhere
-		// meanwhile, and that store is kept
-		if cur, ok := f.Store(p.name); ok && (p.withDir || p.rename != "") &&
+		// meanwhile, and that store is kept. A section with no folder line
+		// holds nothing to keep.
+		if ok && !folderless && (p.withDir || p.rename != "") &&
 			filepath.Clean(cur.Folder) != filepath.Clean(dir) &&
 			(p.replaced == "" || filepath.Clean(cur.Folder) != filepath.Clean(p.replaced)) {
 			takenAt = cur.Folder
@@ -479,7 +554,7 @@ func (p initPlan) save(dir string) {
 		}
 		if p.rename != "" {
 			if old, ok := f.Store(p.rename); ok && filepath.Clean(old.Folder) == filepath.Clean(dir) {
-				if p.replaced != "" {
+				if p.replaced != "" || folderless {
 					f.RemoveStore(p.name)
 				}
 				if !f.RenameStore(p.rename, p.name) {
@@ -487,16 +562,19 @@ func (p initPlan) save(dir string) {
 				}
 			}
 		}
-		cur, ok := f.Store(p.name)
+		cur, ok = f.Store(p.name)
+		fresh := false // the section is written anew: only its short command is kept
 		switch {
 		case p.withDir:
-			if ok && p.replaced != "" && filepath.Clean(cur.Folder) == filepath.Clean(p.replaced) {
+			switch {
+			case ok && cur.Folder == "":
+				noFolder, fresh = true, true
+			case ok && p.replaced != "" && filepath.Clean(cur.Folder) == filepath.Clean(p.replaced):
 				// the gone store's section, taken over for a folder that may
-				// hold another repository: only its short command is kept
-				if cur.ConfirmCommands != "" && cur.ConfirmCommands != "on" {
-					wasConfirm = cur.ConfirmCommands
-				}
-				cur = userconf.Store{Name: p.name, Command: cur.Command, ConfirmCommands: "on"}
+				// hold another repository
+				fresh = true
+			case ok && p.heldNoStore && filepath.Clean(cur.Folder) == filepath.Clean(dir):
+				fresh = true
 			}
 			if !ok {
 				cur = userconf.Store{Name: p.name, ConfirmCommands: "on"}
@@ -504,12 +582,24 @@ func (p initPlan) save(dir string) {
 			cur.Folder = dir
 		case !ok || filepath.Clean(cur.Folder) != filepath.Clean(dir):
 			return nil // init without --dir on a folder the file does not save
+		default:
+			fresh = p.heldNoStore
+		}
+		if fresh {
+			if cur.ConfirmCommands != "" && cur.ConfirmCommands != "on" {
+				wasConfirm = cur.ConfirmCommands
+			}
+			cur = userconf.Store{Name: p.name, Folder: dir, Command: cur.Command, ConfirmCommands: "on"}
 		}
 		saved = true
 		if p.cmd != "" {
 			cur.Command = p.cmd
 		}
-		f.PutStore(cur)
+		if fresh {
+			f.PutStoreFresh(cur)
+		} else {
+			f.PutStore(cur)
+		}
 		if p.primary {
 			f.SetPrimary(p.name)
 		}
@@ -532,14 +622,20 @@ func (p initPlan) save(dir string) {
 	case saved && p.rename != "":
 		say("Renamed store %s to store %s in %s, as its %s names it now; the folder stays at %s.", p.rename, p.name, userconf.Path(), settingsFile, dir)
 	case saved && p.withDir:
-		if p.replaced != "" {
+		switch {
+		case noFolder:
+			say("Saved the store folder's path in %s as store %s, replacing a section with no folder line; later calls read it there.", userconf.Path(), p.name)
+		case p.replaced != "":
 			say("Saved the store folder's path in %s as store %s, replacing %s, which holds no store folder; later calls read it there.", userconf.Path(), p.name, p.replaced)
-			if wasConfirm != "" {
-				say("confirm_commands is on again for the new folder (it was %s).", escapeDisplay(wasConfirm))
-			}
-		} else {
+		default:
 			say("Saved the store folder's path in %s as store %s; later calls read it there.", userconf.Path(), p.name)
 		}
+	}
+	if wasConfirm == "" || !saved {
+		wasConfirm = p.confirmWas // set on already, whether or not save wrote now
+	}
+	if wasConfirm != "" {
+		say("confirm_commands is on again for the new folder (it was %s).", escapeDisplay(wasConfirm))
 	}
 	if saved && p.cmdNote != "" {
 		say("%s", p.cmdNote)
@@ -997,6 +1093,16 @@ func cmdTaken(word string, names ...string) string {
 	return ""
 }
 
+// shadowedOnPath gives the path of another program that the PATH finds for a
+// word before (or instead of) its link f, "" when there is none.
+func shadowedOnPath(word, f string) string {
+	p, err := exec.LookPath(word)
+	if err == nil && !isOurs(p) && !samePathFile(p, f) {
+		return p
+	}
+	return ""
+}
+
 // primaryCmdFree says whether tt can be made, or is topictree already.
 func primaryCmdFree() bool {
 	if _, err := os.Lstat(cmdFile(primaryCmd)); err == nil && !isOurs(cmdFile(primaryCmd)) && !staleOurs(cmdFile(primaryCmd)) {
@@ -1062,6 +1168,12 @@ func shortCmdLines(host string) []string {
 		case fi.Mode()&os.ModeSymlink != 0:
 			to, _ := os.Readlink(f)
 			out = append(out, fmt.Sprintf("short command %s: %s is a link to %s, not to this topictree; remove the link, then %s makes it again%s", w, f, to, rerun, other))
+		case staleOurs(f) && shadowedOnPath(w, f) != "":
+			tail := "choose another with topictree init --store " + c.name + " --cmd <word>"
+			if w == primaryCmd {
+				tail = "topictree works without it"
+			}
+			out = append(out, fmt.Sprintf("short command %s: %s is a topictree of another version, and %s on the PATH is another program, so init does not renew it; %s", w, f, shadowedOnPath(w, f), tail))
 		case staleOurs(f):
 			out = append(out, fmt.Sprintf("short command %s: %s is a topictree of another version; %s renews it", w, f, rerun))
 		default:

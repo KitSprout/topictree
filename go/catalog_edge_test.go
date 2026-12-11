@@ -388,6 +388,7 @@ func TestOutputIsBounded(t *testing.T) {
 // A folder that cannot be read is reported, not passed over. (Not run as
 // root, for whom every folder can be read.)
 func TestUnreadableFolder(t *testing.T) {
+	skipOnWindows(t, "a folder is made unreadable with mode 000")
 	if os.Geteuid() == 0 {
 		t.Skip("root reads every folder")
 	}

@@ -7,7 +7,7 @@ program "/bin/sh"
 argv "sh" "-c" "echo asked ran" "asked"
 cwd ".", stdin null
 PATH "/bin:/usr/bin"
-topictree: confirming approves this version of asked for any arguments, not only these; ask: true in its definition asks on every call.
+topictree: confirming runs asked with these arguments only; ask: true in its definition proposes every assistant or job call.
 topictree confirm <proposal-id> 'store "" "<store>"
 command "asked" from "repository" "commands.yaml"
 program "/bin/sh"

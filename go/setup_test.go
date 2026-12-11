@@ -314,6 +314,7 @@ func TestSessionName(t *testing.T) {
 func isolateConfig(t *testing.T) string {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "Library", "Application Support"))
 	t.Setenv("APPDATA", filepath.Join(home, "AppData"))
 	return home
@@ -356,6 +357,7 @@ func TestConfigLockAndUnreadableFile(t *testing.T) {
 		}
 		_ = os.Remove(f + ".lock")
 	}
+	skipOnWindows(t, "a file is made unreadable with mode 000")
 	if os.Geteuid() == 0 {
 		t.Skip("root reads a file of mode 000")
 	}
@@ -442,6 +444,7 @@ func TestRulesDenyGitFolders(t *testing.T) {
 func TestRulesConfigFolder(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
 	t.Setenv("APPDATA", filepath.Join(home, "AppData"))
 	c := filepath.Dir(filepath.Dir(userconf.Path()))

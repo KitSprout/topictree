@@ -72,6 +72,7 @@ func TestReadPageSymlinkParent(t *testing.T) {
 		"real/x.md":  "# Example task\n",
 	})
 	c := &Catalog{S: loadSettings()}
+	needSymlink(t)
 	if err := os.Symlink("real", "tasks"); err != nil {
 		t.Fatal(err)
 	}
@@ -561,6 +562,7 @@ func TestPageReadingEdges(t *testing.T) {
 		"Daily/2026-11-15.md": "\xef\xbb\xbf# 2026-11-15\r\n\r\n## Entries\r\n### 08:00 Tea\r\nGreen.\r\n",
 		"Real/2026-11-16.md":  "# 2026-11-16\n",
 	})
+	needSymlink(t)
 	if err := os.Symlink(filepath.Join(dir, "Real", "2026-11-16.md"), filepath.Join(dir, "Daily", "2026-11-16.md")); err != nil {
 		t.Fatal(err)
 	}

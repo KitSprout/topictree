@@ -178,7 +178,7 @@ func TestConversionWarnsOnce(t *testing.T) {
 func TestPlanInitTwoFoldersAndUnsavedFolder(t *testing.T) {
 	isolateConfig(t)
 	resetStoreChoice(t)
-	links := isolateLinks(t)
+	isolateLinks(t)
 	d := t.TempDir()
 	writeConfig(t, "[store \"x\"]\nfolder = "+filepath.Join(d, "a")+"\n\n[store \"x\"]\nfolder = "+filepath.Join(d, "b")+"\n")
 	msg := refusalOf(t, func() { planInit(filepath.Join(d, "a"), true, "x", true, false, false, "", "") })
@@ -186,7 +186,7 @@ func TestPlanInitTwoFoldersAndUnsavedFolder(t *testing.T) {
 		t.Errorf("two folders: %q", msg)
 	}
 	writeConfig(t, "")
-	if err := os.WriteFile(filepath.Join(links, "ttm"), []byte("other\n"), 0o755); err != nil {
+	if err := os.WriteFile(cmdFile("ttm"), []byte("other\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if msg := refusalOf(t, func() { planInit(filepath.Join(d, "c"), false, "", true, false, false, "", "") }); msg != "" {
@@ -220,7 +220,7 @@ func TestInitRenewsAStaleShortCommand(t *testing.T) {
 	a := storeFolderAt(t, filepath.Join(d, "a"))
 	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\nconfirm_commands = on\n")
 	for _, w := range []string{"tt", "ttm"} {
-		if err := os.WriteFile(filepath.Join(links, w), []byte("xx "+binaryMarker+" old"), 0o755); err != nil {
+		if err := os.WriteFile(cmdFile(w), []byte("xx "+binaryMarker+" old"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -242,7 +242,7 @@ func TestInitRenewsAStaleShortCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []string{"tt", "ttm"} {
-		fi, err := os.Stat(filepath.Join(links, w))
+		fi, err := os.Stat(cmdFile(w))
 		if err != nil || !os.SameFile(fi, self) {
 			t.Errorf("%s was not renewed (%v); said:\n%s", w, err, out)
 		}
@@ -258,10 +258,10 @@ func TestInitRenewsAStaleShortCommand(t *testing.T) {
 // A file that is not a TopicTree stays taken even when links are renewed.
 func TestStaleCommandNeedsTheMarker(t *testing.T) {
 	isolateConfig(t)
-	links := isolateLinks(t)
+	isolateLinks(t)
 	windowsLinks = true
 	t.Cleanup(func() { windowsLinks = runtime.GOOS == "windows" })
-	if err := os.WriteFile(filepath.Join(links, "ttw"), []byte("another program"), 0o755); err != nil {
+	if err := os.WriteFile(cmdFile("ttw"), []byte("another program"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if cmdTaken("ttw") == "" {
@@ -313,7 +313,222 @@ func TestSamePathFile(t *testing.T) {
 	if err := os.WriteFile(a, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if !samePathFile(a, filepath.Join(d, ".", "a")) || samePathFile(a, filepath.Join(d, "missing")) || samePathFile(filepath.Join(d, "missing"), filepath.Join(d, "missing")) {
+	// filepath.Join would clean the "." away: spell it out
+	sep := string(os.PathSeparator)
+	if !samePathFile(a, d+sep+"."+sep+"a") || samePathFile(a, filepath.Join(d, "missing")) || samePathFile(filepath.Join(d, "missing"), filepath.Join(d, "missing")) {
 		t.Error("sameFile")
+	}
+	if runtime.GOOS == "windows" {
+		// the file system ignores case: the spelling samePathFile exists for
+		if !samePathFile(a, filepath.Join(strings.ToUpper(d), "A")) {
+			t.Error("sameFile: a case-changed spelling")
+		}
+	}
+}
+
+// A folder that held no store before the run gets its section written fresh,
+// also when it is the saved folder and --dir is not given; a store folder
+// keeps its value.
+func TestSaveResetsConfirmForFreshFolder(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	isolateLinks(t)
+	x := filepath.Join(t.TempDir(), "x")
+	cfg := "[store \"work\"]\nfolder = " + x + "\ncommand = ttw\nconfirm_commands = off\n"
+	writeConfig(t, cfg)
+	out := stdoutOf(t, "", func() { initPlan{name: "work", heldNoStore: true}.save(x) })
+	got := readConfig(t)
+	if !strings.Contains(got, "folder = "+x+"\ncommand = ttw\nconfirm_commands = on\n") {
+		t.Errorf("config:\n%s", got)
+	}
+	if !strings.Contains(out, "confirm_commands is on again for the new folder (it was off).") {
+		t.Errorf("said:\n%s", out)
+	}
+	writeConfig(t, cfg)
+	out = stdoutOf(t, "", func() { initPlan{name: "work", heldNoStore: false}.save(x) })
+	if got := readConfig(t); !strings.Contains(got, "confirm_commands = off") || strings.Contains(out, "on again") {
+		t.Errorf("a store folder's value changed:\n%s\nsaid:\n%s", got, out)
+	}
+}
+
+// resetConfirmAt sets on each section that saves the folder with another
+// value and says the old one; a file with nothing to set is not written.
+func TestResetConfirmAtSetsOnBeforeSetup(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	x := filepath.Join(t.TempDir(), "x")
+	y := filepath.Join(t.TempDir(), "y")
+	writeConfig(t, "[store \"main\"]\nfolder = "+y+"\nconfirm_commands = off\n\n[store \"work\"]\nfolder = "+x+"\n# mine\ncommand = ttw\nconfirm_commands = off\n")
+	was, backup, err := resetConfirmAt(x)
+	if err != nil || was != "off" || backup != "" {
+		t.Fatalf("resetConfirmAt: %q, %q, %v", was, backup, err)
+	}
+	got := readConfig(t)
+	if !strings.Contains(got, "folder = "+x+"\n# mine\ncommand = ttw\nconfirm_commands = on\n") ||
+		!strings.Contains(got, "folder = "+y+"\nconfirm_commands = off\n") {
+		t.Errorf("config:\n%s", got)
+	}
+	// set on already: save writes the section fresh and says the old value
+	out := stdoutOf(t, "", func() { initPlan{name: "work", heldNoStore: true, confirmWas: was}.save(x) })
+	if !strings.Contains(out, "confirm_commands is on again for the new folder (it was off).") {
+		t.Errorf("said:\n%s", out)
+	}
+	before := readConfig(t)
+	if was, _, err := resetConfirmAt(x); err != nil || was != "" || readConfig(t) != before {
+		t.Errorf("a section on already: %q, %v\n%s", was, err, readConfig(t))
+	}
+}
+
+// A section a hand wrote with no folder line is taken over, not refused with
+// an empty folder.
+func TestSaveTakesOverFolderlessSection(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	isolateLinks(t)
+	y := filepath.Join(t.TempDir(), "y")
+	writeConfig(t, "[store \"work\"]\ncommand = ttw\nconfirm_commands = off\n")
+	out := stdoutOf(t, "", func() { initPlan{name: "work", withDir: true}.save(y) })
+	got := readConfig(t)
+	if strings.Count(got, "[store \"work\"]") != 1 || !strings.Contains(got, "folder = "+y+"\ncommand = ttw\nconfirm_commands = on\n") {
+		t.Errorf("config:\n%s", got)
+	}
+	if !strings.Contains(out, "as store work, replacing a section with no folder line;") ||
+		!strings.Contains(out, "(it was off).") || strings.Contains(out, "not saved") {
+		t.Errorf("said:\n%s", out)
+	}
+}
+
+// A store renamed by its topictree.yaml takes the place of a folderless
+// section of the new name.
+func TestRenameOntoFolderlessSection(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	isolateLinks(t)
+	a := filepath.Join(t.TempDir(), "a")
+	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\nconfirm_commands = on\n\n[store \"work\"]\ncommand = ttw\nconfirm_commands = off\n")
+	out := stdoutOf(t, "", func() { initPlan{name: "work", rename: "main", saved: true}.save(a) })
+	got := readConfig(t)
+	if strings.Count(got, "[store \"work\"]") != 1 || strings.Contains(got, "\"main\"") ||
+		!strings.Contains(got, "folder = "+a+"\n") || !strings.Contains(got, "confirm_commands = on\n") || strings.Contains(got, "off") {
+		t.Errorf("config:\n%s\nsaid:\n%s", got, out)
+	}
+	if !strings.Contains(out, "Renamed store main to store work") {
+		t.Errorf("said:\n%s", out)
+	}
+}
+
+// A section written fresh drops the comments that stood inside it; the ones
+// elsewhere stay.
+func TestResetDropsSectionComments(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	isolateLinks(t)
+	x := filepath.Join(t.TempDir(), "x")
+	writeConfig(t, "[store \"work\"]\nfolder = "+x+"\n# off for now\nconfirm_commands = off\n\n# keep me\n[pr]\ngh = gh\n")
+	stdoutOf(t, "", func() { initPlan{name: "work", heldNoStore: true}.save(x) })
+	got := readConfig(t)
+	if strings.Contains(got, "off for now") || !strings.Contains(got, "# keep me\n[pr]") || !strings.Contains(got, "confirm_commands = on") {
+		t.Errorf("config:\n%s", got)
+	}
+}
+
+// The default placement holds no store folder before the run, even when the
+// working folder is a store folder.
+func TestHeldNoStoreDefaultPlacementInStoreFolder(t *testing.T) {
+	a := storeFolderAt(t, filepath.Join(t.TempDir(), "a"))
+	t.Chdir(a)
+	if !heldNoStoreAt("", true) {
+		t.Error("default placement from a store folder: held a store")
+	}
+	if heldNoStoreAt(a, false) {
+		t.Error("a store folder held no store")
+	}
+	if !heldNoStoreAt(t.TempDir(), false) {
+		t.Error("an empty folder held a store")
+	}
+}
+
+// otherProgramOnPath puts a program called word first on the PATH and gives
+// its path.
+func otherProgramOnPath(t *testing.T, word string) string {
+	t.Helper()
+	d := t.TempDir()
+	f := filepath.Join(d, filepath.Base(cmdFile(word)))
+	if err := os.WriteFile(f, []byte("#!/bin/sh\necho another program\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", d+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return f
+}
+
+// A store that saved a short command keeps it when another program of that
+// name comes first on the PATH, with the link made or missing: init makes no
+// link and says so, where a word given with --cmd is refused.
+func TestPlanCmdKeepsSavedWord(t *testing.T) {
+	for _, linkMade := range []bool{false, true} {
+		name := "link missing"
+		if linkMade {
+			name = "link made"
+		}
+		t.Run(name, func(t *testing.T) {
+			needSymlink(t)
+			isolateConfig(t)
+			resetStoreChoice(t)
+			isolateLinks(t)
+			t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+			t.Setenv(storeDirEnv, "")
+			a := storeFolderAt(t, filepath.Join(t.TempDir(), "a"))
+			writeConfig(t, "[store \"main\"]\nfolder = "+a+"\ncommand = ttm\nconfirm_commands = on\n")
+			if linkMade {
+				if err := os.Symlink(selfPath(), cmdFile("ttm")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			other := otherProgramOnPath(t, "ttm")
+			resetStoreChoice(t)
+			var p initPlan
+			if msg := refusalOf(t, func() { p = planInit(a, false, "", true, false, false, "", "") }); msg != "" {
+				t.Fatalf("refused: %s", msg)
+			}
+			want := "note: store main keeps its short command ttm, and " + other + " on the PATH is another program, so ttm runs that one; init makes no link (choose another with --cmd <word>)."
+			if p.cmd != "" || p.cmdNote != want {
+				t.Errorf("plan cmd %q, note %q; want note %q", p.cmd, p.cmdNote, want)
+			}
+			resetStoreChoice(t)
+			if msg := refusalOf(t, func() { planInit(a, false, "", true, false, false, "ttm", "") }); !strings.Contains(msg, "--cmd ttm cannot be store main's command") {
+				t.Errorf("--cmd ttm: %q", msg)
+			}
+		})
+	}
+}
+
+// status says of a stale short command that another program hides on the PATH
+// that init does not renew it, and what to do about it.
+func TestStaleStatusShadowed(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	isolateLinks(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv(storeDirEnv, "")
+	windowsLinks = true
+	t.Cleanup(func() { windowsLinks = runtime.GOOS == "windows" })
+	a := storeFolderAt(t, filepath.Join(t.TempDir(), "a"))
+	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\ncommand = ttm\nconfirm_commands = on\n")
+	for _, w := range []string{"tt", "ttm"} {
+		if err := os.WriteFile(cmdFile(w), []byte("xx "+binaryMarker+" old"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tt := otherProgramOnPath(t, "tt")
+	ttm := otherProgramOnPath(t, "ttm")
+	lines := shortCmdLines("nas")
+	if len(lines) != 2 {
+		t.Fatalf("status lines: %q", lines)
+	}
+	if !strings.Contains(lines[0], "is a topictree of another version, and "+tt+" on the PATH is another program, so init does not renew it; topictree works without it") {
+		t.Errorf("tt line: %q", lines[0])
+	}
+	if !strings.Contains(lines[1], "is a topictree of another version, and "+ttm+" on the PATH is another program, so init does not renew it; choose another with topictree init --store main --cmd <word>") {
+		t.Errorf("ttm line: %q", lines[1])
 	}
 }

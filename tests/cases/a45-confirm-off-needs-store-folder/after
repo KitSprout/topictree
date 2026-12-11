@@ -1,0 +1,4 @@
+set -eu
+. "$(dirname "$0")/../../stores-lib.sh"
+test ! -e "$R/work/ran"
+echo "not run"
