@@ -11041,6 +11041,87 @@ updateSkills:
     removed
 updateUsage:
     topictree update <id> [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--set <key>=<value>]…; a task's state: topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <entry field>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>], with the text on stdin; a checkbox's state: topictree update <checkbox id> --set state=<s>; an entry's field: topictree update <entry id> --set <field>=<value> [--was <old value> | --was-pending]; a number taken on the remote: topictree update <task> --renumber
+upgrade.AssetName:
+    linux
+    darwin
+    windows
+    amd64
+    no build of topictree for Windows on %s
+    topictree-windows-amd64.exe
+    no build of topictree for %s: Linux, macOS and Windows only
+    arm64
+    no build of topictree for %s: amd64 and arm64 only
+    topictree-
+    -
+upgrade.Base:
+    /
+upgrade.DefaultBase:
+    https://github.com/KitSprout/topictree/releases
+upgrade.ErrChecksum:
+    the download does not match its checksum
+upgrade.ErrNoRelease:
+    no such release or file
+upgrade.Leftovers:
+    .
+    .new-
+    .new.
+upgrade.Release.Fetch:
+    %w: %s is %s, want %s
+upgrade.Release.Latest:
+    /latest
+    %s/latest answered %s, not a redirect to a release
+    %s/latest redirected without a usable address: %v
+    /tag/
+    v
+    /
+    %s/latest redirected to %s, not to a release tag
+    %s/latest redirected to %s: %v
+upgrade.Release.Sums:
+    SHA256SUMS
+    \n
+    \r
+    SHA256SUMS is not a list of checksums (an unexpected page from the network?)
+    *
+    SHA256SUMS holds no checksums
+upgrade.Release.base:
+    /
+    https://
+    http://
+    the release address %s is not an https address
+upgrade.Release.get:
+    /download/v
+    /
+    https
+    the answer for %s came from %s, not an https address
+    %w: %s
+    %s answered %s
+    %s is larger than the %d bytes allowed
+    reading %s: %w
+upgrade.Release.request:
+    User-Agent
+upgrade.Stage:
+    .
+    .new-*
+upgrade.Swap:
+    syncing %s: %w
+    the new program is in place but %s could not be synced: %w
+    .old
+    %s.old-%d
+    no free name for the old program beside %s
+    %v; and the old program, now %s, could not be put back: %v
+upgrade.checkRedirect:
+    too many redirects
+    https
+    refusing a redirect to %s: only https is followed
+upgrade.cleanVersion:
+    v
+    %q is not a version: use X.Y.Z or vX.Y.Z
+upgrade.init:
+    TT_TEST_RELEASE_BASE
+upgrade.stagedSuffix:
+    .exe
+upgrade.versionRE:
+    ^[0-9]+\\.[0-9]+\\.[0-9]+$
 usableSettings:
     log
     --first-parent
@@ -11705,6 +11786,10 @@ help.go: fmt slices strings unicode/utf8
 hooks.go: fmt os path/filepath runtime sort strings topictree/internal/atomicfile
 output.go: io os
 internal/filelock/beside.go: errors fmt os path/filepath time
+internal/upgrade/upgrade.go: bytes context crypto/sha256 crypto/tls encoding/hex errors fmt io net net/http net/url os path/filepath regexp sort strings time
+internal/upgrade/swap_unix.go: fmt os path/filepath topictree/internal/atomicfile
+internal/upgrade/swap_windows.go: fmt os path/filepath topictree/internal/atomicfile
+internal/upgrade/hooks_upgradetest.go: os
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 findwhere.go: fmt math/big regexp slices strings

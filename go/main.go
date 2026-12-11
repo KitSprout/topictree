@@ -28,14 +28,16 @@ import (
 )
 
 const (
-	version     = "0.13.0"
 	trailer     = "Written-by: topictree"
 	pointerHead = "> Read this page through topictree now "
 	pointerTail = ": the decisions in force shown there override it."
 )
 
-// srcsum is the SHA-256 of the source the binary was built from (set by build.sh).
-var srcsum = "dev"
+var (
+	version = "0.13.0"
+	// srcsum is the SHA-256 of the source the binary was built from (set by build.sh).
+	srcsum = "dev"
+)
 
 func main() {
 	// chat comes before anything reads the call: it needs no store, takes no
