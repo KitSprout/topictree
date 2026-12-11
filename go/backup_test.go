@@ -326,3 +326,56 @@ func runCaptured(t *testing.T, f func()) (out string, code int) {
 	}()
 	return o.String(), code
 }
+
+func TestBackupKeepsTheNewOneAfterAClockStepBack(t *testing.T) {
+	conf, _ := backupMachine(t)
+	parent := filepath.Join(conf, "backups")
+	future := time.Now().Add(48 * time.Hour)
+	names := []string{"2030-01-01-000000", "2030-01-02-000000", "2030-01-03-000000"}
+	for i, n := range names {
+		d := filepath.Join(parent, n)
+		os.MkdirAll(d, 0o755)
+		os.WriteFile(filepath.Join(d, "config"), []byte("x"), 0o600)
+		mt := future.Add(time.Duration(i) * time.Hour)
+		os.Chtimes(d, mt, mt)
+	}
+	dir, _, err := makeBackup(parent, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatalf("the new backup was removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(parent, names[0])); err == nil {
+		t.Error("the oldest of the others stayed")
+	}
+	if n := len(backupFolders(parent)); n != 3 {
+		t.Errorf("%d folders", n)
+	}
+}
+
+func TestBackupDirRefusedInBackupsOrSkills(t *testing.T) {
+	conf, skills := backupMachine(t)
+	for _, d := range []string{
+		filepath.Join(conf, "backups"),
+		filepath.Join(conf, "backups", "mine"),
+		skills,
+		filepath.Join(skills, "topictree-main", "x"),
+	} {
+		out, code := runCaptured(t, func() { cmdBackup([]string{"--dir", d}) })
+		if code == 0 || !strings.Contains(out, "must not go") {
+			t.Errorf("%s: code %d: %s", d, code, out)
+		}
+	}
+	skipOnWindows(t, "symbolic links")
+	link := filepath.Join(t.TempDir(), "viaLink")
+	if err := os.Symlink(skills, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, code := runCaptured(t, func() { cmdBackup([]string{"--dir", filepath.Join(link, "new")}) }); code == 0 {
+		t.Error("a link into the skills folder was accepted")
+	}
+	if _, code := runCaptured(t, func() { cmdBackup([]string{"--dir", filepath.Join(t.TempDir(), "ok")}) }); code != 0 {
+		t.Error("an ordinary folder was refused")
+	}
+}

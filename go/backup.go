@@ -274,8 +274,16 @@ func backupRun(parent string, rotate bool) (r backupResult, err error) {
 	_ = os.Chtimes(final, now, now)
 	r.dir = final
 	if rotate {
-		if all := backupFolders(parent); len(all) > backupKeep {
-			for _, old := range all[backupKeep:] {
+		// The folder just made is never a candidate, whatever its modification
+		// time says against older folders (a clock that stepped back).
+		var others []string
+		for _, n := range backupFolders(parent) {
+			if n != name {
+				others = append(others, n)
+			}
+		}
+		if len(others) > backupKeep-1 {
+			for _, old := range others[backupKeep-1:] {
 				_ = os.RemoveAll(filepath.Join(parent, old))
 			}
 		}
@@ -297,6 +305,46 @@ func insideGitWorkTree(p string) bool {
 	}
 }
 
+// resolvedPath is p with links resolved on its deepest existing ancestor.
+func resolvedPath(p string) string {
+	p = filepath.Clean(p)
+	rest := ""
+	for {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return filepath.Join(r, rest)
+		}
+		up := filepath.Dir(p)
+		if up == p {
+			return filepath.Join(p, rest)
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+		p = up
+	}
+}
+
+func pathWithin(p, root string) bool {
+	rel, err := filepath.Rel(root, p)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+// backupDirInside names the place p lies in that --dir must not use: the
+// default backups folder (a later rotation would remove it) or Claude Code's
+// skills folder (later backups would copy it, and the settings would land
+// where the assistant loads skills); "" when p is in neither.
+func backupDirInside(p string) string {
+	rp := resolvedPath(p)
+	places := []struct{ path, what string }{{backupParent(), "the backups folder beside the config file"}}
+	if cd := claudeDir(); cd != "" {
+		places = append(places, struct{ path, what string }{filepath.Join(cd, "skills"), "Claude Code's skills folder"})
+	}
+	for _, pl := range places {
+		if pl.path != "" && (pathWithin(p, filepath.Clean(pl.path)) || pathWithin(rp, resolvedPath(pl.path))) {
+			return pl.what
+		}
+	}
+	return ""
+}
+
 const backupUsage = "topictree backup [--dir <folder>]"
 
 func cmdBackup(args []string) {
@@ -309,6 +357,9 @@ func cmdBackup(args []string) {
 			die("--dir must be an absolute path, not %s. Nothing backed up.", parent)
 		}
 		parent = filepath.Clean(parent)
+		if place := backupDirInside(parent); place != "" {
+			die("%s is inside %s, where backups must not go. Choose another folder. Nothing backed up.", parent, place)
+		}
 		if insideGitWorkTree(parent) {
 			die("%s is inside a git work tree: machine settings must not go into a repository. Choose another folder. Nothing backed up.", parent)
 		}
@@ -331,6 +382,10 @@ func cmdBackup(args []string) {
 	case r.same:
 		say("The latest backup, %s, holds the same files; none made.", r.dir)
 	default:
-		say("Backed up %d files to %s.", r.files, r.dir)
+		noun := "files"
+		if r.files == 1 {
+			noun = "file"
+		}
+		say("Backed up %d %s to %s.", r.files, noun, r.dir)
 	}
 }

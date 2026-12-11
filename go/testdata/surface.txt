@@ -2076,6 +2076,10 @@ authorsOf:
     --format=%ae
     ..
     --
+backupDirInside:
+    the backups folder beside the config file
+    skills
+    Claude Code's skills folder
 backupName:
     ^\\d{4}-\\d{2}-\\d{2}-\\d{6}(-\\d+)?$
 backupParent:
@@ -2808,6 +2812,7 @@ cmdAnchor:
 cmdBackup:
     --dir
     --dir must be an absolute path, not %s. Nothing backed up.
+    %s is inside %s, where backups must not go. Choose another folder. Nothing backed up.
     %s is inside a git work tree: machine settings must not go into a repository. Choose another folder. Nothing backed up.
     usage: %s
     the system names no user config folder (HOME, or on Windows %%AppData%%, is not set); name a folder with --dir. Nothing backed up.
@@ -2815,7 +2820,9 @@ cmdBackup:
     Left out %s: a link is not followed.
     There are no TopicTree files on this machine to back up; none made.
     The latest backup, %s, holds the same files; none made.
-    Backed up %d files to %s.
+    files
+    file
+    Backed up %d %s to %s.
 cmdBatch:
     --dry-run
     usage: topictree batch [--dry-run], the writes on stdin, one JSON line each
@@ -7774,6 +7781,8 @@ pathPattern.match:
     mm
     dd
     -
+pathWithin:
+    ..
 pathsOf:
     diff-tree
     -r
