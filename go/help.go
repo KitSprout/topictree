@@ -599,6 +599,8 @@ func overviewForm(entry helpEntry) (form, summary string) {
 		return "check [file|changes] [options]", "List store, file or branch problems and changes."
 	case "skill":
 		return "skill list|copy|diff|rebase", "Manage the store's copies of policy templates."
+	case "backup":
+		return "backup", summary // the summary alone fills the line
 	case "git":
 		return "git [options] <command>", summary
 	case "worktree":
