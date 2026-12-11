@@ -471,6 +471,17 @@ func aliasValue(m *yaml.Node, key string) *yaml.Node {
 	return nil
 }
 
+// aliasKey is the first key of a map that is an alias for the plain key name
+// given, nil when there is none.
+func aliasKey(m *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if k := m.Content[i]; k.Kind == yaml.AliasNode && k.Alias != nil && k.Alias.Kind == yaml.ScalarNode && k.Alias.Value == key {
+			return k
+		}
+	}
+	return nil
+}
+
 // forms reports the YAML forms that are not used in this file. It returns
 // false for an alias, which is not read.
 func (l *loader) forms(n *yaml.Node) bool {
@@ -706,6 +717,9 @@ func (l *loader) top(root *yaml.Node) {
 	}
 	if a := aliasValue(root, "name"); a != nil && s.BadName == "" && s.Name == "" {
 		s.BadName = "*" + a.Value // an alias is not read: no name, and not store main
+	}
+	if a := aliasKey(root, "name"); a != nil && s.BadName == "" && s.Name == "" {
+		s.BadName = "*" + a.Value // the same for an alias standing for the key name
 	}
 	if v := get("rules"); v != nil {
 		if t, ok := l.text(v, "rules", "the store has no rules file"); ok {

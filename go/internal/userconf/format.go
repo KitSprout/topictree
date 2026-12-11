@@ -182,7 +182,7 @@ func (p *parser) line(no int, t string) {
 	case !p.old && isHeader(t):
 		p.header(strings.TrimSpace(t[1 : len(t)-1]))
 	default:
-		k, v, ok := strings.Cut(t, "=")
+		k, v, ok := cutSetting(t)
 		if !ok {
 			p.f.warn("line %d is not a setting (no =); kept as a comment: %s", no, t)
 			if p.old {
@@ -200,6 +200,24 @@ func (p *parser) line(no int, t string) {
 		}
 		p.assign(no, strings.TrimSpace(k), v, pre)
 	}
+}
+
+// cutSetting splits a line at its first = outside double quotes, so that a
+// quoted header with = in it (kept as "a=b".key under [unknown]) stays whole.
+// A line with no such = is split at its first =.
+func cutSetting(t string) (k, v string, ok bool) {
+	in := false
+	for i := 0; i < len(t); i++ {
+		switch c := t[i]; {
+		case in && c == '\\':
+			i++
+		case c == '"':
+			in = !in
+		case c == '=' && !in:
+			return t[:i], t[i+1:], true
+		}
+	}
+	return strings.Cut(t, "=")
 }
 
 // takePre hands out the comment block above the line being read; a block at

@@ -389,3 +389,38 @@ func TestUpdateKeepsTwoFolderLines(t *testing.T) {
 		t.Errorf("folder %q, want the last line's /p/a", s.Folder)
 	}
 }
+
+// A hand-written header with = in it keeps its keys under [unknown] as
+// "header".key; the file must read back to the same pairs, so that a write is
+// not refused.
+func TestUnknownHeaderWithEquals(t *testing.T) {
+	p := home(t)
+	text := "primary = work\n\n[store \"work\"]\nfolder = /Users/you/topictree/work\nconfirm_commands = on\n\n[a=b]\nk = v\n\n[say \"hi\"]\nj = w\n"
+	os.WriteFile(p, []byte(text), 0o644)
+	if _, err := Update(func(f *File) error { f.Set("log", "usage", "off"); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	f, _ := Parse(readFile(t, p))
+	if v := f.Get(secUnknown, `"a=b".k`); v != "v" {
+		t.Errorf("a=b value %q", v)
+	}
+	if v := f.Get(secUnknown, `"say \"hi\"".j`); v != "w" {
+		t.Errorf("quoted header value %q", v)
+	}
+	before := readFile(t, p)
+	if _, err := Update(func(f *File) error { f.Set("log", "usage", "off"); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if after := readFile(t, p); after != before {
+		t.Errorf("second Update changed the file:\n%s\n---\n%s", before, after)
+	}
+}
+
+func readFile(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
