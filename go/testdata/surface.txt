@@ -3611,8 +3611,10 @@ commandBool:
 commandByVar:
     TOPICTREE_BY
 commandConfirmCovers:
+    topictree: confirming runs 
+     with these arguments only; ask: true in its definition proposes every call.
     topictree: confirming approves this version of 
-     for any arguments, not only these; ask: true in its definition asks on every call.
+     for any arguments, not only these; to have every call proposed, give its definition ask: true.
 commandDepthVar:
     TOPICTREE_DEPTH
 commandDiscovery:
@@ -5545,7 +5547,7 @@ helpTable:
     List user-defined commands or explain one word.
     The listing includes refusals and file problems and exits 0.
     Repository definitions come from HEAD for assistants and jobs, and from disk for the user. Disk marks are relative to HEAD.
-    Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off.
+    Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off (for the store folder topictree init set up).
     topictree commands
     topictree commands build-pages
     add note --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]
@@ -11864,7 +11866,7 @@ The listing includes refusals and file problems and exits 0.
 
 Repository definitions come from HEAD for assistants and jobs, and from disk for the user. Disk marks are relative to HEAD.
 
-Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off.
+Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off (for the store folder topictree init set up).
 
 Examples
   topictree commands

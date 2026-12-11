@@ -5,4 +5,4 @@ test ! -e "$store/.git/topictree/confirmed-commands"
 echo "no versions recorded"
 # confirming a local command records nothing, so its proposal does not say
 # that confirming approves its version
-grep -c '^topictree: confirming approves ' "$run/propose.err" || true
+grep -c '^topictree: confirming ' "$run/propose.err" || true

@@ -120,7 +120,7 @@ var helpTable = []helpEntry{
 		Notes: []string{
 			"The listing includes refusals and file problems and exits 0.",
 			"Repository definitions come from HEAD for assistants and jobs, and from disk for the user. Disk marks are relative to HEAD.",
-			"Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off.",
+			"Assistants and jobs propose repository command versions that have not been confirmed on this machine, unless that store's section of the config file says confirm_commands = off (for the store folder topictree init set up).",
 		},
 		Examples: []string{"topictree commands", "topictree commands build-pages"},
 	},
