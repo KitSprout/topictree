@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path"
@@ -57,8 +59,24 @@ func (s installedSkill) legacyFiles(name string) []string {
 }
 
 func priorSkills(root string) map[string]skillSourceRecord {
+	out, _ := priorSkillsChecked(root)
+	return out
+}
+
+// priorSkillsChecked is priorSkills that also reports the first file it could
+// not read for a reason other than being absent; what it did read is returned
+// either way.
+func priorSkillsChecked(root string) (map[string]skillSourceRecord, error) {
 	out := make(map[string]skillSourceRecord)
-	if b, err := readSkillFile(root, sharedSkill+"/"+skillSources); err == nil {
+	var first error
+	note := func(err error) {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) && first == nil {
+			first = err
+		}
+	}
+	b, err := readSkillFile(root, sharedSkill+"/"+skillSources)
+	note(err)
+	if err == nil {
 		var recorded map[string]skillSourceRecord
 		if json.Unmarshal(b, &recorded) == nil {
 			for name, r := range recorded {
@@ -74,14 +92,20 @@ func priorSkills(root string) map[string]skillSourceRecord {
 		if n == sharedSkill || !e.IsDir() || !skillFolderName(n) {
 			continue
 		}
-		if b, err := readSkillFile(root, n+"/"+skillSources); err == nil {
+		b, err := readSkillFile(root, n+"/"+skillSources)
+		note(err)
+		if err == nil {
 			var r skillSourceRecord
-			if json.Unmarshal(b, &r) == nil && r.Store != "" && r.Sources != nil && inspectInstalledSkill(root, n).ours {
-				out[n] = r
+			if json.Unmarshal(b, &r) == nil && r.Store != "" && r.Sources != nil {
+				_, verr := readSkillFile(root, n+"/VERSION")
+				note(verr)
+				if inspectInstalledSkill(root, n).ours {
+					out[n] = r
+				}
 			}
 		}
 	}
-	return out
+	return out, first
 }
 
 func sameSkill(root string, p *skillPlan, current skillSourceRecord) bool {

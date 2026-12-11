@@ -2087,9 +2087,10 @@ backupNamePattern:
 backupParent:
     backups
 backupPlan:
-    %s cannot be read: %w
+    a TopicTree file cannot be read: %w
     skills
     the skills folder cannot be read: %w
+    a skill record cannot be read: %w
     a skill folder cannot be read: %w
     skills/
 backupRun:
@@ -8377,8 +8378,9 @@ printTree:
     %s%s: %s%s\n
     The store's tree has no values yet: %s holds none. A topic's home is a value of the tree; the user adds the first ones to that file.\n
     %s - %s%s\n
-priorSkills:
+priorSkillsChecked:
     /
+    /VERSION
 problemKey:
     an entry of 
 problemKeys:
@@ -11735,7 +11737,7 @@ resolve.go: fmt os path/filepath sort strconv strings time topictree/internal/at
 scancache.go: crypto/sha1 encoding/hex os path/filepath sort strconv strings
 settings.go: errors fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm io os regexp strconv strings time time/tzdata unicode
 setup.go: os path/filepath regexp sort strings topictree/internal/userconf
-skill_install.go: bytes encoding/json fmt maps os path path/filepath slices strings topictree/internal/atomicfile
+skill_install.go: bytes encoding/json errors fmt io/fs maps os path path/filepath slices strings topictree/internal/atomicfile
 skill_templates.go: bytes fmt os path/filepath strings topictree/internal/atomicfile
 skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
 source.go: fmt golang.org/x/text/unicode/norm os path slices sort strconv strings time topictree/internal/gitrun

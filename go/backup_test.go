@@ -184,8 +184,8 @@ func TestBackupRotationByModTime(t *testing.T) {
 
 func TestBackupNameClash(t *testing.T) {
 	conf, _ := backupMachine(t)
-	backupNow = func() time.Time { return time.Date(2026, 12, 11, 9, 30, 0, 0, time.Local) }
 	prev := backupNow
+	backupNow = func() time.Time { return time.Date(2026, 12, 11, 9, 30, 0, 0, time.Local) }
 	t.Cleanup(func() { backupNow = prev })
 	a, _, err := makeBackup(backupParent(), true)
 	if err != nil {
@@ -472,6 +472,43 @@ func TestBackupUnreadableSkillsFolderFails(t *testing.T) {
 	}
 }
 
+func TestBackupUnreadableSkillRecordFails(t *testing.T) {
+	skipOnWindows(t, "directory permissions")
+	_, skills := backupMachine(t)
+	dir := filepath.Join(skills, "topictree")
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o755) })
+	if f, err := os.Open(dir); err == nil {
+		f.Close()
+		t.Skip("permissions are not enforced here")
+	}
+	_, _, err := backupPlan()
+	if err == nil || !strings.Contains(err.Error(), "skill record") {
+		t.Errorf("err %v, want one naming the unreadable skill record", err)
+	}
+}
+
+func TestBackupModeOnlyChangeMakesNewBackup(t *testing.T) {
+	skipOnWindows(t, "execute bits")
+	_, skills := backupMachine(t)
+	script := filepath.Join(skills, "topictree-main", "run.sh")
+	os.WriteFile(script, []byte("#!/bin/sh\n"), 0o644)
+	os.Chmod(script, 0o644)
+	parent := backupParent()
+	if _, same, err := makeBackup(parent, true); err != nil || same {
+		t.Fatal(same, err)
+	}
+	if _, same, err := makeBackup(parent, true); err != nil || !same {
+		t.Fatalf("unchanged: same %v, %v", same, err)
+	}
+	os.Chmod(script, 0o755)
+	if _, same, err := makeBackup(parent, true); err != nil || same {
+		t.Errorf("mode-only change: same %v, %v; want a new backup", same, err)
+	}
+}
+
 func TestBackupFutureFolderStaysComparable(t *testing.T) {
 	conf, _ := backupMachine(t)
 	parent := filepath.Join(conf, "backups")
@@ -527,8 +564,11 @@ func TestBackupKeepsExecuteBit(t *testing.T) {
 		t.Fatal(err)
 	}
 	fi, err := os.Stat(filepath.Join(r.dir, "skills", "topictree-main", "run.sh"))
-	if err != nil || fi.Mode().Perm() != 0o700 {
-		t.Errorf("mode %v, %v; want 0700", fi, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode().Perm() != 0o700 {
+		t.Errorf("mode %v; want 0700", fi.Mode().Perm())
 	}
 	fi, _ = os.Stat(filepath.Join(r.dir, "skills", "topictree-main", "SKILL.md"))
 	if fi.Mode().Perm() != 0o600 {

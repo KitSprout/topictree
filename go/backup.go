@@ -75,7 +75,7 @@ func backupPlan() (items []backupItem, notes []string, err error) {
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
-			return nil, nil, fmt.Errorf("%s cannot be read: %w", p, err)
+			return nil, nil, fmt.Errorf("a TopicTree file cannot be read: %w", err)
 		}
 		if fi.Mode().IsRegular() {
 			items = append(items, backupItem{filepath.Base(p), p})
@@ -89,8 +89,12 @@ func backupPlan() (items []backupItem, notes []string, err error) {
 	if _, err := os.ReadDir(root); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, fmt.Errorf("the skills folder cannot be read: %w", err)
 	}
+	prior, err := priorSkillsChecked(root)
+	if err != nil {
+		return nil, nil, fmt.Errorf("a skill record cannot be read: %w", err)
+	}
 	var names []string
-	for name := range priorSkills(root) {
+	for name := range prior {
 		names = append(names, name)
 	}
 	slices.Sort(names)
@@ -176,6 +180,7 @@ func backupFolders(parent string) []string {
 // sameBackup says whether dir holds exactly these relative paths and bytes.
 func sameBackup(dir string, items []backupItem) bool {
 	have := map[string]string{}
+	haveExec := map[string]bool{}
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -187,6 +192,9 @@ func sameBackup(dir string, items []backupItem) bool {
 				return err
 			}
 			have[filepath.ToSlash(rel)] = h
+			if fi, err := d.Info(); err == nil {
+				haveExec[filepath.ToSlash(rel)] = fi.Mode()&0o111 != 0
+			}
 		}
 		return nil
 	})
@@ -196,6 +204,9 @@ func sameBackup(dir string, items []backupItem) bool {
 	for _, it := range items {
 		h, err := fileDigest(it.src)
 		if err != nil || have[it.rel] != h {
+			return false
+		}
+		if fi, err := os.Stat(it.src); err != nil || (fi.Mode()&0o111 != 0) != haveExec[it.rel] {
 			return false
 		}
 	}
