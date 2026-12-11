@@ -1,0 +1,8 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+new_store "" "$R/main-store" --primary
+ls "$TT_TEST_LINK_DIR" >"$R/links-before"
+printf 'name: home\n' >>"$R/main-store.seed/topictree.yaml"
+git -C "$R/main-store.seed" -c user.name=seed -c user.email=seed@example.invalid commit -q -am "name the store" &&
+	git -C "$R/main-store.seed" push -q "$R/main-store.git" dev
+sh "$TT" sync --store main >/dev/null 2>&1
+sh "$TT" status --store main >"$R/status.out" 2>&1

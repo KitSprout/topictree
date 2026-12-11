@@ -1,0 +1,1 @@
+When ~/topictree is itself a git repository (an older store's folder, say), init without --dir refuses to put a store inside it and asks for --dir; nothing is cloned.

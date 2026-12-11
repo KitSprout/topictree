@@ -1,0 +1,283 @@
+package userconf
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"topictree/internal/atomicfile"
+	"topictree/internal/filelock"
+)
+
+// renderHook is a test hook that changes the rendered text before it is
+// checked and written; nil in builds.
+var renderHook func(string) string
+
+// writeHook is a test hook that replaces the final write; nil in builds.
+var writeHook func(path string, data []byte, mode os.FileMode) error
+
+// Dir is the config file's folder, the folder of everything TopicTree keeps
+// on this machine; "" when the system names no config folder.
+func Dir() string {
+	p := Path()
+	if p == "" {
+		return ""
+	}
+	return filepath.Dir(p)
+}
+
+// Load reads the config file in either format; a missing or unreadable file
+// reads as empty.
+func Load() *File {
+	f, err := LoadStrict()
+	if err != nil {
+		f, _ = Parse("")
+	}
+	return f
+}
+
+// LoadStrict is Load for a call about to change the file: a file that cannot
+// be read is an error; a missing one is empty.
+func LoadStrict() (*File, error) {
+	f, _, err := load()
+	return f, err
+}
+
+func load() (f *File, old bool, err error) {
+	text, err := readText()
+	if err != nil {
+		return nil, false, err
+	}
+	f, old = Parse(text)
+	return f, old, nil
+}
+
+func readText() (string, error) {
+	p := Path()
+	if p == "" {
+		return "", nil
+	}
+	b, err := os.ReadFile(p)
+	if os.IsNotExist(err) {
+		return "", nil
+	} else if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+// render is Render with the test hook applied.
+func render(f *File) string {
+	s := f.Render()
+	if renderHook != nil {
+		s = renderHook(s)
+	}
+	return s
+}
+
+// checkRender renders f, parses the text back and compares the settings; the
+// text is returned when they agree.
+func checkRender(f *File) (string, error) {
+	text := render(f)
+	back, _ := Parse(text)
+	if d := firstDiff(f.Pairs(), back.Pairs()); d != "" {
+		return "", fmt.Errorf("the config file could not be converted safely: %s", d)
+	}
+	return text, nil
+}
+
+func pairName(p string) string {
+	parts := strings.SplitN(p, "\x00", 3)
+	for len(parts) < 3 {
+		parts = append(parts, "")
+	}
+	name := parts[1]
+	if parts[0] != "" {
+		name = "[" + parts[0] + "] " + name
+	}
+	return name
+}
+
+// firstDiff names the first setting present in one sorted pair list and not
+// in the other, "" when they are equal.
+func firstDiff(a, b []string) string {
+	i, j := 0, 0
+	for i < len(a) || j < len(b) {
+		switch {
+		case i < len(a) && j < len(b) && a[i] == b[j]:
+			i++
+			j++
+		case j >= len(b) || (i < len(a) && a[i] < b[j]):
+			return pairName(a[i])
+		default:
+			return pairName(b[j])
+		}
+	}
+	return ""
+}
+
+// backupFile creates the next free backups/config-before-0.14.0[-N] with the
+// old bytes and returns its path.
+func backupFile(old string) (string, error) {
+	dir := filepath.Join(Dir(), "backups")
+	_, serr := os.Stat(dir)
+	made := serr != nil
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	_ = os.Chmod(dir, 0o700)
+	if made {
+		if err := atomicfile.SyncDir(Dir()); err != nil {
+			return "", err
+		}
+	}
+	for n := 1; ; n++ {
+		name := "config-before-0.14.0"
+		if n > 1 {
+			name += "-" + strconv.Itoa(n)
+		}
+		p := filepath.Join(dir, name)
+		f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if os.IsExist(err) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		_, werr := f.WriteString(old)
+		if werr == nil {
+			werr = f.Sync()
+		}
+		if cerr := f.Close(); werr == nil {
+			werr = cerr
+		}
+		if werr == nil {
+			werr = atomicfile.SyncDir(dir)
+		}
+		if werr != nil {
+			os.Remove(p)
+			return "", werr
+		}
+		return p, nil
+	}
+}
+
+// Update changes the config file under its lock: it re-reads the file, runs
+// fn on the model and writes the result. An old-format file is converted
+// first, its bytes copied to backups/config-before-0.14.0 (backup names the
+// copy); a conversion whose settings do not survive a render and a parse
+// back is refused and nothing is written. A config file that is a symbolic
+// link stays one: the file it leads to is written. The file is written only when it
+// was old, held old-style keys, or fn changed it; fn returning an error
+// writes nothing.
+func Update(fn func(f *File) error) (backup string, err error) {
+	path := Path()
+	if path == "" {
+		return "", os.ErrNotExist
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", err
+	}
+	unlock, err := filelock.Beside(path + ".lock")
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	target, err := writeTarget(path)
+	if err != nil {
+		return "", err
+	}
+	text, err := readText()
+	if err != nil {
+		return "", err
+	}
+	f, old := Parse(text)
+	before := f.Render()
+	rewrite := old || f.NeedsRewrite()
+	if err := fn(f); err != nil {
+		return "", err
+	}
+	if !rewrite && f.Render() == before {
+		return "", nil
+	}
+	out, err := checkRender(f)
+	if err != nil {
+		return "", err
+	}
+	if old {
+		if backup, err = backupFile(text); err != nil {
+			return "", err
+		}
+	}
+	write := atomicfile.WriteDurable
+	if writeHook != nil {
+		write = writeHook
+	}
+	// A failed write keeps the backup: the rename may have happened before
+	// the error (a folder sync), and a stray copy of the old bytes is harmless.
+	if err := write(target, []byte(out), 0o644); err != nil {
+		return backup, err
+	}
+	return backup, nil
+}
+
+// writeTarget is the file Update writes for the config file at path: the
+// path itself, or, when it is a symbolic link (a dotfiles folder's file, say),
+// the file it leads to, so the link stays a link. A link that leads nowhere
+// is an error naming its target.
+func writeTarget(path string) (string, error) {
+	fi, err := os.Lstat(path)
+	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		return path, nil
+	}
+	t, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		dest, _ := os.Readlink(path)
+		return "", fmt.Errorf("the config file %s is a link to %s, which cannot be followed (%v); nothing was written", path, dest, err)
+	}
+	return t, nil
+}
+
+// Convert writes the config file in the sectioned format when it is in the
+// old one, and returns the backup's path, "" when nothing was converted.
+func Convert() (backup string, err error) {
+	return Update(func(*File) error { return nil })
+}
+
+// ConversionProblem is "" for a file in the sectioned format, a missing one
+// and an old one that converts safely; otherwise one line naming the problem.
+// It writes nothing.
+func ConversionProblem() string {
+	text, err := readText()
+	if err != nil {
+		return fmt.Sprintf("the config file %s cannot be read (%v); TopicTree runs as if it held no settings", Path(), err)
+	}
+	f, old := Parse(text)
+	if !old {
+		return ""
+	}
+	if _, err := checkRender(f); err != nil {
+		return strings.ReplaceAll(err.Error(), "\n", " ")
+	}
+	return ""
+}
+
+// Value is a setting: its TOPICTREE_ variable when set, else the config
+// file's key in the section; from says where it came from.
+func Value(env, section, key string) (value, from string) {
+	if v := os.Getenv(env); v != "" {
+		return v, env
+	}
+	if v := Load().Get(section, key); v != "" {
+		return v, "[" + section + "] " + key + " in " + Path()
+	}
+	return "", env
+}
+
+// Get is Value's value alone.
+func Get(env, section, key string) string {
+	v, _ := Value(env, section, key)
+	return v
+}

@@ -1,9 +1,12 @@
 package userconf
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"sync"
 	"testing"
 )
 
@@ -24,19 +27,7 @@ func home(t *testing.T) string {
 	return p
 }
 
-func TestSetLineKeepsOtherLines(t *testing.T) {
-	p := home(t)
-	os.WriteFile(p, []byte("# c\na=1\nb=2\n"), 0o644)
-	changed, old, err := Save("a", "3")
-	if err != nil || !changed || old != "1" {
-		t.Fatalf("changed %v old %q err %v", changed, old, err)
-	}
-	if b, _ := os.ReadFile(p); string(b) != "# c\na=3\nb=2\n" {
-		t.Errorf("file %q", b)
-	}
-}
-
-func TestSetLineRefusesUnreadableFile(t *testing.T) {
+func TestUpdateRefusesUnreadableFile(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("needs a file this user cannot read")
 	}
@@ -47,11 +38,8 @@ func TestSetLineRefusesUnreadableFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.Chmod(p, 0o644)
-	if _, _, err := Save("c", "3"); err == nil {
-		t.Error("Save over an unreadable config succeeded")
-	}
-	if _, err := DropLine("a"); err == nil {
-		t.Error("DropLine over an unreadable config succeeded")
+	if _, err := Update(func(f *File) error { f.SetPrimary("x"); return nil }); err == nil {
+		t.Error("Update over an unreadable config succeeded")
 	}
 	fi, err := os.Stat(p)
 	if err != nil || fi.Mode().Perm() != 0 {
@@ -67,34 +55,294 @@ func TestValueEnvWins(t *testing.T) {
 	p := home(t)
 	os.WriteFile(p, []byte("gh=y\n"), 0o644)
 	t.Setenv("TOPICTREE_GH", "x")
-	if v, name := Value("TOPICTREE_GH", "gh"); v != "x" || name != "TOPICTREE_GH" {
+	if v, name := Value("TOPICTREE_GH", "pr", "gh"); v != "x" || name != "TOPICTREE_GH" {
 		t.Errorf("got %q from %q", v, name)
 	}
 	t.Setenv("TOPICTREE_GH", "")
-	if v := Get("TOPICTREE_GH", "gh"); v != "y" {
+	if v := Get("TOPICTREE_GH", "pr", "gh"); v != "y" {
 		t.Errorf("file value %q", v)
 	}
 }
 
-func TestRemoveDropsAllLinesOfKey(t *testing.T) {
+const oldCfg = "# TopicTree's settings for this user on this machine (topictree init --dir writes store_dir).\nstore_dir=/Users/you/topictree/work\ncommit_name:/Users/you/.claude=Your Name\n"
+
+func TestUpdateConvertsOnce(t *testing.T) {
 	p := home(t)
-	os.WriteFile(p, []byte("# keep\na=1\nb=2\na=3\n"), 0o644)
-	if changed, err := Remove("a"); err != nil || !changed {
-		t.Fatalf("changed %v err %v", changed, err)
+	os.WriteFile(p, []byte(oldCfg), 0o644)
+	setUsage := func(f *File) error { f.Set("log", "usage", "off"); return nil }
+	backup, err := Update(setUsage)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(p); string(b) != "# keep\nb=2\n" {
-		t.Errorf("file %q", b)
+	want := filepath.Join(Dir(), "backups", "config-before-0.14.0")
+	if backup != want {
+		t.Fatalf("backup %q, want %q", backup, want)
+	}
+	if b, _ := os.ReadFile(backup); string(b) != oldCfg {
+		t.Errorf("backup holds %q", b)
+	}
+	b, _ := os.ReadFile(p)
+	if !strings.Contains(string(b), "[log]") || !strings.Contains(string(b), "usage = off") || !strings.Contains(string(b), `[store "main"]`) {
+		t.Errorf("file not converted:\n%s", b)
+	}
+	if runtime.GOOS != "windows" {
+		if fi, _ := os.Stat(backup); fi.Mode().Perm() != 0o600 {
+			t.Errorf("backup mode %v", fi.Mode().Perm())
+		}
+		if fi, _ := os.Stat(filepath.Dir(backup)); fi.Mode().Perm() != 0o700 {
+			t.Errorf("backups mode %v", fi.Mode().Perm())
+		}
+	}
+	if backup, err = Update(setUsage); err != nil || backup != "" {
+		t.Fatalf("second update: %q %v", backup, err)
+	}
+	os.WriteFile(p, []byte("store_dir=/Users/you/topictree/other\n"), 0o644)
+	backup, err = Update(setUsage)
+	if err != nil || backup != want+"-2" {
+		t.Fatalf("third: %q %v", backup, err)
+	}
+	if b, _ := os.ReadFile(want); string(b) != oldCfg {
+		t.Errorf("first backup changed: %q", b)
 	}
 }
 
-func TestNewFileGetsHeader(t *testing.T) {
+func TestUpdateFnErrorWritesNothing(t *testing.T) {
 	p := home(t)
-	if _, _, err := Save("k", "v"); err != nil {
+	os.WriteFile(p, []byte(oldCfg), 0o644)
+	_, err := Update(func(f *File) error { f.Set("log", "usage", "off"); return fmt.Errorf("no") })
+	if err == nil {
+		t.Fatal("no error")
+	}
+	if b, _ := os.ReadFile(p); string(b) != oldCfg {
+		t.Errorf("file changed: %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(Dir(), "backups")); err == nil {
+		t.Error("backups folder made")
+	}
+}
+
+func TestUpdatePairMismatch(t *testing.T) {
+	p := home(t)
+	os.WriteFile(p, []byte(oldCfg), 0o644)
+	renderHook = func(s string) string {
+		var out []string
+		for _, l := range strings.Split(s, "\n") {
+			if !strings.HasPrefix(l, "usage") {
+				out = append(out, l)
+			}
+		}
+		return strings.Join(out, "\n")
+	}
+	defer func() { renderHook = nil }()
+	_, err := Update(func(f *File) error { f.Set("log", "usage", "off"); return nil })
+	if err == nil || !strings.Contains(err.Error(), "could not be converted safely") || !strings.Contains(err.Error(), "usage") {
+		t.Fatalf("err %v", err)
+	}
+	if b, _ := os.ReadFile(p); string(b) != oldCfg {
+		t.Errorf("file changed: %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(Dir(), "backups", "config-before-0.14.0")); err == nil {
+		t.Error("backup kept")
+	}
+}
+
+func TestUpdateConcurrentConversion(t *testing.T) {
+	home(t)
+	os.WriteFile(Path(), []byte(oldCfg), 0o644)
+	var wg sync.WaitGroup
+	errs := make(chan error, 8)
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			_, err := Update(func(f *File) error {
+				f.Set("identity", fmt.Sprintf("/Users/you/.c%d", i), fmt.Sprintf("N%d", i))
+				return nil
+			})
+			errs <- err
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := Load()
+	for i := 0; i < 8; i++ {
+		if f.Get("identity", fmt.Sprintf("/Users/you/.c%d", i)) != fmt.Sprintf("N%d", i) {
+			t.Errorf("key %d missing", i)
+		}
+	}
+	ents, _ := os.ReadDir(filepath.Join(Dir(), "backups"))
+	if len(ents) != 1 {
+		t.Errorf("%d backups", len(ents))
+	}
+}
+
+func TestUpdateMovesOldKeys(t *testing.T) {
+	p := home(t)
+	os.WriteFile(p, []byte("[log]\nusage = on\nstore.x=/p\n"), 0o644)
+	if _, err := Update(func(f *File) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(p)
-	want := "# TopicTree's settings for this user on this machine (topictree init --dir writes store_dir).\nk=v\n"
-	if string(b) != want {
-		t.Errorf("file %q", b)
+	s := string(b)
+	if !strings.Contains(s, `[store "x"]`) || !strings.Contains(s, "folder = /p") || strings.Contains(s, "store.x") {
+		t.Errorf("file:\n%s", s)
+	}
+}
+
+func TestUpdateLeavesUnchangedNewFileAlone(t *testing.T) {
+	p := home(t)
+	hand := "[log]\n  usage   =   on\n\n\n"
+	os.WriteFile(p, []byte(hand), 0o644)
+	if _, err := Update(func(f *File) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); string(b) != hand {
+		t.Errorf("rewritten: %q", b)
+	}
+}
+
+func TestConversionProblem(t *testing.T) {
+	p := home(t)
+	if got := ConversionProblem(); got != "" {
+		t.Errorf("missing: %q", got)
+	}
+	os.WriteFile(p, []byte("[log]\nusage = on\n"), 0o644)
+	if got := ConversionProblem(); got != "" {
+		t.Errorf("new: %q", got)
+	}
+	os.WriteFile(p, []byte(oldCfg), 0o644)
+	if got := ConversionProblem(); got != "" {
+		t.Errorf("old: %q", got)
+	}
+	renderHook = func(s string) string { return strings.Replace(s, "folder", "fo1der", 1) }
+	defer func() { renderHook = nil }()
+	if got := ConversionProblem(); got == "" || strings.Contains(got, "\n") {
+		t.Errorf("broken: %q", got)
+	}
+}
+
+func TestConvertNoopWhenNew(t *testing.T) {
+	p := home(t)
+	os.WriteFile(p, []byte(oldCfg), 0o644)
+	if b, err := Convert(); err != nil || b == "" {
+		t.Fatalf("first: %q %v", b, err)
+	}
+	if b, err := Convert(); err != nil || b != "" {
+		t.Fatalf("second: %q %v", b, err)
+	}
+}
+
+func TestValueFrom(t *testing.T) {
+	p := home(t)
+	os.WriteFile(p, []byte("[pr]\ngh = /bin/gh\n"), 0o644)
+	t.Setenv("TOPICTREE_GH", "")
+	v, from := Value("TOPICTREE_GH", "pr", "gh")
+	if v != "/bin/gh" || from != "[pr] gh in "+p {
+		t.Errorf("got %q from %q", v, from)
+	}
+	t.Setenv("TOPICTREE_GH", "/env/gh")
+	if v, from := Value("TOPICTREE_GH", "pr", "gh"); v != "/env/gh" || from != "TOPICTREE_GH" {
+		t.Errorf("env: %q from %q", v, from)
+	}
+}
+
+func TestUpdateWriteFailureKeepsBackup(t *testing.T) {
+	p := home(t)
+	os.WriteFile(p, []byte(oldCfg), 0o644)
+	writeHook = func(string, []byte, os.FileMode) error { return fmt.Errorf("sync failed") }
+	defer func() { writeHook = nil }()
+	backup, err := Update(func(f *File) error { f.Set("log", "usage", "off"); return nil })
+	if err == nil {
+		t.Fatal("no error")
+	}
+	b, rerr := os.ReadFile(filepath.Join(Dir(), "backups", "config-before-0.14.0"))
+	if rerr != nil || string(b) != oldCfg {
+		t.Fatalf("backup lost: %q %v", b, rerr)
+	}
+	if backup == "" {
+		t.Error("backup path not returned with the error")
+	}
+}
+
+func TestConversionProblemUnreadable(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a file this user cannot read")
+	}
+	p := home(t)
+	os.WriteFile(p, []byte(oldCfg), 0o644)
+	os.Chmod(p, 0)
+	defer os.Chmod(p, 0o644)
+	got := ConversionProblem()
+	if !strings.Contains(got, "cannot be read") || !strings.Contains(got, p) || strings.Contains(got, "\n") {
+		t.Errorf("got %q", got)
+	}
+}
+
+// A config file that is a link to a file elsewhere stays a link: the target
+// is written, in its own folder, and an old target's bytes are backed up.
+func TestUpdateWritesThroughLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a symbolic link")
+	}
+	p := home(t)
+	elsewhere := filepath.Join(t.TempDir(), "dotfiles")
+	if err := os.MkdirAll(elsewhere, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(elsewhere, "topictree-config")
+	os.WriteFile(target, []byte(oldCfg), 0o644)
+	if err := os.Symlink(target, p); err != nil {
+		t.Fatal(err)
+	}
+	backup, err := Update(func(f *File) error { f.Set("log", "usage", "off"); return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Lstat(p); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the config file is no longer a link: %v %v", fi, err)
+	}
+	b, _ := os.ReadFile(target)
+	if !strings.Contains(string(b), "usage = off") || !strings.Contains(string(b), `[store "main"]`) {
+		t.Errorf("target holds:\n%s", b)
+	}
+	if b, _ := os.ReadFile(backup); string(b) != oldCfg {
+		t.Errorf("backup holds %q", b)
+	}
+	if ents, _ := os.ReadDir(filepath.Dir(p)); len(ents) != 3 { // config, config.lock, backups
+		var names []string
+		for _, e := range ents {
+			names = append(names, e.Name())
+		}
+		t.Errorf("config folder holds %v", names)
+	}
+	if _, err := os.Stat(p + ".lock"); err != nil {
+		t.Errorf("no lock beside the link: %v", err)
+	}
+}
+
+// A link to nothing is an error naming its target; nothing is written.
+func TestUpdateDanglingLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a symbolic link")
+	}
+	p := home(t)
+	target := filepath.Join(t.TempDir(), "gone")
+	if err := os.Symlink(target, p); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Update(func(f *File) error { f.SetPrimary("x"); return nil })
+	if err == nil || !strings.Contains(err.Error(), target) {
+		t.Fatalf("err %v", err)
+	}
+	if _, err := os.Lstat(target); err == nil {
+		t.Error("the target was written")
+	}
+	if fi, err := os.Lstat(p); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link was replaced: %v %v", fi, err)
 	}
 }

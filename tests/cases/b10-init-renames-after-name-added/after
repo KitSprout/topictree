@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+grep "renames it here" "$R/status.out"
+config
+echo "links before: $(cat "$R/links-before" | tr "\n" " ")"
+echo "links after: $(ls "$TT_TEST_LINK_DIR" | tr "\n" " ")"

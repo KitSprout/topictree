@@ -1,0 +1,6 @@
+TopicTree store folder <run>/other: host nas, branch dev.
+Saved the store folder's path in <run>/home/Library/Application Support/topictree/config as store main; later calls read it there.
+Made the command ttm, a link to topictree in <run>/links: ttm <command> … works in store main.
+This machine has 2 stores and no primary store, so a command that names none is refused: add --store <name> after the command word, or make one the primary (topictree init --store <name> --host <its host name> --primary).
+TopicTree's hook line is in place in <run>/other/.git/hooks (pre-commit and pre-push).
+A push without a prompt works.

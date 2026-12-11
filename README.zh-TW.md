@@ -103,15 +103,18 @@ git -C /tmp/notes-seed push
 新 clone 從第一次 checkout 就使用 `core.autocrlf=false` 和 `core.eol=lf`，以保留 LF 換行。Git 仍會遵循個別路徑的 `eol` 屬性。
 
 ```
-# 第一台機器：新的資料庫還需要 --owner，也就是你自己 git commit 用的 e-mail
-topictree init --dir ~/topictree/notes --host laptop \
-  --remote git@github.com:you/notes.git --branch main --owner you@example.com
+# 第一台機器：新的資料庫還需要 --owner，也就是你自己 git commit 用的 e-mail；
+# --name 為它取名稱
+topictree init --host laptop --remote git@github.com:you/notes.git --branch main \
+  --name notes --owner you@example.com
 
-# 其他每台機器：一樣的指令，不加 --owner，換成自己的 --host
-topictree init --dir ~/topictree/notes --host desktop --remote git@github.com:you/notes.git --branch main
+# 其他每台機器：一樣的指令，不加 --name 和 --owner，換成自己的 --host
+topictree init --host desktop --remote git@github.com:you/notes.git --branch main
 ```
 
-一台機器可以放好幾個資料庫（例如一個個人資料庫和一個家庭資料庫）：每個資料庫在自己的 `topictree.yaml` 裡用 `name:` 為自己取名稱，`init --dir` 依這個名稱存下每個資料夾，`init --primary` 選出沒有指名資料庫的指令所用的資料庫，在指令名稱之後加 `--store <name>` 則選另一個（[使用指南](docs/guide.zh-TW.md#一台機器上的多個資料庫)）。
+不加 `--dir` 時，`init` 會 clone 到 `~/topictree/<name>`（Windows 是 `%USERPROFILE%\topictree\<name>`），名稱取自資料庫 `topictree.yaml` 裡的 `name:`（沒有的話是 `main`）；`--dir <absolute path>` 則把資料庫資料夾放到別處。資料庫應該放在專屬的上層資料夾裡，例如 `~/topictree`：TopicTree 會在資料庫資料夾旁邊放兩個資料夾，`<name>.key`（它的金鑰）和 `<name>.worktrees`（它的 worktree），專屬的上層資料夾讓這三者放在一起，遠離你的專案，也遠離任何助手 session 的工作目錄。
+
+一台機器可以放好幾個資料庫（例如一個個人資料庫和一個家庭資料庫）：每個資料庫在自己的 `topictree.yaml` 裡用 `name:` 為自己取名稱，`init` 依這個名稱存下每個資料夾，`init --primary` 選出沒有指名資料庫的指令所用的資料庫，在指令名稱之後加 `--store <name>` 則選另一個（[使用指南](docs/guide.zh-TW.md#一台機器上的多個資料庫)）。
 
 **3. 寫入和讀取。** 文字從 stdin 輸入。可以接收文字的指令，在 stdin 不是終端機時會讀取輸入，所以在腳本或助手的 shell 裡，要給它 heredoc 或 `</dev/null`。
 

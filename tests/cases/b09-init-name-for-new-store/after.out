@@ -1,0 +1,15 @@
+[store "notes"]
+folder = <run>/home/topictree/notes
+command = ttn
+confirm_commands = on
+notes
+format: 3
+owners:
+  - a@example.invalid
+timezone: Asia/Taipei
+name: notes
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}

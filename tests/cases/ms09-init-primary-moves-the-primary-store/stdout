@@ -1,4 +1,4 @@
 TopicTree store folder <run>/home-store: host nas, branch dev.
-Store home is this machine's primary store now, in place of personal: a command that names no store works in it.
+Store home is this machine's primary store now, in place of store personal: a command that names no store works in it.
 TopicTree's hook line is in place in <run>/home-store/.git/hooks (pre-commit and pre-push).
 A push without a prompt works.

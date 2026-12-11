@@ -1,0 +1,1 @@
+A topictree.yaml whose name: is not a store's name stops init with the rule, instead of making it store main; the temporary clone is removed.

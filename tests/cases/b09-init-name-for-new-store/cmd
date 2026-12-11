@@ -1,0 +1,11 @@
+init
+--host
+nas
+--remote
+<run>/notes.git
+--branch
+main
+--name
+notes
+--owner
+a@example.invalid

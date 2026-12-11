@@ -156,12 +156,12 @@ func copyPath() string {
 	if ch := chooseStore(); ch.err != "" {
 		die("%s", ch.err)
 	}
-	c, name := storeDirValue()
+	c, from := storeDirValue()
 	if c == "" {
 		die("the store folder's path is not set: run topictree init --dir <folder> --host <name> --remote <url> --branch <branch> once (it saves the path for later calls). Nothing written.")
 	}
 	if !filepath.IsAbs(c) {
-		die("%s must be an absolute path (got '%s')", name, c)
+		die("the store folder's path must be an absolute path (got '%s', from %s)", c, from)
 	}
 	return filepath.Clean(c)
 }

@@ -1,0 +1,6 @@
+TopicTree store folder <run>/home/topictree/notes: host nas, branch main.
+Saved the store folder's path in <run>/home/Library/Application Support/topictree/config as store notes; later calls read it there.
+Made the command tt, a link to topictree in <run>/links: tt <command> … works in the primary store.
+Made the command ttn, a link to topictree in <run>/links: ttn <command> … works in store notes.
+TopicTree's hook line is in place in <run>/home/topictree/notes/.git/hooks (pre-commit and pre-push).
+Wrote topictree.yaml (owners a@example.invalid; time zone Asia/Taipei); pushed.

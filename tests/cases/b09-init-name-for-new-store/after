@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+config
+ls -A "$HOME/topictree"
+git -C "$R/notes.git" show main:topictree.yaml

@@ -1,4 +1,4 @@
-topictree 0.13.0 (source <source>); store folder: <store> (from store_dir in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
+topictree 0.13.0 (source <source>); store folder: <store> (from [store "main"] in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
 short command tt: missing from <run>/links; topictree init --dir <store> --host nas makes it again
 remote: origin is set
 automatic sync: on

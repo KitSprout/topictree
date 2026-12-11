@@ -1,4 +1,4 @@
 TopicTree store folder <store>: host nas, branch dev.
 TopicTree's hook line is in place in <store>/.git/hooks (pre-commit and pre-push).
-glab for topictree pr: /opt/tools/glab (TOPICTREE_GLAB or glab in TopicTree's config file), with these extra options for mr create (TOPICTREE_GLAB_CREATE or glab_create in TopicTree's config file): --allow-write
+glab for topictree pr: /opt/tools/glab (TOPICTREE_GLAB), with these extra options for mr create (TOPICTREE_GLAB_CREATE): --allow-write
 A push without a prompt works.

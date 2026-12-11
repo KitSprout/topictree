@@ -1,0 +1,1 @@
+topictree: the repository's topictree.yaml cannot be read, so topictree init cannot tell the store's name: topictree.yaml:1: the file has no format: 3 (format: 2); this TopicTree reads format 3 only. Correct it in the repository, then run topictree init again. Nothing changed.

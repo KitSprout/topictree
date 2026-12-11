@@ -1,2 +1,5 @@
-store.personal=<store>
-cmd.personal=ttp
+[store "personal"]
+folder = <store>
+command = ttp
+confirm_commands = on
+

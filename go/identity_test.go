@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"topictree/internal/userconf"
@@ -39,7 +41,7 @@ func TestAssistantIdentity(t *testing.T) {
 	if n, m, ok := assistantIdentity(); !ok || n != "assistant-nas" || m != "assistant-nas@assistant.topictree.invalid" {
 		t.Errorf("a config folder without a name: %q %q %v", n, m, ok)
 	}
-	if _, _, err := userconf.Save(nameKey(d), "claude-mac"); err != nil {
+	if _, err := userconf.Update(func(f *userconf.File) error { f.Set("identity", nameKey(d), "claude-mac"); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if n, m, ok := assistantIdentity(); !ok || n != "claude-mac" || m != "claude-mac@assistant.topictree.invalid" {
@@ -123,5 +125,72 @@ func TestAssistantMailInSettings(t *testing.T) {
 		if strings.Contains(p.Msg+p.Fix, "%!") || !p.Stops {
 			t.Errorf("wording or flag: %+v", p)
 		}
+	}
+}
+
+// identityFile is a config model holding one [identity] line.
+func identityFile(key, name string) *userconf.File {
+	f, _ := userconf.Parse("")
+	f.Set("identity", key, name)
+	return f
+}
+
+func readConfig(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile(userconf.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func writeConfig(t *testing.T, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(userconf.Path()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(userconf.Path(), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Saving a name in an old file converts it, keeps a backup and writes the
+// folder under [identity] with no commit_name: line left.
+func TestIdentityWritesSection(t *testing.T) {
+	isolateConfig(t)
+	d := realFolder(t.TempDir())
+	writeConfig(t, "commit_name:"+d+"=old\n")
+	old, same, backup, err := saveIdentity(d, "new")
+	if err != nil || same || old != "old" || backup == "" {
+		t.Fatalf("saveIdentity: %q %v %q %v", old, same, backup, err)
+	}
+	got := readConfig(t)
+	if !strings.Contains(got, "[identity]\n"+d+" = new\n") || strings.Contains(got, "commit_name:") {
+		t.Errorf("config:\n%s", got)
+	}
+	if b, err := os.ReadFile(backup); err != nil || string(b) != "commit_name:"+d+"=old\n" {
+		t.Errorf("backup %q: %q %v", backup, b, err)
+	}
+	// again with the same name: nothing written, no second backup
+	if _, same, backup, err := saveIdentity(d, "new"); err != nil || !same || backup != "" {
+		t.Errorf("same: %v %q %v", same, backup, err)
+	}
+}
+
+// --remove drops every spelling of the folder.
+func TestIdentityRemoveEverySpelling(t *testing.T) {
+	isolateConfig(t)
+	r := realFolder(t.TempDir())
+	dir := filepath.Join(r, "claude")
+	_ = os.Mkdir(dir, 0o755)
+	other := r + string(filepath.Separator) + "." + string(filepath.Separator) + "claude"
+	writeConfig(t, "[identity]\n"+dir+" = a\n"+other+" = b\n/x/other = c\n")
+	old, _, err := removeIdentity(dir)
+	if err != nil || old != "a" {
+		t.Fatalf("removeIdentity: %q %v", old, err)
+	}
+	got := readConfig(t)
+	if strings.Contains(got, dir+" =") || strings.Contains(got, other+" =") || !strings.Contains(got, "/x/other = c") {
+		t.Errorf("config:\n%s", got)
 	}
 }

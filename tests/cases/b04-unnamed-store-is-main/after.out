@@ -1,0 +1,5 @@
+tt status: 0
+topictree 0.13.0 (source <source>); store folder: <store> (from [store "main"] in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
+TOPICTREE_STORE=main
+tt
+config: the old file, unchanged

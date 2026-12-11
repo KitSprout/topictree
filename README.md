@@ -101,15 +101,18 @@ git -C /tmp/notes-seed push
 The clone uses `core.autocrlf=false` and `core.eol=lf` from its first checkout to preserve LF line endings. Git still honors per-path `eol` attributes.
 
 ```
-# The first machine: a new store also needs --owner, the e-mail your own git commits use
-topictree init --dir ~/topictree/notes --host laptop \
-  --remote git@github.com:you/notes.git --branch main --owner you@example.com
+# The first machine: a new store also needs --owner, the e-mail your own git commits use;
+# --name gives it its name
+topictree init --host laptop --remote git@github.com:you/notes.git --branch main \
+  --name notes --owner you@example.com
 
-# Every other machine: the same without --owner, with its own --host
-topictree init --dir ~/topictree/notes --host desktop --remote git@github.com:you/notes.git --branch main
+# Every other machine: the same without --name and --owner, with its own --host
+topictree init --host desktop --remote git@github.com:you/notes.git --branch main
 ```
 
-A machine can hold several stores (a personal and a household one, say): each names itself with `name:` in its `topictree.yaml`, `init --dir` saves each folder by that name, `init --primary` picks the store a command that names none works in, and `--store <name>` after the command word picks another ([the guide](docs/guide.md#several-stores-on-one-machine)).
+Without `--dir`, `init` clones into `~/topictree/<name>` (`%USERPROFILE%\topictree\<name>` on Windows), named by the `name:` in the store's `topictree.yaml` (`main` for a store without one); `--dir <absolute path>` puts the store folder elsewhere. A store belongs in a parent folder of its own such as `~/topictree`: TopicTree keeps two folders beside the store folder, `<name>.key` (its key) and `<name>.worktrees` (its worktrees), and a dedicated parent keeps the three together, away from your projects and from any assistant session's working directory.
+
+A machine can hold several stores (a personal and a household one, say): each names itself with `name:` in its `topictree.yaml`, `init` saves each folder by that name, `init --primary` picks the store a command that names none works in, and `--store <name>` after the command word picks another ([the guide](docs/guide.md#several-stores-on-one-machine)).
 
 **3. Write and read.** Text goes in on stdin. A command that can take text reads it when stdin is not a terminal, so in a script or an assistant's shell give it a heredoc or `</dev/null`.
 

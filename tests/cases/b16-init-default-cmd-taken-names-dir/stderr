@@ -1,0 +1,1 @@
+topictree: --cmd tt cannot be store work's command: tt is the primary store's command. The clone is left there; run topictree init again, adding --dir <run>/home/topictree/work.

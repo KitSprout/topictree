@@ -614,10 +614,10 @@ esac
 OUT=$($TSH "$TT" init --dir "$W/S16" --host s16 --remote "$W/remote.git" --branch dev 2>&1 </dev/null)
 RC=$?
 show S16
-[ "$RC" = 0 ] && grep -q -x "store_dir=$W/S16" "$CF" && has "Saved the store folder's path in $CF" && [ -x "$TT_TEST_LINK_DIR/tt" ] && ! has "Claude Code" && ok "S16a init --dir gives the unnamed store tt and saves the store folder's path in TopicTree's config file, and asks nothing about Claude Code without a terminal" || no "S16a ($RC)"
+[ "$RC" = 0 ] && grep -q -x '\[store "main"\]' "$CF" && grep -q -x "folder = $W/S16" "$CF" && has "Saved the store folder's path in $CF as store main" && [ -x "$TT_TEST_LINK_DIR/tt" ] && [ -x "$TT_TEST_LINK_DIR/ttm" ] && ! has "Claude Code" && ok "S16a init --dir saves the store without a name as store main in TopicTree's config file, gives it tt and ttm, and asks nothing about Claude Code without a terminal" || no "S16a ($RC)"
 OUT=$(TT_STALE=999999 $TSH "$TT" status 2>&1 </dev/null)
 RC=$?
-[ "$RC" = 0 ] && has "store folder: $W/S16 (from store_dir in $CF)" && ok "S16b a later call finds the saved path, and status says where it came from" || no "S16b ($RC)"
+[ "$RC" = 0 ] && has "store folder: $W/S16 (from [store \"main\"] in $CF)" && ok "S16b a later call finds the saved path, and status says where it came from" || no "S16b ($RC)"
 OUT=$(TT_STORE_DIR="$W/A" TT_STALE=999999 $TSH "$TT" status 2>&1 </dev/null)
 [ "$RC" = 0 ] && has "store folder: $W/A (from TT_STORE_DIR)" && ok "S16c TT_STORE_DIR overrides the saved path" || no "S16c"
 OUT=$(TT_STORE_DIR="$W/A" $TSH "$TT" init --dir "$W/S16" --host s16 2>&1 </dev/null)
@@ -1264,7 +1264,7 @@ r1=$RC
 TOPICTREE_GH="$W/bin/gh"
 export TOPICTREE_GH
 t W23 init --host ww
-[ "$r1" = 1 ] && [ "$RC" = 0 ] && has "gh for topictree pr: $W/bin/gh (TOPICTREE_GH or gh in TopicTree's config file)" && ok "S23j0 no topictree option chooses the gh program; the user's variable or config file does" || no "S23j0 ($r1 $RC)"
+[ "$r1" = 1 ] && [ "$RC" = 0 ] && has "gh for topictree pr: $W/bin/gh (TOPICTREE_GH)" && ok "S23j0 no topictree option chooses the gh program; the user's variable or config file does" || no "S23j0 ($r1 $RC)"
 tw "$(printf 'README and network notes\n\nAdds a line, notes and the first page.\n\n🤖 Written by an AI assistant (test).')" W23 pr create fix-readme
 [ "$RC" = 0 ] && has "pull/1" && grep -q -F -e "pr create --repo github.com/o/r --base dev --head ww/fix-readme --title README and network notes --body-file" "$W/gh.log" &&
 	! grep -q "merge" "$W/gh.log" && ! grep -q "worktrees" "$W/gh.dirs" && ok "S23j pr create: checked, pushed, gh on the folder's repository, run from the folder, base dev; nothing merged" || no "S23j ($RC)"

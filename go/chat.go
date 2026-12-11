@@ -288,12 +288,11 @@ func chatStores(argv0 string) ([]string, error) {
 	_ = argv0 // a short command's store is one of the config file's
 	var out []string
 	if userconf.Path() != "" {
-		ls, err := userconf.Lines()
+		f, err := userconf.LoadStrict()
 		if err != nil {
 			return nil, fmt.Errorf("cannot read %s, which chat needs to keep away from this machine's store folders. Make it readable.", userconf.Path())
 		}
-		stores, _ := registryOf(ls)
-		for _, s := range stores {
+		for _, s := range storesOf(f) {
 			out = append(out, s.dir)
 		}
 	}

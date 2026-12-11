@@ -399,10 +399,11 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree sync off", "topictree sync on"},
 	},
 	{
-		Forms: []string{"init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]"}, Group: helpSetup,
+		Forms: []string{"init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]"}, Group: helpSetup,
 		Summary: "Set up a store folder on this machine and save its path.",
 		Options: []helpOption{
-			{Name: "--dir", Value: "<folder>", Explain: "Use this absolute path for the store folder."},
+			{Name: "--dir", Value: "<folder>", Explain: "Use this absolute path for the store folder. Without it, a remote no saved store has is cloned into ~/topictree/<store name>."},
+			{Name: "--name", Value: "<store name>", Explain: "Name a new store; it is written into the topictree.yaml init writes. An existing topictree.yaml's name must match."},
 			{Name: "--host", Value: "<name>", Explain: "Give the store folder its machine name using lowercase letters, digits and hyphens."},
 			{Name: "--remote", Value: "<url>", Explain: "Clone this remote, or name the remote of an existing clone."},
 			{Name: "--branch", Value: "<name>", Explain: "Use this branch. A new clone defaults to main."},
@@ -413,11 +414,13 @@ var helpTable = []helpEntry{
 		},
 		Notes: []string{
 			"A new store needs --owner. A second store is saved beside the first by the name in its topictree.yaml.",
+			"Without --dir, the clone goes into a temporary folder in ~/topictree and is renamed to the store's name once it is read; a folder of that name that is there already stops init.",
+			"When a saved store's topictree.yaml names it another name, init renames its section; the folder stays where it is.",
 			"A new clone uses core.autocrlf=false and core.eol=lf.",
 			"A single store gets tt whether or not it has a name. With several stores, tt selects the primary store if one is set.",
 			"It is safe to rerun topictree init --dir <folder> --host <name> on an initialized store to recreate a missing short command.",
 		},
-		Examples: []string{"topictree init --dir \"$store_dir\" --host \"$host\" --remote \"$remote\" --branch main", "topictree init --dir \"$store_dir\" --host \"$host\""},
+		Examples: []string{"topictree init --host \"$host\" --remote \"$remote\" --branch main", "topictree init --dir \"$store_dir\" --host \"$host\""},
 	},
 	{
 		Forms: []string{"deinit"}, Group: helpSetup,

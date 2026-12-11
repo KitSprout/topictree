@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+git init -q --bare -b main "$R/notes.git"

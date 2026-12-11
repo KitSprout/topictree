@@ -1,0 +1,1 @@
+init --dir for a second store whose topictree.yaml gives no name saves it as store main beside the named store, with its short command ttm, and says that the machine has no primary store yet.

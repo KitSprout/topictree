@@ -1,6 +1,7 @@
 R=$(dirname "$1")
 HOME="$R/home" XDG_CONFIG_HOME="$R/home/Library/Application Support" CLAUDE_CONFIG_DIR="$R/claude" TOPICTREE_GH=gh-stand-in TZ=Asia/Taipei
-export HOME XDG_CONFIG_HOME CLAUDE_CONFIG_DIR TOPICTREE_GH TZ
+TT_TEST_LINK_DIR="$R/links"
+export HOME XDG_CONFIG_HOME CLAUDE_CONFIG_DIR TOPICTREE_GH TZ TT_TEST_LINK_DIR
 TT="$(dirname "$0")/../../bin/topictree"
 (unset TT_STORE_DIR; TT_TEST_NOW=2026-11-27T01:30:00Z sh "$TT" init --dir "$R/first" --host nas --remote "$(git -C "$1" remote get-url origin)" --branch dev >/dev/null 2>&1)
 rm -rf "$R/first"
