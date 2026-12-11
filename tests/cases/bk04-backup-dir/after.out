@@ -1,0 +1,15 @@
+.
+./2026-11-27-093000
+./2026-11-27-093000/chat.yaml
+./2026-11-27-093000/commands.yaml
+./2026-11-27-093000/config
+./2026-11-27-093000/skills
+./2026-11-27-093000/skills/topictree
+./2026-11-27-093000/skills/topictree-nas
+./2026-11-27-093000/skills/topictree-nas/SKILL.md
+./2026-11-27-093000/skills/topictree/.sources
+./2026-11-27-093000/skills/topictree/SKILL.md
+topictree: <store>/inside is inside a git work tree: machine settings must not go into a repository. Choose another folder. Nothing backed up.
+exit: 1
+topictree: --dir must be an absolute path, not relative. Nothing backed up.
+exit: 1

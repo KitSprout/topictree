@@ -442,6 +442,19 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree chat", "topictree chat -c"},
 	},
 	{
+		Forms: []string{"backup [--dir <folder>]"}, Group: helpSetup,
+		Summary: "Copy this machine's TopicTree files to a dated folder; keep three.",
+		Options: []helpOption{
+			{Name: "--dir", Value: "<folder>", Explain: "Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree. Nothing there is ever deleted."},
+		},
+		Notes: []string{
+			"Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named.",
+			"Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.",
+			"To restore, copy the files back to the config folder and run topictree setup claude.",
+		},
+		Examples: []string{"topictree backup", "topictree backup --dir /Users/you/safe"},
+	},
+	{
 		Forms: []string{"setup claude [--check | --skills]"}, Group: helpSetup,
 		Summary: "Assemble Claude Code skills and set store permissions.",
 		Options: []helpOption{

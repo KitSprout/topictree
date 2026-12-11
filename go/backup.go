@@ -1,0 +1,336 @@
+package main
+
+import (
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"topictree/internal/userconf"
+)
+
+// backupKeep is how many dated backup folders the default place keeps.
+const backupKeep = 3
+
+// backupNow is the clock that names a backup folder (the call's clock, local
+// time); a test sets it.
+var backupNow = func() time.Time {
+	now, _ := clock()
+	return now.Local()
+}
+
+// backupName matches the folder names this command makes. Anything else in
+// the backups folder is not its own and is never counted or removed.
+var backupName = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-\d{6}(-\d+)?$`)
+
+// backupParent is the default place for backups: backups/ in the config folder.
+func backupParent() string {
+	d := userconf.Dir()
+	if d == "" {
+		return ""
+	}
+	return filepath.Join(d, "backups")
+}
+
+// backupItem is one file to copy: its path inside the backup and where it is now.
+type backupItem struct{ rel, src string }
+
+// backupPlan lists what a backup holds and the links it leaves out.
+func backupPlan() (items []backupItem, notes []string) {
+	files := []string{userconf.Path()}
+	if p, err := chatConfigPath(); err == nil {
+		files = append(files, p)
+	}
+	files = append(files, localCommandsFile())
+	for _, p := range files {
+		if p == "" {
+			continue
+		}
+		// A file that is a link to a regular file is copied as the file it
+		// names: a dotfiles setup keeps these files that way.
+		if fi, err := os.Stat(p); err == nil && fi.Mode().IsRegular() {
+			items = append(items, backupItem{filepath.Base(p), p})
+		}
+	}
+	cd := claudeDir()
+	if cd == "" {
+		return items, notes
+	}
+	root := filepath.Join(cd, "skills")
+	var names []string
+	for name := range priorSkills(root) {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		top := filepath.Join(root, name)
+		fi, err := os.Lstat(top)
+		if err != nil {
+			continue
+		}
+		if !fi.IsDir() {
+			notes = append(notes, top)
+			continue
+		}
+		_ = filepath.WalkDir(top, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || p == top {
+				return nil
+			}
+			rel, _ := filepath.Rel(root, p)
+			switch {
+			case d.Type()&fs.ModeSymlink != 0:
+				notes = append(notes, p)
+			case d.IsDir():
+			case d.Type().IsRegular():
+				items = append(items, backupItem{"skills/" + filepath.ToSlash(rel), p})
+			default:
+				notes = append(notes, p)
+			}
+			return nil
+		})
+	}
+	return items, notes
+}
+
+func fileDigest(p string) (string, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return string(h.Sum(nil)), nil
+}
+
+// backupFolders are the dated folders in parent, newest first by modification
+// time (a clock change can put the names out of order), ties by name.
+func backupFolders(parent string) []string {
+	entries, _ := os.ReadDir(parent)
+	type dated struct {
+		name string
+		mod  time.Time
+	}
+	var all []dated
+	for _, e := range entries {
+		if !backupName.MatchString(e.Name()) {
+			continue
+		}
+		if fi, err := e.Info(); err == nil && fi.Mode().IsDir() {
+			all = append(all, dated{e.Name(), fi.ModTime()})
+		}
+	}
+	slices.SortFunc(all, func(a, b dated) int {
+		if c := b.mod.Compare(a.mod); c != 0 {
+			return c
+		}
+		return strings.Compare(b.name, a.name)
+	})
+	names := make([]string, len(all))
+	for i, d := range all {
+		names[i] = d.name
+	}
+	return names
+}
+
+// sameBackup says whether dir holds exactly these relative paths and bytes.
+func sameBackup(dir string, items []backupItem) bool {
+	have := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type().IsRegular() {
+			rel, _ := filepath.Rel(dir, p)
+			h, err := fileDigest(p)
+			if err != nil {
+				return err
+			}
+			have[filepath.ToSlash(rel)] = h
+		}
+		return nil
+	})
+	if err != nil || len(have) != len(items) {
+		return false
+	}
+	for _, it := range items {
+		h, err := fileDigest(it.src)
+		if err != nil || have[it.rel] != h {
+			return false
+		}
+	}
+	return true
+}
+
+func copyBackupFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+// removeOldPartials removes the unfinished copies a killed run left, once an
+// hour old.
+func removeOldPartials(parent string) {
+	entries, _ := os.ReadDir(parent)
+	for _, e := range entries {
+		base, ok := strings.CutSuffix(e.Name(), ".partial")
+		if !ok || !backupName.MatchString(base) {
+			continue
+		}
+		if fi, err := e.Info(); err == nil && fi.Mode().IsDir() && time.Since(fi.ModTime()) > time.Hour {
+			_ = os.RemoveAll(filepath.Join(parent, e.Name()))
+		}
+	}
+}
+
+// makeBackup copies this machine's TopicTree files into a new dated folder in
+// parent. With rotate, it first removes old unfinished copies and afterwards
+// keeps only the newest backupKeep dated folders there. same: the newest
+// backup held the same files, none was made, and dir names it. dir is "" when
+// the machine has nothing to copy.
+func makeBackup(parent string, rotate bool) (dir string, same bool, err error) {
+	r, err := backupRun(parent, rotate)
+	return r.dir, r.same, err
+}
+
+type backupResult struct {
+	dir   string
+	same  bool
+	files int
+	notes []string // links left out
+}
+
+func backupRun(parent string, rotate bool) (r backupResult, err error) {
+	items, notes := backupPlan()
+	r.notes, r.files = notes, len(items)
+	if len(items) == 0 {
+		return r, nil
+	}
+	if err := os.MkdirAll(parent, 0o700); err != nil {
+		return r, err
+	}
+	if rotate {
+		removeOldPartials(parent)
+	}
+	if latest := backupFolders(parent); len(latest) > 0 {
+		if d := filepath.Join(parent, latest[0]); sameBackup(d, items) {
+			r.dir, r.same = d, true
+			return r, nil
+		}
+	}
+	stamp := backupNow().Format("2006-01-02-150405")
+	name := stamp
+	for n := 2; ; n++ {
+		_, e1 := os.Lstat(filepath.Join(parent, name))
+		_, e2 := os.Lstat(filepath.Join(parent, name+".partial"))
+		if e1 != nil && e2 != nil {
+			break
+		}
+		if n > 999 {
+			return r, errors.New("999 backups in one second")
+		}
+		name = fmt.Sprintf("%s-%d", stamp, n)
+	}
+	partial := filepath.Join(parent, name+".partial")
+	if err := os.Mkdir(partial, 0o700); err != nil {
+		return r, err
+	}
+	for _, it := range items {
+		dst := filepath.Join(partial, filepath.FromSlash(it.rel))
+		err := os.MkdirAll(filepath.Dir(dst), 0o700)
+		if err == nil {
+			err = copyBackupFile(it.src, dst)
+		}
+		if err != nil {
+			_ = os.RemoveAll(partial)
+			return r, err
+		}
+	}
+	final := filepath.Join(parent, name)
+	if err := os.Rename(partial, final); err != nil {
+		_ = os.RemoveAll(partial)
+		return r, err
+	}
+	now := time.Now()
+	_ = os.Chtimes(final, now, now)
+	r.dir = final
+	if rotate {
+		if all := backupFolders(parent); len(all) > backupKeep {
+			for _, old := range all[backupKeep:] {
+				_ = os.RemoveAll(filepath.Join(parent, old))
+			}
+		}
+	}
+	return r, nil
+}
+
+// insideGitWorkTree says whether p, or a folder above it, holds a .git.
+func insideGitWorkTree(p string) bool {
+	for {
+		if _, err := os.Lstat(filepath.Join(p, ".git")); err == nil {
+			return true
+		}
+		up := filepath.Dir(p)
+		if up == p {
+			return false
+		}
+		p = up
+	}
+}
+
+const backupUsage = "topictree backup [--dir <folder>]"
+
+func cmdBackup(args []string) {
+	parent, rotate := backupParent(), true
+	switch {
+	case len(args) == 0:
+	case len(args) == 2 && args[0] == "--dir":
+		parent, rotate = args[1], false
+		if !filepath.IsAbs(parent) {
+			die("--dir must be an absolute path, not %s. Nothing backed up.", parent)
+		}
+		parent = filepath.Clean(parent)
+		if insideGitWorkTree(parent) {
+			die("%s is inside a git work tree: machine settings must not go into a repository. Choose another folder. Nothing backed up.", parent)
+		}
+	default:
+		die("usage: %s", backupUsage)
+	}
+	if parent == "" {
+		die("the system names no user config folder (HOME, or on Windows %%AppData%%, is not set); name a folder with --dir. Nothing backed up.")
+	}
+	r, err := backupRun(parent, rotate)
+	if err != nil {
+		die("could not back up: %v", err)
+	}
+	for _, n := range r.notes {
+		say("Left out %s: a link is not followed.", n)
+	}
+	switch {
+	case r.dir == "":
+		say("There are no TopicTree files on this machine to back up; none made.")
+	case r.same:
+		say("The latest backup, %s, holds the same files; none made.", r.dir)
+	default:
+		say("Backed up %d files to %s.", r.files, r.dir)
+	}
+}

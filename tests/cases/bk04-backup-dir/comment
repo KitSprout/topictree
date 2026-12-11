@@ -1,0 +1,1 @@
+--dir names an absolute folder; one inside a git work tree (the store folder) is refused.

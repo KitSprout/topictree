@@ -180,6 +180,7 @@ commands [<word>]
 help [<command>…]
 init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
 deinit
+backup [--dir <folder>]
 setup claude [--check | --skills]
 setup key
 skill list
@@ -330,7 +331,7 @@ func TestHelpGroupsNonEmpty(t *testing.T) {
 		{"Proposals and conflicts", "confirm resolve"},
 		{"Checks", "check scan"},
 		{"Sync", "sync sync"},
-		{"Set up", "init deinit chat setup setup skill identity"},
+		{"Set up", "init deinit chat backup setup setup skill identity"},
 		{"Git and branches", "git worktree pr"},
 		{"About", "version help"},
 	}

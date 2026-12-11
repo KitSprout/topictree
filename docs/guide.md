@@ -189,7 +189,7 @@ The store's README describes the format and how to read and write the data by ha
 | Sync | `sync`, `sync off`, `sync on`, `resolve`, `resolve --drop <n>` |
 | Checks | `check [--full]`, `check -w <worktree>`, `check file`, `check --staged`, `check changes`, `scan`, `repair <id or path>` |
 | Branches | `worktree add\|list\|remove`, `git [-w <worktree>] <command>`, `pr create\|list\|view\|drop` |
-| Setup | `init [--dir <folder>] [--name <store name>]` (without `--dir` and with no store selected, a `--remote` not yet saved goes to `~/topictree/<name>`), `chat` (your assistant program in a chosen folder, "Starting a session" above), `setup claude [--check \| --skills]`, `setup key`, `skill list\|copy\|diff\|rebase`, `identity`, `version` |
+| Setup | `init [--dir <folder>] [--name <store name>]` (without `--dir` and with no store selected, a `--remote` not yet saved goes to `~/topictree/<name>`), `chat` (your assistant program in a chosen folder, "Starting a session" above), `backup [--dir <folder>]` ("Backups" below), `setup claude [--check \| --skills]`, `setup key`, `skill list\|copy\|diff\|rebase`, `identity`, `version` |
 
 - Text comes on stdin through a quoted heredoc (`<<'EOF'`); `confirm` takes its text as an argument, and `checkin` its reason with `--why`. A command whose text is optional (`add task`, `add <kind>`, `topic update`) reads stdin to its end: with no text, give `</dev/null`. Otherwise it waits on a pipe that stays open; where stdin is an open socket with nothing on it, as in some assistants' shells, it goes on without text after about a second and says so.
 - `--set <key>=<value>` sets a field the store declares, and `<key>=` clears it; a state is always `--set state=<s>`, whatever the store calls its state field.
@@ -416,6 +416,17 @@ After upgrading:
 2. Run `topictree setup claude`. The installer only refreshes the skills; setup also updates the permission entries, adding any a newer version brings. `topictree status` names skill differences that remain.
 3. If `topictree status` says the store folder's hooks run another version, or on Windows the short command still runs the old program, run `topictree init --dir <folder> --host <name>` again; it is safe on a store folder already set up.
 4. Run `topictree check` and follow the Release's remaining upgrade steps.
+
+## Backups
+
+`topictree backup` copies this machine's TopicTree files into a folder named for the date and time (local time, `<yyyy>-<mm>-<dd>-<hhmmss>`, with `-2` and so on when two are made in one second) in `backups/` beside the config file. It needs no store, and an assistant runs it without asking.
+
+- **What is copied:** the config file, `chat.yaml` and the local `commands.yaml` (each when it exists), and the skill folders TopicTree installed in Claude Code's config folder, as `skills/<name>/`. A symbolic link inside a skill folder is not followed; the command names it and leaves it out. `logs/` and the `backups/` folder itself are never copied. The folders are private to the user (mode 0700, files 0600).
+- **The last three are kept.** After a new backup, the default place keeps the 3 newest dated folders (by their modification time) and removes the older ones. Files such as `config-before-0.14.0`, and any folder whose name is not a date and time, are never touched. A backup whose files and bytes match the newest one is not made; the command names that one instead (exit status 0 either way).
+- **`--dir <folder>`** puts the dated folder in another place: an absolute path, not inside a git work tree (machine settings do not belong in a repository). Nothing is ever deleted there, so keeping the folders down is up to you.
+- A copy is written as `<name>.partial` and renamed when complete; a `.partial` left by an interrupted run is removed by the next backup once it is an hour old.
+
+There is no restore command. To restore, copy the files you want from the dated folder back to the config folder (`config`, `chat.yaml`, `commands.yaml`) and the skill folders back to Claude Code's `skills/` folder, then run `topictree setup claude`. If you keep the config folder in a dotfiles repository, leave `backups/` and `logs/` out of it.
 
 ## Leaving a machine
 

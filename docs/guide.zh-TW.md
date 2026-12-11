@@ -189,7 +189,7 @@ run: [claude]       # 程式與固定放在前面的參數
 | 同步 | `sync`、`sync off`、`sync on`、`resolve`、`resolve --drop <n>` |
 | 檢查 | `check [--full]`、`check -w <worktree>`、`check file`、`check --staged`、`check changes`、`scan`、`repair <id or path>` |
 | 分支 | `worktree add\|list\|remove`、`git [-w <worktree>] <command>`、`pr create\|list\|view\|drop` |
-| 設定 | `init [--dir <folder>] [--name <store name>]`（不加 `--dir` 且沒有選資料庫時，還沒存過的 `--remote` 放在 `~/topictree/<name>`）、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
+| 設定 | `init [--dir <folder>] [--name <store name>]`（不加 `--dir` 且沒有選資料庫時，還沒存過的 `--remote` 放在 `~/topictree/<name>`）、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`backup [--dir <folder>]`（見下方「備份」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
 
 - 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`。否則遇到一直開著的 pipe 會一直等待；stdin 是開著但沒有內容的 socket 時（例如某些助手的 shell），約一秒後會在沒有文字的情況下繼續，並說明這件事。
 - `--set <key>=<value>` 設定資料庫宣告的欄位，`<key>=` 則清空它；狀態一律寫成 `--set state=<s>`，不論資料庫把它的狀態欄位叫什麼。
@@ -416,6 +416,17 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 2. 執行 `topictree setup claude`。安裝程式只更新 skill；setup 還會更新權限項目，並加入新版本帶來的項目。`topictree status` 會列出仍有差異的 skill。
 3. 如果 `topictree status` 指出資料庫資料夾的 hook 執行的是另一個版本，或在 Windows 上短指令仍執行舊程式，再執行一次 `topictree init --dir <folder> --host <name>`；對已設定好的資料庫資料夾重新執行是安全的。
 4. 執行 `topictree check`，並完成 Release 其餘的升級步驟。
+
+## 備份
+
+`topictree backup` 把這台機器的 TopicTree 檔案複製到設定檔旁 `backups/` 裡以日期時間命名的資料夾（當地時間，`<yyyy>-<mm>-<dd>-<hhmmss>`；同一秒做兩份時加上 `-2`，依此類推）。它不需要資料庫，助手執行時不必詢問。
+
+- **複製什麼：** 設定檔、`chat.yaml` 和本機 `commands.yaml`（各自存在才複製），以及 TopicTree 裝在 Claude Code 設定資料夾裡的 skill 資料夾，放在備份的 `skills/<name>/`。skill 資料夾裡的符號連結不會被跟隨；指令會點名並略過它。`logs/` 和 `backups/` 本身絕不複製。資料夾只有使用者本人可用（權限 0700，檔案 0600）。
+- **保留最近三份。** 新備份完成後，預設位置只保留修改時間最新的 3 個日期資料夾，刪除更舊的。`config-before-0.14.0` 這類檔案，以及名稱不是日期時間的資料夾，絕不動。檔案和內容與最新一份相同時不會再做一份，而是指出那一份（兩種情況結束碼都是 0）。
+- **`--dir <folder>`** 把日期資料夾放到別處：必須是絕對路徑，且不在 git 工作樹裡（機器設定不該進到儲存庫）。那裡絕不刪除任何東西，所以要不要清理由你決定。
+- 備份先寫成 `<name>.partial`，完成後才改名；被中斷的執行留下的 `.partial`，下次備份時若已超過一小時會被移除。
+
+沒有還原指令。要還原，把需要的檔案從日期資料夾複製回設定資料夾（`config`、`chat.yaml`、`commands.yaml`），skill 資料夾複製回 Claude Code 的 `skills/`，再執行 `topictree setup claude`。如果設定資料夾放在 dotfiles 儲存庫裡，請排除 `backups/` 和 `logs/`。
 
 ## 讓機器離開資料庫
 

@@ -2076,6 +2076,20 @@ authorsOf:
     --format=%ae
     ..
     --
+backupName:
+    ^\\d{4}-\\d{2}-\\d{2}-\\d{6}(-\\d+)?$
+backupParent:
+    backups
+backupPlan:
+    skills
+    skills/
+backupRun:
+    2006-01-02-150405
+    .partial
+    999 backups in one second
+    %s-%d
+backupUsage:
+    topictree backup [--dir <folder>]
 bareClose.closeWay:
     set its 
      back to 
@@ -2791,6 +2805,17 @@ cmdAnchor:
     change
     anchor 
     : 
+cmdBackup:
+    --dir
+    --dir must be an absolute path, not %s. Nothing backed up.
+    %s is inside a git work tree: machine settings must not go into a repository. Choose another folder. Nothing backed up.
+    usage: %s
+    the system names no user config folder (HOME, or on Windows %%AppData%%, is not set); name a folder with --dir. Nothing backed up.
+    could not back up: %v
+    Left out %s: a link is not followed.
+    There are no TopicTree files on this machine to back up; none made.
+    The latest backup, %s, holds the same files; none made.
+    Backed up %d files to %s.
 cmdBatch:
     --dry-run
     usage: topictree batch [--dry-run], the writes on stdin, one JSON line each
@@ -3766,6 +3791,7 @@ commands:
     skill
     commands
     chat
+    backup
 commandsForCheck:
     1
     cannot read the local commands snapshot: %v
@@ -4313,6 +4339,7 @@ dispatch:
     hook
     rules
     deinit
+    backup
     help
     --help
     -h
@@ -5794,6 +5821,14 @@ helpTable:
     Refused in an assistant's shell, inside a user-defined command or a job, and when the folder is, lies inside or holds a store folder. TopicTree's call variables do not reach the program, nor do git's location variables (GIT_DIR and the like).
     topictree chat
     topictree chat -c
+    backup [--dir <folder>]
+    Copy this machine's TopicTree files to a dated folder; keep three.
+    Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree. Nothing there is ever deleted.
+    Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named.
+    Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.
+    To restore, copy the files back to the config folder and run topictree setup claude.
+    topictree backup
+    topictree backup --dir /Users/you/safe
     setup claude [--check | --skills]
     Assemble Claude Code skills and set store permissions.
     --check
@@ -6216,6 +6251,8 @@ inlineCommentCuts:
     :
     !!null
     -
+insideGitWorkTree:
+    .git
 insidePath:
     /
     \\:
@@ -9566,6 +9603,8 @@ removeCommandProposal:
     cannot remove command proposal %s: %v
 removeIdentity:
     identity
+removeOldPartials:
+    .partial
 removeStoreSkills:
     skills
     -
@@ -9986,6 +10025,7 @@ setsUpItself:
     deinit
     commands
     chat
+    backup
     sync
     off
     on
@@ -11610,6 +11650,7 @@ wtNameOK:
     dev
 
 == format 2 sources: imports
+backup.go: crypto/sha256 errors fmt io io/fs os path/filepath regexp slices strings time topictree/internal/userconf
 batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 catalog.go: sort strings
 chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings topictree/internal/gitrun topictree/internal/userconf
@@ -11752,6 +11793,7 @@ Set up
   init --host <name> [options]  — Set up a store folder on this machine and save its path.
   deinit  — Remove a store's setup from this machine.
   chat [<arguments>…]  — Start your assistant program in the folder this machine's chat.yaml names.
+  backup [--dir <folder>]  — Copy this machine's TopicTree files to a dated folder; keep three.
   setup claude [--check | --skills]  — Assemble Claude Code skills and set store permissions.
   setup key  — Set up the store folder's GitHub key.
   skill list|copy|diff|rebase  — Manage the store's copies of policy templates.
@@ -12389,6 +12431,23 @@ Refused in an assistant's shell, inside a user-defined command or a job, and whe
 Examples
   topictree chat
   topictree chat -c
+
+  topictree backup [--dir <folder>]
+
+Copy this machine's TopicTree files to a dated folder; keep three.
+
+Options
+  --dir <folder> — Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree. Nothing there is ever deleted.
+
+Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named.
+
+Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.
+
+To restore, copy the files back to the config folder and run topictree setup claude.
+
+Examples
+  topictree backup
+  topictree backup --dir /Users/you/safe
 
   topictree setup claude [--check | --skills]
 

@@ -185,6 +185,8 @@ func dispatch(cmd string, rest []string) int {
 		cmdRules(rest)
 	case "deinit":
 		cmdDeinit(rest)
+	case "backup":
+		cmdBackup(rest)
 	case "help", "--help", "-h":
 		help(rest)
 	case "chat":

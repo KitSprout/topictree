@@ -1,0 +1,328 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+	"topictree/internal/userconf"
+)
+
+// backupMachine sets up a machine: config, chat.yaml, commands.yaml, a logs
+// file, two installed skills and one of someone else's. It returns the config
+// folder and Claude's skills folder.
+func backupMachine(t *testing.T) (conf, skills string) {
+	t.Helper()
+	home := isolateConfig(t)
+	claude := filepath.Join(home, "claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	conf = userconf.Dir()
+	skills = filepath.Join(claude, "skills")
+	put := func(p, s string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(userconf.Path(), "[log]\n")
+	put(filepath.Join(conf, "chat.yaml"), "dir: ~/x\n")
+	put(filepath.Join(conf, "commands.yaml"), "commands: {}\n")
+	put(filepath.Join(conf, "logs", "usage.log"), "secret\n")
+	put(filepath.Join(skills, "topictree", ".sources"), `{"topictree":{"files":{}},"topictree-main":{"files":{}}}`)
+	put(filepath.Join(skills, "topictree", "SKILL.md"), "core\n")
+	put(filepath.Join(skills, "topictree-main", "SKILL.md"), "main\n")
+	put(filepath.Join(skills, "topictree-main", "sub", "a.md"), "a\n")
+	put(filepath.Join(skills, "other", "SKILL.md"), "not ours\n")
+	return conf, skills
+}
+
+func backupFiles(t *testing.T, dir string) []string {
+	t.Helper()
+	var out []string
+	filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			rel, _ := filepath.Rel(dir, p)
+			out = append(out, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	slices.Sort(out)
+	return out
+}
+
+func TestBackupContents(t *testing.T) {
+	conf, _ := backupMachine(t)
+	dir, same, err := makeBackup(backupParent(), true)
+	if err != nil || same {
+		t.Fatalf("makeBackup: %q %v %v", dir, same, err)
+	}
+	want := []string{"chat.yaml", "commands.yaml", "config", "skills/topictree-main/SKILL.md", "skills/topictree-main/sub/a.md", "skills/topictree/.sources", "skills/topictree/SKILL.md"}
+	if got := backupFiles(t, dir); !slices.Equal(got, want) {
+		t.Fatalf("files %v, want %v", got, want)
+	}
+	if filepath.Dir(dir) != filepath.Join(conf, "backups") {
+		t.Errorf("backup in %s", dir)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "chat.yaml")); string(b) != "dir: ~/x\n" {
+		t.Errorf("chat.yaml copy: %q", b)
+	}
+	skipOnWindows(t, "file modes")
+	for _, p := range []string{dir, filepath.Join(dir, "skills"), filepath.Join(dir, "skills", "topictree-main", "sub")} {
+		if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o700 {
+			t.Errorf("%s is %v", p, fi.Mode().Perm())
+		}
+	}
+	for _, p := range []string{"config", "skills/topictree-main/sub/a.md"} {
+		if fi, _ := os.Stat(filepath.Join(dir, p)); fi.Mode().Perm() != 0o600 {
+			t.Errorf("%s is %v", p, fi.Mode().Perm())
+		}
+	}
+}
+
+func TestBackupNoClaudeFolderNoFiles(t *testing.T) {
+	home := isolateConfig(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, "nothing"))
+	if dir, same, err := makeBackup(backupParent(), true); dir != "" || same || err != nil {
+		t.Errorf("empty machine: %q %v %v", dir, same, err)
+	}
+	if err := os.MkdirAll(userconf.Dir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(userconf.Path(), []byte("[log]\n"), 0o644)
+	dir, _, err := makeBackup(backupParent(), true)
+	if err != nil || !slices.Equal(backupFiles(t, dir), []string{"config"}) {
+		t.Errorf("config only: %q %v", dir, err)
+	}
+}
+
+func TestBackupIdentical(t *testing.T) {
+	conf, _ := backupMachine(t)
+	first, _, err := makeBackup(backupParent(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, same, err := makeBackup(backupParent(), true)
+	if err != nil || !same || dir != first {
+		t.Fatalf("second: %q %v %v", dir, same, err)
+	}
+	if n := len(backupFolders(filepath.Join(conf, "backups"))); n != 1 {
+		t.Errorf("%d folders", n)
+	}
+	os.WriteFile(filepath.Join(conf, "chat.yaml"), []byte("dir: ~/y\n"), 0o644)
+	if _, same, _ := makeBackup(backupParent(), true); same {
+		t.Error("changed bytes counted as identical")
+	}
+	// A file that is no longer there is a difference too.
+	latest, _, _ := makeBackup(backupParent(), true)
+	os.Remove(filepath.Join(conf, "commands.yaml"))
+	if d, same, _ := makeBackup(backupParent(), true); same || d == latest {
+		t.Error("a removed file counted as identical")
+	}
+}
+
+func TestBackupRotationKeepsThree(t *testing.T) {
+	conf, _ := backupMachine(t)
+	parent := filepath.Join(conf, "backups")
+	os.MkdirAll(filepath.Join(parent, "mine"), 0o755)
+	os.WriteFile(filepath.Join(parent, "config-before-0.14.0"), []byte("old"), 0o600)
+	os.MkdirAll(filepath.Join(parent, "2020-01-01-000000.txt"), 0o755)
+	base := time.Now().Add(-10 * time.Hour)
+	for i := range 5 {
+		d := filepath.Join(parent, time.Date(2026, 12, 1+i, 9, 0, 0, 0, time.Local).Format("2006-01-02-150405"))
+		os.MkdirAll(d, 0o755)
+		os.WriteFile(filepath.Join(d, "config"), []byte("x"), 0o600)
+		mt := base.Add(time.Duration(i) * time.Hour)
+		os.Chtimes(d, mt, mt)
+	}
+	dir, same, err := makeBackup(parent, true)
+	if err != nil || same {
+		t.Fatal(dir, same, err)
+	}
+	got := backupFolders(parent)
+	want := []string{filepath.Base(dir), "2026-12-05-090000", "2026-12-04-090000"}
+	if !slices.Equal(got, want) {
+		t.Errorf("kept %v, want %v", got, want)
+	}
+	for _, keep := range []string{"mine", "config-before-0.14.0", "2020-01-01-000000.txt"} {
+		if _, err := os.Lstat(filepath.Join(parent, keep)); err != nil {
+			t.Errorf("%s: %v", keep, err)
+		}
+	}
+}
+
+func TestBackupRotationByModTime(t *testing.T) {
+	conf, _ := backupMachine(t)
+	parent := filepath.Join(conf, "backups")
+	// Names run backwards after a clock change: the name that sorts last is the oldest.
+	mk := func(name string, age time.Duration) {
+		d := filepath.Join(parent, name)
+		os.MkdirAll(d, 0o755)
+		os.WriteFile(filepath.Join(d, "config"), []byte("x"), 0o600)
+		mt := time.Now().Add(-age)
+		os.Chtimes(d, mt, mt)
+	}
+	mk("2030-01-01-000000", 5*time.Hour) // oldest by time, newest by name
+	mk("2026-01-01-000000", 1*time.Hour)
+	mk("2026-02-01-000000", 2*time.Hour)
+	mk("2026-03-01-000000", 3*time.Hour)
+	if _, _, err := makeBackup(parent, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(parent, "2030-01-01-000000")); err == nil {
+		t.Error("the oldest by time survived because its name sorts last")
+	}
+	if _, err := os.Stat(filepath.Join(parent, "2026-01-01-000000")); err != nil {
+		t.Error("the newest by time was removed")
+	}
+}
+
+func TestBackupNameClash(t *testing.T) {
+	conf, _ := backupMachine(t)
+	backupNow = func() time.Time { return time.Date(2026, 12, 11, 9, 30, 0, 0, time.Local) }
+	t.Cleanup(func() { backupNow = time.Now })
+	a, _, err := makeBackup(backupParent(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(conf, "chat.yaml"), []byte("dir: ~/z\n"), 0o644)
+	b, same, err := makeBackup(backupParent(), true)
+	if err != nil || same {
+		t.Fatal(b, same, err)
+	}
+	if filepath.Base(a) != "2026-12-11-093000" || filepath.Base(b) != "2026-12-11-093000-2" {
+		t.Errorf("names %s, %s", a, b)
+	}
+}
+
+func TestBackupSkipsLinks(t *testing.T) {
+	skipOnWindows(t, "symbolic links")
+	_, skills := backupMachine(t)
+	outside := filepath.Join(t.TempDir(), "outside.md")
+	os.WriteFile(outside, []byte("outside\n"), 0o644)
+	link := filepath.Join(skills, "topictree-main", "link.md")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	dirlink := filepath.Join(skills, "topictree-main", "linkdir")
+	os.Symlink(filepath.Dir(outside), dirlink)
+	r, err := backupRun(backupParent(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range backupFiles(t, r.dir) {
+		if strings.Contains(f, "link") || strings.Contains(f, "outside") {
+			t.Errorf("copied %s", f)
+		}
+	}
+	if !slices.Equal(r.notes, []string{dirlink, link}) && !slices.Equal(r.notes, []string{link, dirlink}) {
+		t.Errorf("notes %v", r.notes)
+	}
+}
+
+func TestBackupDirNeverDeletes(t *testing.T) {
+	backupMachine(t)
+	dest := filepath.Join(t.TempDir(), "safe")
+	for i := range 5 {
+		d := filepath.Join(dest, time.Date(2026, 12, 1+i, 9, 0, 0, 0, time.Local).Format("2006-01-02-150405"))
+		os.MkdirAll(d, 0o755)
+		os.WriteFile(filepath.Join(d, "config"), []byte("x"), 0o600)
+	}
+	os.WriteFile(filepath.Join(dest, "keep.txt"), []byte("k"), 0o600)
+	partial := filepath.Join(dest, "2020-01-01-000000.partial")
+	os.MkdirAll(partial, 0o755)
+	old := time.Now().Add(-5 * time.Hour)
+	os.Chtimes(partial, old, old)
+	if _, _, err := makeBackup(dest, false); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(backupFolders(dest)); n != 6 {
+		t.Errorf("%d dated folders, want 6", n)
+	}
+	for _, p := range []string{"keep.txt", "2020-01-01-000000.partial"} {
+		if _, err := os.Lstat(filepath.Join(dest, p)); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
+	}
+}
+
+func TestBackupPartialCleanup(t *testing.T) {
+	conf, _ := backupMachine(t)
+	parent := filepath.Join(conf, "backups")
+	mk := func(name string, age time.Duration) string {
+		d := filepath.Join(parent, name)
+		os.MkdirAll(d, 0o755)
+		mt := time.Now().Add(-age)
+		os.Chtimes(d, mt, mt)
+		return d
+	}
+	oldP := mk("2026-01-01-000000.partial", 2*time.Hour)
+	newP := mk("2026-01-02-000000.partial", 5*time.Minute)
+	other := mk("mine.partial", 5*time.Hour)
+	if _, _, err := makeBackup(parent, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(oldP); err == nil {
+		t.Error("old partial kept")
+	}
+	for _, p := range []string{newP, other} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s removed", p)
+		}
+	}
+	if n := len(backupFolders(parent)); n != 1 {
+		t.Errorf("partials counted: %d folders", n)
+	}
+}
+
+func TestBackupDirInRepoRefused(t *testing.T) {
+	backupMachine(t)
+	repo := t.TempDir()
+	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+		t.Skipf("no git: %v %s", err, out)
+	}
+	for _, d := range []string{repo, filepath.Join(repo, "new", "sub")} {
+		if !insideGitWorkTree(d) {
+			t.Errorf("%s not seen as in a work tree", d)
+		}
+	}
+	if insideGitWorkTree(t.TempDir()) {
+		t.Error("plain folder seen as in a work tree")
+	}
+	out, code := runCaptured(t, func() { cmdBackup([]string{"--dir", filepath.Join(repo, "b")}) })
+	if code == 0 || !strings.Contains(out, "git work tree") {
+		t.Errorf("code %d: %s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "b")); err == nil {
+		t.Error("folder made in the repository")
+	}
+	if _, code := runCaptured(t, func() { cmdBackup([]string{"--dir", "relative"}) }); code == 0 {
+		t.Error("relative --dir accepted")
+	}
+}
+
+// runCaptured runs f, which may end in a refusal, and returns what it said
+// and the exit status.
+func runCaptured(t *testing.T, f func()) (out string, code int) {
+	t.Helper()
+	o, _ := captureStd(t)
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				e, ok := r.(exitErr)
+				if !ok {
+					panic(r)
+				}
+				code = e.code
+				o.WriteString(e.msg)
+			}
+		}()
+		f()
+	}()
+	return o.String(), code
+}
