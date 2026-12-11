@@ -2125,8 +2125,6 @@ batchScratch:
     --
     topictree
     batch
-binaryMarker:
-    topictree init does not take %s; usage:
 binaryName:
     windows
     topictree.exe
@@ -3629,6 +3627,7 @@ cmdUpgrade:
     --version takes a version X.Y.Z or vX.Y.Z, not '%s'. Nothing written.
     unknown option '%s'; usage: %s
     --check takes no other option; usage: %s
+    topictree %s is older than %s, the oldest version topictree upgrade goes back to. The installer installs any release: %s -s -- --version v%s. Nothing written.
     upgrade is unavailable inside a user-defined command. Run it directly. Nothing written.
     TOPICTREE_JOB
 cmdValue:
@@ -4370,7 +4369,7 @@ dispatch:
     --version
     --source
     %s
-    topictree %s (source %s), %s
+    %s%s), %s
     check
     git
     worktree
@@ -4401,6 +4400,12 @@ donePaths:
     .git
     .git/
     '%s' is not a path inside the store folder: topictree checkin takes paths of the store folder's files, as they stand from its top folder. Nothing written.
+downgradeConfig:
+    cannot write the config file in the format topictree %s reads: %v. The program is unchanged; %s holds the config file as it was.
+    cannot write the config file in the format topictree %s reads: %v. The program is unchanged.
+    Wrote the config file %s in the format topictree %s reads; the file as it was is kept as %s.
+    Left out, as that format has no place for them: %s.
+    , 
 draft.render:
     ---\n
     id: %s\ntime: %s\nkind: %s\nhost: %s\n
@@ -4844,6 +4849,11 @@ finishMerge:
     HEAD
     topictree-merging
     Merged %s into %s in worktree %s.
+finishRollback:
+    topictree: 
+    %s
+    The old program was moved to %s; topictree %s does not remove it, so delete it by hand once nothing runs it.
+    The rollback to topictree %s is finished.
 finishStatus:
     exit status 0
 finishStores:
@@ -5914,7 +5924,7 @@ helpTable:
     Only say whether a newer release is out. Nothing is downloaded or written.
     --version
     <X.Y.Z>
-    Install this release instead of the latest (vX.Y.Z works too), also the running one again.
+    Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first).
     --force
     Go on past the before-upgrade checks; what they found is still printed.
     --backup
@@ -5922,6 +5932,7 @@ helpTable:
     Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.
     Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each; --force goes on. A store folder that is missing is named and does not stop it.
     From an assistant's shell or a job it makes a proposal instead: confirming it downloads that version again and checks it against the checksum kept in the proposal. Inside a user-defined command only --check runs.
+    An older --version is a rollback: a backup is made first, the skills topictree wrote in Claude Code are removed so that the older version writes its own, and for 0.13.x the config file is first written in that version's format (the file as it was is kept in backups/config-before-downgrade).
     Nothing checks for releases on its own: the network is used only when upgrade runs.
     topictree upgrade --check
     topictree upgrade --version 0.14.1 --backup
@@ -6286,6 +6297,7 @@ init:
     TT_TEST_UPGRADE_TARGET
     1
     TT_TEST_UPGRADE_NO_FINISH
+    TT_TEST_UPGRADE_SWAP_FAIL
 initClaude3:
     settings.json
     %s
@@ -7544,6 +7556,8 @@ oldCommandProposal:
     command proposal %s uses an old format; ask the assistant to run it again
 oldShimHead:
     #!/bin/sh\n# written by topictree on every call; edits are overwritten\n
+oldestRollback:
+    0.13.0
 oneLine:
     \n
     the %s must be one line. Nothing written.
@@ -9786,6 +9800,12 @@ removeStoreSkills:
     Claude Code: removed the skill %s (no store is left on this machine; topictree setup claude writes it again).
     Claude Code: removed the skill %s.
     Claude Code: could not update %s: %v.
+removeWrittenSkills:
+    skills
+    VERSION
+    Claude Code: left the skill %s, which topictree wrote, as no backup holds it; if topictree %s's setup claude keeps it, move it aside and run topictree setup claude again.
+    Claude Code: could not remove the skill %s (%v); move it aside and run topictree setup claude again.
+    Claude Code: removed the skill %s, which topictree wrote, so that topictree %s writes its own (a copy is in %s).
 removedHistory:
     cat-file
     -e
@@ -9849,7 +9869,7 @@ reportUpgradeBlocks:
     Settle it and run topictree upgrade again, or run topictree upgrade --force to upgrade past the checks.
     The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard 
      and propose topictree upgrade --force.
-    the before-upgrade checks found work in progress, so nothing is upgraded:\n%s%s\n%s Nothing written.
+    the before-upgrade checks found work in progress, so nothing is upgraded:\n%s%s\n%s The program is unchanged.
     The before-upgrade checks found work in progress; going on past it (--force):\n%s%s
     The before-upgrade checks noted, not in the way:\n%s
 requiredKeys:
@@ -9902,6 +9922,48 @@ rewriteKeys:
     \n
     ---
     %s:%d: %s, so %s changes nothing in it: %s, and check it in with topictree checkin %s
+rollbackClaude:
+    ~/.claude
+    Claude Code not found (%s does not exist); Claude Code skill setup skipped. Run topictree setup claude after installing it.
+    No store is saved on this machine, so Claude Code is left as it is; run topictree setup claude after topictree init.
+    setup
+    claude
+    Claude Code: topictree %s's setup claude did not finish (%v); run topictree setup claude once what it names is mended.
+rollbackInitLine:
+    -C
+    config
+    --local
+    --get
+    topictree.host
+    <name>
+    topictree init --dir 
+     --host 
+rollbackLinks:
+    note: could not renew the command %s in %s (%v); topictree works without it.
+    Renewed the command %s, %s to topictree %s in %s.
+rollbackManualSteps:
+    To finish the rollback, run with topictree 
+    :
+      topictree setup claude
+      topictree init --dir <folder> --host <name>, for each store this machine saves
+      
+    Should topictree 
+     not run, the installer puts that release in place: 
+     -s -- --version v
+    \n
+rollbackStores:
+     
+    /
+    cannot read %s: %v, so the store folders it names are not known
+    Store %s: %s holds no store folder topictree init set up; nothing to refresh there.
+    Store %s: could not give its hooks topictree %s (%v); %s does it.
+    .git
+    topictree
+    binary-version
+    no stamp
+    topictree 
+    Store %s: its hooks run %s, not topictree %s (a call that was running wrote it back); %s gives them topictree %s.
+    Store %s: its hooks run topictree %s now.
 routeOf:
     refile
     topic
@@ -10151,6 +10213,8 @@ sectionTexts:
     \n
      \t
     \x00
+sectionedFrom:
+    0.14.0
 sectionsOf:
     \n
      
@@ -10622,8 +10686,7 @@ stagedSource:
     version
     the downloaded topictree %s does not run here (%v). The program is unchanged. Nothing written.
     \n
-    topictree 
-     (source 
+    the downloaded program says %q, not topictree %s: the release does not hold what it names. Proposal %s is dropped; the program is unchanged.
     the downloaded program says %q, not topictree %s: the release does not hold what it names. The program is unchanged. Nothing written.
     --source
      \t\r\n
@@ -10857,6 +10920,8 @@ sumFields:
 summary:
     .
     ..
+swapProgram:
+    the swap was made to fail for a test
 syncMessage:
     rev-list
     --count
@@ -11305,6 +11370,8 @@ upgrade.Leftovers:
     .
     .new-
     .new.
+upgrade.ProgramMarker:
+    topictree init does not take %s; usage:
 upgrade.Release.Fetch:
     %w: %s is %s, want %s
 upgrade.Release.Latest:
@@ -11427,7 +11494,8 @@ upgradeRun.run:
     release v%s now gives %s the checksum %s, not %s, which proposal %s was made with: the release was published again or changed on the way. The proposal is dropped; the program is unchanged. Nothing written.
     cannot download topictree %s: %v. The program is unchanged. Nothing written.
     cannot write the new program beside %s: %v. The program is unchanged. Nothing written.
-    the program was not replaced: %v. Nothing written.
+    the program was not replaced: %v. It is unchanged; the config file is in the 0.13 format now, which this topictree reads as well and converts again at its next write (%s holds it as it was).
+    the program was not replaced: %v. It is unchanged.
     Replaced %s with topictree %s (it was topictree %s).
     Note: %v. Should the machine stop before it is written, run topictree upgrade again.
     The old program was moved to %s.
@@ -11442,7 +11510,6 @@ upgradeTarget:
 upgradeUsage:
     topictree upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]
 upgradeVersion:
-    topictree %s is older than this topictree, %s: going back to an older version is not built into topictree upgrade yet. The installer installs any release: %s -s -- --version v%s. Nothing written.
     cannot find the latest release at %s: %v. Nothing written.
     topictree %s is newer than the latest release, %s; nothing to upgrade.
     topictree %s is the latest; nothing to upgrade.
@@ -11463,6 +11530,10 @@ userconf.ConversionProblem:
     the config file %s cannot be read (%v); TopicTree runs as if it held no settings
     \n
      
+userconf.Downgrade:
+    .lock
+    the config file could not be written in the 0.13 format safely: %s
+    config-before-downgrade
 userconf.File.Folders:
     store_dir
 userconf.File.Pairs:
@@ -11519,13 +11590,13 @@ userconf.Path:
     config
 userconf.Update:
     .lock
+    config-before-0.14.0
 userconf.Value:
     [
     ] 
      in 
 userconf.backupFile:
     backups
-    config-before-0.14.0
     -
 userconf.carriedHeader:
     # Carried over from the file before 0.14.0:
@@ -11538,6 +11609,10 @@ userconf.lines:
     \n
 userconf.oldHeader:
     # TopicTree's settings for this user on this machine (topictree init --dir writes store_dir).
+userconf.oldPairs:
+    \x00
+    store 
+    confirm_commands
 userconf.pairName:
     \x00
     [
@@ -11657,6 +11732,9 @@ valueTarget3:
     owner.md
 version:
     0.13.0
+versionPrefix:
+    topictree 
+     (source 
 viewOf:
     rev-parse
     -q
@@ -12024,6 +12102,8 @@ writtenAt:
     --ignore-submodules=none
     -z
     A
+writtenByTopicTree:
+    topictree 
 yamlList:
     :\n
       - 
@@ -12166,7 +12246,7 @@ skill_install.go: bytes encoding/json errors fmt io/fs maps os path path/filepat
 skill_templates.go: bytes fmt os path/filepath strings topictree/internal/atomicfile
 skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
 source.go: fmt golang.org/x/text/unicode/norm os path slices sort strconv strings time topictree/internal/gitrun
-stalelink.go: bytes errors fmt io io/fs os
+stalelink.go: bytes errors fmt io io/fs os topictree/internal/upgrade
 stateneeds.go: fmt strings
 stdin.go: fmt os time
 stdin_other.go: os
@@ -12905,7 +12985,7 @@ Replace this program with the latest release, or say whether one is out.
 
 Options
   --check — Only say whether a newer release is out. Nothing is downloaded or written.
-  --version <X.Y.Z> — Install this release instead of the latest (vX.Y.Z works too), also the running one again.
+  --version <X.Y.Z> — Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first).
   --force — Go on past the before-upgrade checks; what they found is still printed.
   --backup — Back up this machine's TopicTree files first, as topictree backup does.
 
@@ -12914,6 +12994,8 @@ Downloads the release's file for this system and its SHA256SUMS, checks one agai
 Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each; --force goes on. A store folder that is missing is named and does not stop it.
 
 From an assistant's shell or a job it makes a proposal instead: confirming it downloads that version again and checks it against the checksum kept in the proposal. Inside a user-defined command only --check runs.
+
+An older --version is a rollback: a backup is made first, the skills topictree wrote in Claude Code are removed so that the older version writes its own, and for 0.13.x the config file is first written in that version's format (the file as it was is kept in backups/config-before-downgrade).
 
 Nothing checks for releases on its own: the network is used only when upgrade runs.
 

@@ -7,11 +7,13 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"topictree/internal/upgrade"
 )
 
 // binaryMarker is a text every release of topictree since 0.10 holds, which
-// names a file in a link folder as a topictree binary.
-const binaryMarker = "topictree init does not take %s; usage:"
+// names a file in a link folder as a topictree binary (the same text names an
+// old copy of the program that the upgrade swap may remove).
+const binaryMarker = upgrade.ProgramMarker
 
 // maxBinarySize is the largest file read for the marker.
 const maxBinarySize = 64 << 20

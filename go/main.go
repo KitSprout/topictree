@@ -172,7 +172,7 @@ func dispatch(cmd string, rest []string) int {
 			say("%s", srcsum)
 		} else {
 			self, _ := os.Executable()
-			say("topictree %s (source %s), %s", version, short(srcsum, 12), self)
+			say("%s%s), %s", versionPrefix(version), short(srcsum, 12), self)
 		}
 	case "check":
 		cmdCheck(rest)

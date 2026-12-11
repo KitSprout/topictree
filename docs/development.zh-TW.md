@@ -72,11 +72,11 @@ release workflow 使用這個映像檔從標籤建置。要重現相同的執行
 
 ## 測試
 
-CI 使用 Go 1.27.5，在 `go/` 執行 `go vet ./...` 和 `go test -race -timeout 30m ./...`。Shell 測試會先建置執行檔，再用 Ubuntu 的 `/bin/sh` 執行。CI 依 C locale 排序案例名稱，將從零開始的索引除以八，按餘數分組。分組測試失敗時，CI 會上傳該組的執行資料夾，內含日誌和失敗的案例。Windows job 執行 `go vet ./...` 和 `go test -count=1 -timeout 30m ./...`，所有單元測試都會在 Windows 上執行；檢查 POSIX 專屬行為（權限位元、POSIX 的 `build.sh`、Git for Windows 不接受的名稱）的測試會附上原因跳過，執行環境無法建立符號連結時，用到符號連結的測試也會跳過。Shell 測試只在 Unix 上執行。CI 不涵蓋在 Windows 上執行 `chat` 時按 Ctrl-C 的情況。
+CI 使用 Go 1.27.5，在 `go/` 執行 `go vet ./...` 和 `go test -race -timeout 30m ./...`。接著再加上 `-tags upgradetest` 執行一次，這個標籤會編入升級測試用的掛鉤（假的 release 主機、要替換的另一個程式檔、會失敗的替換）以及端對端升級測試；release 的建置從不使用它。Windows 和 macOS job 加上標籤時只跑升級測試（`-run 'Upgrade|E2E|Swap|Stage|Finish|Rollback|Downgrade|UnderTag|RefreshBinaryAt'`），不把整套測試跑兩次。Shell 測試會先建置執行檔，再用 Ubuntu 的 `/bin/sh` 執行。CI 依 C locale 排序案例名稱，將從零開始的索引除以八，按餘數分組。分組測試失敗時，CI 會上傳該組的執行資料夾，內含日誌和失敗的案例。Windows job 執行 `go vet ./...` 和 `go test -count=1 -timeout 30m ./...`，所有單元測試都會在 Windows 上執行；檢查 POSIX 專屬行為（權限位元、POSIX 的 `build.sh`、Git for Windows 不接受的名稱）的測試會附上原因跳過，執行環境無法建立符號連結時，用到符號連結的測試也會跳過。Shell 測試只在 Unix 上執行。CI 不涵蓋在 Windows 上執行 `chat` 時按 Ctrl-C 的情況。
 
 macOS workflow（`macos.yml`）在推送到 `main` 時和手動觸發時（Actions → macOS → Run workflow）執行，pull request 不會觸發：一個 job 跑單元測試和腳本測試，案例分四組（同樣的規則，除以四取餘數），因為在 macOS 上測試要久得多（見下文）。發布前確認它在 `main` 上最近一次執行通過；若那次失敗或被取消，就手動執行一次。govulncheck workflow 在 pull request、推送到 `main`、每週一和手動觸發時，用 Go 漏洞資料庫檢查 Go 模組，以及 CI 所用 Go 版本的標準函式庫。
 
-- 在 `go/` 執行 `go vet ./...` 和 `go test -race ./...`。比對快速路徑與整個資料庫結果的測試會抽樣測試資料庫、變體和隨機步驟。`TT_FULL_TESTS=1 go test -timeout 60m .` 會跑全部的資料庫、變體和步驟，需要好幾分鐘。
+- 在 `go/` 執行 `go vet ./...` 和 `go test -race ./...`。修改 `upgrade` 或它的套件後，兩者都再加上 `-tags upgradetest` 執行一次。`TT_TEST_013_BINARY=<0.13.x 的程式> go test -tags upgradetest -run Real013 .` 還會回退到真正的 0.13 release（用該標籤的 `go/build.sh` 建置一份）；沒有這個變數時，該測試會跳過。比對快速路徑與整個資料庫結果的測試會抽樣測試資料庫、變體和隨機步驟。`TT_FULL_TESTS=1 go test -timeout 60m .` 會跑全部的資料庫、變體和步驟，需要好幾分鐘。
 - `TestHelpComplete` 檢查說明表是否有指令條目，以及有限的原始碼掃描找到的選項在說明中是否附有解釋。部分選項有例外。`TestDocsNameKnownCommands` 檢查行內程式碼及程式碼區塊中 `topictree` 後的第一個指令詞，也會在一般文字中查找特定的停用寫法。它會掃描根目錄的 README，以及 `docs/`、`template/`、`template/docs/`、`go/assistant/core/` 和 `go/assistant/templates/` 裡的 Markdown 檔案。請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例。
 - `go/testdata/surface.txt` 收錄說明、設定鍵與預設值、問題的屬性、`formatTwoFiles` 中的字串常值和匯入項目，以及較早期檔案中的部分字串，限於 `case` 或相等、不等比較式中的字串。用 `(cd go && TT_UPDATE_SURFACE=1 go test -run TestSurface .)` 從根目錄重新產生，並檢查差異。
 - 用 `sh tests/test.sh` 執行腳本測試，用 `sh tests/cases.sh [-j <n>] [<case>…]` 執行案例。範例資料庫、指令和預期輸出詳見 `tests/cases.sh` 開頭。`TSH="bash --posix"` 或 `TSH=dash` 會更換執行啟動程式與安裝腳本的 shell。測試主腳本或案例輔助腳本有變更時，直接用另一種 shell 執行，因為案例測試主腳本以 `sh` 執行輔助腳本與平行執行程式。

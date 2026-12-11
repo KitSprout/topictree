@@ -109,7 +109,7 @@ func reportUpgradeBlocks(blocks []storeBlock, force bool, proposal string) {
 		if proposal != "" {
 			next = "The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard " + proposal + " and propose topictree upgrade --force."
 		}
-		die("the before-upgrade checks found work in progress, so nothing is upgraded:\n%s%s\n%s Nothing written.", strings.Join(stops, "\n"), noted, next)
+		die("the before-upgrade checks found work in progress, so nothing is upgraded:\n%s%s\n%s The program is unchanged.", strings.Join(stops, "\n"), noted, next)
 	case len(stops) > 0:
 		say("The before-upgrade checks found work in progress; going on past it (--force):\n%s%s", strings.Join(stops, "\n"), noted)
 	case len(notes) > 0:

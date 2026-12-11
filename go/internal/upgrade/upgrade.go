@@ -334,3 +334,28 @@ func sha256hex(b []byte) string {
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:])
 }
+
+// ProgramMarker is a text every release of topictree since 0.10 holds: a file
+// that holds it is a copy of the program, one that does not is someone else's.
+const ProgramMarker = "topictree init does not take %s; usage:"
+
+// maxProgram is the largest file read for the marker.
+const maxProgram = 64 << 20
+
+// isOldProgram says whether p is a regular file, not a link, that holds the
+// marker: an old copy of topictree, which Swap may remove.
+func isOldProgram(p string) bool {
+	if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() {
+		return false
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() || fi.Size() > maxProgram {
+		return false
+	}
+	b, err := io.ReadAll(io.LimitReader(f, maxProgram+1))
+	return err == nil && int64(len(b)) <= maxProgram && bytes.Contains(b, []byte(ProgramMarker))
+}

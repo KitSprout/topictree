@@ -32,10 +32,12 @@ import (
 // keeps an upgrade proposal (upgradeprop.go), which the user's confirm runs.
 
 // Set only by the files built with the upgradetest tag: the program file
-// replaced instead of this one, and whether the finishing run is skipped.
+// replaced instead of this one, whether the finishing run is skipped, and
+// whether the swap fails as if the system refused it.
 var (
 	upgradeTargetHook   func() string
 	upgradeNoFinishHook func() bool
+	upgradeSwapFailHook func() bool
 )
 
 const (
@@ -43,6 +45,12 @@ const (
 	installerCmd = "curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh"
 	// stagedRunWait is how long the downloaded program has to say its version.
 	stagedRunWait = 30 * time.Second
+	// oldestRollback is the oldest version upgrade --version goes back to: the
+	// config file and the skills were checked against 0.13 and later only.
+	oldestRollback = "0.13.0"
+	// sectionedFrom is the first version that reads the sectioned config file
+	// and finishes an upgrade itself (upgrade --finish).
+	sectionedFrom = "0.14.0"
 )
 
 func cmdUpgrade(args []string) int {
@@ -86,6 +94,9 @@ func cmdUpgrade(args []string) int {
 			dieKind(kindUsage, "--check takes no other option; usage: %s", upgradeUsage)
 		}
 		return upgradeCheck()
+	}
+	if explicit && versionLess(want, oldestRollback) {
+		die("topictree %s is older than %s, the oldest version topictree upgrade goes back to. The installer installs any release: %s -s -- --version v%s. Nothing written.", want, oldestRollback, installerCmd, want)
 	}
 	if commandDepth() > 0 {
 		die("upgrade is unavailable inside a user-defined command. Run it directly. Nothing written.")
@@ -182,8 +193,10 @@ type upgradeRun struct {
 // run upgrades in this order, changing nothing before the swap: the program
 // file, files earlier runs left beside it, the before-upgrade checks, the
 // version, the checksums, the download, the staged file and its version,
-// the backup, the swap; then the finish. Every refusal before the swap stops
-// the call with nothing changed; once the program is replaced, run returns.
+// the backup, for a rollback to 0.13.x the config file in its format, the
+// swap; then the finish, or for a rollback the steps of one (finishRollback).
+// Every refusal before the swap stops the call with the program unchanged;
+// once the program is replaced, run returns.
 func (u upgradeRun) run() int {
 	target := mustUpgradeTarget()
 	removeLeftovers(target)
@@ -216,14 +229,24 @@ func (u upgradeRun) run() int {
 			_ = os.Remove(staged)
 		}
 	}()
-	stagedSource(staged, to)
-	if u.backup {
-		upgradeBackup()
+	src := stagedSource(staged, to, u.proposal)
+	// A rollback always makes a backup first: it removes the skills a newer
+	// topictree wrote, and for 0.13.x it rewrites the config file.
+	rollback := versionLess(to, version)
+	backupDir := ""
+	if u.backup || rollback {
+		backupDir = upgradeBackup()
 	}
-	// The steps of a rollback come here, before the swap.
-	aside, err := upgrade.Swap(staged, target)
+	oldConfig := ""
+	if rollback && versionLess(to, sectionedFrom) {
+		oldConfig = downgradeConfig(to)
+	}
+	aside, err := swapProgram(staged, target)
 	if err != nil && !errors.Is(err, upgrade.ErrSwappedNotSynced) {
-		die("the program was not replaced: %v. Nothing written.", err)
+		if oldConfig != "" {
+			die("the program was not replaced: %v. It is unchanged; the config file is in the 0.13 format now, which this topictree reads as well and converts again at its next write (%s holds it as it was).", err, oldConfig)
+		}
+		die("the program was not replaced: %v. It is unchanged.", err)
 	}
 	swapped = true
 	if u.proposal != "" {
@@ -233,8 +256,11 @@ func (u upgradeRun) run() int {
 	if err != nil {
 		say("Note: %v. Should the machine stop before it is written, run topictree upgrade again.", err)
 	}
-	if aside != "" {
+	if aside != "" && !(rollback && versionLess(to, sectionedFrom)) {
 		say("The old program was moved to %s.", aside)
+	}
+	if rollback {
+		return finishRollback(rollbackRun{target: target, to: to, src: src, data: data, aside: aside, backup: backupDir})
 	}
 	return finishAfterSwap(target)
 }
@@ -329,9 +355,6 @@ func removeLeftovers(target string) {
 // topictree: that is said, and there is nothing to do.
 func upgradeVersion(ctx context.Context, rel *upgrade.Release, want string, explicit bool) (to string, ok bool) {
 	if want != "" {
-		if explicit && versionLess(want, version) {
-			die("topictree %s is older than this topictree, %s: going back to an older version is not built into topictree upgrade yet. The installer installs any release: %s -s -- --version v%s. Nothing written.", want, version, installerCmd, want)
-		}
 		return want, true
 	}
 	latest, err := rel.Latest(ctx)
@@ -382,15 +405,25 @@ func runProgram(p string, args ...string) (string, error) {
 	return string(out), err
 }
 
+// versionPrefix is how topictree version's line starts for version v (main.go
+// prints it); the staged program's line must start so.
+func versionPrefix(v string) string { return "topictree " + v + " (source " }
+
 // stagedSource runs the staged program's version and version --source: it
-// must say it is topictree <to>. It returns the source sum it names.
-func stagedSource(staged, to string) string {
+// must say it is topictree <to>. It returns the source sum it names. A program
+// that says another version, its checksum the one asked for, is no transient
+// failure: a proposal it was confirmed for is dropped.
+func stagedSource(staged, to, proposal string) string {
 	out, err := runProgram(staged, "version")
 	if err != nil {
 		die("the downloaded topictree %s does not run here (%v). The program is unchanged. Nothing written.", to, err)
 	}
 	line, _, _ := strings.Cut(strings.TrimSpace(out), "\n")
-	if !strings.HasPrefix(line, "topictree "+to+" (source ") {
+	if !strings.HasPrefix(line, versionPrefix(to)) {
+		if proposal != "" {
+			dropUpgradeProposal(proposal)
+			dieKind(kindDropped, "the downloaded program says %q, not topictree %s: the release does not hold what it names. Proposal %s is dropped; the program is unchanged.", line, to, proposal)
+		}
 		die("the downloaded program says %q, not topictree %s: the release does not hold what it names. The program is unchanged. Nothing written.", line, to)
 	}
 	out, err = runProgram(staged, "version", "--source")
@@ -401,9 +434,10 @@ func stagedSource(staged, to string) string {
 	return src
 }
 
-// upgradeBackup is upgrade --backup's backup, before the swap; a failure
-// stops the upgrade.
-func upgradeBackup() {
+// upgradeBackup is upgrade --backup's backup, and a rollback's, before the
+// swap; a failure stops the upgrade. It returns the folder that holds the
+// files, "" when there were none.
+func upgradeBackup() string {
 	dir, same, err := makeUpgradeBackup()
 	switch {
 	case err != nil:
@@ -415,6 +449,7 @@ func upgradeBackup() {
 	default:
 		say("Backed up this machine's TopicTree files to %s.", dir)
 	}
+	return dir
 }
 
 // finishTokenWait is how long a finishing run's token is good for.
@@ -768,5 +803,256 @@ func upgradeManualSteps() string {
 	}()
 	lines = append(lines, stores...)
 	lines = append(lines, "Should the new program not run, the installer puts a release in place: "+installerCmd)
+	return strings.Join(lines, "\n")
+}
+
+// swapProgram is upgrade.Swap, or under the upgradetest tag a swap made to
+// fail.
+func swapProgram(staged, target string) (string, error) {
+	if upgradeSwapFailHook != nil && upgradeSwapFailHook() {
+		return "", errors.New("the swap was made to fail for a test")
+	}
+	return upgrade.Swap(staged, target)
+}
+
+// downgradeConfig writes the config file in the format of topictree <to>, a
+// 0.13.x that finds no store in the sectioned one, before the swap. It
+// returns the copy of the file as it was, "" when nothing was written (no
+// file, or one in that format already). A failure stops the rollback with the
+// program unchanged.
+func downgradeConfig(to string) string {
+	backup, dropped, err := userconf.Downgrade()
+	if err != nil {
+		if backup != "" {
+			die("cannot write the config file in the format topictree %s reads: %v. The program is unchanged; %s holds the config file as it was.", to, err, backup)
+		}
+		die("cannot write the config file in the format topictree %s reads: %v. The program is unchanged.", to, err)
+	}
+	if backup == "" {
+		return ""
+	}
+	say("Wrote the config file %s in the format topictree %s reads; the file as it was is kept as %s.", userconf.Path(), to, backup)
+	if len(dropped) > 0 {
+		say("Left out, as that format has no place for them: %s.", strings.Join(dropped, ", "))
+	}
+	return backup
+}
+
+// rollbackRun is what a rollback finishes with once the program is replaced:
+// the program file, the version it holds now, that version's source sum, the
+// bytes downloaded, the old program's aside (Windows) and the backup folder.
+type rollbackRun struct {
+	target, to, src, aside, backup string
+	data                           []byte
+}
+
+// finishRollback finishes a rollback in this, the newer, program. The skill
+// folders topictree wrote go first: an older setup claude keeps a skill a
+// newer topictree wrote. To a 0.14 version or later, the program installed
+// then finishes as after an upgrade (upgrade --finish). To 0.13.x, which has
+// no --finish, this program gives each store folder the downloaded program
+// for its hooks, with the stamp read from it, and reads every stamp back;
+// renews the short commands on Windows; and runs the installed program's
+// setup claude. Exit 1 when something is left to do; each is named.
+func finishRollback(r rollbackRun) (code int) {
+	if !versionLess(r.to, sectionedFrom) {
+		removeWrittenSkills(r.backup, r.to)
+		return finishAfterSwap(r.target)
+	}
+	defer func() {
+		if rec := recover(); rec != nil {
+			e, ok := rec.(exitErr)
+			if ok && e.msg != "" {
+				fmt.Fprintln(std.err, "topictree: "+e.msg)
+			}
+			say("%s", rollbackManualSteps(r.to))
+			if !ok {
+				panic(rec)
+			}
+			code = 1
+		}
+	}()
+	failed := rollbackStores(r)
+	if windowsLinks {
+		rollbackLinks(r.target, r.to)
+	}
+	if r.aside != "" {
+		say("The old program was moved to %s; topictree %s does not remove it, so delete it by hand once nothing runs it.", r.aside, r.to)
+	}
+	removeWrittenSkills(r.backup, r.to)
+	if !(upgradeNoFinishHook != nil && upgradeNoFinishHook()) && !rollbackClaude(r.target, r.to) {
+		failed = true
+	}
+	if failed {
+		return 1
+	}
+	say("The rollback to topictree %s is finished.", r.to)
+	return 0
+}
+
+// rollbackStores gives every saved store folder the downloaded program for
+// its hooks, stamped as that program names itself, then reads each stamp
+// back: a call of this topictree that was running may have written its own
+// copy since. It says whether a store is left on another version.
+func rollbackStores(r rollbackRun) (failed bool) {
+	stamp := r.to + " " + r.src + " " + runtime.GOOS + "/" + runtime.GOARCH
+	if _, err := userconf.LoadStrict(); err != nil {
+		die("cannot read %s: %v, so the store folders it names are not known", userconf.Path(), err)
+	}
+	stores, _ := registry()
+	var done []storeEntry
+	for _, s := range stores {
+		if !isStoreFolder(s.dir) {
+			say("Store %s: %s holds no store folder topictree init set up; nothing to refresh there.", s.name, s.dir)
+			continue
+		}
+		if err := refreshBinaryAt(s.dir, r.data, stamp); err != nil {
+			say("Store %s: could not give its hooks topictree %s (%v); %s does it.", s.name, r.to, err, rollbackInitLine(s))
+			failed = true
+			continue
+		}
+		done = append(done, s)
+	}
+	for _, s := range done {
+		b, _ := os.ReadFile(filepath.Join(s.dir, ".git", "topictree", "binary-version"))
+		if f := strings.Fields(string(b)); len(f) == 0 || f[0] != r.to {
+			now := "no stamp"
+			if len(f) > 0 {
+				now = "topictree " + f[0]
+			}
+			say("Store %s: its hooks run %s, not topictree %s (a call that was running wrote it back); %s gives them topictree %s.", s.name, now, r.to, rollbackInitLine(s), r.to)
+			failed = true
+			continue
+		}
+		say("Store %s: its hooks run topictree %s now.", s.name, r.to)
+	}
+	return failed
+}
+
+// rollbackInitLine is the init of topictree 0.13.x that sets a store's folder
+// up again with that version.
+func rollbackInitLine(s storeEntry) string {
+	host, _ := git("-C", s.dir, "config", "--local", "--get", "topictree.host")
+	if !hostOK(host) {
+		host = "<name>"
+	}
+	return "topictree init --dir " + s.dir + " --host " + host
+}
+
+// rollbackLinks renews, on Windows, the short commands that are hard links
+// to the program the rollback replaced, so that they run target; a symbolic
+// link leads to target's path and needs nothing.
+func rollbackLinks(target, to string) {
+	for _, w := range shortCmdWords() {
+		f := cmdFile(w)
+		fi, err := os.Lstat(f)
+		if err != nil || !fi.Mode().IsRegular() || samePathFile(f, target) || !isTopicTreeBinary(f) {
+			continue
+		}
+		how, err := renewStaleLink(f, target)
+		if err != nil {
+			say("note: could not renew the command %s in %s (%v); topictree works without it.", w, filepath.Dir(f), err)
+			continue
+		}
+		say("Renewed the command %s, %s to topictree %s in %s.", w, how, to, filepath.Dir(f))
+	}
+}
+
+// removeWrittenSkills removes the skill folders in Claude Code's skills
+// folder that topictree wrote (their VERSION names topictree), so that the
+// older version's setup claude writes its own: it keeps a skill a newer
+// topictree wrote. Only a folder the backup holds is removed; another is
+// named and kept.
+func removeWrittenSkills(backup, to string) {
+	d := claudeDir()
+	if d == "" {
+		return
+	}
+	root := filepath.Join(d, "skills")
+	ents, err := os.ReadDir(root)
+	if err != nil {
+		return
+	}
+	for _, e := range ents {
+		dir := filepath.Join(root, e.Name())
+		if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() || !writtenByTopicTree(filepath.Join(dir, "VERSION")) {
+			continue
+		}
+		kept := ""
+		if backup != "" {
+			kept = filepath.Join(backup, "skills", e.Name())
+		}
+		if kept == "" || !isDir(kept) {
+			say("Claude Code: left the skill %s, which topictree wrote, as no backup holds it; if topictree %s's setup claude keeps it, move it aside and run topictree setup claude again.", dir, to)
+			continue
+		}
+		if err := os.RemoveAll(dir); err != nil {
+			say("Claude Code: could not remove the skill %s (%v); move it aside and run topictree setup claude again.", dir, err)
+			continue
+		}
+		say("Claude Code: removed the skill %s, which topictree wrote, so that topictree %s writes its own (a copy is in %s).", dir, to, kept)
+	}
+}
+
+// writtenByTopicTree says whether a skill's VERSION file, a plain file, names
+// topictree as its writer.
+func writtenByTopicTree(p string) bool {
+	if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() {
+		return false
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, 256))
+	return err == nil && strings.HasPrefix(string(b), "topictree ")
+}
+
+// rollbackClaude runs the installed program's setup claude, where Claude
+// Code's folder exists and a store is saved; it says whether that went
+// through.
+func rollbackClaude(target, to string) bool {
+	d := claudeDir()
+	if d == "" || !isDir(d) {
+		if d == "" {
+			d = "~/.claude"
+		}
+		say("Claude Code not found (%s does not exist); Claude Code skill setup skipped. Run topictree setup claude after installing it.", d)
+		return true
+	}
+	if stores, _ := registry(); len(stores) == 0 && os.Getenv(storeDirEnv) == "" {
+		say("No store is saved on this machine, so Claude Code is left as it is; run topictree setup claude after topictree init.")
+		return true
+	}
+	cmd := exec.Command(target, "setup", "claude")
+	cmd.Stdout, cmd.Stderr = std.say, std.err
+	if err := cmd.Run(); err != nil {
+		say("Claude Code: topictree %s's setup claude did not finish (%v); run topictree setup claude once what it names is mended.", to, err)
+		return false
+	}
+	return true
+}
+
+// rollbackManualSteps says how to finish a rollback to 0.13.x by hand. It
+// never stops the call.
+func rollbackManualSteps(to string) string {
+	lines := []string{"To finish the rollback, run with topictree " + to + ":", "  topictree setup claude"}
+	var stores []string
+	func() {
+		defer func() {
+			if recover() != nil {
+				stores = []string{"  topictree init --dir <folder> --host <name>, for each store this machine saves"}
+			}
+		}()
+		saved, _ := registry()
+		for _, s := range saved {
+			if isStoreFolder(s.dir) {
+				stores = append(stores, "  "+rollbackInitLine(s))
+			}
+		}
+	}()
+	lines = append(lines, stores...)
+	lines = append(lines, "Should topictree "+to+" not run, the installer puts that release in place: "+installerCmd+" -s -- --version v"+to)
 	return strings.Join(lines, "\n")
 }

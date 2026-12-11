@@ -52,7 +52,7 @@ It keeps what you decide, what is still to do and what you have learned as Markd
 
 Each machine needs git 2.38 or later and a POSIX shell (on Windows, Git Bash from Git for Windows).
 
-**One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or a `wget` that can be limited to HTTPS (GNU wget), and `sha256sum` or `shasum`; downloads start over HTTPS with TLS 1.2 or later; curl also keeps redirects on HTTPS (wget follows the server's redirects). After replacing the binary, it tries to update Claude Code's personal skills if a store and Claude Code are set up; without Claude Code it says so and skips this. Run it again to update; before that, see [Upgrading](docs/guide.md#upgrading). [Installing without network access](docs/guide.md#installing-without-network-access)
+**One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or a `wget` that can be limited to HTTPS (GNU wget), and `sha256sum` or `shasum`; downloads start over HTTPS with TLS 1.2 or later; curl also keeps redirects on HTTPS (wget follows the server's redirects). After replacing the binary, it tries to update Claude Code's personal skills if a store and Claude Code are set up; without Claude Code it says so and skips this. To update later, run `topictree upgrade` (running the installer again also works); see [Upgrading](docs/guide.md#upgrading). [Installing without network access](docs/guide.md#installing-without-network-access)
 
 ```
 curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
@@ -80,7 +80,7 @@ sha256sum --check --ignore-missing SHA256SUMS
 install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
 ```
 
-On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil -hashfile <file> SHA256`. Name it `topictree` (`topictree.exe` on Windows) in a folder on the PATH. To update, replace the file.
+On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil -hashfile <file> SHA256`. Name it `topictree` (`topictree.exe` on Windows) in a folder on the PATH. To update, run `topictree upgrade`, or replace the file.
 
 </details>
 

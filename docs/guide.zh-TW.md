@@ -72,7 +72,7 @@ usage = off
 
 **TopicTree 0.13 以前的設定檔。** 這些版本寫的是沒有區段的 `key=value` 行（`store_dir=<path>`、`store.<name>=<path>`、`cmd.<name>=<word>`、`primary=<name>`、`commit_name:<folder>=<name>`、`gh=<path>` 和其他 `pr` 的鍵）。每個指令都照原樣讀這種檔案：`store_dir` 就是 store main。第一個寫入設定檔的指令（`init`、`setup claude`、`identity`、`deinit`；安裝程式和 `upgrade` 會執行 `setup claude`）會轉換它；`setup claude --check` 什麼都不寫，只說明這個檔案會被轉換。轉換時先把舊檔案複製到設定檔旁邊的 `backups/config-before-0.14.0`（第二份加上 `-2`，依此類推；絕不覆寫），再寫入區段，把使用者的註解行保留在最上面，並說明這件事。無法安全轉換時，什麼都不寫，舊檔案照常可用，每次執行都會在標準錯誤說明原因。0.13 版之後再加進已轉換檔案的行（回退後的 `store.<name>=`、`cmd.<name>=`）會照舊有的意思讀取，並在下次寫入時移進它們的區段。
 
-**回到 0.13。** 0.13 版在有區段的檔案裡找不到資料庫。要回去時，把 `backups/config-before-0.14.0` 還原成設定檔，再手動重做之後的變更（加入的資料庫、用 `identity` 存的名稱）。
+**回到 0.13。** 0.13 版在有區段的檔案裡找不到資料庫。`topictree upgrade --version 0.13.<z>` 會在安裝該版本之前，先把檔案寫成舊格式（見下方「升級」）。用其他方式回去時，把 `backups/config-before-0.14.0` 還原成設定檔，再手動重做之後的變更（加入的資料庫、用 `identity` 存的名稱）。
 
 **資料庫資料夾放在哪裡。** 給資料庫一個專用的上層資料夾，例如 `~/topictree/`，每個資料庫資料夾以名稱放在裡面（`~/topictree/<name>`）：`<store folder>.worktrees/` 和 `<store folder>.key/` 兩個資料夾放在它旁邊，所以它們會在一起、在其他專案之外，助理對話的工作目錄也不會碰巧包含它們。這個上層資料夾不要放在其他 repository 裡。放設定資料夾的 dotfiles repository 應忽略設定檔旁邊的 `backups/` 資料夾：裡面是設定檔的舊副本。設定檔是指向這種 repository 的符號連結時，它會保持是連結：TopicTree 寫入它指向的檔案。
 
@@ -188,11 +188,11 @@ run: [claude]       # 程式與固定放在前面的參數
 | 批次 | `batch [--dry-run]`：一次多筆紀錄、任務與頁面的寫入，從 stdin 每筆一行 JSON，全部一起落地或全都不寫（見下方「Job 與腳本」） |
 | 自訂指令 | `commands [<word>]`（列出定義和問題，或顯示單一指令的詳細說明） |
 | 手動修改 | `checkin <path>…` check in 在資料庫資料夾裡直接修改的內容：頁面、`topictree.yaml`、清單檔、指令檔、資料庫自己的檔案 |
-| 確認 | `confirm <id> '<text>'`、`discard <id>`、`status <id>` |
+| 確認 | `confirm <id> '<text>'`、`discard <id>`、`status <id>`：資料庫的提案，或整台機器的升級提案（`u…`，見下方「升級」），後者不需要資料庫 |
 | 同步 | `sync`、`sync off`、`sync on`、`resolve`、`resolve --drop <n>` |
 | 檢查 | `check [--full]`、`check -w <worktree>`、`check file`、`check --staged`、`check changes`、`scan`、`repair <id or path>` |
 | 分支 | `worktree add\|list\|remove`、`git [-w <worktree>] <command>`、`pr create\|list\|view\|drop` |
-| 設定 | `init [--dir <folder>] [--name <store name>]`（不加 `--dir` 且沒有選資料庫時，還沒存過的 `--remote` 放在 `~/topictree/<name>`）、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`backup [--dir <folder>]`（見下方「備份」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
+| 設定 | `init [--dir <folder>] [--name <store name>]`（不加 `--dir` 且沒有選資料庫時，還沒存過的 `--remote` 放在 `~/topictree/<name>`）、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`backup [--dir <folder>]`（見下方「備份」）、`upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]`（見下方「升級」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
 
 - 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`。否則遇到一直開著的 pipe 會一直等待；stdin 是開著但沒有內容的 socket 時（例如某些助手的 shell），約一秒後會在沒有文字的情況下繼續，並說明這件事。
 - `--set <key>=<value>` 設定資料庫宣告的欄位，`<key>=` 則清空它；狀態一律寫成 `--set state=<s>`，不論資料庫把它的狀態欄位叫什麼。
@@ -402,30 +402,42 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 ## 升級
 
-升級一台機器之前：
+`topictree upgrade` 會安裝最新的 release，取代你執行的程式。`topictree upgrade --check` 只說明是否有較新的 release，什麼都不寫。TopicTree 不會自己去找新版本：只有執行 `upgrade` 時才用網路。
 
-1. 閱讀該版本 Release 的說明。其中的升級步驟會寫出這個版本需要你做的事：要修正的設定、要修改的腳本、要清理的權限項目、要重新確認的指令（排程 job 在你確認之前會略過資料庫指令）。
-2. 執行 `topictree sync`，再執行 `topictree status`。status 會列出等待確認的提案、尚未 push 的 commit、中斷的寫入或同步，以及資料庫的待修清單。逐一確認或捨棄等待中的提案（`topictree confirm …` 或 `topictree discard <id>`）。舊版本提出的指令提案，升級後可能因為格式過舊被拒絕：這時捨棄它，請助手或 job 重新執行該指令。若有中斷的同步，再執行一次 `topictree sync`。
-3. 把資料庫資料夾裡你自己的手動修改 check in（`topictree checkin <path>`）或還原，不留下未 commit 的變更。
-4. 執行 `topictree check`。從空的待修清單開始，就容易分辨哪些是新版本才回報的問題。
+升級一台機器之前，先閱讀該版本 Release 的說明。其中的升級步驟會寫出這個版本需要你做的事：要修正的設定、要修改的腳本、要清理的權限項目、要重新確認的指令（排程 job 在你確認之前會略過資料庫指令）。
 
-機器上有多個資料庫時，每個資料庫都要做步驟 2 到 4（`--store <name>`；`status` 和 `check` 可用 `--store all`）。
+`topictree upgrade` 依序做這些事：
 
-接著升級：重新執行安裝程式（README 的「安裝」），或替換執行檔。寫入這個資料庫的每台機器都要升級：尚未升級的機器，可能在升級前都不再接收遠端的內容。
+1. **升級前檢查。** 對這台機器存著的每個資料庫，檢查是否有等待確認的提案、尚未 push 的 commit、中斷的寫入或同步，以及已 commit 但尚未寫進資料庫資料夾的檔案。有任何一項就停止升級，並說明是哪個資料庫、怎麼處理（`topictree status --store <name>` 列出提案：逐一確認或捨棄；`topictree sync --store <name>` 會 push 並完成同步）。`--force` 會略過它們繼續升級，但仍會列出。資料夾不存在、或不是 `init` 設定的資料夾的資料庫，會被點名，但不會擋下升級。
+2. **下載並校驗。** 透過 HTTPS 從專案的 GitHub Releases 讀取該 release 的 `SHA256SUMS`，下載這個系統用的檔案，並以校驗碼核對：不相符的檔案，或下載到的是網頁，都會停止升級。校驗碼保證的是完整性，不是來源真偽：它證明檔案就是 release 列出的那一個，不證明是誰發布了這個 release。下載會依照標準的 proxy 環境變數（`HTTPS_PROXY`、`NO_PROXY`），這是下載唯一讀取的環境設定；它們不會改變校驗的內容。
+3. **暫存。** 檔案完整寫到程式旁邊並執行一次，確認它就是要求的版本。
+4. **備份**（加 `--backup` 時）：和 `topictree backup` 做的一樣（見下方「備份」）。備份失敗就停止升級。
+5. **替換。** 新程式以一個步驟移到程式檔的位置。在這之前程式都沒有變：升級中途中斷會留下舊程式，下次升級會移除它留在旁邊的檔案。經由連結執行的程式，會替換連結指向的檔案。你無法寫入的資料夾裡的程式（由其他使用者安裝），或資料庫資料夾 `.git/topictree/` 裡的副本，會被拒絕，並指出安裝程式。
+6. **由新程式收尾。** 新程式會把自己複製給每個資料庫資料夾的 hook 使用；Claude Code 的資料夾存在時，完整執行 `topictree setup claude`（skill 與權限項目）；在 Windows 上更新短指令。無法更新的資料庫，會附上能處理它的 `topictree init --store <name> --host <name>`。替換之後有任何失敗，都會印出手動完成的步驟，指令以結束碼 1 結束。
 
-升級之後：
+一台機器同一時間只能執行一個升級。`--version <X.Y.Z>`（或 `vX.Y.Z`）改裝該版本而不是最新版，也可以重裝目前執行的版本。
 
-1. `topictree version` 會顯示新版本。
-2. 執行 `topictree setup claude`。安裝程式只更新 skill；setup 還會更新權限項目，並加入新版本帶來的項目。`topictree status` 會列出仍有差異的 skill。
-3. 如果 `topictree status` 指出資料庫資料夾的 hook 執行的是另一個版本，或在 Windows 上短指令仍執行舊程式，再執行一次 `topictree init --dir <folder> --host <name>`；對已設定好的資料庫資料夾重新執行是安全的。
-4. 執行 `topictree check`，並完成 Release 其餘的升級步驟。
+**由助手或 job 執行時。** 在助手的 shell 或 job（`TOPICTREE_JOB`）裡，`topictree upgrade` 不替換任何東西。它執行檢查、讀取 release 的校驗碼、留下一個升級提案，並以結束碼 1 結束：印出 `topictree: proposed u<12 個十六進位數字>`、確認時要給的文字，其中寫出兩個版本（較舊的版本以 `downgrade` 開頭；給了 `--backup` 或 `--force` 時，結尾加上 `, making a backup first` 或 `, past the before-upgrade checks`），以及確認它的指令。要更新 TopicTree 時，助手執行 `topictree upgrade`，再把提案拿給你看。`topictree confirm <id> '<text>'` 會重新下載那個版本、以提案記下的校驗碼核對，並再做一次檢查；release 以不同內容重新發布，或程式說它是另一個版本時，提案會被捨棄。這個提案屬於整台機器，不屬於某個資料庫：它存在設定資料夾的 `proposals/` 裡，一次只有一個（新的會取代舊的），不論機器上有幾個資料庫，`confirm`、`discard` 和 `status <id>` 都找得到它。`topictree status` 會列出它。由另一個版本建立的提案，或目標版本不比目前新、又不是用 `--version` 指定的提案，會在確認時被捨棄。在自訂指令裡只能執行 `--check`。
+
+**Windows。** 只有部分支援。執行中的程式無法覆寫，所以先改名到旁邊（`topictree.exe.old`；那個名稱仍在使用中、或是你自己的檔案時，改用下一個可用的名稱），之後的 `upgrade` 或 `status` 會移除它。經由短指令執行的 `tt upgrade` 會替換 `topictree.exe`，仍指向舊程式的短指令會被更新。發生失敗時，指令會印出手動完成的步驟：安裝程式、`topictree setup claude`，以及每個資料庫的 `topictree init --store <name> --host <name>`。
+
+升級之後，`topictree version` 會顯示新版本；執行 `topictree check`，並完成 Release 其餘的升級步驟。寫入這個資料庫的每台機器都要升級：尚未升級的機器，可能在升級前都不再接收遠端的內容。
+
+**不用 `topictree upgrade` 時**（重新執行安裝程式，見 README 的「安裝」，或手動替換程式，0.14 以前的版本也是如此）：先做檢查會做的事。執行 `topictree sync`，再執行 `topictree status`（機器上有多個資料庫時加 `--store all`），逐一確認或捨棄等待中的提案；把資料庫資料夾裡你自己的手動修改 check in（`topictree checkin <path>`）或還原；執行 `topictree check`，這樣就容易分辨哪些是新版本才回報的問題。舊版本提出的指令提案，升級後可能因為格式過舊被拒絕：這時捨棄它，請助手或 job 重新執行該指令。替換程式之後，執行 `topictree setup claude`（安裝程式只更新 skill）。如果 `topictree status` 指出資料庫資料夾的 hook 執行的是另一個版本，或在 Windows 上短指令仍執行舊程式，再執行一次 `topictree init --dir <folder> --host <name>`；對已設定好的資料庫資料夾重新執行是安全的。
+
+**回到舊版。** `topictree upgrade --version <X.Y.Z>` 指定較舊的版本就是回退，最多回到 0.13.0（更舊的版本會被拒絕，並附上安裝該版本的安裝程式指令）。回退一定先做備份。替換之後，TopicTree 寫在 Claude Code `skills/` 資料夾裡的 skill 資料夾會被移除（備份裡有它們），因為較舊的 `setup claude` 會保留較新版本寫的 skill；之後由裝上的版本寫入自己的 skill。在 0.14 之內回退，收尾方式和升級相同。回退到 0.13.x 時，因為它只讀舊的 `key=value` 設定檔，也沒有收尾的執行：
+
+1. 替換之前，設定檔會寫成 0.13 的格式。每個資料庫的 `confirm_commands` 和 `[log]` 的鍵在那個格式裡沒有位置，會被略過並說明；原本的檔案保留為 `backups/config-before-downgrade`（之後的加上 `-2`，依此類推）。如果接著替換失敗，程式不變，設定檔維持舊格式；0.14 也讀得懂這個格式，會在下次寫入時再轉換。
+2. 替換之後，由目前這個版本把 0.13 的程式交給每個資料庫資料夾的 hook，讀回每個資料庫的版本戳記，並點名仍停在其他版本的資料庫，附上能修正它的 `topictree init --dir <folder> --host <name>`；在 Windows 上更新短指令，並指出要手動刪除的舊程式（0.13 不會移除它）；最後執行 0.13 程式的 `setup claude`。
+
+用其他方式（安裝程式）回到 0.13 之後，把 `backups/config-before-0.14.0` 還原成設定檔，再手動重做之後的變更；或重新安裝 0.14，改用 `topictree upgrade --version 0.13.<z>`。
 
 ## 備份
 
 `topictree backup` 把這台機器的 TopicTree 檔案複製到設定檔旁 `backups/` 裡以日期時間命名的資料夾（當地時間，`<yyyy>-<mm>-<dd>-<hhmmss>`；同一秒做兩份時加上 `-2`，依此類推）。它不需要資料庫，助手執行時不必詢問。
 
 - **複製什麼：** 設定檔、`chat.yaml` 和本機 `commands.yaml`（各自存在才複製），以及 TopicTree 裝在 Claude Code 設定資料夾裡的 skill 資料夾，放在備份的 `skills/<name>/`。skill 資料夾裡的符號連結不會被跟隨；指令會點名並略過它。有無法讀取的檔案或資料夾時，備份會停止並指出路徑，不會做出備份。TopicTree 的 skill 記錄（`skills/topictree/.sources`）若是連結、無法讀取或不是有效的 JSON，備份也會停止。`logs/` 和 `backups/` 本身絕不複製。資料夾只有使用者本人可用（權限 0700，檔案 0600，有執行位元的檔案為 0700）。
-- **保留最近三份。** 新備份完成後，預設位置只保留修改時間最新的 3 個日期資料夾，刪除更舊的。`config-before-0.14.0` 這類檔案，以及名稱不是日期時間的資料夾，絕不動。檔案、內容和執行位元都與最新一份相同時不會再做一份，而是指出那一份（兩種情況結束碼都是 0）。在助手的 shell 或排程工作（job）裡執行的備份不刪除任何東西：較舊的備份和留下的 `.partial` 都會保留，直到你自己執行 `topictree backup`，指令也會說明這件事。
+- **保留最近三份。** 新備份完成後，預設位置只保留修改時間最新的 3 個日期資料夾，刪除更舊的。`config-before-0.14.0` 這類檔案，以及名稱不是日期時間的資料夾，絕不動。檔案、內容和執行位元都與最新一份相同時不會再做一份，而是指出那一份（兩種情況結束碼都是 0）。在助手的 shell 或排程工作（job）裡執行的備份不刪除任何東西：較舊的備份和留下的 `.partial` 都會保留，直到你自己執行 `topictree backup`；留下的日期資料夾超過三個時，指令會說明這件事。
 - **`--dir <folder>`** 把日期資料夾放到別處：必須是絕對路徑，不在 git 工作樹裡，經由符號連結進入也不行（機器設定不該進到儲存庫），也不在預設的 `backups/` 資料夾或 Claude Code 的 `skills/` 資料夾裡。那裡絕不刪除任何東西，留下的 `.partial` 也一樣，所以要不要清理由你決定。
 - 備份先寫成 `<name>.partial`，完成後才改名；被中斷的執行在預設位置留下的 `.partial`，下次在那裡備份時若已超過一小時會被移除。
 

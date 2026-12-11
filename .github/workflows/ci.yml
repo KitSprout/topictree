@@ -27,6 +27,9 @@ jobs:
         working-directory: go
       - run: go test -race -timeout 30m ./...
         working-directory: go
+      # the upgrade tests with their test hooks, which release builds never hold
+      - run: go vet -tags upgradetest ./... && go test -race -tags upgradetest -count=1 -timeout 30m ./...
+        working-directory: go
 
   script:
     runs-on: ubuntu-latest
@@ -50,6 +53,9 @@ jobs:
       - run: go vet ./...
         working-directory: go
       - run: go test -count=1 -timeout 30m ./...
+        working-directory: go
+      # the upgrade tests with their test hooks only, not the whole suite twice
+      - run: go vet -tags upgradetest ./... && go test -tags upgradetest -count=1 -timeout 30m -run 'Upgrade|E2E|Swap|Stage|Finish|Rollback|Downgrade|UnderTag|RefreshBinaryAt' ./...
         working-directory: go
 
   cases:

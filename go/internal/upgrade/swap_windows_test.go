@@ -10,7 +10,9 @@ func TestSwapWindowsAsideTaken(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "topictree.exe")
 	os.WriteFile(target, []byte("old"), 0o755)
-	held, err := os.Create(target + ".old")
+	// an old copy of the program that a running program still holds open
+	os.WriteFile(target+".old", []byte("older "+ProgramMarker), 0o755)
+	held, err := os.Open(target + ".old")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,5 +30,31 @@ func TestSwapWindowsAsideTaken(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(aside); string(b) != "old" {
 		t.Errorf("aside holds %q", b)
+	}
+}
+
+// A file of the user's under the aside name is never removed: the next name
+// is used.
+func TestSwapWindowsKeepsUsersFile(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "topictree.exe")
+	os.WriteFile(target, []byte("old"), 0o755)
+	os.WriteFile(target+".old", []byte("my own notes"), 0o644)
+	staged, err := Stage(target, []byte("new"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	aside, err := Swap(staged, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if aside != target+".old-2" {
+		t.Errorf("aside = %s; want .old-2", aside)
+	}
+	if b, _ := os.ReadFile(target + ".old"); string(b) != "my own notes" {
+		t.Errorf("the user's file holds %q", b)
+	}
+	if b, _ := os.ReadFile(target); string(b) != "new" {
+		t.Errorf("target holds %q", b)
 	}
 }

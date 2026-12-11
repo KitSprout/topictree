@@ -245,6 +245,9 @@ func upgradeCall(t *testing.T, cmd string, rest ...string) (out, errOut string, 
 func TestUpgradeCheck(t *testing.T) {
 	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
 	for _, who := range []string{"person", "CLAUDECODE", "TOPICTREE_JOB"} {
+		// each round alone: an assistant's shell, then a job outside one
+		t.Setenv("CLAUDECODE", "")
+		t.Setenv("TOPICTREE_JOB", "")
 		if who != "person" {
 			t.Setenv(who, "nightly")
 		}
@@ -437,7 +440,7 @@ func TestUpgradeBlockers(t *testing.T) {
 	}
 
 	out, _, code, _ := upgradeCall(t, "upgrade")
-	if code != 1 || !strings.Contains(out, "topictree upgrade --force") || !strings.HasSuffix(out, "Nothing written.") {
+	if code != 1 || !strings.Contains(out, "topictree upgrade --force") || !strings.HasSuffix(out, "The program is unchanged.") {
 		t.Errorf("upgrade gave %d %q", code, out)
 	}
 	for _, w := range want {
@@ -727,7 +730,7 @@ func TestUpgradeVersionWithV(t *testing.T) {
 	if out, _, code, _ := upgradeCall(t, "upgrade", "--version", "v0.14.9"); code != 1 || !strings.Contains(out, "no release v0.14.9") {
 		t.Errorf("upgrade to a version never released gave %d %q", code, out)
 	}
-	if out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9"); code != 1 || !strings.Contains(out, "older") || !strings.Contains(out, "install.sh") {
+	if out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.12.9"); code != 1 || !strings.Contains(out, "older") || !strings.Contains(out, "install.sh") {
 		t.Errorf("upgrade to an older version gave %d %q", code, out)
 	}
 	b.unchanged(t)
@@ -1103,5 +1106,174 @@ func TestFinishUnreadableConfig(t *testing.T) {
 	out := o.String() + e.String()
 	if code != 1 || strings.Contains(out, "is finished") || !strings.Contains(out, "To finish the upgrade, run with the new program:") || !strings.Contains(out, "cannot read "+userconf.Path()) {
 		t.Errorf("finish with an unreadable config: %d\n%s", code, out)
+	}
+}
+
+// A staged program that says another version than the proposal's, its
+// checksum the one kept, is no passing failure: the confirm drops the
+// proposal. A release that is gone by the confirm keeps it.
+func TestConfirmUpgradeStagedVersionDrops(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1")
+	b.rel.set("0.14.1", fakeProgram(t, "0.14.2", ""))
+	p := proposeAsAssistant(t)
+	t.Setenv("CLAUDECODE", "")
+	out, _, code, kind := upgradeCall(t, "confirm", p.ID, p.text())
+	if code != 1 || kind != kindDropped || !strings.Contains(out, "not topictree 0.14.1") || !strings.Contains(out, "Proposal "+p.ID+" is dropped") {
+		t.Errorf("confirm gave %d %q %q", code, kind, out)
+	}
+	if !gone(t, upgradeFile(p)) {
+		t.Error("the proposal stayed")
+	}
+	b.unchanged(t)
+
+	b.rel.set("0.14.1", fakeProgram(t, "0.14.1", ""))
+	q := proposeAsAssistant(t)
+	t.Setenv("CLAUDECODE", "")
+	b.rel.mu.Lock()
+	delete(b.rel.assets, "0.14.1")
+	b.rel.mu.Unlock()
+	if out, _, code, _ := upgradeCall(t, "confirm", q.ID, q.text()); code != 1 || !strings.Contains(out, "no release v0.14.1") {
+		t.Errorf("confirm of a release gone gave %d %q", code, out)
+	}
+	if gone(t, upgradeFile(q)) {
+		t.Error("the proposal was dropped when the release was gone")
+	}
+	b.unchanged(t)
+}
+
+// upgrade --version goes back as far as 0.13.0; an older version is refused
+// before anything is looked up, with the installer's command for it.
+func TestUpgradeVersionFloor(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.1", "0.14.1", "0.12.0", "0.13.0")
+	for _, who := range []string{"person", "CLAUDECODE"} {
+		if who != "person" {
+			t.Setenv(who, "1")
+		}
+		out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.12.0")
+		if code != 1 || !strings.Contains(out, "older than 0.13.0") || !strings.Contains(out, installerCmd+" -s -- --version v0.12.0") {
+			t.Errorf("%s: upgrade --version 0.12.0 gave %d %q", who, code, out)
+		}
+	}
+	if waitingUpgrade() != nil {
+		t.Error("an upgrade below the floor was proposed")
+	}
+	if b.rel.served() != 0 || !gone(t, filepath.Join(userconf.Dir(), "upgrade.lock")) {
+		t.Error("the refusal downloaded or took the lock")
+	}
+	b.unchanged(t)
+	// 0.13.0 itself is a rollback an assistant can propose
+	p := proposeAsAssistant(t, "--version", "0.13.0")
+	if p.text() != "downgrade topictree from 0.14.1 to 0.13.0" {
+		t.Errorf("proposed %q", p.text())
+	}
+}
+
+// rollbackBench is a machine running topictree <running> with store work
+// saved in the sectioned config file and Claude Code's folder, whose release
+// host holds the versions given.
+func rollbackBench(t *testing.T, running string, versions ...string) (b *upgradeBench, store, claude string) {
+	t.Helper()
+	b = newUpgradeBench(t, running, running, versions...)
+	claude = t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	t.Setenv("TT_TEST_LINK_DIR", t.TempDir())
+	store = finishStore(t, "work")
+	return b, store, claude
+}
+
+func configText(t *testing.T) string {
+	t.Helper()
+	c, err := os.ReadFile(userconf.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(c)
+}
+
+// A rollback to 0.13.x writes the old config format before the swap. When
+// the swap then fails the program is unchanged, this topictree reads the old
+// file with the same stores, and no store folder's copy of the program is
+// touched.
+func TestRollbackSwapFails(t *testing.T) {
+	b, store, _ := rollbackBench(t, "0.14.1", "0.13.9")
+	t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "1")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	if code != 1 || !strings.Contains(out, "the program was not replaced") || !strings.Contains(out, "in the 0.13 format now") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	b.unchanged(t)
+	if c := configText(t); strings.Contains(c, "[store") || !strings.Contains(c, "store.work="+store) {
+		t.Errorf("the config file is not in the old format:\n%s", c)
+	}
+	f, err := userconf.LoadStrict()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, ok := f.Store("work"); !ok || s.Folder != store || len(f.Stores()) != 1 {
+		t.Errorf("this topictree reads the stores %+v", f.Stores())
+	}
+	if exists(filepath.Join(store, ".git", "topictree")) {
+		t.Error("the store's copy of the program was touched")
+	}
+	if len(backupFolders(backupParent())) != 1 || !exists(filepath.Join(backupParent(), "config-before-downgrade")) {
+		t.Errorf("no backup before the rollback: %v", backupFolders(backupParent()))
+	}
+}
+
+// A rollback removes the skill folders topictree wrote, after the swap, and
+// they are in the backup made first; a skill topictree did not write stays,
+// and one no backup holds is named and kept.
+func TestRollbackRemovesNewerSkills(t *testing.T) {
+	b, store, claude := rollbackBench(t, "0.14.1", "0.13.9")
+	stdoutOf(t, "", func() { setupClaude("") })
+	skills := filepath.Join(claude, "skills")
+	if v, err := os.ReadFile(filepath.Join(skills, "topictree", "VERSION")); err != nil || string(v) != "topictree 0.14.1\n" {
+		t.Fatalf("setup wrote no skill: %q %v", v, err)
+	}
+	putTestFile(t, filepath.Join(skills, "mine", "VERSION"), "mine 1\n")
+	putTestFile(t, filepath.Join(skills, "mine", "SKILL.md"), "my own skill\n")
+	putTestFile(t, filepath.Join(skills, "unrecorded", "VERSION"), "topictree 0.14.1\n")
+	out, errOut, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	if code != 0 || !b.holds(t, b.rel.assets["0.13.9"]) {
+		t.Fatalf("upgrade gave %d %q %q", code, out, errOut)
+	}
+	if exists(filepath.Join(skills, "topictree")) {
+		t.Errorf("the skill topictree wrote stayed:\n%s", out)
+	}
+	if !exists(filepath.Join(skills, "mine", "SKILL.md")) {
+		t.Error("a skill topictree did not write was removed")
+	}
+	if !exists(filepath.Join(skills, "unrecorded")) || !strings.Contains(out, "left the skill "+filepath.Join(skills, "unrecorded")) {
+		t.Errorf("a skill no backup holds was removed or not named:\n%s", out)
+	}
+	got := backupFolders(backupParent())
+	if len(got) != 1 || !exists(filepath.Join(backupParent(), got[0], "skills", "topictree", "SKILL.md")) {
+		t.Errorf("the backup does not hold the skill: %v", got)
+	}
+	if want := "0.13.9 fakesource " + runtime.GOOS + "/" + runtime.GOARCH; hookStamp(store) != want {
+		t.Errorf("store work's stamp %q, want %q", hookStamp(store), want)
+	}
+	if c, _ := os.ReadFile(filepath.Join(store, ".git", "topictree", binaryName())); string(c) != string(b.rel.assets["0.13.9"]) {
+		t.Error("store work's hooks do not run the downloaded program")
+	}
+	if c := configText(t); strings.Contains(c, "[store") {
+		t.Errorf("the config file is not in the old format:\n%s", c)
+	}
+}
+
+// A rollback within 0.14 keeps the sectioned config file and finishes as an
+// upgrade does; the backup is made all the same.
+func TestRollbackWithin014KeepsConfig(t *testing.T) {
+	b, _, _ := rollbackBench(t, "0.14.2", "0.14.1")
+	before := configText(t)
+	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.14.1")
+	if code != 0 || !b.holds(t, b.rel.assets["0.14.1"]) {
+		t.Fatalf("upgrade gave %d %q", code, out)
+	}
+	if configText(t) != before || exists(filepath.Join(backupParent(), "config-before-downgrade")) {
+		t.Error("the config file was rewritten")
+	}
+	if len(backupFolders(backupParent())) != 1 {
+		t.Errorf("no backup before the rollback:\n%s", out)
 	}
 }

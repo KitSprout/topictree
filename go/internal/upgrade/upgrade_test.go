@@ -317,3 +317,27 @@ func TestSwapMissingStagedKeepsTarget(t *testing.T) {
 		}
 	}
 }
+
+// Only a regular file holding the marker is an old copy of the program, which
+// a Windows swap may remove to free its aside name; a user's own file of that
+// name, a folder and a link are not.
+func TestIsOldProgram(t *testing.T) {
+	dir := t.TempDir()
+	old := filepath.Join(dir, "topictree.old")
+	mine := filepath.Join(dir, "mine.old")
+	os.WriteFile(old, []byte("xx "+ProgramMarker+" yy"), 0o755)
+	os.WriteFile(mine, []byte("my own notes"), 0o644)
+	os.Mkdir(filepath.Join(dir, "folder.old"), 0o755)
+	if !isOldProgram(old) {
+		t.Error("a file with the marker is not an old program")
+	}
+	for _, p := range []string{mine, filepath.Join(dir, "folder.old"), filepath.Join(dir, "missing.old")} {
+		if isOldProgram(p) {
+			t.Errorf("%s is taken for an old program", p)
+		}
+	}
+	link := filepath.Join(dir, "link.old")
+	if os.Symlink(old, link) == nil && isOldProgram(link) {
+		t.Error("a link to an old program is taken for one")
+	}
+}

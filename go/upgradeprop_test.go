@@ -421,3 +421,13 @@ func TestStatusListsUpgrade(t *testing.T) {
 		t.Error("status dropped the proposal")
 	}
 }
+
+// The staged program's version line is checked against the start of what
+// topictree version prints: the two are one format.
+func TestVersionLineStartsAsStagedCheckWants(t *testing.T) {
+	o, _ := captureStd(t)
+	dispatch("version", nil)
+	if !strings.HasPrefix(o.String(), versionPrefix(version)) || !strings.HasPrefix(versionPrefix("1.2.3"), "topictree 1.2.3 ") {
+		t.Errorf("topictree version prints %q; the staged check wants %q", o.String(), versionPrefix(version))
+	}
+}

@@ -1,6 +1,7 @@
 package userconf
 
 import (
+	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -117,5 +118,68 @@ func TestRenderOld(t *testing.T) {
 	g, old := Parse(text)
 	if !old || storeByName(g, "work").Folder != "/Users/you/topictree/work" || g.Primary() != "work" {
 		t.Errorf("back: %q", g.Pairs())
+	}
+}
+
+// Downgrade writes the sectioned file in the format 0.13.x reads: its store
+// reader finds the stores, the primary store and the short commands; what the
+// old format cannot hold is listed, and the sectioned file is kept in backups.
+func TestDowngradeWritesOldFormat(t *testing.T) {
+	p := home(t)
+	if b, d, err := Downgrade(); err != nil || b != "" || d != nil {
+		t.Fatalf("no config file: %q %q %v", b, d, err)
+	}
+	if _, err := os.Stat(p); !os.IsNotExist(err) {
+		t.Fatal("a missing config file was written")
+	}
+	if err := os.WriteFile(p, []byte(exampleText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	backup, dropped, err := Downgrade()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	text := string(b)
+	stores, primary := registryOf013(strings.Split(text, "\n"))
+	want := []storeEntry013{{"", "/Users/you/topictree/main"}, {"work", "/Users/you/topictree/work"}}
+	if !reflect.DeepEqual(stores, want) || primary != "work" {
+		t.Errorf("0.13.x read stores %+v primary %q from:\n%s", stores, primary, text)
+	}
+	if got := storeCmdsOf013(text); !reflect.DeepEqual(got, map[string]string{"work": "tw"}) {
+		t.Errorf("commands %v", got)
+	}
+	if m := read013(text); m["gh"] != "/opt/homebrew/bin/gh" || m["commit_name:/Users/you/.claude"] != "Your Name" {
+		t.Errorf("keys %v", m)
+	}
+	wantDropped := []string{`[store "main"] confirm_commands`, `[store "work"] confirm_commands`, "[log] usage"}
+	if !reflect.DeepEqual(dropped, wantDropped) {
+		t.Errorf("dropped %q", dropped)
+	}
+	if backup != filepath.Join(filepath.Dir(p), "backups", "config-before-downgrade") {
+		t.Errorf("backup %q", backup)
+	}
+	if kept, err := os.ReadFile(backup); err != nil || string(kept) != exampleText {
+		t.Errorf("the backup holds %q %v", kept, err)
+	}
+	// a file in the old format already is left alone
+	if b, d, err := Downgrade(); err != nil || b != "" || d != nil {
+		t.Errorf("a second downgrade: %q %q %v", b, d, err)
+	}
+	if again, _ := os.ReadFile(p); string(again) != text {
+		t.Error("a second downgrade changed the file")
+	}
+	// 0.14 reads the old file with the same stores and converts it again
+	if _, err := Convert(); err != nil {
+		t.Fatal(err)
+	}
+	g := Load()
+	if storeByName(g, "work").Folder != "/Users/you/topictree/work" || storeByName(g, "main").Folder != "/Users/you/topictree/main" || g.Primary() != "work" {
+		t.Errorf("converted again: %q", g.Pairs())
+	}
+	// a second downgrade keeps the first backup and makes the next one
+	backup, _, err = Downgrade()
+	if err != nil || filepath.Base(backup) != "config-before-downgrade-2" {
+		t.Errorf("the next downgrade's backup %q %v", backup, err)
 	}
 }

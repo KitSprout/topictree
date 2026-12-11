@@ -118,9 +118,9 @@ func firstDiff(a, b []string) string {
 	return ""
 }
 
-// backupFile creates the next free backups/config-before-0.14.0[-N] with the
-// old bytes and returns its path.
-func backupFile(old string) (string, error) {
+// backupFile creates the next free backups/<name>[-N] with the old bytes and
+// returns its path.
+func backupFile(old, base string) (string, error) {
 	dir := filepath.Join(Dir(), "backups")
 	_, serr := os.Stat(dir)
 	made := serr != nil
@@ -134,7 +134,7 @@ func backupFile(old string) (string, error) {
 		}
 	}
 	for n := 1; ; n++ {
-		name := "config-before-0.14.0"
+		name := base
 		if n > 1 {
 			name += "-" + strconv.Itoa(n)
 		}
@@ -207,7 +207,7 @@ func Update(fn func(f *File) error) (backup string, err error) {
 		return "", err
 	}
 	if old {
-		if backup, err = backupFile(text); err != nil {
+		if backup, err = backupFile(text, "config-before-0.14.0"); err != nil {
 			return "", err
 		}
 	}
@@ -244,6 +244,74 @@ func writeTarget(path string) (string, error) {
 // old one, and returns the backup's path, "" when nothing was converted.
 func Convert() (backup string, err error) {
 	return Update(func(*File) error { return nil })
+}
+
+// Downgrade writes the config file in the key=value format of 0.13.x, which
+// finds no store in the sectioned one, for a rollback to that version. Under
+// the config lock it reads the file, renders the old format, parses that back
+// and compares the settings the old format holds; only then is the sectioned
+// file copied to backups/config-before-downgrade[-N] (backup names the copy)
+// and the old text written. dropped lists the settings the old format cannot
+// hold (each store's confirm_commands, the [log] keys). A missing file, or one
+// in the old format already, is left as it is: backup is "".
+func Downgrade() (backup string, dropped []string, err error) {
+	path := Path()
+	if path == "" {
+		return "", nil, os.ErrNotExist
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", nil, err
+	}
+	unlock, err := filelock.Beside(path + ".lock")
+	if err != nil {
+		return "", nil, err
+	}
+	defer unlock()
+	target, err := writeTarget(path)
+	if err != nil {
+		return "", nil, err
+	}
+	if _, err := os.Stat(target); os.IsNotExist(err) {
+		return "", nil, nil
+	}
+	text, err := readText()
+	if err != nil {
+		return "", nil, err
+	}
+	f, old := Parse(text)
+	if old {
+		return "", nil, nil
+	}
+	out, dropped := f.RenderOld()
+	back, _ := Parse(out)
+	if d := firstDiff(oldPairs(f), oldPairs(back)); d != "" {
+		return "", nil, fmt.Errorf("the config file could not be written in the 0.13 format safely: %s", d)
+	}
+	if backup, err = backupFile(text, "config-before-downgrade"); err != nil {
+		return "", nil, err
+	}
+	write := atomicfile.WriteDurable
+	if writeHook != nil {
+		write = writeHook
+	}
+	if err := write(target, []byte(out), 0o644); err != nil {
+		return backup, nil, err
+	}
+	return backup, dropped, nil
+}
+
+// oldPairs is Pairs without what the 0.13 format cannot hold: confirm_commands
+// (which a conversion writes again) and the [log] keys.
+func oldPairs(f *File) []string {
+	var out []string
+	for _, p := range f.Pairs() {
+		parts := strings.SplitN(p, "\x00", 3)
+		if parts[0] == secLog || (strings.HasPrefix(parts[0], "store ") && parts[1] == "confirm_commands") {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 // ConversionProblem is "" for a file in the sectioned format, a missing one
