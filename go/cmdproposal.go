@@ -197,9 +197,9 @@ func proposeCommand(c *userCommand, l launch, args []string, v commandVersion, r
 // printed outside the confirmation text, which keeps its line and byte limits.
 func commandConfirmCovers(word string, ask bool) string {
 	if ask {
-		return "topictree: confirming runs " + word + " with these arguments only; ask: true in its definition proposes every call."
+		return "topictree: confirming runs " + word + " with these arguments only; ask: true in its definition proposes every assistant or job call."
 	}
-	return "topictree: confirming approves this version of " + word + " for any arguments, not only these; to have every call proposed, give its definition ask: true."
+	return "topictree: confirming approves this version of " + word + " for any arguments, not only these; to have every assistant or job call proposed, give its definition ask: true."
 }
 
 const oldCommandProposal = "command proposal %s uses an old format; ask the assistant to run it again"

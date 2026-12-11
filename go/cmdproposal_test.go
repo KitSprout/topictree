@@ -624,9 +624,9 @@ func TestMissingPathTextControlCharacters(t *testing.T) {
 func TestProposalSaysWhatConfirmCovers(t *testing.T) {
 	for _, tc := range []struct{ name, entry, word, covers string }{
 		{"without ask", strings.Replace(strings.Replace(commandProposalEntry, "preview:", "plain:", 1), "  ask: true\n", "", 1), "plain",
-			"topictree: confirming approves this version of plain for any arguments, not only these; to have every call proposed, give its definition ask: true."},
+			"topictree: confirming approves this version of plain for any arguments, not only these; to have every assistant or job call proposed, give its definition ask: true."},
 		{"with ask", commandProposalEntry, "preview",
-			"topictree: confirming runs preview with these arguments only; ask: true in its definition proposes every call."},
+			"topictree: confirming runs preview with these arguments only; ask: true in its definition proposes every assistant or job call."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := commandProposalStore(t, tc.entry)

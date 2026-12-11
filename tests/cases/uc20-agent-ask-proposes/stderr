@@ -8,7 +8,7 @@ argv "sh" "-c" ". ./preview.sh" "preview"
 cwd ".", stdin null
 PATH "/bin:/usr/bin"
 files preview.sh 6a8d85a7ea77
-topictree: confirming runs preview with these arguments only; ask: true in its definition proposes every call.
+topictree: confirming runs preview with these arguments only; ask: true in its definition proposes every assistant or job call.
 topictree confirm <proposal-id> 'store "" "<store>"
 command "preview" from "repository" "commands.yaml"
 program "/bin/sh"
