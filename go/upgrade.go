@@ -2,8 +2,12 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -42,6 +46,15 @@ const (
 )
 
 func cmdUpgrade(args []string) int {
+	if len(args) > 0 && args[0] == "--finish" {
+		// the finishing run, which the upgrade that replaced the program
+		// starts; not for people, and it never takes upgrade.lock, which
+		// that upgrade holds
+		if len(args) != 1 {
+			dieKind(kindUsage, "--finish takes no other option. Nothing done.")
+		}
+		return cmdFinish()
+	}
 	var check, force, backup, explicit bool
 	var want string
 	for i := 0; i < len(args); i++ {
@@ -172,6 +185,7 @@ type upgradeRun struct {
 func (u upgradeRun) run() int {
 	target := mustUpgradeTarget()
 	removeLeftovers(target)
+	removeFinishToken("")
 	reportUpgradeBlocks(upgradeBlockers(), u.force, u.proposal)
 	ctx := context.Background()
 	rel := upgradeRelease()
@@ -401,9 +415,13 @@ func upgradeBackup() {
 	}
 }
 
+// finishTokenWait is how long a finishing run's token is good for.
+const finishTokenWait = 10 * time.Minute
+
 // finishAfterSwap finishes an upgrade once the program file holds the new
-// program. Whatever goes wrong now is said with the steps to finish by hand,
-// and the call ends with exit 1: the program is replaced either way.
+// program: the new program does that, in a run of its own. Whatever goes
+// wrong now is said with the steps to finish by hand, and the call ends with
+// exit 1: the program is replaced either way.
 func finishAfterSwap(target string) (code int) {
 	if upgradeNoFinishHook != nil && upgradeNoFinishHook() {
 		return 0
@@ -411,8 +429,195 @@ func finishAfterSwap(target string) (code int) {
 	defer func() {
 		if r := recover(); r != nil {
 			e, ok := r.(exitErr)
+			if ok && e.msg != "" {
+				fmt.Fprintln(std.err, "topictree: "+e.msg)
+			}
+			say("%s", upgradeManualSteps())
 			if !ok {
 				panic(r)
+			}
+			code = 1
+		}
+	}()
+	return finishByNewProgram(target)
+}
+
+// finishByNewProgram runs target upgrade --finish, which refreshes each store
+// folder's copy of the program, Claude Code's skills and settings, and on
+// Windows the short commands. The run is allowed by a token written in the
+// config folder and passed on its standard input; this process holds no
+// config lock while it runs. Its exit status is the call's. A run that
+// cannot start, that ends without taking the token, or that stops in a way
+// it does not explain itself (exit 1 is a run that said what to do) leaves
+// the steps to finish by hand.
+func finishByNewProgram(target string) int {
+	tok, err := writeFinishToken()
+	if err != nil {
+		say("Could not start the new program's finishing run: %v.", err)
+		say("%s", upgradeManualSteps())
+		return 1
+	}
+	defer removeFinishToken(tok)
+	cmd := exec.Command(target, "upgrade", "--finish")
+	cmd.Stdin = strings.NewReader(tok + "\n")
+	cmd.Stdout, cmd.Stderr = std.say, std.err
+	err = cmd.Run()
+	taken := !finishTokenIs(tok)
+	var ee *exec.ExitError
+	switch {
+	case err == nil && taken:
+		return 0
+	case err != nil && !errors.As(err, &ee):
+		say("Could not run the new program %s to finish the upgrade: %v.", target, err)
+	case !taken:
+		say("The new program %s did not finish the upgrade (%v).", target, finishStatus(err))
+	case ee.ExitCode() == 1:
+		return 1 // it said what is left to do
+	default:
+		say("The new program %s stopped while it finished the upgrade (%v).", target, finishStatus(err))
+	}
+	say("%s", upgradeManualSteps())
+	return 1
+}
+
+// finishStatus says how a finishing run ended.
+func finishStatus(err error) string {
+	if err == nil {
+		return "exit status 0"
+	}
+	return err.Error()
+}
+
+// finishTokenPath is the file of the finishing run's token, "" where the
+// machine has no config folder.
+func finishTokenPath() string {
+	d := userconf.Dir()
+	if d == "" {
+		return ""
+	}
+	return filepath.Join(d, "upgrade-token")
+}
+
+// writeFinishToken writes a new random token, readable by the user alone,
+// in place of any there, and returns it.
+func writeFinishToken() (string, error) {
+	p := finishTokenPath()
+	if p == "" {
+		return "", errors.New("the system names no user config folder")
+	}
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	tok := hex.EncodeToString(b)
+	if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return "", err
+	}
+	_, werr := f.WriteString(tok + "\n")
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr != nil {
+		_ = os.Remove(p)
+		return "", werr
+	}
+	return tok, nil
+}
+
+// readFinishToken is the token file's text and age, err when it is not a
+// plain file that can be read.
+func readFinishToken() (text string, age time.Duration, err error) {
+	p := finishTokenPath()
+	if p == "" {
+		return "", 0, errors.New("the system names no user config folder")
+	}
+	fi, err := os.Lstat(p)
+	if err != nil {
+		return "", 0, err
+	}
+	if !fi.Mode().IsRegular() {
+		return "", 0, fmt.Errorf("%s is not a plain file", p)
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return "", 0, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, 256))
+	if err != nil {
+		return "", 0, err
+	}
+	return strings.TrimSpace(string(b)), time.Since(fi.ModTime()), nil
+}
+
+// finishTokenIs says whether the token file holds tok still.
+func finishTokenIs(tok string) bool {
+	text, _, err := readFinishToken()
+	return err == nil && text == tok
+}
+
+// removeFinishToken removes the token file: the one holding tok, or any
+// ("" for tok), as a leftover of an earlier upgrade.
+func removeFinishToken(tok string) {
+	p := finishTokenPath()
+	if p == "" || (tok != "" && !finishTokenIs(tok)) {
+		return
+	}
+	_ = os.Remove(p)
+}
+
+// cmdFinish is upgrade --finish: it runs only with the token on standard
+// input that the token file holds, written in the last ten minutes, and takes
+// the token, so that it serves one run. A run without it does nothing.
+func cmdFinish() int {
+	if why := takeFinishToken(); why != "" {
+		die("upgrade --finish is run by topictree upgrade itself, once it has replaced the program; %s. Nothing done.", why)
+	}
+	return finishUpgrade()
+}
+
+// takeFinishToken takes the token standard input gives, or says why not.
+func takeFinishToken() string {
+	given := ""
+	if stdinNow() == stdinReads {
+		b, _ := io.ReadAll(io.LimitReader(os.Stdin, 256))
+		given = strings.TrimSpace(string(b))
+	}
+	text, age, err := readFinishToken()
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "no upgrade is finishing"
+	case err != nil:
+		return fmt.Sprintf("its token cannot be read: %v", err)
+	case age > finishTokenWait:
+		removeFinishToken(text)
+		return "the token left is older than ten minutes, and is removed"
+	case given == "" || subtle.ConstantTimeCompare([]byte(given), []byte(text)) != 1:
+		return "standard input does not give the token"
+	}
+	if err := os.Remove(finishTokenPath()); err != nil {
+		return fmt.Sprintf("the token cannot be taken: %v", err)
+	}
+	return ""
+}
+
+// finishUpgrade finishes an upgrade in the program it installed: every
+// saved store folder gets this program for its hooks (the no-downgrade
+// check of a store's own calls does not apply), Claude Code is set up as
+// setup claude does, and on Windows the short commands are renewed. Exit 1
+// when a store's copy, or Claude Code's setup, could not be written: each is
+// named with what does it by hand. A stop on the way says the steps to
+// finish by hand.
+func finishUpgrade() (code int) {
+	defer func() {
+		if r := recover(); r != nil {
+			e, ok := r.(exitErr)
+			if !ok {
+				panic(r) // the upgrade that started this run gives the steps
 			}
 			if e.msg != "" {
 				fmt.Fprintln(std.err, "topictree: "+e.msg)
@@ -421,32 +626,122 @@ func finishAfterSwap(target string) (code int) {
 			code = 1
 		}
 	}()
-	return finishByNewProgram(target)
-}
-
-// finishByNewProgram is where the new program finishes the upgrade: it
-// refreshes each store folder's copy of the program and Claude Code's skills
-// and settings. Until that run is built, the steps are printed for the
-// user to run.
-func finishByNewProgram(target string) int {
-	say("%s", upgradeManualSteps())
+	failed := finishStores()
+	if !finishClaude() {
+		failed = true
+	}
+	if windowsLinks {
+		renewShortCommands()
+	}
+	if failed {
+		return 1
+	}
+	say("The upgrade to topictree %s is finished.", version)
 	return 0
 }
 
-// upgradeManualSteps says how to finish an upgrade by hand.
-func upgradeManualSteps() string {
-	lines := []string{"To finish the upgrade, run with the new program:", "  topictree setup claude"}
+// finishStores refreshes each saved store folder's copy of the program; it
+// says whether one could not be.
+func finishStores() (failed bool) {
+	self, err := os.Executable()
+	if err != nil {
+		die("cannot tell where this program's file is: %v", err)
+	}
+	data, err := os.ReadFile(self)
+	if err != nil {
+		die("cannot read this program's file %s: %v", self, err)
+	}
 	stores, _ := registry()
 	for _, s := range stores {
 		if !isStoreFolder(s.dir) {
+			say("Store %s: %s holds no store folder topictree init set up; nothing to refresh there.", s.name, s.dir)
 			continue
 		}
-		host, _ := git("-C", s.dir, "config", "--local", "--get", "topictree.host")
-		if host == "" {
-			host = "<name>"
+		if err := refreshBinaryAt(s.dir, data, binaryStamp()); err != nil {
+			say("Store %s: could not give its hooks topictree %s (%v); %s does it.", s.name, version, err, initStoreLine(s))
+			failed = true
+			continue
 		}
-		lines = append(lines, fmt.Sprintf("  topictree init --store %s --host %s", s.name, host))
+		say("Store %s: its hooks run topictree %s now.", s.name, version)
 	}
+	return failed
+}
+
+// initStoreLine is the init that sets a store's folder up again.
+func initStoreLine(s storeEntry) string {
+	host, _ := git("-C", s.dir, "config", "--local", "--get", "topictree.host")
+	if !hostOK(host) {
+		host = "<name>"
+	}
+	return "topictree init --store " + s.name + " --host " + host
+}
+
+// finishClaude is setup claude, where Claude Code's folder exists; it says
+// whether that went through.
+func finishClaude() (ok bool) {
+	d := claudeDir()
+	if d == "" || !isDir(d) {
+		if d == "" {
+			d = "~/.claude"
+		}
+		say("Claude Code not found (%s does not exist); Claude Code skill setup skipped. Run topictree setup claude after installing it (and after topictree init on a new machine).", d)
+		return true
+	}
+	if stores, _ := registry(); len(stores) == 0 && os.Getenv(storeDirEnv) == "" {
+		say("No store is saved on this machine, so Claude Code is left as it is; run topictree setup claude after topictree init.")
+		return true
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			e, isExit := r.(exitErr)
+			if !isExit {
+				panic(r)
+			}
+			say("Claude Code: %s Run topictree setup claude once that is mended.", e.msg)
+			ok = false
+		}
+	}()
+	setupClaude("")
+	return true
+}
+
+// renewShortCommands renews tt and the stores' short commands that are
+// left on the program the upgrade replaced; a missing one is init's to make.
+func renewShortCommands() {
+	for _, w := range shortCmdWords() {
+		f := cmdFile(w)
+		if _, err := os.Lstat(f); err != nil || (!isOurs(f) && !staleOurs(f)) {
+			continue
+		}
+		what := "<command> … works in the primary store"
+		for name, word := range storeCmdsOf() {
+			if word == w {
+				what = "<command> … works in store " + name
+			}
+		}
+		makeCmd(w, what)
+	}
+}
+
+// upgradeManualSteps says how to finish an upgrade by hand. It never stops
+// the call: a config file that cannot be read gives the general step.
+func upgradeManualSteps() string {
+	lines := []string{"To finish the upgrade, run with the new program:", "  topictree setup claude"}
+	var stores []string
+	func() {
+		defer func() {
+			if recover() != nil {
+				stores = []string{"  topictree init --store <name> --host <name>, for each store this machine saves"}
+			}
+		}()
+		saved, _ := registry()
+		for _, s := range saved {
+			if isStoreFolder(s.dir) {
+				stores = append(stores, "  "+initStoreLine(s))
+			}
+		}
+	}()
+	lines = append(lines, stores...)
 	lines = append(lines, "Should the new program not run, the installer puts a release in place: "+installerCmd)
 	return strings.Join(lines, "\n")
 }

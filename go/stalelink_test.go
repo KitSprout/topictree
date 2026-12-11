@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -57,7 +58,7 @@ func TestRenewStaleLink(t *testing.T) {
 	if err := os.WriteFile(f, []byte(testMarker+" old"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := renewStaleLink(f, self); err != nil {
+	if _, err := renewStaleLink(f, self); err != nil {
 		t.Fatal(err)
 	}
 	a, err1 := os.Stat(f)
@@ -87,7 +88,7 @@ func TestRenewStaleLinkRestoresTheOriginalOnFailure(t *testing.T) {
 	if err := os.WriteFile(f, []byte(old), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := renewStaleLink(f, missing); err == nil {
+	if _, err := renewStaleLink(f, missing); err == nil {
 		t.Fatal("linking a missing file did not fail")
 	}
 	got, err := os.ReadFile(f)
@@ -113,7 +114,7 @@ func TestRenewStaleLinkKeepsAnUsersOldFile(t *testing.T) {
 	if err := os.WriteFile(mine, []byte("my own notes"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := renewStaleLink(f, self); err != nil {
+	if _, err := renewStaleLink(f, self); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := os.ReadFile(mine); err != nil || string(b) != "my own notes" {
@@ -142,7 +143,7 @@ func TestRenewStaleLinkReplacesAnEarlierTopicTreeOldFile(t *testing.T) {
 	if err := os.WriteFile(f+".old", []byte(testMarker+" older"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := renewStaleLink(f, self); err != nil {
+	if _, err := renewStaleLink(f, self); err != nil {
 		t.Fatal(err)
 	}
 	if ents, _ := filepath.Glob(f + ".old*"); len(ents) != 0 {
@@ -203,4 +204,53 @@ func TestMarkerWithinLimit(t *testing.T) {
 	if markerWithin(bytes.NewReader([]byte("nothing")), 100) {
 		t.Error("no marker, yet found")
 	}
+}
+
+// Renewing a short command makes a symbolic link where one can be made (on
+// Windows, with Developer Mode), and a hard link where it cannot.
+func TestRenewTriesSymlinkFirst(t *testing.T) {
+	windowsLinks = true
+	t.Cleanup(func() { windowsLinks = runtime.GOOS == "windows" })
+	stale := func(t *testing.T) (f, self string) {
+		d := t.TempDir()
+		self = filepath.Join(d, "self")
+		if err := os.WriteFile(self, []byte(testMarker+" new"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		f = filepath.Join(d, "tt")
+		if err := os.WriteFile(f, []byte(testMarker+" old"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return f, self
+	}
+	t.Run("symbolic link", func(t *testing.T) {
+		needSymlink(t)
+		f, self := stale(t)
+		how, err := renewStaleLink(f, self)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fi, err := os.Lstat(f)
+		if err != nil || fi.Mode()&os.ModeSymlink == 0 || how != "a link" {
+			t.Errorf("not a symbolic link (%q): %v %v", how, fi, err)
+		}
+		if to, _ := os.Readlink(f); to != self {
+			t.Errorf("the link leads to %q", to)
+		}
+	})
+	t.Run("hard link", func(t *testing.T) {
+		was := makeSymlink
+		makeSymlink = func(string, string) error { return &os.LinkError{Op: "symlink", Err: os.ErrPermission} }
+		t.Cleanup(func() { makeSymlink = was })
+		f, self := stale(t)
+		how, err := renewStaleLink(f, self)
+		if err != nil {
+			t.Skipf("no hard link here: %v", err)
+		}
+		fi, err := os.Lstat(f)
+		sf, _ := os.Stat(self)
+		if err != nil || fi.Mode()&os.ModeSymlink != 0 || !os.SameFile(fi, sf) || !strings.HasPrefix(how, "a hard link") {
+			t.Errorf("not a hard link to self (%q): %v %v", how, fi, err)
+		}
+	})
 }

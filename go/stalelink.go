@@ -64,12 +64,42 @@ func removeOldAsides(f string) (left bool) {
 	return left
 }
 
-// renewStaleLink replaces the file f (a hard link left on an older topictree)
-// with a hard link to self: f moves aside under a free name (f.old, or the
-// next when the user has a file of that name), the link is made, and the old
-// file is removed (left for a later run when Windows holds it open). When the
-// link cannot be made, f is put back.
-func renewStaleLink(f, self string) error {
+// makeSymlink makes a symbolic link; a variable, so that a test can have it
+// fail as Windows does for a user without the right.
+var makeSymlink = os.Symlink
+
+// hardLinkHow is how makeCmd and renewStaleLink describe a hard link.
+const hardLinkHow = "a hard link (topictree upgrade renews it; after replacing the program another way, run topictree init again)"
+
+// linkTo makes f lead to self: a symbolic link where one can be made (on
+// Windows that needs Developer Mode or a right few users have), else a hard
+// link where hard says so. how says which.
+func linkTo(self, f string, hard bool) (how string, err error) {
+	err = makeSymlink(self, f)
+	if err == nil {
+		return "a link", nil
+	}
+	if hard {
+		if err = os.Link(self, f); err == nil {
+			return hardLinkHow, nil
+		}
+	}
+	return "", err
+}
+
+// renewStaleLink replaces the file f (a short command left on another
+// topictree: on Windows, a hard link) with a link to self, a symbolic one
+// where it can be made, else a hard one: f moves aside under a free name
+// (f.old, or the next when the user has a file of that name), the link is
+// made, and the old file is removed (left for a later run when Windows holds
+// it open). When no link can be made, f is put back. how says which link.
+func renewStaleLink(f, self string) (how string, err error) {
+	if fi, err := os.Stat(self); err != nil || !fi.Mode().IsRegular() {
+		if err == nil {
+			err = fmt.Errorf("%s is not a file", self)
+		}
+		return "", err
+	}
 	aside := ""
 	for _, a := range asideNames(f) {
 		_, err := os.Lstat(a)
@@ -79,17 +109,18 @@ func renewStaleLink(f, self string) error {
 		}
 	}
 	if aside == "" {
-		return fmt.Errorf("every name %s.old… is taken", f)
+		return "", fmt.Errorf("every name %s.old… is taken", f)
 	}
 	if err := os.Rename(f, aside); err != nil {
-		return err
+		return "", err
 	}
-	if err := os.Link(self, f); err != nil {
+	how, err = linkTo(self, f, true)
+	if err != nil {
 		if rerr := os.Rename(aside, f); rerr != nil {
-			return fmt.Errorf("%v; and %s could not be put back (%v): it is at %s", err, f, rerr, aside)
+			return "", fmt.Errorf("%v; and %s could not be put back (%v): it is at %s", err, f, rerr, aside)
 		}
-		return err
+		return "", err
 	}
 	_ = os.Remove(aside)
-	return nil
+	return how, nil
 }

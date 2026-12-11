@@ -33,6 +33,9 @@ Claude Code: took out of the permissions lists of <run>/claude/settings.json:
   deny: Edit(/<store>/.git/**)
   deny: Edit(/<store>.worktrees/*/.git)
   deny: Edit(/<run>/home/Library/Application Support/topictree/proposals/**)
+  deny: Edit(/<program>)
+  deny: Edit(/<run>/links/tt)
+  deny: Edit(/<run>/links/ttm)
 The file as it was is kept in <run>/claude/settings.json.topictree-backup-20261127-013000.
 Left for the user to do by hand:
   delete the store folder <store>, and <store>.worktrees and <store>.key where they are there;

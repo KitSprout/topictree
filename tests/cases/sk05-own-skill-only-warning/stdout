@@ -23,5 +23,7 @@ Claude Code: would add to the permissions lists of <run>/claude/settings.json:
   deny: Edit(/<store>/.git/**)
   deny: Edit(/<store>.worktrees/*/.git)
   deny: Edit(/<user-config>/topictree/proposals/**)
+  deny: Edit(/<program>)
+  deny: Edit(/<run>/links/tt)
 Run topictree setup claude to update those permissions.
 A new Claude Code session loads the skill.

@@ -74,7 +74,8 @@ func rulesFor(copy string) permissionRules {
 // deinit. Edits of the local commands file, of TopicTree's config file and of
 // chat.yaml (whose run: names a program chat starts) ask too, and Claude
 // Code's editing tools never edit the machine proposals folder in the config
-// folder.
+// folder, the program file, or the links of tt and the stores' short
+// commands.
 func sharedRules() permissionRules {
 	r := permissionRules{
 		Ask: []string{"Bash(topictree confirm *)", "Bash(topictree init *)", "Bash(topictree setup *)", "Bash(topictree identity *)", "Bash(topictree deinit *)"},
@@ -93,6 +94,17 @@ func sharedRules() permissionRules {
 				}
 			}
 			r.Deny = append(r.Deny, "Edit("+rulePath(filepath.Dir(path))+"/proposals/**)")
+		}
+	}
+	// The program file and the short commands' links: what runs as topictree
+	if prog := programFile(); prog != "" {
+		r.Deny = append(r.Deny, "Edit("+rulePath(prog)+")")
+	}
+	if linkDir() != "" {
+		for _, w := range shortCmdWords() {
+			if f, err := filepath.Abs(cmdFile(w)); err == nil {
+				r.Deny = append(r.Deny, "Edit("+rulePath(f)+")")
+			}
 		}
 	}
 	return r

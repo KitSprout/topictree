@@ -397,6 +397,7 @@ type initPlan struct {
 	oldCmd   string // the short command it had, when --cmd gives another
 	rename   string // the name the folder is saved under, when its topictree.yaml now names it another
 	cmdNote  string // why the store gets no short command, when its default word is taken
+	cmdKept  bool   // the store keeps its saved word, whose link init does not make
 	saved    bool   // the folder is saved already: init runs on it again
 	// heldNoStore: the folder held no store folder before this run began (no
 	// clone, no setup yet); not the clone a run makes. Its section is written
@@ -502,10 +503,12 @@ func (p *initPlan) planCmd(word, left string) {
 			// the store's saved word stays; only the link is not made
 			if strings.HasSuffix(why, " on the PATH is another program") {
 				p.cmdNote = fmt.Sprintf("note: store %s keeps its short command %s, and %s, so %s runs that one; init makes no link (choose another with --cmd <word>).", p.name, word, why, word)
+				p.cmdKept = true
 				return
 			}
 			if strings.HasSuffix(why, " is there and is not topictree") {
 				p.cmdNote = fmt.Sprintf("note: store %s keeps its short command %s, and %s; init makes no link (choose another with --cmd <word>).", p.name, word, why)
+				p.cmdKept = true
 				return
 			}
 		}
@@ -640,14 +643,18 @@ func (p initPlan) save(dir string) {
 	if saved && p.cmdNote != "" {
 		say("%s", p.cmdNote)
 	}
-	if saved && p.cmd != "" {
+	// tt is made or renewed also when the store keeps a word whose link
+	// init does not make
+	if saved && (p.cmd != "" || p.cmdKept) {
 		if p.oldCmd != "" && isOurs(cmdFile(p.oldCmd)) {
 			_ = os.Remove(cmdFile(p.oldCmd))
 		}
 		if primaryCmdFree() {
 			makeCmd(primaryCmd, "<command> … works in the primary store")
 		}
-		makeCmd(p.cmd, "<command> … works in store "+p.name)
+		if p.cmd != "" {
+			makeCmd(p.cmd, "<command> … works in store "+p.name)
+		}
 	}
 	stores, primary := registry()
 	if saved && p.primary {
@@ -1029,6 +1036,37 @@ func selfPath() string {
 	return self
 }
 
+// programFile is the file of the topictree program this call runs (see
+// programFileOf), "" when it cannot be told.
+func programFile() string { return programFileOf(selfPath()) }
+
+// programFileOf is the program file of the program at self: self, or, for a
+// short command that is a file of its own (a hard link on Windows), the
+// topictree file beside it that it is.
+func programFileOf(self string) string {
+	if self == "" {
+		return ""
+	}
+	if p := filepath.Join(filepath.Dir(self), binaryName()); p != self && samePathFile(p, self) {
+		return p
+	}
+	return self
+}
+
+// shortCmdWords are tt and the short commands the config file names, sorted.
+func shortCmdWords() []string {
+	var words []string
+	if userconf.Path() != "" {
+		for _, w := range storeCmdsOf() {
+			if w != primaryCmd && !slices.Contains(words, w) {
+				words = append(words, w)
+			}
+		}
+	}
+	sort.Strings(words)
+	return append([]string{primaryCmd}, words...)
+}
+
 // cmdFile is where a short command's link lies.
 func cmdFile(word string) string {
 	if runtime.GOOS == "windows" {
@@ -1195,8 +1233,9 @@ func makeCmd(word, what string) {
 	}
 	self := selfPath()
 	if staleOurs(f) {
-		// a hard link left on an older topictree: renew it
-		if err := renewStaleLink(f, self); err != nil {
+		// a short command left on another topictree: renew it
+		how, err := renewStaleLink(f, self)
+		if err != nil {
 			say("note: could not renew the command %s in %s (%v); %s works without it.", word, filepath.Dir(f), err, "topictree")
 			return
 		}
@@ -1204,18 +1243,12 @@ func makeCmd(word, what string) {
 		if removeOldAsides(f) {
 			more = " (the old file, which Windows holds open, is removed by a later init)"
 		}
-		say("Renewed the command %s, a hard link to topictree in %s: %s %s%s.", word, filepath.Dir(f), word, what, more)
+		say("Renewed the command %s, %s to topictree in %s: %s %s%s.", word, how, filepath.Dir(f), word, what, more)
 		return
 	}
-	how := "a link"
-	err := os.Symlink(self, f)
-	if err != nil && windowsLinks {
-		// a symbolic link needs a right Windows gives few users: a hard link,
-		// which an update of topictree leaves on the old program
-		if err = os.Link(self, f); err == nil {
-			how = "a hard link (after an update of topictree, run topictree init again to renew it)"
-		}
-	}
+	// a symbolic link needs a right Windows gives few users: there, a hard
+	// link, which a program replaced another way leaves on the old program
+	how, err := linkTo(self, f, windowsLinks)
 	if err != nil {
 		say("note: could not make the command %s in %s (%v); %s works without it.", word, filepath.Dir(f), err, "topictree")
 		return
@@ -1395,6 +1428,11 @@ func deinitClaude(dir, name, word string, last bool) {
 	if word != "" {
 		w := shortCmdEntries(word)
 		drop.Allow, drop.Ask = append(drop.Allow, w.Allow...), append(drop.Ask, w.Ask...)
+		if word != primaryCmd {
+			if f, err := filepath.Abs(cmdFile(word)); err == nil {
+				drop.Deny = append(drop.Deny, "Edit("+rulePath(f)+")")
+			}
+		}
 	}
 	if last {
 		// The shared rules (including the local commands and config file Edit

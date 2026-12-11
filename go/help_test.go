@@ -115,6 +115,8 @@ func TestHelpComplete(t *testing.T) {
 		switch o {
 		case "--help", "--version":
 			continue // the commands' other spellings
+		case "--finish":
+			continue // upgrade's own finishing run, which the new program does; not for people
 		}
 		if !explained[o] {
 			missing = append(missing, o+" ("+strings.Join(files, ", ")+")")
@@ -124,8 +126,12 @@ func TestHelpComplete(t *testing.T) {
 	for _, m := range missing {
 		t.Errorf("an option the code takes is not in the help: %s", m)
 	}
-	// The old names are gone from the help.
+	// The old names are gone from the help, and upgrade's finishing run is
+	// not offered to people.
 	details := helpDetails(helpTable)
+	if strings.Contains(details, "--finish") {
+		t.Error("the help names upgrade --finish")
+	}
 	for _, old := range []string{"topictree decide", "topictree note", "topictree todo", "topictree topics", "topictree kinds", "topictree set ", "topictree done", "topictree tests", "entry add", "--closed", "--key", "--state <s>"} {
 		if strings.Contains(details, old) {
 			t.Errorf("the help still names %q", old)

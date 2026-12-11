@@ -532,3 +532,55 @@ func TestStaleStatusShadowed(t *testing.T) {
 		t.Errorf("ttm line: %q", lines[1])
 	}
 }
+
+// A store that saved a short command keeps it when a file that is not
+// topictree lies where its link goes: init makes no link and says so.
+func TestPlanCmdKeepsSavedWordOverAFile(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	isolateLinks(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv(storeDirEnv, "")
+	a := storeFolderAt(t, filepath.Join(t.TempDir(), "a"))
+	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\ncommand = ttm\nconfirm_commands = on\n")
+	if err := os.WriteFile(cmdFile("ttm"), []byte("my own script\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var p initPlan
+	if msg := refusalOf(t, func() { p = planInit(a, false, "", true, false, false, "", "") }); msg != "" {
+		t.Fatalf("refused: %s", msg)
+	}
+	want := "note: store main keeps its short command ttm, and " + cmdFile("ttm") + " is there and is not topictree; init makes no link (choose another with --cmd <word>)."
+	if p.cmd != "" || p.cmdNote != want {
+		t.Errorf("plan cmd %q, note %q; want note %q", p.cmd, p.cmdNote, want)
+	}
+}
+
+// A store that keeps its saved word without a link still gets tt made, or
+// renewed, by that run of init.
+func TestSaveMakesTtWhenTheWordIsKept(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	isolateLinks(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv(storeDirEnv, "")
+	a := storeFolderAt(t, filepath.Join(t.TempDir(), "a"))
+	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\ncommand = ttm\nconfirm_commands = on\n")
+	if err := os.WriteFile(cmdFile("ttm"), []byte("my own script\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var p initPlan
+	if msg := refusalOf(t, func() { p = planInit(a, false, "", true, false, false, "", "") }); msg != "" {
+		t.Fatalf("refused: %s", msg)
+	}
+	out := stdoutOf(t, "", func() { p.save(a) })
+	if !isOurs(cmdFile("tt")) {
+		t.Errorf("tt was not made; said:\n%s", out)
+	}
+	if b, _ := os.ReadFile(cmdFile("ttm")); string(b) != "my own script\n" {
+		t.Errorf("the user's file was changed: %q", b)
+	}
+	if !strings.Contains(out, "keeps its short command ttm") || !strings.Contains(out, "Made the command tt,") {
+		t.Errorf("said:\n%s", out)
+	}
+}

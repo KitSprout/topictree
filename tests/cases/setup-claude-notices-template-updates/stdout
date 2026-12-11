@@ -27,6 +27,8 @@ Claude Code: would add to the permissions lists of <run>/claude/settings.json:
   deny: Edit(/<store>/.git/**)
   deny: Edit(/<store>.worktrees/*/.git)
   deny: Edit(/<user-config>/topictree/proposals/**)
+  deny: Edit(/<program>)
+  deny: Edit(/<run>/links/tt)
 skills/decisions.md: the shipped template differs from base 0.10.0; topictree skill diff decisions compares it with your copy.
 --- skills/base/decisions.md
 +++ shipped decisions.md

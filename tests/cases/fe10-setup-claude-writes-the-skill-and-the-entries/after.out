@@ -16,6 +16,8 @@ deny: Edit(/<store>.key/**)
 deny: Edit(/<store>/.git/**)
 deny: Edit(/<store>.worktrees/*/.git)
 deny: Edit(/<run>/home/Library/Application Support/topictree/proposals/**)
+deny: Edit(/<program>)
+deny: Edit(/<run>/links/tt)
 .sources
 SKILL.md
 VERSION

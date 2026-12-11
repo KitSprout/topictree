@@ -1234,8 +1234,6 @@ State.refresh3:
 State.refreshBinary:
     topictree
     cannot write in %s: %v
-     
-    /
     binary-version
     \n
 State.remoteNeverHeld:
@@ -2133,6 +2131,9 @@ binaryName:
     windows
     topictree.exe
     topictree
+binaryStamp:
+     
+    /
 boxLines:
       
     - [ ] 
@@ -2952,6 +2953,8 @@ cmdFind:
     find: --topic '%s' is not in this store's tree; topictree settings prints the tree's values, and topictree find --kind topic lists the open topics%s
     topictree: 
     topictree: find: --where %s left out: %s\n
+cmdFinish:
+    upgrade --finish is run by topictree upgrade itself, once it has replaced the program; %s. Nothing done.
 cmdFix:
     topictree fix
      <id of the note> <<'EOF' (the correction: a summary line, then more lines if needed) EOF
@@ -3399,9 +3402,6 @@ cmdSetup:
     --check
     --skills
     usage: %s
-    no TopicTree store folder at %s; run: topictree init --host <name> --remote <url> --branch <branch>
-    topictree setup claude
-    Nothing changed.
     topictree setup does not take %s; usage: %s
 cmdSkill:
     list
@@ -3427,6 +3427,7 @@ cmdSkill:
 cmdStatus:
     --json
     usage: topictree status [--json] | topictree status <proposal id>
+    windows
     %s
     not set
     topictree %s (source %s); store folder: %s (from %s); host: %s; branch: %s
@@ -3617,6 +3618,8 @@ cmdUpdate:
     %s: a value holds no line break and no tab. Nothing written.
     %s is both given a value and cleared; give it once. Nothing written.
 cmdUpgrade:
+    --finish
+    --finish takes no other option. Nothing done.
     --check
     --force
     --backup
@@ -4293,6 +4296,7 @@ definitionOK:
 deinitClaude:
     Read(
     Edit(
+    )
     settings.json
     note: could not take the store's permission entries out of %s (%v); the user removes them.
     Claude Code: took out of the permissions lists of %s:
@@ -4804,7 +4808,19 @@ finishAfterSwap:
     topictree: 
     %s
 finishByNewProgram:
+    Could not start the new program's finishing run: %v.
     %s
+    upgrade
+    --finish
+    \n
+    Could not run the new program %s to finish the upgrade: %v.
+    The new program %s did not finish the upgrade (%v).
+    The new program %s stopped while it finished the upgrade (%v).
+finishClaude:
+    ~/.claude
+    Claude Code not found (%s does not exist); Claude Code skill setup skipped. Run topictree setup claude after installing it (and after topictree init on a new machine).
+    No store is saved on this machine, so Claude Code is left as it is; run topictree setup claude after topictree init.
+    Claude Code: %s Run topictree setup claude once that is mended.
 finishMerge:
     diff
     --name-only
@@ -4827,6 +4843,20 @@ finishMerge:
     HEAD
     topictree-merging
     Merged %s into %s in worktree %s.
+finishStatus:
+    exit status 0
+finishStores:
+    cannot tell where this program's file is: %v
+    cannot read this program's file %s: %v
+    Store %s: %s holds no store folder topictree init set up; nothing to refresh there.
+    Store %s: could not give its hooks topictree %s (%v); %s does it.
+    Store %s: its hooks run topictree %s now.
+finishTokenPath:
+    upgrade-token
+finishUpgrade:
+    topictree: 
+    %s
+    The upgrade to topictree %s is finished.
 fionread:
     darwin
     linux
@@ -5277,6 +5307,8 @@ handChanges:
     removed
     changed
     archive
+hardLinkHow:
+    a hard link (topictree upgrade renews it; after replacing the program another way, run topictree init again)
 hasDisclosure:
     \n
     🤖 Written by an AI assistant (
@@ -6309,6 +6341,15 @@ initPlan.save:
     Store %s is this machine's primary store now, in place of store %s: a command that names no store works in it.
     Store %s is this machine's primary store: a command that names no store works in it.
     This machine has %d stores and no primary store, so a command that names none is refused: add --store <name> after the command word, or make one the primary (topictree init --store <name> --host <its host name> --primary).
+initStoreLine:
+    -C
+    config
+    --local
+    --get
+    topictree.host
+    <name>
+    topictree init --store 
+     --host 
 initTempPrefix:
     .topictree-init-
 initUsage:
@@ -6737,6 +6778,8 @@ linkFiles.look:
     ..
     ../
     .md
+linkTo:
+    a link
 linksIn:
     \n
      \t
@@ -7255,9 +7298,7 @@ makeCmd:
     note: could not renew the command %s in %s (%v); %s works without it.
     topictree
      (the old file, which Windows holds open, is removed by a later init)
-    Renewed the command %s, a hard link to topictree in %s: %s %s%s.
-    a link
-    a hard link (after an update of topictree, run topictree init again to renew it)
+    Renewed the command %s, %s to topictree in %s: %s %s%s.
     note: could not make the command %s in %s (%v); %s works without it.
     Made the command %s, %s to topictree in %s: %s %s.
 makeUpgradeBackup:
@@ -9418,6 +9459,9 @@ readDiskCommandsFile:
 readEOLFields:
     \x00
     \t
+readFinishToken:
+    the system names no user config folder
+    %s is not a plain file
 readKept:
     %s is a folder: name the files to check in. Nothing written.
     %v. Nothing written.
@@ -9659,6 +9703,12 @@ refiledKeys:
 refiledKinds:
     decision
     note
+refreshBinaryAt:
+    .git
+    %s has no .git folder
+    topictree
+    binary-version
+    \n
 refusalLines:
     rec-node
     topic
@@ -9748,7 +9798,11 @@ renameLine:
     now names it 
     now gives it no name, which makes it store main
     store %s's %s %s; topictree init --store %s --host %s renames it here (the folder stays where it is).
+renewShortCommands:
+    <command> … works in the primary store
+    <command> … works in store 
 renewStaleLink:
+    %s is not a file
     every name %s.old… is taken
     %v; and %s could not be put back (%v): it is at %s
 renumber:
@@ -10210,6 +10264,11 @@ settingsTrouble:
     ; every store needs one, with owners.
     %s is of format %s, newer than this topictree understands.
      names no owners.
+setupClaude:
+    --check
+    no TopicTree store folder at %s; run: topictree init --host <name> --remote <url> --branch <branch>
+    topictree setup claude
+    Nothing changed.
 setupUsage:
     topictree setup claude [--check | --skills] | setup key
 shapeOf:
@@ -10840,6 +10899,12 @@ syncStopJSON:
     ,"not_taken_in":
     ,"newer_format":
     }
+takeFinishToken:
+    no upgrade is finishing
+    its token cannot be read: %v
+    the token left is older than ten minutes, and is removed
+    standard input does not give the token
+    the token cannot be taken: %v
 takeStoreOpt:
     --
     --store needs a store's name (topictree status lists this machine's stores). Nothing written.
@@ -11311,13 +11376,8 @@ upgradeMadeLayout:
 upgradeManualSteps:
     To finish the upgrade, run with the new program:
       topictree setup claude
-    -C
-    config
-    --local
-    --get
-    topictree.host
-    <name>
-      topictree init --store %s --host %s
+      topictree init --store <name> --host <name>, for each store this machine saves
+      
     Should the new program not run, the installer puts a release in place: 
     \n
 upgradeProposal.confirmLine:
@@ -11888,6 +11948,9 @@ worktreePush:
     Pushed %s (%s commit(s) beyond %s). Next: topictree pr create %s.
 worktreeWay:
     make the change in a worktree (topictree worktree add <name>), where the user's merge of the pull request confirms it
+writeFinishToken:
+    the system names no user config folder
+    \n
 writeFix:
     rec-cycle
     name another home.
@@ -12054,7 +12117,7 @@ internal/upgrade/upgrade.go: bytes context crypto/sha256 crypto/tls encoding/hex
 internal/upgrade/swap_unix.go: fmt os path/filepath topictree/internal/atomicfile
 internal/upgrade/swap_windows.go: fmt os path/filepath topictree/internal/atomicfile
 internal/upgrade/hooks_upgradetest.go: os
-upgrade.go: context errors fmt io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
+upgrade.go: context crypto/rand crypto/subtle encoding/hex errors fmt io io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
 upgradecheck.go: errors fmt io/fs os path/filepath strings
 upgrade_hooks_upgradetest.go: os
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
@@ -12070,7 +12133,7 @@ linkcheck.go: fmt io/fs net/url os path path/filepath regexp sort strings
 lists.go: sort strconv strings
 listwrite.go: errors fmt io io/fs os path path/filepath sort strings topictree/internal/atomicfile topictree/internal/gitrun
 lookups.go: sort strconv strings unicode
-main.go: fmt io os os/exec path/filepath strconv strings time topictree/internal/gitrun topictree/internal/userconf
+main.go: fmt io os os/exec path/filepath runtime strconv strings time topictree/internal/gitrun topictree/internal/userconf
 modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strings
 names.go: regexp strings
 pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp slices sort strconv strings unicode/utf8

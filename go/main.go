@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -370,6 +371,11 @@ func cmdStatus(args []string) {
 		return
 	case len(args) > 1:
 		die("usage: topictree status [--json] | topictree status <proposal id>")
+	}
+	if runtime.GOOS == "windows" {
+		// the old program an upgrade moved aside, which Windows held open
+		// while it ran
+		removeOldAsides(programFile())
 	}
 	// the machine's upgrade proposal, before the store is set up: it shows on
 	// a machine with no store or no primary store too

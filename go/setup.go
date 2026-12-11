@@ -34,32 +34,38 @@ func cmdSetup(args []string) {
 		} else if len(args) != 1 {
 			die("usage: %s", setupUsage)
 		}
-		if mode == "--check" {
-			sayWouldConvert()
-		} else {
-			convertConfig()
-		}
-		stores := skillStores("")
-		copy := ""
-		if len(stores) == 0 || os.Getenv(storeDirEnv) != "" || callStore.given {
-			copy = copyPath()
-			if !isStoreFolder(copy) {
-				die("no TopicTree store folder at %s; run: topictree init --host <name> --remote <url> --branch <branch>", copy)
-			}
-			stores = skillStores(copy)
-		} else {
-			copy = stores[0].dir
-			if c := chooseStore(); c.err == "" {
-				copy = c.dir
-			}
-		}
-		d := claudeConfigFolder("topictree setup claude", "Nothing changed.")
-		claudeSetup(d, stores, machineRules(copy), mode)
+		setupClaude(mode)
 	case len(args) == 1:
 		die("topictree setup does not take %s; usage: %s", args[0], setupUsage)
 	default:
 		die("usage: %s", setupUsage)
 	}
+}
+
+// setupClaude is topictree setup claude, with --check or --skills as mode
+// ("" for neither).
+func setupClaude(mode string) {
+	if mode == "--check" {
+		sayWouldConvert()
+	} else {
+		convertConfig()
+	}
+	stores := skillStores("")
+	copy := ""
+	if len(stores) == 0 || os.Getenv(storeDirEnv) != "" || callStore.given {
+		copy = copyPath()
+		if !isStoreFolder(copy) {
+			die("no TopicTree store folder at %s; run: topictree init --host <name> --remote <url> --branch <branch>", copy)
+		}
+		stores = skillStores(copy)
+	} else {
+		copy = stores[0].dir
+		if c := chooseStore(); c.err == "" {
+			copy = c.dir
+		}
+	}
+	d := claudeConfigFolder("topictree setup claude", "Nothing changed.")
+	claudeSetup(d, stores, machineRules(copy), mode)
 }
 
 // convertConfig brings an old-format config file to the sectioned format, as

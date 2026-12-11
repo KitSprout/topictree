@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 	"topictree/internal/filelock"
 	"topictree/internal/upgrade"
 	"topictree/internal/userconf"
@@ -757,5 +758,265 @@ func TestUpgradeProposalKeepsBackupFlag(t *testing.T) {
 	}
 	if b, err := os.ReadFile(filepath.Join(backupParent(), got[0], "config")); err != nil || !strings.Contains(string(b), "/k") {
 		t.Errorf("the backup's config: %q %v", b, err)
+	}
+}
+
+// finishStore is a store folder init could have set up, saved as name, with
+// the settings setup claude reads.
+func finishStore(t *testing.T, name string) string {
+	t.Helper()
+	dir := blockerStore(t, name)
+	putTestFile(t, filepath.Join(dir, settingsFile), "format: 3\nowners: [owner@example.invalid]\n")
+	return dir
+}
+
+// stdinHolds gives the call a standard input that reads s.
+func stdinHolds(t *testing.T, s string) {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "stdin")
+	if err := os.WriteFile(p, []byte(s), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := os.Stdin
+	os.Stdin = f
+	t.Cleanup(func() { os.Stdin = was; f.Close() })
+}
+
+// putToken writes the finishing run's token file, made age ago.
+func putToken(t *testing.T, text string, age time.Duration) {
+	t.Helper()
+	p := finishTokenPath()
+	putTestFile(t, p, text)
+	when := time.Now().Add(-age)
+	if err := os.Chtimes(p, when, when); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// finishMachine is a machine running topictree <running> with Claude Code's
+// folder and a links folder of its own.
+func finishMachine(t *testing.T, running string) (claude string) {
+	t.Helper()
+	upgradeMachine(t, running)
+	claude = t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	t.Setenv("TT_TEST_LINK_DIR", t.TempDir())
+	return claude
+}
+
+func hookStamp(dir string) string {
+	b, _ := os.ReadFile(filepath.Join(dir, ".git", "topictree", "binary-version"))
+	return strings.TrimSpace(string(b))
+}
+
+// upgrade --finish runs only with the token the upgrade that replaced the
+// program wrote and passed on standard input, at most ten minutes old; without
+// it nothing is done. A token is taken once.
+func TestFinishNeedsToken(t *testing.T) {
+	claude := finishMachine(t, "0.14.1")
+	dir := finishStore(t, "work")
+	nothingDone := func(what string) {
+		t.Helper()
+		if hookStamp(dir) != "" || exists(filepath.Join(claude, "settings.json")) || exists(filepath.Join(claude, "skills")) {
+			t.Errorf("%s: something was done", what)
+		}
+	}
+	const right = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	for _, c := range []struct {
+		name, file, given string
+		age               time.Duration
+		kept              bool
+	}{
+		{"no token file", "", right, 0, false},
+		{"no token given", right, "", 0, true},
+		{"a wrong token", right, strings.Repeat("0", 64), 0, true},
+		{"a token 11 minutes old", right, right, 11 * time.Minute, false},
+	} {
+		if c.file != "" {
+			putToken(t, c.file, c.age)
+		}
+		stdinHolds(t, c.given+"\n")
+		out, _, code, _ := upgradeCall(t, "upgrade", "--finish")
+		if code != 1 || !strings.Contains(out, "upgrade --finish") || !strings.Contains(out, "Nothing done.") {
+			t.Errorf("%s: --finish gave %d %q", c.name, code, out)
+		}
+		if gone(t, finishTokenPath()) == c.kept {
+			t.Errorf("%s: token file kept %v, want %v", c.name, !c.kept, c.kept)
+		}
+		nothingDone(c.name)
+		_ = os.Remove(finishTokenPath())
+	}
+	// --finish takes no other option
+	putToken(t, right, 0)
+	stdinHolds(t, right+"\n")
+	if _, _, code, kind := upgradeCall(t, "upgrade", "--finish", "--force"); code != 1 || kind != kindUsage {
+		t.Errorf("--finish --force gave %d %q", code, kind)
+	}
+	nothingDone("--finish --force")
+
+	stdinHolds(t, right+"\n")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--finish")
+	if code != 0 || !strings.HasPrefix(hookStamp(dir), "0.14.1 ") || !exists(filepath.Join(claude, "settings.json")) {
+		t.Fatalf("--finish with the token gave %d %q; stamp %q", code, out, hookStamp(dir))
+	}
+	if !gone(t, finishTokenPath()) {
+		t.Error("the token file stayed after the run")
+	}
+	// taken once
+	_ = os.RemoveAll(filepath.Join(dir, ".git", "topictree"))
+	stdinHolds(t, right+"\n")
+	if _, _, code, _ := upgradeCall(t, "upgrade", "--finish"); code != 1 || hookStamp(dir) != "" {
+		t.Errorf("a token used twice gave %d", code)
+	}
+}
+
+// The finishing run gives every saved store folder this program for its
+// hooks, whatever version they ran; a store whose copy cannot be written is
+// named with what refreshes it, the others are refreshed all the same.
+func TestFinishRefreshesEveryStore(t *testing.T) {
+	finishMachine(t, "0.14.1")
+	good := finishStore(t, "good")
+	bad := finishStore(t, "bad")
+	putTestFile(t, filepath.Join(good, ".git", "topictree", "binary-version"), "0.15.0 newer linux/amd64\n")
+	putTestFile(t, filepath.Join(good, ".git", "topictree", binaryName()), "a newer program")
+	// a folder where the program's copy goes: no rename can replace it
+	putTestFile(t, filepath.Join(bad, ".git", "topictree", binaryName(), "keep"), "x")
+	missing := filepath.Join(t.TempDir(), "gone")
+	saveStore(t, "gone", missing)
+	code := -1
+	out := stdoutOf(t, "", func() { code = finishUpgrade() })
+	if code != 1 {
+		t.Errorf("finish gave %d; said:\n%s", code, out)
+	}
+	if !strings.Contains(out, "topictree init --store bad --host nas") {
+		t.Errorf("the store that failed is not named with its init:\n%s", out)
+	}
+	if strings.Contains(out, "--store good") {
+		t.Errorf("the refreshed store is named:\n%s", out)
+	}
+	want := version + " " + srcsum + " " + runtime.GOOS + "/" + runtime.GOARCH
+	if hookStamp(good) != want {
+		t.Errorf("store good's stamp %q, want %q", hookStamp(good), want)
+	}
+	self, _ := os.Executable()
+	a, _ := os.ReadFile(self)
+	if b, _ := os.ReadFile(filepath.Join(good, ".git", "topictree", binaryName())); string(a) != string(b) {
+		t.Error("store good's copy of the program is not this program")
+	}
+	if hookStamp(bad) != "" {
+		t.Errorf("store bad's stamp written: %q", hookStamp(bad))
+	}
+	if exists(missing) {
+		t.Error("the missing folder of store gone was made")
+	}
+}
+
+// refreshBinaryAt writes the given bytes and stamp, whatever was there.
+func TestRefreshBinaryAt(t *testing.T) {
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	putTestFile(t, filepath.Join(dir, ".git", "topictree", "binary-version"), "9.9.9 x y\n")
+	if err := refreshBinaryAt(dir, []byte("bytes"), "0.13.9 abc linux/amd64"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, ".git", "topictree", binaryName())); string(b) != "bytes" {
+		t.Errorf("program %q", b)
+	}
+	if hookStamp(dir) != "0.13.9 abc linux/amd64" {
+		t.Errorf("stamp %q", hookStamp(dir))
+	}
+	if err := refreshBinaryAt(t.TempDir(), []byte("bytes"), "x"); err == nil {
+		t.Error("a folder with no .git was written")
+	}
+}
+
+// With Claude Code's folder, the finishing run is setup claude in full: the
+// skills and the permission entries; without it, it says how to set it up.
+func TestFinishRunsSetupClaude(t *testing.T) {
+	claude := finishMachine(t, "0.14.1")
+	dir := finishStore(t, "work")
+	var code int
+	out := stdoutOf(t, "", func() { code = finishUpgrade() })
+	if code != 0 {
+		t.Fatalf("finish gave %d:\n%s", code, out)
+	}
+	if !exists(filepath.Join(claude, "skills", "topictree", "SKILL.md")) {
+		t.Errorf("no skill written:\n%s", out)
+	}
+	if !hasRules(filepath.Join(claude, "settings.json"), machineRules(dir)) {
+		t.Errorf("the permission entries are not all there:\n%s", out)
+	}
+	if !strings.Contains(out, "Claude Code: added to the permissions lists of") {
+		t.Errorf("said:\n%s", out)
+	}
+
+	missing := filepath.Join(t.TempDir(), "no-claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", missing)
+	out = stdoutOf(t, "", func() { code = finishUpgrade() })
+	if code != 0 || !strings.Contains(out, "Claude Code not found ("+missing+" does not exist)") || !strings.Contains(out, "topictree setup claude") {
+		t.Errorf("without Claude Code: %d\n%s", code, out)
+	}
+	if exists(missing) {
+		t.Error("Claude Code's folder was made")
+	}
+}
+
+// After the swap, a finishing run that cannot start, or that ends without
+// taking the token, leaves the user the steps to finish by hand; the token
+// file does not stay.
+func TestFinishChildFailureShowsSteps(t *testing.T) {
+	finishMachine(t, "0.14.0")
+	finishStore(t, "work")
+	for _, c := range []struct{ name, target string }{
+		{"no program", filepath.Join(t.TempDir(), binaryName())},
+		{"a program without --finish", ""},
+	} {
+		target := c.target
+		if target == "" {
+			target = filepath.Join(t.TempDir(), binaryName())
+			if err := os.WriteFile(target, fakeProgram(t, "0.14.1", ""), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		o, e := captureStd(t)
+		code := finishAfterSwap(target)
+		out := o.String() + e.String()
+		if code != 1 || !strings.Contains(out, "To finish the upgrade, run with the new program:") || !strings.Contains(out, "topictree init --store work --host nas") || !strings.Contains(out, installerCmd) {
+			t.Errorf("%s: %d\n%s", c.name, code, out)
+		}
+		if !gone(t, finishTokenPath()) {
+			t.Errorf("%s: the token file stayed", c.name)
+		}
+	}
+}
+
+// The manual steps are built even where the config file cannot be read.
+func TestUpgradeManualStepsNeverStop(t *testing.T) {
+	upgradeMachine(t, "0.14.0")
+	if err := os.MkdirAll(userconf.Path(), 0o755); err != nil { // a folder where the file goes
+		t.Fatal(err)
+	}
+	var s string
+	if msg := refusalOf(t, func() { s = upgradeManualSteps() }); msg != "" {
+		t.Fatalf("stopped: %s", msg)
+	}
+	if !strings.Contains(s, "topictree setup claude") || !strings.Contains(s, installerCmd) {
+		t.Errorf("steps:\n%s", s)
+	}
+}
+
+// A token file an earlier upgrade left is removed by the next one.
+func TestUpgradeRemovesStaleToken(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	putToken(t, "left", time.Hour)
+	if out, _, code, _ := upgradeCall(t, "upgrade"); code != 0 || !b.holds(t, b.rel.assets["0.14.1"]) {
+		t.Fatalf("upgrade gave %d %q", code, out)
+	}
+	if !gone(t, finishTokenPath()) {
+		t.Error("the token file stayed")
 	}
 }

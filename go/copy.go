@@ -214,7 +214,7 @@ func (s *State) refreshBinary() {
 	if err := os.MkdirAll(filepath.Join(s.gitDir, "topictree"), 0o755); err != nil {
 		die("cannot write in %s: %v", s.gitDir, err)
 	}
-	stamp := version + " " + srcsum + " " + runtime.GOOS + "/" + runtime.GOARCH
+	stamp := binaryStamp()
 	stored, _ := os.ReadFile(s.tt("binary-version"))
 	// No downgrade: a call from an older topictree (a session that started before
 	// an update) leaves a newer version's binary alone. topictree init installs
@@ -232,6 +232,30 @@ func (s *State) refreshBinary() {
 			}
 		}
 	}
+}
+
+// refreshBinaryAt writes data as the program a store folder's hooks run, and
+// stamp as its binary-version, each file whole or not at all, whatever
+// version was there: an upgrade gives each store folder the program it
+// installed.
+func refreshBinaryAt(storeDir string, data []byte, stamp string) error {
+	gd := filepath.Join(storeDir, ".git")
+	if fi, err := os.Stat(gd); err != nil || !fi.IsDir() {
+		return fmt.Errorf("%s has no .git folder", storeDir)
+	}
+	tt := filepath.Join(gd, "topictree")
+	if err := os.MkdirAll(tt, 0o755); err != nil {
+		return err
+	}
+	if err := atomicfile.Write(filepath.Join(tt, binaryName()), data, 0o755); err != nil {
+		return err
+	}
+	return atomicfile.Write(filepath.Join(tt, "binary-version"), []byte(stamp+"\n"), 0o644)
+}
+
+// binaryStamp is the binary-version line of this program.
+func binaryStamp() string {
+	return version + " " + srcsum + " " + runtime.GOOS + "/" + runtime.GOARCH
 }
 
 func needGit() {
