@@ -1,0 +1,4 @@
+topictree: --dir needs a value; usage: topictree init [--dir <folder>] --host <lowercase name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
+exit: 1
+no ~/topictree
+no config file lines

@@ -21,6 +21,9 @@ func WriteDurable(path string, data []byte, mode os.FileMode) error {
 	return write(path, data, mode, true)
 }
 
+// syncFile syncs a file; a test hook.
+var syncFile = (*os.File).Sync
+
 func write(path string, data []byte, mode os.FileMode, durable bool) error {
 	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
 	if err != nil {
@@ -28,15 +31,16 @@ func write(path string, data []byte, mode os.FileMode, durable bool) error {
 	}
 	tmp := f.Name()
 	_, werr := f.Write(data)
+	if werr == nil {
+		// before the sync, so that a durable write's mode is durable too
+		werr = f.Chmod(mode)
+	}
 	if werr == nil && durable {
-		werr = f.Sync()
+		werr = syncFile(f)
 	}
 	cerr := f.Close()
 	if werr == nil {
 		werr = cerr
-	}
-	if werr == nil {
-		werr = os.Chmod(tmp, mode)
 	}
 	if werr == nil {
 		werr = os.Rename(tmp, path)

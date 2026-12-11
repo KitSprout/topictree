@@ -1,0 +1,1 @@
+With the only store unnamed (store main) and TT_STORE_DIR naming its folder, status checks the primary store's tt, names it missing, and names ttm, store main's own command, made in a folder the PATH does not hold.

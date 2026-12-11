@@ -1,0 +1,1 @@
+init --dir taking over a store's section whose folder no longer holds a store folder writes confirm_commands = on for the new folder, which may hold another repository, and says so when the old section had off: an assistant's run of an unconfirmed repository command there is proposed.

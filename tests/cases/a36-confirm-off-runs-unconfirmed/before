@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+c="$XDG_CONFIG_HOME/topictree/config"
+sed 's/^confirm_commands = on$/confirm_commands = off/' "$c" >"$c.tmp" && mv "$c.tmp" "$c"

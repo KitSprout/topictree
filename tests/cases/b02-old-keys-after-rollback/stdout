@@ -1,4 +1,5 @@
 topictree 0.13.0 (source <source>); store folder: <store> (from [store "x"] in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
+repository commands: confirmation on
 short command tt: missing from <run>/links; topictree init --dir <store> --host nas makes it again
 short command ttx: missing from <run>/links; topictree init --dir <store> --host nas makes it again
 remote: origin is set

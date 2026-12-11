@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -36,6 +37,28 @@ func storeFolderAt(t *testing.T, dir string) string {
 	return dir
 }
 
+// isolateLinks gives the test a folder of its own for the short commands'
+// links and a PATH of that folder and git alone, so that a program on the
+// machine's PATH with a short command's word (tm, ttw) does not decide what
+// init plans. It returns the links folder.
+func isolateLinks(t *testing.T) string {
+	t.Helper()
+	links := t.TempDir()
+	t.Setenv("TT_TEST_LINK_DIR", links)
+	g, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	if err := os.Symlink(g, filepath.Join(bin, filepath.Base(g))); err != nil {
+		// git's own folder would bring its neighbours onto the PATH, and a
+		// copy of git alone may not run (it can need files beside it)
+		t.Skipf("no symbolic link to git can be made here (%v), so the PATH cannot be isolated", err)
+	}
+	t.Setenv("PATH", links+string(os.PathListSeparator)+bin)
+	return links
+}
+
 // resetStoreChoice forgets the call's chosen store before and after a test.
 func resetStoreChoice(t *testing.T) {
 	reset := func() {
@@ -65,7 +88,7 @@ func TestRegistryUnnamedIsMain(t *testing.T) {
 func TestPlanInitMainBesideNamed(t *testing.T) {
 	isolateConfig(t)
 	resetStoreChoice(t)
-	t.Setenv("TT_TEST_LINK_DIR", t.TempDir())
+	isolateLinks(t)
 	a := storeFolderAt(t, filepath.Join(t.TempDir(), "a"))
 	writeConfig(t, "store_dir="+a+"\n")
 	other := filepath.Join(t.TempDir(), "new")
@@ -97,7 +120,7 @@ func TestPlanInitMainBesideNamed(t *testing.T) {
 func TestSaveWritesConfirmOn(t *testing.T) {
 	isolateConfig(t)
 	resetStoreChoice(t)
-	t.Setenv("TT_TEST_LINK_DIR", t.TempDir())
+	isolateLinks(t)
 	dir := filepath.Join(t.TempDir(), "work")
 	stdoutOf(t, "", func() { initPlan{name: "work", withDir: true}.save(dir) })
 	got := readConfig(t)
@@ -155,8 +178,7 @@ func TestConversionWarnsOnce(t *testing.T) {
 func TestPlanInitTwoFoldersAndUnsavedFolder(t *testing.T) {
 	isolateConfig(t)
 	resetStoreChoice(t)
-	links := t.TempDir()
-	t.Setenv("TT_TEST_LINK_DIR", links)
+	links := isolateLinks(t)
 	d := t.TempDir()
 	writeConfig(t, "[store \"x\"]\nfolder = "+filepath.Join(d, "a")+"\n\n[store \"x\"]\nfolder = "+filepath.Join(d, "b")+"\n")
 	msg := refusalOf(t, func() { planInit(filepath.Join(d, "a"), true, "x", true, false, false, "", "") })
@@ -169,5 +191,129 @@ func TestPlanInitTwoFoldersAndUnsavedFolder(t *testing.T) {
 	}
 	if msg := refusalOf(t, func() { planInit(filepath.Join(d, "c"), false, "", true, false, false, "", "") }); msg != "" {
 		t.Errorf("unsaved folder refused: %s", msg)
+	}
+}
+
+// init refuses an empty value for an option that would otherwise read as
+// not given: --name, --dir and --cmd.
+func TestParseInitRefusesEmptyValues(t *testing.T) {
+	for _, opt := range []string{"--name", "--dir", "--cmd"} {
+		msg := refusalOf(t, func() { parseInit([]string{"--host", "nas", opt, ""}) })
+		if !strings.HasPrefix(msg, opt+" needs a value; usage: topictree init") {
+			t.Errorf("%s \"\": %q", opt, msg)
+		}
+	}
+}
+
+// On Windows a short command left on an older TopicTree is a hard link that
+// is not ours: init plans and makes the command again over it, and status
+// says that a rerun does.
+func TestInitRenewsAStaleShortCommand(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	links := isolateLinks(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv(storeDirEnv, "")
+	windowsLinks = true
+	t.Cleanup(func() { windowsLinks = runtime.GOOS == "windows" })
+	d := t.TempDir()
+	a := storeFolderAt(t, filepath.Join(d, "a"))
+	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\nconfirm_commands = on\n")
+	for _, w := range []string{"tt", "ttm"} {
+		if err := os.WriteFile(filepath.Join(links, w), []byte("xx "+binaryMarker+" old"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lines := shortCmdLines("nas")
+	if len(lines) != 1 || !strings.Contains(lines[0], "renews") {
+		t.Errorf("status lines: %q", lines)
+	}
+	resetStoreChoice(t)
+	var p initPlan
+	if msg := refusalOf(t, func() { p = planInit(a, false, "", true, false, false, "", "") }); msg != "" {
+		t.Fatalf("refused: %s", msg)
+	}
+	if p.cmd != "ttm" || p.cmdNote != "" {
+		t.Fatalf("plan %+v", p)
+	}
+	out := stdoutOf(t, "", func() { p.save(a) })
+	self, err := os.Stat(selfPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"tt", "ttm"} {
+		fi, err := os.Stat(filepath.Join(links, w))
+		if err != nil || !os.SameFile(fi, self) {
+			t.Errorf("%s was not renewed (%v); said:\n%s", w, err, out)
+		}
+	}
+	if !strings.Contains(out, "Renewed the command ttm") {
+		t.Errorf("said:\n%s", out)
+	}
+	if ents, _ := filepath.Glob(filepath.Join(links, "*.old*")); len(ents) != 0 {
+		t.Errorf("left: %v", ents)
+	}
+}
+
+// A file that is not a TopicTree stays taken even when links are renewed.
+func TestStaleCommandNeedsTheMarker(t *testing.T) {
+	isolateConfig(t)
+	links := isolateLinks(t)
+	windowsLinks = true
+	t.Cleanup(func() { windowsLinks = runtime.GOOS == "windows" })
+	if err := os.WriteFile(filepath.Join(links, "ttw"), []byte("another program"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if cmdTaken("ttw") == "" {
+		t.Error("another program is not taken")
+	}
+}
+
+// A .old left because Windows held it open goes at the next run.
+func TestMakeCmdRemovesALeftOldFile(t *testing.T) {
+	links := isolateLinks(t)
+	windowsLinks = true
+	t.Cleanup(func() { windowsLinks = runtime.GOOS == "windows" })
+	f := cmdFile("ttw")
+	if err := os.Link(selfPath(), f); err != nil {
+		t.Skipf("no hard link here: %v", err)
+	}
+	if err := os.WriteFile(f+".old", []byte(binaryMarker), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	makeCmd("ttw", "x")
+	if ents, _ := filepath.Glob(filepath.Join(links, "*.old*")); len(ents) != 0 {
+		t.Errorf("left: %v", ents)
+	}
+}
+
+// Off Windows a rerun of init leaves a user's .old file alone.
+func TestMakeCmdKeepsOldFilesOffWindows(t *testing.T) {
+	links := isolateLinks(t)
+	f := cmdFile("ttw")
+	if err := os.Link(selfPath(), f); err != nil {
+		t.Skipf("no hard link here: %v", err)
+	}
+	windowsLinks = false
+	t.Cleanup(func() { windowsLinks = runtime.GOOS == "windows" })
+	if err := os.WriteFile(f+".old", []byte(binaryMarker), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	makeCmd("ttw", "x")
+	if ents, _ := filepath.Glob(filepath.Join(links, "*.old*")); len(ents) != 1 {
+		t.Errorf("files: %v", ents)
+	}
+}
+
+// A PATH hit is the link itself when the two are the same file, however the
+// path is spelled.
+func TestSamePathFile(t *testing.T) {
+	d := t.TempDir()
+	a := filepath.Join(d, "a")
+	if err := os.WriteFile(a, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !samePathFile(a, filepath.Join(d, ".", "a")) || samePathFile(a, filepath.Join(d, "missing")) || samePathFile(filepath.Join(d, "missing"), filepath.Join(d, "missing")) {
+		t.Error("sameFile")
 	}
 }

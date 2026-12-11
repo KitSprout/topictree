@@ -15,7 +15,7 @@ propose() {
 	[ "$code" -eq 1 ]
 	sed -n 's/^topictree: proposed //p' "$run/propose.err" >"$run/proposal-id"
 	test -s "$run/proposal-id"
-	sed -n '/^store /,/^topictree confirm /{ /^topictree confirm /!p; }' "$run/propose.err" >"$run/proposal-text"
+	sed -n '/^store /,/^topictree confirm /{ /^topictree confirm /!{ /^topictree: confirming approves /!p; }; }' "$run/propose.err" >"$run/proposal-text"
 	test -s "$run/proposal-text"
 }
 

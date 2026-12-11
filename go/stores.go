@@ -456,11 +456,27 @@ func (p *initPlan) planCmd(word, left string) {
 
 // save writes the plan into the config file and says what it saved; the
 // call's store is then the folder init set up. A store's new section gets
-// confirm_commands = on; a section that has it keeps its value.
+// confirm_commands = on; a section that has it keeps its value, except a gone
+// store's section taken over for a new folder, which gets on again.
 func (p initPlan) save(dir string) {
 	oldPrim := effectivePrimary(registry())
 	saved := false
+	takenAt := ""
+	wasConfirm := "" // the taken-over section's confirm_commands, when not on
 	backup, err := userconf.Update(func(f *userconf.File) error {
+		wasConfirm = ""
+		// planInit found the name free, saved at dir, or saved at p.replaced,
+		// a folder that is gone; another init may have saved it elsewhere
+		// meanwhile, and that store is kept
+		if cur, ok := f.Store(p.name); ok && (p.withDir || p.rename != "") &&
+			filepath.Clean(cur.Folder) != filepath.Clean(dir) &&
+			(p.replaced == "" || filepath.Clean(cur.Folder) != filepath.Clean(p.replaced)) {
+			takenAt = cur.Folder
+			if p.rename != "" {
+				return errRenameTaken
+			}
+			return errNameTaken
+		}
 		if p.rename != "" {
 			if old, ok := f.Store(p.rename); ok && filepath.Clean(old.Folder) == filepath.Clean(dir) {
 				if p.replaced != "" {
@@ -474,6 +490,14 @@ func (p initPlan) save(dir string) {
 		cur, ok := f.Store(p.name)
 		switch {
 		case p.withDir:
+			if ok && p.replaced != "" && filepath.Clean(cur.Folder) == filepath.Clean(p.replaced) {
+				// the gone store's section, taken over for a folder that may
+				// hold another repository: only its short command is kept
+				if cur.ConfirmCommands != "" && cur.ConfirmCommands != "on" {
+					wasConfirm = cur.ConfirmCommands
+				}
+				cur = userconf.Store{Name: p.name, Command: cur.Command, ConfirmCommands: "on"}
+			}
 			if !ok {
 				cur = userconf.Store{Name: p.name, ConfirmCommands: "on"}
 			}
@@ -492,6 +516,9 @@ func (p initPlan) save(dir string) {
 		return nil
 	})
 	switch {
+	case errors.Is(err, errNameTaken):
+		say("note: store %s was not saved: store %s is saved in %s at %s now; nothing was written there.%s", p.name, p.name, userconf.Path(), takenAt, keptBackup(backup))
+		saved = false
 	case errors.Is(err, errRenameTaken):
 		say("note: store %s was not renamed to store %s: store %s is saved in %s now; nothing was written there.%s", p.rename, p.name, p.name, userconf.Path(), keptBackup(backup))
 		saved = false
@@ -507,6 +534,9 @@ func (p initPlan) save(dir string) {
 	case saved && p.withDir:
 		if p.replaced != "" {
 			say("Saved the store folder's path in %s as store %s, replacing %s, which holds no store folder; later calls read it there.", userconf.Path(), p.name, p.replaced)
+			if wasConfirm != "" {
+				say("confirm_commands is on again for the new folder (it was %s).", escapeDisplay(wasConfirm))
+			}
 		} else {
 			say("Saved the store folder's path in %s as store %s; later calls read it there.", userconf.Path(), p.name)
 		}
@@ -926,6 +956,25 @@ func isOurs(p string) bool {
 	return err1 == nil && err2 == nil && os.SameFile(a, b)
 }
 
+// windowsLinks says whether short commands are hard links that an update
+// leaves on the old program (a test sets it to run that on any system).
+var windowsLinks = runtime.GOOS == "windows"
+
+// staleOurs says whether a file is a short command left on another version of
+// topictree, which init renews: on Windows, a regular topictree binary that
+// is not this one.
+func staleOurs(f string) bool {
+	return windowsLinks && isTopicTreeBinary(f) && !isOurs(f)
+}
+
+// samePathFile says whether two paths are the same file, however each is
+// spelled; a path that cannot be read is not.
+func samePathFile(a, b string) bool {
+	x, err1 := os.Stat(a)
+	y, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(x, y)
+}
+
 // cmdTaken says why a word cannot be a store's short command, "" when it can.
 func cmdTaken(word string, names ...string) string {
 	switch {
@@ -939,10 +988,10 @@ func cmdTaken(word string, names ...string) string {
 			return "it is store " + other + "'s command"
 		}
 	}
-	if _, err := os.Lstat(cmdFile(word)); err == nil && !isOurs(cmdFile(word)) {
+	if _, err := os.Lstat(cmdFile(word)); err == nil && !isOurs(cmdFile(word)) && !staleOurs(cmdFile(word)) {
 		return cmdFile(word) + " is there and is not topictree"
 	}
-	if p, err := exec.LookPath(word); err == nil && !isOurs(p) {
+	if p, err := exec.LookPath(word); err == nil && !isOurs(p) && !(samePathFile(p, cmdFile(word)) && staleOurs(p)) {
 		return p + " on the PATH is another program"
 	}
 	return ""
@@ -950,10 +999,10 @@ func cmdTaken(word string, names ...string) string {
 
 // primaryCmdFree says whether tt can be made, or is topictree already.
 func primaryCmdFree() bool {
-	if _, err := os.Lstat(cmdFile(primaryCmd)); err == nil && !isOurs(cmdFile(primaryCmd)) {
+	if _, err := os.Lstat(cmdFile(primaryCmd)); err == nil && !isOurs(cmdFile(primaryCmd)) && !staleOurs(cmdFile(primaryCmd)) {
 		return false
 	}
-	if p, err := exec.LookPath(primaryCmd); err == nil && !isOurs(p) {
+	if p, err := exec.LookPath(primaryCmd); err == nil && !isOurs(p) && !(samePathFile(p, cmdFile(primaryCmd)) && staleOurs(p)) {
 		return false
 	}
 	return true
@@ -1002,12 +1051,19 @@ func shortCmdLines(host string) []string {
 				out = append(out, fmt.Sprintf("short command %s: missing from %s; %s makes it again", w, filepath.Dir(f), rerun))
 			}
 		case isOurs(f):
-			if p, err := exec.LookPath(w); err == nil && !isOurs(p) {
+			p, err := exec.LookPath(w)
+			switch {
+			case errors.Is(err, exec.ErrNotFound):
+				d := filepath.Dir(f)
+				out = append(out, fmt.Sprintf("short command %s: made in %s, which is not on the PATH; add %s to PATH or use topictree", w, d, d))
+			case (err == nil || errors.Is(err, exec.ErrDot)) && !isOurs(p):
 				out = append(out, fmt.Sprintf("short command %s: %s runs %s from the PATH, another program, not the link in %s", w, w, p, filepath.Dir(f)))
 			}
 		case fi.Mode()&os.ModeSymlink != 0:
 			to, _ := os.Readlink(f)
 			out = append(out, fmt.Sprintf("short command %s: %s is a link to %s, not to this topictree; remove the link, then %s makes it again%s", w, f, to, rerun, other))
+		case staleOurs(f):
+			out = append(out, fmt.Sprintf("short command %s: %s is a topictree of another version; %s renews it", w, f, rerun))
 		default:
 			out = append(out, fmt.Sprintf("short command %s: %s is another file, not topictree; move it away, then %s makes it again%s", w, f, rerun, other))
 		}
@@ -1020,12 +1076,28 @@ func shortCmdLines(host string) []string {
 func makeCmd(word, what string) {
 	f := cmdFile(word)
 	if isOurs(f) {
+		if windowsLinks {
+			removeOldAsides(f) // one an earlier renewal left, held open then
+		}
 		return
 	}
 	self := selfPath()
+	if staleOurs(f) {
+		// a hard link left on an older topictree: renew it
+		if err := renewStaleLink(f, self); err != nil {
+			say("note: could not renew the command %s in %s (%v); %s works without it.", word, filepath.Dir(f), err, "topictree")
+			return
+		}
+		more := ""
+		if removeOldAsides(f) {
+			more = " (the old file, which Windows holds open, is removed by a later init)"
+		}
+		say("Renewed the command %s, a hard link to topictree in %s: %s %s%s.", word, filepath.Dir(f), word, what, more)
+		return
+	}
 	how := "a link"
 	err := os.Symlink(self, f)
-	if err != nil && runtime.GOOS == "windows" {
+	if err != nil && windowsLinks {
 		// a symbolic link needs a right Windows gives few users: a hard link,
 		// which an update of topictree leaves on the old program
 		if err = os.Link(self, f); err == nil {
@@ -1374,6 +1446,10 @@ func storeName(yamlName string) string {
 
 // errRenameTaken stops a rename whose new name another init saved meanwhile.
 var errRenameTaken = errors.New("the new name is saved already")
+
+// errNameTaken stops init --dir from saving a store whose name another init
+// saved meanwhile at another folder.
+var errNameTaken = errors.New("the name is saved already")
 
 // initTempPrefix starts the name of the temporary folder init clones into
 // before it knows the store's name.

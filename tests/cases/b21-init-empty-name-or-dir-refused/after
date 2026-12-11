@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+"$TT" init --dir "" --host nas --remote "$R/work.git" --branch main 2>&1; echo "exit: $?"
+[ -e "$HOME/topictree" ] || echo "no ~/topictree"
+config

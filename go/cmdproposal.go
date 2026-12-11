@@ -186,7 +186,16 @@ func proposeCommand(c *userCommand, l launch, args []string, v commandVersion, r
 	fmt.Fprintf(std.err, "topictree: %s: %s\n", p.Word, strconv.QuoteToASCII(p.About))
 	fmt.Fprintf(std.err, "topictree: %s\n", p.reasonText())
 	fmt.Fprintln(std.err, text)
+	if c.Source == "repository" { // confirming a local command records nothing
+		fmt.Fprintln(std.err, commandConfirmCovers(p.Word))
+	}
 	fmt.Fprintln(std.err, confirmLine(p.ID, text))
+}
+
+// commandConfirmCovers says what confirming a repository command covers. It is
+// printed outside the confirmation text, which keeps its line and byte limits.
+func commandConfirmCovers(word string) string {
+	return "topictree: confirming approves this version of " + word + " for any arguments, not only these; ask: true in its definition asks on every call."
 }
 
 const oldCommandProposal = "command proposal %s uses an old format; ask the assistant to run it again"

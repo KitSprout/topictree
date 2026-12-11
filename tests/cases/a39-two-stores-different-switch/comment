@@ -1,0 +1,1 @@
+Two stores with the same repository command: store work's section says confirm_commands = off, so an assistant's run there starts at once; store home's says on, so the same run there is proposed.

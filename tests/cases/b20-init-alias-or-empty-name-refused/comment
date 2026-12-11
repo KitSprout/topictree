@@ -1,0 +1,1 @@
+A topictree.yaml whose name: is a YAML alias (*a), or an empty text in quotes (""), stops init as a name that is not a store's name does, instead of making it store main; the temporary clone is removed.

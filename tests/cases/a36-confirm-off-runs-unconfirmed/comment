@@ -1,0 +1,1 @@
+An assistant's run of a repository command no version of which was confirmed starts at once when the store's section says confirm_commands = off: no proposal is made, nothing is recorded as confirmed, the child's exit status passes through, and status says that confirmation is off.

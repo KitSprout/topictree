@@ -275,3 +275,54 @@ func TestRunStreamsOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// confirm_commands = off in the store's section lets an assistant run an
+// unconfirmed repository command; on, a bad value and ask: true still leave
+// a proposal.
+func TestRunAgentConfirmSwitch(t *testing.T) {
+	for _, tc := range []struct {
+		name, value, ask string
+		code, proposals  int
+		job              bool
+	}{
+		{"off runs", "off", "", 7, 0, false},
+		{"off runs for a job", "off", "", 7, 0, true},
+		{"on proposes for a job", "on", "", 1, 1, true},
+		{"on proposes", "on", "", 1, 1, false},
+		{"bad value proposes", "OFF", "", 1, 1, false},
+		{"no field proposes", "", "", 1, 1, false},
+		{"off keeps ask", "off", "  ask: true\n", 1, 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			keepCommandSelection(t)
+			store := commandTestStore(t, map[string]string{
+				"commands.yaml": "preview:\n  about: Preview the result\n  sh: exit 7\n" + tc.ask,
+			}, nil)
+			conf := "[store \"work\"]\nfolder = " + store + "\n"
+			if tc.value != "" {
+				conf += "confirm_commands = " + tc.value + "\n"
+			}
+			writeConfig(t, conf)
+			t.Setenv(storeDirEnv, store)
+			previous := st
+			st = &State{ready: true, copy: store, gitDir: filepath.Join(store, ".git")}
+			t.Cleanup(func() { st = previous })
+			if err := os.MkdirAll(st.tt(""), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", "/bin:/usr/bin")
+			if tc.job {
+				t.Setenv("CLAUDECODE", "")
+				t.Setenv("TOPICTREE_JOB", "preview")
+			} else {
+				t.Setenv("CLAUDECODE", "1")
+			}
+			if code := runUserCommand("preview", nil); code != tc.code {
+				t.Fatalf("agent call exited %d, want %d", code, tc.code)
+			}
+			if got := st.proposals(); len(got) != tc.proposals {
+				t.Fatalf("agent call left %d proposals, want %d", len(got), tc.proposals)
+			}
+		})
+	}
+}
