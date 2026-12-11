@@ -613,7 +613,7 @@ func cmdInit(args []string) {
 	}
 	br := o.branch
 	fresh := false
-	heldNoStore := !isStoreFolder(st.copy) // before any clone or setup
+	heldNoStore := heldNoStoreAt(st.copy, deflt) // before any clone or setup
 	// The default placement clones into a temporary folder in the parent and
 	// renames it to the store's name once it is read; until then every
 	// refusal removes the temporary folder.

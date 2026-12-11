@@ -403,3 +403,19 @@ func TestResetDropsSectionComments(t *testing.T) {
 		t.Errorf("config:\n%s", got)
 	}
 }
+
+// The default placement holds no store folder before the run, even when the
+// working folder is a store folder.
+func TestHeldNoStoreDefaultPlacementInStoreFolder(t *testing.T) {
+	a := storeFolderAt(t, filepath.Join(t.TempDir(), "a"))
+	t.Chdir(a)
+	if !heldNoStoreAt("", true) {
+		t.Error("default placement from a store folder: held a store")
+	}
+	if heldNoStoreAt(a, false) {
+		t.Error("a store folder held no store")
+	}
+	if !heldNoStoreAt(t.TempDir(), false) {
+		t.Error("an empty folder held a store")
+	}
+}

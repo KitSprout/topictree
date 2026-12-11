@@ -336,6 +336,14 @@ func isStoreFolder(dir string) bool {
 	return h != ""
 }
 
+// heldNoStoreAt says whether the folder init sets up held no store folder
+// before the run. The default placement has no folder yet (dir is empty, and
+// a path read from the working folder would be that folder's): it always
+// clones into a new one.
+func heldNoStoreAt(dir string, deflt bool) bool {
+	return deflt || !isStoreFolder(dir)
+}
+
 // initPlan is what init keeps in the config file for the store folder it
 // sets up, decided before anything changes.
 type initPlan struct {
