@@ -3102,6 +3102,7 @@ cmdInit:
      The clone is left there; run topictree init again without them.
      The clone is left there; run topictree init again without them, adding --dir 
     the repository at %s has a %s, and topictree init changes nothing in it: a change of the settings is the user's own, confirmed edit. Leave --owner and --timezone out.%s
+    cannot set confirm_commands = on for %s in %s: %v.%s%s
     core.autocrlf
     false
     core.eol
@@ -3109,6 +3110,7 @@ cmdInit:
     core.quotepath
     commit.gpgsign
     cannot configure the store folder: %v
+    init-after-host
     checkout
     -B
     cannot switch the store folder to '%s': %v
@@ -9701,6 +9703,8 @@ reservedName:
     nul
     com
     lpt
+resetConfirmAt:
+    on
 resolveUsage:
     topictree resolve | topictree resolve --drop <n>
 reviewDate:

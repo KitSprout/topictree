@@ -344,6 +344,47 @@ func heldNoStoreAt(dir string, deflt bool) bool {
 	return deflt || !isStoreFolder(dir)
 }
 
+// resetConfirmAt writes confirm_commands = on into each section that saves
+// dir with another value, for init on a folder that held no store folder: a
+// value there was given for an earlier folder. Init calls it before it sets
+// the folder up (topictree.host), so that a run stopped before save cannot
+// leave that value honoured for the new folder, with nothing to reset it when
+// init runs again. It returns the value it replaced, "" when it changed
+// nothing, and the backup a conversion of the file made.
+func resetConfirmAt(dir string) (was, backup string, err error) {
+	if userconf.Path() == "" {
+		return "", "", nil
+	}
+	stale := func(s userconf.Store) bool {
+		return s.Folder != "" && filepath.Clean(s.Folder) == filepath.Clean(dir) &&
+			s.ConfirmCommands != "" && s.ConfirmCommands != "on"
+	}
+	need := false
+	for _, s := range userconf.Load().Stores() {
+		need = need || stale(s)
+	}
+	if !need {
+		return "", "", nil // the file is not written, nor converted
+	}
+	backup, err = userconf.Update(func(f *userconf.File) error {
+		was = ""
+		for _, s := range f.Stores() {
+			if stale(s) {
+				if was == "" {
+					was = s.ConfirmCommands
+				}
+				s.ConfirmCommands = "on"
+				f.PutStore(s)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		was = ""
+	}
+	return was, backup, err
+}
+
 // initPlan is what init keeps in the config file for the store folder it
 // sets up, decided before anything changes.
 type initPlan struct {
@@ -361,6 +402,9 @@ type initPlan struct {
 	// clone, no setup yet); not the clone a run makes. Its section is written
 	// fresh, confirm_commands = on, a short command kept.
 	heldNoStore bool
+	// confirmWas: the confirm_commands value resetConfirmAt replaced before
+	// the folder was set up, said by save.
+	confirmWas string
 }
 
 // planInit decides how init registers the store folder dir, whose
@@ -479,8 +523,12 @@ func (p *initPlan) planCmd(word, left string) {
 
 // save writes the plan into the config file and says what it saved; the
 // call's store is then the folder init set up. A store's new section gets
-// confirm_commands = on; a section that has it keeps its value, except a gone
-// store's section taken over for a new folder, which gets on again.
+// confirm_commands = on; a section that has it keeps its value, except one
+// written fresh, which gets on again with only its short command kept: a gone
+// store's section taken over for a new folder, a section with no folder line
+// taken over (init --dir), and the section of a folder that held no store
+// folder before the run (heldNoStore). The old value is said, also when
+// resetConfirmAt set it on before the folder was set up (confirmWas).
 func (p initPlan) save(dir string) {
 	oldPrim := effectivePrimary(registry())
 	saved := false
@@ -583,7 +631,10 @@ func (p initPlan) save(dir string) {
 			say("Saved the store folder's path in %s as store %s; later calls read it there.", userconf.Path(), p.name)
 		}
 	}
-	if saved && wasConfirm != "" {
+	if wasConfirm == "" || !saved {
+		wasConfirm = p.confirmWas // set on already, whether or not save wrote now
+	}
+	if wasConfirm != "" {
 		say("confirm_commands is on again for the new folder (it was %s).", escapeDisplay(wasConfirm))
 	}
 	if saved && p.cmdNote != "" {

@@ -1,0 +1,9 @@
+init
+--store
+work
+--host
+nas
+--remote
+<run>/work.git
+--branch
+main

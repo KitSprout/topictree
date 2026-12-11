@@ -351,6 +351,34 @@ func TestSaveResetsConfirmForFreshFolder(t *testing.T) {
 	}
 }
 
+// resetConfirmAt sets on each section that saves the folder with another
+// value and says the old one; a file with nothing to set is not written.
+func TestResetConfirmAtSetsOnBeforeSetup(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	x := filepath.Join(t.TempDir(), "x")
+	y := filepath.Join(t.TempDir(), "y")
+	writeConfig(t, "[store \"main\"]\nfolder = "+y+"\nconfirm_commands = off\n\n[store \"work\"]\nfolder = "+x+"\n# mine\ncommand = ttw\nconfirm_commands = off\n")
+	was, backup, err := resetConfirmAt(x)
+	if err != nil || was != "off" || backup != "" {
+		t.Fatalf("resetConfirmAt: %q, %q, %v", was, backup, err)
+	}
+	got := readConfig(t)
+	if !strings.Contains(got, "folder = "+x+"\n# mine\ncommand = ttw\nconfirm_commands = on\n") ||
+		!strings.Contains(got, "folder = "+y+"\nconfirm_commands = off\n") {
+		t.Errorf("config:\n%s", got)
+	}
+	// set on already: save writes the section fresh and says the old value
+	out := stdoutOf(t, "", func() { initPlan{name: "work", heldNoStore: true, confirmWas: was}.save(x) })
+	if !strings.Contains(out, "confirm_commands is on again for the new folder (it was off).") {
+		t.Errorf("said:\n%s", out)
+	}
+	before := readConfig(t)
+	if was, _, err := resetConfirmAt(x); err != nil || was != "" || readConfig(t) != before {
+		t.Errorf("a section on already: %q, %v\n%s", was, err, readConfig(t))
+	}
+}
+
 // A section a hand wrote with no folder line is taken over, not refused with
 // an empty folder.
 func TestSaveTakesOverFolderlessSection(t *testing.T) {

@@ -807,6 +807,18 @@ func cmdInit(args []string) {
 		}
 		die("the repository at %s has a %s, and topictree init changes nothing in it: a change of the settings is the user's own, confirmed edit. Leave --owner and --timezone out.%s", st.copy, settingsFile, where)
 	}
+	// The folder held no store folder: a confirm_commands value saved for it
+	// was given for an earlier folder. It is set on before topictree.host
+	// below makes this one a folder init set up, so that a run stopped before
+	// plan.save cannot leave it honoured.
+	if heldNoStore {
+		was, backup, err := resetConfirmAt(st.copy)
+		if err != nil {
+			die("cannot set confirm_commands = on for %s in %s: %v.%s%s", st.copy, userconf.Path(), err, keptBackup(backup), left)
+		}
+		saidConverted(backup)
+		plan.confirmWas = was
+	}
 	// No identity goes into the folder's config: TopicTree sets its own on each
 	// commit, and the user's tools keep the user's.
 	for _, kv := range [][2]string{{"topictree.host", o.host}, {"core.autocrlf", "false"}, {"core.eol", "lf"},
@@ -815,6 +827,7 @@ func cmdInit(args []string) {
 			die("cannot configure the store folder: %v", err)
 		}
 	}
+	dieAt("init-after-host")
 	if cur != br {
 		if _, err := git("checkout", "-q", "-B", br, "refs/remotes/origin/"+br); err != nil {
 			die("cannot switch the store folder to '%s': %v", br, err)

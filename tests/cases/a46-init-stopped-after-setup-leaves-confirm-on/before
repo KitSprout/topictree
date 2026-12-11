@@ -1,0 +1,10 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+remote_store work "$R/work.git"
+sh "$TT" init --dir "$R/wk" --host nas --remote "$R/work.git" --branch main >/dev/null 2>&1
+c="$XDG_CONFIG_HOME/topictree/config"
+sed 's/^confirm_commands = on$/confirm_commands = off/' "$c" >"$c.tmp" && mv "$c.tmp" "$c"
+rm -rf "$R/wk"
+# the clone again, stopped once the new folder is set up and before its section is saved
+TT_TEST_DIE=init-after-host sh "$TT" init --store work --host nas --remote "$R/work.git" --branch main >/dev/null 2>&1
+[ $? -eq 137 ] || { echo "the first init was not stopped"; exit 1; }
+git -C "$R/wk" config --local --get topictree.host >/dev/null || { echo "the first init did not set the folder up"; exit 1; }
