@@ -887,6 +887,15 @@ func TestFinishNeedsToken(t *testing.T) {
 		t.Errorf("--finish --force gave %d %q", code, kind)
 	}
 	nothingDone("--finish --force")
+	// nor a --store, wherever it stood in the call
+	stdinHolds(t, right+"\n")
+	callStore.name, callStore.given = "work", true
+	_, _, withStore, kind := upgradeCall(t, "upgrade", "--finish")
+	callStore.name, callStore.given = "", false
+	if withStore != finishRefused || kind != kindUsage {
+		t.Errorf("--store work --finish gave %d %q", withStore, kind)
+	}
+	nothingDone("--store work --finish")
 
 	stdinHolds(t, right+"\n")
 	out, _, code, _ := upgradeCall(t, "upgrade", "--finish")

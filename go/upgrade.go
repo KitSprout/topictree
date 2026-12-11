@@ -49,8 +49,10 @@ func cmdUpgrade(args []string) int {
 	if len(args) > 0 && args[0] == "--finish" {
 		// the finishing run, which the upgrade that replaced the program
 		// starts; not for people, and it never takes upgrade.lock, which
-		// that upgrade holds
-		if len(args) != 1 {
+		// that upgrade holds. It is started as exactly "upgrade --finish":
+		// a --store before it, which is taken out before this point, would
+		// spell a call the permission entry for --finish does not match
+		if len(args) != 1 || callStore.given {
 			panic(exitErr{code: finishRefused, kind: kindUsage, msg: "--finish takes no other option. Nothing done."})
 		}
 		return cmdFinish()
