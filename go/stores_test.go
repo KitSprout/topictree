@@ -325,3 +325,81 @@ func TestSamePathFile(t *testing.T) {
 		}
 	}
 }
+
+// A folder that held no store before the run gets its section written fresh,
+// also when it is the saved folder and --dir is not given; a store folder
+// keeps its value.
+func TestSaveResetsConfirmForFreshFolder(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	isolateLinks(t)
+	x := filepath.Join(t.TempDir(), "x")
+	cfg := "[store \"work\"]\nfolder = " + x + "\ncommand = ttw\nconfirm_commands = off\n"
+	writeConfig(t, cfg)
+	out := stdoutOf(t, "", func() { initPlan{name: "work", heldNoStore: true}.save(x) })
+	got := readConfig(t)
+	if !strings.Contains(got, "folder = "+x+"\ncommand = ttw\nconfirm_commands = on\n") {
+		t.Errorf("config:\n%s", got)
+	}
+	if !strings.Contains(out, "confirm_commands is on again for the new folder (it was off).") {
+		t.Errorf("said:\n%s", out)
+	}
+	writeConfig(t, cfg)
+	out = stdoutOf(t, "", func() { initPlan{name: "work", heldNoStore: false}.save(x) })
+	if got := readConfig(t); !strings.Contains(got, "confirm_commands = off") || strings.Contains(out, "on again") {
+		t.Errorf("a store folder's value changed:\n%s\nsaid:\n%s", got, out)
+	}
+}
+
+// A section a hand wrote with no folder line is taken over, not refused with
+// an empty folder.
+func TestSaveTakesOverFolderlessSection(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	isolateLinks(t)
+	y := filepath.Join(t.TempDir(), "y")
+	writeConfig(t, "[store \"work\"]\ncommand = ttw\nconfirm_commands = off\n")
+	out := stdoutOf(t, "", func() { initPlan{name: "work", withDir: true}.save(y) })
+	got := readConfig(t)
+	if strings.Count(got, "[store \"work\"]") != 1 || !strings.Contains(got, "folder = "+y+"\ncommand = ttw\nconfirm_commands = on\n") {
+		t.Errorf("config:\n%s", got)
+	}
+	if !strings.Contains(out, "as store work, replacing a section with no folder line;") ||
+		!strings.Contains(out, "(it was off).") || strings.Contains(out, "not saved") {
+		t.Errorf("said:\n%s", out)
+	}
+}
+
+// A store renamed by its topictree.yaml takes the place of a folderless
+// section of the new name.
+func TestRenameOntoFolderlessSection(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	isolateLinks(t)
+	a := filepath.Join(t.TempDir(), "a")
+	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\nconfirm_commands = on\n\n[store \"work\"]\ncommand = ttw\nconfirm_commands = off\n")
+	out := stdoutOf(t, "", func() { initPlan{name: "work", rename: "main", saved: true}.save(a) })
+	got := readConfig(t)
+	if strings.Count(got, "[store \"work\"]") != 1 || strings.Contains(got, "\"main\"") ||
+		!strings.Contains(got, "folder = "+a+"\n") || !strings.Contains(got, "confirm_commands = on\n") || strings.Contains(got, "off") {
+		t.Errorf("config:\n%s\nsaid:\n%s", got, out)
+	}
+	if !strings.Contains(out, "Renamed store main to store work") {
+		t.Errorf("said:\n%s", out)
+	}
+}
+
+// A section written fresh drops the comments that stood inside it; the ones
+// elsewhere stay.
+func TestResetDropsSectionComments(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	isolateLinks(t)
+	x := filepath.Join(t.TempDir(), "x")
+	writeConfig(t, "[store \"work\"]\nfolder = "+x+"\n# off for now\nconfirm_commands = off\n\n# keep me\n[pr]\ngh = gh\n")
+	stdoutOf(t, "", func() { initPlan{name: "work", heldNoStore: true}.save(x) })
+	got := readConfig(t)
+	if strings.Contains(got, "off for now") || !strings.Contains(got, "# keep me\n[pr]") || !strings.Contains(got, "confirm_commands = on") {
+		t.Errorf("config:\n%s", got)
+	}
+}

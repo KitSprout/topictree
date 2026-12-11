@@ -606,6 +606,19 @@ func (f *File) PutStore(s Store) {
 	}
 }
 
+// PutStoreFresh is PutStore for a section written anew: the comments that
+// stood inside the old section (above its folder, command and
+// confirm_commands lines) go; the ones above its header stay.
+func (f *File) PutStoreFresh(s Store) {
+	if !storeNameOK(s.Name) {
+		return
+	}
+	if cur := f.stores[s.Name]; cur != nil {
+		cur.fpre, cur.cpre, cur.ccpre = nil, nil, nil
+	}
+	f.PutStore(s)
+}
+
 func (f *File) RemoveStore(name string) bool {
 	if _, ok := f.stores[name]; !ok {
 		return false

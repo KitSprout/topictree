@@ -6190,9 +6190,10 @@ initPlan.save:
     note: store %s was not renamed to store %s: store %s is saved in %s now; nothing was written there.%s
     note: could not save store %s in %s (%v); later calls cannot find it there.%s
     Renamed store %s to store %s in %s, as its %s names it now; the folder stays at %s.
+    Saved the store folder's path in %s as store %s, replacing a section with no folder line; later calls read it there.
     Saved the store folder's path in %s as store %s, replacing %s, which holds no store folder; later calls read it there.
-    confirm_commands is on again for the new folder (it was %s).
     Saved the store folder's path in %s as store %s; later calls read it there.
+    confirm_commands is on again for the new folder (it was %s).
     %s
     <command> … works in the primary store
     <command> … works in store 

@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+c="$XDG_CONFIG_HOME/topictree/config"
+mkdir -p "$(dirname "$c")"
+printf '[store "main"]\n# off for now\ncommand = ttm\nconfirm_commands = off\n' >"$c"

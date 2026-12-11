@@ -450,3 +450,19 @@ func TestUnknownHeadersStayApart(t *testing.T) {
 		t.Errorf("[unknown] holds %d keys after a write:\n%s", n, f.Render())
 	}
 }
+
+func TestPutStoreFreshDropsInnerComments(t *testing.T) {
+	f, _ := Parse("# above header\n[store \"work\"]\n# f\nfolder = /x\n# c\ncommand = ttw\n# off for now\nconfirm_commands = off\n\n# pr\n[pr]\ngh = gh\n")
+	f.PutStoreFresh(Store{Name: "work", Folder: "/x", Command: "ttw", ConfirmCommands: "on"})
+	got := f.Render()
+	for _, gone := range []string{"# f\n", "# c\n", "off for now"} {
+		if strings.Contains(got, gone) {
+			t.Errorf("%q kept:\n%s", gone, got)
+		}
+	}
+	for _, kept := range []string{"# above header\n[store", "# pr\n[pr]", "confirm_commands = on"} {
+		if !strings.Contains(got, kept) {
+			t.Errorf("%q lost:\n%s", kept, got)
+		}
+	}
+}

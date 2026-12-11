@@ -1,0 +1,7 @@
+TopicTree store folder <store>: host nas, branch dev.
+Saved the store folder's path in <run>/home/Library/Application Support/topictree/config as store main, replacing a section with no folder line; later calls read it there.
+confirm_commands is on again for the new folder (it was off).
+Made the command tt, a link to topictree in <run>/links: tt <command> … works in the primary store.
+Made the command ttm, a link to topictree in <run>/links: ttm <command> … works in store main.
+TopicTree's hook line is in place in <store>/.git/hooks (pre-commit and pre-push).
+A push without a prompt works.

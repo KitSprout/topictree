@@ -613,6 +613,7 @@ func cmdInit(args []string) {
 	}
 	br := o.branch
 	fresh := false
+	heldNoStore := !isStoreFolder(st.copy) // before any clone or setup
 	// The default placement clones into a temporary folder in the parent and
 	// renames it to the store's name once it is read; until then every
 	// refusal removes the temporary folder.
@@ -768,6 +769,7 @@ func cmdInit(args []string) {
 		cmdLeft = " The clone is left there; run topictree init again, adding --dir " + shellWords([]string{st.copy}) + "."
 	}
 	plan := planInit(st.copy, o.dir != "" || deflt, name, !unreadName(settings), o.primary, fresh, o.cmd, cmdLeft)
+	plan.heldNoStore = heldNoStore
 	// Every refusal comes before anything in the repository is changed. A
 	// repository without topictree.yaml gets one, from --owner and the zone; one
 	// that has it keeps it as it is.

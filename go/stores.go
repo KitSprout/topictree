@@ -349,6 +349,10 @@ type initPlan struct {
 	rename   string // the name the folder is saved under, when its topictree.yaml now names it another
 	cmdNote  string // why the store gets no short command, when its default word is taken
 	saved    bool   // the folder is saved already: init runs on it again
+	// heldNoStore: the folder held no store folder before this run began (no
+	// clone, no setup yet); not the clone a run makes. Its section is written
+	// fresh, confirm_commands = on, a short command kept.
+	heldNoStore bool
 }
 
 // planInit decides how init registers the store folder dir, whose
@@ -462,13 +466,17 @@ func (p initPlan) save(dir string) {
 	oldPrim := effectivePrimary(registry())
 	saved := false
 	takenAt := ""
-	wasConfirm := "" // the taken-over section's confirm_commands, when not on
+	wasConfirm := ""  // the section's confirm_commands when a fresh write left it not on
+	noFolder := false // the section taken over had no folder line
 	backup, err := userconf.Update(func(f *userconf.File) error {
-		wasConfirm = ""
+		wasConfirm, noFolder = "", false
+		cur, ok := f.Store(p.name)
+		folderless := ok && cur.Folder == ""
 		// planInit found the name free, saved at dir, or saved at p.replaced,
 		// a folder that is gone; another init may have saved it elsewhere
-		// meanwhile, and that store is kept
-		if cur, ok := f.Store(p.name); ok && (p.withDir || p.rename != "") &&
+		// meanwhile, and that store is kept. A section with no folder line
+		// holds nothing to keep.
+		if ok && !folderless && (p.withDir || p.rename != "") &&
 			filepath.Clean(cur.Folder) != filepath.Clean(dir) &&
 			(p.replaced == "" || filepath.Clean(cur.Folder) != filepath.Clean(p.replaced)) {
 			takenAt = cur.Folder
@@ -479,7 +487,7 @@ func (p initPlan) save(dir string) {
 		}
 		if p.rename != "" {
 			if old, ok := f.Store(p.rename); ok && filepath.Clean(old.Folder) == filepath.Clean(dir) {
-				if p.replaced != "" {
+				if p.replaced != "" || folderless {
 					f.RemoveStore(p.name)
 				}
 				if !f.RenameStore(p.rename, p.name) {
@@ -487,16 +495,19 @@ func (p initPlan) save(dir string) {
 				}
 			}
 		}
-		cur, ok := f.Store(p.name)
+		cur, ok = f.Store(p.name)
+		fresh := false // the section is written anew: only its short command is kept
 		switch {
 		case p.withDir:
-			if ok && p.replaced != "" && filepath.Clean(cur.Folder) == filepath.Clean(p.replaced) {
+			switch {
+			case ok && cur.Folder == "":
+				noFolder, fresh = true, true
+			case ok && p.replaced != "" && filepath.Clean(cur.Folder) == filepath.Clean(p.replaced):
 				// the gone store's section, taken over for a folder that may
-				// hold another repository: only its short command is kept
-				if cur.ConfirmCommands != "" && cur.ConfirmCommands != "on" {
-					wasConfirm = cur.ConfirmCommands
-				}
-				cur = userconf.Store{Name: p.name, Command: cur.Command, ConfirmCommands: "on"}
+				// hold another repository
+				fresh = true
+			case ok && p.heldNoStore && filepath.Clean(cur.Folder) == filepath.Clean(dir):
+				fresh = true
 			}
 			if !ok {
 				cur = userconf.Store{Name: p.name, ConfirmCommands: "on"}
@@ -504,12 +515,24 @@ func (p initPlan) save(dir string) {
 			cur.Folder = dir
 		case !ok || filepath.Clean(cur.Folder) != filepath.Clean(dir):
 			return nil // init without --dir on a folder the file does not save
+		default:
+			fresh = p.heldNoStore
+		}
+		if fresh {
+			if cur.ConfirmCommands != "" && cur.ConfirmCommands != "on" {
+				wasConfirm = cur.ConfirmCommands
+			}
+			cur = userconf.Store{Name: p.name, Folder: dir, Command: cur.Command, ConfirmCommands: "on"}
 		}
 		saved = true
 		if p.cmd != "" {
 			cur.Command = p.cmd
 		}
-		f.PutStore(cur)
+		if fresh {
+			f.PutStoreFresh(cur)
+		} else {
+			f.PutStore(cur)
+		}
 		if p.primary {
 			f.SetPrimary(p.name)
 		}
@@ -532,14 +555,17 @@ func (p initPlan) save(dir string) {
 	case saved && p.rename != "":
 		say("Renamed store %s to store %s in %s, as its %s names it now; the folder stays at %s.", p.rename, p.name, userconf.Path(), settingsFile, dir)
 	case saved && p.withDir:
-		if p.replaced != "" {
+		switch {
+		case noFolder:
+			say("Saved the store folder's path in %s as store %s, replacing a section with no folder line; later calls read it there.", userconf.Path(), p.name)
+		case p.replaced != "":
 			say("Saved the store folder's path in %s as store %s, replacing %s, which holds no store folder; later calls read it there.", userconf.Path(), p.name, p.replaced)
-			if wasConfirm != "" {
-				say("confirm_commands is on again for the new folder (it was %s).", escapeDisplay(wasConfirm))
-			}
-		} else {
+		default:
 			say("Saved the store folder's path in %s as store %s; later calls read it there.", userconf.Path(), p.name)
 		}
+	}
+	if saved && wasConfirm != "" {
+		say("confirm_commands is on again for the new folder (it was %s).", escapeDisplay(wasConfirm))
 	}
 	if saved && p.cmdNote != "" {
 		say("%s", p.cmdNote)
