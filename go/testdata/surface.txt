@@ -454,16 +454,6 @@ Settings.rules3:
     edit
     record
     add-only
-State.ago:
-    2006-01-02T15:04:05
-    at a time not known
-    1 
-     ago
-    %d %ss ago
-    just now
-    minute
-    hour
-    day
 State.alertLeak:
     alerts
     \n
@@ -1962,6 +1952,16 @@ agentVars:
     CLAUDECODE
     CLAUDE_CODE_ENTRYPOINT
     AI_AGENT
+agoAt:
+    2006-01-02T15:04:05
+    at a time not known
+    1 
+     ago
+    %d %ss ago
+    just now
+    minute
+    hour
+    day
 allByOwners:
     log
     --format=%ae
@@ -3425,9 +3425,9 @@ cmdSkill:
 cmdStatus:
     --json
     usage: topictree status [--json] | topictree status <proposal id>
+    %s
     not set
     topictree %s (source %s); store folder: %s (from %s); host: %s; branch: %s
-    %s
     binary-version
     the store folder's hooks run topictree %s, not this call's %s (a session started before an update or after a rollback keeps the newer one); topictree init installs this call's version
     remote: origin is set
@@ -4001,6 +4001,9 @@ confirmOf:
     %s (confirm_commands = %s on line %d of %s is neither on nor off; read as on)
 confirmOnLine:
     repository commands: confirmation on
+confirmUpgrade:
+    the text given is not this proposal's text, so nothing is confirmed. Show the user the upgrade (topictree status %s prints it) and run exactly:\n%s\nNothing written.
+    proposal %s can no longer be made: %s It is dropped. Nothing written.
 confirmedAdd:
     %s %s\n
     cannot write %s: %w
@@ -4297,6 +4300,8 @@ dirOf:
     /
 discardCommand:
     Discarded command proposal %s (%s).
+discardUpgrade:
+    Discarded upgrade proposal %s (%s); nothing was changed.
 diskSource.allFiles:
     .
     /
@@ -6749,6 +6754,20 @@ loadSettings:
     settings-missing
 loadStore:
     \x00
+loadUpgradeProposal:
+    explicit
+    backup
+    force
+    \n
+     
+    made
+    from
+    to
+    sha256
+    session
+    job
+    yes
+    no
 loader.choice:
     one of them
     value
@@ -7350,6 +7369,8 @@ noTopic:
     no topic '%s'; topictree topic list prints the tree, and topictree topic add makes a topic. Nothing written.
 noTrailers:
     false
+noUpgradeProposal:
+    no upgrade proposal %s waits on this machine; topictree status lists the one that does. Nothing written.
 nodeOrDie:
     '%s' is not in the store's tree; topictree topic list prints the tree.%s
     Topic
@@ -7540,6 +7561,8 @@ ownCommitVar:
 ownEnv:
     =1
     =
+ownFolder:
+    %s is not a folder of its own (a link?); move it aside
 ownIdentity:
     @topictree.invalid
 ownLineTrouble:
@@ -9242,6 +9265,12 @@ reTrailerLine:
     ^[A-Za-z0-9][A-Za-z0-9-]*: 
 reURL:
     ^[A-Za-z][A-Za-z0-9+.-]+:\\S+$
+reUpgradeID:
+    ^u[0-9a-f]{12}$
+reUpgradeSum:
+    ^[0-9a-f]{64}$
+reUpgradeVersion:
+    ^[0-9]+\\.[0-9]+\\.[0-9]+$
 reValueLine:
     ^(\\s*(?:-\\s+)?(?:[^\\s#{"'-][^:{]*|"[^"{]*"|'[^'{]*'):\\s+|\\s*-\\s+)(\\S.*)$
 reWikiIn:
@@ -9911,6 +9940,21 @@ sampleValue:
     [[sample]]
 saveIdentity:
     identity
+saveUpgradeProposal:
+    this machine has no config folder
+    an upgrade proposal needs two versions X.Y.Z and a SHA-256 checksum (got %q, %q, %q)
+    windows
+    u
+    %q is not an upgrade proposal's id
+    made
+    from
+    to
+    sha256
+    explicit
+    backup
+    force
+    session
+    job
 say:
     \n
 sayMergeConfirms:
@@ -11124,6 +11168,46 @@ upgrade.stagedSuffix:
     .exe
 upgrade.versionRE:
     ^[0-9]+\\.[0-9]+\\.[0-9]+$
+upgradeFromProposal:
+    upgrade proposal %s holds: %s. The upgrade itself is not built into this topictree yet, so nothing is done; the proposal stays. Nothing written.
+upgradeLine:
+    \r\n
+    the proposal's %s holds a line break
+     
+    \n
+upgradeMadeLayout:
+    2006-01-02T15:04:05
+upgradeProposal.confirmLine:
+    topictree confirm 
+     '
+    '
+upgradeProposal.madeLine:
+    made 
+     (
+    )
+    , 
+    , by the job 
+upgradeProposal.stale:
+    it was made by topictree %s, and this is topictree %s.
+    topictree %s is at or past %s.
+upgradeProposal.text:
+    upgrade
+    downgrade
+     topictree from 
+     to 
+    , making a backup first
+    , past the before-upgrade checks
+upgradeProposalDir:
+    proposals
+upgradeProposalStatus:
+    upgrade proposal %s: %s
+    %s
+    It pins topictree %s with the checksum %s: confirming downloads that version again and checks it against this checksum.
+    It can no longer be made: %s topictree confirm drops it when it is run; topictree discard %s drops it now.
+    To confirm it, once the user agrees, run this command alone and exactly as it stands:
+    To drop it: topictree discard %s
+upgradeWaitingNote:
+    upgrade proposal waiting: %s (%s, %s); topictree status %s shows it
 usableSettings:
     log
     --first-parent
@@ -11709,6 +11793,9 @@ yamlText3:
     "
     '
     "'
+yesNo:
+    yes
+    no
 zeroSHA:
     0000000000000000000000000000000000000000
 zoneNamed:
@@ -11778,6 +11865,7 @@ cmdrun.go: errors fmt maps os os/exec os/signal path/filepath runtime slices str
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
 cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
 commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/gitrun topictree/internal/userconf
+upgradeprop.go: crypto/rand encoding/hex errors fmt io io/fs os path/filepath regexp runtime sort strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
 commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath
 internal/userconf/format.go: fmt path/filepath regexp sort strconv strings

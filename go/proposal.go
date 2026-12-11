@@ -228,11 +228,16 @@ func (s *State) ago(made string) string {
 	if set := headSettings(); set != nil && set.Loc != nil {
 		loc = set.Loc
 	}
+	now, _ := clock()
+	return agoAt(made, loc, now)
+}
+
+// agoAt words how long before now a time written in loc was.
+func agoAt(made string, loc *time.Location, now time.Time) string {
 	t, err := time.ParseInLocation("2006-01-02T15:04:05", made, loc)
 	if err != nil {
 		return "at a time not known"
 	}
-	now, _ := clock()
 	d := now.Sub(t)
 	unit := func(n int, word string) string {
 		if n == 1 {
@@ -745,6 +750,9 @@ func cmdConfirm(args []string) int {
 	if len(args) != 2 {
 		die("topictree confirm takes a proposal's id and its text: run the command exactly as topictree printed it (topictree status <id> prints it again). Nothing written.")
 	}
+	if reUpgradeID.MatchString(args[0]) {
+		return confirmUpgrade(args[0], args[1]) // the machine's, before any store is chosen
+	}
 	st.setup()
 	if reCommandProposalID.MatchString(args[0]) {
 		return confirmCommand(args[0], args[1])
@@ -772,6 +780,10 @@ func cmdConfirm(args []string) int {
 func cmdDiscard(args []string) {
 	if len(args) != 1 {
 		die("usage: topictree discard <proposal id> (topictree status lists the proposals). Nothing written.")
+	}
+	if reUpgradeID.MatchString(args[0]) {
+		discardUpgrade(args[0]) // the machine's, before any store is chosen
+		return
 	}
 	st.setup()
 	if reCommandProposalID.MatchString(args[0]) {

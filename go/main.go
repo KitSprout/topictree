@@ -360,11 +360,19 @@ func cmdStatus(args []string) {
 	case len(args) == 1 && args[0] == "--json":
 		statusJSON()
 		return
+	case len(args) == 1 && reUpgradeID.MatchString(args[0]):
+		upgradeProposalStatus(args[0]) // the machine's, before any store is chosen
+		return
 	case len(args) == 1:
 		proposalStatus(args[0])
 		return
 	case len(args) > 1:
 		die("usage: topictree status [--json] | topictree status <proposal id>")
+	}
+	// the machine's upgrade proposal, before the store is set up: it shows on
+	// a machine with no store or no primary store too
+	if l := upgradeWaitingNote(); l != "" {
+		say("%s", l)
 	}
 	st.setup()
 	host := st.host
