@@ -63,6 +63,7 @@ func TestDefaultStoreParent(t *testing.T) {
 // A temporary clone folder left by a killed init is removed once it is an
 // hour old; a younger one may belong to an init still running.
 func TestInitTempDirStale(t *testing.T) {
+	needSymlink(t)
 	parent := t.TempDir()
 	old := filepath.Join(parent, ".topictree-init-old")
 	young := filepath.Join(parent, ".topictree-init-young")
@@ -148,7 +149,12 @@ func TestPlanInitRenames(t *testing.T) {
 		a := storeFolderAt(t, filepath.Join(d, "a"))
 		b := storeFolderAt(t, filepath.Join(d, "b"))
 		writeConfig(t, "primary = main\n\n[store \"main\"]\nfolder = "+a+"\ncommand = ttm\nconfirm_commands = off\n\n[store \"work\"]\nfolder = "+b+"\n")
-		if err := os.Symlink(selfPath(), filepath.Join(links, "ttm")); err != nil {
+		// the old short command: a hard link on Windows, a link elsewhere
+		if runtime.GOOS == "windows" {
+			if err := os.Link(selfPath(), cmdFile("ttm")); err != nil {
+				t.Fatal(err)
+			}
+		} else if err := os.Symlink(selfPath(), filepath.Join(links, "ttm")); err != nil {
 			t.Fatal(err)
 		}
 		var p initPlan
@@ -167,10 +173,10 @@ func TestPlanInitRenames(t *testing.T) {
 		if !strings.Contains(out, "Renamed store main to store home") {
 			t.Errorf("withDir %v: said:\n%s", withDir, out)
 		}
-		if _, err := os.Lstat(filepath.Join(links, "ttm")); err == nil {
+		if _, err := os.Lstat(cmdFile("ttm")); err == nil {
 			t.Errorf("withDir %v: ttm left", withDir)
 		}
-		if !isOurs(filepath.Join(links, "tth")) {
+		if !isOurs(cmdFile("tth")) {
 			t.Errorf("withDir %v: tth not made", withDir)
 		}
 		// a new name another store holds is refused

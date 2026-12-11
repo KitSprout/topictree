@@ -117,6 +117,7 @@ func TestLaunchAbsoluteProgramThroughSymlink(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(store, "target", "child"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	needSymlink(t)
 	if err := os.Symlink("target/child", filepath.Join(store, "link")); err != nil {
 		t.Fatal(err)
 	}

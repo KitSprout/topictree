@@ -142,7 +142,7 @@ func TestHostWords(t *testing.T) {
 }
 
 func TestGlabDropped(t *testing.T) {
-	t.Setenv("TOPICTREE_GLAB", "/bin/sh") // an absolute path of a program that is there
+	t.Setenv("TOPICTREE_GLAB", selfPath()) // an absolute path of a program that is there
 	t.Setenv("TOPICTREE_GLAB_CONFIG", "/somewhere/glab")
 	for _, kv := range []string{"GITLAB_REPO=someone/else", "GITLAB_GROUP=g", "GITLAB_HEAD_REPO=someone/fork", "GLAB_REMOTE_ALIAS=upstream", "GITLAB_HOST=h.example", "GITLAB_TOKEN=t", "GIT_DIR=/elsewhere"} {
 		k, v, _ := cutOnce(kv, "=")
@@ -168,8 +168,8 @@ func TestGlabDropped(t *testing.T) {
 // gh and glab run git themselves: each gets core.fsmonitor off through the
 // environment, once, and no other GIT_CONFIG_* variable.
 func TestHostToolEnvFsmonitorOff(t *testing.T) {
-	t.Setenv("TOPICTREE_GH", "/bin/sh")
-	t.Setenv("TOPICTREE_GLAB", "/bin/sh")
+	t.Setenv("TOPICTREE_GH", selfPath())
+	t.Setenv("TOPICTREE_GLAB", selfPath())
 	t.Setenv("GIT_CONFIG_COUNT", "5")
 	t.Setenv("GIT_CONFIG_KEY_0", "core.pager")
 	t.Setenv("GIT_CONFIG_GLOBAL", "/elsewhere")

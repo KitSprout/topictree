@@ -178,7 +178,7 @@ func TestConversionWarnsOnce(t *testing.T) {
 func TestPlanInitTwoFoldersAndUnsavedFolder(t *testing.T) {
 	isolateConfig(t)
 	resetStoreChoice(t)
-	links := isolateLinks(t)
+	isolateLinks(t)
 	d := t.TempDir()
 	writeConfig(t, "[store \"x\"]\nfolder = "+filepath.Join(d, "a")+"\n\n[store \"x\"]\nfolder = "+filepath.Join(d, "b")+"\n")
 	msg := refusalOf(t, func() { planInit(filepath.Join(d, "a"), true, "x", true, false, false, "", "") })
@@ -186,7 +186,7 @@ func TestPlanInitTwoFoldersAndUnsavedFolder(t *testing.T) {
 		t.Errorf("two folders: %q", msg)
 	}
 	writeConfig(t, "")
-	if err := os.WriteFile(filepath.Join(links, "ttm"), []byte("other\n"), 0o755); err != nil {
+	if err := os.WriteFile(cmdFile("ttm"), []byte("other\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if msg := refusalOf(t, func() { planInit(filepath.Join(d, "c"), false, "", true, false, false, "", "") }); msg != "" {
@@ -220,7 +220,7 @@ func TestInitRenewsAStaleShortCommand(t *testing.T) {
 	a := storeFolderAt(t, filepath.Join(d, "a"))
 	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\nconfirm_commands = on\n")
 	for _, w := range []string{"tt", "ttm"} {
-		if err := os.WriteFile(filepath.Join(links, w), []byte("xx "+binaryMarker+" old"), 0o755); err != nil {
+		if err := os.WriteFile(cmdFile(w), []byte("xx "+binaryMarker+" old"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -242,7 +242,7 @@ func TestInitRenewsAStaleShortCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []string{"tt", "ttm"} {
-		fi, err := os.Stat(filepath.Join(links, w))
+		fi, err := os.Stat(cmdFile(w))
 		if err != nil || !os.SameFile(fi, self) {
 			t.Errorf("%s was not renewed (%v); said:\n%s", w, err, out)
 		}
@@ -258,10 +258,10 @@ func TestInitRenewsAStaleShortCommand(t *testing.T) {
 // A file that is not a TopicTree stays taken even when links are renewed.
 func TestStaleCommandNeedsTheMarker(t *testing.T) {
 	isolateConfig(t)
-	links := isolateLinks(t)
+	isolateLinks(t)
 	windowsLinks = true
 	t.Cleanup(func() { windowsLinks = runtime.GOOS == "windows" })
-	if err := os.WriteFile(filepath.Join(links, "ttw"), []byte("another program"), 0o755); err != nil {
+	if err := os.WriteFile(cmdFile("ttw"), []byte("another program"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if cmdTaken("ttw") == "" {
@@ -313,7 +313,15 @@ func TestSamePathFile(t *testing.T) {
 	if err := os.WriteFile(a, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if !samePathFile(a, filepath.Join(d, ".", "a")) || samePathFile(a, filepath.Join(d, "missing")) || samePathFile(filepath.Join(d, "missing"), filepath.Join(d, "missing")) {
+	// filepath.Join would clean the "." away: spell it out
+	sep := string(os.PathSeparator)
+	if !samePathFile(a, d+sep+"."+sep+"a") || samePathFile(a, filepath.Join(d, "missing")) || samePathFile(filepath.Join(d, "missing"), filepath.Join(d, "missing")) {
 		t.Error("sameFile")
+	}
+	if runtime.GOOS == "windows" {
+		// the file system ignores case: the spelling samePathFile exists for
+		if !samePathFile(a, filepath.Join(strings.ToUpper(d), "A")) {
+			t.Error("sameFile: a case-changed spelling")
+		}
 	}
 }

@@ -336,6 +336,7 @@ func TestConfirmReleasesLockBeforeLaunch(t *testing.T) {
 }
 
 func TestCommandProposalFileMode(t *testing.T) {
+	skipOnWindows(t, "file mode bits 0600 do not exist on Windows")
 	store := commandProposalStore(t, commandProposalEntry)
 	id, _ := makeTestCommandProposal(t, store)
 	fi, err := os.Stat(filepath.Join(store, ".git", "topictree", "proposals", id))
@@ -561,6 +562,7 @@ func TestMissingPathEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	link := filepath.Join(dir, "link")
+	needSymlink(t)
 	if err := os.Symlink(real, link); err != nil {
 		t.Fatal(err)
 	}
