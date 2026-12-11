@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+rm "$R/links/ttm"
+mkdir -p "$R/other"
+printf '#!/bin/sh\necho another program\n' >"$R/other/ttm"
+chmod +x "$R/other/ttm"

@@ -6182,6 +6182,10 @@ initPlacement:
     origin
 initPlan.planCmd:
     --cmd %s cannot be store %s's command: %s.%s
+     on the PATH is another program
+    note: store %s keeps its short command %s, and %s, so %s runs that one; init makes no link (choose another with --cmd <word>).
+     is there and is not topictree
+    note: store %s keeps its short command %s, and %s; init makes no link (choose another with --cmd <word>).
     note: store %s's short command would be %s, and %s; init makes none (choose one with --cmd <word>).
     store %s's short command would be %s, and %s: choose another with --cmd <word>.%s
 initPlan.save:
@@ -10053,6 +10057,10 @@ shortCmdLines:
     short command %s: made in %s, which is not on the PATH; add %s to PATH or use topictree
     short command %s: %s runs %s from the PATH, another program, not the link in %s
     short command %s: %s is a link to %s, not to this topictree; remove the link, then %s makes it again%s
+    choose another with topictree init --store 
+     --cmd <word>
+    topictree works without it
+    short command %s: %s is a topictree of another version, and %s on the PATH is another program, so init does not renew it; %s
     short command %s: %s is a topictree of another version; %s renews it
     short command %s: %s is another file, not topictree; move it away, then %s makes it again%s
 showUserCommandHelp:

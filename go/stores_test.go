@@ -419,3 +419,88 @@ func TestHeldNoStoreDefaultPlacementInStoreFolder(t *testing.T) {
 		t.Error("an empty folder held a store")
 	}
 }
+
+// otherProgramOnPath puts a program called word first on the PATH and gives
+// its path.
+func otherProgramOnPath(t *testing.T, word string) string {
+	t.Helper()
+	d := t.TempDir()
+	f := filepath.Join(d, filepath.Base(cmdFile(word)))
+	if err := os.WriteFile(f, []byte("#!/bin/sh\necho another program\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", d+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return f
+}
+
+// A store that saved a short command keeps it when another program of that
+// name comes first on the PATH, with the link made or missing: init makes no
+// link and says so, where a word given with --cmd is refused.
+func TestPlanCmdKeepsSavedWord(t *testing.T) {
+	for _, linkMade := range []bool{false, true} {
+		name := "link missing"
+		if linkMade {
+			name = "link made"
+		}
+		t.Run(name, func(t *testing.T) {
+			needSymlink(t)
+			isolateConfig(t)
+			resetStoreChoice(t)
+			isolateLinks(t)
+			t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+			t.Setenv(storeDirEnv, "")
+			a := storeFolderAt(t, filepath.Join(t.TempDir(), "a"))
+			writeConfig(t, "[store \"main\"]\nfolder = "+a+"\ncommand = ttm\nconfirm_commands = on\n")
+			if linkMade {
+				if err := os.Symlink(selfPath(), cmdFile("ttm")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			other := otherProgramOnPath(t, "ttm")
+			resetStoreChoice(t)
+			var p initPlan
+			if msg := refusalOf(t, func() { p = planInit(a, false, "", true, false, false, "", "") }); msg != "" {
+				t.Fatalf("refused: %s", msg)
+			}
+			want := "note: store main keeps its short command ttm, and " + other + " on the PATH is another program, so ttm runs that one; init makes no link (choose another with --cmd <word>)."
+			if p.cmd != "" || p.cmdNote != want {
+				t.Errorf("plan cmd %q, note %q; want note %q", p.cmd, p.cmdNote, want)
+			}
+			resetStoreChoice(t)
+			if msg := refusalOf(t, func() { planInit(a, false, "", true, false, false, "ttm", "") }); !strings.Contains(msg, "--cmd ttm cannot be store main's command") {
+				t.Errorf("--cmd ttm: %q", msg)
+			}
+		})
+	}
+}
+
+// status says of a stale short command that another program hides on the PATH
+// that init does not renew it, and what to do about it.
+func TestStaleStatusShadowed(t *testing.T) {
+	isolateConfig(t)
+	resetStoreChoice(t)
+	isolateLinks(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv(storeDirEnv, "")
+	windowsLinks = true
+	t.Cleanup(func() { windowsLinks = runtime.GOOS == "windows" })
+	a := storeFolderAt(t, filepath.Join(t.TempDir(), "a"))
+	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\ncommand = ttm\nconfirm_commands = on\n")
+	for _, w := range []string{"tt", "ttm"} {
+		if err := os.WriteFile(cmdFile(w), []byte("xx "+binaryMarker+" old"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tt := otherProgramOnPath(t, "tt")
+	ttm := otherProgramOnPath(t, "ttm")
+	lines := shortCmdLines("nas")
+	if len(lines) != 2 {
+		t.Fatalf("status lines: %q", lines)
+	}
+	if !strings.Contains(lines[0], "is a topictree of another version, and "+tt+" on the PATH is another program, so init does not renew it; topictree works without it") {
+		t.Errorf("tt line: %q", lines[0])
+	}
+	if !strings.Contains(lines[1], "is a topictree of another version, and "+ttm+" on the PATH is another program, so init does not renew it; choose another with topictree init --store main --cmd <word>") {
+		t.Errorf("ttm line: %q", lines[1])
+	}
+}

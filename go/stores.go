@@ -454,6 +454,17 @@ func (p *initPlan) planCmd(word, left string) {
 		if given {
 			die("--cmd %s cannot be store %s's command: %s.%s", word, p.name, why, left)
 		}
+		if !given && had != "" && word == had {
+			// the store's saved word stays; only the link is not made
+			if strings.HasSuffix(why, " on the PATH is another program") {
+				p.cmdNote = fmt.Sprintf("note: store %s keeps its short command %s, and %s, so %s runs that one; init makes no link (choose another with --cmd <word>).", p.name, word, why, word)
+				return
+			}
+			if strings.HasSuffix(why, " is there and is not topictree") {
+				p.cmdNote = fmt.Sprintf("note: store %s keeps its short command %s, and %s; init makes no link (choose another with --cmd <word>).", p.name, word, why)
+				return
+			}
+		}
 		if had == "" && p.saved {
 			p.cmdNote = fmt.Sprintf("note: store %s's short command would be %s, and %s; init makes none (choose one with --cmd <word>).", p.name, word, why)
 			return
@@ -1031,6 +1042,16 @@ func cmdTaken(word string, names ...string) string {
 	return ""
 }
 
+// shadowedOnPath gives the path of another program that the PATH finds for a
+// word before (or instead of) its link f, "" when there is none.
+func shadowedOnPath(word, f string) string {
+	p, err := exec.LookPath(word)
+	if err == nil && !isOurs(p) && !samePathFile(p, f) {
+		return p
+	}
+	return ""
+}
+
 // primaryCmdFree says whether tt can be made, or is topictree already.
 func primaryCmdFree() bool {
 	if _, err := os.Lstat(cmdFile(primaryCmd)); err == nil && !isOurs(cmdFile(primaryCmd)) && !staleOurs(cmdFile(primaryCmd)) {
@@ -1096,6 +1117,12 @@ func shortCmdLines(host string) []string {
 		case fi.Mode()&os.ModeSymlink != 0:
 			to, _ := os.Readlink(f)
 			out = append(out, fmt.Sprintf("short command %s: %s is a link to %s, not to this topictree; remove the link, then %s makes it again%s", w, f, to, rerun, other))
+		case staleOurs(f) && shadowedOnPath(w, f) != "":
+			tail := "choose another with topictree init --store " + c.name + " --cmd <word>"
+			if w == primaryCmd {
+				tail = "topictree works without it"
+			}
+			out = append(out, fmt.Sprintf("short command %s: %s is a topictree of another version, and %s on the PATH is another program, so init does not renew it; %s", w, f, shadowedOnPath(w, f), tail))
 		case staleOurs(f):
 			out = append(out, fmt.Sprintf("short command %s: %s is a topictree of another version; %s renews it", w, f, rerun))
 		default:

@@ -168,3 +168,23 @@ func TestRemoveOldAsides(t *testing.T) {
 		t.Error("a user's file was removed")
 	}
 }
+
+// A file over the size cap is not read: it is not taken for a topictree.
+func TestIsTopicTreeBinarySizeCap(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "big")
+	if err := os.WriteFile(f, []byte(testMarker), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(f, 64<<20); err != nil {
+		t.Fatal(err)
+	}
+	if !isTopicTreeBinary(f) {
+		t.Error("a file at the cap is read")
+	}
+	if err := os.Truncate(f, 64<<20+1); err != nil {
+		t.Fatal(err)
+	}
+	if isTopicTreeBinary(f) {
+		t.Error("a file over the cap is not a topictree binary")
+	}
+}

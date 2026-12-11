@@ -12,12 +12,18 @@ import (
 // names a file in a link folder as a topictree binary.
 const binaryMarker = "topictree init does not take %s; usage:"
 
+// maxBinarySize is the largest file read for the marker.
+const maxBinarySize = 64 << 20
+
 // isTopicTreeBinary says whether a path is a regular file (not a link) that
 // holds topictree's marker text: a topictree of some version.
 func isTopicTreeBinary(path string) bool {
 	fi, err := os.Lstat(path)
 	if err != nil || !fi.Mode().IsRegular() {
 		return false
+	}
+	if fi.Size() > maxBinarySize {
+		return false // far larger than any release; not read
 	}
 	b, err := os.ReadFile(path)
 	return err == nil && bytes.Contains(b, []byte(binaryMarker))
