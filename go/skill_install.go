@@ -78,7 +78,11 @@ func priorSkillsChecked(root string) (map[string]skillSourceRecord, error) {
 	note(err)
 	if err == nil {
 		var recorded map[string]skillSourceRecord
-		if jerr := json.Unmarshal(b, &recorded); jerr != nil {
+		jerr := json.Unmarshal(b, &recorded)
+		if jerr == nil && recorded == nil {
+			jerr = errors.New("it holds no object") // JSON null
+		}
+		if jerr != nil {
 			note(fmt.Errorf("%s is not a valid skill record: %w", filepath.Join(root, sharedSkill, skillSources), jerr))
 		} else {
 			for name, r := range recorded {

@@ -600,7 +600,7 @@ func overviewForm(entry helpEntry) (form, summary string) {
 	case "skill":
 		return "skill list|copy|diff|rebase", "Manage the store's copies of policy templates."
 	case "backup":
-		return "backup", summary // the summary alone fills the line
+		return "backup [--dir <folder>]", "Back up TopicTree files; the default place keeps three."
 	case "git":
 		return "git [options] <command>", summary
 	case "worktree":

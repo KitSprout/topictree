@@ -544,12 +544,14 @@ func TestBackupSharedRecordLinkFails(t *testing.T) {
 func TestBackupInvalidSharedRecordFails(t *testing.T) {
 	_, skills := backupMachine(t)
 	rec := filepath.Join(skills, "topictree", ".sources")
-	if err := os.WriteFile(rec, []byte("{"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_, _, err := backupPlan()
-	if err == nil || !strings.Contains(err.Error(), rec) {
-		t.Errorf("err %v, want one naming %s", err, rec)
+	for _, body := range []string{"{", "null"} {
+		if err := os.WriteFile(rec, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, _, err := backupPlan()
+		if err == nil || !strings.Contains(err.Error(), rec) {
+			t.Errorf("%q: err %v, want one naming %s", body, err, rec)
+		}
 	}
 }
 
