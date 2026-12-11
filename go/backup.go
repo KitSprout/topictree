@@ -27,7 +27,21 @@ var backupNow = func() time.Time {
 
 // backupName matches the folder names this command makes. Anything else in
 // the backups folder is not its own and is never counted or removed.
-var backupName = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-\d{6}(-\d+)?$`)
+var backupNamePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-\d{6}(-\d+)?$`)
+
+type backupNameMatcher struct{}
+
+// MatchString says whether s is a name this command makes: the pattern, and a
+// date and time that exist.
+func (backupNameMatcher) MatchString(s string) bool {
+	if !backupNamePattern.MatchString(s) {
+		return false
+	}
+	_, err := time.Parse("2006-01-02-150405", s[:17])
+	return err == nil
+}
+
+var backupName = backupNameMatcher{}
 
 // backupParent is the default place for backups: backups/ in the config folder.
 func backupParent() string {
@@ -56,7 +70,14 @@ func backupPlan() (items []backupItem, notes []string, err error) {
 		}
 		// A file that is a link to a regular file is copied as the file it
 		// names: a dotfiles setup keeps these files that way.
-		if fi, err := os.Stat(p); err == nil && fi.Mode().IsRegular() {
+		fi, err := os.Stat(p)
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			return nil, nil, fmt.Errorf("%s cannot be read: %w", p, err)
+		}
+		if fi.Mode().IsRegular() {
 			items = append(items, backupItem{filepath.Base(p), p})
 		}
 	}
@@ -65,6 +86,9 @@ func backupPlan() (items []backupItem, notes []string, err error) {
 		return items, notes, nil
 	}
 	root := filepath.Join(cd, "skills")
+	if _, err := os.ReadDir(root); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, fmt.Errorf("the skills folder cannot be read: %w", err)
+	}
 	var names []string
 	for name := range priorSkills(root) {
 		names = append(names, name)
@@ -184,7 +208,11 @@ func copyBackupFile(src, dst string) error {
 		return err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	mode := os.FileMode(0o600)
+	if fi, err := in.Stat(); err == nil && fi.Mode()&0o111 != 0 {
+		mode = 0o700
+	}
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err
 	}
@@ -281,7 +309,17 @@ func backupRun(parent string, rotate bool) (r backupResult, err error) {
 		_ = os.RemoveAll(partial)
 		return r, err
 	}
+	// The folder just made is the newest by modification time, even when the
+	// clock stepped back and an older-named folder carries a later time.
 	now := time.Now()
+	for _, n := range backupFolders(parent) {
+		if n == name {
+			continue
+		}
+		if fi, err := os.Stat(filepath.Join(parent, n)); err == nil && !fi.ModTime().Before(now) {
+			now = fi.ModTime().Add(time.Second)
+		}
+	}
 	_ = os.Chtimes(final, now, now)
 	r.dir = final
 	if rotate {

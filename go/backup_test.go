@@ -185,7 +185,8 @@ func TestBackupRotationByModTime(t *testing.T) {
 func TestBackupNameClash(t *testing.T) {
 	conf, _ := backupMachine(t)
 	backupNow = func() time.Time { return time.Date(2026, 12, 11, 9, 30, 0, 0, time.Local) }
-	t.Cleanup(func() { backupNow = time.Now })
+	prev := backupNow
+	t.Cleanup(func() { backupNow = prev })
 	a, _, err := makeBackup(backupParent(), true)
 	if err != nil {
 		t.Fatal(err)
@@ -434,5 +435,103 @@ func TestBackupUnreadableSkillFolderFails(t *testing.T) {
 	out, code := runCaptured(t, func() { cmdBackup(nil) })
 	if code == 0 || !strings.Contains(out, "could not back up: a skill folder cannot be read: ") || !strings.Contains(out, sub) {
 		t.Errorf("code %d: %s", code, out)
+	}
+}
+
+func TestBackupUnreadableSingleFileFails(t *testing.T) {
+	skipOnWindows(t, "directory permissions")
+	conf, _ := backupMachine(t)
+	if err := os.Chmod(conf, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(conf, 0o755) })
+	if f, err := os.Open(conf); err == nil {
+		f.Close()
+		t.Skip("permissions are not enforced here")
+	}
+	_, _, err := backupPlan()
+	if err == nil || !strings.Contains(err.Error(), "config") {
+		t.Errorf("err %v, want one naming the file", err)
+	}
+}
+
+func TestBackupUnreadableSkillsFolderFails(t *testing.T) {
+	skipOnWindows(t, "directory permissions")
+	_, skills := backupMachine(t)
+	if err := os.Chmod(skills, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(skills, 0o755) })
+	if f, err := os.Open(skills); err == nil {
+		f.Close()
+		t.Skip("permissions are not enforced here")
+	}
+	_, _, err := backupPlan()
+	if err == nil || !strings.Contains(err.Error(), "skills") {
+		t.Errorf("err %v, want one naming the folder", err)
+	}
+}
+
+func TestBackupFutureFolderStaysComparable(t *testing.T) {
+	conf, _ := backupMachine(t)
+	parent := filepath.Join(conf, "backups")
+	d := filepath.Join(parent, "2030-01-01-000000")
+	os.MkdirAll(d, 0o755)
+	os.WriteFile(filepath.Join(d, "config"), []byte("x"), 0o600)
+	future := time.Now().Add(48 * time.Hour)
+	os.Chtimes(d, future, future)
+	a, same, err := makeBackup(parent, true)
+	if err != nil || same {
+		t.Fatal(a, same, err)
+	}
+	fa, _ := os.Stat(a)
+	if !fa.ModTime().After(future) {
+		t.Errorf("new folder mtime %v is not after %v", fa.ModTime(), future)
+	}
+	b, same, err := makeBackup(parent, true)
+	if err != nil || !same || b != a {
+		t.Errorf("second run: %s %v %v, want same as %s", b, same, err, a)
+	}
+}
+
+func TestBackupIgnoresImpossibleDates(t *testing.T) {
+	conf, _ := backupMachine(t)
+	parent := filepath.Join(conf, "backups")
+	bogus := filepath.Join(parent, "2026-99-99-999999")
+	os.MkdirAll(bogus, 0o755)
+	for _, n := range []string{"2026-01-01-000000", "2026-02-01-000000", "2026-03-01-000000"} {
+		os.MkdirAll(filepath.Join(parent, n), 0o755)
+		os.WriteFile(filepath.Join(parent, n, "config"), []byte("x"), 0o600)
+	}
+	old := time.Now().Add(-100 * time.Hour)
+	os.Chtimes(bogus, old, old)
+	if slices.Contains(backupFolders(parent), "2026-99-99-999999") {
+		t.Error("an impossible date was counted")
+	}
+	if _, _, err := makeBackup(parent, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(bogus); err != nil {
+		t.Errorf("a folder the command never made was removed: %v", err)
+	}
+}
+
+func TestBackupKeepsExecuteBit(t *testing.T) {
+	skipOnWindows(t, "execute bits")
+	_, skills := backupMachine(t)
+	script := filepath.Join(skills, "topictree-main", "run.sh")
+	os.WriteFile(script, []byte("#!/bin/sh\n"), 0o755)
+	os.Chmod(script, 0o755)
+	r, err := backupRun(backupParent(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(filepath.Join(r.dir, "skills", "topictree-main", "run.sh"))
+	if err != nil || fi.Mode().Perm() != 0o700 {
+		t.Errorf("mode %v, %v; want 0700", fi, err)
+	}
+	fi, _ = os.Stat(filepath.Join(r.dir, "skills", "topictree-main", "SKILL.md"))
+	if fi.Mode().Perm() != 0o600 {
+		t.Errorf("plain file mode %v, want 0600", fi.Mode().Perm())
 	}
 }
