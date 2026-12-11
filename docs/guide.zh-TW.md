@@ -117,14 +117,16 @@ sh install.sh --from ./release
   - ask `Edit(<本機 commands.yaml 的絕對路徑>)`，適用於[編輯本機指令檔](#編輯指令檔)；
   - ask `Edit(<TopicTree 設定檔的絕對路徑>)`：Claude Code 的編輯工具不經使用者同意，不會修改設定檔；
   - ask `Edit(<chat.yaml 的絕對路徑>)`：它的 `run:` 指定 `topictree chat` 啟動的程式，所以 Claude Code 的編輯工具不經使用者同意，不會修改它；
+  - ask `Bash(topictree upgrade --finish)` 和 `Bash(topictree upgrade --finish *)`：完成升級的那次執行會跑 `setup claude`，所以它和 `setup` 一樣會詢問（`topictree upgrade` 自己啟動它，不經過 Claude Code）；
   - deny 金鑰資料夾的 `Read` 和 `Edit`；
   - deny `Edit` 資料庫資料夾的 git 資料夾，以及每個 worktree 的 `.git`：git 設定、hook、確認紀錄和掃描結果，Claude Code 的編輯工具一律不修改（在預設的權限模式下，Claude Code 本身對 `.git` 底下的任何修改也會先詢問）；
-  - deny `Edit` 設定資料夾裡 TopicTree 的 `proposals` 資料夾。
-  - deny `Edit` 程式檔（`topictree` 或 `topictree.exe`）以及短指令的連結（`tt` 和每個資料庫的短指令，不論是否已建立）：Claude Code 的編輯工具絕不修改以 TopicTree 身分執行的檔案。
+  - deny `Edit` 設定資料夾裡 TopicTree 的 `proposals` 資料夾；
+  - deny 設定資料夾裡 `upgrade-token` 的 `Read` 和 `Edit`：這是讓新程式完成升級的一次性 token；
+  - deny `Edit` 程式檔（`topictree` 或 `topictree.exe`）以及短指令的連結（`tt` 和每個資料庫的短指令，不論是否已建立；那裡不是 TopicTree 的檔案，例如保留下來的字底下你自己的腳本，仍由你自由修改）：Claude Code 的編輯工具絕不修改以 TopicTree 身分執行的檔案。
 
   Setup 會逐一印出新增的權限項目，以及設定檔的完整路徑。已存在的項目不會重複加入。修改既有檔案前，setup 會先備份到 `settings.json.topictree-backup-<date>-<time>`。要還原權限，移除印出的項目或還原備份。如果設定檔是 setup 新建的，輸出會說明如何復原。新增或搬移資料庫，或安裝程式提示權限需要更新時，請再執行 setup。
 
-允許規則只涵蓋單獨執行的 `topictree`：前面設了變數的呼叫（`NAME=value topictree …`），或與其他指令串在一起的呼叫，在預設權限模式下都會交給使用者確認。這些規則作用於 Claude Code 自己的工具，不作用於 git 或其他程式。手動修改不能碰的地方（只能新增的紀錄資料夾裡的紀錄、隱藏檔、排除的路徑），由 `topictree checkin` 和 commit 檢查擋下；清單檔的修改會變成提案。
+允許規則只涵蓋單獨執行的 `topictree`：前面設了變數的呼叫（`NAME=value topictree …`），或與其他指令串在一起的呼叫，在預設權限模式下都會交給使用者確認。這些規則作用於 Claude Code 自己的工具，不作用於 git 或其他程式：寫入 `proposals` 資料夾或 token 檔的 shell 指令不會被它們擋下。手動修改不能碰的地方（只能新增的紀錄資料夾裡的紀錄、隱藏檔、排除的路徑），由 `topictree checkin` 和 commit 檢查擋下；清單檔的修改會變成提案。
 
 ### 資料庫政策與其他 skill
 
@@ -434,7 +436,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 `topictree deinit` 讓機器離開一個資料庫；在有多個資料庫的機器上，用 `--store <name>` 指名是哪一個。每次執行時 Claude Code 都會詢問使用者（它的詢問項目）。
 
 1. 只要資料庫資料夾裡還有刪掉它就會遺失的東西，它就會拒絕，什麼都不變更：還沒推送的 commit、等待中的提案、`resolve` 擱置的 commit、中斷的寫入或同步、資料庫資料夾裡沒有 commit 的修改、有 commit 不在遠端任何分支上的分支（包括還沒推送的 pull request 分支），或是有沒有 commit 的修改、或有 commit 不在遠端任何分支上的 worktree。`topictree status` 和 `topictree worktree list` 會列出它們：先逐一推送、確認或捨棄、重做後丟棄，或 check in。等待使用者合併的 pull request 分支已經在遠端，不會擋住它。
-2. 它把這個資料庫從 TopicTree 的設定檔拿掉（如果它是主要資料庫，連同 `primary` 那一行），並移除它的短指令、它的 skill `skills/topictree-<name>/`、其他 skill，以及它在 Claude Code `settings.json` 裡的權限項目：它路徑的 `Read`、`Edit` 和 deny 項目，以及它短指令的項目（連同它連結的 deny 項目），修改前先備份檔案。最後一個資料庫執行 `deinit` 時，也會移除共用的權限項目（`Bash(topictree *)`、指令的詢問項目、本機 `commands.yaml`、TopicTree 設定檔和 `chat.yaml` 的詢問規則，`proposals` 資料夾的 deny 規則，以及程式檔和 `tt` 連結的 deny 規則）、共用的 skill `skills/topictree/` 和 `tt`。之後再執行 `setup claude` 會重新加入權限項目。從多個資料庫變成只剩一個時，執行 setup，以單一資料庫的名稱配置安裝剩下的政策與其他 skill。
+2. 它把這個資料庫從 TopicTree 的設定檔拿掉（如果它是主要資料庫，連同 `primary` 那一行），並移除它的短指令、它的 skill `skills/topictree-<name>/`、其他 skill，以及它在 Claude Code `settings.json` 裡的權限項目：它路徑的 `Read`、`Edit` 和 deny 項目，以及它短指令的項目（連同它連結的 deny 項目），修改前先備份檔案。最後一個資料庫執行 `deinit` 時，也會移除共用的權限項目（`Bash(topictree *)`、指令的詢問項目、本機 `commands.yaml`、TopicTree 設定檔和 `chat.yaml` 的詢問規則，`proposals` 資料夾和 token 檔的 deny 規則、`upgrade --finish` 的詢問規則，以及程式檔和 `tt` 連結的 deny 規則）、共用的 skill `skills/topictree/` 和 `tt`。之後再執行 `setup claude` 會重新加入權限項目。從多個資料庫變成只剩一個時，執行 setup，以單一資料庫的名稱配置安裝剩下的政策與其他 skill。
 3. 它不刪除任何資料夾，並印出留給使用者的事：刪掉資料庫資料夾、它的 worktree 資料夾 `<store folder>.worktrees/` 和金鑰資料夾 `<store folder>.key/`；在 GitHub 上，從 repository 的設定移除這個資料庫資料夾的 deploy key。等待使用者合併的 pull request 會留下來，由使用者在 host 上合併或關閉（`topictree pr drop topictree/<id>` 只是讓資料庫資料夾忘掉這個分支）。
 
 先手動刪掉的資料庫資料夾，`deinit` 一樣會把它從設定檔和 Claude Code 的設定裡拿掉。之前搬移過的資料庫資料夾，會留下舊路徑的 `Read` 和 `Edit` 的 `allow` 項目：由使用者從 `settings.json` 移除（助手不修改這個檔案），或把備份 `settings.json.topictree-backup-<date>-<time>` 複製回去；備份保存的是當時的檔案，所以複製回去會丟掉之後所有的變更，不論是不是 TopicTree 做的。

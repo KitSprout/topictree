@@ -10,6 +10,8 @@ Claude Code: added to the permissions lists of <run>/claude/settings.json:
   ask: Bash(topictree setup *)
   ask: Bash(topictree identity *)
   ask: Bash(topictree deinit *)
+  ask: Bash(topictree upgrade --finish)
+  ask: Bash(topictree upgrade --finish *)
   ask: Edit(/<run>/home/Library/Application Support/topictree/commands.yaml)
   ask: Edit(/<run>/home/Library/Application Support/topictree/config)
   ask: Edit(/<run>/home/Library/Application Support/topictree/chat.yaml)
@@ -18,6 +20,8 @@ Claude Code: added to the permissions lists of <run>/claude/settings.json:
   deny: Edit(/<store>/.git/**)
   deny: Edit(/<store>.worktrees/*/.git)
   deny: Edit(/<run>/home/Library/Application Support/topictree/proposals/**)
+  deny: Read(/<run>/home/Library/Application Support/topictree/upgrade-token)
+  deny: Edit(/<run>/home/Library/Application Support/topictree/upgrade-token)
   deny: Edit(/<program>)
   deny: Edit(/<run>/links/tt)
 The file as it was is kept in <run>/claude/settings.json.topictree-backup-20261127-013000-2; to undo, remove these entries or copy that file back.

@@ -4,6 +4,8 @@ Claude Code: updated the skill <run>/claude/skills/topictree:
   changed  SKILL.md
 Claude Code: would add to the permissions lists of <run>/claude/settings.json:
   ask: Bash(topictree deinit *)
+  ask: Bash(topictree upgrade --finish)
+  ask: Bash(topictree upgrade --finish *)
   ask: Edit(/<user-config>/topictree/commands.yaml)
   ask: Edit(/<user-config>/topictree/config)
   ask: Edit(/<user-config>/topictree/chat.yaml)

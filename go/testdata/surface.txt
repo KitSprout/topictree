@@ -4815,6 +4815,7 @@ finishByNewProgram:
     \n
     Could not run the new program %s to finish the upgrade: %v.
     The new program %s did not finish the upgrade (%v).
+    The new program %s refused to finish the upgrade (%v).
     The new program %s stopped while it finished the upgrade (%v).
 finishClaude:
     ~/.claude
@@ -4848,10 +4849,11 @@ finishStatus:
 finishStores:
     cannot tell where this program's file is: %v
     cannot read this program's file %s: %v
+    cannot read %s: %v, so the store folders it names are not known
     Store %s: %s holds no store folder topictree init set up; nothing to refresh there.
     Store %s: could not give its hooks topictree %s (%v); %s does it.
     Store %s: its hooks run topictree %s now.
-finishTokenPath:
+finishTokenName:
     upgrade-token
 finishUpgrade:
     topictree: 
@@ -10281,9 +10283,12 @@ sharedRules:
     Bash(topictree setup *)
     Bash(topictree identity *)
     Bash(topictree deinit *)
+    Bash(topictree upgrade --finish)
+    Bash(topictree upgrade --finish *)
     Edit(
     )
     /proposals/**)
+    Read(
 sharedSkill:
     topictree
 shellQuotedEscape:
@@ -10902,6 +10907,7 @@ syncStopJSON:
 takeFinishToken:
     no upgrade is finishing
     its token cannot be read: %v
+    the token left was written in the future by this machine's clock, and is removed
     the token left is older than ten minutes, and is removed
     standard input does not give the token
     the token cannot be taken: %v

@@ -41,6 +41,16 @@ func main() {
 	case len(os.Args) == 2 && os.Args[1] == "version":
 		self, _ := os.Executable()
 		fmt.Printf("topictree %s (source %.12s), %s\n", v, s, self)
+	case len(os.Args) == 3 && os.Args[1] == "upgrade" && os.Args[2] == "--finish" && os.Getenv("FAKE_FINISH_TOKEN") != "":
+		// a finishing run that takes the token, then has a store it could not
+		// do, or refuses as finishRefused
+		os.Remove(os.Getenv("FAKE_FINISH_TOKEN"))
+		if os.Getenv("FAKE_FINISH_EXIT") == "4" {
+			fmt.Fprintln(os.Stderr, "fake: refused. Nothing done.")
+			os.Exit(4)
+		}
+		fmt.Println("fake: store work failed; topictree init --store work does it")
+		os.Exit(1)
 	default:
 		fmt.Fprintln(os.Stderr, "fake topictree: nothing built for", os.Args[1:])
 		os.Exit(2)
@@ -835,13 +845,14 @@ func TestFinishNeedsToken(t *testing.T) {
 		{"no token given", right, "", 0, true},
 		{"a wrong token", right, strings.Repeat("0", 64), 0, true},
 		{"a token 11 minutes old", right, right, 11 * time.Minute, false},
+		{"a token written an hour ahead", right, right, -time.Hour, false},
 	} {
 		if c.file != "" {
 			putToken(t, c.file, c.age)
 		}
 		stdinHolds(t, c.given+"\n")
 		out, _, code, _ := upgradeCall(t, "upgrade", "--finish")
-		if code != 1 || !strings.Contains(out, "upgrade --finish") || !strings.Contains(out, "Nothing done.") {
+		if code != finishRefused || !strings.Contains(out, "upgrade --finish") || !strings.Contains(out, "Nothing done.") {
 			t.Errorf("%s: --finish gave %d %q", c.name, code, out)
 		}
 		if gone(t, finishTokenPath()) == c.kept {
@@ -850,10 +861,29 @@ func TestFinishNeedsToken(t *testing.T) {
 		nothingDone(c.name)
 		_ = os.Remove(finishTokenPath())
 	}
+	// a link at the token's place is no token, and what it leads to stays
+	t.Run("a link", func(t *testing.T) {
+		needSymlink(t)
+		other := filepath.Join(t.TempDir(), "elsewhere")
+		putTestFile(t, other, right)
+		if err := os.Symlink(other, finishTokenPath()); err != nil {
+			t.Fatal(err)
+		}
+		stdinHolds(t, right+"\n")
+		out, _, code, _ := upgradeCall(t, "upgrade", "--finish")
+		if code != finishRefused || !strings.Contains(out, "is not a plain file") {
+			t.Errorf("--finish through a link gave %d %q", code, out)
+		}
+		if b, err := os.ReadFile(other); err != nil || string(b) != right {
+			t.Errorf("the link's target changed: %q %v", b, err)
+		}
+		nothingDone("a link")
+		_ = os.Remove(finishTokenPath())
+	})
 	// --finish takes no other option
 	putToken(t, right, 0)
 	stdinHolds(t, right+"\n")
-	if _, _, code, kind := upgradeCall(t, "upgrade", "--finish", "--force"); code != 1 || kind != kindUsage {
+	if _, _, code, kind := upgradeCall(t, "upgrade", "--finish", "--force"); code != finishRefused || kind != kindUsage {
 		t.Errorf("--finish --force gave %d %q", code, kind)
 	}
 	nothingDone("--finish --force")
@@ -869,7 +899,7 @@ func TestFinishNeedsToken(t *testing.T) {
 	// taken once
 	_ = os.RemoveAll(filepath.Join(dir, ".git", "topictree"))
 	stdinHolds(t, right+"\n")
-	if _, _, code, _ := upgradeCall(t, "upgrade", "--finish"); code != 1 || hookStamp(dir) != "" {
+	if _, _, code, _ := upgradeCall(t, "upgrade", "--finish"); code != finishRefused || hookStamp(dir) != "" {
 		t.Errorf("a token used twice gave %d", code)
 	}
 }
@@ -1018,5 +1048,51 @@ func TestUpgradeRemovesStaleToken(t *testing.T) {
 	}
 	if !gone(t, finishTokenPath()) {
 		t.Error("the token file stayed")
+	}
+}
+
+// A finishing run that took the token and ends with exit 1 said what is left
+// itself: the exit is passed on and the steps are not given again. One that
+// refuses is given the steps, even when the token is gone by then.
+func TestFinishChildExitPassedOn(t *testing.T) {
+	finishMachine(t, "0.14.0")
+	finishStore(t, "work")
+	target := filepath.Join(t.TempDir(), binaryName())
+	if err := os.WriteFile(target, fakeProgram(t, "0.14.1", ""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_FINISH_TOKEN", finishTokenPath())
+	o, e := captureStd(t)
+	code := finishAfterSwap(target)
+	out := o.String() + e.String()
+	if code != 1 || !strings.Contains(out, "fake: store work failed") || strings.Contains(out, "To finish the upgrade") {
+		t.Errorf("exit 1 after the token was taken: %d\n%s", code, out)
+	}
+	if !gone(t, finishTokenPath()) {
+		t.Error("the token file stayed")
+	}
+	t.Setenv("FAKE_FINISH_EXIT", "4")
+	o.Reset()
+	e.Reset()
+	code = finishAfterSwap(target)
+	out = o.String() + e.String()
+	if code != 1 || !strings.Contains(out, "refused to finish the upgrade") || strings.Count(out, "To finish the upgrade, run with the new program:") != 1 {
+		t.Errorf("a refusal with the token gone: %d\n%s", code, out)
+	}
+}
+
+// A config file that cannot be read during the finish is no "finished": exit
+// 1, with the steps to finish by hand.
+func TestFinishUnreadableConfig(t *testing.T) {
+	finishMachine(t, "0.14.1")
+	if err := os.MkdirAll(userconf.Path(), 0o755); err != nil { // a folder where the file goes
+		t.Fatal(err)
+	}
+	var code int
+	o, e := captureStd(t)
+	code = finishUpgrade()
+	out := o.String() + e.String()
+	if code != 1 || strings.Contains(out, "is finished") || !strings.Contains(out, "To finish the upgrade, run with the new program:") || !strings.Contains(out, "cannot read "+userconf.Path()) {
+		t.Errorf("finish with an unreadable config: %d\n%s", code, out)
 	}
 }

@@ -51,7 +51,7 @@ func cmdUpgrade(args []string) int {
 		// starts; not for people, and it never takes upgrade.lock, which
 		// that upgrade holds
 		if len(args) != 1 {
-			dieKind(kindUsage, "--finish takes no other option. Nothing done.")
+			panic(exitErr{code: finishRefused, kind: kindUsage, msg: "--finish takes no other option. Nothing done."})
 		}
 		return cmdFinish()
 	}
@@ -418,6 +418,10 @@ func upgradeBackup() {
 // finishTokenWait is how long a finishing run's token is good for.
 const finishTokenWait = 10 * time.Minute
 
+// finishTokenSkew is how far in the future a token file's time may lie: a
+// file system's time stamps can round up past the clock's.
+const finishTokenSkew = 2 * time.Second
+
 // finishAfterSwap finishes an upgrade once the program file holds the new
 // program: the new program does that, in a run of its own. Whatever goes
 // wrong now is said with the steps to finish by hand, and the call ends with
@@ -447,9 +451,10 @@ func finishAfterSwap(target string) (code int) {
 // Windows the short commands. The run is allowed by a token written in the
 // config folder and passed on its standard input; this process holds no
 // config lock while it runs. Its exit status is the call's. A run that
-// cannot start, that ends without taking the token, or that stops in a way
-// it does not explain itself (exit 1 is a run that said what to do) leaves
-// the steps to finish by hand.
+// cannot start, that refuses (exit finishRefused), that ends without taking
+// the token (a program that knows no --finish), or that stops in a way it
+// does not explain itself leaves the steps to finish by hand: only exit 1
+// with the token taken is a run that said what is left to do.
 func finishByNewProgram(target string) int {
 	tok, err := writeFinishToken()
 	if err != nil {
@@ -471,8 +476,10 @@ func finishByNewProgram(target string) int {
 		say("Could not run the new program %s to finish the upgrade: %v.", target, err)
 	case !taken:
 		say("The new program %s did not finish the upgrade (%v).", target, finishStatus(err))
+	case ee.ExitCode() == finishRefused:
+		say("The new program %s refused to finish the upgrade (%v).", target, finishStatus(err))
 	case ee.ExitCode() == 1:
-		return 1 // it said what is left to do
+		return 1 // it took the token and said what is left to do
 	default:
 		say("The new program %s stopped while it finished the upgrade (%v).", target, finishStatus(err))
 	}
@@ -495,8 +502,16 @@ func finishTokenPath() string {
 	if d == "" {
 		return ""
 	}
-	return filepath.Join(d, "upgrade-token")
+	return filepath.Join(d, finishTokenName)
 }
+
+// finishTokenName is the token file's name in the config folder.
+const finishTokenName = "upgrade-token"
+
+// finishRefused is the exit status of a finishing run that refuses: it did
+// nothing and said nothing of what is left, so the upgrade that started it
+// gives the steps to finish by hand.
+const finishRefused = 4
 
 // writeFinishToken writes a new random token, readable by the user alone,
 // in place of any there, and returns it.
@@ -575,7 +590,7 @@ func removeFinishToken(tok string) {
 // the token, so that it serves one run. A run without it does nothing.
 func cmdFinish() int {
 	if why := takeFinishToken(); why != "" {
-		die("upgrade --finish is run by topictree upgrade itself, once it has replaced the program; %s. Nothing done.", why)
+		panic(exitErr{code: finishRefused, kind: kindRefused, msg: fmt.Sprintf("upgrade --finish is run by topictree upgrade itself, once it has replaced the program; %s. Nothing done.", why)})
 	}
 	return finishUpgrade()
 }
@@ -593,6 +608,9 @@ func takeFinishToken() string {
 		return "no upgrade is finishing"
 	case err != nil:
 		return fmt.Sprintf("its token cannot be read: %v", err)
+	case age < -finishTokenSkew:
+		removeFinishToken(text)
+		return "the token left was written in the future by this machine's clock, and is removed"
 	case age > finishTokenWait:
 		removeFinishToken(text)
 		return "the token left is older than ten minutes, and is removed"
@@ -650,6 +668,11 @@ func finishStores() (failed bool) {
 	data, err := os.ReadFile(self)
 	if err != nil {
 		die("cannot read this program's file %s: %v", self, err)
+	}
+	// a config file that cannot be read is no list of stores: nothing would
+	// be refreshed, and the run would say it finished
+	if _, err := userconf.LoadStrict(); err != nil {
+		die("cannot read %s: %v, so the store folders it names are not known", userconf.Path(), err)
 	}
 	stores, _ := registry()
 	for _, s := range stores {

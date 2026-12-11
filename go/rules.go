@@ -75,10 +75,13 @@ func rulesFor(copy string) permissionRules {
 // chat.yaml (whose run: names a program chat starts) ask too, and Claude
 // Code's editing tools never edit the machine proposals folder in the config
 // folder, the program file, or the links of tt and the stores' short
-// commands.
+// commands. upgrade --finish asks as setup does, since it runs setup claude;
+// its token file in the config folder is neither read nor edited by Claude
+// Code's tools. Like the deny of the proposals folder, these entries cover
+// Claude Code's own tools, not a shell command that writes the file.
 func sharedRules() permissionRules {
 	r := permissionRules{
-		Ask: []string{"Bash(topictree confirm *)", "Bash(topictree init *)", "Bash(topictree setup *)", "Bash(topictree identity *)", "Bash(topictree deinit *)"},
+		Ask: []string{"Bash(topictree confirm *)", "Bash(topictree init *)", "Bash(topictree setup *)", "Bash(topictree identity *)", "Bash(topictree deinit *)", "Bash(topictree upgrade --finish)", "Bash(topictree upgrade --finish *)"},
 	}
 	if file := localCommandsFile(); file != "" {
 		if path, err := filepath.Abs(file); err == nil {
@@ -94,6 +97,8 @@ func sharedRules() permissionRules {
 				}
 			}
 			r.Deny = append(r.Deny, "Edit("+rulePath(filepath.Dir(path))+"/proposals/**)")
+			tok := rulePath(filepath.Join(filepath.Dir(path), finishTokenName))
+			r.Deny = append(r.Deny, "Read("+tok+")", "Edit("+tok+")")
 		}
 	}
 	// The program file and the short commands' links: what runs as topictree
@@ -102,6 +107,11 @@ func sharedRules() permissionRules {
 	}
 	if linkDir() != "" {
 		for _, w := range shortCmdWords() {
+			// a file there that is not topictree (a user's own script under
+			// a kept word) stays the user's to edit
+			if _, err := os.Lstat(cmdFile(w)); err == nil && !isOurs(cmdFile(w)) && !isTopicTreeBinary(cmdFile(w)) {
+				continue
+			}
 			if f, err := filepath.Abs(cmdFile(w)); err == nil {
 				r.Deny = append(r.Deny, "Edit("+rulePath(f)+")")
 			}

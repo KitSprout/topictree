@@ -235,9 +235,9 @@ func (s *State) refreshBinary() {
 }
 
 // refreshBinaryAt writes data as the program a store folder's hooks run, and
-// stamp as its binary-version, each file whole or not at all, whatever
-// version was there: an upgrade gives each store folder the program it
-// installed.
+// stamp as its binary-version, each file whole or not at all and synced to
+// disk, the program first, whatever version was there: an upgrade gives
+// each store folder the program it installed.
 func refreshBinaryAt(storeDir string, data []byte, stamp string) error {
 	gd := filepath.Join(storeDir, ".git")
 	if fi, err := os.Stat(gd); err != nil || !fi.IsDir() {
@@ -247,10 +247,10 @@ func refreshBinaryAt(storeDir string, data []byte, stamp string) error {
 	if err := os.MkdirAll(tt, 0o755); err != nil {
 		return err
 	}
-	if err := atomicfile.Write(filepath.Join(tt, binaryName()), data, 0o755); err != nil {
+	if err := atomicfile.WriteDurable(filepath.Join(tt, binaryName()), data, 0o755); err != nil {
 		return err
 	}
-	return atomicfile.Write(filepath.Join(tt, "binary-version"), []byte(stamp+"\n"), 0o644)
+	return atomicfile.WriteDurable(filepath.Join(tt, "binary-version"), []byte(stamp+"\n"), 0o644)
 }
 
 // binaryStamp is the binary-version line of this program.

@@ -20,6 +20,8 @@ Claude Code: would add to the permissions lists of <run>/claude/settings.json:
   ask: Bash(topictree setup *)
   ask: Bash(topictree identity *)
   ask: Bash(topictree deinit *)
+  ask: Bash(topictree upgrade --finish)
+  ask: Bash(topictree upgrade --finish *)
   ask: Edit(/<user-config>/topictree/commands.yaml)
   ask: Edit(/<user-config>/topictree/config)
   ask: Edit(/<user-config>/topictree/chat.yaml)
@@ -28,6 +30,8 @@ Claude Code: would add to the permissions lists of <run>/claude/settings.json:
   deny: Edit(/<store>/.git/**)
   deny: Edit(/<store>.worktrees/*/.git)
   deny: Edit(/<user-config>/topictree/proposals/**)
+  deny: Read(/<user-config>/topictree/upgrade-token)
+  deny: Edit(/<user-config>/topictree/upgrade-token)
   deny: Edit(/<program>)
   deny: Edit(/<run>/links/tt)
 Run topictree setup claude to update those permissions.

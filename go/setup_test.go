@@ -507,6 +507,32 @@ func TestSharedRulesDenyProgramAndLinks(t *testing.T) {
 			t.Errorf("rulesFor(%s) lacks %q", d, want[0])
 		}
 	}
+	// upgrade --finish asks, as setup does, for topictree and each short
+	// command; its token file is neither read nor edited
+	for _, a := range []string{"Bash(topictree upgrade --finish)", "Bash(topictree upgrade --finish *)", "Bash(topictree setup *)"} {
+		if !slices.Contains(r.Ask, a) {
+			t.Errorf("no ask entry %q in %v", a, r.Ask)
+		}
+	}
+	for _, a := range []string{"Bash(tth upgrade --finish)", "Bash(tth upgrade --finish *)", "Bash(tth setup *)"} {
+		if !slices.Contains(shortCmdEntries("tth").Ask, a) {
+			t.Errorf("no ask entry %q for tth", a)
+		}
+	}
+	tok := rulePath(filepath.Join(filepath.Dir(userconf.Path()), "upgrade-token"))
+	for _, d := range []string{"Read(" + tok + ")", "Edit(" + tok + ")"} {
+		if !slices.Contains(r.Deny, d) {
+			t.Errorf("no deny entry %q in %v", d, r.Deny)
+		}
+	}
+	// a user's own file under a saved word stays editable
+	if err := os.WriteFile(cmdFile("ww"), []byte("#!/bin/sh\necho mine\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if d := sharedRules().Deny; slices.Contains(d, "Edit("+rulePath(cmdFile("ww"))+")") || !slices.Contains(d, "Edit("+rulePath(cmdFile("tth"))+")") {
+		t.Errorf("deny entries with a user's file at ww: %v", d)
+	}
+	_ = os.Remove(cmdFile("ww"))
 	m := machineRules("/data/home")
 	for _, w := range want {
 		if n := slices.Index(m.Deny, w); n < 0 || slices.Index(m.Deny[n+1:], w) >= 0 {
@@ -588,6 +614,14 @@ func TestDeinitKeepsSharedRules(t *testing.T) {
 		t.Error("the second store's git deny was removed")
 	}
 	stdoutOf(t, "", func() { deinitClaude(two, "two", "", true) })
+	for _, a := range []string{"Bash(topictree upgrade --finish)", "Bash(topictree upgrade --finish *)"} {
+		if !slices.Contains(sh.Ask, a) {
+			t.Errorf("%s is no shared entry", a)
+		}
+	}
+	if b, _ := os.ReadFile(f); strings.Contains(string(b), "upgrade --finish") || strings.Contains(string(b), "upgrade-token") {
+		t.Errorf("the finish's entries stayed after the last deinit:\n%s", b)
+	}
 	for _, a := range append(append([]string{}, sh.Ask...), sh.Deny...) {
 		if hasRules(f, permissionRules{Ask: []string{a}}) || hasRules(f, permissionRules{Deny: []string{a}}) {
 			t.Errorf("shared entry %q stayed after the last deinit", a)
@@ -624,6 +658,10 @@ func TestMergeOld013Settings(t *testing.T) {
 		"deny: Edit(" + rulePath(filepath.Dir(userconf.Path())) + "/proposals/**)",
 		"deny: Edit(" + rulePath(selfPath()) + ")",
 		"deny: Edit(" + rulePath(cmdFile(primaryCmd)) + ")",
+		"ask: Bash(topictree upgrade --finish)",
+		"ask: Bash(topictree upgrade --finish *)",
+		"deny: Read(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), "upgrade-token")) + ")",
+		"deny: Edit(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), "upgrade-token")) + ")",
 	}
 	slices.Sort(added)
 	slices.Sort(want)
