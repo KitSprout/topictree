@@ -421,10 +421,10 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 `topictree backup` 把這台機器的 TopicTree 檔案複製到設定檔旁 `backups/` 裡以日期時間命名的資料夾（當地時間，`<yyyy>-<mm>-<dd>-<hhmmss>`；同一秒做兩份時加上 `-2`，依此類推）。它不需要資料庫，助手執行時不必詢問。
 
-- **複製什麼：** 設定檔、`chat.yaml` 和本機 `commands.yaml`（各自存在才複製），以及 TopicTree 裝在 Claude Code 設定資料夾裡的 skill 資料夾，放在備份的 `skills/<name>/`。skill 資料夾裡的符號連結不會被跟隨；指令會點名並略過它。`logs/` 和 `backups/` 本身絕不複製。資料夾只有使用者本人可用（權限 0700，檔案 0600）。
+- **複製什麼：** 設定檔、`chat.yaml` 和本機 `commands.yaml`（各自存在才複製），以及 TopicTree 裝在 Claude Code 設定資料夾裡的 skill 資料夾，放在備份的 `skills/<name>/`。skill 資料夾裡的符號連結不會被跟隨；指令會點名並略過它。有無法讀取的檔案或資料夾時，備份會停止並指出路徑，不會做出備份。`logs/` 和 `backups/` 本身絕不複製。資料夾只有使用者本人可用（權限 0700，檔案 0600）。
 - **保留最近三份。** 新備份完成後，預設位置只保留修改時間最新的 3 個日期資料夾，刪除更舊的。`config-before-0.14.0` 這類檔案，以及名稱不是日期時間的資料夾，絕不動。檔案和內容與最新一份相同時不會再做一份，而是指出那一份（兩種情況結束碼都是 0）。
-- **`--dir <folder>`** 把日期資料夾放到別處：必須是絕對路徑，且不在 git 工作樹裡（機器設定不該進到儲存庫）。那裡絕不刪除任何東西，所以要不要清理由你決定。
-- 備份先寫成 `<name>.partial`，完成後才改名；被中斷的執行留下的 `.partial`，下次備份時若已超過一小時會被移除。
+- **`--dir <folder>`** 把日期資料夾放到別處：必須是絕對路徑，不在 git 工作樹裡，經由符號連結進入也不行（機器設定不該進到儲存庫），也不在預設的 `backups/` 資料夾或 Claude Code 的 `skills/` 資料夾裡。那裡絕不刪除任何東西，留下的 `.partial` 也一樣，所以要不要清理由你決定。
+- 備份先寫成 `<name>.partial`，完成後才改名；被中斷的執行在預設位置留下的 `.partial`，下次在那裡備份時若已超過一小時會被移除。
 
 沒有還原指令。要還原，把需要的檔案從日期資料夾複製回設定資料夾（`config`、`chat.yaml`、`commands.yaml`），skill 資料夾複製回 Claude Code 的 `skills/`，再執行 `topictree setup claude`。如果設定資料夾放在 dotfiles 儲存庫裡，請排除 `backups/` 和 `logs/`。
 

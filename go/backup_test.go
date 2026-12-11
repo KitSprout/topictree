@@ -379,3 +379,60 @@ func TestBackupDirRefusedInBackupsOrSkills(t *testing.T) {
 		t.Error("an ordinary folder was refused")
 	}
 }
+
+// A link to a folder inside a repository is refused as the repository is:
+// the folders above the link hold no .git, the ones above its target do.
+func TestBackupDirLinkIntoRepoRefused(t *testing.T) {
+	needSymlink(t)
+	backupMachine(t)
+	repo := t.TempDir()
+	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+		t.Skipf("no git: %v %s", err, out)
+	}
+	inner := filepath.Join(repo, "inner")
+	if err := os.MkdirAll(inner, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "viaLink")
+	if err := os.Symlink(inner, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{link, filepath.Join(link, "new", "sub")} {
+		if !insideGitWorkTree(d) {
+			t.Errorf("%s, a link into a repository, not seen as in a work tree", d)
+		}
+	}
+	out, code := runCaptured(t, func() { cmdBackup([]string{"--dir", filepath.Join(link, "b")}) })
+	if code == 0 || !strings.Contains(out, "git work tree") {
+		t.Errorf("code %d: %s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(inner, "b")); err == nil {
+		t.Error("folder made in the repository")
+	}
+}
+
+// A skill subfolder that cannot be read fails the backup, naming it, as an
+// unreadable file does; nothing is made.
+func TestBackupUnreadableSkillFolderFails(t *testing.T) {
+	skipOnWindows(t, "folder permissions")
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a folder of mode 000")
+	}
+	_, skills := backupMachine(t)
+	sub := filepath.Join(skills, "topictree-main", "sub")
+	if err := os.Chmod(sub, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(sub, 0o755) })
+	dir, _, err := makeBackup(backupParent(), true)
+	if err == nil || !strings.Contains(err.Error(), sub) {
+		t.Errorf("backup %q: err %v; want an error naming %s", dir, err, sub)
+	}
+	if n := len(backupFolders(backupParent())); n != 0 {
+		t.Errorf("%d backups made", n)
+	}
+	out, code := runCaptured(t, func() { cmdBackup(nil) })
+	if code == 0 || !strings.Contains(out, "could not back up: a skill folder cannot be read: ") || !strings.Contains(out, sub) {
+		t.Errorf("code %d: %s", code, out)
+	}
+}

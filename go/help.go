@@ -445,12 +445,13 @@ var helpTable = []helpEntry{
 		Forms: []string{"backup [--dir <folder>]"}, Group: helpSetup,
 		Summary: "Copy this machine's TopicTree files to a dated folder; keep three.",
 		Options: []helpOption{
-			{Name: "--dir", Value: "<folder>", Explain: "Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree. Nothing there is ever deleted."},
+			{Name: "--dir", Value: "<folder>", Explain: "Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included."},
 		},
 		Notes: []string{
-			"Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named.",
+			"Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.",
 			"Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.",
-			"To restore, copy the files back to the config folder and run topictree setup claude.",
+			"A backup is written as <name>.partial and renamed when complete; a .partial an interrupted run left in the default place is removed by the next backup there once it is an hour old.",
+			"To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.",
 		},
 		Examples: []string{"topictree backup", "topictree backup --dir /Users/you/safe"},
 	},

@@ -2086,6 +2086,7 @@ backupParent:
     backups
 backupPlan:
     skills
+    a skill folder cannot be read: %w
     skills/
 backupRun:
     2006-01-02-150405
@@ -5832,10 +5833,11 @@ helpTable:
     topictree chat -c
     backup [--dir <folder>]
     Copy this machine's TopicTree files to a dated folder; keep three.
-    Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree. Nothing there is ever deleted.
-    Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named.
+    Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included.
+    Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.
     Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.
-    To restore, copy the files back to the config folder and run topictree setup claude.
+    A backup is written as <name>.partial and renamed when complete; a .partial an interrupted run left in the default place is removed by the next backup there once it is an hour old.
+    To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.
     topictree backup
     topictree backup --dir /Users/you/safe
     setup claude [--check | --skills]
@@ -5969,6 +5971,8 @@ holders:
 holds:
     a list
     a single value
+holdsGitAbove:
+    .git
 holdsMarkdown:
     .
     dir
@@ -6260,8 +6264,6 @@ inlineCommentCuts:
     :
     !!null
     -
-insideGitWorkTree:
-    .git
 insidePath:
     /
     \\:
@@ -12450,13 +12452,15 @@ Examples
 Copy this machine's TopicTree files to a dated folder; keep three.
 
 Options
-  --dir <folder> — Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree. Nothing there is ever deleted.
+  --dir <folder> — Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included.
 
-Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named.
+Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.
 
 Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.
 
-To restore, copy the files back to the config folder and run topictree setup claude.
+A backup is written as <name>.partial and renamed when complete; a .partial an interrupted run left in the default place is removed by the next backup there once it is an hour old.
+
+To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.
 
 Examples
   topictree backup

@@ -41,8 +41,10 @@ func backupParent() string {
 // backupItem is one file to copy: its path inside the backup and where it is now.
 type backupItem struct{ rel, src string }
 
-// backupPlan lists what a backup holds and the links it leaves out.
-func backupPlan() (items []backupItem, notes []string) {
+// backupPlan lists what a backup holds and the links it leaves out. A skill
+// folder that cannot be read is an error naming it: a backup leaves out links
+// only, never part of a folder.
+func backupPlan() (items []backupItem, notes []string, err error) {
 	files := []string{userconf.Path()}
 	if p, err := chatConfigPath(); err == nil {
 		files = append(files, p)
@@ -60,7 +62,7 @@ func backupPlan() (items []backupItem, notes []string) {
 	}
 	cd := claudeDir()
 	if cd == "" {
-		return items, notes
+		return items, notes, nil
 	}
 	root := filepath.Join(cd, "skills")
 	var names []string
@@ -78,8 +80,11 @@ func backupPlan() (items []backupItem, notes []string) {
 			notes = append(notes, top)
 			continue
 		}
-		_ = filepath.WalkDir(top, func(p string, d fs.DirEntry, err error) error {
-			if err != nil || p == top {
+		err = filepath.WalkDir(top, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return fmt.Errorf("a skill folder cannot be read: %w", err)
+			}
+			if p == top {
 				return nil
 			}
 			rel, _ := filepath.Rel(root, p)
@@ -94,8 +99,11 @@ func backupPlan() (items []backupItem, notes []string) {
 			}
 			return nil
 		})
+		if err != nil {
+			return nil, nil, err
+		}
 	}
-	return items, notes
+	return items, notes, nil
 }
 
 func fileDigest(p string) (string, error) {
@@ -220,7 +228,10 @@ type backupResult struct {
 }
 
 func backupRun(parent string, rotate bool) (r backupResult, err error) {
-	items, notes := backupPlan()
+	items, notes, err := backupPlan()
+	if err != nil {
+		return r, err
+	}
 	r.notes, r.files = notes, len(items)
 	if len(items) == 0 {
 		return r, nil
@@ -291,8 +302,13 @@ func backupRun(parent string, rotate bool) (r backupResult, err error) {
 	return r, nil
 }
 
-// insideGitWorkTree says whether p, or a folder above it, holds a .git.
+// insideGitWorkTree says whether p, or a folder above it, holds a .git, as
+// written or with its links resolved (a link into a repository).
 func insideGitWorkTree(p string) bool {
+	return holdsGitAbove(p) || holdsGitAbove(resolvedPath(p))
+}
+
+func holdsGitAbove(p string) bool {
 	for {
 		if _, err := os.Lstat(filepath.Join(p, ".git")); err == nil {
 			return true
