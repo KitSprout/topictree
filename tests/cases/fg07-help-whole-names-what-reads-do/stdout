@@ -37,6 +37,7 @@ Set up
   init --host <name> [options]  — Set up a store folder on this machine and save its path.
   deinit  — Remove a store's setup from this machine.
   chat [<arguments>…]  — Start your assistant program in the folder this machine's chat.yaml names.
+  backup [--dir <folder>]  — Copy this machine's TopicTree files to a dated folder; keep three.
   setup claude [--check | --skills]  — Assemble Claude Code skills and set store permissions.
   setup key  — Set up the store folder's GitHub key.
   skill list|copy|diff|rebase  — Manage the store's copies of policy templates.

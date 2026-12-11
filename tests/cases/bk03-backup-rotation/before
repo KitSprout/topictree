@@ -15,5 +15,5 @@ echo old >"$B/config-before-0.14.0"
 for n in 1 2 3 4; do
 	mkdir -p "$B/2026-11-0$n-100000"
 	echo "x$n" >"$B/2026-11-0$n-100000/config"
-	touch -t "20261101${n}000" "$B/2026-11-0$n-100000"
+	touch -t "202611010${n}00" "$B/2026-11-0$n-100000"
 done
