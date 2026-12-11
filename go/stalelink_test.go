@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -186,5 +187,20 @@ func TestIsTopicTreeBinarySizeCap(t *testing.T) {
 	}
 	if isTopicTreeBinary(f) {
 		t.Error("a file over the cap is not a topictree binary")
+	}
+}
+
+// A file that grew after it was measured is not read past the limit.
+func TestMarkerWithinLimit(t *testing.T) {
+	text := []byte(binaryMarker)
+	if !markerWithin(bytes.NewReader(text), 100) {
+		t.Error("marker inside the limit not found")
+	}
+	over := append(bytes.Repeat([]byte("x"), 100), text...)
+	if markerWithin(bytes.NewReader(over), 100) {
+		t.Error("a stream over the limit was accepted")
+	}
+	if markerWithin(bytes.NewReader([]byte("nothing")), 100) {
+		t.Error("no marker, yet found")
 	}
 }
