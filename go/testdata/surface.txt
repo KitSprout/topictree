@@ -3945,6 +3945,8 @@ configuredBranch:
     main
 confirmCommand:
     topictree: command proposal %s consumed, did not start: %v\n
+confirmFor:
+    %s (confirm_commands = off in [store "%s"] of %s is not used: %s is not a folder topictree init set up)
 confirmLine:
      
     topictree confirm 

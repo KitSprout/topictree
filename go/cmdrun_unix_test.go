@@ -298,6 +298,12 @@ func TestRunAgentConfirmSwitch(t *testing.T) {
 			store := commandTestStore(t, map[string]string{
 				"commands.yaml": "preview:\n  about: Preview the result\n  sh: exit 7\n" + tc.ask,
 			}, nil)
+			// off holds only for a folder init set up: topictree.host is set
+			for _, a := range [][]string{{"init", "-q"}, {"config", "--local", "topictree.host", "nas"}} {
+				if out, err := exec.Command("git", append([]string{"-C", store}, a...)...).CombinedOutput(); err != nil {
+					t.Fatalf("git %v: %v\n%s", a, err, out)
+				}
+			}
 			conf := "[store \"work\"]\nfolder = " + store + "\n"
 			if tc.value != "" {
 				conf += "confirm_commands = " + tc.value + "\n"
