@@ -457,7 +457,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 使用紀錄預設關閉，要由你手動打開：在 TopicTree 設定檔的 `[log]` 下加上 `usage = on`。沒有任何指令會寫這一行。沒有這個段落、沒有這個鍵、`off` 或其他任何值，都是關閉。這個開關在每次呼叫開始時讀一次。
 
-`topictree status` 會說明目前是哪一種：`usage log: off`、`usage log: on (<紀錄檔>)`，或在值既不是 on 也不是 off 時，列出那個值和設定檔的關閉行。關閉期間，`topictree init` 和不帶選項的 `topictree setup claude` 最後會多印一行，以 `usage log: off.` 開頭，並說明要在這台機器上保留紀錄，就在設定檔（行內會寫出它的路徑）的 `[log]` 下加上 `usage = on`。紀錄打開時、`setup claude --check` 或 `--skills`，以及升級收尾時做的設定，都不會印這一行。
+`topictree status` 會說明目前是哪一種：`usage log: off`、`usage log: on (<紀錄檔>)`，或在值既不是 on 也不是 off 時，列出那個值和設定檔的關閉行。關閉期間，`topictree init` 和不帶選項的 `topictree setup claude` 最後會多印一行，以 `usage log: off.` 開頭，並說明要在這台機器上保留紀錄，就在設定檔（行內會寫出它的路徑）的 `[log]` 下加上 `usage = on`。紀錄打開時、`setup claude --check` 或 `--skills`，以及升級或回退收尾時做的設定，都不會印這一行。
 
 打開時，你或助手的每次呼叫都會在設定檔旁的 `logs/usage.log` 加一行。資料夾只有你本人可用（0700），檔案也是（0600）。檔案到 1 MiB 時改名為 `usage.log.1`（取代較舊的那份），再開始新的檔案。這份紀錄不會傳送到任何地方：TopicTree 沒有為它寫任何網路程式。
 
@@ -477,9 +477,9 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 一行裡絕不會有：引數的值、路徑、頁面或主題名稱、`--store` 後面打的但沒有對應已儲存資料庫的名稱、TopicTree 印出的訊息，或任何從標準輸入讀到的東西。一個值只有在正好是該指令的某個選項名稱時才會記下。
 
-每次呼叫一行：TopicTree 自己再執行自己時（`--store all` 時每個資料庫各一次、被拒絕後查看其他資料庫、`batch` 的每筆寫入、升級的收尾執行、git 為 TopicTree 自己的 commit 和 push 執行的 hook），只有你發出的那次呼叫會寫一行：設了 `TOPICTREE_INTERNAL` 的呼叫不寫任何一行，TopicTree 會為它自己的執行設定這個變數。`topictree chat` 不寫。被強制結束的呼叫不會留下任何一行。這一行寫不進去時（`logs` 是一個檔案、資料夾唯讀、磁碟已滿）就略過：指令印出的內容、結束碼和寫入的東西，都和紀錄關閉時一樣。
+每次呼叫一行：TopicTree 自己再執行自己時（`--store all` 時每個資料庫各一次、被拒絕後查看其他資料庫、`batch` 的每筆寫入、升級的收尾執行、git 為 TopicTree 自己的 commit 和 push 執行的 hook），只有你發出的那次呼叫會寫一行：設了 `TOPICTREE_INTERNAL` 的呼叫不寫任何一行，也不印除錯紀錄自己的任何提示（由呼叫它的那次呼叫印），TopicTree 會為它自己的執行設定這個變數。`topictree chat` 不寫。被強制結束的呼叫不會留下任何一行。這一行寫不進去時（`logs` 是一個檔案、資料夾唯讀、磁碟已滿）就略過：指令印出的內容、結束碼和寫入的東西，都和紀錄關閉時一樣。
 
-**讀它：`topictree usage`。** `topictree usage` 會整理使用紀錄（先讀 `usage.log.1`，再讀 `usage.log`）；它不需要資料庫，也不會打開紀錄。它以純文字印出：這些行涵蓋的期間和呼叫次數；每個指令的呼叫次數、`ms` 的中位數與最慢的一次（呼叫次數為偶數時取中間兩個裡較小的）和平均 `git`（一位小數）；依 `kind` 和 `caller` 分類的拒絕；依 `caller` 分類的非 0 結束碼；依資料庫分類的呼叫；以及最近十個 session 的呼叫、提案、拒絕、重複的拒絕（同一個指令連續兩次因同樣的原因被拒絕）和 `help` 呼叫。只打 `topictree`，以及查不到東西的 `help`，都以 1 結束，只算作呼叫和 `help` 呼叫，不算拒絕。不是使用紀錄行的行（不是帶 `cmd` 文字的 JSON 物件，或超過 16 KiB）會略過，合起來以一個數字回報，指令仍以 0 結束。被強制結束的呼叫不會留下任何一行，摘要會這樣說明。紀錄關閉而且沒有檔案時，它印出關閉那一行，以 0 結束：
+**讀它：`topictree usage`。** `topictree usage` 會整理使用紀錄（先讀 `usage.log.1`，再讀 `usage.log`）；它不需要資料庫，也不會打開紀錄。它以純文字印出：這些行涵蓋的期間和呼叫次數；每個指令的呼叫次數、`ms` 的中位數與最慢的一次（呼叫次數為偶數時取中間兩個裡較小的）和平均 `git`（一位小數）；依 `kind` 和 `caller` 分類的拒絕；依 `caller` 分類的非 0 結束碼；依資料庫分類的呼叫；以及最近十個 session 的呼叫、提案、拒絕、重複的拒絕（同一個指令連續兩次因同樣的原因被拒絕）和 `help` 呼叫。只打 `topictree`，以及查不到東西的 `help`，都以 1 結束，只算作呼叫和 `help` 呼叫，不算拒絕，也不算非 0 結束碼。不是使用紀錄行的行（不是帶 `cmd` 文字的 JSON 物件，或超過 16 KiB）會略過，合起來以一個數字回報，指令仍以 0 結束。被強制結束的呼叫不會留下任何一行，摘要會這樣說明。紀錄關閉而且沒有檔案時，它印出關閉那一行，以 0 結束：
 
 ```
 usage log: off. To keep one on this machine, add usage = on under [log] in <the config file>; topictree usage shows what it holds.
@@ -487,7 +487,7 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 
 紀錄打開但還沒有記下任何呼叫時，它會這樣說明。
 
-**轉寄它：`topictree usage --no-names`。** 摘要裡有你的資料庫名稱、使用者定義的指令和助手的 session。加上 `--no-names`，它們改以 `store-1`、`command-1`、`session-1` 等顯示，依在紀錄中第一次出現的順序編號，同一個名稱永遠是同一個標籤，所以這段文字可以轉給別人。內建的指令字、`unknown` 和 `all` 照原樣保留。它也不會印出紀錄所在的資料夾。
+**轉寄它：`topictree usage --no-names`。** 摘要裡有你的資料庫名稱、使用者定義的指令和助手的 session。加上 `--no-names`，它們改以 `store-1`、`command-1`、`session-1` 等顯示，依在紀錄中第一次出現的順序編號，同一個名稱永遠是同一個標籤，所以這段文字可以轉給別人。內建的指令字、`unknown` 和 `all` 照原樣保留。它也不會印出紀錄所在的資料夾；還沒有記下任何呼叫時，也不印設定檔的路徑（改寫成 `<the config file>`）。
 
 **清除它：`topictree usage --clear`。** 它會移除 `logs/` 裡的 `usage.log`、`topictree-debug.log`、它們的 `.1` 檔和鎖檔，並列出移除了哪些；不接受其他選項。`TOPICTREE_DEBUG=<file>` 指到的檔案絕不會移除。確實執行了的清除不寫自己的使用紀錄行；被拒絕的清除則和其他拒絕一樣寫一行。在助手的 shell 和排程工作（job）裡會被拒絕（結束碼 1）：助手可以不經詢問就執行 `topictree`，卻不能執行 `rm`，所以這個拒絕讓清除仍然受助手自己「移除檔案」的權限提示把關。這並不能阻止的事：助手可以讀兩份紀錄，也可以用它被允許執行的一般 shell 指令改動或移除它們，就像它能處理你的其他任何檔案一樣。
 
@@ -514,7 +514,7 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 
 一次呼叫啟動的執行都會繼承這個變數，寫到同一個檔案，各自有自己的 pid 和 call id：git 執行的 hook、`batch` 的每筆寫入、`--store all` 的各次執行，以及使用者定義的指令發出的 `topictree` 呼叫。TopicTree 自己的執行會寫除錯行，但不寫使用紀錄行。
 
-除錯紀錄是私密的：裡面有你的引數、路徑、頁面名稱、訊息，以及 TopicTree 變數的值。它不會被整理成摘要（`topictree usage` 不讀它），也不會傳送到任何地方。寫不進去時，標準錯誤會印一行說明，每次呼叫只印一次，呼叫照常進行，就像沒設一樣。
+除錯紀錄是私密的。裡面有你的引數、路徑、頁面名稱和訊息；資料庫的遠端位址（git 和 push hook 拿到的樣子）；git 出錯時印出的第一行；以及你的 shell 裡每個名稱以 `TT_` 或 `TOPICTREE_` 開頭的變數和它的值。寫在 URL 裡的使用者名稱、密碼或 token（`https://user:token@host/…`）在檔案裡會換成 `***`，但 token 仍可能出現在別處，例如某個變數的值：不要把這個檔案原封不動傳給任何人。它不會被整理成摘要（`topictree usage` 不讀它），也不會傳送到任何地方。寫不進去時，標準錯誤會印一行說明，每次呼叫只印一次，呼叫照常進行，就像沒設一樣。
 
 ## 執行成本
 

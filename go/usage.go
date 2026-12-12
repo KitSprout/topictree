@@ -192,7 +192,7 @@ func summarise(lines [][]byte, noNames bool) usageSummary {
 		if refusal {
 			refusals[[2]string{kind, caller}]++
 		}
-		if in.Code != 0 {
+		if in.Code != 0 && cmd != "help" {
 			exits[caller]++
 		}
 		if !reSessionID.MatchString(in.Session) {
@@ -387,7 +387,11 @@ func cmdUsage(args []string) {
 		if on {
 			fmt.Fprintln(std.out, "usage log: on, and no call was recorded yet.")
 		} else {
-			fmt.Fprintf(std.out, usageOffHint+"\n", userconf.Path())
+			where := userconf.Path()
+			if noNames {
+				where = "<the config file>" // the path names the home folder
+			}
+			fmt.Fprintf(std.out, usageOffHint+"\n", where)
 		}
 		return
 	}
@@ -399,7 +403,7 @@ func cmdUsage(args []string) {
 // refused, so that clearing stays behind the assistant's own permission
 // prompt for removing files. A file TOPICTREE_DEBUG names is never removed.
 func usageClear() {
-	if agentShell() || os.Getenv("TOPICTREE_JOB") != "" {
+	if assistantShell() || os.Getenv("TOPICTREE_JOB") != "" {
 		dieKind(kindRefused, "topictree usage --clear is for the user to run; it is refused in an assistant's shell and in a job. Nothing removed.")
 	}
 	usageF, debugF := usageFile(), debugFileDefault()

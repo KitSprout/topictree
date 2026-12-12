@@ -189,6 +189,7 @@ func TestDebugNamedFileGuards(t *testing.T) {
 		{"an assistant's shell, a file with the header", header, []string{"CLAUDECODE=1"}},
 		{"a job", filepath.Join(m.root, "job.log"), []string{"TOPICTREE_JOB=x"}},
 		{"Codex's shell", filepath.Join(m.root, "codex.log"), []string{"CODEX_THREAD_ID=x"}},
+		{"a path that ends in a separator", filepath.Join(m.root, "newlogs") + string(filepath.Separator), nil},
 		{"an empty file of the user's", empty, nil},
 		{"a path that ends in .git", filepath.Join(m.root, "proj", ".git"), nil},
 		{"a path that ends in .GIT", filepath.Join(m.root, "proj", ".GIT"), nil},
@@ -256,8 +257,10 @@ func TestDebugNamedFileGuards(t *testing.T) {
 			t.Errorf("%s: a logs folder was made (%v)", g.name, err)
 		}
 	}
-	if _, err := os.Lstat(filepath.Join(m.root, "missing")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("a missing folder was made (%v)", err)
+	for _, p := range []string{filepath.Join(m.root, "missing"), filepath.Join(m.root, "newlogs")} {
+		if _, err := os.Lstat(p); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s was made (%v)", p, err)
+		}
 	}
 }
 
@@ -443,6 +446,29 @@ func TestDebugFailedGitHasStderr(t *testing.T) {
 	}
 	if !regexp.MustCompile(`^\["-c","core.fsmonitor=false","-C",".*","rev-parse","HEAD"\] ms=\d+ exit=128 stderr="fatal: not a git repository[^"\\]*"$`).MatchString(gits[0].rest) {
 		t.Errorf("the failed git line: %q", gits[0].rest)
+	}
+}
+
+// A user name, password or token written in a URL is masked in what the
+// debug file holds: the arguments of start and git lines and git's stderr.
+func TestDebugMasksURLCredentials(t *testing.T) {
+	file := debugTo(t)
+	debugStart([]string{"init", "--remote", "https://user:tok3n@example.invalid/x.git", "--host", "nas"})
+	debugStart([]string{"hook", "pre-push", "origin", "https://tok3n@example.invalid/x.git"})
+	debugGit([]string{"-c", "core.fsmonitor=false", "ls-remote", "https://user:tok3n@example.invalid/x.git"}, 0, 128,
+		"fatal: unable to access 'https://user:tok3n@example.invalid/x.git/': could not resolve host\n")
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "tok3n") || strings.Contains(string(b), "user:") {
+		t.Errorf("the debug file holds the credentials:\n%s", b)
+	}
+	if strings.Count(string(b), "https://***@example.invalid/x.git") != 4 {
+		t.Errorf("the masked URL should be there four times:\n%s", b)
+	}
+	if got := maskURLs("ssh://git@example.invalid/x.git git@example.invalid:x.git https://example.invalid/a@b"); got != "ssh://***@example.invalid/x.git git@example.invalid:x.git https://example.invalid/a@b" {
+		t.Errorf("maskURLs: %q", got)
 	}
 }
 

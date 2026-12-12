@@ -112,6 +112,9 @@ const usageOffHint = "usage log: off. To keep one on this machine, add usage = o
 // sayUsageOff ends init and a plain setup claude: one line when the usage log
 // is off and the system names a config file to put the switch in.
 func sayUsageOff() {
+	if os.Getenv(internalVar) != "" {
+		return // a run TopicTree started of itself (a rollback's setup claude): its caller speaks
+	}
 	if on, _ := usageSwitch(); !on && userconf.Path() != "" {
 		say(usageOffHint, userconf.Path())
 	}
@@ -260,7 +263,7 @@ func callerKind(cmd string) string {
 		return "hook"
 	case os.Getenv("TOPICTREE_JOB") != "":
 		return "job"
-	case agentShell():
+	case assistantShell():
 		return "assistant"
 	}
 	return "user"

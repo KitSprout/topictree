@@ -471,12 +471,17 @@ func TestFlagNames(t *testing.T) {
 }
 
 func TestCallerKind(t *testing.T) {
-	for _, v := range append([]string{"TOPICTREE_JOB", commandByVar}, agentVars...) {
+	for _, v := range append([]string{"TOPICTREE_JOB", commandByVar}, chatAssistantVars...) {
 		t.Setenv(v, "")
 	}
 	if got := callerKind("status"); got != "user" {
 		t.Errorf("a plain call: %q", got)
 	}
+	t.Setenv("CODEX_THREAD_ID", "thread-1")
+	if got := callerKind("status"); got != "assistant" {
+		t.Errorf("Codex's shell: %q", got)
+	}
+	t.Setenv("CODEX_THREAD_ID", "")
 	t.Setenv("CLAUDECODE", "1")
 	if got := callerKind("status"); got != "assistant" {
 		t.Errorf("an assistant's shell: %q", got)
@@ -841,6 +846,22 @@ func TestInitAndSetupSayUsageOff(t *testing.T) {
 	}
 	if out := stdoutOf(t, "", func() { setupClaude("") }); strings.Contains(out, "usage log:") {
 		t.Errorf("setupClaude prints the usage line:\n%s", out)
+	}
+}
+
+// A run TopicTree starts of itself (a rollback's setup claude) does not end
+// with the usage-off line.
+func TestInternalRunSaysNoUsageOff(t *testing.T) {
+	isolateConfig(t)
+	setUsageConfig(t, "")
+	usage.read = false
+	t.Setenv(internalVar, "")
+	if out := stdoutOf(t, "", sayUsageOff); !strings.Contains(out, "usage log: off.") {
+		t.Fatalf("a person's call: %q", out)
+	}
+	t.Setenv(internalVar, "1")
+	if out := stdoutOf(t, "", sayUsageOff); out != "" {
+		t.Errorf("an internal run printed: %q", out)
 	}
 }
 

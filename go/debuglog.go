@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -97,7 +98,7 @@ func debugStart(args []string) {
 	if args == nil {
 		args = []string{}
 	}
-	if !debugLine("start", version+" "+debugJSON(args)) {
+	if !debugLine("start", version+" "+debugJSON(maskedArgs(args))) {
 		return
 	}
 	if env := debugEnv(os.Environ()); env != "" {
@@ -116,6 +117,8 @@ func debugNamedRefusal(p string) string {
 		return "a named file is not taken in a job; use TOPICTREE_DEBUG=1"
 	case slices.Contains(strings.FieldsFunc(p, func(r rune) bool { return r < 0x80 && os.IsPathSeparator(byte(r)) }), ".."):
 		return "the path holds a .. element"
+	case os.IsPathSeparator(p[len(p)-1]):
+		return "the path ends in a path separator: it names a folder, not a file"
 	}
 	p = filepath.Clean(p)
 	switch {
@@ -230,7 +233,7 @@ func debugLine(kind, rest string) bool {
 // status and, when it failed, the first line of its stderr ("" when its
 // stderr went to the terminal), cut to 200 bytes.
 func debugGit(args []string, d time.Duration, exit int, stderr string) {
-	rest := fmt.Sprintf("%s ms=%d exit=%d", debugJSON(args), d.Milliseconds(), exit)
+	rest := fmt.Sprintf("%s ms=%d exit=%d", debugJSON(maskedArgs(args)), d.Milliseconds(), exit)
 	if exit != 0 {
 		first, _, _ := strings.Cut(strings.TrimLeft(stderr, "\r\n"), "\n")
 		first = strings.TrimRight(first, "\r")
@@ -241,9 +244,32 @@ func debugGit(args []string, d time.Duration, exit int, stderr string) {
 			}
 			first = first[:n]
 		}
-		rest += " stderr=" + debugJSON(first)
+		rest += " stderr=" + debugJSON(maskURLs(first))
 	}
 	debugLine("git", rest)
+}
+
+// reURLCredentials is the user name, password or token written in a URL:
+// what lies between scheme:// and the last @ before the host's end.
+var reURLCredentials = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://)[^/\s?#]*@`)
+
+// maskURLs replaces the user name, password or token of each scheme:// URL in
+// s with ***, keeping the scheme, host and path. Only what the debug file
+// holds is masked; git is given the text as it is.
+func maskURLs(s string) string {
+	if !strings.Contains(s, "://") {
+		return s
+	}
+	return reURLCredentials.ReplaceAllString(s, "${1}***@")
+}
+
+// maskedArgs is a list of arguments with maskURLs applied to each.
+func maskedArgs(args []string) []string {
+	out := make([]string, len(args))
+	for i, a := range args {
+		out[i] = maskURLs(a)
+	}
+	return out
 }
 
 // debugNoop is the phase end of a call that keeps no debug log.

@@ -94,8 +94,8 @@ func TestUsageSummaryNumbers(t *testing.T) {
 	if n != 4 {
 		t.Errorf("%d refusals: %+v", n, s.Refusals)
 	}
-	// every non-zero exit counts, the bare help call too
-	if a, u := usageCountOf(s.Exits, "assistant", ""), usageCountOf(s.Exits, "user", ""); a != 3 || u != 2 {
+	// every non-zero exit counts, but the bare help call
+	if a, u := usageCountOf(s.Exits, "assistant", ""), usageCountOf(s.Exits, "user", ""); a != 3 || u != 1 {
 		t.Errorf("non-zero exits: assistant %d, user %d: %+v", a, u, s.Exits)
 	}
 	text := s.text()
@@ -428,6 +428,48 @@ func TestUsageClearWritesNoLine(t *testing.T) {
 	}
 	if fileExists(usageFile()) {
 		t.Error("usage --clear left a usage line")
+	}
+}
+
+// Codex's shell is an assistant's shell: its clear is refused and removes
+// nothing.
+func TestUsageClearRefusedInCodex(t *testing.T) {
+	captureStd(t)
+	isolateConfig(t)
+	for _, v := range append([]string{"TOPICTREE_JOB", commandByVar}, chatAssistantVars...) {
+		t.Setenv(v, "")
+	}
+	setUsageConfig(t, "[log]\nusage = on\n")
+	run([]string{"version"})
+	before, err := os.ReadFile(usageFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CODEX_THREAD_ID", "thread-1")
+	if code := run([]string{"usage", "--clear"}); code != 1 {
+		t.Fatalf("clear in Codex's shell: exit %d", code)
+	}
+	after, err := os.ReadFile(usageFile())
+	if err != nil || !strings.HasPrefix(string(after), string(before)) || !strings.Contains(string(after[len(before):]), `"caller":"assistant"`) {
+		t.Errorf("the log after a refused clear: %q %v", after, err)
+	}
+}
+
+// With no call recorded, --no-names does not print the config file's path.
+func TestUsageNoNamesEmptyHidesPath(t *testing.T) {
+	isolateConfig(t)
+	out, code := usageRun(t, []string{"--no-names"})
+	if code != 0 || strings.Contains(out, userconf.Path()) || !strings.Contains(out, "<the config file>") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}
+
+// A bare call (help, exit 1) is neither a refusal nor a non-zero exit.
+func TestUsageHelpNotAnExit(t *testing.T) {
+	const t0 = "2026-12-01T09:00:00+08:00"
+	s := summarise([][]byte{ul(t0, "help", "user", "", "", 1, 1, "", false, 0), ul(t0, "add", "user", "", "work", 1, 1, kindRefused, false, 1)}, false)
+	if len(s.Exits) != 1 || s.Exits[0].N != 1 {
+		t.Errorf("exits: %+v", s.Exits)
 	}
 }
 

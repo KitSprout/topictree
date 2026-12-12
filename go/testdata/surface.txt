@@ -3692,6 +3692,7 @@ cmdUsage:
     the system names no user config folder (HOME, or on Windows %%AppData%%, is not set), so there is no usage log.
     the usage log cannot be read: %v
     usage log: on, and no call was recorded yet.
+    <the config file>
     \n
     usage log: %s\n%s
 cmdValue:
@@ -4236,6 +4237,7 @@ debugNamedRefusal:
     a named file is not taken in a job; use TOPICTREE_DEBUG=1
     ..
     the path holds a .. element
+    the path ends in a path separator: it names a folder, not a file
     the path is inside a folder named .git
     .git
     the path is named .git
@@ -7480,6 +7482,9 @@ markOld:
     2006-01-02
     \n
       [old: as of %s, %d days]
+maskURLs:
+    ://
+    ${1}***@
 matched:
     (no topic)
     [
@@ -9551,6 +9556,8 @@ reTrailerLine:
     ^[A-Za-z0-9][A-Za-z0-9-]*: 
 reURL:
     ^[A-Za-z][A-Za-z0-9+.-]+:\\S+$
+reURLCredentials:
+    ([A-Za-z][A-Za-z0-9+.-]*://)[^/\\s?#]*@
 reUpgradeID:
     ^u[0-9a-f]{12}$
 reUpgradeSum:
@@ -12461,7 +12468,7 @@ callfacts.go: encoding/json errors fmt os os/exec path/filepath regexp strings s
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
 cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
 commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/gitrun topictree/internal/userconf
-debuglog.go: crypto/rand encoding/hex encoding/json errors fmt os path/filepath runtime slices strconv strings sync time topictree/internal/calllog unicode/utf8
+debuglog.go: crypto/rand encoding/hex encoding/json errors fmt os path/filepath regexp runtime slices strconv strings sync time topictree/internal/calllog unicode/utf8
 upgradeprop.go: crypto/rand encoding/hex errors fmt io io/fs os path/filepath regexp runtime sort strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf unicode
 commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath
