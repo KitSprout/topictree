@@ -48,6 +48,7 @@ Run from the repository's root, after `sh go/build.sh bin`:
 | vet and unit tests | `(cd go && go vet ./... && go test -race ./...)` |
 | surface listing current | `(cd go && go test -run TestSurface .)` (after updating it as above) |
 | cases | `sh tests/cases.sh -j 4` (all cases, or run affected cases by name while working) |
+| the case runner, when `tests/cases.sh` changes | `sh tests/cases-selftest.sh`, also with `TSH=dash` and `TSH="bash --posix"` |
 | scripted suite (requires Python 3 for the product page build) | `sh tests/test.sh` |
 | product page, when it changes | `python3 -B -m unittest discover -s site`, then build it (`site/README.md`) and open both pages |
 | another shell, when shell scripts change | `TSH=dash sh tests/test.sh` for the launcher and installer, `TSH=dash sh tests/cases.sh` for the case launcher |
@@ -55,6 +56,8 @@ Run from the repository's root, after `sh go/build.sh bin`:
 | no stray whitespace | `git diff --check origin/main...` |
 
 Run a changed harness directly under the alternate shell (`dash tests/test.sh` or `dash tests/cases.sh`) and invoke changed case helpers directly under it with their usual arguments. `TSH` selects the shell for the launcher and installer. The case harness invokes its helpers and parallel runners with `sh`.
+
+When a change is meant to alter what many cases print, `UPDATE=1 sh tests/cases.sh [<case>…]` writes the new output into their expected files, refusing a changed exit code, a failing `after` script, a real path or output that differs from run to run (details in `docs/development.md`). Run it on a clean tree and never to silence a failure you have not explained. Review the diff with `git diff -U0 tests/cases | grep '^[-+][^-+]' | sort | uniq -c | sort -rn`, which groups identical changed lines so the odd ones stand out, and let CI confirm.
 
 The full case suite takes a while. Run the affected cases while working and the whole suite once before the pull request. The owner also runs `sh tests/matrix.sh` before a release.
 
