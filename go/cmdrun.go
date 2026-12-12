@@ -316,7 +316,8 @@ func childEnv(l launch, depth int, by, session string) []string {
 		commandStoreVar+"="+l.Store, commandStoreDirVar+"="+l.StoreDir,
 		"TOPICTREE_COMMAND="+l.Word, "TOPICTREE_COMMAND_FILE="+l.File,
 		commandDepthVar+"="+strconv.Itoa(depth), commandByVar+"="+by)
-	skip := map[string]bool{ownCommitVar: true, confirmedVar: true, pushCheckedVar: true, commitCheckedVar: true}
+	// a command's child is a call of the user's own: it logs its own usage line
+	skip := map[string]bool{ownCommitVar: true, confirmedVar: true, pushCheckedVar: true, commitCheckedVar: true, internalVar: true}
 	if l.NullStdin {
 		// Use the proposal's provenance, including for nested writes and hooks.
 		for _, v := range agentVars {
@@ -460,6 +461,7 @@ func runUserCommand(word string, args []string) int {
 		}
 		return unknown()
 	}
+	facts.cmd = word // a word the store defines, not a value
 	if commandDepth() >= maxCommandDepth {
 		return report(1, "%s: user-defined command nesting limit (%d) reached", word, maxCommandDepth)
 	}
@@ -502,5 +504,6 @@ func runUserCommand(word string, args []string) int {
 		}
 		return report(code, "%s: %v", word, err)
 	}
+	facts.userExit = true
 	return code
 }

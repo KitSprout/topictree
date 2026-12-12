@@ -167,7 +167,11 @@ func (s *State) saveProposalFile(id string, data []byte, mode os.FileMode) error
 	if err := os.MkdirAll(s.proposalDir(), 0o755); err != nil {
 		return err
 	}
-	return atomicfile.Write(filepath.Join(s.proposalDir(), id), data, mode)
+	if err := atomicfile.Write(filepath.Join(s.proposalDir(), id), data, mode); err != nil {
+		return err
+	}
+	facts.proposal = true
+	return nil
 }
 
 func (s *State) dropProposal(id string) {

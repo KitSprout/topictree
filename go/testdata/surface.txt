@@ -2322,6 +2322,12 @@ byWorktree:
 calledAs:
     .exe
     topictree
+callerKind:
+    hook
+    TOPICTREE_JOB
+    job
+    assistant
+    user
 calllog.Append:
     %s is not a folder (a link or a file)
 calllog.AppendNamed:
@@ -4168,6 +4174,9 @@ daysEntries:
     entry
     \n  
      
+debugFileDefault:
+    logs
+    topictree-debug.log
 decideCmd:
     --replaces <id>
     --amends <id>
@@ -4940,6 +4949,10 @@ fixedKeys:
     replaces
     amends
     parent
+flagNames:
+    hook
+    --
+    =
 flowText:
     […]
     {…}
@@ -6427,6 +6440,11 @@ installedSkill.legacyFiles:
     -
 installerCmd:
     curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
+internalEnv:
+    =
+    =1
+internalVar:
+    TOPICTREE_INTERNAL
 introduced:
     \x00
 isAncestor:
@@ -7565,6 +7583,8 @@ noteCmd:
     Recorded note %s (%s)
 noteSilentStdin:
     topictree: note: stdin is open with nothing on it, so no text is read; pass </dev/null when there is no text, or the text through a quoted heredoc.\n
+noteStore:
+    main
 numberClash.text:
     closed-cancelled
     closed-done
@@ -7643,6 +7663,8 @@ openIxStore:
     it was kept by another version of topictree
 openTopic:
     '%s' is a value of the tree's list, %s, not an open topic: its line changes by an edit of that file checked in with topictree checkin %s, which the user confirms, or in a worktree (topictree worktree add <name>), which the user's merge of the pull request confirms, or by the user's own edit. Nothing written.
+optionNames:
+    |
 optionalText:
     \n
 orWords:
@@ -9409,6 +9431,8 @@ reScheme:
     ^[A-Za-z][A-Za-z0-9+.-]*:
 reSeriesPrefix:
     ^[A-Za-z]{1,8}$
+reSessionID:
+    ^[A-Za-z0-9_-]{1,64}$
 reSlug:
     ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$
 reSortKey:
@@ -9939,6 +9963,9 @@ reservedName:
     lpt
 resetConfirmAt:
     on
+resetFacts:
+    unknown
+    help
 resolveUsage:
     topictree resolve | topictree resolve --drop <n>
 reviewDate:
@@ -10115,6 +10142,7 @@ runAll:
     check
     --full
     cannot share the local commands file with the store checks: %v
+    all
     == store 
      (primary)
     %s, %s\n
@@ -11566,6 +11594,20 @@ usableSettings:
     --first-parent
     --format=%H
     --
+usageFile:
+    logs
+    usage.log
+usageSession:
+    CODEX_THREAD_ID
+usageSwitch:
+    usage log: off
+    log
+    usage
+    on
+    usage log: on (
+    )
+    off
+    usage log: off (usage = %s in [log] of %s is neither on nor off; read as off)
 userWarned:
     ; write a correcting record instead
     ; write a new file instead
@@ -12235,7 +12277,7 @@ catalog.go: sort strings
 chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings topictree/internal/gitrun topictree/internal/userconf
 chat_unix.go: fmt os syscall
 chat_windows.go: errors os os/exec os/signal
-check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp slices sort strings topictree/internal/gitrun
+check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp slices sort strings time topictree/internal/gitrun
 cmdcheck.go: bytes encoding/json errors fmt io os os/exec path/filepath slices sort strconv strings time
 cmdconfirmed.go: fmt maps os path/filepath slices strings topictree/internal/atomicfile
 confirmswitch.go: fmt path/filepath topictree/internal/userconf
@@ -12245,6 +12287,7 @@ cmdlist.go: fmt maps path/filepath slices strconv strings unicode unicode/utf8
 cmdproposal.go: bytes crypto/rand crypto/sha256 encoding/gob encoding/hex encoding/json errors fmt maps os path/filepath reflect regexp runtime slices strconv strings
 cmdread.go: fmt io os path/filepath regexp sort strconv strings time
 cmdrun.go: errors fmt maps os os/exec os/signal path/filepath runtime slices strconv strings syscall
+callfacts.go: encoding/json errors fmt os os/exec path/filepath regexp strings sync time topictree/internal/calllog topictree/internal/gitrun topictree/internal/userconf
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
 cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
 commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/gitrun topictree/internal/userconf
@@ -12274,7 +12317,7 @@ done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings to
 findwhere.go: fmt math/big regexp slices strings
 format3.go: fmt go.yaml.in/yaml/v3 io os path/filepath regexp sort strings
 git.go: fmt strings time topictree/internal/gitrun
-gitcmd.go: fmt os os/exec regexp sort strings topictree/internal/atomicfile topictree/internal/gitrun
+gitcmd.go: fmt os os/exec regexp sort strings time topictree/internal/atomicfile topictree/internal/gitrun
 index.go: crypto/sha1 encoding/binary encoding/hex fmt hash/fnv os path/filepath sort strconv strings topictree/internal/atomicfile
 indexfacts.go: fmt sort strconv strings
 indexuse.go: fmt os path/filepath sort strconv strings

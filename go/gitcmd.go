@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 	"topictree/internal/atomicfile"
 	"topictree/internal/gitrun"
 )
@@ -264,7 +265,10 @@ func gitRun(w wtree, args ...string) int {
 	cmd.Dir = w.path
 	cmd.Env = cleanEnv()
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	if err := cmd.Run(); err != nil {
+	start := time.Now()
+	err := cmd.Run()
+	observeGit(cmd.Args[1:], start, err, "") // its standard error went to the terminal
+	if err != nil {
 		return 1
 	}
 	return 0

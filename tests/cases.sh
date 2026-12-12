@@ -67,7 +67,7 @@ set -u
 unset GIT_CONFIG GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
 # Whose a commit is depends on the shell that makes it: the cases run outside an agent's shell and under no job's name, and a
 # case that needs one sets it (its env file, its scripts).
-unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT AI_AGENT TOPICTREE_JOB TOPICTREE_LOCK_WAIT CLAUDE_CODE_SESSION_ID TZ
+unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT AI_AGENT TOPICTREE_JOB TOPICTREE_LOCK_WAIT CLAUDE_CODE_SESSION_ID TZ TOPICTREE_DEBUG TOPICTREE_INTERNAL
 unset TOPICTREE_BY TOPICTREE_DEPTH TOPICTREE_STORE TOPICTREE_STORE_DIR
 # The saved store path and Claude Code's folder are the machine's own: the
 # cases see neither (W is set below; these are exported once it is).

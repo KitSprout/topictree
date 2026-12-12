@@ -51,12 +51,17 @@ func main() {
 }
 
 func run(args []string) (code int) {
+	resetFacts(args)
+	usage.read = false // the switch is read once per call, here
+	setGitObserver()
 	defer func() {
+		var stopped *exitErr
 		if r := recover(); r != nil {
 			e, ok := r.(exitErr)
 			if !ok {
 				panic(r)
 			}
+			stopped = &exitErr{code: e.code, kind: e.kind} // as it stopped, before rules makes it 0
 			if rulesCall && e.code != 0 {
 				// The rules command reports why it could not read on standard output.
 				fmt.Fprintln(std.out, "topictree: "+e.msg)
@@ -70,6 +75,7 @@ func run(args []string) (code int) {
 			code = e.code
 		}
 		st.cleanup()
+		writeUsage(code, endKind(stopped, code, facts.userExit))
 	}()
 	bare := len(args) == 0
 	if bare {

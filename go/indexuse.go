@@ -278,6 +278,7 @@ func ixCommit(c string, s *Settings, ls *Lists) *ixStore {
 			return nil
 		}
 		ixBuilds++
+		facts.index = true
 		moved = true
 		if !ixNoted && st.gitDir != "" {
 			ixNoted = true

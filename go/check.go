@@ -13,6 +13,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"topictree/internal/gitrun"
 
@@ -960,7 +961,13 @@ func stagedAuthor() string {
 	args = append(args, "var", "GIT_AUTHOR_IDENT")
 	cmd := exec.Command("git", args...)
 	cmd.Env = append(env, "GIT_TERMINAL_PROMPT=0", "LC_ALL=C", "LANGUAGE=C")
+	start := time.Now()
 	out, err := cmd.Output()
+	var errOut string
+	if ee, ok := err.(*exec.ExitError); ok {
+		errOut = string(ee.Stderr)
+	}
+	observeGit(args, start, err, errOut)
 	if err != nil {
 		return ""
 	}

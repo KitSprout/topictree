@@ -25,6 +25,12 @@ func NetTimeout() time.Duration {
 	return 60 * time.Second
 }
 
+// Observe, when set, is told of every git process Run started: its
+// arguments, how long it ran, its exit status (-1 when it did not start or
+// was stopped) and what it printed on standard error. It is nil unless the
+// caller keeps a log.
+var Observe func(args []string, d time.Duration, exit int, stderr string)
+
 // Run runs git in the current folder, with prefix before args unless args
 // start with -C (in a worktree, through its git folder) and env added to git's
 // environment (TopicTree's identity on the commits it makes, a temporary
@@ -49,7 +55,19 @@ func Run(prefix []string, timeout time.Duration, stdin []byte, env []string, arg
 	}
 	var o, e bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &o, &e
+	start := time.Now()
 	err = cmd.Run()
+	if Observe != nil {
+		exit := 0
+		if err != nil {
+			exit = -1
+			var ee *exec.ExitError
+			if errors.As(err, &ee) {
+				exit = ee.ExitCode()
+			}
+		}
+		Observe(args, time.Since(start), exit, e.String())
+	}
 	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		err = fmt.Errorf("timed out after %s", timeout)
 	}

@@ -339,6 +339,7 @@ func indexDiffers(sto *Store) bool {
 	}
 	fmt.Fprintf(std.out, "The store's index differs from a full read: %s%s. It is built again.\n", strings.Join(drift, "; "), more)
 	if x, err := buildIndex(filepath.Join(commonGitDir(), "topictree", "index"), head, at.Settings, at.Lists); err == nil {
+		facts.index = true
 		ixAt[head] = x
 		keepIndex(x)
 	}

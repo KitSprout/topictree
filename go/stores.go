@@ -157,6 +157,10 @@ func effectivePrimary(stores []storeEntry, primary string) string {
 // primary store.
 func chooseStore() chosenStore {
 	if chosenCache != nil {
+		if facts.store == "" && chosenCache.err == "" && chosenCache.dir != "" {
+			stores, _ := registry()
+			noteStore(*chosenCache, stores)
+		}
 		return *chosenCache
 	}
 	stores, primary := registry()
@@ -167,6 +171,7 @@ func chooseStore() chosenStore {
 		if c.multi && c.name != "" && c.err == "" {
 			printStore = c.name
 		}
+		noteStore(c, stores)
 	}()
 	if d := os.Getenv(storeDirEnv); d != "" {
 		c.dir, c.from = d, storeDirEnv
@@ -674,6 +679,7 @@ func (p initPlan) save(dir string) {
 		name = "" // a folder the switch names, as chooseStore has it
 	}
 	chosenCache = &chosenStore{dir: dir, name: name, primary: name != "" && name == prim, multi: len(stores) >= 2}
+	noteStore(*chosenCache, stores)
 	printStore = ""
 	if chosenCache.multi && name != "" {
 		printStore = name
@@ -748,6 +754,7 @@ func runAll(cmd string, rest []string) int {
 			die("cannot share the local commands file with the store checks: %v", err)
 		}
 	}
+	facts.store = "all"
 	code := 0
 	for i, s := range stores {
 		if i > 0 {
@@ -760,7 +767,7 @@ func runAll(cmd string, rest []string) int {
 		fmt.Fprintf(std.out, "%s, %s\n", head, s.dir)
 		args := append(append([]string{cmd}, rest...), storeOpt, s.name)
 		c := exec.Command(self, args...)
-		c.Env = append(os.Environ(), storeDirEnv+"="+s.dir)
+		c.Env = internalEnv(append(os.Environ(), storeDirEnv+"="+s.dir))
 		c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
 		if localSnapshot != nil {
 			c.Env = append(c.Env, checkLocalCommandsEnv+"=1")
@@ -1503,7 +1510,7 @@ func storeHolds(s storeEntry, what, value string) bool {
 		}
 		cmd := exec.Command(self, args...)
 		// the other store as it stands: no fetch, and no session's gate
-		cmd.Env = append(os.Environ(), storeDirEnv+"="+s.dir, "TT_STALE=315360000")
+		cmd.Env = internalEnv(append(os.Environ(), storeDirEnv+"="+s.dir, "TT_STALE=315360000"))
 		out, err := cmd.Output()
 		if what == "kind" {
 			return err == nil

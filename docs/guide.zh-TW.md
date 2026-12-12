@@ -453,6 +453,32 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 先手動刪掉的資料庫資料夾，`deinit` 一樣會把它從設定檔和 Claude Code 的設定裡拿掉。之前搬移過的資料庫資料夾，會留下舊路徑的 `Read` 和 `Edit` 的 `allow` 項目：由使用者從 `settings.json` 移除（助手不修改這個檔案），或把備份 `settings.json.topictree-backup-<date>-<time>` 複製回去；備份保存的是當時的檔案，所以複製回去會丟掉之後所有的變更，不論是不是 TopicTree 做的。
 
+## 使用紀錄與除錯紀錄
+
+使用紀錄預設關閉，要由你手動打開：在 TopicTree 設定檔的 `[log]` 下加上 `usage = on`。沒有任何指令會寫這一行。沒有這個段落、沒有這個鍵、`off` 或其他任何值，都是關閉。這個開關在每次呼叫開始時讀一次。
+
+打開時，你或助手的每次呼叫都會在設定檔旁的 `logs/usage.log` 加一行。資料夾只有你本人可用（0700），檔案也是（0600）。檔案到 1 MiB 時改名為 `usage.log.1`（取代較舊的那份），再開始新的檔案。這份紀錄不會傳送到任何地方：TopicTree 沒有為它寫任何網路程式。
+
+每一行是一個 JSON 物件，固定有下列所有的鍵，依這個順序：
+
+- `t`：當地時間，含秒數和時區位移。
+- `v`：TopicTree 的版本。
+- `cmd`：指令字（只打 `topictree` 時是 `help`）；使用者定義的指令，在 TopicTree 於資料庫裡找到它之後，記它的指令字；第一個字是其他任何東西（打錯的字、頁面名稱）時記成 `unknown`。
+- `flags`：這次呼叫給的選項名稱，以指令說明列出的為準（`--json`、`-w`）；以 `--name=value` 給的只記名稱；指名資料庫時記 `--store`；有 `--` 時記 `--`。最多 32 個。使用者定義的指令和 `unknown` 一律是空的。
+- `store`：這次呼叫使用的資料庫名稱（沒有已儲存資料庫指到的資料夾記成 `main`），`--store all` 記成 `all`，沒有選定資料庫時是空的。
+- `caller`：git 的 hook 是 `hook`，設了 `TOPICTREE_JOB` 是 `job`，助手的 shell 是 `assistant`，其他是 `user`。
+- `session`：助手 session 的 id（Claude Code 的，沒有時用 Codex 的），只有在它只由英文字母、數字、`-` 和 `_` 組成、最多 64 個字元時才保留；否則是空的。
+- `depth`：直接呼叫是 0，使用者定義的指令發出的呼叫是 1，依此類推。
+- `code`：結束碼。`ms`：這次呼叫花的毫秒數。
+- `kind`：呼叫停下的原因，用固定的字（`refused`、`usage`、`locked`、`pending`、`proposal-dropped`）；結束碼 0，以及使用者定義指令自己的結束碼，都是空的。`rules` 即使讀不到也以 0 結束，這時記下讓它停下的原因。
+- `proposal`：這次呼叫是否留下提案。`git`：它啟動了幾個 git 行程。`index`：它是否重建了資料庫的索引檔。
+
+一行裡絕不會有：引數的值、路徑、頁面或主題名稱、`--store` 後面打的但沒有對應已儲存資料庫的名稱、TopicTree 印出的訊息，或任何從標準輸入讀到的東西。以 `-` 開頭的值不會被當成選項名稱。
+
+每次呼叫一行：TopicTree 自己再執行自己時（`--store all` 時每個資料庫各一次、被拒絕後查看其他資料庫、`batch` 的每筆寫入、升級的收尾執行），只有你發出的那次呼叫會寫一行。`topictree chat` 不寫。被強制結束的呼叫不會留下任何一行。這一行寫不進去時（`logs` 是一個檔案、資料夾唯讀、磁碟已滿）就略過：指令印出的內容、結束碼和寫入的東西，都和紀錄關閉時一樣。
+
+這個檔案和你的其他檔案一樣：助手可以讀它，也能用它被允許執行的 shell 指令修改或刪除它。把它當成 TopicTree 使用情形的紀錄來讀，而不是證據。
+
 ## 執行成本
 
 - **Session 開始時（Claude Code，執行過 `topictree setup claude`）：** Claude Code 會列出已安裝的 skill 描述。使用 skill 時載入 `SKILL.md`，並在遇到對應情境時讀取連結的政策與參考檔。
