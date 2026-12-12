@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -383,5 +384,67 @@ func TestSkillSettingsChanged(t *testing.T) {
 		if got := skillSettingsChanged(c.before, c.after); got != c.want {
 			t.Errorf("%s: skillSettingsChanged = %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// skillFileBudget: every core and template file of the skill loads on its own
+// and stays under this many bytes.
+const skillFileBudget = 12300
+
+// checkSkillFileBudget returns an error naming the file (name, its path
+// under assistant/) and its size when the file at path is not under the
+// budget.
+func checkSkillFileBudget(path, name string, budget int64) error {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if fi.Size() >= budget {
+		return fmt.Errorf("skill file %s is %d bytes, not under the budget of %d bytes", name, fi.Size(), budget)
+	}
+	return nil
+}
+
+func TestSkillFileBudgets(t *testing.T) {
+	t.Run("made-up file over the budget", func(t *testing.T) {
+		dir := t.TempDir()
+		over := filepath.Join(dir, "over.md")
+		writeSkillTestFile(t, over, strings.Repeat("x", skillFileBudget))
+		err := checkSkillFileBudget(over, "core/over.md", skillFileBudget)
+		if err == nil {
+			t.Fatalf("a %d-byte file core/over.md passed the budget of %d bytes", skillFileBudget, skillFileBudget)
+		}
+		if !strings.Contains(err.Error(), "core/over.md") || !strings.Contains(err.Error(), fmt.Sprintf("%d bytes", skillFileBudget)) {
+			t.Errorf("the failure does not name the file and its size: %v", err)
+		}
+		t.Logf("the failure a file over the budget gets: %v", err)
+		under := filepath.Join(dir, "under.md")
+		writeSkillTestFile(t, under, strings.Repeat("x", skillFileBudget-1))
+		if err := checkSkillFileBudget(under, "core/under.md", skillFileBudget); err != nil {
+			t.Errorf("a file one byte under the budget fails: %v", err)
+		}
+	})
+	var files []string
+	for _, g := range []string{"core/*.md", "templates/*.md"} {
+		m, err := filepath.Glob(filepath.Join("assistant", g))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(m) == 0 {
+			t.Errorf("no skill file matches assistant/%s", g)
+		}
+		files = append(files, m...)
+	}
+	for _, f := range files {
+		name, err := filepath.Rel("assistant", f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		name = filepath.ToSlash(name)
+		t.Run(name, func(t *testing.T) {
+			if err := checkSkillFileBudget(f, name, skillFileBudget); err != nil {
+				t.Error(err)
+			}
+		})
 	}
 }

@@ -21,7 +21,11 @@ must [ -n "$DP" ]
 must [ -n "$TN" ]
 must [ "$(g A symbolic-ref --short HEAD)" = dev ]
 must clean_copy A
-must [ "$(g A rev-parse HEAD)" = "$(git -C "$W/remote.git" rev-parse dev)" ]
+cmp_a=$(g A rev-parse HEAD)
+cmp_b=$(git -C "$W/remote.git" rev-parse dev)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
 must g A ls-files --error-unmatch pages/lan.md
 must onremote pages/lan.md
 must fails onremote records/2026-01/01/20260101-000000-zz-0001.md

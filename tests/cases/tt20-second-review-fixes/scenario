@@ -22,8 +22,16 @@ must [ -n "$DP" ]
 must [ -n "$TN" ]
 must [ "$(g raw config --get remote.origin.url)" = "$W/remote.git" ]
 must [ "$(g raw symbolic-ref --short HEAD)" = dev ]
-must [ "$(git -C "$W/remote.git" rev-parse dev)" != "$(g seed rev-parse main)" ]
-must [ "$(git -C "$W/remote.git" rev-parse main)" = "$(g seed rev-parse main)" ]
+cmp_a=$(git -C "$W/remote.git" rev-parse dev)
+cmp_b=$(g seed rev-parse main)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" != "$cmp_b" ]
+cmp_a=$(git -C "$W/remote.git" rev-parse main)
+cmp_b=$(g seed rev-parse main)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
 must fails git -C "$W/remote.git" rev-parse -q --verify refs/heads/other
 must fails git -C "$W/remote.git" rev-parse -q --verify refs/tags/t1
 for d in C D proj nogit other.git; do must [ ! -e "$W/$d" ]; done

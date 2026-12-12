@@ -18,8 +18,16 @@ must [ -n "$DP" ]
 must [ "$(g A symbolic-ref --short HEAD)" = dev ]
 must [ "$(g B symbolic-ref --short HEAD)" = dev ]
 must clean_copy A
-must [ "$(g A rev-parse HEAD)" = "$(git -C "$W/remote.git" rev-parse dev)" ]
-must [ "$(git -C "$W/remote.git" rev-parse main)" = "$(g seed rev-parse HEAD)" ]
+cmp_a=$(g A rev-parse HEAD)
+cmp_b=$(git -C "$W/remote.git" rev-parse dev)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
+cmp_a=$(git -C "$W/remote.git" rev-parse main)
+cmp_b=$(g seed rev-parse HEAD)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
 must [ -f "$W/B/.git/topictree/base-dev" ]
 must [ -f "$W/A/pages/lan.md" ]
 must [ ! -e "$W/A/pages/network.md" ]

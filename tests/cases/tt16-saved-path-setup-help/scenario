@@ -21,7 +21,11 @@ must [ -n "$DP" ]
 must [ -n "$TN" ]
 must [ "$(g A symbolic-ref --short HEAD)" = dev ]
 must clean_copy A
-must [ "$(g A rev-parse HEAD)" = "$(git -C "$W/remote.git" rev-parse dev)" ]
+cmp_a=$(g A rev-parse HEAD)
+cmp_b=$(git -C "$W/remote.git" rev-parse dev)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
 must [ ! -e "$HOME/Library/Application Support/topictree/config" ]
 must [ ! -e "$HOME/.config/topictree/config" ]
 must [ ! -e "$TT_TEST_LINK_DIR/tt" ]

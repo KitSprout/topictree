@@ -23,8 +23,16 @@ must [ -n "$DP" ]
 must [ -n "$TN" ]
 must [ "$(g A symbolic-ref --short HEAD)" = dev ]
 must clean_copy A
-must [ "$(git -C "$W/remote.git" rev-parse main)" = "$(g seed rev-parse main)" ]
-must [ "$(git -C "$W/remote.git" rev-parse dev)" != "$(g seed rev-parse main)" ]
+cmp_a=$(git -C "$W/remote.git" rev-parse main)
+cmp_b=$(g seed rev-parse main)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
+cmp_a=$(git -C "$W/remote.git" rev-parse dev)
+cmp_b=$(g seed rev-parse main)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" != "$cmp_b" ]
 STALE=99999
 t A topic list
 STALE=

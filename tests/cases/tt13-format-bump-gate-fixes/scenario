@@ -22,11 +22,23 @@ must [ -n "$dnf" ]
 must grep -q -x "kind: decision" "$dnf"
 must [ "$(g A symbolic-ref --short HEAD)" = dev ]
 must clean_copy A
-must [ "$(g A rev-parse HEAD)" = "$(git -C "$W/remote.git" rev-parse dev)" ]
+cmp_a=$(g A rev-parse HEAD)
+cmp_b=$(git -C "$W/remote.git" rev-parse dev)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
 must [ "$(g raw config --get remote.origin.url)" = "$W/remote.git" ]
 must [ "$(g raw symbolic-ref --short HEAD)" = dev ]
-must [ "$(git -C "$W/remote.git" show dev:topictree.yaml)" = "$(g seed show main:topictree.yaml)" ]
-must [ "$(g A show HEAD:.gitattributes)" = "$(g seed show main:.gitattributes)" ]
+cmp_a=$(git -C "$W/remote.git" show dev:topictree.yaml)
+cmp_b=$(g seed show main:topictree.yaml)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
+cmp_a=$(g A show HEAD:.gitattributes)
+cmp_b=$(g seed show main:.gitattributes)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
 must [ -s "$W/A/.git/topictree/alerts" ]
 
 echo "== S13 formats and paths"

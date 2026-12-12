@@ -4,8 +4,16 @@ scenario_seed
 prelude_s1
 must [ ! -e "$W/B" ]
 must [ ! -e "$W/full" ]
-must [ "$(git -C "$W/remote.git" rev-parse main)" = "$(g seed rev-parse HEAD)" ]
-must [ "$(git -C "$W/remote.git" rev-parse dev)" = "$(g seed rev-parse HEAD)" ]
+cmp_a=$(git -C "$W/remote.git" rev-parse main)
+cmp_b=$(g seed rev-parse HEAD)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
+cmp_a=$(git -C "$W/remote.git" rev-parse dev)
+cmp_b=$(g seed rev-parse HEAD)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
 
 echo "== S2 two copies on the development branch; a topic made on one is used on the other"
 t A init --host aa --remote "$W/remote.git" --branch dev
