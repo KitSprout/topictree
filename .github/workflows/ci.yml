@@ -27,7 +27,17 @@ jobs:
         working-directory: go
       - run: go test -race -timeout 30m ./...
         working-directory: go
-      # the upgrade tests with their test hooks, which release builds never hold
+
+  # the same tests once more with the upgrade tests' hooks, which release
+  # builds never hold; a job of its own so that it runs beside the plain pass
+  unit-tagged:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: go/go.sum
       - run: go vet -tags upgradetest ./... && go test -race -tags upgradetest -count=1 -timeout 30m ./...
         working-directory: go
       # the rollback against a real 0.13.0, built from its tag; the step fails
