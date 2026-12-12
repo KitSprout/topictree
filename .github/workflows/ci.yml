@@ -52,6 +52,7 @@ jobs:
           go-version: '1.27.5'
           cache-dependency-path: go/go.sum
       - run: sh go/build.sh bin
+      - run: sh tests/cases-selftest.sh
       - run: sh tests/test.sh
 
   windows:

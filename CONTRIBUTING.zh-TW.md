@@ -48,6 +48,7 @@
 | vet 與單元測試 | `(cd go && go vet ./... && go test -race ./...)` |
 | surface 清單是最新的 | `(cd go && go test -run TestSurface .)`（依上述說明更新之後） |
 | 案例 | `sh tests/cases.sh -j 4`（全部案例，開發中可依名稱執行受影響的案例） |
+| 改到 `tests/cases.sh` 時，案例測試主腳本本身 | `sh tests/cases-selftest.sh`，也在 `TSH=dash` 和 `TSH="bash --posix"` 下執行 |
 | 腳本測試（建置產品頁需要 Python 3） | `sh tests/test.sh` |
 | 產品頁變更時 | `python3 -B -m unittest discover -s site`，再建置（見 `site/README.md`）並打開兩個語言的頁面 |
 | 改到 shell 腳本時，換一個 shell | 用 `TSH=dash sh tests/test.sh` 測試啟動程式和安裝腳本，用 `TSH=dash sh tests/cases.sh` 測試案例的啟動程式 |
@@ -55,6 +56,8 @@
 | 沒有多餘空白 | `git diff --check origin/main...` |
 
 測試主腳本有變更時，直接用另一種 shell 執行（`dash tests/test.sh` 或 `dash tests/cases.sh`）。案例輔助腳本有變更時，用同一種 shell 搭配該腳本平時收到的引數直接執行。`TSH` 選擇執行啟動程式和安裝腳本的 shell。案例測試主腳本用 `sh` 執行輔助腳本與平行執行程式。
+
+修改本來就要改變許多案例的輸出時，`UPDATE=1 sh tests/cases.sh [<case>…]` 會把新的輸出寫進它們的預期檔案；變更的結束碼、失敗的 `after` 腳本、真實路徑，以及每次執行都不同的輸出，它都拒絕寫入（細節見 `docs/development.zh-TW.md`）。要在乾淨的工作目錄上執行，絕不用來掩蓋還沒弄清楚原因的失敗。用 `git diff -U0 tests/cases | grep '^[-+][^-+]' | sort | uniq -c | sort -rn` 檢查差異，它把相同的變更行分組，讓例外的變更顯露出來，最後交給 CI 確認。
 
 跑完所有案例需要一段時間。開發時跑受影響的案例，發 pull request 前跑一次全部案例。擁有者在發布前也會執行 `sh tests/matrix.sh`。
 

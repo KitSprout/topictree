@@ -50,7 +50,7 @@
 #   after     a shell script run with the store folder's path and the bare repository's
 #             path after the command; its output must equal after.out, with the
 #             store's path written <store> (a new record's bytes, the commit's
-#             message, what reached the remote)
+#             message, what reached the remote), and it must exit 0
 #   nocopy    (any content) no copy is made: the command runs with the store folder path
 #             as the store's files were copied, for what is refused before a copy
 #             is looked at
@@ -61,7 +61,20 @@
 # would have; their reports follow one runner after another.
 # TSH picks the shell that runs the launcher (default sh; e.g. TSH="bash --posix").
 # RUNBASE picks where the run folder goes (default: a new temporary folder).
+# CASES_DIR picks the folder that holds the case folders (default: cases/).
 # A passed case's folder is removed; KEEP=1 keeps them all.
+# UPDATE=1 blesses: for each named case (every case without names) whose
+# stdout, stderr or after.out differs, the normalised actual is written into
+# the case's folder and the case runs once more; BLESSED <case>: <files> when
+# that run passes, and when it does not (an output that differs from run to
+# run) the files are put back and the case fails. A missing expected file stays
+# missing when the actual is empty; an existing one is written empty. Nothing
+# is written for a case whose code differs or whose after script fails, for an
+# actual that still holds a real path (the run folder, the repository, HOME or
+# TMPDIR as they were before the runner changed them), or at all when the
+# binary is not built from the current source. The run ends with
+# "blessed <n> cases" and exits 0 only when every difference was blessed and
+# no case failed otherwise. Review a blessed diff on a clean tree.
 set -u
 # topictree clears git's config variables for its own git, so the cases' git
 # must not see them either (see test.sh).
@@ -78,6 +91,10 @@ NL='
 '
 BASE=$(cd "$(dirname "$0")" && pwd)
 TT="$BASE/bin/topictree"
+# CASES_DIR names the folder that holds the case folders (default: cases/ next
+# to this file); the shared stores and everything else stay this folder's.
+CASES_DIR=$(cd "${CASES_DIR:-$BASE/cases}" && pwd) || exit 2
+export CASES_DIR
 # The cases start from the tests folder, which holds no store folder: an
 # agent's call warns when its working directory contains one, and / (a
 # container's usual one) contains them all.
@@ -105,10 +122,46 @@ for n in "$@"; do
 		;;
 	esac
 done
-W=$(mktemp -d "${RUNBASE:-${TMPDIR:-/tmp}}/tt-cases.XXXXXX")
+case ${UPDATE:-} in
+'' | 0) UPDATE= ;;
+1) ;;
+*)
+	echo "usage: UPDATE=1 sh tests/cases.sh [-j <n>] [<case name>...]: UPDATE is 1 or unset"
+	exit 2
+	;;
+esac
+W0=$(mktemp -d "${RUNBASE:-${TMPDIR:-/tmp}}/tt-cases.XXXXXX")
 # The folder by its physical path: git prints paths with links resolved (macOS's
 # /var is /private/var), and a trailing / of TMPDIR (macOS's) is dropped.
-W=$(cd "$W" && pwd -P) || exit 1
+W=$(cd "$W0" && pwd -P) || exit 1
+# The real paths a blessed file must not hold, taken before HOME changes below:
+# one "<what><tab><path>" a line, each path as given and with links resolved. A
+# -j runner takes its parent's (its HOME is the parent's run folder's).
+if [ -z "${TT_CASES_RUNNER:-}" ]; then
+	TT_CASES_REAL=
+	real_path() {
+		rp=$2
+		while :; do
+			case $rp in
+			?*/) rp=${rp%/} ;;
+			*) break ;;
+			esac
+		done
+		case $rp in
+		'' | /) return ;;
+		esac
+		TT_CASES_REAL="$TT_CASES_REAL$1	$rp$NL"
+		if rq=$(cd "$rp" 2>/dev/null && pwd -P) && [ "$rq" != "$rp" ]; then
+			TT_CASES_REAL="$TT_CASES_REAL$1	$rq$NL"
+		fi
+	}
+	real_path "the run folder" "$W"
+	real_path "the run folder" "$W0"
+	real_path "the repository" "$(dirname "$BASE")"
+	real_path HOME "${HOME:-}"
+	real_path TMPDIR "${TMPDIR:-}"
+	export TT_CASES_REAL
+fi
 # A -j runner takes the git its parent chose (PATH).
 [ -n "${TT_CASES_RUNNER:-}" ] || . "$BASE/fast-git.sh"
 # HOME too: on macOS TopicTree's config file lies under HOME, and git reads
@@ -122,11 +175,15 @@ export HOME XDG_CONFIG_HOME APPDATA CLAUDE_CONFIG_DIR
 echo "info run folder: $W; launcher shell: $TSH"
 P=0
 F=0
+B=0
 
 # The cases say nothing about a binary that is older than the source (checked
-# once: a -j runner leaves it to the run that started it).
+# once: a -j runner leaves it to the run that started it); a bless run then
+# writes nothing.
 if [ -z "${TT_CASES_RUNNER:-}" ]; then
-	want=$(sh "$BASE/../go/build.sh" --sum 2>/dev/null)
+	# Test-only: TT_CASES_TEST_SUM stands for the source checksum, so that the
+	# runner's self-checks (cases-selftest.sh) can make this check fail.
+	want=${TT_CASES_TEST_SUM:-$(sh "$BASE/../go/build.sh" --sum 2>/dev/null)}
 	got=$($TSH "$TT" version --source 2>/dev/null)
 	if [ -n "$want" ] && [ "$want" = "$got" ]; then
 		P=$((P + 1))
@@ -134,6 +191,11 @@ if [ -z "${TT_CASES_RUNNER:-}" ]; then
 	else
 		F=$((F + 1))
 		echo "FAIL the binary ($got) is not built from the current source ($want): run go/build.sh"
+		if [ -n "$UPDATE" ]; then
+			echo "cases: $P passed, $F failed"
+			echo "blessed 0 cases; review: git diff --stat tests/cases"
+			exit 1
+		fi
 	fi
 fi
 
@@ -195,13 +257,18 @@ make_copy() {
 	return 0
 }
 
-run_case() {
+# do_case runs a case: it sets c (the case's folder), bad (the files that
+# differ: stdout, stderr, code, after.out) and after_rc (the after script's
+# status, 0 without one). A case that fails before its command finishes (no
+# cmd, a seed, init, setup or before that fails) is counted and reported
+# here, and do_case returns 1.
+do_case() {
 	name=$1
-	c="$BASE/cases/$name"
+	c="$CASES_DIR/$name"
 	if [ ! -f "$c/cmd" ] || [ ! -f "$c/code" ]; then
 		F=$((F + 1))
 		echo "FAIL $name: the case has no cmd or no code file"
-		return
+		return 1
 	fi
 	mkdir -p "$W/$name"
 	s="$W/$name/store"
@@ -209,7 +276,7 @@ run_case() {
 	[ -f "$c/nocopy" ] || files="$W/$name/files"
 	# like: the store comes from another case (its store, use and setup files)
 	d=$c
-	[ -f "$c/like" ] && d="$BASE/cases/$(cat "$c/like")"
+	[ -f "$c/like" ] && d="$CASES_DIR/$(cat "$c/like")"
 	if [ -d "$d/store" ]; then
 		cp -RP "$d/store" "$files"
 	elif [ -f "$d/use" ]; then
@@ -217,7 +284,7 @@ run_case() {
 		if [ ! -d "$shared" ]; then
 			F=$((F + 1))
 			echo "FAIL $name: its use file names no store under stores/"
-			return
+			return 1
 		fi
 		cp -RP "$shared" "$files"
 	else
@@ -229,11 +296,11 @@ run_case() {
 		sh "$d/setup" "$files" || {
 			F=$((F + 1))
 			echo "FAIL $name: its setup script failed"
-			return
+			return 1
 		}
 	fi
 	if [ ! -f "$c/nocopy" ]; then
-		make_copy "$name" "$c" "$files" "$s" || return
+		make_copy "$name" "$c" "$files" "$s" || return 1
 	fi
 	if [ -f "$c/before" ]; then
 		# the short commands a setup of the script names in Claude Code's
@@ -242,7 +309,7 @@ run_case() {
 			F=$((F + 1))
 			echo "FAIL $name: its before script failed"
 			sed 's/^/    [before] /' "$W/$name/before.out"
-			return
+			return 1
 		}
 	fi
 	set --
@@ -254,7 +321,7 @@ run_case() {
 			if ! a=$(cat "$W/$name/$field"); then
 				F=$((F + 1))
 				echo "FAIL $name: before did not save $field"
-				return
+				return 1
 			fi
 			set -- "$@" "$a"
 			continue
@@ -298,8 +365,10 @@ run_case() {
 		echo $? >"$W/$name/code"
 	)
 	checks="stdout stderr code"
+	after_rc=0
 	if [ -f "$c/after" ]; then
 		TT_TEST_LINK_DIR=${TT_TEST_LINK_DIR:-"$W/$name/links"} sh "$c/after" "$s" "$W/$name/remote.git" </dev/null >"$W/$name/after.out.raw" 2>&1
+		after_rc=$?
 		checks="$checks after.out"
 	fi
 	for f in stdout stderr after.out; do
@@ -350,25 +419,137 @@ run_case() {
 		[ -f "$want" ] || want=/dev/null
 		cmp -s "$want" "$W/$name/$f" || bad="$bad $f"
 	done
-	if [ -z "$bad" ]; then
+	return 0
+}
+
+# show_diffs: what differs in a case run by do_case, and the output of an
+# after script that failed
+show_diffs() {
+	for f in $bad; do
+		want="$c/$f"
+		[ -f "$want" ] || want=/dev/null
+		diff "$want" "$W/$name/$f" | sed "s/^/    [$f] /"
+	done
+	if [ "$after_rc" != 0 ]; then
+		case " $bad " in
+		*" after.out "*) ;;
+		*) sed 's/^/    [after] /' "$W/$name/after.out.raw" ;;
+		esac
+	fi
+}
+
+# real_path_in <file>: prints which real path (TT_CASES_REAL) the file holds,
+# if any: a path counts where it starts a path and ends one or a path's part.
+real_path_in() {
+	awk '
+	BEGIN { n = split(ENVIRON["TT_CASES_REAL"], e, "\n") }
+	{
+		for (k = 1; k <= n; k++) {
+			t = index(e[k], "\t")
+			if (t == 0) continue
+			p = substr(e[k], t + 1)
+			line = $0
+			while ((i = index(line, p)) > 0) {
+				b = i > 1 ? substr(line, i - 1, 1) : ""
+				a = substr(line, i + length(p), 1)
+				if (b !~ /[A-Za-z0-9._\/-]/ && a !~ /[A-Za-z0-9._-]/) {
+					print substr(e[k], 1, t - 1)
+					exit
+				}
+				line = substr(line, i + 1)
+			}
+		}
+	}' "$1"
+}
+
+# bless_case (UPDATE=1): writes the normalised actual of each file that
+# differs into the case's folder and runs the case again; when that run
+# differs as well, the files are put back. Never written: a differing code,
+# the output of a case whose after script fails, and an actual that holds a
+# real path.
+bless_case() {
+	case " $bad " in
+	*" code "*)
+		F=$((F + 1))
+		echo "FAIL $name: code differs (not blessed)"
+		show_diffs
+		return
+		;;
+	esac
+	if [ "$after_rc" != 0 ]; then
+		F=$((F + 1))
+		echo "FAIL $name: its after script exited $after_rc (not blessed)"
+		show_diffs
+		return
+	fi
+	for f in $bad; do
+		what=$(real_path_in "$W/$name/$f")
+		if [ -n "$what" ]; then
+			F=$((F + 1))
+			echo "FAIL $name: $f holds a real path ($what; not blessed)"
+			show_diffs
+			return
+		fi
+	done
+	kept="$W/.bless/$name"
+	rm -rf "$kept"
+	mkdir -p "$kept"
+	blessed=$bad
+	for f in $blessed; do
+		if [ -f "$c/$f" ]; then
+			cp "$c/$f" "$kept/$f"
+		else
+			: >"$kept/$f.none"
+		fi
+		cp "$W/$name/$f" "$c/$f"
+	done
+	rm -rf "${W:?}/${name:?}"
+	if ! do_case "$name"; then
+		# counted by do_case
+		echo "FAIL $name: not blessed: its second run failed (its files are put back)"
+	elif [ -z "$bad" ] && [ "$after_rc" = 0 ]; then
+		B=$((B + 1))
+		echo "BLESSED $name:$blessed"
+		[ -n "${KEEP:-}" ] || rm -rf "${W:?}/${name:?}"
+		rm -rf "$kept"
+		return
+	else
+		F=$((F + 1))
+		echo "FAIL $name: not blessed: its output differs from run to run (its files are put back)"
+		show_diffs
+	fi
+	for f in $blessed; do
+		if [ -f "$kept/$f.none" ]; then
+			rm -f "$c/$f"
+		else
+			cp "$kept/$f" "$c/$f"
+		fi
+	done
+	rm -rf "$kept"
+}
+
+run_case() {
+	do_case "$1" || return
+	if [ -z "$bad" ] && [ "$after_rc" = 0 ]; then
 		P=$((P + 1))
 		echo "PASS $name"
 		# A passed case leaves nothing behind (each store folder holds its own binary);
 		# KEEP=1 keeps every case's folder.
 		[ -n "${KEEP:-}" ] || rm -rf "${W:?}/${name:?}"
+	elif [ -n "$UPDATE" ]; then
+		bless_case
 	else
 		F=$((F + 1))
-		echo "FAIL $name: differs in$bad"
-		for f in $bad; do
-			want="$c/$f"
-			[ -f "$want" ] || want=/dev/null
-			diff "$want" "$W/$name/$f" | sed "s/^/    [$f] /"
-		done
+		why=""
+		[ -z "$bad" ] || why="differs in$bad"
+		[ "$after_rc" = 0 ] || why="${why:+$why; }its after script exited $after_rc"
+		echo "FAIL $name: $why"
+		show_diffs
 	fi
 }
 
 if [ $# -eq 0 ] && [ "$J" -gt 1 ]; then
-	for d in "$BASE"/cases/*/; do
+	for d in "$CASES_DIR"/*/; do
 		[ -d "$d" ] && set -- "$@" "$(basename "$d")"
 	done
 fi
@@ -396,7 +577,17 @@ if [ "$J" -gt 1 ]; then
 	k=0
 	while [ "$k" -lt "$J" ]; do
 		if [ -s "$W/runner-$k.list" ]; then
-			grep -v '^cases: [0-9]* passed, [0-9]* failed$' "$W/runner-$k.out"
+			grep -v -e '^cases: [0-9]* passed, [0-9]* failed$' -e '^blessed [0-9]* cases; ' "$W/runner-$k.out"
+			if [ -n "$UPDATE" ]; then
+				b=$(sed -n 's/^blessed \([0-9][0-9]*\) cases; .*/\1/p' "$W/runner-$k.out" | tail -n 1)
+				case $b in
+				[0-9]*) B=$((B + b)) ;;
+				*)
+					F=$((F + 1))
+					echo "FAIL runner $k gave no blessed count (its report: $W/runner-$k.out)"
+					;;
+				esac
+			fi
 			last=$(grep '^cases: [0-9]* passed, [0-9]* failed$' "$W/runner-$k.out" | tail -n 1)
 			p=${last#cases: }
 			p=${p%% passed*}
@@ -418,10 +609,11 @@ if [ "$J" -gt 1 ]; then
 elif [ $# -gt 0 ]; then
 	for n in "$@"; do run_case "$n"; done
 else
-	for d in "$BASE"/cases/*/; do
+	for d in "$CASES_DIR"/*/; do
 		[ -d "$d" ] || continue
 		run_case "$(basename "$d")"
 	done
 fi
 echo "cases: $P passed, $F failed"
+[ -z "$UPDATE" ] || echo "blessed $B cases; review: git diff --stat tests/cases"
 [ "$F" = 0 ]
