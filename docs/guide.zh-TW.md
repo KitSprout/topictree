@@ -192,7 +192,7 @@ run: [claude]       # 程式與固定放在前面的參數
 | 同步 | `sync`、`sync off`、`sync on`、`resolve`、`resolve --drop <n>` |
 | 檢查 | `check [--full]`、`check -w <worktree>`、`check file`、`check --staged`、`check changes`、`scan`、`repair <id or path>` |
 | 分支 | `worktree add\|list\|remove`、`git [-w <worktree>] <command>`、`pr create\|list\|view\|drop` |
-| 設定 | `init [--dir <folder>] [--name <store name>]`（不加 `--dir` 且沒有選資料庫時，還沒存過的 `--remote` 放在 `~/topictree/<name>`）、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`backup [--dir <folder>]`（見下方「備份」）、`upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]`（見下方「升級」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
+| 設定 | `init [--dir <folder>] [--name <store name>]`（不加 `--dir` 且沒有選資料庫時，還沒存過的 `--remote` 放在 `~/topictree/<name>`）、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`backup [--dir <folder>]`（見下方「備份」）、`usage [--no-names]`、`usage --clear`（見下方「使用紀錄與除錯紀錄」）、`upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]`（見下方「升級」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
 
 - 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`。否則遇到一直開著的 pipe 會一直等待；stdin 是開著但沒有內容的 socket 時（例如某些助手的 shell），約一秒後會在沒有文字的情況下繼續，並說明這件事。
 - `--set <key>=<value>` 設定資料庫宣告的欄位，`<key>=` 則清空它；狀態一律寫成 `--set state=<s>`，不論資料庫把它的狀態欄位叫什麼。
@@ -478,6 +478,18 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 一行裡絕不會有：引數的值、路徑、頁面或主題名稱、`--store` 後面打的但沒有對應已儲存資料庫的名稱、TopicTree 印出的訊息，或任何從標準輸入讀到的東西。一個值只有在正好是該指令的某個選項名稱時才會記下。
 
 每次呼叫一行：TopicTree 自己再執行自己時（`--store all` 時每個資料庫各一次、被拒絕後查看其他資料庫、`batch` 的每筆寫入、升級的收尾執行、git 為 TopicTree 自己的 commit 和 push 執行的 hook），只有你發出的那次呼叫會寫一行：設了 `TOPICTREE_INTERNAL` 的呼叫不寫任何一行，TopicTree 會為它自己的執行設定這個變數。`topictree chat` 不寫。被強制結束的呼叫不會留下任何一行。這一行寫不進去時（`logs` 是一個檔案、資料夾唯讀、磁碟已滿）就略過：指令印出的內容、結束碼和寫入的東西，都和紀錄關閉時一樣。
+
+**讀它：`topictree usage`。** `topictree usage` 會整理使用紀錄（先讀 `usage.log.1`，再讀 `usage.log`）；它不需要資料庫，也不會打開紀錄。它以純文字印出：這些行涵蓋的期間和呼叫次數；每個指令的呼叫次數、`ms` 的中位數與最慢的一次（呼叫次數為偶數時取中間兩個裡較小的）和平均 `git`（一位小數）；依 `kind` 和 `caller` 分類的拒絕；依 `caller` 分類的非 0 結束碼；依資料庫分類的呼叫；以及最近十個 session 的呼叫、提案、拒絕、重複的拒絕（同一個指令連續兩次因同樣的原因被拒絕）和 `help` 呼叫。只打 `topictree`，以及查不到東西的 `help`，都以 1 結束，只算作呼叫和 `help` 呼叫，不算拒絕。不是使用紀錄行的行（不是帶 `cmd` 文字的 JSON 物件，或超過 16 KiB）會略過，合起來以一個數字回報，指令仍以 0 結束。被強制結束的呼叫不會留下任何一行，摘要會這樣說明。紀錄關閉而且沒有檔案時，它印出關閉那一行，以 0 結束：
+
+```
+usage log: off. To keep one on this machine, add usage = on under [log] in <the config file>; topictree usage shows what it holds.
+```
+
+紀錄打開但還沒有記下任何呼叫時，它會這樣說明。
+
+**轉寄它：`topictree usage --no-names`。** 摘要裡有你的資料庫名稱、使用者定義的指令和助手的 session。加上 `--no-names`，它們改以 `store-1`、`command-1`、`session-1` 等顯示，依在紀錄中第一次出現的順序編號，同一個名稱永遠是同一個標籤，所以這段文字可以轉給別人。內建的指令字、`unknown` 和 `all` 照原樣保留。它也不會印出紀錄所在的資料夾。
+
+**清除它：`topictree usage --clear`。** 它會移除 `logs/` 裡的 `usage.log`、`topictree-debug.log`、它們的 `.1` 檔和鎖檔，並列出移除了哪些；不接受其他選項。`TOPICTREE_DEBUG=<file>` 指到的檔案絕不會移除。它自己不寫使用紀錄行。在助手的 shell 和排程工作（job）裡會被拒絕（結束碼 1）：助手可以不經詢問就執行 `topictree`，卻不能執行 `rm`，所以這個拒絕讓清除仍然受助手自己「移除檔案」的權限提示把關。這並不能阻止的事：助手可以讀兩份紀錄，也可以用它被允許執行的一般 shell 指令改動或移除它們，就像它能處理你的其他任何檔案一樣。
 
 這個檔案和你的其他檔案一樣：助手可以讀它，也能用它被允許執行的 shell 指令修改或刪除它。把它當成 TopicTree 使用情形的紀錄來讀，而不是證據。
 

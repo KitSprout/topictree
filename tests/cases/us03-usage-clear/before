@@ -1,0 +1,12 @@
+set -eu
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+printf '\n[log]\nusage = on\n' >>"$XDG_CONFIG_HOME/topictree/config"
+sh "$TT" version >/dev/null
+L="$XDG_CONFIG_HOME/topictree/logs"
+echo "# topictree debug log" >"$L/topictree-debug.log"
+cp "$L/usage.log" "$L/usage.log.1"
+code=0
+CLAUDECODE=1 sh "$TT" usage --clear >/dev/null 2>&1 || code=$?
+[ "$code" -eq 1 ]
+test -f "$L/usage.log" && test -f "$L/usage.log.1" && test -f "$L/topictree-debug.log"

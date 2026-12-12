@@ -209,7 +209,8 @@ func notOurs(err error) error {
 // newline; the slice is valid only during the call. A final line without a
 // newline is a line; empty lines are left out. A missing file is no error.
 // A line over MaxLine is not passed and is counted in skipped, and reading
-// goes on after it.
+// goes on after it. A path that is a link or not a plain file is an error
+// and is not read.
 func Lines(file string, fn func(line []byte)) (skipped int, err error) {
 	for _, p := range []string{file + ".1", file} {
 		n, err := linesOf(p, fn)
@@ -222,7 +223,7 @@ func Lines(file string, fn func(line []byte)) (skipped int, err error) {
 }
 
 func linesOf(path string, fn func(line []byte)) (skipped int, err error) {
-	f, err := os.Open(path)
+	f, err := openRead(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return 0, nil
 	}
@@ -230,6 +231,9 @@ func linesOf(path string, fn func(line []byte)) (skipped int, err error) {
 		return 0, err
 	}
 	defer f.Close()
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		return 0, fmt.Errorf("%s is %w", path, errNotPlain)
+	}
 	r := bufio.NewReaderSize(f, 64<<10)
 	line := make([]byte, 0, MaxLine)
 	over := false

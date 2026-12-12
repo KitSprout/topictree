@@ -337,7 +337,7 @@ func TestHelpGroupsNonEmpty(t *testing.T) {
 		{"Proposals and conflicts", "confirm resolve"},
 		{"Checks", "check scan"},
 		{"Sync", "sync sync"},
-		{"Set up", "init deinit chat backup upgrade setup setup skill identity"},
+		{"Set up", "init deinit chat backup usage upgrade setup setup skill identity"},
 		{"Git and branches", "git worktree pr"},
 		{"About", "version help"},
 	}

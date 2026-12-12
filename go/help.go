@@ -456,6 +456,20 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree backup", "topictree backup --dir /Users/you/safe"},
 	},
 	{
+		Forms: []string{"usage [--no-names]", "usage --clear"}, Group: helpSetup,
+		Summary: "Summarise the usage log, or remove the log files.",
+		Options: []helpOption{
+			{Name: "--no-names", Explain: "Replace store names, user-defined command words and session ids with store-1, command-1, session-1 and so on, so that the text can be forwarded."},
+			{Name: "--clear", Explain: "Remove usage.log, topictree-debug.log, their .1 files and lock files in the logs folder beside the config file, and name what was removed. It takes no other option. A file named by TOPICTREE_DEBUG=<file> is left. Refused in an assistant's shell and in a job."},
+		},
+		Notes: []string{
+			"The usage log is off until usage = on is set under [log] in the config file; this command shows what it holds and never turns it on. It needs no store.",
+			"The summary gives the period and the number of calls; per command the calls, median and slowest milliseconds and average git processes; refusals by kind and caller; non-zero exits by caller; calls by store; and for the newest ten sessions the calls, proposals, refusals, repeated refusals and help calls. A call that is killed leaves no line.",
+			"Lines that are not usage lines are skipped and counted. With the log off and no file, it says so and how to turn the log on.",
+		},
+		Examples: []string{"topictree usage", "topictree usage --no-names"},
+	},
+	{
 		Forms: []string{"upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]"}, Group: helpSetup,
 		Summary: "Replace this program with the latest release, or say whether one is out.",
 		Options: []helpOption{
@@ -619,6 +633,8 @@ func overviewForm(entry helpEntry) (form, summary string) {
 		return "skill list|copy|diff|rebase", "Manage the store's copies of policy templates."
 	case "backup":
 		return "backup [--dir <folder>]", "Back up TopicTree files; the default place keeps three."
+	case "usage":
+		return "usage [--no-names] | usage --clear", "Summarise the usage log, or remove the log files."
 	case "git":
 		return "git [options] <command>", summary
 	case "worktree":

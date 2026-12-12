@@ -15,7 +15,7 @@ var commands = map[string]bool{
 	"scan": true, "sync": true, "version": true, "--version": true, "check": true, "git": true,
 	"worktree": true, "pr": true, "hook": true, "help": true, "--help": true, "-h": true,
 	"rules": true, "deinit": true,
-	"batch": true, "skill": true, "commands": true, "chat": true, "backup": true, "upgrade": true,
+	"batch": true, "skill": true, "commands": true, "chat": true, "backup": true, "upgrade": true, "usage": true,
 }
 
 // setsUpItself says whether a command finds the store folder itself, when it
@@ -29,7 +29,7 @@ func setsUpItself(cmd string, rest []string) bool {
 		sub = rest[0]
 	}
 	switch cmd {
-	case "help", "--help", "-h", "version", "--version", "status", "init", "setup", "skill", "identity", "discard", "worktree", "hook", "confirm", "scan", "rules", "deinit", "commands", "chat", "backup", "upgrade":
+	case "help", "--help", "-h", "version", "--version", "status", "init", "setup", "skill", "identity", "discard", "worktree", "hook", "confirm", "scan", "rules", "deinit", "commands", "chat", "backup", "upgrade", "usage":
 		// confirm runs its kept command through dispatch, which sets it up in turn
 		return true
 	case "sync":

@@ -2351,12 +2351,16 @@ calllog.ellipsis:
     …
 calllog.errNotPlain:
     not a plain file (a link or a folder)
+calllog.linesOf:
+    %s is %w
 calllog.notOurs:
     %w: %w
 calllog.open:
     %s is %w
 calllog.openNoFollow:
     %s is %w
+    open
+calllog.openRead:
     open
 calllog.plain:
     %s is %w
@@ -2749,6 +2753,8 @@ clearKeys:
     names
     refile
     detail
+clipName:
+    …
 clock:
     TT_TEST_NOW
 clockTime:
@@ -3668,6 +3674,17 @@ cmdUpgrade:
     topictree %s is older than %s, the oldest version topictree upgrade goes back to. The installer installs any release: %s -s -- --version v%s. Nothing written.
     upgrade is unavailable inside a user-defined command. Run it directly. Nothing written.
     TOPICTREE_JOB
+cmdUsage:
+    --no-names
+    --clear
+    %s
+    off
+    on
+    the system names no user config folder (HOME, or on Windows %%AppData%%, is not set), so there is no usage log.
+    the usage log cannot be read: %v
+    usage log: on, and no call was recorded yet.
+    \n
+    usage log: %s\n%s
 cmdValue:
     topictree value add <list file> <value> [--under <closed value>] <<'EOF' (one-line definition) EOF
     usage: %s. Nothing written.
@@ -3862,6 +3879,7 @@ commands:
     chat
     backup
     upgrade
+    usage
 commandsForCheck:
     1
     cannot read the local commands snapshot: %v
@@ -4419,6 +4437,7 @@ dispatch:
     rules
     deinit
     backup
+    usage
     upgrade
     help
     --help
@@ -5963,6 +5982,18 @@ helpTable:
     To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.
     topictree backup
     topictree backup --dir /Users/you/safe
+    usage [--no-names]
+    usage --clear
+    Summarise the usage log, or remove the log files.
+    --no-names
+    Replace store names, user-defined command words and session ids with store-1, command-1, session-1 and so on, so that the text can be forwarded.
+    --clear
+    Remove usage.log, topictree-debug.log, their .1 files and lock files in the logs folder beside the config file, and name what was removed. It takes no other option. A file named by TOPICTREE_DEBUG=<file> is left. Refused in an assistant's shell and in a job.
+    The usage log is off until usage = on is set under [log] in the config file; this command shows what it holds and never turns it on. It needs no store.
+    The summary gives the period and the number of calls; per command the calls, median and slowest milliseconds and average git processes; refusals by kind and caller; non-zero exits by caller; calls by store; and for the newest ten sessions the calls, proposals, refusals, repeated refusals and help calls. A call that is killed leaves no line.
+    Lines that are not usage lines are skipped and counted. With the log off and no file, it says so and how to turn the log on.
+    topictree usage
+    topictree usage --no-names
     upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]
     Replace this program with the latest release, or say whether one is out.
     --check
@@ -6752,6 +6783,8 @@ kindValueOf:
     a single value
 kindsKey:
     \x1f
+labeler.label:
+    %s-%d
 lastUsableSettings:
     rev-list
     --max-count=200
@@ -7710,6 +7743,9 @@ overviewForm:
     backup
     backup [--dir <folder>]
     Back up TopicTree files; the default place keeps three.
+    usage
+    usage [--no-names] | usage --clear
+    Summarise the usage log, or remove the log files.
     git
     git [options] <command>
     worktree
@@ -8120,6 +8156,9 @@ planSkills:
     -
     VERSION
     SOURCE
+plural:
+    1 %s
+    %d %ss
 pointerHead:
     > Read this page through topictree now 
 pointerKinds:
@@ -10128,6 +10167,8 @@ run:
     rules
     topictree: %s\n
     hook
+    usage
+    --clear
     all
 runAll:
     topic
@@ -10364,6 +10405,7 @@ setsUpItself:
     chat
     backup
     upgrade
+    usage
     sync
     off
     on
@@ -10991,6 +11033,15 @@ sumFields:
     invalid
     value
     .
+summarise:
+    command
+    store
+    session
+    unknown
+    all
+    other
+    help
+     
 summary:
     .
     ..
@@ -11594,6 +11645,20 @@ usableSettings:
     --first-parent
     --format=%H
     --
+usageCallers:
+    user
+    assistant
+    job
+    hook
+usageClear:
+    TOPICTREE_JOB
+    topictree usage --clear is for the user to run; it is refused in an assistant's shell and in a job. Nothing removed.
+    the system names no user config folder (HOME, or on Windows %%AppData%%, is not set), so there is no usage log. Nothing removed.
+    TOPICTREE_DEBUG
+    Nothing to remove: no log file is kept in %s.\n
+    Removed:
+      %s\n
+    some log files could not be removed: %v
 usageFile:
     logs
     usage.log
@@ -11601,6 +11666,38 @@ usageOffHint:
     usage log: off. To keep one on this machine, add usage = on under [log] in %s; topictree usage shows what it holds.
 usageSession:
     CODEX_THREAD_ID
+usageSummary.text:
+    call
+    , 
+     to 
+    \n
+    %s skipped: not usage lines.\n
+    line
+     
+      
+      and %d more %s\n
+    %.1f
+    Commands
+    command
+    calls
+    median ms
+    slowest ms
+    avg git
+    commands
+    Refusals by kind and caller
+    kind
+    caller
+    Non-zero exits by caller
+    Calls by store
+    store
+    stores
+    Sessions, newest first (at most %d)
+    session
+    proposals
+    refusals
+    repeated
+    help
+    \nA call that is killed leaves no line, so it is not counted here.\n
 usageSwitch:
     usage log: off
     log
@@ -11610,6 +11707,8 @@ usageSwitch:
     )
     off
     usage log: off (usage = %s in [log] of %s is neither on nor off; read as off)
+usageUsage:
+    usage: topictree usage [--no-names] | topictree usage --clear
 userWarned:
     ; write a correcting record instead
     ; write a new file instead
@@ -12313,6 +12412,7 @@ internal/upgrade/swap_windows.go: fmt os path/filepath time topictree/internal/a
 internal/upgrade/hooks_upgradetest.go: os
 upgrade.go: context crypto/rand crypto/subtle encoding/hex errors fmt io io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
 upgradecheck.go: errors fmt io/fs os path/filepath strings
+usage.go: encoding/json fmt os path/filepath slices strings time topictree/internal/calllog topictree/internal/userconf unicode/utf8
 upgrade_hooks_upgradetest.go: errors fmt os topictree/internal/upgrade topictree/internal/userconf
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
@@ -12429,6 +12529,7 @@ Set up
   deinit  — Remove a store's setup from this machine.
   chat [<arguments>…]  — Start your assistant program in the folder this machine's chat.yaml names.
   backup [--dir <folder>]  — Back up TopicTree files; the default place keeps three.
+  usage [--no-names] | usage --clear  — Summarise the usage log, or remove the log files.
   upgrade [options]  — Replace this program with the latest release, or say whether one is out.
   setup claude [--check | --skills]  — Assemble Claude Code skills and set store permissions.
   setup key  — Set up the store folder's GitHub key.
@@ -13086,6 +13187,24 @@ To restore, copy the files back to the config folder and the skill folders back 
 Examples
   topictree backup
   topictree backup --dir /Users/you/safe
+
+  topictree usage [--no-names] | usage --clear
+
+Summarise the usage log, or remove the log files.
+
+Options
+  --no-names — Replace store names, user-defined command words and session ids with store-1, command-1, session-1 and so on, so that the text can be forwarded.
+  --clear — Remove usage.log, topictree-debug.log, their .1 files and lock files in the logs folder beside the config file, and name what was removed. It takes no other option. A file named by TOPICTREE_DEBUG=<file> is left. Refused in an assistant's shell and in a job.
+
+The usage log is off until usage = on is set under [log] in the config file; this command shows what it holds and never turns it on. It needs no store.
+
+The summary gives the period and the number of calls; per command the calls, median and slowest milliseconds and average git processes; refusals by kind and caller; non-zero exits by caller; calls by store; and for the newest ten sessions the calls, proposals, refusals, repeated refusals and help calls. A call that is killed leaves no line.
+
+Lines that are not usage lines are skipped and counted. With the log off and no file, it says so and how to turn the log on.
+
+Examples
+  topictree usage
+  topictree usage --no-names
 
   topictree upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]
 

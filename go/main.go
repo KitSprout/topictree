@@ -52,6 +52,7 @@ func main() {
 
 func run(args []string) (code int) {
 	resetFacts(args)
+	clearing := false  // usage --clear writes no line: the file it removed is not made again
 	usage.read = false // the switch is read once per call, here
 	setGitObserver()
 	defer func() {
@@ -75,7 +76,9 @@ func run(args []string) (code int) {
 			code = e.code
 		}
 		st.cleanup()
-		writeUsage(code, endKind(stopped, code, facts.userExit))
+		if !clearing {
+			writeUsage(code, endKind(stopped, code, facts.userExit))
+		}
 	}()
 	bare := len(args) == 0
 	if bare {
@@ -99,6 +102,7 @@ func run(args []string) (code int) {
 		rest = takeStoreOpt(rest) // after the command word only: the word is always first
 	}
 	call.args = append([]string{cmd}, rest...)
+	clearing = cmd == "usage" && len(rest) == 1 && rest[0] == "--clear"
 	if isBuiltinWord(cmd) && callStore.name == "all" && os.Getenv(storeDirEnv) == "" {
 		return runAll(cmd, rest)
 	}
@@ -196,6 +200,8 @@ func dispatch(cmd string, rest []string) int {
 		cmdDeinit(rest)
 	case "backup":
 		cmdBackup(rest)
+	case "usage":
+		cmdUsage(rest)
 	case "upgrade":
 		return cmdUpgrade(rest)
 	case "help", "--help", "-h":
