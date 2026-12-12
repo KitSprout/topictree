@@ -777,7 +777,7 @@ func unstage(paths ...string) {
 }
 
 // recover repairs what an interrupted call left: a combination it was putting
-// in place, a merge it began, and the write named in the journal. Records it
+// in place, and the write named in the journal. Records it
 // did not place are never committed.
 func (s *State) recover(forWrite bool) {
 	s.placeFiles() // a file write killed between its commit and the working tree
@@ -788,18 +788,13 @@ func (s *State) recover(forWrite bool) {
 		say("note: %s. Tell the user.", why)
 	}
 	if exists(filepath.Join(s.gitDir, "MERGE_HEAD")) {
-		if exists(s.tt("merging")) {
-			_, _, _ = gitCmd(0, nil, "merge", "--abort")
-			_ = os.Remove(s.tt("merging"))
-			say("note: undid a merge left by an interrupted topictree call")
-		} else if forWrite {
+		if forWrite {
 			die("a merge that topictree did not start is in progress in the store folder; tell the user (it must be finished or aborted by hand). Nothing written.")
 		} else {
 			say("note: a merge that topictree did not start is in progress in the store folder; showing it as it is. Tell the user.")
 			return
 		}
 	}
-	_ = os.Remove(s.tt("merging"))
 	j, ok := s.readJournal()
 	if !ok {
 		return

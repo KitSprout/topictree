@@ -369,18 +369,6 @@ func twice(kvs []jsonKV, key string) bool {
 	return n > 1
 }
 
-// mergeSettings adds the entries a settings file lacks to its permissions
-// lists, keeping every other member and the members' order. It returns the
-// entries added ("allow: …") and the backup it made of the file as it was.
-func mergeSettings(path string, r permissionRules) (added []string, backup string, err error) {
-	unlock, err := lockSettings(path)
-	if err != nil {
-		return nil, "", err
-	}
-	defer unlock()
-	return mergeSettingsLocked(path, r)
-}
-
 // lockSettings is one merge into a settings file at a time, whoever runs it:
 // a lock file beside that file, which every caller that names the file finds,
 // removed again when the merge is done.

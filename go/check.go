@@ -888,16 +888,6 @@ func formatBreakText(p Problem) string {
 	return "the change brings a format problem: " + strings.TrimSuffix(p.plain(), ".")
 }
 
-// formatBreak says which format problem the change introduces: the first
-// problem the store holds after it that it did not hold before.
-func (ch *change) formatBreak() error {
-	bad := ch.formatBreaks(nil)
-	if len(bad) == 0 {
-		return nil
-	}
-	return fmt.Errorf("%s", first(bad, "topictree check --staged lists every problem of what is staged"))
-}
-
 // first is a check's first problem, with how many more there are and where
 // they are listed.
 func first(problems []string, where string) string {
@@ -1228,16 +1218,6 @@ func broughtBy(c string) (*brought, error) {
 	}
 	return b, nil
 }
-
-// commitCheck checks one commit's message and what it brings in, as an
-// object: before the store folder's push (push), or as part of a worktree's branch.
-// Whose it is is told by owners alone, since a commit carries no shell.
-// The user's commit is refused for a leak and a deleted topictree.yaml only;
-// an agent's also for a rule it breaks, a refused route, a protected section,
-// on the configured branch a pr route, and before the store folder's push a format
-// problem it introduces. A repair and a restore pass on their measurable
-// conditions. For a merge, only what comes from none of its parents is checked.
-func commitCheck(c string, push bool) error { return commitCheckIn(c, push, false) }
 
 // commitCheckIn is commitCheck; whole says that what the commits bring to
 // the remote's head is compared afterwards, so this commit's format problems

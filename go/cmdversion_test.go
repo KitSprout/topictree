@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -186,4 +187,9 @@ func checkCountedFiles(t *testing.T, c *userCommand, l launch, want ...string) {
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("countedFiles = %q, %v; want %q", got, err, want)
 	}
+}
+
+func countedFiles(c *userCommand, l launch) ([]string, error) {
+	files, err := countedCommandBlobs(c, l)
+	return slices.Sorted(maps.Keys(files)), err
 }

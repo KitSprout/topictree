@@ -135,52 +135,6 @@ func lineKind(line string, allowed map[string]bool) string {
 	return storeKind(line, allowed)
 }
 
-// secretLine returns the first line (1-based) and the kind of anything that
-// looks like a key, password or personal contact detail; 0 when nothing does.
-// It never returns the matched text.
-func secretLine(text string) (int, string) {
-	return secretLineAllowing(text, nil)
-}
-
-// secretLineAllowing is secretLine for a record, except that inside its
-// "## Words" section the kinds in allowed pass: the user saw them there and
-// said yes (a decision's allow: header). Everywhere else every kind
-// counts.
-func secretLineAllowing(text string, allowed map[string]bool) (int, string) {
-	header := 0 // 0: no header seen; 1: inside the header; 2: after it
-	inWords := false
-	for i, line := range strings.Split(strings.ReplaceAll(text, "\r", ""), "\n") {
-		switch {
-		case i == 0 && line == "---":
-			header = 1
-		case header == 1 && line == "---":
-			header = 2
-		case header == 2 && strings.HasPrefix(line, "## "):
-			inWords = strings.TrimSpace(line[3:]) == "Words"
-		}
-		var a map[string]bool
-		if inWords {
-			a = allowed
-		}
-		if k := lineKind(line, a); k != "" {
-			return i + 1, k
-		}
-	}
-	return 0, ""
-}
-
-// allowSet reads a decision's allow: header ("mobile number, e-mail address").
-func allowSet(v string) map[string]bool {
-	if strings.TrimSpace(v) == "" {
-		return nil
-	}
-	a := map[string]bool{}
-	for _, k := range splitList(v) {
-		a[k] = true
-	}
-	return a
-}
-
 // Labels after which a value may be a secret. English labels need a separator
 // (":", "：", "=", "is", "is now", or a change: "set to", "changed to" ...);
 // Chinese ones may also be followed by a change (改成, 設為 ...), a space or
@@ -191,22 +145,6 @@ var (
 	reLabelZH = regexp.MustCompile(`(?:密碼|密码|口令|金鑰|密鑰|密钥|通行碼|通行码|PIN碼|PIN码|pin碼)["'”’」]?[ \t]*(?:(?:(?:(?:已經|已经|已|要|將|将|會|会)?(?:改成|改為|改为|設為|设为|設成|设成|設定為|设定为|設定成|设定成|換成|换成|變成|变成|更新為|更新为|更新成|改用))|是|為|为|：|:|=)[ \t]*){0,2}`)
 	reDigits  = regexp.MustCompile(`^[0-9]{4,8}$`)
 )
-
-// bareLabel: a line that ends with a secret's label and its separator, so the
-// value may be on the next line ("Wi-Fi password:" then the password).
-func bareLabel(line string) bool {
-	for _, m := range reLabelEN.FindAllStringIndex(line, -1) {
-		if strings.TrimSpace(line[m[1]:]) == "" {
-			return true
-		}
-	}
-	for _, m := range reLabelZH.FindAllStringIndex(line, -1) {
-		if rest := strings.TrimSpace(line[m[1]:]); rest == "" && m[1] > m[0] && strings.ContainsAny(line[m[0]:m[1]], ":：=是為为") {
-			return true
-		}
-	}
-	return false
-}
 
 // Words that follow a label without being a secret: where a password is kept,
 // key types, and Wi-Fi security modes.

@@ -700,3 +700,13 @@ func TestBackupByAssistantKeepsOlder(t *testing.T) {
 		t.Error("a person's backup left the old .partial")
 	}
 }
+
+// makeBackup copies this machine's TopicTree files into a new dated folder in
+// parent. With rotate, it first removes old unfinished copies and afterwards
+// keeps only the newest backupKeep dated folders there. same: the newest
+// backup held the same files, none was made, and dir names it. dir is "" when
+// the machine has nothing to copy.
+func makeBackup(parent string, rotate bool) (dir string, same bool, err error) {
+	r, err := backupRun(parent, rotate)
+	return r.dir, r.same, err
+}

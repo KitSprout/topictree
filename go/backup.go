@@ -250,16 +250,6 @@ func removeOldPartials(parent string) {
 	}
 }
 
-// makeBackup copies this machine's TopicTree files into a new dated folder in
-// parent. With rotate, it first removes old unfinished copies and afterwards
-// keeps only the newest backupKeep dated folders there. same: the newest
-// backup held the same files, none was made, and dir names it. dir is "" when
-// the machine has nothing to copy.
-func makeBackup(parent string, rotate bool) (dir string, same bool, err error) {
-	r, err := backupRun(parent, rotate)
-	return r.dir, r.same, err
-}
-
 // upgradeBackupNow names the folder of a backup upgrade makes: the machine's
 // clock, which no variable stands in for.
 var upgradeBackupNow = func() time.Time { return time.Now().Local() }

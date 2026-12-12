@@ -240,3 +240,15 @@ func TestCommitMessages(t *testing.T) {
 		t.Errorf("a hand commit's message:\n%s", msg)
 	}
 }
+
+// mergeSettings adds the entries a settings file lacks to its permissions
+// lists, keeping every other member and the members' order. It returns the
+// entries added ("allow: …") and the backup it made of the file as it was.
+func mergeSettings(path string, r permissionRules) (added []string, backup string, err error) {
+	unlock, err := lockSettings(path)
+	if err != nil {
+		return nil, "", err
+	}
+	defer unlock()
+	return mergeSettingsLocked(path, r)
+}

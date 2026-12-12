@@ -448,9 +448,6 @@ type writeJob struct {
 	jpage string
 	stage func() error
 	undo  func()
-	// prepare runs once every check has passed, before the record is placed:
-	// a commit that must come first (a page's normalized form).
-	prepare func()
 	// rules runs under the lock, after the merge and once the names are
 	// settled: the command's own rules, and what it decides from the latest
 	// data (a page to move). It refuses by dying.
@@ -603,9 +600,6 @@ func (s *State) write(j *writeJob) (id, rel string, notes []string) {
 		gateNotes = append(gateNotes, "warning: "+w)
 	}
 	s.gate(sto, ops, "")
-	if j.prepare != nil {
-		j.prepare()
-	}
 	s.writeJournal(journal{record: rel, page: j.jpage, op: j.jop, cmd: op, confirmed: s.confirmed})
 	rollback := func(why string) {
 		paths := append([]string{rel}, j.paths...)

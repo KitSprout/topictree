@@ -1176,10 +1176,6 @@ State.recover:
     %s. Tell the user. Nothing written.
     note: %s. Tell the user.
     MERGE_HEAD
-    merging
-    merge
-    --abort
-    note: undid a merge left by an interrupted topictree call
     a merge that topictree did not start is in progress in the store folder; tell the user (it must be finished or aborted by hand). Nothing written.
     note: a merge that topictree did not start is in progress in the store folder; showing it as it is. Tell the user.
     an interrupted write (%s) could not be repaired: %s. Tell the user. Nothing written.
@@ -2369,9 +2365,6 @@ change.fileChange:
     unreadable
     %s: cannot read it: %v
     .md
-change.formatBreak:
-    %s
-    topictree check --staged lists every problem of what is staged
 change.judge:
     add-only
     task-close
@@ -4907,8 +4900,6 @@ flowText:
     […]
     {…}
      
-fmtList:
-    , 
 folderCommit:
     nothing to check in: in the folder, topictree git commit checks in edited topic pages, and this store gives no topic-pages folder (records are written by their commands)
     status
@@ -7409,8 +7400,6 @@ namedBy:
     ref
     replaces
     amends
-namedPath:
-    /
 naturalLess:
     0
 needFrontmatter:
@@ -11137,8 +11126,6 @@ topicRoles:
     required
     optional
     none
-topicSlug:
-    pages/
 topicSlugIn:
     /
     .md
@@ -11172,13 +11159,6 @@ trailerParagraph:
     \n
      
     \t
-treeChanges:
-    diff-tree
-    -r
-    -z
-    --no-renames
-    --name-only
-    \x00
 treeCheck:
     diff
     --raw
@@ -12171,9 +12151,6 @@ noReply:
     no-reply
 scanText:
     private key block
-secretLineAllowing:
-    ---
-    Words
 within:
     .
     ..
