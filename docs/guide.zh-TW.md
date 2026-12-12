@@ -70,7 +70,7 @@ usage = off
 - 寫了兩次的區段當成一個區段讀；寫了兩次的鍵取最後一個值，執行時會在標準錯誤說明。一個資料庫寫了兩個不同的 `folder` 時會被拒絕，直到刪掉其中一行；TopicTree 自己寫入其他設定時，兩行都會保留。
 - TopicTree 不認得的鍵會保留在 `[unknown]` 區段，絕不丟棄。
 
-**TopicTree 0.13 以前的設定檔。** 這些版本寫的是沒有區段的 `key=value` 行（`store_dir=<path>`、`store.<name>=<path>`、`cmd.<name>=<word>`、`primary=<name>`、`commit_name:<folder>=<name>`、`gh=<path>` 和其他 `pr` 的鍵）。每個指令都照原樣讀這種檔案：`store_dir` 就是 store main。第一個寫入設定檔的指令（`init`、`setup claude`、`identity`、`deinit`；安裝程式和 `upgrade` 會執行 `setup claude`）會轉換它；`setup claude --check` 什麼都不寫，只說明這個檔案會被轉換。轉換時先把舊檔案複製到設定檔旁邊的 `backups/config-before-0.14.0`（第二份加上 `-2`，依此類推；絕不覆寫），再寫入區段，把使用者的註解行保留在最上面，並說明這件事。無法安全轉換時，什麼都不寫，舊檔案照常可用，每次執行都會在標準錯誤說明原因。0.13 版之後再加進已轉換檔案的行（回退後的 `store.<name>=`、`cmd.<name>=`）會照舊有的意思讀取，並在下次寫入時移進它們的區段。
+**TopicTree 0.13 以前的設定檔。** 這些版本寫的是沒有區段的 `key=value` 行（`store_dir=<path>`、`store.<name>=<path>`、`cmd.<name>=<word>`、`primary=<name>`、`commit_name:<folder>=<name>`、`gh=<path>` 和其他 `pr` 的鍵）。每個指令都照原樣讀這種檔案：`store_dir` 就是 store main。第一個寫入設定檔的指令（`init`、`setup claude`、`identity`、`deinit`；安裝程式會執行 `setup claude`，Claude Code 已有 TopicTree 的設定時 `upgrade` 也會）會轉換它；`setup claude --check` 什麼都不寫，只說明這個檔案會被轉換。轉換時先把舊檔案複製到設定檔旁邊的 `backups/config-before-0.14.0`（第二份加上 `-2`，依此類推；絕不覆寫），再寫入區段，把使用者的註解行保留在最上面，並說明這件事。無法安全轉換時，什麼都不寫，舊檔案照常可用，每次執行都會在標準錯誤說明原因。0.13 版之後再加進已轉換檔案的行（回退後的 `store.<name>=`、`cmd.<name>=`）會照舊有的意思讀取，並在下次寫入時移進它們的區段。
 
 **回到 0.13。** 0.13 版在有區段的檔案裡找不到資料庫。`topictree upgrade --version 0.13.<z>` 會在安裝該版本之前，先把檔案寫成舊格式（見下方「升級」）。用其他方式回去時，把 `backups/config-before-0.14.0` 還原成設定檔，再手動重做之後的變更（加入的資料庫、用 `identity` 存的名稱）。
 
@@ -117,7 +117,7 @@ sh install.sh --from ./release
   - ask `Edit(<本機 commands.yaml 的絕對路徑>)`，適用於[編輯本機指令檔](#編輯指令檔)；
   - ask `Edit(<TopicTree 設定檔的絕對路徑>)`：Claude Code 的編輯工具不經使用者同意，不會修改設定檔；
   - ask `Edit(<chat.yaml 的絕對路徑>)`：它的 `run:` 指定 `topictree chat` 啟動的程式，所以 Claude Code 的編輯工具不經使用者同意，不會修改它；
-  - ask `Bash(topictree upgrade --finish)` 和 `Bash(topictree upgrade --finish *)`：完成升級的那次執行會跑 `setup claude`，所以它和 `setup` 一樣會詢問（`topictree upgrade` 自己啟動它，不經過 Claude Code）；
+  - ask `Bash(topictree upgrade --finish)` 和 `Bash(topictree upgrade --finish *)`：完成升級的那次執行可能會跑 `setup claude`，所以它和 `setup` 一樣會詢問（`topictree upgrade` 自己啟動它，不經過 Claude Code）；
   - deny 金鑰資料夾的 `Read` 和 `Edit`；
   - deny `Edit` 資料庫資料夾的 git 資料夾，以及每個 worktree 的 `.git`：git 設定、hook、確認紀錄和掃描結果，Claude Code 的編輯工具一律不修改（在預設的權限模式下，Claude Code 本身對 `.git` 底下的任何修改也會先詢問）；
   - deny `Edit` 設定資料夾裡 TopicTree 的 `proposals` 資料夾；
@@ -413,22 +413,22 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 3. **暫存。** 檔案完整寫到程式旁邊並執行一次，確認它就是要求的版本。
 4. **備份**（加 `--backup` 時）：和 `topictree backup` 做的一樣（見下方「備份」）。備份失敗就停止升級。
 5. **替換。** 新程式以一個步驟移到程式檔的位置。在這之前程式都沒有變：升級中途中斷會留下舊程式，下次升級會移除它留在旁邊的檔案。經由連結執行的程式，會替換連結指向的檔案。你無法寫入的資料夾裡的程式（由其他使用者安裝），或資料庫資料夾 `.git/topictree/` 裡的副本，會被拒絕，並指出安裝程式。經由本身是獨立檔案的短指令（Windows 上的硬連結）執行時，只有旁邊的 `topictree` 與短指令版本相同，才會替換它；版本不同（以其他方式升級後，仍留在舊程式上的短指令）會在下載任何東西之前被拒絕，並說明請直接執行 `topictree upgrade`。
-6. **由新程式收尾。** 新程式會把自己複製給每個資料庫資料夾的 hook 使用；Claude Code 的資料夾存在時，完整執行 `topictree setup claude`（skill 與權限項目）；在 Windows 上更新短指令。無法更新的資料庫，會附上能處理它的 `topictree init --store <name> --host <name>`。替換之後有任何失敗，都會印出手動完成的步驟，指令以結束碼 1 結束。
+6. **由新程式收尾。** 新程式會把自己複製給每個資料庫資料夾的 hook 使用；Claude Code 的資料夾裡已有 TopicTree 的設定時（`skills/` 資料夾裡有 TopicTree 寫的 skill，或 `settings.json` 裡有 TopicTree 的任一權限項目），完整執行 `topictree setup claude`（skill 與權限項目）；在 Windows 上更新短指令。否則 Claude Code 維持原樣，升級絕不加入沒人要求的權限項目，並說明用 `topictree setup claude` 可以設定。無法更新的資料庫，會附上能處理它的 `topictree init --store <name> --host <name>`。替換之後有任何失敗，都會印出手動完成的步驟，指令以結束碼 1 結束。
 
 一台機器同一時間只能執行一個升級。`--version <X.Y.Z>`（或 `vX.Y.Z`）改裝該版本而不是最新版，也可以重裝目前執行的版本。
 
 **由助手或 job 執行時。** 在助手的 shell 或 job（`TOPICTREE_JOB`）裡，`topictree upgrade` 不替換任何東西。它執行檢查、讀取 release 的校驗碼、留下一個升級提案，並以結束碼 1 結束：印出 `topictree: proposed u<12 個十六進位數字>`、確認時要給的文字，其中寫出兩個版本（較舊的版本以 `downgrade` 開頭；給了 `--backup` 或版本較舊時，結尾加上 `, making a backup first`，因為回退一定先做備份；給了 `--force` 時，結尾加上 `, past the before-upgrade checks`），以及確認它的指令。要更新 TopicTree 時，助手執行 `topictree upgrade`，再把提案拿給你看。`topictree confirm <id> '<text>'` 會重新下載那個版本、以提案記下的校驗碼核對，並再做一次檢查；release 以不同內容重新發布，或程式說它是另一個版本時，提案會被捨棄。這個提案屬於整台機器，不屬於某個資料庫：它存在設定資料夾的 `proposals/` 裡，一次只有一個（新的會取代舊的），不論機器上有幾個資料庫，`confirm`、`discard` 和 `status <id>` 都找得到它。`topictree status` 會列出它。由另一個版本建立的提案、目標版本比 0.13.0 舊的提案，或目標版本不比目前新、又不是用 `--version` 指定的提案，會在確認時被捨棄。在自訂指令裡只能執行 `--check`。
 
-**Windows。** 只有部分支援。執行中的程式無法覆寫，所以先改名到旁邊（`topictree.exe.old`；那個名稱仍在使用中、或是你自己的檔案時，改用下一個可用的名稱，最多到 `topictree.exe.old-20`；全都被占用時，升級會停止，程式不變），之後的 `upgrade` 或 `status` 會移除它。經由短指令執行的 `tt upgrade` 會替換 `topictree.exe`（版本相同時，見步驟 5），仍指向舊程式的短指令會被更新。把新程式移入最多嘗試 5 次、每次間隔 100 ms，因為防毒程式可能會短暫占用剛寫好的檔案；仍然失敗時，舊程式會放回原處（同樣重試），程式不變。如果連放回也失敗，指令會說明 `topictree.exe` 已不存在，以舊程式實際的名稱指出它（`topictree.exe.old`；那個名稱已被占用時是 `topictree.exe.old-N`），並說明把它改名回 `topictree.exe`，附上 cmd 或 PowerShell 用的指令（`move "<舊程式>" "<topictree.exe>"`，兩者都寫出完整路徑），或在 Git Bash 中執行安裝程式。發生失敗時，指令會印出手動完成的步驟：安裝程式、`topictree setup claude`，以及每個資料庫的 `topictree init --store <name> --host <name>`。
+**Windows。** 只有部分支援。執行中的程式無法覆寫，所以先改名到旁邊（`topictree.exe.old`；那個名稱仍在使用中、或是你自己的檔案時，改用下一個可用的名稱，最多到 `topictree.exe.old-20`；全都被占用時，升級會停止，程式不變），之後的 `upgrade` 或 `status` 會移除它。經由短指令執行的 `tt upgrade` 會替換 `topictree.exe`（版本相同時，見步驟 5），仍指向舊程式的短指令會被更新。把新程式移入最多嘗試 5 次、每次間隔 100 ms，因為防毒程式可能會短暫占用剛寫好的檔案；仍然失敗時，舊程式會放回原處（同樣重試），程式不變。如果連放回也失敗，指令會說明 `topictree.exe` 已不存在，以舊程式實際的名稱指出它（`topictree.exe.old`；那個名稱已被占用時是 `topictree.exe.old-N`），並說明把它改名回 `topictree.exe`，附上 cmd 或 PowerShell 用的指令（`move "<舊程式>" "<topictree.exe>"`，兩者都寫出完整路徑），或在 Git Bash 中執行安裝程式。發生失敗時，指令會印出手動完成的步驟：安裝程式、`topictree setup claude`（Claude Code 已有 TopicTree 的設定時），以及每個資料庫的 `topictree init --store <name> --host <name>`。
 
 升級之後，`topictree version` 會顯示新版本；執行 `topictree check`，並完成 Release 其餘的升級步驟。寫入這個資料庫的每台機器都要升級：尚未升級的機器，可能在升級前都不再接收遠端的內容。
 
 **不用 `topictree upgrade` 時**（重新執行安裝程式，見 README 的「安裝」，或手動替換程式，0.14 以前的版本也是如此）：先做檢查會做的事。執行 `topictree sync`，再執行 `topictree status`（機器上有多個資料庫時加 `--store all`），逐一確認或捨棄等待中的提案；把資料庫資料夾裡你自己的手動修改 check in（`topictree checkin <path>`）或還原；執行 `topictree check`，這樣就容易分辨哪些是新版本才回報的問題。舊版本提出的指令提案，升級後可能因為格式過舊被拒絕：這時捨棄它，請助手或 job 重新執行該指令。替換程式之後，執行 `topictree setup claude`（安裝程式只更新 skill）。如果 `topictree status` 指出資料庫資料夾的 hook 執行的是另一個版本，或在 Windows 上短指令仍執行舊程式，再執行一次 `topictree init --dir <folder> --host <name>`；對已設定好的資料庫資料夾重新執行是安全的。
 
-**回到舊版。** `topictree upgrade --version <X.Y.Z>` 指定較舊的版本就是回退，最多回到 0.13.0（更舊的版本會被拒絕，並附上安裝該版本的安裝程式指令）。回退一定先做備份。替換之後，TopicTree 寫在 Claude Code `skills/` 資料夾裡的 skill 資料夾會被移除（備份裡有它們），因為較舊的 `setup claude` 會保留較新版本寫的 skill；之後由裝上的版本寫入自己的 skill。是符號連結的 skill 資料夾會原樣保留並被點名，附上較舊版本保留它時該怎麼做。在 0.14 之內回退，收尾方式和升級相同。回退到 0.13.x 時，因為它只讀舊的 `key=value` 設定檔，也沒有收尾的執行：
+**回到舊版。** `topictree upgrade --version <X.Y.Z>` 指定較舊的版本就是回退，最多回到 0.13.0（更舊的版本會被拒絕，並附上安裝該版本的安裝程式指令）。回退一定先做備份。替換之後，Claude Code 已有 TopicTree 的設定時（和升級的步驟 6 相同），TopicTree 寫在 Claude Code `skills/` 資料夾裡的 skill 資料夾會被移除（備份裡有它們），因為較舊的 `setup claude` 會保留較新版本寫的 skill；之後由裝上的版本寫入自己的 skill。是符號連結的 skill 資料夾會原樣保留並被點名，附上較舊版本保留它時該怎麼做。在 0.14 之內回退，收尾方式和升級相同。回退到 0.13.x 時，因為它只讀舊的 `key=value` 設定檔，也沒有收尾的執行：
 
 1. 替換之前，設定檔會寫成 0.13 的格式。旁邊還有其他資料庫時，store main 以它的名稱寫入（`store.main=`），讓 0.13 能用 `--store main` 選到它，也能把它當成主要資料庫；它是機器上唯一的資料庫時，則像 0.13 當初那樣寫成沒有名稱的資料庫（`store_dir=`）。每個資料庫的 `confirm_commands`、`[log]` 的鍵和註解行在那個格式裡沒有位置，會被略過並說明（註解行說明行數）；store main 是唯一的資料庫時，它的短指令也會被略過並說明，因為 0.13 不給沒有名稱的資料庫自己的短指令：這個字仍然保留（在 Windows 上，它的檔案會和其他短指令一起更新），執行時就是 `topictree`，和 `tt` 一樣會用到 store main；原本的檔案保留為 `backups/config-before-downgrade`（之後的加上 `-2`，依此類推）。如果接著替換失敗，程式不變，設定檔會還原成原本的內容；如果這段期間另一個 TopicTree 呼叫又把設定檔寫成分段格式，就保持原樣並說明（備份保存回退之前的檔案）。設定檔無法還原時，指令會附上錯誤說明：它可能是 0.13 的格式，而備份保存回退之前的檔案；先查看設定檔，再決定是否用備份覆蓋它。在 Windows 上，如果舊程式無法放回原處，指令會如上所述說明。
-2. 替換之後，由目前這個版本把 0.13 的程式交給每個資料庫資料夾的 hook，讀回每個資料庫的版本戳記，並點名仍停在其他版本的資料庫，附上能修正它的 `topictree init --dir <folder> --host <name>`；資料夾不見了的已儲存資料庫也會被點名，附上資料夾回來後要執行的那個 `init`，以及把它移除的 `deinit`；在 Windows 上更新短指令，並指出要手動刪除的舊程式（0.13 不會移除它）；最後執行 0.13 程式的 `setup claude`。
+2. 替換之後，由目前這個版本把 0.13 的程式交給每個資料庫資料夾的 hook，讀回每個資料庫的版本戳記，並點名仍停在其他版本的資料庫，附上能修正它的 `topictree init --dir <folder> --host <name>`；資料夾不見了的已儲存資料庫也會被點名，附上資料夾回來後要執行的那個 `init`，以及把它移除的 `deinit`；在 Windows 上更新短指令，並指出要手動刪除的舊程式（0.13 不會移除它）；最後，若移除 skill 資料夾之前 Claude Code 已有 TopicTree 的設定，執行 0.13 程式的 `setup claude`；否則 Claude Code 維持原樣，並說明用 `topictree setup claude` 可以設定。
 
 用其他方式（安裝程式）回到 0.13 之後，把 `backups/config-before-0.14.0` 還原成設定檔，再手動重做之後的變更；或重新安裝 0.14，改用 `topictree upgrade --version 0.13.<z>`。
 

@@ -704,10 +704,10 @@ func takeFinishToken() string {
 // finishUpgrade finishes an upgrade in the program it installed: every
 // saved store folder gets this program for its hooks (the no-downgrade
 // check of a store's own calls does not apply), Claude Code is set up as
-// setup claude does, and on Windows the short commands are renewed. Exit 1
-// when a store's copy, or Claude Code's setup, could not be written: each is
-// named with what does it by hand. A stop on the way says the steps to
-// finish by hand.
+// setup claude does where it holds TopicTree's setup already, and on Windows
+// the short commands are renewed. Exit 1 when a store's copy, or Claude
+// Code's setup, could not be written: each is named with what does it by
+// hand. A stop on the way says the steps to finish by hand.
 func finishUpgrade() (code int) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -777,8 +777,41 @@ func initStoreLine(s storeEntry) string {
 	return "topictree init --store " + s.name + " --host " + host
 }
 
-// finishClaude is setup claude, where Claude Code's folder exists; it says
-// whether that went through.
+// claudeLeft is said where the finishing run leaves Claude Code as it is.
+const claudeLeft = "Claude Code is not set up for TopicTree on this machine, so it is left as it is; topictree setup claude sets it up."
+
+// claudeLeftAlone says whether Claude Code's folder exists and holds none of
+// TopicTree's setup: no skill topictree wrote (as removeWrittenSkills tells
+// one), and none of the permission entries setup claude writes for every
+// store, in any list. A settings file that cannot be read holds none; a test
+// that cannot be made says no, so that setup claude is still named.
+func claudeLeftAlone() (alone bool) {
+	defer func() {
+		if recover() != nil {
+			alone = false
+		}
+	}()
+	d := claudeDir()
+	if d == "" || !isDir(d) {
+		return false
+	}
+	root := filepath.Join(d, "skills")
+	ents, _ := os.ReadDir(root)
+	for _, e := range ents {
+		if dir := filepath.Join(root, e.Name()); isDir(dir) && writtenByTopicTree(filepath.Join(dir, "VERSION")) {
+			return false
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(d, "settings.json"))
+	if err != nil {
+		return true
+	}
+	_, there, err := editPermissionEntries(b, sharedRules(), true)
+	return err != nil || len(there) == 0
+}
+
+// finishClaude is setup claude, where Claude Code's folder exists and holds
+// TopicTree's setup already; it says whether that went through.
 func finishClaude() (ok bool) {
 	d := claudeDir()
 	if d == "" || !isDir(d) {
@@ -802,6 +835,10 @@ func finishClaude() (ok bool) {
 			ok = false
 		}
 	}()
+	if claudeLeftAlone() {
+		say("%s", claudeLeft)
+		return true
+	}
 	setupClaude("")
 	return true
 }
@@ -824,10 +861,14 @@ func renewShortCommands() {
 	}
 }
 
-// upgradeManualSteps says how to finish an upgrade by hand. It never stops
+// upgradeManualSteps says how to finish an upgrade by hand; setup claude is
+// named unless Claude Code holds none of TopicTree's setup. It never stops
 // the call: a config file that cannot be read gives the general step.
 func upgradeManualSteps() string {
-	lines := []string{"To finish the upgrade, run with the new program:", "  topictree setup claude"}
+	lines := []string{"To finish the upgrade, run with the new program:"}
+	if !claudeLeftAlone() {
+		lines = append(lines, "  topictree setup claude")
+	}
 	var stores []string
 	func() {
 		defer func() {
@@ -897,19 +938,21 @@ type rollbackRun struct {
 // no --finish, this program gives each store folder the downloaded program
 // for its hooks, with the stamp read from it, and reads every stamp back;
 // renews the short commands on Windows; and runs the installed program's
-// setup claude. Exit 1 when something is left to do; each is named.
+// setup claude, where Claude Code held TopicTree's setup before the skills
+// were removed. Exit 1 when something is left to do; each is named.
 func finishRollback(r rollbackRun) (code int) {
 	if !versionLess(r.to, sectionedFrom) {
 		removeWrittenSkills(r.backup, r.to)
 		return finishAfterSwap(r.target)
 	}
+	claudeAlone := claudeLeftAlone() // before the skills topictree wrote go
 	defer func() {
 		if rec := recover(); rec != nil {
 			e, ok := rec.(exitErr)
 			if ok && e.msg != "" {
 				fmt.Fprintln(std.err, "topictree: "+e.msg)
 			}
-			say("%s", rollbackManualSteps(r.to))
+			say("%s", rollbackManualSteps(r.to, claudeAlone))
 			if !ok {
 				panic(rec)
 			}
@@ -923,8 +966,10 @@ func finishRollback(r rollbackRun) (code int) {
 	if r.aside != "" {
 		say("The old program was moved to %s; topictree %s does not remove it, so delete it by hand once nothing runs it.", r.aside, r.to)
 	}
-	removeWrittenSkills(r.backup, r.to)
-	if !(upgradeNoFinishHook != nil && upgradeNoFinishHook()) && !rollbackClaude(r.target, r.to) {
+	if !claudeAlone {
+		removeWrittenSkills(r.backup, r.to)
+	}
+	if !(upgradeNoFinishHook != nil && upgradeNoFinishHook()) && !rollbackClaude(r.target, r.to, claudeAlone) {
 		failed = true
 	}
 	if failed {
@@ -1074,9 +1119,9 @@ func writtenByTopicTree(p string) bool {
 }
 
 // rollbackClaude runs the installed program's setup claude, where Claude
-// Code's folder exists and a store is saved; it says whether that went
-// through.
-func rollbackClaude(target, to string) bool {
+// Code's folder exists, a store is saved and Claude Code held TopicTree's
+// setup (claudeAlone is false); it says whether that went through.
+func rollbackClaude(target, to string, claudeAlone bool) bool {
 	d := claudeDir()
 	if d == "" || !isDir(d) {
 		if d == "" {
@@ -1089,6 +1134,10 @@ func rollbackClaude(target, to string) bool {
 		say("No store is saved on this machine, so Claude Code is left as it is; run topictree setup claude after topictree init.")
 		return true
 	}
+	if claudeAlone {
+		say("%s", claudeLeft)
+		return true
+	}
 	cmd := exec.Command(target, "setup", "claude")
 	cmd.Stdout, cmd.Stderr = std.say, std.err
 	if err := cmd.Run(); err != nil {
@@ -1098,10 +1147,14 @@ func rollbackClaude(target, to string) bool {
 	return true
 }
 
-// rollbackManualSteps says how to finish a rollback to 0.13.x by hand. It
-// never stops the call.
-func rollbackManualSteps(to string) string {
-	lines := []string{"To finish the rollback, run with topictree " + to + ":", "  topictree setup claude"}
+// rollbackManualSteps says how to finish a rollback to 0.13.x by hand;
+// setup claude is named unless claudeAlone (Claude Code held none of
+// TopicTree's setup). It never stops the call.
+func rollbackManualSteps(to string, claudeAlone bool) string {
+	lines := []string{"To finish the rollback, run with topictree " + to + ":"}
+	if !claudeAlone {
+		lines = append(lines, "  topictree setup claude")
+	}
 	var stores []string
 	func() {
 		defer func() {

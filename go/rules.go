@@ -75,7 +75,7 @@ func rulesFor(copy string) permissionRules {
 // chat.yaml (whose run: names a program chat starts) ask too, and Claude
 // Code's editing tools never edit the machine proposals folder in the config
 // folder, the program file, or the links of tt and the stores' short
-// commands. upgrade --finish asks as setup does, since it runs setup claude;
+// commands. upgrade --finish asks as setup does, since it can run setup claude;
 // its token file in the config folder is neither read nor edited by Claude
 // Code's tools. Like the deny of the proposals folder, these entries cover
 // Claude Code's own tools, not a shell command that writes the file.

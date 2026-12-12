@@ -24,17 +24,24 @@ import (
 
 // fakeProgramSource stands in for a release of topictree: it answers version
 // and version --source as topictree does, with the version it was built to
-// say.
+// say. Where FAKE_CALLS names a file, each call adds its arguments to it.
 const fakeProgramSource = `package main
 
 import (
 	"fmt"
 	"os"
+	"strings"
 )
 
 var v, s = "0.0.0", "fakesource"
 
 func main() {
+	if p := os.Getenv("FAKE_CALLS"); p != "" {
+		if f, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644); err == nil {
+			fmt.Fprintln(f, strings.Join(os.Args[1:], " "))
+			f.Close()
+		}
+	}
 	switch {
 	case len(os.Args) == 3 && os.Args[1] == "version" && os.Args[2] == "--source":
 		fmt.Println(s)
@@ -947,7 +954,7 @@ func TestFinishNeedsToken(t *testing.T) {
 
 	stdinHolds(t, right+"\n")
 	out, _, code, _ := upgradeCall(t, "upgrade", "--finish")
-	if code != 0 || !strings.HasPrefix(hookStamp(dir), "0.14.1 ") || !exists(filepath.Join(claude, "settings.json")) {
+	if code != 0 || !strings.HasPrefix(hookStamp(dir), "0.14.1 ") || !strings.Contains(out, claudeLeftLine) {
 		t.Fatalf("--finish with the token gave %d %q; stamp %q", code, out, hookStamp(dir))
 	}
 	if !gone(t, finishTokenPath()) {
@@ -1021,34 +1028,114 @@ func TestRefreshBinaryAt(t *testing.T) {
 	}
 }
 
-// With Claude Code's folder, the finishing run is setup claude in full: the
-// skills and the permission entries; without it, it says how to set it up.
+// Where Claude Code holds TopicTree's setup (a skill topictree wrote, or one
+// of its permission entries), the finishing run is setup claude in full: the
+// skills and the permission entries; without Claude Code's folder, it says
+// how to set it up.
 func TestFinishRunsSetupClaude(t *testing.T) {
-	claude := finishMachine(t, "0.14.1")
-	dir := finishStore(t, "work")
-	var code int
-	out := stdoutOf(t, "", func() { code = finishUpgrade() })
-	if code != 0 {
-		t.Fatalf("finish gave %d:\n%s", code, out)
-	}
-	if !exists(filepath.Join(claude, "skills", "topictree", "SKILL.md")) {
-		t.Errorf("no skill written:\n%s", out)
-	}
-	if !hasRules(filepath.Join(claude, "settings.json"), machineRules(dir)) {
-		t.Errorf("the permission entries are not all there:\n%s", out)
-	}
-	if !strings.Contains(out, "Claude Code: added to the permissions lists of") {
-		t.Errorf("said:\n%s", out)
+	for _, c := range []struct {
+		name   string
+		strip  func(claude string)
+		reword string
+	}{
+		{"skill and entries", func(string) {}, ""},
+		{"only the permission entries", func(claude string) {
+			if err := os.RemoveAll(filepath.Join(claude, "skills")); err != nil {
+				t.Fatal(err)
+			}
+		}, ""},
+		{"only a written skill", func(claude string) {
+			putTestFile(t, filepath.Join(claude, "settings.json"), "{}\n")
+		}, "Claude Code: added to the permissions lists of"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			claude := finishMachine(t, "0.14.1")
+			dir := finishStore(t, "work")
+			stdoutOf(t, "", func() { setupClaude("") })
+			c.strip(claude)
+			var code int
+			out := stdoutOf(t, "", func() { code = finishUpgrade() })
+			if code != 0 {
+				t.Fatalf("finish gave %d:\n%s", code, out)
+			}
+			if !exists(filepath.Join(claude, "skills", "topictree", "SKILL.md")) {
+				t.Errorf("no skill written:\n%s", out)
+			}
+			if !hasRules(filepath.Join(claude, "settings.json"), machineRules(dir)) {
+				t.Errorf("the permission entries are not all there:\n%s", out)
+			}
+			if strings.Contains(out, "Claude Code is not set up for TopicTree") || !strings.Contains(out, c.reword) {
+				t.Errorf("said:\n%s", out)
+			}
+		})
 	}
 
+	finishMachine(t, "0.14.1")
+	finishStore(t, "work")
+	var code int
 	missing := filepath.Join(t.TempDir(), "no-claude")
 	t.Setenv("CLAUDE_CONFIG_DIR", missing)
-	out = stdoutOf(t, "", func() { code = finishUpgrade() })
+	out := stdoutOf(t, "", func() { code = finishUpgrade() })
 	if code != 0 || !strings.Contains(out, "Claude Code not found ("+missing+" does not exist)") || !strings.Contains(out, "topictree setup claude") {
 		t.Errorf("without Claude Code: %d\n%s", code, out)
 	}
 	if exists(missing) {
 		t.Error("Claude Code's folder was made")
+	}
+}
+
+const claudeLeftLine = "Claude Code is not set up for TopicTree on this machine, so it is left as it is; topictree setup claude sets it up."
+
+// Where Claude Code holds none of TopicTree's setup, the finishing run leaves
+// it as it is and says so: no skill, no permission entry, the settings file
+// as it was.
+func TestFinishLeavesClaudeAloneWhenNotSetUp(t *testing.T) {
+	claude := finishMachine(t, "0.14.1")
+	finishStore(t, "work")
+	settings := filepath.Join(claude, "settings.json")
+	putTestFile(t, settings, "{}\n")
+	var code int
+	out := stdoutOf(t, "", func() { code = finishUpgrade() })
+	if code != 0 {
+		t.Fatalf("finish gave %d:\n%s", code, out)
+	}
+	if b, _ := os.ReadFile(settings); string(b) != "{}\n" {
+		t.Errorf("the settings file was changed: %q", b)
+	}
+	if exists(filepath.Join(claude, "skills")) {
+		t.Error("a skill was written")
+	}
+	if strings.Count(out, claudeLeftLine) != 1 {
+		t.Errorf("said:\n%s", out)
+	}
+}
+
+// A rollback to 0.13.x where Claude Code holds none of TopicTree's setup
+// removes and writes no skill, does not run the older program's setup claude,
+// and says so once.
+func TestRollbackLeavesClaudeAloneWhenNotSetUp(t *testing.T) {
+	b, _, claude := rollbackBench(t, "0.14.1", "0.13.9")
+	t.Setenv("TT_TEST_UPGRADE_NO_FINISH", "")
+	calls := filepath.Join(t.TempDir(), "calls")
+	t.Setenv("FAKE_CALLS", calls)
+	settings := filepath.Join(claude, "settings.json")
+	putTestFile(t, settings, "{}\n")
+	putTestFile(t, filepath.Join(claude, "skills", "mine", "VERSION"), "mine 1\n")
+	out, errOut, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	if code != 0 || !b.holds(t, b.rel.assets["0.13.9"]) {
+		t.Fatalf("upgrade gave %d %q %q", code, out, errOut)
+	}
+	if c, _ := os.ReadFile(calls); strings.Contains(string(c), "setup") {
+		t.Errorf("the older program was run for its setup: %q", c)
+	}
+	if b, _ := os.ReadFile(settings); string(b) != "{}\n" {
+		t.Errorf("the settings file was changed: %q", b)
+	}
+	if ents, _ := os.ReadDir(filepath.Join(claude, "skills")); len(ents) != 1 || !exists(filepath.Join(claude, "skills", "mine", "VERSION")) {
+		t.Errorf("the skills folder holds %v", ents)
+	}
+	if strings.Count(out, claudeLeftLine) != 1 || strings.Contains(out, "To finish the rollback") {
+		t.Errorf("said:\n%s", out)
 	}
 }
 
@@ -1081,13 +1168,23 @@ func TestFinishChildFailureShowsSteps(t *testing.T) {
 	}
 }
 
-// The manual steps are built even where the config file cannot be read.
+// The manual steps are built even where the config file cannot be read; they
+// name setup claude only where Claude Code holds TopicTree's setup.
 func TestUpgradeManualStepsNeverStop(t *testing.T) {
 	upgradeMachine(t, "0.14.0")
+	claude := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
 	if err := os.MkdirAll(userconf.Path(), 0o755); err != nil { // a folder where the file goes
 		t.Fatal(err)
 	}
 	var s string
+	if msg := refusalOf(t, func() { s = upgradeManualSteps() }); msg != "" {
+		t.Fatalf("stopped: %s", msg)
+	}
+	if strings.Contains(s, "topictree setup claude") || !strings.Contains(s, installerCmd) {
+		t.Errorf("steps where Claude Code holds no TopicTree setup:\n%s", s)
+	}
+	putTestFile(t, filepath.Join(claude, "skills", "topictree", "VERSION"), "topictree 0.14.0\n")
 	if msg := refusalOf(t, func() { s = upgradeManualSteps() }); msg != "" {
 		t.Fatalf("stopped: %s", msg)
 	}

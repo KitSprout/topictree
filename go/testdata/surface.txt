@@ -2670,6 +2670,12 @@ claudeConfigFolder:
 claudeDir:
     CLAUDE_CONFIG_DIR
     .claude
+claudeLeft:
+    Claude Code is not set up for TopicTree on this machine, so it is left as it is; topictree setup claude sets it up.
+claudeLeftAlone:
+    skills
+    VERSION
+    settings.json
 claudeSessionVar:
     CLAUDE_CODE_SESSION_ID
 claudeSetup:
@@ -4818,6 +4824,7 @@ finishClaude:
     Claude Code not found (%s does not exist); Claude Code skill setup skipped. Run topictree setup claude after installing it (and after topictree init on a new machine).
     No store is saved on this machine, so Claude Code is left as it is; run topictree setup claude after topictree init.
     Claude Code: %s Run topictree setup claude once that is mended.
+    %s
 finishMerge:
     diff
     --name-only
@@ -9918,6 +9925,7 @@ rollbackClaude:
     ~/.claude
     Claude Code not found (%s does not exist); Claude Code skill setup skipped. Run topictree setup claude after installing it.
     No store is saved on this machine, so Claude Code is left as it is; run topictree setup claude after topictree init.
+    %s
     setup
     claude
     Claude Code: topictree %s's setup claude did not finish (%v); run topictree setup claude once what it names is mended.
