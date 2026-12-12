@@ -13,3 +13,4 @@ Claude Code: updated the skill <run>/claude/skills/topictree (topictree 0.10.0 -
   kept     local.md (not TopicTree's)
 Claude Code: <run>/claude/settings.json already holds TopicTree's permission entries; nothing changed there.
 A new Claude Code session loads the skill.
+usage log: off. To keep one on this machine, add usage = on under [log] in <user-config>/topictree/config; topictree usage shows what it holds.

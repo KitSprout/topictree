@@ -457,6 +457,8 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 使用紀錄預設關閉，要由你手動打開：在 TopicTree 設定檔的 `[log]` 下加上 `usage = on`。沒有任何指令會寫這一行。沒有這個段落、沒有這個鍵、`off` 或其他任何值，都是關閉。這個開關在每次呼叫開始時讀一次。
 
+`topictree status` 會說明目前是哪一種：`usage log: off`、`usage log: on (<紀錄檔>)`，或在值既不是 on 也不是 off 時，列出那個值和設定檔的關閉行。關閉期間，`topictree init` 和不帶選項的 `topictree setup claude` 最後會多印一行，以 `usage log: off.` 開頭，並說明要在這台機器上保留紀錄，就在設定檔（行內會寫出它的路徑）的 `[log]` 下加上 `usage = on`。紀錄打開時、`setup claude --check` 或 `--skills`，以及升級收尾時做的設定，都不會印這一行。
+
 打開時，你或助手的每次呼叫都會在設定檔旁的 `logs/usage.log` 加一行。資料夾只有你本人可用（0700），檔案也是（0600）。檔案到 1 MiB 時改名為 `usage.log.1`（取代較舊的那份），再開始新的檔案。這份紀錄不會傳送到任何地方：TopicTree 沒有為它寫任何網路程式。
 
 每一行是一個 JSON 物件，固定有下列所有的鍵，依這個順序：
@@ -466,7 +468,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 - `cmd`：指令字（只打 `topictree` 時是 `help`）；使用者定義的指令，在 TopicTree 於資料庫裡找到它之後，記它的指令字；第一個字是其他任何東西（打錯的字、頁面名稱）時記成 `unknown`。
 - `flags`：這次呼叫給的選項名稱，以指令說明列出的為準（`--json`、`-w`）；以 `--name=value` 給的只記名稱；呼叫給了 `--store` 時記 `--store`（資料庫的短指令不用它就指名了資料庫，不記）；有 `--` 時記 `--`。最多 32 個。使用者定義的指令和 `unknown` 一律是空的。
 - `store`：這次呼叫使用的資料庫名稱（沒有已儲存資料庫指到的資料夾記成 `main`），`--store all` 記成 `all`，沒有選定資料庫時是空的。
-- `caller`：你自己在資料庫裡執行 git 指令，git 為它執行的 hook 是 `hook`，設了 `TOPICTREE_JOB` 是 `job`，助手的 shell 是 `assistant`，其他是 `user`。
+- `caller`：你自己在資料庫裡執行 git 指令（不是經由 `topictree git`，它的 hook 屬於那次呼叫），git 為它執行的 hook 是 `hook`，設了 `TOPICTREE_JOB` 是 `job`，助手的 shell 是 `assistant`，其他是 `user`。
 - `session`：助手 session 的 id（Claude Code 的，沒有時用 Codex 的），只有在它只由英文字母、數字、`-` 和 `_` 組成、最多 64 個字元時才保留；否則是空的。
 - `depth`：直接呼叫是 0，使用者定義的指令發出的呼叫是 1，依此類推。
 - `code`：結束碼。`ms`：這次呼叫花的毫秒數。

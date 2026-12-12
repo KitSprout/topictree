@@ -11597,6 +11597,8 @@ usableSettings:
 usageFile:
     logs
     usage.log
+usageOffHint:
+    usage log: off. To keep one on this machine, add usage = on under [log] in %s; topictree usage shows what it holds.
 usageSession:
     CODEX_THREAD_ID
 usageSwitch:

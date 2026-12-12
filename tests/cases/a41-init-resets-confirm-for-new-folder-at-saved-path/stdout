@@ -2,3 +2,4 @@ TopicTree store folder <run>/wk: host nas, branch main.
 confirm_commands is on again for the new folder (it was off).
 TopicTree's hook line is in place in <run>/wk/.git/hooks (pre-commit and pre-push).
 A push without a prompt works.
+usage log: off. To keep one on this machine, add usage = on under [log] in <run>/home/Library/Application Support/topictree/config; topictree usage shows what it holds.

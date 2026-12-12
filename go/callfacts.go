@@ -105,6 +105,18 @@ func usageSwitch() (on bool, status string) {
 	return usage.on, usage.status
 }
 
+// usageOffHint is the line init and a plain setup claude end with while the
+// usage log is off; %s is the config file.
+const usageOffHint = "usage log: off. To keep one on this machine, add usage = on under [log] in %s; topictree usage shows what it holds."
+
+// sayUsageOff ends init and a plain setup claude: one line when the usage log
+// is off and the system names a config file to put the switch in.
+func sayUsageOff() {
+	if on, _ := usageSwitch(); !on && userconf.Path() != "" {
+		say(usageOffHint, userconf.Path())
+	}
+}
+
 // usageFile is the usage log, "" when the system names no config folder.
 func usageFile() string {
 	if d := userconf.Dir(); d != "" {

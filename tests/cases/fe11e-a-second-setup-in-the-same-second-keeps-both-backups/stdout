@@ -26,3 +26,4 @@ Claude Code: added to the permissions lists of <run>/claude/settings.json:
   deny: Edit(/<run>/links/tt)
 The file as it was is kept in <run>/claude/settings.json.topictree-backup-20261127-013000-2; to undo, remove these entries or copy that file back.
 A new Claude Code session loads the skill.
+usage log: off. To keep one on this machine, add usage = on under [log] in <run>/home/Library/Application Support/topictree/config; topictree usage shows what it holds.

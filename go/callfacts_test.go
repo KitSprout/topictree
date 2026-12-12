@@ -598,7 +598,7 @@ func TestUsageInternalChildrenSilent(t *testing.T) {
 	if added := m.entries()[n:]; len(added) != 1 || code != 1 || added[0].Store != "work" {
 		t.Errorf("a refused add with two stores: exit %d, lines %+v", code, added)
 	}
-	if !strings.Contains(errOut, "home") { // the look into the other store ran
+	if !strings.Contains(errOut, "--store home") { // the look into the other store ran
 		t.Errorf("the refusal does not name the store that has the topic: %s", errOut)
 	}
 	if added, _ := m.call("", nil, "status", "--store", "all"); len(added) != 1 || added[0].Store != "all" || !reflect.DeepEqual(added[0].Flags, []string{"--store"}) {
@@ -759,5 +759,83 @@ func TestUsageStoreDirTypedName(t *testing.T) {
 	}
 	if e := m.one("", []string{storeDirEnv + "=" + other}, "status", "--store", "typo-name"); e.Store != "main" && e.Store != "" {
 		t.Errorf("TT_STORE_DIR naming no saved store's folder: %+v", e)
+	}
+}
+
+// status says whether the usage log is on, on the line after the one about
+// confirmation, and names a value that is neither on nor off.
+func TestStatusUsageLine(t *testing.T) {
+	m := newUsageMachine(t)
+	m.store("work", nil)
+	cfg := filepath.Join(m.configDir(), "config")
+	cases := []struct {
+		lines string
+		want  string
+	}{
+		{"", "usage log: off\n"},
+		{"usage = off\n", "usage log: off\n"},
+		{"usage = on\n", "usage log: on (" + m.logFile() + ")\n"},
+		{"usage = yes\n", "usage log: off (usage = yes in [log] of " + cfg + " is neither on nor off; read as off)\n"},
+	}
+	for _, c := range cases {
+		m.setLog(c.lines)
+		out, errOut, code := m.run("", nil, "status")
+		if code != 0 {
+			t.Fatalf("[log] %q: status gave %d:\n%s%s", c.lines, code, out, errOut)
+		}
+		if strings.Count(out, "usage log:") != 1 || !strings.Contains(out, "\n"+c.want) {
+			t.Errorf("[log] %q: status does not hold the line %q:\n%s", c.lines, c.want, out)
+		}
+		if i, j := strings.Index(out, "repository commands:"), strings.Index(out, "usage log:"); i < 0 || j < i {
+			t.Errorf("[log] %q: the usage line is not after the confirmation line:\n%s", c.lines, out)
+		}
+	}
+	m.setLog("")
+	if out, _, _ := m.run("", nil, "status", "--json"); strings.Contains(out, "usage") {
+		t.Errorf("status --json holds the usage switch: %s", out)
+	}
+}
+
+// init and a plain setup claude end with the usage-off line; it is absent
+// when the log is on, from setup claude --check and --skills, and from the
+// setup an upgrade's finishing run does (the line is printed by the two
+// commands only, not by setupClaude).
+func TestInitAndSetupSayUsageOff(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	cfg := filepath.Join(m.configDir(), "config")
+	line := fmt.Sprintf(usageOffHint, cfg)
+	if want := "usage log: off. To keep one on this machine, add usage = on under [log] in " + cfg + "; topictree usage shows what it holds."; line != want {
+		t.Fatalf("the line is %q, want %q", line, want)
+	}
+	initArgs := []string{"init", "--dir", dir, "--host", "nas"}
+	m.setLog("")
+	for _, args := range [][]string{initArgs, {"setup", "claude"}} {
+		out, errOut, code := m.run("", nil, args...)
+		if code != 0 || !strings.HasSuffix(out, line+"\n") || strings.Count(out+errOut, "usage log:") != 1 {
+			t.Errorf("%v with the log off (exit %d): want it to end with the line:\n%s%s", args, code, out, errOut)
+		}
+	}
+	m.setLog("usage = on\n")
+	for _, args := range [][]string{initArgs, {"setup", "claude"}} {
+		out, errOut, code := m.run("", nil, args...)
+		if code != 0 || strings.Contains(out+errOut, "usage log:") {
+			t.Errorf("%v with the log on (exit %d): the line is there:\n%s%s", args, code, out, errOut)
+		}
+	}
+	m.setLog("")
+	for _, mode := range []string{"--check", "--skills"} {
+		out, errOut, code := m.run("", nil, "setup", "claude", mode)
+		if code != 0 || strings.Contains(out+errOut, "usage log:") {
+			t.Errorf("setup claude %s (exit %d): the line is there:\n%s%s", mode, code, out, errOut)
+		}
+	}
+	// setupClaude, which an upgrade's finishing run calls, never prints it.
+	src, err := os.ReadFile("upgrade.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(src), "usageOff") || strings.Contains(string(src), "sayUsageOff") {
+		t.Error("upgrade.go prints the usage-off line")
 	}
 }

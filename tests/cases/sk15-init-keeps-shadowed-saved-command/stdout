@@ -3,3 +3,4 @@ Saved the store folder's path in <run>/home/Library/Application Support/topictre
 note: store main keeps its short command ttm, and <run>/other/ttm on the PATH is another program, so ttm runs that one; init makes no link (choose another with --cmd <word>).
 TopicTree's hook line is in place in <store>/.git/hooks (pre-commit and pre-push).
 A push without a prompt works.
+usage log: off. To keep one on this machine, add usage = on under [log] in <run>/home/Library/Application Support/topictree/config; topictree usage shows what it holds.

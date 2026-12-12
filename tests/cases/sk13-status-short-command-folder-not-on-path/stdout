@@ -1,5 +1,6 @@
 topictree 0.13.0 (source <source>); store folder: <store> (from [store "main"] in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
 repository commands: confirmation on
+usage log: off
 short command tt: made in <run>/links, which is not on the PATH; add <run>/links to PATH or use topictree
 short command ttm: made in <run>/links, which is not on the PATH; add <run>/links to PATH or use topictree
 remote: origin is set

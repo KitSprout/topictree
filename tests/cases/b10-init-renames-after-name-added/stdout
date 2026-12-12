@@ -3,3 +3,4 @@ Renamed store main to store home in <run>/home/Library/Application Support/topic
 Made the command tth, a link to topictree in <run>/links: tth <command> … works in store home.
 TopicTree's hook line is in place in <run>/main-store/.git/hooks (pre-commit and pre-push).
 A push without a prompt works.
+usage log: off. To keep one on this machine, add usage = on under [log] in <run>/home/Library/Application Support/topictree/config; topictree usage shows what it holds.

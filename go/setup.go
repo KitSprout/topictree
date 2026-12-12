@@ -35,6 +35,9 @@ func cmdSetup(args []string) {
 			die("usage: %s", setupUsage)
 		}
 		setupClaude(mode)
+		if mode == "" {
+			sayUsageOff()
+		}
 	case len(args) == 1:
 		die("topictree setup does not take %s; usage: %s", args[0], setupUsage)
 	default:

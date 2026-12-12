@@ -400,6 +400,8 @@ func cmdStatus(args []string) {
 	}
 	_, confirmLine := confirmFor(chooseStore())
 	say("%s", confirmLine)
+	_, usageLine := usageSwitch()
+	say("%s", usageLine)
 	if l := renameLine(st.host); l != "" {
 		say("%s", l)
 	}
@@ -914,6 +916,7 @@ func cmdInit(args []string) {
 		}
 		say("A push without a prompt works.")
 	}
+	sayUsageOff()
 }
 
 // placeClone renames init's temporary clone in parent to the store's name,

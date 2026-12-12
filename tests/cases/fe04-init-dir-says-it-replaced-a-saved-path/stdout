@@ -4,3 +4,4 @@ Made the command tt, a link to topictree in <run>/links: tt <command> … works 
 Made the command ttm, a link to topictree in <run>/links: ttm <command> … works in store main.
 TopicTree's hook line is in place in <store>/.git/hooks (pre-commit and pre-push).
 A push without a prompt works.
+usage log: off. To keep one on this machine, add usage = on under [log] in <run>/home/Library/Application Support/topictree/config; topictree usage shows what it holds.

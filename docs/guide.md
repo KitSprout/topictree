@@ -457,6 +457,8 @@ A store folder deleted by hand first is taken out of the config file and Claude 
 
 The usage log is off until you turn it on by hand: add `usage = on` under `[log]` in TopicTree's config file. No command writes that line. No section, no key, `off` and any other value leave it off. The switch is read once at the start of each call.
 
+`topictree status` says which it is: `usage log: off`, `usage log: on (<the log file>)`, or, for a value that is neither, the off line naming that value and the config file. While it is off, `topictree init` and a plain `topictree setup claude` end with one line that starts `usage log: off.` and tells you to add `usage = on` under `[log]` in the config file, which it names, to keep a log on this machine. The line is not printed when the log is on, by `setup claude --check` or `--skills`, or by the setup an upgrade finishes with.
+
 While it is on, each call you or an assistant makes adds one line to `logs/usage.log` beside the config file. The folder is private to you (0700) and so is the file (0600). At 1 MiB the file is renamed `usage.log.1`, replacing the older one, and a new file starts. The log is never sent anywhere: TopicTree has no network code for it.
 
 Each line is one JSON object with these keys, always all of them, in this order:
@@ -466,7 +468,7 @@ Each line is one JSON object with these keys, always all of them, in this order:
 - `cmd`: the command word (`help` for `topictree` alone); a user-defined command's word once TopicTree has found that command in the store; `unknown` for anything else typed first, such as a mistyped word or a page name.
 - `flags`: the option names the call gave, as the command's help lists them (`--json`, `-w`), only the name of one given as `--name=value`; `--store` when the call gave `--store` (a store's short command names its store without it and logs none); `--` when it was there. At most 32. Empty for a user-defined command and for `unknown`.
 - `store`: the name of the store the call worked in (`main` for a folder no saved store names), `all` for `--store all`, empty when no store was chosen.
-- `caller`: `hook` for a hook that git runs for a git command you ran yourself in the store, `job` when `TOPICTREE_JOB` is set, `assistant` in an assistant's shell, else `user`.
+- `caller`: `hook` for a hook that git runs for a git command you ran yourself in the store (not through `topictree git`, whose hooks are part of that call), `job` when `TOPICTREE_JOB` is set, `assistant` in an assistant's shell, else `user`.
 - `session`: the assistant session's id (Claude Code's, else Codex's), kept only when it is letters, digits, `-` and `_`, at most 64 characters; else empty.
 - `depth`: 0 for a direct call, 1 for a call a user-defined command made, and so on.
 - `code`: the exit status. `ms`: how long the call took, in milliseconds.
