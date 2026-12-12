@@ -90,6 +90,8 @@ jobs:
           LC_ALL: C
           RUNBASE: ${{ runner.temp }}/topictree-cases
           SHARD: ${{ matrix.shard }}
+          # every tool the scenario cases use is here: none of their checks may skip
+          SCENARIO_NO_SKIP: '1'
         run: |
           mkdir -p "$RUNBASE"
           set --

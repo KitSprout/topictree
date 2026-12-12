@@ -635,7 +635,7 @@ RC=$?
 [ "$RC" = 0 ] && has "would install the skill $CC/skills/topictree (new):" && has "would add     decisions.md (template decisions)" &&
 	has "would add to the permissions lists of $CC/settings.json:" && has "  ask: Bash(topictree deinit *)" &&
 	[ ! -e "$CC/skills" ] && cmp -s "$CC/settings.json" "$W/settings-before" &&
-	ok "S16 check lists the skill files and permission entries it would add without writing" || no "S16 check ($RC)"
+	ok "S16x1 check lists the skill files and permission entries it would add without writing" || no "S16x1 check ($RC)"
 OUT=$(PATH="$TT_TEST_LINK_DIR:$PATH" CLAUDE_CONFIG_DIR="$CC" TT_TEST_NOW=2026-11-24T15:00:00Z $TSH "$TT" setup claude 2>&1 </dev/null)
 RC=$?
 show S16
@@ -669,7 +669,7 @@ OUT=$(CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" setup claude --skills 2>&1 </dev/null)
 RC=$?
 [ "$RC" = 0 ] && grep -q -x "topictree $VER" "$CC/skills/topictree/VERSION" && grep -q '^name: topictree$' "$CC/skills/topictree/SKILL.md" &&
 	has "updated the skill $CC/skills/topictree (topictree 0.0.1 -> $VER):" && has "  changed  SKILL.md" &&
-	ok "S16 setup updates the stale skill explicitly" || no "S16 explicit update ($RC)"
+	ok "S16x2 setup updates the stale skill explicitly" || no "S16x2 explicit update ($RC)"
 mkdir -p "$W/claude16b/skills/topictree"
 printf 'mine\n' >"$W/claude16b/skills/topictree/SKILL.md"
 OUT=$(CLAUDE_CONFIG_DIR="$W/claude16b" $TSH "$TT" setup claude 2>&1 </dev/null)
@@ -695,7 +695,7 @@ t A status
 # Each core and template file loads on its own and has the same size budget.
 for f in "$BASE"/../go/assistant/core/*.md "$BASE"/../go/assistant/templates/*.md; do
 	n=$(wc -c <"$f" | tr -d ' ')
-	[ "$n" -lt 12300 ] && ok "S16 skill file ${f#*/assistant/} fits the budget ($n bytes)" || no "S16 ${f#*/assistant/} ($n bytes)"
+	[ "$n" -lt 12300 ] && ok "S16x3 skill file ${f#*/assistant/} fits the budget ($n bytes)" || no "S16x3 ${f#*/assistant/} ($n bytes)"
 done
 SK="$CC/skills/topictree"
 miss=
@@ -2756,7 +2756,7 @@ if [ -f "$W/rel71/SHA256SUMS" ]; then
 	RC=$?
 	[ "$RC" = 0 ] && has "installed the skill $W/claude71/skills/calendar (new):" && has "added    SKILL.md (store skills/calendar/SKILL.md)" &&
 		has "Claude Code skill setup did not finish." && grep -qx 'Local notes.' "$W/claude71/skills/topictree/schedule.md" &&
-		ok "S71 install prints skill changes made before a later setup failure" || no "S71 partial skill setup ($RC)"
+		ok "S71x1 install prints skill changes made before a later setup failure" || no "S71x1 partial skill setup ($RC)"
 	rm -rf "$W/claude71/skills"
 	printf 'blocked\n' >"$W/claude71/skills"
 	OUT=$(TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
@@ -2775,7 +2775,7 @@ if [ -f "$W/rel71/SHA256SUMS" ]; then
 	OUT=$($TSH "$BASE/../install.sh" --from "$W/nosums71" --dir "$W/inst71nosums" 2>&1 </dev/null)
 	RC=$?
 	[ "$RC" = 1 ] && has "could not read $W/nosums71/SHA256SUMS" && [ ! -e "$W/inst71nosums" ] &&
-		ok "S71 offline install requires the checksum file" || no "S71 missing checksums ($RC)"
+		ok "S71x2 offline install requires the checksum file" || no "S71x2 missing checksums ($RC)"
 	if command -v curl >/dev/null 2>&1; then
 		OUT=$(TT_DOWNLOAD_BASE="http://127.0.0.1:9/x" $TSH "$BASE/../install.sh" --dir "$W/inst71j" 2>&1 </dev/null)
 		RC=$?
