@@ -899,6 +899,14 @@ func cmdInit(args []string) {
 	initGH()
 	if wrote {
 		// The new topictree.yaml is pushed like any write.
+		defer func() { // finish ends the call with a panic; the line still ends init's output
+			if r := recover(); r != nil {
+				if e, ok := r.(exitErr); ok && (e.code == 0 || e.code == 3) {
+					sayUsageOff()
+				}
+				panic(r)
+			}
+		}()
 		st.finish(fmt.Sprintf("Wrote %s (owners %s; time zone %s)", settingsFile, joinList(o.owners), zone))
 	}
 	buildIndexAtInit()
@@ -912,6 +920,7 @@ func cmdInit(args []string) {
 		}
 		if _, err := gitNet("push", "-q", "--dry-run", "origin", src+":refs/heads/"+st.branch); err != nil {
 			say("WARNING: a push from this store folder does not work without a prompt: %v. If that is a credential problem, set a credential git can use non-interactively in this store folder's own configuration; until then records stay in this store folder (exit 3).", err)
+			sayUsageOff()
 			panic(exitErr{code: 3, msg: ""})
 		}
 		say("A push without a prompt works.")

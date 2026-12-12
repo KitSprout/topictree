@@ -30,7 +30,8 @@
 #   stderr    the standard error expected, the same way; the case's run folder
 #             is written <run> in both, where it is not the store's path. The
 #             runner's default user config folder in the local commands path
-#             is written <user-config>
+#             is written <user-config>; it stands for the config path in the usage
+#             line as well
 #   code      the exit status expected
 # Every command needs a copy that topictree init set up, so the runner makes one
 # of the store: its files are committed on a seed clone and pushed to a bare

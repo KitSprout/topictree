@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"topictree/internal/userconf"
 
 	"topictree/internal/gitrun"
 )
@@ -831,11 +832,52 @@ func TestInitAndSetupSayUsageOff(t *testing.T) {
 		}
 	}
 	// setupClaude, which an upgrade's finishing run calls, never prints it.
-	src, err := os.ReadFile("upgrade.go")
-	if err != nil {
-		t.Fatal(err)
+	isolateConfig(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv(storeDirEnv, dir)
+	usage.read = false
+	if on, _ := usageSwitch(); on || userconf.Path() == "" {
+		t.Fatalf("the log should be off with a config file named (on %v, path %q)", on, userconf.Path())
 	}
-	if strings.Contains(string(src), "usageOff") || strings.Contains(string(src), "sayUsageOff") {
-		t.Error("upgrade.go prints the usage-off line")
+	if out := stdoutOf(t, "", func() { setupClaude("") }); strings.Contains(out, "usage log:") {
+		t.Errorf("setupClaude prints the usage line:\n%s", out)
+	}
+}
+
+// A new store's init writes topictree.yaml and ends in finish; the line is
+// still the last one printed, once, and only while the log is off.
+func TestInitNewStoreSaysUsageOff(t *testing.T) {
+	for _, c := range []struct {
+		log  string
+		name string
+		on   bool
+	}{{"", "off", false}, {"usage = on\n", "on", true}} {
+		m := newUsageMachine(t)
+		m.setLog(c.log)
+		bare := filepath.Join(m.root, "remotes", "new-"+c.name+".git")
+		seed := filepath.Join(m.root, "remotes", "new-"+c.name+".seed")
+		m.git("init", "-q", "--bare", "-b", "dev", bare)
+		m.git("init", "-q", "-b", "dev", seed)
+		putUsageFile(t, filepath.Join(seed, "README.md"), "# New\n")
+		m.git("-C", seed, "add", "-A")
+		m.git("-C", seed, "-c", "user.name=seed", "-c", "user.email=seed@example.invalid", "commit", "-q", "-m", "seed")
+		m.git("-C", seed, "push", "-q", bare, "dev")
+		dir := filepath.Join(m.root, "stores", "new-"+c.name)
+		out, errOut, code := m.run("", nil, "init", "--dir", dir, "--host", "nas", "--remote", bare, "--branch", "dev", "--owner", "a@b.example")
+		if code != 0 && code != 3 {
+			t.Fatalf("log %s: init exit %d:\n%s%s", c.name, code, out, errOut)
+		}
+		if !strings.Contains(out, "Wrote topictree.yaml") {
+			t.Fatalf("log %s: init did not write the settings:\n%s", c.name, out)
+		}
+		lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+		last := lines[len(lines)-1]
+		if c.on {
+			if strings.Contains(out+errOut, "usage log:") {
+				t.Errorf("log on: the line is there:\n%s%s", out, errOut)
+			}
+		} else if !strings.HasPrefix(last, "usage log: off. ") || strings.Count(out+errOut, "usage log:") != 1 {
+			t.Errorf("log off: the line should be the last, once:\n%s%s", out, errOut)
+		}
 	}
 }
