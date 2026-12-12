@@ -1,0 +1,50 @@
+scenario_seed
+
+echo "== S24 the worktree gate reads the configured branch live; hand records are checked as of their branch point"
+git init -q --bare -b main "$W/c24.git"
+g seed push -q "$W/c24.git" main main:dev
+t W24 init --host vv --remote "$W/c24.git" --branch dev
+tw "The home network." W24 topic add net --under home
+tw "A first note." W24 add note --topic net
+D1=$(g W24 rev-parse HEAD)
+tw "A note that a rewrite will take out." W24 add note --topic net
+D2=$(g W24 rev-parse HEAD)
+wt24() { # name: a worktree of W24
+	t W24 worktree add "$1"
+}
+wt24 early
+mkrec "$W/W24.worktrees/early" note c001 "Written in a worktree made before the rewrite." "topic: net"
+t W24 git -w early commit
+git -C "$W/c24.git" update-ref refs/heads/dev "$D1"
+OUT=$(git -C "$W/W24.worktrees/early" push -q origin HEAD:refs/heads/vv/early 2>&1)
+r1=$?
+[ "$r1" != 0 ] && has "removed from the configured branch" && ! git -C "$W/c24.git" rev-parse -q --verify refs/heads/vv/early >/dev/null &&
+	ok "S24a a branch that carries history a rewrite removed is refused, though nothing was fetched since" || no "S24a ($r1)"
+git -C "$W/c24.git" update-ref refs/heads/dev "$D2"
+wt24 late
+mkrec "$W/W24.worktrees/late" note c002 "Written while dev moves on elsewhere." "topic: net"
+t W24 git -w late commit
+git clone -q -b dev "$W/c24.git" "$W/mover24"
+cfg mover24
+mkrec "$W/mover24" note c003 "From another clone." "topic: net"
+g mover24 add -A
+g mover24 commit -q -m 'note net: From another clone'
+g mover24 push -q origin dev
+OUT=$(git -C "$W/W24.worktrees/late" push -q origin HEAD:refs/heads/vv/late 2>&1)
+r1=$?
+[ "$r1" != 0 ] && has "has commits this worktree has not fetched" && ok "S24b a push while the remote's dev holds commits not fetched here is refused" || no "S24b ($r1)"
+t W24 sync
+tw "Printers at home." W24 topic add printer --under home
+wt24 renamed
+mkrec "$W/W24.worktrees/renamed" note c004 "Written before the topic was renamed." "topic: net"
+t W24 git -w renamed commit
+t W24 topic rename net lan
+r0=$RC
+t W24 check -w renamed
+[ "$r0" = 0 ] && [ "$RC" = 0 ] && has "passes" && ! has "warning" &&
+	ok "S24c a hand record written before another machine renamed its topic still passes: an earlier name reads as the topic" || no "S24c ($r0 $RC)"
+mkrec "$W/W24.worktrees/renamed" change c005 "A page for another topic." "topic: net" "page: pages/printer.md"
+mkdir -p "$W/W24.worktrees/renamed/pages"
+printf '# Printer\n' >"$W/W24.worktrees/renamed/pages/printer.md"
+t W24 git -w renamed commit
+[ "$RC" = 1 ] && has "is not the topic's page, a file named net.md" && ok "S24d a change record must check in its own topic's page" || no "S24d ($RC)"

@@ -90,12 +90,13 @@ scenario_write() {
 
 # must <command...>: a step that builds the state the checks need; when it
 # fails the scenario stops with FAIL prelude in the transcript and the step in
-# the side log. A step is not a check.
+# the side log (through standard error, so that x=$(must ...) records it too).
+# A step is not a check.
 must() {
 	"$@" && return 0
 	must_rc=$?
 	printf 'FAIL prelude\n' >&3
-	printf 'no prelude %s (exit %s)\n' "$*" "$must_rc"
+	printf 'no prelude %s (exit %s)\n' "$*" "$must_rc" >&2
 	exit 1
 }
 
@@ -172,4 +173,29 @@ wait_for() {
 		fi
 		sleep 0.1
 	done
+}
+# mkrec <folder> <kind> <hex> <text> [<header line>...]: a record written by
+# hand into the folder, as the data README says, with the store's local time
+# (the seed's zone) as its time; sets REL (its path in the folder) and MID (its
+# id).
+mkrec() { # folder kind hex text [header lines]: a record written by hand, as the data README says; sets REL
+	mf=$1
+	mk=$2
+	mx=$3
+	mt=$4
+	shift 4
+	# The store's local time (the seed's zone), without an offset.
+	now=$(TZ=Asia/Taipei date +%Y%m%d%H%M%S)
+	mts=$(printf '%s' "$now" | sed 's/^\(........\)\(......\)$/\1-\2/')
+	mtm=$(printf '%s' "$now" | sed 's/^\(....\)\(..\)\(..\)\(..\)\(..\)\(..\)$/\1-\2-\3T\4:\5:\6/')
+	mym=$(printf '%s' "$now" | sed 's/^\(....\)\(..\).*/\1-\2/')
+	mdd=$(printf '%s' "$now" | sed 's/^......\(..\).*/\1/')
+	MID="$mts-ww-$mx"
+	REL="records/$mym/$mdd/$MID.md"
+	mkdir -p "$mf/records/$mym/$mdd"
+	{
+		printf -- '---\nid: %s\ntime: %s\nkind: %s\nhost: ww\n' "$MID" "$mtm" "$mk"
+		for l in "$@"; do printf '%s\n' "$l"; done
+		printf -- '---\n%s\n' "$mt"
+	} >"$mf/$REL"
 }

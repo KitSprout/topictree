@@ -69,7 +69,9 @@
 #                Everything else it prints, its standard error and the full
 #                labels go to the side log, side.log in the run folder; a step
 #                that only builds the state the checks need is run through must,
-#                which stops the scenario with FAIL prelude when it fails
+#                which stops the scenario with FAIL prelude when it fails; a
+#                script that sh -n cannot parse fails, as a syntax error,
+#                before it runs
 #   scenario.out the transcript expected: PASS <id> lines in order. The
 #                transcript must equal it line for line and the script must
 #                exit 0; a script that prints no check fails
@@ -515,13 +517,23 @@ do_scenario() {
 			return 1
 		fi
 	done
+	# a script the shell cannot parse fails before it runs: where sh is bash,
+	# a syntax error in a dot-sourced file ends only that file, and the
+	# wrapper below would go on to its exit 0
+	if ! sc_syntax=$(sh -n "$c/scenario" 2>&1); then
+		F=$((F + 1))
+		echo "FAIL $name: syntax error: $(printf '%s\n' "$sc_syntax" | head -n 1)"
+		printf '%s\n' "$sc_syntax" | sed 's/^/    [sh -n] /'
+		return 1
+	fi
 	sw="$W/$name"
 	mkdir -p "$sw"
 	: >"$sw/side.log"
 	runner_listing >"$sw/runner-before"
 	# the library's scenario_home opens the transcript on descriptor 3 and
-	# sends the script's own output to the side log; exit 0 only once the
-	# script's last line ran
+	# sends the script's own output to the side log; the wrapper exits 0 when
+	# the sourced script returns (a script that parses, checked above, and
+	# that did not exit on its own)
 	W="$sw" TT="$TT" BASE="$BASE" sh -c '. "$BASE/scenario-lib.sh" || exit 125
 scenario_home || exit 125
 . "$1"
@@ -602,7 +614,7 @@ exit 0' scenario "$c/scenario" >"$sw/transcript" 2>>"$sw/side.log" </dev/null
 		if (!differ && !bad && badskips == "" && nt > 0) print "same"
 	}' "$sw/transcript" >"$sw/compare"
 	sc_why=
-	[ -z "$sc_wrote" ] || sc_why="the scenario wrote outside its run folder: $sc_wrote"
+	[ -z "$sc_wrote" ] || sc_why="the scenario wrote outside its run folder (or a process an earlier case left running): $sc_wrote"
 	[ "$sc_rc" = 0 ] || sc_why="${sc_why:+$sc_why; }the scenario exited $sc_rc"
 	if grep -q -x empty "$sw/compare"; then
 		sc_why="${sc_why:+$sc_why; }the scenario printed no check"
@@ -657,7 +669,7 @@ ids_of() { sed -n "s/^$1: //p" "$sw/compare"; }
 # of another form or a skip not allowed, and one that lacks an expected id.
 bless_scenario() {
 	if [ -n "$sc_wrote" ]; then
-		scenario_refuse "the scenario wrote outside its run folder: $sc_wrote"
+		scenario_refuse "the scenario wrote outside its run folder (or a process an earlier case left running): $sc_wrote"
 	elif [ "$sc_rc" != 0 ]; then
 		scenario_refuse "the scenario exited $sc_rc"
 	elif grep -q -x empty "$sw/compare"; then

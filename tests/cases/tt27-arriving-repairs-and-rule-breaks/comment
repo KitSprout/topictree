@@ -1,0 +1,1 @@
+Commits that arrive from another clone: a format problem and its repair, a changed record, a stray file, an executable file and a conflict marker raise no alert and go to the repair list; a hand-made branch may carry a repair, not a change of a good record.

@@ -540,8 +540,8 @@ why=""
 for pair in "claude:/.claude/settings.json" "config:/.config/topictree/config" "home:/home/stray"; do
 	n=iso-${pair%%:*}
 	p=${pair#*:}
-	grep "^FAIL $n: the scenario wrote outside its run folder: .*$p\$" "$S/out" >/dev/null ||
-		grep "^FAIL $n: the scenario wrote outside its run folder: .*$p;" "$S/out" >/dev/null || why="$why; $n not failed naming $p"
+	grep "^FAIL $n: the scenario wrote outside its run folder (or a process an earlier case left running): .*$p\$" "$S/out" >/dev/null ||
+		grep "^FAIL $n: the scenario wrote outside its run folder (or a process an earlier case left running): .*$p;" "$S/out" >/dev/null || why="$why; $n not failed naming $p"
 done
 for n in iso-env iso-git-a iso-git-b; do
 	has "PASS $n" || why="$why; $n did not pass"
@@ -633,6 +633,52 @@ has "FAIL with-cmd: a scenario case may not hold a cmd file" || why="$why; with-
 has "FAIL silent: the scenario printed no check" || why="$why; silent not refused"
 [ ! -s "$d/silent/scenario.out" ] || why="$why; silent's scenario.out written"
 if [ -z "$why" ]; then pass scenario-form-refusals; else fail scenario-form-refusals "${why#; }"; fi
+
+# scenario-syntax-error-fails: a script sh -n cannot parse fails as a syntax
+# error, with the shell's message, before any of it runs, and bless writes
+# nothing for it
+d="$S/scen-syntax"
+rm -rf "$d"
+mkscen "$d" broken Sa <<'EOF2'
+ok "Sa one"
+if [ -n "x" ]; then
+	echo "never closed"
+EOF2
+cp "$d/broken/scenario.out" "$S/scen-syntax.out"
+runner plain "$d"
+why=""
+[ "$rc" = 1 ] || why="$why; exit $rc"
+has "FAIL broken: syntax error: " || why="$why; no syntax error line"
+grep '^    \[sh -n\] ' "$S/out" >/dev/null || why="$why; the shell's message not shown"
+! has "PASS broken" || why="$why; broken passed"
+runner bless "$d"
+[ "$rc" = 1 ] || why="$why; bless: exit $rc"
+! has "BLESSED" || why="$why; bless: blessed"
+cmp -s "$S/scen-syntax.out" "$d/broken/scenario.out" || why="$why; bless: scenario.out written"
+if [ -z "$why" ]; then pass scenario-syntax-error-fails; else fail scenario-syntax-error-fails "${why#; }"; fi
+
+# scenario-must-in-substitution: a must step that fails inside x=$(...) still
+# writes FAIL prelude to the transcript and the failed step to the side log
+d="$S/scen-must"
+rm -rf "$d"
+mkscen "$d" mustsub Ua <<'EOF2'
+x=$(must false)
+echo "captured: [$x]"
+exit 1
+EOF2
+rm -rf "${S:?}"/runs/tt-cases.*
+runner keep "$d"
+why=""
+[ "$rc" = 1 ] || why="$why; exit $rc"
+k=$(kept mustsub)
+if [ -z "$k" ]; then
+	why="$why; no kept run folder"
+else
+	grep -x "FAIL prelude" "$k/transcript" >/dev/null || why="$why; no FAIL prelude in the transcript"
+	grep -F -x "no prelude false (exit 1)" "$k/side.log" >/dev/null || why="$why; the failed step not in the side log"
+	grep -F -x "captured: []" "$k/side.log" >/dev/null || why="$why; the step's report was captured by the substitution"
+fi
+if [ -z "$why" ]; then pass scenario-must-in-substitution; else fail scenario-must-in-substitution "${why#; }"; fi
 
 # source-check-all-five: one of the five binaries in bin/ stale, or one
 # missing, fails the run as a stale binary for this machine does, and a bless
