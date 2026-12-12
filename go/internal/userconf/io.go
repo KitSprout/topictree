@@ -1,6 +1,7 @@
 package userconf
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,6 +18,10 @@ var renderHook func(string) string
 
 // writeHook is a test hook that replaces the final write; nil in builds.
 var writeHook func(path string, data []byte, mode os.FileMode) error
+
+// ErrRewritten is UndoDowngrade's refusal when the config file was written
+// again since the downgrade, in the sectioned format: it is left as it is.
+var ErrRewritten = errors.New("the config file was written again since, in the sectioned format")
 
 // Dir is the config file's folder, the folder of everything TopicTree keeps
 // on this machine; "" when the system names no config folder.
@@ -118,9 +123,9 @@ func firstDiff(a, b []string) string {
 	return ""
 }
 
-// backupFile creates the next free backups/config-before-0.14.0[-N] with the
-// old bytes and returns its path.
-func backupFile(old string) (string, error) {
+// backupFile creates the next free backups/<name>[-N] with the old bytes and
+// returns its path.
+func backupFile(old, base string) (string, error) {
 	dir := filepath.Join(Dir(), "backups")
 	_, serr := os.Stat(dir)
 	made := serr != nil
@@ -134,7 +139,7 @@ func backupFile(old string) (string, error) {
 		}
 	}
 	for n := 1; ; n++ {
-		name := "config-before-0.14.0"
+		name := base
 		if n > 1 {
 			name += "-" + strconv.Itoa(n)
 		}
@@ -207,7 +212,7 @@ func Update(fn func(f *File) error) (backup string, err error) {
 		return "", err
 	}
 	if old {
-		if backup, err = backupFile(text); err != nil {
+		if backup, err = backupFile(text, "config-before-0.14.0"); err != nil {
 			return "", err
 		}
 	}
@@ -244,6 +249,140 @@ func writeTarget(path string) (string, error) {
 // old one, and returns the backup's path, "" when nothing was converted.
 func Convert() (backup string, err error) {
 	return Update(func(*File) error { return nil })
+}
+
+// Downgrade writes the config file in the key=value format of 0.13.x, which
+// finds no store in the sectioned one, for a rollback to that version. Under
+// the config lock it reads the file, renders the old format, parses that back
+// and compares the settings the old format holds; only then is the sectioned
+// file copied to backups/config-before-downgrade[-N] (backup names the copy)
+// and the old text written. dropped lists the settings the old format cannot
+// hold (each store's confirm_commands, the [log] keys, the short command of
+// store main written without a name) and the number of comment lines it
+// drops. A missing file, or one in the old format already,
+// is left as it is: backup is "".
+func Downgrade() (backup string, dropped []string, err error) {
+	path := Path()
+	if path == "" {
+		return "", nil, os.ErrNotExist
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", nil, err
+	}
+	unlock, err := filelock.Beside(path + ".lock")
+	if err != nil {
+		return "", nil, err
+	}
+	defer unlock()
+	target, err := writeTarget(path)
+	if err != nil {
+		return "", nil, err
+	}
+	if _, err := os.Stat(target); os.IsNotExist(err) {
+		return "", nil, nil
+	}
+	text, err := readText()
+	if err != nil {
+		return "", nil, err
+	}
+	f, old := Parse(text)
+	if old {
+		return "", nil, nil
+	}
+	out, dropped := f.RenderOld()
+	if n := droppedComments(text, out); n == 1 {
+		dropped = append(dropped, "1 comment line")
+	} else if n > 1 {
+		dropped = append(dropped, strconv.Itoa(n)+" comment lines")
+	}
+	back, _ := Parse(out)
+	if d := firstDiff(oldPairs(f), oldPairs(back)); d != "" {
+		return "", nil, fmt.Errorf("the config file could not be written in the 0.13 format safely: %s", d)
+	}
+	if backup, err = backupFile(text, "config-before-downgrade"); err != nil {
+		return "", nil, err
+	}
+	write := atomicfile.WriteDurable
+	if writeHook != nil {
+		write = writeHook
+	}
+	if err := write(target, []byte(out), 0o644); err != nil {
+		return backup, nil, err
+	}
+	return backup, dropped, nil
+}
+
+// UndoDowngrade puts back, under the config lock, the config file a
+// Downgrade kept as backup, when the file is still in the 0.13 format: a
+// rollback whose program was not replaced leaves the settings as they were.
+// A file written again since in the sectioned format is left as it is
+// (ErrRewritten).
+func UndoDowngrade(backup string) error {
+	path := Path()
+	if path == "" || backup == "" {
+		return os.ErrNotExist
+	}
+	kept, err := os.ReadFile(backup)
+	if err != nil {
+		return err
+	}
+	unlock, err := filelock.Beside(path + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	target, err := writeTarget(path)
+	if err != nil {
+		return err
+	}
+	text, err := readText()
+	if err != nil {
+		return err
+	}
+	if _, old := Parse(text); !old {
+		return ErrRewritten
+	}
+	write := atomicfile.WriteDurable
+	if writeHook != nil {
+		write = writeHook
+	}
+	return write(target, kept, 0o644)
+}
+
+// droppedComments counts the comment lines of text that out does not hold;
+// the header a conversion wrote above the comments it carried over is the
+// program's own line, not counted.
+func droppedComments(text, out string) int {
+	kept := map[string]bool{}
+	for _, l := range strings.Split(out, "\n") {
+		kept[strings.TrimSpace(l)] = true
+	}
+	n := 0
+	for _, l := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		if t := strings.TrimSpace(l); strings.HasPrefix(t, "#") && !kept[t] && t != carriedHeader {
+			n++
+		}
+	}
+	return n
+}
+
+// oldPairs is Pairs without what the 0.13 format cannot hold: confirm_commands
+// (which a conversion writes again), the [log] keys, and the short command of
+// store main written without a name.
+func oldPairs(f *File) []string {
+	var out []string
+	alone := f.mainAlone()
+	for _, p := range f.Pairs() {
+		parts := strings.SplitN(p, "\x00", 3)
+		if parts[0] == secLog || (strings.HasPrefix(parts[0], "store ") && parts[1] == "confirm_commands") {
+			continue
+		}
+		if alone && parts[0] == `store "main"` && parts[1] == "command" {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 // ConversionProblem is "" for a file in the sectioned format, a missing one

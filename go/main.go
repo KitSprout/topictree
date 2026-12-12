@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -28,14 +29,16 @@ import (
 )
 
 const (
-	version     = "0.13.0"
 	trailer     = "Written-by: topictree"
 	pointerHead = "> Read this page through topictree now "
 	pointerTail = ": the decisions in force shown there override it."
 )
 
-// srcsum is the SHA-256 of the source the binary was built from (set by build.sh).
-var srcsum = "dev"
+var (
+	version = "0.13.0"
+	// srcsum is the SHA-256 of the source the binary was built from (set by build.sh).
+	srcsum = "dev"
+)
 
 func main() {
 	// chat comes before anything reads the call: it needs no store, takes no
@@ -169,7 +172,7 @@ func dispatch(cmd string, rest []string) int {
 			say("%s", srcsum)
 		} else {
 			self, _ := os.Executable()
-			say("topictree %s (source %s), %s", version, short(srcsum, 12), self)
+			say("%s%s), %s", versionPrefix(version), short(srcsum, 12), self)
 		}
 	case "check":
 		cmdCheck(rest)
@@ -187,6 +190,8 @@ func dispatch(cmd string, rest []string) int {
 		cmdDeinit(rest)
 	case "backup":
 		cmdBackup(rest)
+	case "upgrade":
+		return cmdUpgrade(rest)
 	case "help", "--help", "-h":
 		help(rest)
 	case "chat":
@@ -358,11 +363,24 @@ func cmdStatus(args []string) {
 	case len(args) == 1 && args[0] == "--json":
 		statusJSON()
 		return
+	case len(args) == 1 && reUpgradeID.MatchString(args[0]):
+		upgradeProposalStatus(args[0]) // the machine's, before any store is chosen
+		return
 	case len(args) == 1:
 		proposalStatus(args[0])
 		return
 	case len(args) > 1:
 		die("usage: topictree status [--json] | topictree status <proposal id>")
+	}
+	if runtime.GOOS == "windows" {
+		// the old program an upgrade moved aside, which Windows held open
+		// while it ran
+		removeOldAsides(programFile())
+	}
+	// the machine's upgrade proposal, before the store is set up: it shows on
+	// a machine with no store or no primary store too
+	if l := upgradeWaitingNote(); l != "" {
+		say("%s", l)
 	}
 	st.setup()
 	host := st.host

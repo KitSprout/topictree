@@ -813,8 +813,22 @@ func (f *File) Pairs() []string {
 	return out
 }
 
+// mainAlone says whether store main is written as the one store without a
+// name (store_dir) in the 0.13.x format, as 0.13.x wrote it: no other store
+// has a folder. Beside others it keeps its name: 0.13.x selects a store by
+// its name only, and holds no second store beside one without a name.
+func (f *File) mainAlone() bool {
+	for _, n := range f.storeNames() {
+		if n != "main" && f.stores[n].Folder != "" {
+			return false
+		}
+	}
+	return true
+}
+
 // RenderOld writes the 0.13.x key=value format (the conversion reversed) and
-// lists what it cannot hold: confirm_commands and the [log] keys.
+// lists what it cannot hold: confirm_commands, the [log] keys, and the short
+// command of store main written without a name.
 func (f *File) RenderOld() (text string, dropped []string) {
 	ls := []string{oldHeader}
 	// unknown keys come first: 0.13.x keeps the last value of a key, so one
@@ -825,21 +839,22 @@ func (f *File) RenderOld() (text string, dropped []string) {
 	if f.hasPrimary && f.primary.val != "" {
 		ls = append(ls, "primary="+f.primary.val)
 	}
+	unnamedMain := f.mainAlone()
 	for _, n := range f.storeNames() {
 		s := f.stores[n]
 		if s.Folder != "" {
-			if n == "main" {
+			if n == "main" && unnamedMain {
 				ls = append(ls, "store_dir="+s.Folder)
 			} else {
 				ls = append(ls, "store."+n+"="+s.Folder)
 			}
 		}
-		if s.Command != "" {
-			c := n
-			if n == "main" {
-				c = ""
-			}
-			ls = append(ls, "cmd."+c+"="+s.Command)
+		switch {
+		case s.Command != "" && n == "main" && unnamedMain:
+			// 0.13.x reads cmd.=<word> as a store named "" and refuses it
+			dropped = append(dropped, `[store "main"] command `+s.Command+` (0.13 gives store main, saved without a name, no short command of its own; `+s.Command+` stays and runs as topictree, which reaches store main, as tt does)`)
+		case s.Command != "":
+			ls = append(ls, "cmd."+n+"="+s.Command)
 		}
 		if s.ConfirmCommands != "" {
 			dropped = append(dropped, `[store "`+n+`"] confirm_commands`)

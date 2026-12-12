@@ -66,8 +66,10 @@ func TestRulesFor(t *testing.T) {
 	r := rulesFor("/boot/topictree")
 	got := strings.Join(r.Allow, " ") + " | " + strings.Join(r.Ask, " ") + " | " + strings.Join(r.Deny, " ")
 	want := "Bash(topictree *) Read(//boot/topictree/**) Edit(//boot/topictree/**) Read(//boot/topictree.worktrees/**) Edit(//boot/topictree.worktrees/**)" +
-		" | Bash(topictree confirm *) Bash(topictree init *) Bash(topictree setup *) Bash(topictree identity *) Bash(topictree deinit *) Edit(" + rulePath(localCommandsFile()) + ") Edit(" + rulePath(userconf.Path()) + ") Edit(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), chatFile)) + ")" +
-		" | Read(//boot/topictree.key/**) Edit(//boot/topictree.key/**) Edit(//boot/topictree/.git/**) Edit(//boot/topictree.worktrees/*/.git) Edit(" + rulePath(filepath.Dir(userconf.Path())) + "/proposals/**)"
+		" | Bash(topictree confirm *) Bash(topictree init *) Bash(topictree setup *) Bash(topictree identity *) Bash(topictree deinit *) Bash(topictree upgrade --finish) Bash(topictree upgrade --finish *) Edit(" + rulePath(localCommandsFile()) + ") Edit(" + rulePath(userconf.Path()) + ") Edit(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), chatFile)) + ")" +
+		" | Read(//boot/topictree.key/**) Edit(//boot/topictree.key/**) Edit(//boot/topictree/.git/**) Edit(//boot/topictree.worktrees/*/.git) Edit(" + rulePath(filepath.Dir(userconf.Path())) + "/proposals/**)" +
+		" Read(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), "upgrade-token")) + ") Edit(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), "upgrade-token")) + ")" +
+		" Edit(" + rulePath(selfPath()) + ") Edit(" + rulePath(cmdFile(primaryCmd)) + ")"
 	if got != want {
 		t.Errorf("rules:\n%s\nwant:\n%s", got, want)
 	}
@@ -98,8 +100,8 @@ func TestMergeSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(added) != 17 { // Bash(topictree *) was there already
-		t.Errorf("added %d entries, want 17: %v", len(added), added)
+	if len(added) != 23 { // Bash(topictree *) was there already
+		t.Errorf("added %d entries, want 23: %v", len(added), added)
 	}
 	if b, _ := os.ReadFile(backup); string(b) != orig || !strings.HasSuffix(backup, ".topictree-backup-20261124-150000") {
 		t.Errorf("backup %s holds %q", backup, b)
@@ -130,7 +132,7 @@ func TestMergeSettings(t *testing.T) {
 		t.Errorf("a second merge: %v %q %v", added, backup, err)
 	}
 	nf := dir + "/new/settings.json"
-	if added, backup, err := mergeSettings(nf, r); err != nil || len(added) != 18 || backup != "" {
+	if added, backup, err := mergeSettings(nf, r); err != nil || len(added) != 24 || backup != "" {
 		t.Errorf("a new file: %v %q %v", added, backup, err)
 	}
 	for _, bad := range []string{"[1]", "{\"permissions\": []}", "{\"permissions\": {\"allow\": \"x\"}}", "{} x"} {
@@ -237,4 +239,16 @@ func TestCommitMessages(t *testing.T) {
 	if msg := composeMessage("note", r, sto.Cat, "", "", false); strings.Contains(msg, trailer) || !strings.Contains(msg, "Op: note\nTopic: pin\n") {
 		t.Errorf("a hand commit's message:\n%s", msg)
 	}
+}
+
+// mergeSettings adds the entries a settings file lacks to its permissions
+// lists, keeping every other member and the members' order. It returns the
+// entries added ("allow: …") and the backup it made of the file as it was.
+func mergeSettings(path string, r permissionRules) (added []string, backup string, err error) {
+	unlock, err := lockSettings(path)
+	if err != nil {
+		return nil, "", err
+	}
+	defer unlock()
+	return mergeSettingsLocked(path, r)
 }

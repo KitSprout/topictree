@@ -85,12 +85,11 @@ func TestInitTempDirStale(t *testing.T) {
 	// (checked only where a link can be made)
 	target := t.TempDir()
 	link := filepath.Join(parent, ".topictree-init-link")
-	linked := false
+	var linkErr error
 	if err := os.WriteFile(filepath.Join(target, "keep.txt"), []byte("keep\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(target, link); err == nil {
-		linked = true
+	if linkErr = os.Symlink(target, link); linkErr == nil {
 		if err := os.Chtimes(target, time.Now().Add(-2*time.Hour), time.Now().Add(-2*time.Hour)); err != nil {
 			t.Fatal(err)
 		}
@@ -99,14 +98,17 @@ func TestInitTempDirStale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if linked {
+	t.Run("a prefixed link", func(t *testing.T) {
+		if linkErr != nil {
+			t.Skipf("a symbolic link cannot be made here: %v", linkErr)
+		}
 		if b, err := os.ReadFile(filepath.Join(target, "keep.txt")); err != nil || string(b) != "keep\n" {
 			t.Errorf("the link's target was changed: %q %v", b, err)
 		}
 		if _, err := os.Lstat(link); err != nil {
 			t.Errorf("the link was removed: %v", err)
 		}
-	}
+	})
 	if fi, err := os.Stat(tmp); err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o755) {
 		t.Errorf("temporary folder mode: %v %v", fi.Mode(), err)
 	}

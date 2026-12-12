@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 )
 
@@ -15,7 +16,16 @@ func TestMain(m *testing.M) {
 	os.Exit(runIsolated(m))
 }
 
+// testRoot is the run's own temporary folder, removed when the run ends;
+// origEnv is the environment the run started with, before TestMain gave it a
+// HOME of its own (a child go build needs the machine's caches).
+var (
+	testRoot string
+	origEnv  []string
+)
+
 func runIsolated(m *testing.M) int {
+	origEnv = os.Environ()
 	root, err := os.MkdirTemp("", "topictree-unit-")
 	if err != nil {
 		panic(err)
@@ -46,5 +56,20 @@ func runIsolated(m *testing.M) int {
 		os.Unsetenv(k)
 	}
 	copiesAt = filepath.Join(root, "copies")
+	testRoot = root
 	return m.Run()
+}
+
+// The release workflow reads the version from main.go with
+// sed -n 's/^\tversion *= *"\([^"]*\)".*/\1/p'; the same expression must
+// still find exactly the program's version.
+func TestVersionLineReadable(t *testing.T) {
+	src, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^\tversion *= *"([^"]*)"`).FindAllSubmatch(src, -1)
+	if len(m) != 1 || string(m[0][1]) != version {
+		t.Fatalf("the release workflow's expression finds %d lines, %q; want one, %q", len(m), m, version)
+	}
 }

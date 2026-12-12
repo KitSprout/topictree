@@ -134,9 +134,6 @@ func readKept(paths []string) []keptFile {
 	return out
 }
 
-// topicSlug says whether a path is a topic page, pages/<topic>.md.
-func topicSlug(p string) (string, bool) { return topicSlugIn(p, "pages/") }
-
 // topicSlugIn says whether a path is a topic page in a topic-pages folder:
 // pages/ in format 2, the folder paths gives the page kind in format 3 (none
 // where it gives none).

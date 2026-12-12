@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -249,13 +250,18 @@ func removeOldPartials(parent string) {
 	}
 }
 
-// makeBackup copies this machine's TopicTree files into a new dated folder in
-// parent. With rotate, it first removes old unfinished copies and afterwards
-// keeps only the newest backupKeep dated folders there. same: the newest
-// backup held the same files, none was made, and dir names it. dir is "" when
-// the machine has nothing to copy.
-func makeBackup(parent string, rotate bool) (dir string, same bool, err error) {
-	r, err := backupRun(parent, rotate)
+// upgradeBackupNow names the folder of a backup upgrade makes: the machine's
+// clock, which no variable stands in for.
+var upgradeBackupNow = func() time.Time { return time.Now().Local() }
+
+// makeUpgradeBackup is the backup upgrade makes before it replaces the
+// program: in the default place, rotated, its folder named by upgradeBackupNow.
+func makeUpgradeBackup() (dir string, same bool, err error) {
+	parent := backupParent()
+	if parent == "" {
+		return "", false, errors.New("the system names no user config folder")
+	}
+	r, err := backupRunAt(parent, true, upgradeBackupNow)
 	return r.dir, r.same, err
 }
 
@@ -267,6 +273,11 @@ type backupResult struct {
 }
 
 func backupRun(parent string, rotate bool) (r backupResult, err error) {
+	return backupRunAt(parent, rotate, backupNow)
+}
+
+// backupRunAt is backupRun with the clock that names the folder.
+func backupRunAt(parent string, rotate bool, now func() time.Time) (r backupResult, err error) {
 	items, notes, err := backupPlan()
 	if err != nil {
 		return r, err
@@ -287,7 +298,7 @@ func backupRun(parent string, rotate bool) (r backupResult, err error) {
 			return r, nil
 		}
 	}
-	stamp := backupNow().Format("2006-01-02-150405")
+	stamp := now().Format("2006-01-02-150405")
 	name := stamp
 	for n := 2; ; n++ {
 		_, e1 := os.Lstat(filepath.Join(parent, name))
@@ -316,22 +327,22 @@ func backupRun(parent string, rotate bool) (r backupResult, err error) {
 		}
 	}
 	final := filepath.Join(parent, name)
-	if err := os.Rename(partial, final); err != nil {
+	if err := renameBackup(partial, final); err != nil {
 		_ = os.RemoveAll(partial)
 		return r, err
 	}
 	// The folder just made is the newest by modification time, even when the
 	// clock stepped back and an older-named folder carries a later time.
-	now := time.Now()
+	mtime := time.Now()
 	for _, n := range backupFolders(parent) {
 		if n == name {
 			continue
 		}
-		if fi, err := os.Stat(filepath.Join(parent, n)); err == nil && !fi.ModTime().Before(now) {
-			now = fi.ModTime().Add(time.Second)
+		if fi, err := os.Stat(filepath.Join(parent, n)); err == nil && !fi.ModTime().Before(mtime) {
+			mtime = fi.ModTime().Add(time.Second)
 		}
 	}
-	_ = os.Chtimes(final, now, now)
+	_ = os.Chtimes(final, mtime, mtime)
 	r.dir = final
 	if rotate {
 		// The folder just made is never a candidate, whatever its modification
@@ -349,6 +360,18 @@ func backupRun(parent string, rotate bool) (r backupResult, err error) {
 		}
 	}
 	return r, nil
+}
+
+// renameBackup moves the finished copy to its name. On Windows a virus
+// scanner or the search indexer can hold a file just written for a moment,
+// which fails the rename; it is tried up to 5 times there, 100 ms apart.
+func renameBackup(from, to string) error {
+	err := os.Rename(from, to)
+	for try := 2; err != nil && runtime.GOOS == "windows" && try <= 5; try++ {
+		time.Sleep(100 * time.Millisecond)
+		err = os.Rename(from, to)
+	}
+	return err
 }
 
 // insideGitWorkTree says whether p, or a folder above it, holds a .git, as
@@ -414,6 +437,12 @@ const backupUsage = "topictree backup [--dir <folder>]"
 
 func cmdBackup(args []string) {
 	parent, rotate := backupParent(), true
+	// A backup an assistant or a job runs deletes nothing: older backups are
+	// removed only when a person runs it.
+	byAgent := agentShell() || os.Getenv("TOPICTREE_JOB") != ""
+	if byAgent {
+		rotate = false
+	}
 	switch {
 	case len(args) == 0:
 	case len(args) == 2 && args[0] == "--dir":
@@ -452,5 +481,8 @@ func cmdBackup(args []string) {
 			noun = "file"
 		}
 		say("Backed up %d %s to %s.", r.files, noun, r.dir)
+		if byAgent && parent == backupParent() && len(backupFolders(parent)) > backupKeep {
+			say("Older backups were kept: only a backup a person runs removes them.")
+		}
 	}
 }

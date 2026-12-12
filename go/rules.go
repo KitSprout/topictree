@@ -74,10 +74,14 @@ func rulesFor(copy string) permissionRules {
 // deinit. Edits of the local commands file, of TopicTree's config file and of
 // chat.yaml (whose run: names a program chat starts) ask too, and Claude
 // Code's editing tools never edit the machine proposals folder in the config
-// folder.
+// folder, the program file, or the links of tt and the stores' short
+// commands. upgrade --finish asks as setup does, since it can run setup claude;
+// its token file in the config folder is neither read nor edited by Claude
+// Code's tools. Like the deny of the proposals folder, these entries cover
+// Claude Code's own tools, not a shell command that writes the file.
 func sharedRules() permissionRules {
 	r := permissionRules{
-		Ask: []string{"Bash(topictree confirm *)", "Bash(topictree init *)", "Bash(topictree setup *)", "Bash(topictree identity *)", "Bash(topictree deinit *)"},
+		Ask: []string{"Bash(topictree confirm *)", "Bash(topictree init *)", "Bash(topictree setup *)", "Bash(topictree identity *)", "Bash(topictree deinit *)", "Bash(topictree upgrade --finish)", "Bash(topictree upgrade --finish *)"},
 	}
 	if file := localCommandsFile(); file != "" {
 		if path, err := filepath.Abs(file); err == nil {
@@ -93,6 +97,24 @@ func sharedRules() permissionRules {
 				}
 			}
 			r.Deny = append(r.Deny, "Edit("+rulePath(filepath.Dir(path))+"/proposals/**)")
+			tok := rulePath(filepath.Join(filepath.Dir(path), finishTokenName))
+			r.Deny = append(r.Deny, "Read("+tok+")", "Edit("+tok+")")
+		}
+	}
+	// The program file and the short commands' links: what runs as topictree
+	if prog := programFile(); prog != "" {
+		r.Deny = append(r.Deny, "Edit("+rulePath(prog)+")")
+	}
+	if linkDir() != "" {
+		for _, w := range shortCmdWords() {
+			// a file there that is not topictree (a user's own script under
+			// a kept word) stays the user's to edit
+			if _, err := os.Lstat(cmdFile(w)); err == nil && !isOurs(cmdFile(w)) && !isTopicTreeBinary(cmdFile(w)) {
+				continue
+			}
+			if f, err := filepath.Abs(cmdFile(w)); err == nil {
+				r.Deny = append(r.Deny, "Edit("+rulePath(f)+")")
+			}
 		}
 	}
 	return r
@@ -347,18 +369,6 @@ func twice(kvs []jsonKV, key string) bool {
 	return n > 1
 }
 
-// mergeSettings adds the entries a settings file lacks to its permissions
-// lists, keeping every other member and the members' order. It returns the
-// entries added ("allow: …") and the backup it made of the file as it was.
-func mergeSettings(path string, r permissionRules) (added []string, backup string, err error) {
-	unlock, err := lockSettings(path)
-	if err != nil {
-		return nil, "", err
-	}
-	defer unlock()
-	return mergeSettingsLocked(path, r)
-}
-
 // lockSettings is one merge into a settings file at a time, whoever runs it:
 // a lock file beside that file, which every caller that names the file finds,
 // removed again when the merge is done.
@@ -366,7 +376,10 @@ func lockSettings(path string) (func(), error) {
 	return filelock.BesideGone(path + ".topictree-lock")
 }
 
-// mergeSettingsLocked is mergeSettings under the lock lockSettings holds.
+// mergeSettingsLocked adds the entries a settings file lacks to its
+// permissions lists, keeping every other member and the members' order; the
+// caller holds the lock lockSettings takes. It returns the entries added
+// ("allow: …") and the backup it made of the file as it was.
 func mergeSettingsLocked(path string, r permissionRules) (added []string, backup string, err error) {
 	return editSettingsLocked(path, r, false)
 }

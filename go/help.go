@@ -449,11 +449,29 @@ var helpTable = []helpEntry{
 		},
 		Notes: []string{
 			"Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.",
-			"Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Folders and files are private to the user.",
+			"Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Run from an assistant's shell or a job, it deletes nothing. Folders and files are private to the user.",
 			"A backup is written as <name>.partial and renamed when complete; a .partial an interrupted run left in the default place is removed by the next backup there once it is an hour old.",
 			"To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.",
 		},
 		Examples: []string{"topictree backup", "topictree backup --dir /Users/you/safe"},
+	},
+	{
+		Forms: []string{"upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]"}, Group: helpSetup,
+		Summary: "Replace this program with the latest release, or say whether one is out.",
+		Options: []helpOption{
+			{Name: "--check", Explain: "Only say whether a newer release is out. Nothing is downloaded or written."},
+			{Name: "--version", Value: "<X.Y.Z>", Explain: "Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first)."},
+			{Name: "--force", Explain: "Go on past the before-upgrade checks; what they found is still printed."},
+			{Name: "--backup", Explain: "Back up this machine's TopicTree files first, as topictree backup does."},
+		},
+		Notes: []string{
+			"Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.",
+			"Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each; --force goes on. A store folder that is missing is named and does not stop it.",
+			"From an assistant's shell or a job it makes a proposal instead: confirming it downloads that version again and checks it against the checksum kept in the proposal. Inside a user-defined command only --check runs.",
+			"An older --version is a rollback: a backup is made first, the skills topictree wrote in Claude Code are removed so that the older version writes its own, and for 0.13.x the config file is first written in that version's format (the file as it was is kept in backups/config-before-downgrade).",
+			"Nothing checks for releases on its own: the network is used only when upgrade runs.",
+		},
+		Examples: []string{"topictree upgrade --check", "topictree upgrade --version 0.14.1 --backup"},
 	},
 	{
 		Forms: []string{"setup claude [--check | --skills]"}, Group: helpSetup,

@@ -347,3 +347,6 @@ func TestPlaceFilesKeepsTheMarkOnAFailure(t *testing.T) {
 		t.Errorf("the unplaced mark stayed after the retry put the file in place")
 	}
 }
+
+// topicSlug says whether a path is a topic page, pages/<topic>.md.
+func topicSlug(p string) (string, bool) { return topicSlugIn(p, "pages/") }

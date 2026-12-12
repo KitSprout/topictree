@@ -26,6 +26,7 @@
 #             and the seconds since the last fetch <seconds> (in status's lines
 #             and status --json's seconds_since_fetch)
 #             and git's advice about a held lock, after "File exists.", <git advice>
+#             and the file of the program the cases run written <program>
 #   stderr    the standard error expected, the same way; the case's run folder
 #             is written <run> in both, where it is not the store's path. The
 #             runner's default user config folder in the local commands path
@@ -135,6 +136,14 @@ if [ -z "${TT_CASES_RUNNER:-}" ]; then
 	fi
 fi
 
+# The program file the launcher runs, its links resolved, as topictree names
+# it (in the deny entries setup claude adds): the expected files write it
+# <program>.
+PROG=$($TSH "$TT" version 2>/dev/null | sed -n '1s/^topictree [^,]*, //p')
+if [ -n "$PROG" ] && d=$(cd "$(dirname "$PROG")" 2>/dev/null && pwd -P); then
+	PROG="$d/$(basename "$PROG")"
+fi
+
 # make_copy turns a store's files into a copy that topictree init set up: a seed
 # clone holds the files, a bare repository stands in for the remote.
 make_copy() {
@@ -226,7 +235,9 @@ run_case() {
 		make_copy "$name" "$c" "$files" "$s" || return
 	fi
 	if [ -f "$c/before" ]; then
-		sh "$c/before" "$s" </dev/null >"$W/$name/before.out" 2>&1 || {
+		# the short commands a setup of the script names in Claude Code's
+		# entries are the case's, as the command's are
+		TT_TEST_LINK_DIR=${TT_TEST_LINK_DIR:-"$W/$name/links"} sh "$c/before" "$s" </dev/null >"$W/$name/before.out" 2>&1 || {
 			F=$((F + 1))
 			echo "FAIL $name: its before script failed"
 			sed 's/^/    [before] /' "$W/$name/before.out"
@@ -287,14 +298,14 @@ run_case() {
 	)
 	checks="stdout stderr code"
 	if [ -f "$c/after" ]; then
-		sh "$c/after" "$s" "$W/$name/remote.git" </dev/null >"$W/$name/after.out.raw" 2>&1
+		TT_TEST_LINK_DIR=${TT_TEST_LINK_DIR:-"$W/$name/links"} sh "$c/after" "$s" "$W/$name/remote.git" </dev/null >"$W/$name/after.out.raw" 2>&1
 		checks="$checks after.out"
 	fi
 	for f in stdout stderr after.out; do
 		[ -f "$W/$name/$f.raw" ] || continue
 		# the store's path differs per run; the expected files write it <store>
 		# and so does a commit's id, which the expected files write <commit>
-		awk -v s="$s" -v r="$W/$name" -v w="$W" '
+		awk -v s="$s" -v r="$W/$name" -v w="$W" -v p="$PROG" '
 		function proposal_ids(line, output, start, end, following) {
 			while (match(line, /(^|[[:space:]])c[0-9a-f]+/)) {
 				start = RSTART + (substr(line, RSTART, 1) == "c" ? 0 : 1)
@@ -315,10 +326,11 @@ run_case() {
 			configs[3] = w "/.appdata"
 		}
 		{
+			if (p != "") while ((i = index($0, p)) > 0) $0 = substr($0, 1, i - 1) "<program>" substr($0, i + length(p))
 			while ((i = index($0, s)) > 0) $0 = substr($0, 1, i - 1) "<store>" substr($0, i + length(s))
 			while ((i = index($0, r)) > 0) $0 = substr($0, 1, i - 1) "<run>" substr($0, i + length(r))
 			for (c in configs) {
-				if ((i = index($0, configs[c] "/topictree/commands.yaml")) > 0 || (i = index($0, configs[c] "/topictree/config)")) > 0 || (i = index($0, configs[c] "/topictree/chat.yaml)")) > 0 || (i = index($0, configs[c] "/topictree/proposals/")) > 0) $0 = substr($0, 1, i - 1) "<user-config>" substr($0, i + length(configs[c]))
+				if ((i = index($0, configs[c] "/topictree/commands.yaml")) > 0 || (i = index($0, configs[c] "/topictree/config)")) > 0 || (i = index($0, configs[c] "/topictree/chat.yaml)")) > 0 || (i = index($0, configs[c] "/topictree/proposals/")) > 0 || (i = index($0, configs[c] "/topictree/upgrade-token)")) > 0) $0 = substr($0, 1, i - 1) "<user-config>" substr($0, i + length(configs[c]))
 			}
 			while (match($0, /commit [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]+/)) $0 = substr($0, 1, RSTART - 1) "commit <commit>" substr($0, RSTART + RLENGTH)
 			while (match($0, /"commit":"[0-9a-f]+"/)) $0 = substr($0, 1, RSTART - 1) "\"commit\":\"<commit>\"" substr($0, RSTART + RLENGTH)

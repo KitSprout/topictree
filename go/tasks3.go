@@ -811,20 +811,6 @@ func pagePathAt(rev, id, now string) string {
 	return ""
 }
 
-// pageAtRev reads a page as a commit holds it, nil when it holds none.
-func pageAtRev(sto *Store, rev, p string) *PageFile {
-	t, err := treeSource(rev)
-	if err != nil {
-		return nil
-	}
-	b, err := t.bytes(p)
-	if err != nil {
-		return nil
-	}
-	pg := parsedPage(t, p, string(b))
-	return pg
-}
-
 // markedAfterClose says whether an entry carries the after-close mark.
 func markedAfterClose(it *Item) bool { return it.AfterClose }
 
@@ -853,9 +839,6 @@ func closingEntry(s *Settings, pg *PageFile) *Item {
 	}
 	return last
 }
-
-// fmtList joins names for a line.
-func fmtList(xs []string) string { return strings.Join(xs, ", ") }
 
 var _ = fmt.Sprintf
 

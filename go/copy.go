@@ -214,7 +214,7 @@ func (s *State) refreshBinary() {
 	if err := os.MkdirAll(filepath.Join(s.gitDir, "topictree"), 0o755); err != nil {
 		die("cannot write in %s: %v", s.gitDir, err)
 	}
-	stamp := version + " " + srcsum + " " + runtime.GOOS + "/" + runtime.GOARCH
+	stamp := binaryStamp()
 	stored, _ := os.ReadFile(s.tt("binary-version"))
 	// No downgrade: a call from an older topictree (a session that started before
 	// an update) leaves a newer version's binary alone. topictree init installs
@@ -232,6 +232,30 @@ func (s *State) refreshBinary() {
 			}
 		}
 	}
+}
+
+// refreshBinaryAt writes data as the program a store folder's hooks run, and
+// stamp as its binary-version, each file whole or not at all and synced to
+// disk, the program first, whatever version was there: an upgrade gives
+// each store folder the program it installed.
+func refreshBinaryAt(storeDir string, data []byte, stamp string) error {
+	gd := filepath.Join(storeDir, ".git")
+	if fi, err := os.Stat(gd); err != nil || !fi.IsDir() {
+		return fmt.Errorf("%s has no .git folder", storeDir)
+	}
+	tt := filepath.Join(gd, "topictree")
+	if err := os.MkdirAll(tt, 0o755); err != nil {
+		return err
+	}
+	if err := atomicfile.WriteDurable(filepath.Join(tt, binaryName()), data, 0o755); err != nil {
+		return err
+	}
+	return atomicfile.WriteDurable(filepath.Join(tt, "binary-version"), []byte(stamp+"\n"), 0o644)
+}
+
+// binaryStamp is the binary-version line of this program.
+func binaryStamp() string {
+	return version + " " + srcsum + " " + runtime.GOOS + "/" + runtime.GOARCH
 }
 
 func needGit() {
@@ -753,7 +777,7 @@ func unstage(paths ...string) {
 }
 
 // recover repairs what an interrupted call left: a combination it was putting
-// in place, a merge it began, and the write named in the journal. Records it
+// in place, and the write named in the journal. Records it
 // did not place are never committed.
 func (s *State) recover(forWrite bool) {
 	s.placeFiles() // a file write killed between its commit and the working tree
@@ -764,18 +788,13 @@ func (s *State) recover(forWrite bool) {
 		say("note: %s. Tell the user.", why)
 	}
 	if exists(filepath.Join(s.gitDir, "MERGE_HEAD")) {
-		if exists(s.tt("merging")) {
-			_, _, _ = gitCmd(0, nil, "merge", "--abort")
-			_ = os.Remove(s.tt("merging"))
-			say("note: undid a merge left by an interrupted topictree call")
-		} else if forWrite {
+		if forWrite {
 			die("a merge that topictree did not start is in progress in the store folder; tell the user (it must be finished or aborted by hand). Nothing written.")
 		} else {
 			say("note: a merge that topictree did not start is in progress in the store folder; showing it as it is. Tell the user.")
 			return
 		}
 	}
-	_ = os.Remove(s.tt("merging"))
 	j, ok := s.readJournal()
 	if !ok {
 		return
