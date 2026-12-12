@@ -199,3 +199,64 @@ mkrec() { # folder kind hex text [header lines]: a record written by hand, as th
 		printf -- '---\n%s\n' "$mt"
 	} >"$mf/$REL"
 }
+
+# standin_gh: a stand-in for GitHub's gh program at $W/bin/gh: it logs its
+# arguments to $W/gh.log and its folder to $W/gh.dirs, prints the pull
+# request's base from $W/gh-base (dev when that file is missing) for --json, and
+# fixed text for pr create, pr list and pr view. The scenario that uses it
+# points TOPICTREE_GH at it itself.
+standin_gh() {
+mkdir -p "$W/bin"
+cat >"$W/bin/gh" <<GHEOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$W/gh.log"
+pwd >>"$W/gh.dirs"
+case "\$*" in
+*--json*) if [ -f "$W/gh-base" ]; then cat "$W/gh-base"; else echo dev; fi ;;
+"pr create"*) echo "https://github.com/o/r/pull/1" ;;
+"pr list"*) printf '1\tREADME: add a line\tww/fix-readme\tOPEN\n' ;;
+"pr view"*) printf 'title:\tREADME: add a line\nstate:\tOPEN\n--\nAdds a line.\n' ;;
+esac
+GHEOF
+chmod +x "$W/bin/gh"
+}
+
+# standin_ssh: two stand-ins for ssh in $W/bin (made by standin_gh first):
+# ssh-any, which serves $W/c23.git with any key, and ssh, which stands in for
+# GitHub over SSH and serves $W/c23.git to a key listed in $W/gh-keys (for
+# writing when the line is marked rw).
+standin_ssh() {
+# Accepts any key: stands in for an SSH command set in the environment.
+cat >"$W/bin/ssh-any" <<SSHEOF
+#!/bin/sh
+for a in "\$@"; do last=\$a; done
+case "\$last" in
+git-upload-pack*) exec git upload-pack "$W/c23.git" ;;
+git-receive-pack*) exec git receive-pack "$W/c23.git" ;;
+esac
+exit 1
+SSHEOF
+chmod +x "$W/bin/ssh-any"
+# A stand-in for GitHub over SSH: it accepts a key listed in gh-keys, for writing when marked rw.
+cat >"$W/bin/ssh" <<SSHEOF
+#!/bin/sh
+key=
+while [ \$# -gt 0 ]; do
+	case \$1 in
+	-i) key=\$2; shift 2 ;;
+	-o | -p | -F) shift 2 ;;
+	*) break ;;
+	esac
+done
+shift
+pub=\$(cut -d' ' -f1,2 "\$key.pub" 2>/dev/null)
+[ -n "\$pub" ] && grep -q -F -e "\$pub" "$W/gh-keys" 2>/dev/null || { echo "git@github.com: Permission denied (publickey)." >&2; exit 255; }
+case "\$*" in
+git-upload-pack*) exec git upload-pack "$W/c23.git" ;;
+git-receive-pack*) grep -q -F -e "\$pub rw" "$W/gh-keys" || { echo "ERROR: The key you are authenticating with has been marked as read only." >&2; exit 1; }
+	exec git receive-pack "$W/c23.git" ;;
+esac
+exit 1
+SSHEOF
+chmod +x "$W/bin/ssh"
+}

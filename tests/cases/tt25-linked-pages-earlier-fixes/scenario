@@ -1,0 +1,452 @@
+scenario_seed
+# The stand-in gh and ssh programs the old suite's section 23 left in $W/bin,
+# and the TOPICTREE_GH it exported: pr view goes through the stand-in gh, and
+# setup key finds the stand-in ssh first on PATH.
+must standin_gh
+must standin_ssh
+TOPICTREE_GH="$W/bin/gh"
+export TOPICTREE_GH
+must [ -x "$W/bin/gh" ]
+must [ -x "$W/bin/ssh" ]
+
+echo "== S25 0.5.1: a page that is a symbolic link, and tests for earlier fixes"
+git init -q --bare -b main "$W/c25.git"
+g seed push -q "$W/c25.git" main main:dev
+t W25 init --host uu --remote "$W/c25.git" --branch dev
+g W25 config remote.origin.url https://github.com/o/r25.git
+g W25 config url."$W/c25.git".insteadOf https://github.com/o/r25.git
+tw "Home network: router and switches." W25 topic add network --under home
+tw "The wireless network." W25 topic add wifi --under home
+mkdir -p "$W/W25/pages"
+printf '# Network\n\n## What it is\nRouter: model X.\nSwitch: model Y.\n' >"$W/W25/pages/network.md"
+t W25 checkin pages/network.md --why 'first version'
+[ "$RC" = 0 ] && ok "S25a0 a copy for the 0.5.1 tests" || no "S25a0 ($RC)"
+wt25() { # name: a worktree of W25
+	t W25 worktree add "$1"
+}
+pg25() { # sed expression: change the folder's network page
+	sed "$1" "$W/W25/pages/network.md" >"$W/W25/pages/network.new" && mv "$W/W25/pages/network.new" "$W/W25/pages/network.md"
+}
+strand25() { # kind (exec or link): a file of TopicTree's that is not plain reaches dev by a route without the gate while a copy has a commit waiting
+	k=$1
+	git init -q --bare -b main "$W/s25$k.git"
+	g seed push -q "$W/s25$k.git" main main:dev
+	t "S25$k" init --host "s$k" --remote "$W/s25$k.git" --branch dev
+	tw "Home network." "S25$k" topic add network --under home
+	git clone -q -b dev "$W/s25$k.git" "$W/h25$k"
+	cfg "h25$k"
+	mv "$W/s25$k.git" "$W/s25$k.off"
+	tw "Written while the remote was away." "S25$k" note --topic network
+	rel25=$(relof)
+	mv "$W/s25$k.off" "$W/s25$k.git"
+	if [ "$k" = link ]; then
+		mkdir -p "$W/h25$k/pages"
+		ln -s ../README.md "$W/h25$k/pages/network.md"
+	else
+		chmod +x "$W/h25$k/lists/area.md"
+	fi
+	g "h25$k" add -A
+	[ "$k" = link ] || g "h25$k" update-index --chmod=+x lists/area.md # executable even where the file system keeps no mode
+	g "h25$k" commit -q -m 'a file that is not plain'
+	g "h25$k" push -q origin dev
+	t "S25$k" sync
+}
+strand25 exec
+[ "$RC" = 0 ] && ! has "ALERT" && has "executable" && git -C "$W/s25exec.git" cat-file -e "dev:$rel25" 2>/dev/null &&
+	ok "S25a a list file made executable on the remote by hand raises no ALERT and shows in the repair list, and the store folder's waiting commit still goes out" || no "S25a ($RC)"
+strand25 link
+[ "$RC" = 0 ] && ! has "ALERT" && has "symbolic link" && git -C "$W/s25link.git" cat-file -e "dev:$rel25" 2>/dev/null &&
+	ok "S25b the same with a topic page that is a symbolic link" || no "S25b ($RC)"
+# The folder's own push gate (no whole-tree check runs there) on merges made by
+# hand in the store folder: a hidden mode change of one of TopicTree's files, and files
+# in neither parent, on TopicTree's paths, whose names hold what git reads as
+# pathspec magic, are refused.
+git init -q --bare -b main "$W/m25.git"
+g seed push -q "$W/m25.git" main main:dev
+t M25 init --host mm --remote "$W/m25.git" --branch dev
+tw "Home network." M25 topic add network --under home
+P25=$(g M25 rev-parse HEAD)
+S25=$(g M25 commit-tree "$P25^{tree}" -p "$P25" -m "$(printf 'side\n\nWritten-by: topictree')")
+B25=$(printf 'secret token %s\n' "$TOK" | g M25 hash-object -w --stdin)
+mz25() { # how (exec or a path): a merge of P25 and S25 made the store folder's own, then sync; the store folder is put back after
+	GIT_INDEX_FILE="$W/idx25" git -C "$W/M25" read-tree "$P25"
+	if [ "$1" = exec ]; then
+		GIT_INDEX_FILE="$W/idx25" git -C "$W/M25" update-index --chmod=+x topictree.yaml
+	else
+		GIT_INDEX_FILE="$W/idx25" git -C "$W/M25" update-index --add --cacheinfo "100755,$B25,$1"
+	fi
+	m=$(g M25 commit-tree "$(GIT_INDEX_FILE="$W/idx25" git -C "$W/M25" write-tree)" -p "$P25" -p "$S25" -m "$(printf 'merge side\n\nWritten-by: topictree')")
+	g M25 update-ref refs/heads/dev "$m"
+	g M25 read-tree "$m"
+	t M25 sync
+	mrc=$RC
+	mout=$OUT
+	g M25 update-ref refs/heads/dev "$P25"
+	g M25 read-tree "$P25"
+}
+mz25 exec
+r1=$mrc
+o1=$mout
+mz25 'pages/:x.md'
+r2=$mrc
+o2=$mout
+mz25 'lists/:!y.md'
+r3=$mrc
+o3=$mout
+[ "$r1" = 3 ] && printf '%s\n' "$o1" | grep -q "topictree.yaml: an executable file" && [ "$r2" = 3 ] && printf '%s\n' "$o2" | grep -q -F 'pages/:x.md' &&
+	[ "$r3" = 3 ] && printf '%s\n' "$o3" | grep -q -F 'lists/:!y.md' &&
+	[ "$(git -C "$W/m25.git" rev-parse dev)" = "$P25" ] &&
+	ok "S25c the folder's gate refuses a merge that hides a mode change of one of TopicTree's files or adds, in neither parent, a file that breaks a rule" || no "S25c ($r1 $r2 $r3)"
+git config --global worktree.useRelativePaths true
+wt25 rel
+case $(cat "$W/W25/.git/worktrees/rel/gitdir" 2>/dev/null) in
+/* | "") skip S25d "this git ($(git --version)) writes absolute worktree records" ;;
+*)
+	mkrec "$W/W25.worktrees/rel" note d001 "Written in a worktree whose record is relative." "topic: network"
+	t W25 git -w rel commit
+	r1=$RC
+	t W25 worktree list
+	[ "$r1" = 0 ] && [ "$RC" = 0 ] && ! has "no git folder" && ok "S25d a worktree whose record is relative (git's worktree.useRelativePaths) works" || no "S25d ($r1 $RC)"
+	;;
+esac
+git config --global --unset worktree.useRelativePaths
+wt25 pulled
+mkrec "$W/W25.worktrees/pulled" note e001 "Written before the topic was renamed." "topic: wifi"
+t W25 git -w pulled commit
+t W25 topic rename wifi wlan
+t W25 git -w pulled pull
+r1=$RC
+t W25 check -w pulled
+r2=$RC
+o2=$OUT
+t W25 git -w pulled push
+[ "$r1" = 0 ] && [ "$r2" = 0 ] && ! printf '%s\n' "$o2" | grep -q "warning" && [ "$RC" = 0 ] && git -C "$W/c25.git" rev-parse -q --verify refs/heads/uu/pulled >/dev/null &&
+	ok "S25e a hand record written before a rename passes after its branch takes the rename in, and the branch goes out" || no "S25e ($r1 $r2 $RC)"
+wt25 det
+git -C "$W/W25.worktrees/det" checkout -q --detach
+printf 'Kept only here.\n' >"$W/W25.worktrees/det/kept.txt"
+git -C "$W/W25.worktrees/det" add kept.txt
+git -C "$W/W25.worktrees/det" -c user.name=Owner -c user.email=owner@example.invalid commit -q --no-verify -m 'A commit on a detached head'
+t W25 worktree list
+[ "$RC" = 0 ] && printf '%s\n' "$OUT" | grep -q "^det .*detached, 1 commit(s) on no branch of the remote" && ok "S25e2 worktree list counts a detached worktree's commits that no remote branch holds" || no "S25e2 ($RC)"
+t 'pk%t' init --host pk --remote "$W/c25.git" --branch dev
+g 'pk%t' config remote.origin.url https://github.com/o/r25.git
+g 'pk%t' config url."$W/c25.git".insteadOf https://github.com/o/r25.git
+OLDPATH=$PATH
+PATH="$W/bin:$PATH" # the stand-in ssh: a build without the refusal must not reach GitHub
+t 'pk%t' setup key
+PATH=$OLDPATH
+[ "$RC" = 1 ] && has "cannot take in a path" && [ ! -e "$W/pk%t.key" ] && ok "S25f a key folder whose path holds % is refused before anything is made" || no "S25f ($RC)"
+pg25 's/^Router: model X\./Router: model X2./'
+printf '# Nosuch\n\n## What it is\nA page whose topic does not exist.\n' >"$W/W25/pages/nosuch.md"
+h0=$(g W25 rev-parse HEAD)
+r0=$(git -C "$W/c25.git" rev-parse dev)
+t W25 git commit -m 'two pages'
+[ "$RC" = 1 ] && has "no topic 'nosuch'" && has "Nothing written" && [ "$(g W25 rev-parse HEAD)" = "$h0" ] && [ "$(git -C "$W/c25.git" rev-parse dev)" = "$r0" ] &&
+	ok "S25g the folder's commit checks every page's topic before it writes any" || no "S25g ($RC)"
+rm -f "$W/W25/pages/nosuch.md"
+t W25 checkin pages/network.md --why 'router replaced'
+mv "$W/W25/pages/network.md" "$W/W25/pages/network.keep"
+ln -s ../README.md "$W/W25/pages/network.md"
+readme0=$(cat "$W/W25/README.md")
+t W25 checkin pages/network.md --why 'through a link'
+r1=$RC
+o1=$OUT
+t W25 now network
+r2=$RC
+o2=$OUT
+t W25 git commit -m 'through a link'
+r3=$RC
+[ "$r1" = 1 ] && printf '%s\n' "$o1" | grep -q "symbolic link" && [ "$(cat "$W/W25/README.md")" = "$readme0" ] &&
+	[ "$r2" = 0 ] && printf '%s\n' "$o2" | grep -q "not shown" && ! printf '%s\n' "$o2" | grep -q "TopicTree data" &&
+	[ "$r3" = 1 ] && has "symbolic link" &&
+	ok "S25h a page that is a symbolic link is neither written through, shown, nor checked in" || no "S25h ($r1 $r2 $r3)"
+rm -f "$W/W25/pages/network.md"
+mv "$W/W25/pages/network.keep" "$W/W25/pages/network.md"
+wt25 conflict
+WC="$W/W25.worktrees/conflict"
+sed 's/^Switch: model Y\./Switch: model Y-hand./' "$WC/pages/network.md" >"$WC/pages/network.new" && mv "$WC/pages/network.new" "$WC/pages/network.md"
+mkrec "$WC" change c0f1 "The switch changed by hand." "topic: network" "page: pages/network.md"
+t W25 git -w conflict commit
+r0=$RC
+pg25 's/^Switch: model Y\./Switch: model Y-folder./'
+t W25 checkin pages/network.md --why 'switch replaced in the folder'
+t W25 git -w conflict pull
+r1=$RC
+printf 'scratch\n' >"$WC/scratch.txt"
+t W25 git -w conflict commit
+r2=$RC
+sed -e '/^<<<<<<< /d' -e '/^=======$/,/^>>>>>>> /d' "$WC/pages/network.md" >"$WC/pages/network.new" && mv "$WC/pages/network.new" "$WC/pages/network.md"
+t W25 git -w conflict commit
+r3=$RC
+[ "$r0" = 0 ] && [ "$r1" != 0 ] && [ "$r2" = 1 ] && [ "$r3" = 0 ] && [ "$(git -C "$WC" rev-list --parents -n 1 HEAD | wc -w | tr -d ' ')" = 3 ] &&
+	[ -z "$(git -C "$WC" ls-tree HEAD scratch.txt)" ] && [ -f "$WC/scratch.txt" ] &&
+	ok "S25i finishing a merge: refused while markers remain, then finished, with untracked files left out" || no "S25i ($r0 $r1 $r2 $r3)"
+rm -f "$WC/scratch.txt"
+wt25 l3
+printf '\nA hand line.\n' >>"$W/W25.worktrees/l3/pages/network.md"
+t W25 git -w l3 commit -m 'pages: a hand line'
+[ "$RC" = 1 ] && ! has "Pages edited but not checked in" && ok "S25j a refused worktree commit does not report the worktree's page as one of the folder's" || no "S25j ($RC)"
+wt25 l4
+WL="$W/W25.worktrees/l4"
+mkdir -p "$WL/docs"
+printf 'Notes on the layout.\n' >"$WL/docs/notes.md"
+git -C "$WL" add docs/notes.md
+printf '\nA README line.\n' >>"$WL/README.md"
+t W25 git -w l4 commit -m "README: $TOK"
+[ "$RC" = 1 ] && [ "$(git -C "$WL" diff --cached --name-only)" = "docs/notes.md" ] && [ "$(git -C "$WL" diff --name-only)" = "README.md" ] &&
+	ok "S25k a refused commit message puts the index back as it was" || no "S25k ($RC)"
+wt25 l7
+pg25 's/^Router: model X2\./Router: model X3./'
+t W25 checkin pages/network.md --why 'router replaced again'
+C7=$(g W25 rev-parse HEAD)
+rec7=$(g W25 diff-tree -r --no-commit-id --name-only "$C7" -- records)
+t W25 git -w l7 fetch
+git -C "$W/W25.worktrees/l7" checkout -q "$C7" -- "$rec7" pages/network.md
+t W25 git -w l7 commit
+t W25 check -w l7
+[ "$RC" = 0 ] && ! has "without a change record" && ok "S25l a change record the configured branch already has still pairs with its page" || no "S25l ($RC)"
+echo main >"$W/gh-base"
+git -C "$W/c25.git" update-ref refs/pull/6/head "$(git -C "$W/c25.git" rev-parse dev)"
+t W25 pr view 6
+rm -f "$W/gh-base"
+[ "$RC" = 0 ] && has "goes into main" && ok "S25m pr view checks against the branch the pull request goes into" || no "S25m ($RC)"
+pg25 's/^Router: model X3\./Router: model X4./'
+if [ "$(g W25 config --get core.fileMode)" = false ]; then
+	skip S25n "this file system keeps no executable bit (core.fileMode is false)"
+	t W25 checkin pages/network.md --why 'router replaced once more'
+else
+	chmod +x "$W/W25/pages/network.md"
+	t W25 checkin pages/network.md --why 'an executable page'
+	r1=$RC
+	o1=$OUT
+	chmod -x "$W/W25/pages/network.md"
+	t W25 checkin pages/network.md --why 'router replaced once more'
+	[ "$r1" != 0 ] && printf '%s\n' "$o1" | grep -q "executable" && [ "$RC" = 0 ] && ok "S25n an executable page is refused at check-in" || no "S25n ($r1 $RC)"
+fi
+DIE=after-place
+tw "Printers at home." W25 topic add printer --under home
+DIE=""
+tw "Next call." W25 add note --topic network
+[ "$RC" = 0 ] && g W25 log --format=%s -n 3 | grep -q '^topic add printer' && ok "S25o a topic add finished by the repair keeps its operation in the commit title" || no "S25o ($RC)"
+DIE=after-place
+tw "Printers and the scanner at home." W25 topic update printer
+DIE=""
+tw "Next call again." W25 add note --topic network
+[ "$RC" = 0 ] && g W25 log --format=%s -n 3 | grep -q '^topic update printer' && ok "S25q a topic update finished by the repair keeps its operation" || no "S25q ($RC)"
+# Another machine's clock runs ahead: its topic record stands after this
+# copy's update of the same topic, so the update is read before it and the
+# later record's description holds. The write goes in, and a note names the
+# record and the clocks.
+git init -q --bare -b main "$W/q25.git"
+g seed push -q "$W/q25.git" main main:dev
+t Q25 init --host qq --remote "$W/q25.git" --branch dev
+git clone -q -b dev "$W/q25.git" "$W/qh25"
+cfg qh25
+mkdir -p "$W/qh25/records/2099-12/31"
+printf -- '---\nid: 20991231-235959-ww-0001\ntime: 2099-12-31T23:59:59\nkind: topic\nhost: ww\nslug: printer\nunder: home\n---\nPrinters at home.\n' >"$W/qh25/records/2099-12/31/20991231-235959-ww-0001.md"
+g qh25 add -A
+g qh25 commit -q -m 'topic add printer: Printers at home.'
+g qh25 push -q origin dev
+t Q25 sync
+tw "Printers and the scanner at home." Q25 topic update printer
+r1=$RC
+o1=$OUT
+t Q25 topic list
+[ "$r1" = 0 ] && printf '%s\n' "$o1" | grep -q "20991231-235959-ww-0001, is dated 2099-12-31T23:59:59, after this machine's clock" &&
+	[ "$RC" = 0 ] && has "printer - Printers at home." &&
+	ok "S25q2 a write made while a record of another machine is dated ahead of this machine's clock says so: it is read before that record" || no "S25q2 ($r1 $RC)"
+wt25 mirror
+tw "The scanner at home." W25 topic add scanner --under home
+mkrec "$W/W25.worktrees/mirror" note f001 "The scanner needs a new cable." "topic: scanner"
+t W25 git -w mirror commit
+r1=$RC
+o1=$OUT
+t W25 git -w mirror pull
+t W25 git -w mirror commit
+r2=$RC
+t W25 check -w mirror
+r3=$RC
+t W25 git -w mirror push
+[ "$r1" = 1 ] && printf '%s\n' "$o1" | grep -q "'scanner' is not in the store's tree" && [ "$r2" = 0 ] && [ "$r3" = 0 ] && [ "$RC" = 0 ] &&
+	ok "S25r a hand record on a topic another machine added after the branch was made is refused at the commit, and goes in once the branch takes the topic in" || no "S25r ($r1 $r2 $r3 $RC)"
+wt25 drop
+WD="$W/W25.worktrees/drop"
+mkrec "$WD" topic f002 "Lights at home." "slug: lights" "under: home"
+t W25 git -w drop commit
+mkrec "$WD" note f003 "A lamp was replaced." "topic: lights"
+RN=$REL
+t W25 git -w drop commit
+tw "Moves dev on again." W25 add note --topic network
+t W25 git -w drop fetch
+C2=$(git -C "$WD" rev-parse HEAD)
+D1=$(git -C "$WD" rev-parse refs/remotes/origin/dev)
+NB=$(git -C "$WD" rev-parse "$C2:$RN")
+GIT_INDEX_FILE="$W/idx25d" git -C "$WD" read-tree "$D1"
+GIT_INDEX_FILE="$W/idx25d" git -C "$WD" update-index --add --cacheinfo "100644,$NB,$RN"
+md=$(git -C "$WD" commit-tree "$(GIT_INDEX_FILE="$W/idx25d" git -C "$WD" write-tree)" -p "$C2" -p "$D1" -m "Merge dev")
+git -C "$WD" update-ref refs/heads/uu/drop "$md"
+git -C "$WD" read-tree -u --reset "$md"
+t W25 check -w drop
+[ "$RC" = 1 ] && has "'lights' is not in the store's tree" && ok "S25s a hand record whose topic a merge dropped is refused" || no "S25s ($RC)"
+# Worktrees that take in a commit the configured branch already holds, though
+# it fails the checks: one with a commit of its own (a real merge), one whose
+# merge stops on a conflict and is finished by hand.
+git init -q --bare -b main "$W/x25.git"
+g seed push -q "$W/x25.git" main main:dev
+t X25 init --host xx --remote "$W/x25.git" --branch dev
+tw "Home network." X25 topic add network --under home
+mkdir -p "$W/X25/pages"
+printf '# Network\n\n## What it is\nRouter: model A.\nSwitch: model B.\n' >"$W/X25/pages/network.md"
+t X25 checkin pages/network.md --why 'first version'
+wtx25() { # name: a worktree of X25
+	t X25 worktree add "$1"
+}
+wtx25 early
+mkrec "$W/X25.worktrees/early" note f005 "Written before taking dev in." "topic: network"
+t X25 git -w early commit
+wtx25 clash
+WX="$W/X25.worktrees/clash"
+sed 's/^Router: model A\./Router: model A-hand./' "$WX/pages/network.md" >"$WX/pages/network.new" && mv "$WX/pages/network.new" "$WX/pages/network.md"
+mkrec "$WX" change f006 "The router changed by hand." "topic: network" "page: pages/network.md"
+t X25 git -w clash commit
+sed 's/^Router: model A\./Router: model A-folder./' "$W/X25/pages/network.md" >"$W/X25/pages/network.new" && mv "$W/X25/pages/network.new" "$W/X25/pages/network.md"
+t X25 checkin pages/network.md --why 'router replaced in the folder'
+git clone -q -b dev "$W/x25.git" "$W/xh25"
+cfg xh25
+chmod +x "$W/xh25/lists/area.md"
+g xh25 add -A
+g xh25 update-index --chmod=+x lists/area.md
+g xh25 commit -q -m 'a list file made executable'
+g xh25 push -q origin dev
+t X25 sync
+t X25 git -w early pull
+r1=$RC
+o1=$OUT
+mkrec "$W/X25.worktrees/early" note f004 "Written after taking dev in." "topic: network"
+t X25 git -w early commit
+t X25 git -w early push
+[ "$r1" = 0 ] && ! printf '%s\n' "$o1" | grep -q "ALERT" && [ "$(git -C "$W/X25.worktrees/early" rev-list --parents -n 1 HEAD~1 | wc -w | tr -d ' ')" = 3 ] && [ "$RC" = 0 ] &&
+	ok "S25t a worktree with commits of its own takes in a commit the configured branch already holds, without an alert, and its branch still goes out" || no "S25t ($r1 $RC)"
+t X25 git -w clash pull
+r1=$RC
+o1=$OUT
+sed -e '/^<<<<<<< /d' -e '/^=======$/,/^>>>>>>> /d' "$WX/pages/network.md" >"$WX/pages/network.new" && mv "$WX/pages/network.new" "$WX/pages/network.md"
+t X25 git -w clash commit
+r2=$RC
+t X25 git -w clash push
+[ "$r1" != 0 ] && ! printf '%s\n' "$o1" | grep -q "ALERT" && [ "$r2" = 0 ] && [ "$RC" = 0 ] &&
+	ok "S25y a merge that brings such a commit and stops on a conflict can be finished by hand, and the branch goes out" || no "S25y ($r1 $r2 $RC)"
+git init -q --bare -b main "$W/y25.git"
+g seed push -q "$W/y25.git" main main:dev
+t Y25 init --host yy --remote "$W/y25.git" --branch dev
+mkdir -p "$W/Y25/records" "$W/y25out"
+ln -s "$W/y25out" "$W/Y25/records/$(date -u +%Y-%m)"
+tw "Home network." Y25 topic add network --under home
+[ "$RC" = 1 ] && has "symbolic link" && [ -z "$(ls -A "$W/y25out")" ] && ok "S25u a write never places a record through a linked records folder" || no "S25u ($RC)"
+pg25 's/^Router: model X4\./Router: model X5./'
+h0=$(g W25 rev-parse HEAD)
+t W25 git commit -m 'router replaced, the page named twice' -- pages/network.md pages/network.md
+[ "$RC" = 0 ] && [ "$(g W25 rev-list --count "$h0..HEAD")" = 1 ] && [ "$(git -C "$W/c25.git" rev-parse dev)" = "$(g W25 rev-parse HEAD)" ] &&
+	ok "S25v a page named twice is checked in once" || no "S25v ($RC)"
+tw "$(DEC "The router stays in the hall." "放走廊")" W25 add decision --topic network
+DID25=$(idof)
+printf 'Cites %s.\n' "$DID25" >"$W/W25/cites.txt"
+ln -s ../cites.txt "$W/W25/pages/zz.md"
+tw "$(DEC "The router moves to the study." "搬到書房")" W25 add decision --topic network --replaces "$DID25"
+r1=$RC
+o1=$OUT
+rm -f "$W/W25/pages/zz.md" "$W/W25/cites.txt"
+[ -n "$DID25" ] && [ "$r1" = 0 ] && ! printf '%s\n' "$o1" | grep -q "pages/zz.md" && ok "S25w pages that cite a replaced decision are never read through a link" || no "S25w ($r1)"
+t 'pd$t' init --host pd --remote "$W/c25.git" --branch dev
+g 'pd$t' config remote.origin.url https://github.com/o/r25.git
+g 'pd$t' config url."$W/c25.git".insteadOf https://github.com/o/r25.git
+OLDPATH=$PATH
+PATH="$W/bin:$PATH" # the stand-in ssh: a build without the refusal must not reach GitHub
+t 'pd$t' setup key
+PATH=$OLDPATH
+[ "$RC" = 1 ] && has "cannot take in a path" && [ ! -e "$W/pd\$t.key" ] && ok "S25x a key folder whose path holds \$ is refused before anything is made" || no "S25x ($RC)"
+mkrecat() { # folder kind yyyymmddhhmmss hex text [header lines]: a hand record with a chosen time; sets REL MID
+	mf=$1
+	mk=$2
+	ms=$3
+	mx=$4
+	mt=$5
+	shift 5
+	mts=$(printf '%s' "$ms" | sed 's/^\(........\)\(......\)$/\1-\2/')
+	mtm=$(printf '%s' "$ms" | sed 's/^\(....\)\(..\)\(..\)\(..\)\(..\)\(..\)$/\1-\2-\3T\4:\5:\6/')
+	mym=$(printf '%s' "$ms" | sed 's/^\(....\)\(..\).*/\1-\2/')
+	mdd=$(printf '%s' "$ms" | sed 's/^......\(..\).*/\1/')
+	MID="$mts-ww-$mx"
+	REL="records/$mym/$mdd/$MID.md"
+	mkdir -p "$mf/records/$mym/$mdd"
+	{
+		printf -- '---\nid: %s\ntime: %s\nkind: %s\nhost: ww\n' "$MID" "$mtm" "$mk"
+		for l in "$@"; do printf '%s\n' "$l"; done
+		printf -- '---\n%s\n' "$mt"
+	} >"$mf/$REL"
+}
+git init -q --bare -b main "$W/z25.git"
+g seed push -q "$W/z25.git" main main:dev
+t Z25 init --host zz --remote "$W/z25.git" --branch dev
+tw "Home network." Z25 topic add network --under home
+tw "$(DEC "The router stays in the hall." "放走廊")" Z25 add decision --topic network
+DZ=$(idof)
+t Z25 worktree add twice
+WZ="$W/Z25.worktrees/twice"
+mkrecat "$WZ" decision 20991230100200 ff00 "$(DEC "The router moves to the study." "搬到書房")" "topic: network" "replaces: $DZ"
+t Z25 git -w twice commit
+mkrecat "$WZ" decision 20991230100100 0b00 "$(DEC "The router moves to the attic." "搬到閣樓")" "topic: network" "replaces: $DZ"
+t Z25 git -w twice commit
+tw "Moves dev on." Z25 add note --topic network
+t Z25 git -w twice pull
+t Z25 check -w twice
+[ -n "$DZ" ] && [ "$RC" = 1 ] && has "already replaced" && ok "S25z two hand decisions that replace the same one are refused, whichever order their ids sort in" || no "S25z ($RC)"
+wt25 inplace
+WI="$W/W25.worktrees/inplace"
+mkrec "$WI" topic f007 "Lamps at home." "slug: lamps" "under: home"
+RT=$REL
+t W25 git -w inplace commit
+tw "Moves dev on once more." W25 add note --topic network
+t W25 git -w inplace fetch
+CI=$(git -C "$WI" rev-parse HEAD)
+DI=$(git -C "$WI" rev-parse refs/remotes/origin/dev)
+NBI=$(printf -- '---\nid: %s\ntime: %s\nkind: topic\nhost: ww\nslug: bulbs\nunder: home\n---\nBulbs at home.\n' "$(sed -n 's/^id: //p' "$WI/$RT")" "$(sed -n 's/^time: //p' "$WI/$RT")" | git -C "$WI" hash-object -w --stdin)
+GIT_INDEX_FILE="$W/idx25i" git -C "$WI" read-tree "$DI"
+GIT_INDEX_FILE="$W/idx25i" git -C "$WI" update-index --add --cacheinfo "100644,$NBI,$RT"
+mi=$(git -C "$WI" commit-tree "$(GIT_INDEX_FILE="$W/idx25i" git -C "$WI" write-tree)" -p "$DI" -p "$CI" -m "Merge the branch into dev")
+git -C "$WI" update-ref refs/heads/uu/inplace "$mi"
+git -C "$WI" read-tree -u --reset "$mi"
+t W25 check -w inplace
+[ "$RC" = 1 ] && has "add-only" && ok "S25aa a merge that rewrites a record in place is refused, whichever parent comes first" || no "S25aa ($RC)"
+wt25 gitlink
+WG="$W/W25.worktrees/gitlink"
+printf '[submodule "pages/sub"]\n\tpath = pages/sub\n\turl = ../sub\n\tignore = all\n' >"$WG/.gitmodules"
+git -C "$WG" update-index --add --cacheinfo "160000,$(git -C "$WG" rev-parse HEAD),pages/sub"
+hg=$(git -C "$WG" rev-parse HEAD)
+OUT=$(git -C "$WG" commit -q -m 'pages: a submodule' 2>&1)
+r1=$?
+[ "$r1" != 0 ] && has "submodule" && [ "$(git -C "$WG" rev-parse HEAD)" = "$hg" ] && ok "S25ab a submodule entry on one of TopicTree's paths is refused even when git's settings would hide it" || no "S25ab ($r1)"
+git -C "$WG" rm -q --cached pages/sub
+rm -f "$WG/.gitmodules"
+GIT_GLOB_PATHSPECS=1
+GIT_ICASE_PATHSPECS=1
+export GIT_GLOB_PATHSPECS GIT_ICASE_PATHSPECS
+t W25 check -w mirror
+r1=$RC
+unset GIT_GLOB_PATHSPECS GIT_ICASE_PATHSPECS
+[ "$r1" = 0 ] && ok "S25ac git's pathspec settings in the environment change nothing in the checks" || no "S25ac ($r1)"
+tw "A note a rewrite will take out." W25 add note --topic network
+N25=$(g W25 rev-parse HEAD)
+wt25 carry
+mkrec "$W/W25.worktrees/carry" note ca11 "Written on top of the note a rewrite takes out." "topic: network"
+t W25 git -w carry commit
+r0=$RC
+t W25 git -w carry push
+r1=$RC
+git -C "$W/c25.git" update-ref refs/heads/dev "$(git -C "$W/c25.git" rev-parse "$N25^")"
+git -C "$W/c25.git" update-ref refs/pull/7/head "$(git -C "$W/W25.worktrees/carry" rev-parse HEAD)"
+t W25 pr view 7
+[ "$r0" = 0 ] && [ "$r1" = 0 ] && [ "$RC" = 0 ] && has "rewritten" && has "FAIL" && has "removed from the configured branch" &&
+	ok "S25p pr view after a rewrite: the verdict fails a pull request that carries the removed history" || no "S25p ($r0 $r1 $RC)"
+

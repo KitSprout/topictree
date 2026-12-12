@@ -681,43 +681,79 @@ fi
 if [ -z "$why" ]; then pass scenario-must-in-substitution; else fail scenario-must-in-substitution "${why#; }"; fi
 
 # names_in_checks <cases folder>: for each case folder holding a scenario,
-# the literal strings of its has "..." and mhas "..." calls (double- or
-# single-quoted, without a $) that occur in the folder's name, one line each:
-# <case>: <string>. A check whose string the name holds passes on any output
-# that names a path under the case's run folder.
+# the literal strings its checks look for that occur in the folder's name, one
+# line each: <case>: <string>. The strings are those of its has "..." and
+# mhas "..." calls and the patterns of its grep calls (the quoted argument
+# after grep and its options, and each -e "..."), double- or single-quoted,
+# without a $. A check whose string the name holds passes on any output that
+# names a path under the case's run folder.
 names_in_checks() {
 	for nc_s in "$1"/*/scenario; do
 		[ -f "$nc_s" ] || continue
 		nc_d=${nc_s%/scenario}
 		awk -v name="${nc_d##*/}" '
+		# qlit: the quoted string that s starts with (its first character is
+		# the quote), a backslash taking the next character inside double
+		# quotes; QEND is the position after the closing quote
+		function qlit(s,    q, i, ch, lit) {
+			q = substr(s, 1, 1)
+			lit = ""
+			i = 2
+			while (i <= length(s)) {
+				ch = substr(s, i, 1)
+				if (ch == q) break
+				if (q == "\"" && ch == "\\" && i < length(s)) {
+					i++
+					ch = substr(s, i, 1)
+				}
+				lit = lit ch
+				i++
+			}
+			QEND = i + 1
+			return lit
+		}
+		function found(lit) {
+			if (lit != "" && index(lit, "$") == 0 && index(name, lit) > 0) print name ": " lit
+		}
 		{
 			line = $0
 			while (match(line, /(^|[^A-Za-z0-9_])m?has ["'"'"']/)) {
-				q = substr(line, RSTART + RLENGTH - 1, 1)
+				rest = substr(line, RSTART + RLENGTH - 1)
+				found(qlit(rest))
+				line = substr(rest, QEND)
+			}
+			line = $0
+			while (match(line, /(^|[^A-Za-z0-9_])grep[ \t]+/)) {
 				rest = substr(line, RSTART + RLENGTH)
-				lit = ""
-				i = 1
-				while (i <= length(rest)) {
-					ch = substr(rest, i, 1)
-					if (ch == q) break
-					if (q == "\"" && ch == "\\" && i < length(rest)) {
-						i++
-						ch = substr(rest, i, 1)
-					}
-					lit = lit ch
-					i++
+				pat = 0
+				for (;;) {
+					sub(/^[ \t]+/, "", rest)
+					if (rest ~ /^-e[ \t]+["'"'"']/) {
+						sub(/^-e[ \t]+/, "", rest)
+						found(qlit(rest))
+						rest = substr(rest, QEND)
+						pat = 1
+					} else if (rest ~ /^-[^ \t]/) {
+						match(rest, /^-[^ \t]*/)
+						rest = substr(rest, RLENGTH + 1)
+					} else
+						break
 				}
-				line = substr(rest, i + 1)
-				if (lit == "" || index(lit, "$") > 0) continue
-				if (index(name, lit) > 0) print name ": " lit
+				if (!pat && rest ~ /^["'"'"']/) {
+					found(qlit(rest))
+					rest = substr(rest, QEND)
+				}
+				line = rest
 			}
 		}' "$nc_s"
 	done
 }
 
 # scenario-names-not-in-checks: a scratch case named with a word its has (or
-# mhas) looks for is found, a string holding a variable is left out, and no
-# case of the repository's own cases folder (read, not run) is found
+# mhas) looks for is found, and one named with a word one of its grep calls
+# looks for (a piped output's or a file's, after options, or after -e); a
+# string holding a variable is left out; and no case of the repository's own
+# cases folder (read, not run) is found
 d="$S/scen-names"
 rm -rf "$d"
 mkscen "$d" shapes-allow Na <<'EOF2'
@@ -727,11 +763,20 @@ mkscen "$d" kept-words Nb <<'EOF2'
 ! has 'words' && mhas "shapes" && has "kept$x" && ok "Nb one" || no "Nb"
 EOF2
 mkscen "$d" clean-name Nc <<'EOF2'
-has "allow" && has "kept$x" && ok "Nc one" || no "Nc"
+has "allow" && has "kept$x" && grep -q "clean$x" "$W/f" && ok "Nc one" || no "Nc"
+EOF2
+mkscen "$d" filed-under-each Nd <<'EOF2'
+printf '%s\n' "$o1" | grep -q "filed" && grep -q -x -e 'under' -e "each$x" "$W/f" && ok "Nd one" || no "Nd"
+EOF2
+mkscen "$d" note-tally Ne <<'EOF2'
+[ "$r1" = 0 ] && grep -c -F "tally" "$W/f" && printf '%s\n' "$o1" | grep -q -v 'other' && ok "Ne one" || no "Ne"
 EOF2
 why=""
 got=$(names_in_checks "$d")
-want="kept-words: words
+want="filed-under-each: filed
+filed-under-each: under
+kept-words: words
+note-tally: tally
 shapes-allow: allow"
 [ "$got" = "$want" ] || why="$why; on the scratch cases: $(printf '%s' "$got" | tr '\n' '|')"
 got=$(names_in_checks "$BASE/cases")

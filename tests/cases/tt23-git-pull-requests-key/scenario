@@ -1,0 +1,290 @@
+scenario_seed
+# The copy A the earlier sections of the old suite made (their first command
+# on it): a store folder on dev whose remote is the bare repository, not
+# GitHub's; the refusal of setup key below reads that remote.
+t A init --host aa --remote "$W/remote.git" --branch dev
+must [ "$RC" = 0 ]
+must [ "$(g A config --get remote.origin.url)" = "$W/remote.git" ]
+must [ "$(g A symbolic-ref --short HEAD)" = dev ]
+
+echo "== S23 worktrees, topictree git, the whole-tree check, pull requests through gh, the folder's key"
+# The remote's address looks like GitHub's; git reads and writes the bare repository instead.
+git init -q --bare -b main "$W/c23.git"
+g seed push -q "$W/c23.git" main main:dev
+must standin_gh
+must standin_ssh
+mkrec() { # folder kind hex text [header lines]: a record written by hand, as the data README says; sets REL
+	mf=$1
+	mk=$2
+	mx=$3
+	mt=$4
+	shift 4
+	# The store's local time (the seed's zone), without an offset.
+	now=$(TZ=Asia/Taipei date +%Y%m%d%H%M%S)
+	mts=$(printf '%s' "$now" | sed 's/^\(........\)\(......\)$/\1-\2/')
+	mtm=$(printf '%s' "$now" | sed 's/^\(....\)\(..\)\(..\)\(..\)\(..\)\(..\)$/\1-\2-\3T\4:\5:\6/')
+	mym=$(printf '%s' "$now" | sed 's/^\(....\)\(..\).*/\1-\2/')
+	mdd=$(printf '%s' "$now" | sed 's/^......\(..\).*/\1/')
+	MID="$mts-ww-$mx"
+	REL="records/$mym/$mdd/$MID.md"
+	mkdir -p "$mf/records/$mym/$mdd"
+	{
+		printf -- '---\nid: %s\ntime: %s\nkind: %s\nhost: ww\n' "$MID" "$mtm" "$mk"
+		for l in "$@"; do printf '%s\n' "$l"; done
+		printf -- '---\n%s\n' "$mt"
+	} >"$mf/$REL"
+}
+WT="$W/W23.worktrees/fix-readme"
+t W23 init --host ww --remote "$W/c23.git" --branch dev
+g W23 config remote.origin.url https://github.com/o/r.git
+g W23 config url."$W/c23.git".insteadOf https://github.com/o/r.git
+tw "Home network: router and switches." W23 topic add network --under home
+[ "$RC" = 0 ] && ok "S23a0 a copy whose remote reads as GitHub's" || no "S23a0 ($RC)"
+t W23 worktree add fix-readme
+[ "$RC" = 0 ] && [ -d "$WT" ] && [ "$(git -C "$WT" symbolic-ref --short HEAD)" = ww/fix-readme ] &&
+	[ "$(git -C "$WT" rev-parse HEAD)" = "$(git -C "$W/c23.git" rev-parse dev)" ] && ok "S23a worktree add: beside the folder, on branch <host>/<name>, made from the remote's dev" || no "S23a ($RC)"
+t W23 worktree add main
+r1=$RC
+t W23 worktree add fix-readme
+[ "$r1" = 1 ] && [ "$RC" = 1 ] && ok "S23a2 a reserved or taken worktree name is refused" || no "S23a2 ($r1 $RC)"
+printf '\nA line added by hand.\n' >>"$WT/README.md"
+[ -z "$(g W23 config --local --get user.name)" ] && [ -z "$(g W23 config --local --get user.email)" ] &&
+	ok "S23b the store folder's config holds no git identity: TopicTree sets its own on each of its commits" || no "S23b"
+t W23 git -w fix-readme commit -m 'README: add a line'
+msg=$(git -C "$WT" log -1 --format=%B)
+[ "$RC" = 0 ] && [ "$(git -C "$WT" log -1 --format=%s)" = "README: add a line" ] && ! printf '%s\n' "$msg" | grep -q "Written-by" &&
+	[ "$(git -C "$WT" log -1 --format=%an)" = hand ] && ok "S23c a layout change: the summary as its title, the machine's identity, no Written-by" || no "S23c ($RC)"
+mkrec "$WT" note a001 "Router firmware checked by hand." "topic: network"
+NOTE=$REL
+t W23 git -w fix-readme commit
+msg=$(git -C "$WT" log -1 --format=%B)
+[ "$RC" = 0 ] && [ "$(git -C "$WT" log -1 --format=%s)" = "note network: Router firmware checked by hand" ] &&
+	printf '%s\n' "$msg" | grep -q -x "Op: note" && printf '%s\n' "$msg" | grep -q -x "Topic: network" &&
+	printf '%s\n' "$msg" | grep -q -x "Record: $NOTE" && ! printf '%s\n' "$msg" | grep -q "Written-by" && ok "S23d a hand record: its title and lines from the record, by the convention" || no "S23d ($RC)"
+mkrec "$WT" note a002 "Switch firmware checked by hand." "topic: network"
+R2=$REL
+mkrec "$WT" note a003 "Access point firmware checked by hand." "topic: network"
+R3=$REL
+t W23 git -w fix-readme commit
+r1=$RC
+o1=$OUT
+t W23 git -w fix-readme commit -- "$R2"
+r2=$RC
+t W23 git -w fix-readme commit -- "$R3"
+[ "$r1" = 1 ] && printf '%s\n' "$o1" | grep -q "one operation per commit" && [ "$r2" = 0 ] && [ "$RC" = 0 ] && clean_copy W23.worktrees/fix-readme && ok "S23e two records at once are refused; one at a time with -- <path> goes in" || no "S23e ($r1 $r2 $RC)"
+mkdir -p "$WT/pages"
+printf '# Network\n\n## What it is\nThe home network.\n' >"$WT/pages/network.md"
+t W23 git -w fix-readme commit
+r1=$RC
+mkrec "$WT" change a004 "First page for the network." "topic: network" "page: pages/network.md"
+t W23 git -w fix-readme commit
+[ "$r1" = 1 ] && [ "$RC" = 0 ] && [ "$(git -C "$WT" log -1 --format=%s)" = "page network: First page for the network" ] &&
+	[ "$(git -C "$WT" diff-tree --no-commit-id --name-only -r HEAD | sort | tr '\n' ' ')" = "pages/network.md $REL " ] && ok "S23f a page goes in only with its change record, in one commit" || no "S23f ($r1 $RC)"
+t W23 check -w fix-readme
+[ "$RC" = 0 ] && has "passes" && ok "S23g topictree check passes the branch as a whole" || no "S23g ($RC)"
+t W23 git -w fix-readme push
+[ "$RC" = 0 ] && [ "$(git -C "$W/c23.git" rev-parse ww/fix-readme 2>/dev/null)" = "$(git -C "$WT" rev-parse HEAD)" ] &&
+	[ "$(git -C "$W/c23.git" rev-parse dev)" != "$(git -C "$WT" rev-parse HEAD)" ] && ok "S23h push: the worktree's branch goes to the remote, dev untouched" || no "S23h ($RC)"
+OUT=$(git -C "$WT" push -q origin HEAD:refs/heads/dev 2>&1)
+r1=$?
+o1=$OUT
+OUT=$(git -C "$WT" push -q origin HEAD:refs/tags/v1 2>&1)
+r2=$?
+o2=$OUT
+OUT=$(git -C "$WT" push -q origin :refs/heads/ww/fix-readme 2>&1)
+r3=$?
+o3=$OUT
+OUT=$(git -C "$WT" push -q -f origin HEAD~1:refs/heads/ww/fix-readme 2>&1)
+r4=$?
+o4=$OUT
+OUT=$(git -C "$WT" push -q origin HEAD:refs/heads/zz/theirs 2>&1)
+r5=$?
+[ "$r1" != 0 ] && printf '%s\n' "$o1" | grep -q "does not push to dev" && [ "$r2" != 0 ] && printf '%s\n' "$o2" | grep -q "only branches" &&
+	[ "$r3" != 0 ] && printf '%s\n' "$o3" | grep -q "may be deleted" && [ "$r4" != 0 ] && printf '%s\n' "$o4" | grep -q "fast-forward" &&
+	[ "$r5" != 0 ] && has "only its own branches" && ok "S23i the worktree gate refuses dev, a tag, deleting an unmerged branch, a rewind and another machine's branch" || no "S23i ($r1 $r2 $r3 $r4 $r5)"
+printf 'An edit without a check-in.\n' >>"$WT/pages/network.md"
+git -C "$WT" commit -qam 'page edited by plain git, no change record'
+OUT=$(git -C "$WT" push -q origin HEAD:refs/heads/ww/fix-readme 2>&1)
+r1=$?
+t W23 check -w fix-readme
+[ "$r1" != 0 ] && printf '%s\n' "$OUT" | grep -q "change record" && [ "$RC" = 1 ] && ok "S23i2 a page changed without its change record is refused by the worktree gate and by topictree check" || no "S23i2 ($r1 $RC)"
+git -C "$WT" reset -q --hard HEAD~1
+ln -s /etc/hostname "$WT/lists/link.md"
+t W23 git -w fix-readme commit -m 'a link'
+r1=$RC
+o1=$OUT
+rm -f "$WT/lists/link.md"
+[ "$r1" = 1 ] && printf '%s\n' "$o1" | grep -q "symbolic link" && clean_copy W23.worktrees/fix-readme && ok "S23i3 a symbolic link on one of TopicTree's paths is refused, and the refusal puts the index back" || no "S23i3 ($r1)"
+t W23 init --host ww --gh /bin/sh
+r1=$RC
+TOPICTREE_GH="$W/bin/gh"
+export TOPICTREE_GH
+t W23 init --host ww
+[ "$r1" = 1 ] && [ "$RC" = 0 ] && has "gh for topictree pr: $W/bin/gh (TOPICTREE_GH)" && ok "S23j0 no topictree option chooses the gh program; the user's variable or config file does" || no "S23j0 ($r1 $RC)"
+tw "$(printf 'README and network notes\n\nAdds a line, notes and the first page.\n\n🤖 Written by an AI assistant (test).')" W23 pr create fix-readme
+[ "$RC" = 0 ] && has "pull/1" && grep -q -F -e "pr create --repo github.com/o/r --base dev --head ww/fix-readme --title README and network notes --body-file" "$W/gh.log" &&
+	! grep -q "merge" "$W/gh.log" && ! grep -q "worktrees" "$W/gh.dirs" && ok "S23j pr create: checked, pushed, gh on the folder's repository, run from the folder, base dev; nothing merged" || no "S23j ($RC)"
+tw "$(printf 'x\n\nno disclosure')" W23 pr create fix-readme
+has "disclosure line" && ok "S23j2 a description without the disclosure line is noted, not refused" || no "S23j2 ($RC)"
+t W23 pr list
+[ "$RC" = 0 ] && has "ww/fix-readme" && grep -q -F -e "pr list --repo github.com/o/r --base dev" "$W/gh.log" && ok "S23k pr list on the folder's repository and branch" || no "S23k ($RC)"
+git -C "$W/c23.git" update-ref refs/pull/1/head "$(git -C "$WT" rev-parse HEAD)"
+t W23 pr view 1
+r1=$RC
+o1=$OUT
+git clone -q -b ww/fix-readme "$W/c23.git" "$W/bad23"
+cfg bad23
+printf 'changed\n' >>"$W/bad23/$NOTE"
+g bad23 commit -qam 'a record changed in place'
+g bad23 push -q origin HEAD:refs/pull/2/head
+t W23 pr view 2
+[ "$r1" = 0 ] && printf '%s\n' "$o1" | grep -q "advisory.*pass" && [ "$RC" = 0 ] && has "FAIL" && has "add-only" &&
+	! git -C "$W/W23" rev-parse -q --verify refs/topictree/pr-2 >/dev/null && ok "S23l pr view: gh's text, then an advisory verdict on the pull request's commits" || no "S23l ($r1 $RC)"
+tw "A note written in the folder meanwhile." W23 add note --topic network
+t W23 git -w fix-readme pull
+[ "$RC" = 0 ] && has "Merged dev into ww/fix-readme" && git -C "$WT" merge-base --is-ancestor "$(git -C "$W/c23.git" rev-parse dev)" HEAD && ok "S23m pull brings the configured branch into the worktree's branch" || no "S23m ($RC)"
+t W23 git -w fix-readme merge --abort
+r1=$RC
+t W23 git -w fix-readme merge main
+[ "$r1" = 1 ] && [ "$RC" = 1 ] && has "only the configured branch" && ok "S23m2 merge takes only the configured branch; --abort only a merge topictree began" || no "S23m2 ($r1 $RC)"
+t W23 git -w fix-readme push
+git clone -q -b dev "$W/c23.git" "$W/merge23"
+cfg merge23
+g merge23 merge -q --no-ff -m "Merge pull request #1 from o/ww/fix-readme" origin/ww/fix-readme
+g merge23 push -q origin dev
+t W23 worktree remove fix-readme
+[ "$RC" = 0 ] && has "merged" && [ ! -d "$WT" ] && ! git -C "$W/c23.git" rev-parse -q --verify refs/heads/ww/fix-readme >/dev/null &&
+	! g W23 rev-parse -q --verify refs/heads/ww/fix-readme >/dev/null && [ -z "$(g W23 config --get-regexp '^branch\.ww/fix-readme\.' 2>/dev/null)" ] &&
+	ok "S23n worktree remove after the merge: the folder, the branch here and on the remote, and its settings go" || no "S23n ($RC)"
+t W23 sync
+printf '\n## Current setup\nOne router.\n' >>"$W/W23/pages/network.md"
+tw "Added the current setup." W23 git commit
+[ "$RC" = 0 ] && [ "$(g W23 log -1 --format=%s)" = "checkin pages/network.md: Added the current setup" ] && g W23 log -1 --format=%B | grep -q -x "Written-by: topictree" &&
+	[ "$(git -C "$W/c23.git" rev-parse dev)" = "$(g W23 rev-parse HEAD)" ] && ok "S23o in the folder, topictree git commit checks the edited page in and pushes" || no "S23o ($RC)"
+t W23 git log --oneline -3
+r1=$RC
+t W23 git status -s
+r2=$RC
+t W23 git log --output=/tmp/x
+r3=$RC
+t W23 git branch -D dev
+r4=$RC
+t W23 git diff --no-index a b
+r5=$RC
+t W23 git -c core.pager=sh log
+r6=$RC
+t W23 git merge
+r7=$RC
+t W23 git push
+[ "$r1" = 0 ] && [ "$r2" = 0 ] && [ "$r3" = 1 ] && [ "$r4" = 1 ] && [ "$r5" = 1 ] && [ "$r6" = 1 ] && [ "$r7" = 1 ] && [ "$RC" = 0 ] && has "sync: " && ok "S23p reads pass; refused forms refused; in the folder push is a sync and merge is refused" || no "S23p ($r1 $r2 $r3 $r4 $r5 $r6 $r7 $RC)"
+t W23 worktree add second
+[ "$RC" = 0 ] && ! has "identity" && [ -z "$(g W23 config --local --get extensions.worktreeConfig)" ] && [ -z "$(g W23 config --local --get user.name)" ] &&
+	ok "S23q0 a new worktree gets no identity of its own and the folder none: hand commits there carry the machine's" || no "S23q0 ($RC)"
+printf 'more\n' >>"$W/W23.worktrees/second/README.md"
+OUT=$(GIT_DIR="$W/A/.git" CLAUDE_CODE_SESSION_ID= TT_STORE_DIR="$W/W23" $TSH "$TT" git -w second status -s 2>&1 </dev/null)
+case "$OUT" in *README.md*) ok "S23q GIT_DIR in the environment does not redirect topictree git" ;; *) no "S23q ($OUT)" ;; esac
+OUT=$(cd "$W/W23.worktrees/second" && CLAUDE_CODE_SESSION_ID= TT_STORE_DIR="$W/W23" $TSH "$TT" git status -s 2>&1 </dev/null)
+case "$OUT" in *README.md*) ok "S23q2 started inside a worktree, topictree git acts on that worktree" ;; *) no "S23q2 ($OUT)" ;; esac
+git -C "$W/W23.worktrees/second" commit -qam 'work not merged'
+printf 'not committed\n' >>"$W/W23.worktrees/second/README.md"
+t W23 worktree remove second
+r1=$RC
+t W23 worktree remove second --force
+[ "$r1" = 1 ] && [ "$RC" = 0 ] && has "not merged" && [ ! -d "$W/W23.worktrees/second" ] && g W23 rev-parse -q --verify refs/heads/ww/second >/dev/null && ok "S23r uncommitted changes need --force; an unmerged branch is kept" || no "S23r ($r1 $RC)"
+t W23 status
+[ "$RC" = 0 ] && has "branches with commits on no remote branch" && has "  ww/second (1 commit" && ok "S23r2 status lists the branch worktree remove kept, whose commit is on no remote branch" || no "S23r2 ($RC)"
+t A setup key
+[ "$RC" = 1 ] && has "GitHub remote" && ok "S23s setup key refuses a remote that is not GitHub's" || no "S23s ($RC)"
+t W23 worktree add third
+mkrec "$W/W23.worktrees/third" topic b001 "$(printf 'The wired network.\nA second line.')" "slug: lan" "under: home"
+mkrec "$W/W23.worktrees/third" note b002 "A note on a topic that does not exist." "topic: nosuch"
+t W23 git -w third commit -- "$REL"
+r0=$RC
+o0=$OUT
+# The same record committed with the hooks skipped: the branch check is the
+# second line.
+git -C "$W/W23.worktrees/third" add -- "$REL"
+git -C "$W/W23.worktrees/third" commit -q --no-verify -m 'note nosuch: committed with the hooks skipped' -- "$REL"
+t W23 check -w third
+[ "$r0" = 1 ] && printf '%s\n' "$o0" | grep -q "'nosuch' is not in the store's tree" && printf '%s\n' "$o0" | grep -q "Nothing committed" &&
+	[ "$RC" = 1 ] && has "'nosuch' is not in the store's tree" &&
+	ok "S23u a hand record on an unknown topic is refused at the commit, and by the branch check when the hooks were skipped" || no "S23u ($r0 $RC)"
+t W23 worktree remove third --force
+t W23 worktree add fourth
+mkrec "$W/W23.worktrees/fourth" topic b003 "$(printf 'The wired network.\nA second line.')" "slug: lan" "under: home"
+t W23 git -w fourth commit
+[ "$RC" = 1 ] && has "a topic's description is one line" && ! has "page.." && ok "S23u2 a hand topic record of more than one line is refused at the commit" || no "S23u2 ($RC)"
+t W23 worktree remove fourth --force
+t W23 worktree add fifth
+W5="$W/W23.worktrees/fifth"
+mkrec "$W5" note b004 "A note in the fifth worktree." "topic: network"
+t W23 git -w fifth commit
+want=$(git -C "$W5" rev-parse HEAD)
+git init -q "$W/other23"
+cfg other23
+g other23 commit -q --allow-empty -m 'another repository'
+printf 'gitdir: %s/other23/.git\n' "$W" >"$W5/.git"
+t W23 git -w fifth log --format=%H -1
+r1=$RC
+o1=$OUT
+t W23 git -w fifth status -s
+[ "$r1" = 0 ] && printf '%s\n' "$o1" | grep -q "$want" && [ "$(g other23 log --format=%s -1)" = "another repository" ] &&
+	ok "S23v a worktree's .git file, rewritten to point elsewhere, is not followed: topictree uses the folder's own record of it" || no "S23v ($r1)"
+printf 'gitdir: %s\n' "$(g W23 rev-parse --absolute-git-dir)/worktrees/fifth" >"$W5/.git"
+tw "A note that moves dev on." W23 add note --topic network
+t W23 git -w fifth pull
+r1=$RC
+git -C "$W5" -c user.name="TopicTree ww" -c user.email=ww@topictree.invalid commit -q --allow-empty -m 'a hand commit under the default identity of TopicTree'
+t W23 git -w fifth push
+[ "$r1" = 0 ] && [ "$(git -C "$W5" log -1 --format=%an HEAD~1)" = hand ] && [ "$RC" = 0 ] &&
+	ok "S23w a merge in a worktree carries the machine's identity, and the worktree gate no longer refuses TopicTree's identity on hand commits" || no "S23w ($r1 $RC)"
+t W23 worktree remove fifth --force
+printf '\n## Rules and limits\nNone yet.\n' >>"$W/W23/pages/network.md"
+printf 'no title line\n' >"$W/W23/pages/broken.md"
+h0=$(g W23 rev-parse HEAD)
+tw "Two pages at once." W23 git commit
+[ "$RC" = 1 ] && [ "$(g W23 rev-parse HEAD)" = "$h0" ] && ok "S23x two pages, one of them malformed: nothing is written" || no "S23x ($RC)"
+rm -f "$W/W23/pages/broken.md"
+g W23 checkout -q -- pages/network.md
+if command -v ssh-keygen >/dev/null 2>&1; then
+	OLDPATH=$PATH
+	PATH="$W/bin:$PATH"
+	export PATH
+	# An SSH command in the environment that GitHub's stand-in would accept with
+	# any key: topictree drops it, so the folder's key alone is tried.
+	GIT_SSH_COMMAND="$W/bin/ssh-any"
+	export GIT_SSH_COMMAND
+	t W23 setup key
+	r1=$RC
+	o1=$OUT
+	unset GIT_SSH_COMMAND
+	k="$W/W23.key/id_ed25519"
+	mode=$(ls -l "$k" 2>/dev/null | cut -c1-10)
+	cut -d' ' -f1,2 "$k.pub" >"$W/gh-keys"
+	t W23 setup key
+	r2=$RC
+	o2=$OUT
+	printf '%s rw\n' "$(cut -d' ' -f1,2 "$k.pub")" >"$W/gh-keys"
+	[ "$r1" = 3 ] && printf '%s\n' "$o1" | grep -q "settings/keys/new" && printf '%s\n' "$o1" | grep -q "ssh-ed25519 " && [ "$mode" = "-rw-------" ] &&
+		[ "$(g W23 config remote.origin.url)" = https://github.com/o/r.git ] && ok "S23t1 a new key: refused until GitHub has it (an SSH command in the environment does not count); the public key and the page are printed; the store folder keeps its credential" || no "S23t1 ($r1 $mode)"
+	[ "$r2" = 3 ] && printf '%s\n' "$o2" | grep -q "Allow write access" && ok "S23t2 a key without write access: said so, still not used" || no "S23t2 ($r2)"
+	t W23 setup key
+	r3=$RC
+	tw "Pushed with the folder's key." W23 add note --topic network
+	r4=$RC
+	t W23 status
+	[ "$r3" = 0 ] && [ "$r4" = 0 ] && [ "$(g W23 config remote.origin.url)" = git@github.com:o/r.git ] && g W23 config core.sshCommand | grep -q "id_ed25519" &&
+		has "credential: the folder's key" && grep -q -F "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" "$W/W23.key/known_hosts" &&
+		ok "S23t3 once GitHub has it with write access, the store folder pushes with the folder's key only" || no "S23t3 ($r3 $r4)"
+	t W23 setup key
+	[ "$RC" = 0 ] && has "Reusing the folder's key" && has "pushes with the folder's key only" &&
+		ok "S23t4 a second setup key reuses the folder's key" || no "S23t4 ($RC)"
+	PATH=$OLDPATH
+	export PATH
+else
+	skip S23t1 "no ssh-keygen here"
+	skip S23t2 "no ssh-keygen here"
+	skip S23t3 "no ssh-keygen here"
+	skip S23t4 "no ssh-keygen here"
+fi
+
