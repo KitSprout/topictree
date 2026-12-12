@@ -852,7 +852,7 @@ func (f *File) RenderOld() (text string, dropped []string) {
 		switch {
 		case s.Command != "" && n == "main" && unnamedMain:
 			// 0.13.x reads cmd.=<word> as a store named "" and refuses it
-			dropped = append(dropped, `[store "main"] command `+s.Command+` (0.13 gives store main, saved without a name, no short command of its own; topictree and tt reach it)`)
+			dropped = append(dropped, `[store "main"] command `+s.Command+` (0.13 gives store main, saved without a name, no short command of its own; `+s.Command+` stays and runs as topictree, which reaches store main, as tt does)`)
 		case s.Command != "":
 			ls = append(ls, "cmd."+n+"="+s.Command)
 		}

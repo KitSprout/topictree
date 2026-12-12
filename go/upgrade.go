@@ -241,7 +241,10 @@ func (u upgradeRun) run() int {
 		backupDir = upgradeBackup()
 	}
 	oldConfig := ""
+	var links []string
 	if rollback && versionLess(to, sectionedFrom) {
+		// read first: the 0.13 format can leave a short command out
+		links = shortCmdWords()
 		oldConfig = downgradeConfig(to)
 	}
 	aside, err := swapProgram(staged, target)
@@ -249,7 +252,7 @@ func (u upgradeRun) run() int {
 		program := "It is unchanged"
 		if errors.Is(err, upgrade.ErrNotPutBack) {
 			// Windows: the old program was moved aside and could not be put back
-			program = fmt.Sprintf("%s is missing now: the old program is %s; rename it back to %s, or run the installer: %s", target, aside, filepath.Base(target), installerCmd)
+			program = fmt.Sprintf("%s is missing now: the old program is %s; rename it back to %s (in cmd or PowerShell: move \"%s\" \"%s\"), or run the installer in Git Bash: %s", target, aside, filepath.Base(target), aside, target, installerCmd)
 		}
 		if oldConfig != "" {
 			rerr := userconf.UndoDowngrade(oldConfig)
@@ -257,7 +260,7 @@ func (u upgradeRun) run() int {
 			case errors.Is(rerr, userconf.ErrRewritten):
 				die("the program was not replaced: %v. %s; the config file was written again since, in the format this topictree reads, and is left as it is (%s holds the file from before the rollback).", err, program, oldConfig)
 			case rerr != nil:
-				die("the program was not replaced: %v. %s; the config file could not be put back (%v) and is in the 0.13 format now, which this topictree reads as well and converts again at its next write, without the settings that format has no place for: copy %s over %s to have them back.", err, program, rerr, oldConfig, userconf.Path())
+				die("the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s holds the file from before the rollback: look at %s before copying that over it.", err, program, rerr, oldConfig, userconf.Path())
 			}
 			die("the program was not replaced: %v. %s; the config file is as it was (%s holds a copy).", err, program, oldConfig)
 		}
@@ -275,7 +278,7 @@ func (u upgradeRun) run() int {
 		say("The old program was moved to %s.", aside)
 	}
 	if rollback {
-		return finishRollback(rollbackRun{target: target, to: to, src: src, data: data, aside: aside, backup: backupDir})
+		return finishRollback(rollbackRun{target: target, to: to, src: src, data: data, aside: aside, backup: backupDir, links: links})
 	}
 	return finishAfterSwap(target)
 }
@@ -878,10 +881,13 @@ func downgradeConfig(to string) string {
 
 // rollbackRun is what a rollback finishes with once the program is replaced:
 // the program file, the version it holds now, that version's source sum, the
-// bytes downloaded, the old program's aside (Windows) and the backup folder.
+// bytes downloaded, the old program's aside (Windows), the backup folder and,
+// for 0.13.x, the short-command words read before the config file was
+// written in its format.
 type rollbackRun struct {
 	target, to, src, aside, backup string
 	data                           []byte
+	links                          []string
 }
 
 // finishRollback finishes a rollback in this, the newer, program. The skill
@@ -912,7 +918,7 @@ func finishRollback(r rollbackRun) (code int) {
 	}()
 	failed := rollbackStores(r)
 	if windowsLinks {
-		rollbackLinks(r.target, r.to)
+		rollbackLinks(r.target, r.to, r.links)
 	}
 	if r.aside != "" {
 		say("The old program was moved to %s; topictree %s does not remove it, so delete it by hand once nothing runs it.", r.aside, r.to)
@@ -990,11 +996,12 @@ func rollbackDeinit(s storeEntry, stores int) string {
 	return "deinit --store " + s.name
 }
 
-// rollbackLinks renews, on Windows, the short commands that are hard links
-// to the program the rollback replaced, so that they run target; a symbolic
-// link leads to target's path and needs nothing.
-func rollbackLinks(target, to string) {
-	for _, w := range shortCmdWords() {
+// rollbackLinks renews, on Windows, the short commands of words (read before
+// the config file was written in the 0.13 format, which can leave one out)
+// that are hard links to the program the rollback replaced, so that they run
+// target; a symbolic link leads to target's path and needs nothing.
+func rollbackLinks(target, to string, words []string) {
+	for _, w := range words {
 		f := cmdFile(w)
 		fi, err := os.Lstat(f)
 		if err != nil || !fi.Mode().IsRegular() || samePathFile(f, target) || !isTopicTreeBinary(f) {

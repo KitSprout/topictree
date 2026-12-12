@@ -82,25 +82,28 @@ func TestSwapWindowsAsideNamesBounded(t *testing.T) {
 }
 
 // failRename makes the renames of the staged file onto target fail the first
-// n times (all of them for n < 0), and the put-back of an aside onto target
-// fail when back is false.
-func failRename(t *testing.T, staged, target string, n int, back bool) *int {
+// n times, and the put-backs of an aside onto target the first back times
+// (all of them for a count < 0). It counts both.
+func failRename(t *testing.T, staged, target string, n, back int) (in, putBack *int) {
 	t.Helper()
-	calls := 0
+	ins, backs := 0, 0
 	rename = func(from, to string) error {
 		switch {
 		case from == staged && to == target:
-			calls++
-			if n < 0 || calls <= n {
+			ins++
+			if n < 0 || ins <= n {
 				return errors.New("held by another program")
 			}
-		case to == target && !back:
-			return errors.New("held by another program")
+		case to == target:
+			backs++
+			if back < 0 || backs <= back {
+				return errors.New("held by another program")
+			}
 		}
 		return os.Rename(from, to)
 	}
 	t.Cleanup(func() { rename = os.Rename })
-	return &calls
+	return &ins, &backs
 }
 
 // The staged program held for a moment, as a virus scanner does right after
@@ -113,7 +116,7 @@ func TestSwapWindowsRetriesRenameIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	calls := failRename(t, staged, target, 2, true)
+	calls, _ := failRename(t, staged, target, 2, 0)
 	aside, err := Swap(staged, target)
 	if err != nil || aside != target+".old" || *calls != 3 {
 		t.Fatalf("Swap gave %q %v after %d tries", aside, err, *calls)
@@ -134,10 +137,10 @@ func TestSwapWindowsNotPutBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	calls := failRename(t, staged, target, -1, false)
+	calls, backs := failRename(t, staged, target, -1, -1)
 	aside, err := Swap(staged, target)
-	if !errors.Is(err, ErrNotPutBack) || aside != target+".old" || *calls != 5 {
-		t.Fatalf("Swap gave %q %v after %d tries", aside, err, *calls)
+	if !errors.Is(err, ErrNotPutBack) || aside != target+".old" || *calls != 5 || *backs != 5 {
+		t.Fatalf("Swap gave %q %v after %d tries and %d put-backs", aside, err, *calls, *backs)
 	}
 	if _, err := os.Lstat(target); err == nil {
 		t.Error("target is there")
@@ -157,10 +160,30 @@ func TestSwapWindowsPutBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	failRename(t, staged, target, -1, true)
+	failRename(t, staged, target, -1, 0)
 	aside, err := Swap(staged, target)
 	if err == nil || errors.Is(err, ErrNotPutBack) || aside != "" {
 		t.Fatalf("Swap gave %q %v", aside, err)
+	}
+	if b, _ := os.ReadFile(target); string(b) != "old" {
+		t.Errorf("target holds %q", b)
+	}
+}
+
+// The old program held for a moment when it is put back, as by the scanner
+// that failed the move in: putting it back is tried again, and it succeeds.
+func TestSwapWindowsRetriesPutBack(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "topictree.exe")
+	os.WriteFile(target, []byte("old"), 0o755)
+	staged, err := Stage(target, []byte("new"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, backs := failRename(t, staged, target, -1, 2)
+	aside, err := Swap(staged, target)
+	if err == nil || errors.Is(err, ErrNotPutBack) || aside != "" || *backs != 3 {
+		t.Fatalf("Swap gave %q %v after %d put-backs", aside, err, *backs)
 	}
 	if b, _ := os.ReadFile(target); string(b) != "old" {
 		t.Errorf("target holds %q", b)

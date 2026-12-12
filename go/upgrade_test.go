@@ -1291,7 +1291,8 @@ func TestUpgradeSwapNotPutBack(t *testing.T) {
 			aside := b.target + ".old"
 			if code != 1 || strings.Contains(out, "unchanged") || !strings.Contains(out, b.target+" is missing now") ||
 				!strings.Contains(out, "the old program is "+aside) || !strings.Contains(out, "rename it back to "+filepath.Base(b.target)) ||
-				!strings.Contains(out, installerCmd) || !strings.Contains(out, c.config) {
+				!strings.Contains(out, `in cmd or PowerShell: move "`+aside+`" "`+b.target+`"`) ||
+				!strings.Contains(out, "run the installer in Git Bash: "+installerCmd) || !strings.Contains(out, c.config) {
 				t.Errorf("upgrade gave %d %q", code, out)
 			}
 			if b, err := os.ReadFile(aside); err != nil || string(b) != "the old program\n" {
@@ -1318,6 +1319,26 @@ func TestRollbackSwapFailsConfigRewritten(t *testing.T) {
 	b.unchanged(t)
 	if c := configText(t); !strings.Contains(c, "[store") {
 		t.Errorf("the config file written since was changed:\n%s", c)
+	}
+}
+
+// When the config file cannot be put back after a failed swap (here a folder
+// stands in its place), the message says only what is known: it may be in
+// the 0.13 format, and the backup holds the file from before the rollback, to
+// look at before copying it over the config file.
+func TestRollbackSwapFailsConfigNotPutBack(t *testing.T) {
+	b, _, _ := rollbackBench(t, "0.14.1", "0.13.9")
+	t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "config-unreadable")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	backup := filepath.Join(backupParent(), "config-before-downgrade")
+	if code != 1 || !strings.Contains(out, "the config file could not be put back (") || !strings.Contains(out, "may be in the 0.13 format") ||
+		!strings.Contains(out, backup+" holds the file from before the rollback") || !strings.Contains(out, "look at "+userconf.Path()+" before copying") ||
+		strings.Contains(out, "is in the 0.13 format now") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	b.unchanged(t)
+	if !exists(backup) {
+		t.Error("the backup is gone")
 	}
 }
 
@@ -1415,6 +1436,43 @@ func TestRollbackSaysWhatItLeaves(t *testing.T) {
 		}
 		if !exists(filepath.Join(linked, "VERSION")) {
 			t.Error("the folder the link leads to was changed")
+		}
+	}
+}
+
+// A rollback to 0.13.x with store main the only store leaves its short command
+// out of the 0.13 config file, but its file is still renewed with the others
+// where short commands are hard links: left on this program, it would convert
+// the config file back at its next write.
+func TestRollbackRenewsLeftOutShortCommand(t *testing.T) {
+	windowsLinks = true
+	t.Cleanup(func() { windowsLinks = runtime.GOOS == "windows" })
+	b := newUpgradeBench(t, "0.14.1", "0.14.1", "0.13.9")
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv("TT_TEST_LINK_DIR", t.TempDir())
+	store := finishStore(t, "main")
+	if _, err := userconf.Update(func(f *userconf.File) error {
+		f.PutStore(userconf.Store{Name: "main", Folder: store, Command: "tm"})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"tt", "tm"} {
+		putTestFile(t, cmdFile(w), testMarker+" the program before\n")
+	}
+	out, errOut, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	if !b.holds(t, b.rel.assets["0.13.9"]) {
+		t.Fatalf("upgrade gave %d %q %q", code, out, errOut)
+	}
+	if c := configText(t); strings.Contains(c, "=tm\n") {
+		t.Errorf("the 0.13 config file names tm:\n%s", c)
+	}
+	if !strings.Contains(out, "command tm (") || !strings.Contains(out, "tm stays and runs as topictree") {
+		t.Errorf("the left-out short command is not said:\n%s", out)
+	}
+	for _, w := range []string{"tt", "tm"} {
+		if !samePathFile(cmdFile(w), b.target) {
+			t.Errorf("the command %s was not renewed to the program:\n%s", w, out)
 		}
 	}
 }

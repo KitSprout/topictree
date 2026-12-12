@@ -16,7 +16,8 @@ import (
 // TT_TEST_UPGRADE_SWAP_FAIL makes the swap fail: 1 as if the system refused
 // it, not-put-back as when the old program was moved aside and could not be
 // put back (Windows), config-rewritten after writing the config file again
-// in the sectioned format.
+// in the sectioned format, config-unreadable after putting a folder in the
+// config file's place.
 func init() {
 	upgradeTargetHook = func() string { return os.Getenv("TT_TEST_UPGRADE_TARGET") }
 	upgradeNoFinishHook = func() bool { return os.Getenv("TT_TEST_UPGRADE_NO_FINISH") == "1" }
@@ -32,6 +33,14 @@ func init() {
 			return aside, fmt.Errorf("%w (the swap was made to fail for a test)", upgrade.ErrNotPutBack)
 		case "config-rewritten":
 			if _, err := userconf.Convert(); err != nil {
+				return "", err
+			}
+			return "", errors.New("the swap was made to fail for a test")
+		case "config-unreadable":
+			if err := os.Remove(userconf.Path()); err != nil {
+				return "", err
+			}
+			if err := os.Mkdir(userconf.Path(), 0o755); err != nil {
 				return "", err
 			}
 			return "", errors.New("the swap was made to fail for a test")

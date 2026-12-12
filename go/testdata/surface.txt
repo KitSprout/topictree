@@ -6292,6 +6292,7 @@ init:
     .old
     %w (the swap was made to fail for a test)
     config-rewritten
+    config-unreadable
 initClaude3:
     settings.json
     %s
@@ -11487,9 +11488,9 @@ upgradeRun.run:
     cannot download topictree %s: %v. The program is unchanged. Nothing written.
     cannot write the new program beside %s: %v. The program is unchanged. Nothing written.
     It is unchanged
-    %s is missing now: the old program is %s; rename it back to %s, or run the installer: %s
+    %s is missing now: the old program is %s; rename it back to %s (in cmd or PowerShell: move "%s" "%s"), or run the installer in Git Bash: %s
     the program was not replaced: %v. %s; the config file was written again since, in the format this topictree reads, and is left as it is (%s holds the file from before the rollback).
-    the program was not replaced: %v. %s; the config file could not be put back (%v) and is in the 0.13 format now, which this topictree reads as well and converts again at its next write, without the settings that format has no place for: copy %s over %s to have them back.
+    the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s holds the file from before the rollback: look at %s before copying that over it.
     the program was not replaced: %v. %s; the config file is as it was (%s holds a copy).
     the program was not replaced: %v. %s.
     Replaced %s with topictree %s (it was topictree %s).
@@ -11564,7 +11565,8 @@ userconf.File.RenderOld:
     store_dir=
     store.
     [store "main"] command 
-     (0.13 gives store main, saved without a name, no short command of its own; topictree and tt reach it)
+     (0.13 gives store main, saved without a name, no short command of its own; 
+     stays and runs as topictree, which reaches store main, as tt does)
     cmd.
     [store "
     "] confirm_commands
