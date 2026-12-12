@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -197,9 +198,11 @@ func (m *usageMachine) store(name string, files map[string]string) string {
 	m.git("init", "-q", "--bare", "-b", "dev", bare)
 	m.git("init", "-q", "-b", "dev", seed)
 	all := map[string]string{
-		"topictree.yaml":  "format: 3\nowners: [owner@example.com]\nname: " + name + "\npaths:\n  'Guides/': {route: ask}\n",
+		"topictree.yaml":  "format: 3\nowners: [owner@example.com]\nname: " + name + "\npaths:\n  'Guides/': {route: ask}\n  'records/': {kind: record}\n  'lists/': {kind: list}\n",
 		"topics/home.md":  "# Home\n",
 		"Guides/howto.md": "# How to\n",
+		"lists/area.md":   "- home: The house.\n",
+		"lists/owner.md":  "- owner: The owner.\n",
 	}
 	for p, s := range files {
 		all[p] = s
@@ -588,15 +591,21 @@ func TestUsageInternalChildrenSilent(t *testing.T) {
 	needUsageShell(t)
 	m := newUsageMachine(t)
 	m.store("work", map[string]string{"commands.yaml": usageCommands})
-	m.store("home", map[string]string{"topics/garden.md": "# Garden\n"})
+	m.store("home", map[string]string{"lists/area.md": "- garden: The garden.\n"})
 	m.setLog("usage = on\n")
-	if added, code := m.call("a text", nil, "add", "note", "--topic", "garden", "--store", "work"); len(added) != 1 || code != 1 || added[0].Store != "work" {
+	n := len(m.entries())
+	_, errOut, code := m.run("a text", nil, "add", "note", "--topic", "garden", "--store", "work")
+	if added := m.entries()[n:]; len(added) != 1 || code != 1 || added[0].Store != "work" {
 		t.Errorf("a refused add with two stores: exit %d, lines %+v", code, added)
+	}
+	if !strings.Contains(errOut, "home") { // the look into the other store ran
+		t.Errorf("the refusal does not name the store that has the topic: %s", errOut)
 	}
 	if added, _ := m.call("", nil, "status", "--store", "all"); len(added) != 1 || added[0].Store != "all" || !reflect.DeepEqual(added[0].Flags, []string{"--store"}) {
 		t.Errorf("status --store all: lines %+v", added)
 	}
-	added, code := m.call("", nil, "nested", "--store", "work")
+	var added []usageEntry
+	added, code = m.call("", nil, "nested", "--store", "work")
 	if code != 0 || len(added) != 2 {
 		t.Fatalf("a user-defined command that runs topictree: exit %d, lines %+v", code, added)
 	}
@@ -609,7 +618,24 @@ func TestUsageInternalChildrenSilent(t *testing.T) {
 // A log that cannot be written changes nothing a call prints or returns.
 func TestUsageLogUnwritable(t *testing.T) {
 	m := newUsageMachine(t)
-	m.store("work", nil)
+	dir := m.store("work", nil)
+	bare := filepath.Join(m.root, "remotes", "work.git")
+	id := regexp.MustCompile(`[0-9]{8}-[0-9]{6}-nas-[0-9a-z]+|(?m)^(\+time: |index ).*$`)
+	// write makes a successful write and gives what it printed and the commit
+	// it landed as, its record's name, time and blob taken out.
+	write := func(text string) string {
+		t.Helper()
+		before := m.gitOut("-C", dir, "rev-parse", "HEAD")
+		out, errOut, code := m.run(text, nil, "add", "note", "--topic", "home")
+		head := m.gitOut("-C", dir, "rev-parse", "HEAD")
+		if code != 0 || head == before || m.gitOut("-C", bare, "rev-parse", "dev") != head ||
+			m.gitOut("-C", dir, "rev-parse", "HEAD~1") != before {
+			t.Fatalf("the write: exit %d, not one commit pushed:\n%s%s", code, out, errOut)
+		}
+		show := m.gitOut("-C", dir, "show", "--format=%an <%ae>%n%cn <%ce>%n%B", "HEAD")
+		got := id.ReplaceAllString(fmt.Sprintf("exit %d\n%s\n%s\n%s", code, out, errOut, show), "ID")
+		return strings.ReplaceAll(got, text, "TEXT")
+	}
 	calls := []struct {
 		stdin string
 		args  []string
@@ -633,12 +659,16 @@ func TestUsageLogUnwritable(t *testing.T) {
 		return rs
 	}
 	off := runAll()
+	offWrite := write("the first text")
 	m.setLog("usage = on\n")
 	logs := filepath.Join(m.configDir(), "logs")
 	if err := os.WriteFile(logs, []byte("not a folder\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	on := runAll()
+	if onWrite := write("the second text"); onWrite != offWrite {
+		t.Errorf("a write with a file named logs:\n%s\nwith the log off:\n%s", onWrite, offWrite)
+	}
 	for i := range calls {
 		if !reflect.DeepEqual(off[i], on[i]) {
 			t.Errorf("topictree %q with a file named logs:\n%+v\nwith the log off:\n%+v", calls[i].args, on[i], off[i])
@@ -664,5 +694,70 @@ func TestRunResetsFacts(t *testing.T) {
 	}
 	if second.Cmd != "version" || second.Git != 0 || len(second.Flags) != 0 || second.Store != "" {
 		t.Errorf("the second call: %+v", second)
+	}
+}
+
+// gitOut runs git on the machine and gives its output.
+func (m *usageMachine) gitOut(args ...string) string {
+	m.t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = m.root
+	cmd.Env = m.env
+	out, err := cmd.Output()
+	if err != nil {
+		m.t.Fatalf("git %v: %v", args, err)
+	}
+	return string(out)
+}
+
+// The hooks TopicTree's own commit and push fire write no line of their
+// own; a hook fired by a git command the person ran in the store writes one.
+func TestUsageOwnHooksSilent(t *testing.T) {
+	needUsageShell(t)
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	m.setLog("usage = on\n")
+	before := m.gitOut("-C", dir, "rev-list", "--count", "HEAD")
+	added, code := m.call("a hidden note text", nil, "add", "note", "--topic", "home")
+	if code != 0 || len(added) != 1 || added[0].Cmd != "add" || added[0].Caller != "user" {
+		t.Fatalf("a successful add: exit %d, lines %+v", code, added)
+	}
+	if after := m.gitOut("-C", dir, "rev-list", "--count", "HEAD"); after == before {
+		t.Fatalf("the add made no commit")
+	}
+	if raw := m.raw(); strings.Contains(raw, "hidden") || strings.Contains(raw, "note text") {
+		t.Errorf("the usage log holds the note's text:\n%s", raw)
+	}
+
+	// a commit made by hand in the store fires its pre-commit hook
+	putUsageFile(t, filepath.Join(dir, "topics", "home.md"), "# Home\n\nBy hand.\n")
+	n := len(m.entries())
+	cmd := exec.Command("git", "-C", dir, "-c", "user.name=someone", "-c", "user.email=someone@example.com", "commit", "-q", "-am", "by hand")
+	cmd.Dir = m.root
+	cmd.Env = m.env
+	_ = cmd.Run() // the hook may refuse the commit; it runs either way
+	added = m.entries()[n:]
+	if len(added) != 1 || added[0].Caller != "hook" || added[0].Cmd != "hook" || len(added[0].Flags) != 0 {
+		t.Errorf("a commit by hand: lines %+v", added)
+	}
+}
+
+// Under TT_STORE_DIR a name typed after --store that no saved store has is
+// never logged: the folder names the store.
+func TestUsageStoreDirTypedName(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	m.store("home", nil)
+	m.setLog("usage = on\n")
+	e := m.one("", []string{storeDirEnv + "=" + dir}, "status", "--store", "typo-name")
+	if e.Store != "work" || strings.Contains(m.raw(), "typo-name") {
+		t.Errorf("TT_STORE_DIR with a typed name no store has: %+v\n%s", e, m.raw())
+	}
+	other := filepath.Join(m.root, "elsewhere")
+	if err := os.MkdirAll(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if e := m.one("", []string{storeDirEnv + "=" + other}, "status", "--store", "typo-name"); e.Store != "main" && e.Store != "" {
+		t.Errorf("TT_STORE_DIR naming no saved store's folder: %+v", e)
 	}
 }

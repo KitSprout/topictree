@@ -263,7 +263,7 @@ func gitRun(w wtree, args ...string) int {
 	}
 	cmd := exec.Command("git", append(full, args...)...)
 	cmd.Dir = w.path
-	cmd.Env = cleanEnv()
+	cmd.Env = internalEnv(cleanEnv()) // a hook it fires is part of this call
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	start := time.Now()
 	err := cmd.Run()

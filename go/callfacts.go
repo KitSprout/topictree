@@ -152,20 +152,28 @@ func observeGit(args []string, start time.Time, err error, stderr string) {
 	gitrun.Observe(args, time.Since(start), exit, stderr)
 }
 
-// noteStore records the store a call resolved: its name when the config
-// file saves a store by that name, main for a folder no saved store names.
-// A name typed after --store that names no saved store is never recorded.
+// noteStore records the store a call resolved: the saved store of that name
+// and folder, else the saved store whose folder it is (under the switch's
+// folder a typed name may name none), else main. A name typed after --store
+// that names no saved store is never recorded.
 func noteStore(c chosenStore, stores []storeEntry) {
 	if c.err != "" || c.dir == "" {
 		return
 	}
+	facts.store = "main"
+	dir := filepath.Clean(c.dir)
 	for _, s := range stores {
+		if filepath.Clean(s.dir) != dir {
+			continue
+		}
 		if s.name == c.name {
 			facts.store = s.name
 			return
 		}
+		if facts.store == "main" {
+			facts.store = s.name
+		}
 	}
-	facts.store = "main"
 }
 
 // optionNames are the option names helpTable gives a built-in command, a

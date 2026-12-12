@@ -464,18 +464,18 @@ Each line is one JSON object with these keys, always all of them, in this order:
 - `t`: the local time, with seconds and the time zone offset.
 - `v`: TopicTree's version.
 - `cmd`: the command word (`help` for `topictree` alone); a user-defined command's word once TopicTree has found that command in the store; `unknown` for anything else typed first, such as a mistyped word or a page name.
-- `flags`: the option names the call gave, as the command's help lists them (`--json`, `-w`), only the name of one given as `--name=value`; `--store` when the call named a store; `--` when it was there. At most 32. Empty for a user-defined command and for `unknown`.
+- `flags`: the option names the call gave, as the command's help lists them (`--json`, `-w`), only the name of one given as `--name=value`; `--store` when the call gave `--store` (a store's short command names its store without it and logs none); `--` when it was there. At most 32. Empty for a user-defined command and for `unknown`.
 - `store`: the name of the store the call worked in (`main` for a folder no saved store names), `all` for `--store all`, empty when no store was chosen.
-- `caller`: `hook` for git's hooks, `job` when `TOPICTREE_JOB` is set, `assistant` in an assistant's shell, else `user`.
+- `caller`: `hook` for a hook that git runs for a git command you ran yourself in the store, `job` when `TOPICTREE_JOB` is set, `assistant` in an assistant's shell, else `user`.
 - `session`: the assistant session's id (Claude Code's, else Codex's), kept only when it is letters, digits, `-` and `_`, at most 64 characters; else empty.
 - `depth`: 0 for a direct call, 1 for a call a user-defined command made, and so on.
 - `code`: the exit status. `ms`: how long the call took, in milliseconds.
 - `kind`: why the call stopped, as a fixed word (`refused`, `usage`, `locked`, `pending`, `proposal-dropped`); empty for exit status 0 and for a user-defined command's own exit status. For `rules`, which exits 0 even when it could not read, the kind of what stopped it.
 - `proposal`: whether the call kept a proposal. `git`: how many git processes it started. `index`: whether it built the store's index file again.
 
-What a line never holds: an argument's value, a path, a page or topic name, a store name typed after `--store` that names no saved store, a message TopicTree printed, or anything read from standard input. A value that starts with `-` is not taken for an option name.
+What a line never holds: an argument's value, a path, a page or topic name, a store name typed after `--store` that names no saved store, a message TopicTree printed, or anything read from standard input. A value is logged only when it is exactly one of the command's option names.
 
-One line per call: where TopicTree runs itself (once per store for `--store all`, the look into the other stores after a refusal, each write of a `batch`, an upgrade's finishing runs), only the call you made writes a line. `topictree chat` writes none. A call that is killed leaves no line. When the line cannot be written (`logs` is a file, the folder is read-only, the disk is full), it is skipped: the command prints, returns and writes the same as with the log off.
+One line per call: where TopicTree runs itself (once per store for `--store all`, the look into the other stores after a refusal, each write of a `batch`, an upgrade's finishing runs, the hooks git runs for TopicTree's own commits and pushes), only the call you made writes a line: a call made with `TOPICTREE_INTERNAL` set, which TopicTree sets for its own runs, writes no line. `topictree chat` writes none. A call that is killed leaves no line. When the line cannot be written (`logs` is a file, the folder is read-only, the disk is full), it is skipped: the command prints, returns and writes the same as with the log off.
 
 The file is yours like any other: an assistant can read it, and with the shell commands it is allowed to run it can change or remove it. Read it as a record of how TopicTree is used, not as proof.
 

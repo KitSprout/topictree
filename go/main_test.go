@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -13,7 +14,7 @@ import (
 // either, so a TMPDIR inside a repository does not lend the tests that
 // repository (see TestSyncStopFile).
 func TestMain(m *testing.M) {
-	if os.Getenv(testProgramVar) != "" {
+	if os.Getenv(testProgramVar) != "" && (len(os.Args) < 2 || !strings.HasPrefix(os.Args[1], "-test.")) {
 		os.Exit(runAsProgram(os.Args[1:]))
 	}
 	os.Exit(runIsolated(m))

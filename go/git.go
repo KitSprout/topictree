@@ -15,9 +15,11 @@ func gitCmd(timeout time.Duration, stdin []byte, args ...string) (stdout, stderr
 
 // gitCmdEnv is gitCmd with variables added to git's environment: TopicTree's
 // identity on the commits it makes, a temporary index. In a worktree it runs
-// through the worktree's git folder (wtArgs).
+// through the worktree's git folder (wtArgs). Every git it runs carries
+// internalVar: a hook that git starts for it (the commit's, git hook run's,
+// the push's) is part of this call and writes no usage line of its own.
 func gitCmdEnv(timeout time.Duration, stdin []byte, env []string, args ...string) (stdout, stderr string, err error) {
-	return gitrun.Run(wtArgs, timeout, stdin, env, args...)
+	return gitrun.Run(wtArgs, timeout, stdin, internalEnv(env), args...)
 }
 
 // git runs a local git command and returns its output without the final newline.

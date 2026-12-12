@@ -960,7 +960,7 @@ func stagedAuthor() string {
 	args := append([]string{"-c", "core.fsmonitor=false"}, wtArgs...)
 	args = append(args, "var", "GIT_AUTHOR_IDENT")
 	cmd := exec.Command("git", args...)
-	cmd.Env = append(env, "GIT_TERMINAL_PROMPT=0", "LC_ALL=C", "LANGUAGE=C")
+	cmd.Env = internalEnv(append(env, "GIT_TERMINAL_PROMPT=0", "LC_ALL=C", "LANGUAGE=C"))
 	start := time.Now()
 	out, err := cmd.Output()
 	var errOut string
