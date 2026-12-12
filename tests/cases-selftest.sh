@@ -680,6 +680,64 @@ else
 fi
 if [ -z "$why" ]; then pass scenario-must-in-substitution; else fail scenario-must-in-substitution "${why#; }"; fi
 
+# names_in_checks <cases folder>: for each case folder holding a scenario,
+# the literal strings of its has "..." and mhas "..." calls (double- or
+# single-quoted, without a $) that occur in the folder's name, one line each:
+# <case>: <string>. A check whose string the name holds passes on any output
+# that names a path under the case's run folder.
+names_in_checks() {
+	for nc_s in "$1"/*/scenario; do
+		[ -f "$nc_s" ] || continue
+		nc_d=${nc_s%/scenario}
+		awk -v name="${nc_d##*/}" '
+		{
+			line = $0
+			while (match(line, /(^|[^A-Za-z0-9_])m?has ["'"'"']/)) {
+				q = substr(line, RSTART + RLENGTH - 1, 1)
+				rest = substr(line, RSTART + RLENGTH)
+				lit = ""
+				i = 1
+				while (i <= length(rest)) {
+					ch = substr(rest, i, 1)
+					if (ch == q) break
+					if (q == "\"" && ch == "\\" && i < length(rest)) {
+						i++
+						ch = substr(rest, i, 1)
+					}
+					lit = lit ch
+					i++
+				}
+				line = substr(rest, i + 1)
+				if (lit == "" || index(lit, "$") > 0) continue
+				if (index(name, lit) > 0) print name ": " lit
+			}
+		}' "$nc_s"
+	done
+}
+
+# scenario-names-not-in-checks: a scratch case named with a word its has (or
+# mhas) looks for is found, a string holding a variable is left out, and no
+# case of the repository's own cases folder (read, not run) is found
+d="$S/scen-names"
+rm -rf "$d"
+mkscen "$d" shapes-allow Na <<'EOF2'
+has "allow" && ok "Na one" || no "Na"
+EOF2
+mkscen "$d" kept-words Nb <<'EOF2'
+! has 'words' && mhas "shapes" && has "kept$x" && ok "Nb one" || no "Nb"
+EOF2
+mkscen "$d" clean-name Nc <<'EOF2'
+has "allow" && has "kept$x" && ok "Nc one" || no "Nc"
+EOF2
+why=""
+got=$(names_in_checks "$d")
+want="kept-words: words
+shapes-allow: allow"
+[ "$got" = "$want" ] || why="$why; on the scratch cases: $(printf '%s' "$got" | tr '\n' '|')"
+got=$(names_in_checks "$BASE/cases")
+[ -z "$got" ] || why="$why; in tests/cases: $(printf '%s' "$got" | tr '\n' '|')"
+if [ -z "$why" ]; then pass scenario-names-not-in-checks; else fail scenario-names-not-in-checks "${why#; }"; fi
+
 # source-check-all-five: one of the five binaries in bin/ stale, or one
 # missing, fails the run as a stale binary for this machine does, and a bless
 # run writes nothing
