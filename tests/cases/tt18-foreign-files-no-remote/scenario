@@ -1,0 +1,119 @@
+scenario_seed
+# The state the old suite had at section 18: sections 1 to 17 (prelude_s1,
+# prelude_s2_s9, prelude_s10_s12, prelude_s13_s15; sections 16 and 17 left
+# nothing that section 18 reads).
+prelude_s1
+prelude_s2_s9
+prelude_s10_s12
+prelude_s13_s15
+must [ -n "$D1" ]
+must [ -n "$T1" ]
+must [ -n "$T2" ]
+must [ -n "$T3" ]
+must [ -n "$T4" ]
+must [ -n "$T5" ]
+must [ -n "$D2" ]
+must [ -n "$DV" ]
+must [ -n "$DA" ]
+must [ -n "$DVA" ]
+must [ -n "$DN" ]
+must [ -n "$DP" ]
+must [ -n "$TN" ]
+must [ "$(g A symbolic-ref --short HEAD)" = dev ]
+must clean_copy A
+must [ "$(g A rev-parse HEAD)" = "$(git -C "$W/remote.git" rev-parse dev)" ]
+must g A ls-files --error-unmatch pages/lan.md
+must onremote pages/lan.md
+must fails onremote records/2026-01/01/20260101-000000-zz-0001.md
+must [ ! -e "$W/A/pages/cam.md" ]
+must [ -s "$W/A/.git/topictree/last-fetch" ]
+must [ "$(g raw config --get remote.origin.url)" = "$W/remote.git" ]
+must [ "$(g raw symbolic-ref --short HEAD)" = dev ]
+for d in NR other18 other18.git nt18 nt18.git P18 Q18 R18 E53 F53 empty53.git empty53b.git; do must [ ! -e "$W/$d" ]; done
+
+echo "== S18 repair limits, refused moves, removals, no remote, stale reads, the launcher"
+mkdir -p "$W/A/records/2026-01/01"
+printf -- '---\nid: 20260101-000000-zz-0001\nkind: note\ntime: 2026-01-01T00:00:00Z\nhost: zz\ntopics: nosuch\n---\nForeign.\n' >"$W/A/records/2026-01/01/20260101-000000-zz-0001.md"
+tw "After a foreign file." A add note --topic lan
+[ "$RC" = 0 ] && has "was not written by topictree" && ! onremote records/2026-01/01/20260101-000000-zz-0001.md && ok "S18a a record file topictree did not place is never committed, only reported" || no "S18a"
+rm -f "$W/A/records/2026-01/01/20260101-000000-zz-0001.md"
+g raw pull -q origin dev
+mkdir -p "$W/raw/records/2026-01/02" "$W/raw/pages"
+printf -- '---\nid: 20260102-000000-raw-0001\ntime: 2026-01-02T00:00:00\nkind: topic\nhost: raw\nslug: cam\nunder: home\n---\nCamera.\n' >"$W/raw/records/2026-01/02/20260102-000000-raw-0001.md"
+printf '# Camera\n\n## Current setup\n%s\n' "$TOK" >"$W/raw/pages/cam.md"
+g raw add -A
+g raw commit -q -m "a camera topic with a page that fails today's checks"
+g raw push -q origin dev
+t A sync
+t A topic rename cam camera
+[ "$RC" = 1 ] && [ -f "$W/A/pages/cam.md" ] && [ ! -f "$W/A/pages/camera.md" ] && clean_copy A && ok "S18b a refused rename leaves the page in place and nothing staged" || no "S18b ($RC)"
+g A rm -q --cached pages/lan.md
+rm -f "$W/A/pages/lan.md"
+t A checkin pages/lan.md --why "The page goes; it was taken out of the index by hand."
+confirm A
+[ "$RC" = 0 ] && ! onremote pages/lan.md && ok "S18c a page removed from the index can still be checked in as removed" || no "S18c ($RC)"
+git init -q -b main "$W/NR"
+mkdir -p "$W/NR/lists"
+printf -- '- home: The house.\n' >"$W/NR/lists/area.md"
+g NR add lists
+g NR -c user.name=x -c user.email=x@example.invalid commit -q -m start
+t NR init --host nr
+r1=$RC
+t NR init --host nr --owner owner@example.invalid --timezone Asia/Taipei
+[ "$r1" = 1 ] && [ "$RC" = 0 ] && has "Wrote topictree.yaml" && has "no remote" && grep -q -x 'timezone: Asia/Taipei' "$W/NR/topictree.yaml" && [ "$(g NR log -1 --format=%s)" = "init nr: topictree.yaml" ] && clean_copy NR &&
+	ok "S18d0 init in a repository without topictree.yaml needs --owner, then writes and commits the file" || no "S18d0 ($r1 $RC)"
+t NR init --host nr --owner other@example.invalid
+[ "$RC" = 1 ] && has "changes nothing in it" && ok "S18d1 init with --owner where topictree.yaml exists is refused" || no "S18d1 ($RC)"
+# A git repository that topictree init did not set up, at the store folder's path, is
+# not turned into a store unless its remote is named: a mistyped copy path cannot touch another project.
+git init -q -b main "$W/other18"
+printf 'code\n' >"$W/other18/code.txt"
+g other18 add code.txt
+g other18 -c user.name=x -c user.email=x@example.invalid commit -q -m "a project"
+git init -q --bare -b main "$W/other18.git"
+g other18 remote add origin "$W/other18.git"
+g other18 push -q origin main
+h0=$(g other18 rev-parse HEAD)
+t other18 init --host o8 --branch main --owner owner@example.invalid --timezone Asia/Taipei
+[ "$RC" = 1 ] && has "did not set up" && [ "$(g other18 rev-parse HEAD)" = "$h0" ] && [ ! -e "$W/other18/topictree.yaml" ] && [ ! -e "$W/other18/.git/hooks/pre-commit" ] &&
+	[ "$(git -C "$W/other18.git" rev-parse main)" = "$h0" ] &&
+	ok "S18d1b init without --remote leaves another project's clone alone" || no "S18d1b ($RC)"
+# Two machines set up a store that has no topictree.yaml: the one that is
+# behind takes in the other's file and writes none of its own.
+git init -q -b dev "$W/nt18"
+printf '# A store without settings yet\n' >"$W/nt18/README.md"
+g nt18 add README.md
+g nt18 -c user.name=x -c user.email=x@example.invalid commit -q -m start
+git init -q --bare -b dev "$W/nt18.git"
+g nt18 push -q "$W/nt18.git" dev
+t P18 init --host p8 --remote "$W/nt18.git" --branch dev
+r1=$RC
+t Q18 init --host q8 --remote "$W/nt18.git" --branch dev --owner owner@example.invalid --timezone Asia/Taipei
+r2=$RC
+t P18 init --host p8 --remote "$W/nt18.git" --branch dev --owner owner@example.invalid --timezone Asia/Taipei
+[ "$r1" = 1 ] && [ "$r2" = 0 ] && [ "$RC" = 0 ] && has "arrived from the remote meanwhile" &&
+	[ "$(g P18 rev-parse HEAD)" = "$(git -C "$W/nt18.git" rev-parse dev)" ] && [ "$(git -C "$W/nt18.git" log --format=%s dev | grep -c '^init ')" = 1 ] &&
+	ok "S18d2 init on a copy that is behind takes in the topictree.yaml another machine wrote, and writes none" || no "S18d2 ($r1 $r2 $RC)"
+t R18 init --host r8 --remote "$W/nt18.git" --branch dev --owner owner@example.invalid
+[ "$RC" = 1 ] && has "Leave --owner and --timezone out. The clone is left there; run topictree init again without them." && [ -d "$W/R18/.git" ] &&
+	ok "S18d3 init --owner refused on a store that has settings says the clone it made is left there" || no "S18d3 ($RC)"
+git init -q --bare -b dev "$W/empty53.git"
+t E53 init --host e53 --remote "$W/empty53.git" --branch dev --owner owner@example.invalid --timezone Asia/Taipei
+[ "$RC" = 0 ] && [ "$(git -C "$W/empty53.git" rev-list --count dev 2>/dev/null)" = 1 ] && git -C "$W/empty53.git" cat-file -e dev:topictree.yaml 2>/dev/null &&
+	[ "$(g E53 rev-parse HEAD)" = "$(git -C "$W/empty53.git" rev-parse dev)" ] && has "pushed." && ! has "could not" &&
+	ok "S18d4 init on a remote that holds no branch makes the store's first commit, its settings, and pushes it" || no "S18d4 ($RC)"
+git init -q --bare -b dev "$W/empty53b.git"
+t F53 init --host f53 --remote "$W/empty53b.git" --branch dev
+r1=$RC
+t F53 init --host f53 --remote "$W/empty53b.git" --branch dev --owner owner@example.invalid --timezone Asia/Taipei
+[ "$r1" = 1 ] && [ "$RC" = 0 ] && [ "$(git -C "$W/empty53b.git" rev-list --count dev 2>/dev/null)" = 1 ] && has "pushed." &&
+	ok "S18d5 init run again on a remote still without a branch, after a refusal, makes and pushes the first commit" || no "S18d5 ($r1 $RC)"
+tw "A local topic." NR topic add local --under home
+[ "$RC" = 0 ] && has "no remote" && ok "S18d a copy with no remote says nothing is pushed" || no "S18d ($RC)"
+lf0=$(cat "$W/A/.git/topictree/last-fetch")
+sleep 1
+STALE=99999
+t A now lan
+STALE=
+[ "$RC" = 0 ] && [ "$(cat "$W/A/.git/topictree/last-fetch")" = "$lf0" ] && ok "S18e a read within the refresh interval does not fetch" || no "S18e"
+

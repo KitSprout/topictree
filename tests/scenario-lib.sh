@@ -99,6 +99,29 @@ must() {
 	printf 'no prelude %s (exit %s)\n' "$*" "$must_rc" >&2
 	exit 1
 }
+# must_to <file> <command...>, must_add <file> <command...>: a step whose
+# output is written into the file (must_to) or added at its end (must_add).
+must_to() {
+	must_f=$1
+	shift
+	"$@" >"$must_f" && return 0
+	must_rc=$?
+	printf 'FAIL prelude\n' >&3
+	printf 'no prelude %s >%s (exit %s)\n' "$*" "$must_f" "$must_rc" >&2
+	exit 1
+}
+must_add() {
+	must_f=$1
+	shift
+	"$@" >>"$must_f" && return 0
+	must_rc=$?
+	printf 'FAIL prelude\n' >&3
+	printf 'no prelude %s >>%s (exit %s)\n' "$*" "$must_f" "$must_rc" >&2
+	exit 1
+}
+# fails <command...>: true when the command fails; must fails <command...> is
+# a step that an earlier section expects to be refused.
+fails() { ! "$@"; }
 
 # ok <label>, no <label>: a check that passed or failed; skip <id> [<reason>]:
 # a check that cannot run on this machine (allowed only for the ids in the
@@ -259,4 +282,485 @@ esac
 exit 1
 SSHEOF
 chmod +x "$W/bin/ssh"
+}
+
+# The preludes of the scenarios moved from the chain of the old suite (its
+# sections 2 to 20, which shared the copies A and B on $W/remote.git): each
+# function runs the commands of those sections that change something, in
+# their order, without their checks, so that a later scenario starts from
+# the state those sections left. Every step is checked: a topictree call by
+# the exit status the old suite's run showed for it, any other step through
+# must. A scenario calls scenario_seed, then the functions of every section
+# before its own, in order.
+
+# prelude_s1: section 1's one call on a copy path, refused (a reserved host
+# name), which leaves no copy A.
+prelude_s1() {
+	t A init --host con --remote "$W/remote.git" --branch dev
+	must [ "$RC" = 1 ]
+	must [ ! -d "$W/A" ]
+}
+
+# prelude_s8_long_page: the long page section 8 checks in.
+prelude_s8_long_page() {
+	printf '# Vacuum\n\n## What it is\nRobot.\n\n## Current setup\n'
+	i=0
+	while [ $i -lt 600 ]; do
+		printf -- '- Setting line %s with some text to make the page long enough.\n' "$i"
+		i=$((i + 1))
+	done
+	printf '\n## Rules and limits\n- Never mop the rug.\n\n## Pitfalls\n- The dock blinks red when the bin is full (2026-11-01, manual).\n'
+}
+
+# prelude_s2_s9: sections 2 to 9: copies A and B on dev, the topic network
+# (renamed lan), vacuum, wifi (printer merged into it), decisions, tasks and
+# pages. Sets D1 R1 T1 T2 T3 T4 T5 D2 DV DA DVA DN DP.
+prelude_s2_s9() {
+	# section 2
+	t A init --host aa --remote "$W/remote.git" --branch dev
+	must [ "$RC" = 0 ]
+	t B init --host bb --remote "$W/remote.git" --branch dev
+	must [ "$RC" = 0 ]
+	tw "Home network: router, switches and Wi-Fi." A topic add network --under home
+	must [ "$RC" = 0 ]
+	tw "B uses the topic made on A." B add note --topic network
+	must [ "$RC" = 0 ]
+	t A init --host zz
+	must [ "$RC" = 1 ]
+	must mkdir -p "$W/full"
+	must_to "$W/full/x" true
+	t full init --host cc --remote "$W/remote.git" --branch dev
+	must [ "$RC" = 1 ]
+	t B init --host bb
+	must [ "$RC" = 0 ]
+	# section 3
+	t A sync
+	must [ "$RC" = 0 ]
+	tw "Only a statement." A add decision --topic network
+	must [ "$RC" = 1 ]
+	tw "$(printf 'Statement.\n\n## Words\nyes\n\n## Premises\nP.\n')" A add decision --topic network
+	must [ "$RC" = 1 ]
+	tw "$(DEC "Servers get fixed addresses from the router's reservation list." "是，用路由器保留 \$HOME 'quoted' \`tick\`")" A add decision --topic network
+	must [ "$RC" = 0 ]
+	D1=$(idof)
+	R1=$(relof)
+	# section 4
+	for bad in "token $TOK" "mail someone@example.com" "Password: hunter22" "密碼：abcd1234" "rtsp://admin:Secret123@10.0.0.5/stream" \
+		"mobile 0912 345 678" "home 02-2345-6789" "住在民生路25號"; do
+		tw "$bad" A add note --topic network
+		must [ "$RC" = 1 ]
+	done
+	for good in "Router at 192.168.1.1, switch MAC aa:bb:cc:dd:ee:ff." "區網的路由器是 2 號機，韌體 v1.2.3。" "ssh root@nas.local works again."; do
+		tw "$good" A add note --topic network
+		must [ "$RC" = 0 ]
+	done
+	# section 5
+	tw "x" A add note --topic nosuch
+	must [ "$RC" = 1 ]
+	tw "Reserved." A topic add aux --under home
+	must [ "$RC" = 1 ]
+	tw "Again." A topic add network --under home
+	must [ "$RC" = 1 ]
+	tw "Robot vacuum in the living room." A topic add vacuum --under home --also office
+	must [ "$RC" = 0 ]
+	tw "Bad also." A topic add printer --under home --also nosuch
+	must [ "$RC" = 1 ]
+	t A topic list
+	must [ "$RC" = 0 ]
+	tw "No home." A topic add printer
+	must [ "$RC" = 1 ]
+	tw "Tags are gone." A topic add printer --under home --tags network
+	must [ "$RC" = 1 ]
+	tw "Same text twice." A add note --topic network
+	must [ "$RC" = 0 ]
+	tw "Same text twice." A add note --topic network
+	must [ "$RC" = 1 ]
+	tw "Home network: router, switches, Wi-Fi and the NAS." A topic update network
+	must [ "$RC" = 0 ]
+	t A topic list
+	must [ "$RC" = 0 ]
+	# section 6
+	tw "Ready by Friday." A add task --title "Move the printer to a reserved address" --topic network
+	must [ "$RC" = 0 ]
+	T1=$(idtask)
+	tw "Its notes are on the page." A add task --title "Check the switch firmware" --topic network
+	must [ "$RC" = 0 ]
+	T2=$(idtask)
+	tw "Before the move." A add task --title "Note the printer's MAC first" --topic network --parent "$T1"
+	must [ "$RC" = 0 ]
+	T3=$(idtask)
+	tw "Waiting for the router." A update "$T1" --set state=waiting --set owner=owner
+	must [ "$RC" = 0 ]
+	tw "Waiting for the router." A update "$T1" --set state=deferred
+	must [ "$RC" = 0 ]
+	tw "Done." A update "$T2" --set state=done
+	must [ "$RC" = 0 ]
+	tw "Done." A update "$T3" --set state=done
+	must [ "$RC" = 0 ]
+	tw "Not done after all: it was dropped." A update "$T2" --set state=dropped
+	must [ "$RC" = 0 ]
+	tw "x" A entry "$T2"
+	must [ "$RC" = 1 ]
+	tw "Opened again." A update "$T2" --set state=todo
+	must [ "$RC" = 0 ]
+	tw "Closed for good." A update "$T2" --set state=done
+	must [ "$RC" = 0 ]
+	tw "x" A update "$T1" --set "state=Partly!"
+	must [ "$RC" = 1 ]
+	tw "Under the printer task." A add task --title "Child of the printer task" --topic network --parent "$T1"
+	must [ "$RC" = 0 ]
+	T4=$(idtask)
+	tw "x" A update "$T4" --set state=waiting
+	must [ "$RC" = 1 ]
+	tw "Maybe later." A add task --title "Old idea" --topic network
+	must [ "$RC" = 0 ]
+	T5=$(idtask)
+	tw "Not needed any more." A update "$T5" --set state=dropped
+	must [ "$RC" = 0 ]
+	t A now network
+	must [ "$RC" = 0 ]
+	t B now
+	must [ "$RC" = 0 ]
+	# section 7
+	tw "$(DEC "Servers keep static addresses set on each device." "改成各自設定")" A add decision --topic network --replaces "$D1"
+	must [ "$RC" = 0 ]
+	D2=$(idof)
+	t A now network
+	must [ "$RC" = 0 ]
+	tw "$(DEC "Something else." "再改")" A add decision --topic network --replaces "$D1"
+	must [ "$RC" = 1 ]
+	tw "$(DEC "Vacuum decision." "掃地機")" A add decision --topic vacuum
+	must [ "$RC" = 0 ]
+	DV=$(idof)
+	tw "$(DEC "Unrelated replace." "無關")" A add decision --topic network --replaces "$DV"
+	must [ "$RC" = 1 ]
+	tw "$(DEC "Also keep a list of the static addresses on the page." "加一份清單")" A add decision --topic network --amends "$D2"
+	must [ "$RC" = 0 ]
+	DA=$(idof)
+	t A now network
+	must [ "$RC" = 0 ]
+	t B now network >/dev/null
+	must [ "$RC" = 0 ]
+	must mv "$W/remote.git" "$W/remote.off"
+	tw "$(DEC "A says: printers too." "A 的")" A add decision --topic network --replaces "$DA"
+	must [ "$RC" = 3 ]
+	tw "$(DEC "B says: no printers." "B 的")" B add decision --topic network --replaces "$DA"
+	must [ "$RC" = 3 ]
+	must mv "$W/remote.off" "$W/remote.git"
+	t A sync
+	must [ "$RC" = 0 ]
+	t B sync
+	must [ "$RC" = 0 ]
+	t A sync
+	must [ "$RC" = 0 ]
+	t A now network
+	must [ "$RC" = 0 ]
+	tw "$(DEC "The vacuum also mops on Fridays." "週五拖地")" A add decision --topic vacuum --amends "$DV"
+	must [ "$RC" = 0 ]
+	DVA=$(idof)
+	tw "$(DEC "The vacuum runs only at night." "只在晚上")" A add decision --topic vacuum --replaces "$DV"
+	must [ "$RC" = 0 ]
+	t A now vacuum
+	must [ "$RC" = 0 ]
+	# section 8
+	must mkdir -p "$W/A/pages"
+	must scenario_write "$W/A/pages/network.md" '# Home network\n\n## What it is\nThe router and switches.\n\n## Current setup\n- Router at 192.168.1.1.\n\n## Extra\nx\n'
+	t A topic list
+	must [ "$RC" = 0 ]
+	t A checkin pages/network.md --why "First version of the page."
+	must [ "$RC" = 0 ]
+	must sleep 1
+	tw "$(DEC "The guest Wi-Fi stays off." "訪客網路關掉")" A add decision --topic network
+	must [ "$RC" = 0 ]
+	DN=$(idof)
+	tw "A note after the page." A add note --topic network
+	must [ "$RC" = 0 ]
+	t B now network
+	must [ "$RC" = 0 ]
+	t A checkin pages/network.md --why "No change."
+	must [ "$RC" = 1 ]
+	must scenario_write "$W/A/pages/vacuum.md" 'no title\n'
+	t A checkin pages/vacuum.md --why "Bad page."
+	must [ "$RC" = 1 ]
+	must scenario_write "$W/A/pages/vacuum.md" '# Vacuum\n\n## Current setup\n%s\n' "$TOK"
+	must cp "$W/A/pages/vacuum.md" "$W/vacuum.before"
+	t A checkin pages/vacuum.md --why "Secret page."
+	must [ "$RC" = 1 ]
+	must scenario_write "$W/A/pages/vacuum.md" '# Vacuum\n\n## Current setup\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n'
+	t A checkin pages/vacuum.md --why "Conflicted page."
+	must [ "$RC" = 1 ]
+	must_to "$W/A/pages/vacuum.md" prelude_s8_long_page
+	t A checkin pages/vacuum.md --why "I don't know \$why; it's long."
+	must [ "$RC" = 0 ]
+	t A now vacuum
+	must [ "$RC" = 0 ]
+	must rm "$W/A/pages/vacuum.md"
+	t A checkin pages/vacuum.md --why "The page is no longer needed."
+	must [ "$RC" = 1 ]
+	confirm A
+	must [ "$RC" = 0 ]
+	t A now vacuum
+	must [ "$RC" = 0 ]
+	must cp "$W/A/README.md" "$W/readme.before"
+	t A checkin ../README.md --why "Path trick."
+	must [ "$RC" = 1 ]
+	# section 9
+	t A topic rename network lan
+	must [ "$RC" = 0 ]
+	tw "Written under the earlier name." A add note --topic network
+	must [ "$RC" = 0 ]
+	t B now network
+	must [ "$RC" = 0 ]
+	t A topic list
+	must [ "$RC" = 0 ]
+	tw "Still waiting for the router." A entry "$T1"
+	must [ "$RC" = 0 ]
+	t A log lan --all
+	must [ "$RC" = 0 ]
+	t A topic split lan wifi
+	must [ "$RC" = 1 ]
+	tw "Wi-Fi only." A topic add wifi --under lan
+	must [ "$RC" = 0 ]
+	tw "It is about the Wi-Fi." A refile "$DN" --topic wifi
+	must [ "$RC" = 0 ]
+	t A now wifi
+	must [ "$RC" = 0 ]
+	t A now lan
+	must [ "$RC" = 0 ]
+	tw "Printer." A topic add printer --under home
+	must [ "$RC" = 0 ]
+	tw "$(DEC "The printer sleeps after 10 minutes." "印表機十分鐘休眠")" A add decision --topic printer
+	must [ "$RC" = 0 ]
+	DP=$(idof)
+	must scenario_write "$W/A/pages/printer.md" '# Printer\n\n## What it is\nThe printer.\n'
+	t A checkin pages/printer.md --why "Printer page."
+	must [ "$RC" = 0 ]
+	t A topic merge printer lan
+	must [ "$RC" = 1 ]
+	t A topic merge printer wifi
+	must [ "$RC" = 0 ]
+	t A now wifi
+	must [ "$RC" = 0 ]
+	tw "$(DEC "Printer replaced along lineage." "沿著")" A add decision --topic wifi --replaces "$DP"
+	must [ "$RC" = 0 ]
+}
+
+# prelude_s10_s12: sections 10 to 12: the clone raw of the remote, records
+# from outside topictree (one with a format problem, one that raises an
+# alert), a hand commit, the rewound and restored remote branch, offline and
+# killed writes, a lock holder and the parallel writes.
+prelude_s10_s12() {
+	# section 10
+	must g A checkout -q -b elsewhere
+	tw "x" A add note --topic lan
+	must [ "$RC" = 1 ]
+	must g A checkout -q dev
+	must git clone -q -b dev "$W/remote.git" "$W/raw"
+	must cfg raw
+	must scenario_write "$W/raw/README.md" 'hand\n'
+	must g raw commit -q -am "README edit merged by the user" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+	must g raw push -q origin dev
+	tw "After the README edit." A add note --topic lan
+	must [ "$RC" = 0 ]
+	must g raw pull -q origin dev
+	must mkdir -p "$W/raw/records/2026-01/01"
+	must scenario_write "$W/raw/records/2026-01/01/bad.md" -- '---\nid: bad\n---\nx\n'
+	must g raw add -A
+	must g raw commit -q -m "a record with a format problem from outside topictree"
+	must g raw push -q origin dev
+	tw "After the arrival of a format problem." A add note --topic lan
+	must [ "$RC" = 0 ]
+	t A check
+	must [ "$RC" = 1 ]
+	t A status
+	must [ "$RC" = 0 ]
+	must g raw pull -q origin dev
+	must scenario_write "$W/raw/records/2026-01/01/worse.md" -- '---\nid: worse\n---\n%s\n' "$TOK"
+	must g raw add -A
+	must g raw commit -q -m "a record that breaks a rule from outside topictree"
+	must g raw push -q origin dev
+	tw "After the bad arrival." A add note --topic lan
+	must [ "$RC" = 0 ]
+	must_add "$W/A/README.md" printf 'hand edit\n'
+	must g A commit -q -am "a hand commit in the store folder"
+	tw "After the hand commit." A add note --topic lan
+	must [ "$RC" = 0 ]
+	must scenario_write "$W/A/pages/lan2.md" 'token %s\n' "$TOK"
+	must g A add pages/lan2.md
+	must fails g A commit -q -m "plain commit with a token"
+	must g A reset -q HEAD pages/lan2.md
+	must rm -f "$W/A/pages/lan2.md"
+	must g A reset -q --hard refs/remotes/origin/dev
+	must fails g A push -q --force origin HEAD~1:dev
+	# section 11
+	must git -C "$W/remote.git" update-ref refs/heads/dev "$(g seed rev-parse main)"
+	tw "After the rewrite." B add note --topic lan
+	must [ "$RC" = 1 ]
+	t B init --host bb --branch dev
+	must [ "$RC" = 1 ]
+	tw "Still after the rewrite." B add note --topic lan
+	must [ "$RC" = 1 ]
+	t B now lan
+	must [ "$RC" = 0 ]
+	t B sync
+	must [ "$RC" = 1 ]
+	must g B pull -q --no-rebase origin dev
+	must fails g B push -q origin HEAD:dev
+	must git -C "$W/remote.git" update-ref refs/heads/dev "$(g A rev-parse HEAD)"
+	# section 12
+	must mv "$W/remote.git" "$W/remote.off"
+	tw "Offline note." A add note --topic lan
+	must [ "$RC" = 3 ]
+	must mv "$W/remote.off" "$W/remote.git"
+	t A sync
+	must [ "$RC" = 0 ]
+	DIE=after-place
+	tw "Killed after placing." A add note --topic lan
+	DIE=""
+	must [ "$RC" = 137 ]
+	tw "Next call." A add note --topic lan
+	must [ "$RC" = 0 ]
+	DIE=after-commit
+	tw "Killed after commit." A add note --topic lan
+	DIE=""
+	must [ "$RC" = 137 ]
+	t A sync
+	must [ "$RC" = 0 ]
+	(printf 'Holder.\n' | TT_TEST_HOLD=4 TT_TEST_HOLD_MARK="$W/held-a" TT_STORE_DIR="$W/A" TT_STALE=0 $TSH "$TT" add note --topic lan >"$W/hold.out" 2>&1) &
+	hp=$!
+	must wait_for "$W/held-a"
+	STALE=0
+	t A now lan
+	STALE=
+	must [ "$RC" = 0 ]
+	tw "Waiter." A add note --topic lan
+	must [ "$RC" = 0 ]
+	must wait "$hp"
+	must grep -q "pushed" "$W/hold.out"
+	pids=""
+	i=0
+	while [ $i -lt 8 ]; do
+		(printf 'Parallel note %s.\n' "$i" | TT_STORE_DIR="$W/A" TT_STALE=0 TOPICTREE_LOCK_WAIT=120 $TSH "$TT" add note --topic lan >"$W/par.$i" 2>&1) &
+		pids="$pids $!"
+		i=$((i + 1))
+	done
+	for p in $pids; do must wait "$p"; done
+	t A sync
+	must [ "$RC" = 0 ]
+	i=0
+	while [ $i -lt 4 ]; do
+		(printf 'A round %s.\n' "$i" | TT_STORE_DIR="$W/A" TT_STALE=0 $TSH "$TT" add note --topic lan >/dev/null 2>&1) &
+		pa=$!
+		(printf 'B round %s.\n' "$i" | TT_STORE_DIR="$W/B" TT_STALE=0 $TSH "$TT" add note --topic lan >/dev/null 2>&1) &
+		pb=$!
+		wait "$pa"
+		wait "$pb"
+		i=$((i + 1))
+	done
+	t A sync
+	must [ "$RC" = 0 ]
+	t B sync
+	must [ "$RC" = 0 ]
+	t A sync
+	must [ "$RC" = 0 ]
+	# the old suite did not look at the rounds' exit statuses; what they
+	# leave is checked instead: both copies equal, the 8 records there
+	must [ "$(g A rev-parse 'HEAD^{tree}')" = "$(g B rev-parse 'HEAD^{tree}')" ]
+	must [ "$(grep -l -r -E "(A|B) round" "$W/A/records" | wc -l | tr -d ' ')" = 8 ]
+}
+
+# prelude_s13_s15: sections 13 to 15: the format bump on the remote and its
+# undoing, the store's own files outside TopicTree's paths, the edited record
+# refused at the push gate and reset, a test note and its fix. Sets TN. Left
+# out: section 13's check file calls (they read the files they are given) with
+# their sample files and the .gitattributes swap they restore.
+prelude_s13_s15() {
+	# section 13
+	must g raw pull -q origin dev
+	must scenario_write "$W/raw/topictree.yaml" 'owners: [owner@example.invalid]\ntimezone: Asia/Taipei\nformat: 9\n'
+	must g raw commit -q -am "format 9"
+	must g raw push -q origin dev
+	tw "Old topictree, new format." A add note --topic lan
+	must [ "$RC" = 1 ]
+	t A now lan
+	must [ "$RC" = 0 ]
+	h13=$(g A rev-parse HEAD)
+	must [ -n "$h13" ]
+	must g A fetch -q origin
+	must g A reset -q --hard origin/dev
+	must_add "$W/A/README.md" printf 'A hand edit while the format is newer.\n'
+	must git -C "$W/A" commit -q -am "a hand commit while the format is newer"
+	must g A reset -q --hard "$h13"
+	must g raw pull -q origin dev
+	must scenario_write "$W/raw/topictree.yaml" 'format: 3\nowners: [owner@example.invalid]\ntimezone: Asia/Taipei\npaths:\n  records/: {kind: record}\n  pages/: {kind: page}\n  lists/: {kind: list}\n  tasks/: {kind: task}\nrefuse:\n  personal_data: true\n'
+	must g raw commit -q -am "format 2 again"
+	must g raw push -q origin dev
+	must g A fetch -q origin dev
+	must g A merge -q --ff-only refs/remotes/origin/dev
+	must mkdir -p "$W/raw/status" "$W/raw/attachments"
+	must scenario_write "$W/raw/status/lan.md" '# lan\nState page.\n'
+	must scenario_write "$W/raw/attachments/export.txt" 'token %s\n' "$TOK"
+	must g raw add -A
+	must g raw commit -q -m "files outside TopicTree's paths"
+	must g raw push -q origin dev
+	tw "After the store's own files." A add note --topic lan
+	must [ "$RC" = 0 ]
+	# section 14
+	f=$(cd "$W/A" && find records -name '*.md' | sort | tail -n 1)
+	must [ -n "$f" ]
+	must_add "$W/A/$f" printf 'changed\n'
+	must g A -c core.hooksPath=/dev/null commit -q -am "edit a record" -m "Written-by: topictree"
+	tw "After editing a record." A add note --topic lan
+	must [ "$RC" = 3 ]
+	must g A reset -q --hard refs/remotes/origin/dev
+	# section 15
+	tw "Test-only note." A add note --topic lan --test
+	must [ "$RC" = 0 ]
+	TN=$(idof)
+	tw "Fix of the test note." A fix "$TN"
+	must [ "$RC" = 0 ]
+	tw "Fix of a decision." A fix "$DN"
+	must [ "$RC" = 1 ]
+	t A find --test
+	must [ "$RC" = 0 ]
+	t A log lan
+	must [ "$RC" = 0 ]
+	t A version
+	must [ "$RC" = 0 ]
+}
+
+# prelude_s18: section 18's commands on copy A and the clone raw: a foreign
+# record file reported and removed, a camera topic and page from raw that
+# fail today's checks, the refused rename, the page lan removed through the
+# index, and the read within the refresh interval. Left out: the S18d
+# commands, which build and read only repositories of their own (NR,
+# other18, nt18, P18, Q18, R18, E53, F53 and their bare repositories).
+prelude_s18() {
+	must mkdir -p "$W/A/records/2026-01/01"
+	must scenario_write "$W/A/records/2026-01/01/20260101-000000-zz-0001.md" -- '---\nid: 20260101-000000-zz-0001\nkind: note\ntime: 2026-01-01T00:00:00Z\nhost: zz\ntopics: nosuch\n---\nForeign.\n'
+	tw "After a foreign file." A add note --topic lan
+	must [ "$RC" = 0 ]
+	must rm -f "$W/A/records/2026-01/01/20260101-000000-zz-0001.md"
+	must g raw pull -q origin dev
+	must mkdir -p "$W/raw/records/2026-01/02" "$W/raw/pages"
+	must scenario_write "$W/raw/records/2026-01/02/20260102-000000-raw-0001.md" -- '---\nid: 20260102-000000-raw-0001\ntime: 2026-01-02T00:00:00\nkind: topic\nhost: raw\nslug: cam\nunder: home\n---\nCamera.\n'
+	must scenario_write "$W/raw/pages/cam.md" '# Camera\n\n## Current setup\n%s\n' "$TOK"
+	must g raw add -A
+	must g raw commit -q -m "a camera topic with a page that fails today's checks"
+	must g raw push -q origin dev
+	t A sync
+	must [ "$RC" = 0 ]
+	t A topic rename cam camera
+	must [ "$RC" = 1 ]
+	must g A rm -q --cached pages/lan.md
+	must rm -f "$W/A/pages/lan.md"
+	t A checkin pages/lan.md --why "The page goes; it was taken out of the index by hand."
+	must [ "$RC" = 1 ]
+	confirm A
+	must [ "$RC" = 0 ]
+	must sleep 1
+	STALE=99999
+	t A now lan
+	STALE=
+	must [ "$RC" = 0 ]
 }

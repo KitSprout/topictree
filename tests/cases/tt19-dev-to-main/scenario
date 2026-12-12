@@ -1,0 +1,44 @@
+scenario_seed
+# The state the old suite had at section 19, which ran after section 30
+# there: sections 1 to 18 on copy A, the remote and the seed (prelude_s1,
+# prelude_s2_s9, prelude_s10_s12, prelude_s13_s15, prelude_s18). Sections 16,
+# 17 and 20 to 30 left nothing on copy A, the remote's main or the seed.
+prelude_s1
+prelude_s2_s9
+prelude_s10_s12
+prelude_s13_s15
+prelude_s18
+must [ -n "$D1" ]
+must [ -n "$T1" ]
+must [ -n "$T2" ]
+must [ -n "$T3" ]
+must [ -n "$T4" ]
+must [ -n "$T5" ]
+must [ -n "$D2" ]
+must [ -n "$DV" ]
+must [ -n "$DA" ]
+must [ -n "$DVA" ]
+must [ -n "$DN" ]
+must [ -n "$DP" ]
+must [ -n "$TN" ]
+must [ "$(g A symbolic-ref --short HEAD)" = dev ]
+must clean_copy A
+must [ "$(git -C "$W/remote.git" rev-parse main)" = "$(g seed rev-parse main)" ]
+must [ "$(git -C "$W/remote.git" rev-parse dev)" != "$(g seed rev-parse main)" ]
+STALE=99999
+t A topic list
+STALE=
+must [ "$RC" = 0 ]
+must has "  lan - Home network: router, switches, Wi-Fi and the NAS.  (was: network)"
+
+echo "== S19 switching a copy from the development branch to main"
+t A sync
+t A init --host aa --branch main
+[ "$RC" = 0 ] && [ "$(g A symbolic-ref --short HEAD)" = main ] && ok "S19a init --branch main switches the store folder" || no "S19a ($RC)"
+t A topic list
+[ "$RC" = 0 ] && has "home: " && ! has "network" && ok "S19b the store folder now reads main: the tree's values, and none of dev's topics" || no "S19b"
+git -C "$W/remote.git" update-ref refs/heads/dev "$(g seed rev-parse main)"
+t A init --host aa --branch dev
+[ "$RC" = 1 ] && has "rewritten" && [ "$(g A symbolic-ref --short HEAD)" = main ] && ok "S19c switching back to a rewritten branch is refused before anything changes" || no "S19c ($RC)"
+
+

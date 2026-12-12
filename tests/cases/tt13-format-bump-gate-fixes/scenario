@@ -1,0 +1,126 @@
+scenario_seed
+# The state the old suite had at section 13: sections 1 to 12 (prelude_s1,
+# prelude_s2_s9, prelude_s10_s12). Section 17 ran after section 16 there; it
+# reads only copy A's settings, which section 16 left as they were.
+prelude_s1
+prelude_s2_s9
+prelude_s10_s12
+must [ -n "$D1" ]
+must [ -n "$T1" ]
+must [ -n "$T2" ]
+must [ -n "$T3" ]
+must [ -n "$T4" ]
+must [ -n "$T5" ]
+must [ -n "$D2" ]
+must [ -n "$DV" ]
+must [ -n "$DA" ]
+must [ -n "$DVA" ]
+must [ -n "$DN" ]
+must [ -n "$DP" ]
+dnf=$(grep -l -r -x -F "id: $DN" "$W/A/records" | head -n 1)
+must [ -n "$dnf" ]
+must grep -q -x "kind: decision" "$dnf"
+must [ "$(g A symbolic-ref --short HEAD)" = dev ]
+must clean_copy A
+must [ "$(g A rev-parse HEAD)" = "$(git -C "$W/remote.git" rev-parse dev)" ]
+must [ "$(g raw config --get remote.origin.url)" = "$W/remote.git" ]
+must [ "$(g raw symbolic-ref --short HEAD)" = dev ]
+must [ "$(git -C "$W/remote.git" show dev:topictree.yaml)" = "$(g seed show main:topictree.yaml)" ]
+must [ "$(g A show HEAD:.gitattributes)" = "$(g seed show main:.gitattributes)" ]
+must [ -s "$W/A/.git/topictree/alerts" ]
+
+echo "== S13 formats and paths"
+g raw pull -q origin dev
+printf 'owners: [owner@example.invalid]\ntimezone: Asia/Taipei\nformat: 9\n' >"$W/raw/topictree.yaml"
+g raw commit -q -am "format 9"
+g raw push -q origin dev
+n0=$(nrec A)
+tw "Old topictree, new format." A add note --topic lan
+[ "$RC" = 1 ] && has "newer than this topictree" && [ "$(nrec A)" = "$n0" ] && ok "S13a the first write after a format bump is refused, nothing written" || no "S13a ($RC)"
+t A now lan
+[ "$RC" = 0 ] && has "newer than this topictree" && ok "S13a2 a read after a format bump shows what the folder holds and says that nothing newer is taken in" || no "S13a2 ($RC)"
+# While the settings cannot be used, the hooks warn on every commit and check
+# only the rules that need no settings.
+# A format-3 folder takes no newer format in, so the folder is moved
+# onto the remote's head by hand, as a machine's git might.
+h13=$(g A rev-parse HEAD)
+g A fetch -q origin && g A reset -q --hard origin/dev
+printf 'A hand edit while the format is newer.\n' >>"$W/A/README.md"
+OUT=$(git -C "$W/A" commit -q -am "a hand commit while the format is newer" 2>&1)
+RC=$?
+g A reset -q --hard "$h13"
+[ "$RC" = 0 ] && has "warning" && has "format 9" && has "The format is not checked until it is fixed" &&
+	ok "S13a3 while topictree.yaml cannot be used, the pre-commit hook warns and lets a commit that breaks no rule through" || no "S13a3 ($RC)"
+g raw pull -q origin dev
+printf 'format: 3\nowners: [owner@example.invalid]\ntimezone: Asia/Taipei\npaths:\n  records/: {kind: record}\n  pages/: {kind: page}\n  lists/: {kind: list}\n  tasks/: {kind: task}\nrefuse:\n  personal_data: true\n' >"$W/raw/topictree.yaml"
+g raw commit -q -am "format 2 again"
+g raw push -q origin dev
+g A fetch -q origin dev
+g A merge -q --ff-only refs/remotes/origin/dev
+mkdir -p "$W/raw/status" "$W/raw/attachments"
+printf '# lan\nState page.\n' >"$W/raw/status/lan.md"
+printf 'token %s\n' "$TOK" >"$W/raw/attachments/export.txt"
+g raw add -A
+g raw commit -q -m "files outside TopicTree's paths"
+g raw push -q origin dev
+tw "After the store's own files." A add note --topic lan
+[ "$RC" = 0 ] && ! has "ALERT" && ok "S13b a path outside TopicTree's is the store's own file: it arrives without an alert, whatever it holds" || no "S13b ($RC)"
+mkdir -p "$W/fx"
+printf -- '---\nid: 20261111-010203-aa-0a0b\ntime: 2026-11-11T01:02:03\nkind: note\nhost: aa\ntopic: lan\n---\nA good record.\n' >"$W/fx/good.md"
+sed 's/$/\r/' "$W/fx/good.md" >"$W/fx/crlf.md"
+ckf() { OUT=$(TT_STORE_DIR="$W/A" $TSH "$TT" check file "$1" "$2" 2>&1 </dev/null); RC=$?; }
+ckf records/2026-11/11/20261111-010203-aa-0a0b.md "$W/fx/good.md"
+r1=$RC
+ckf records/2026-11/11/20261111-010203-aa-0a0b.md "$W/fx/crlf.md"
+r2=$RC
+# Where the attributes say -text, git would keep the CRLF (the working tree's
+# .gitattributes wins over the index's).
+cp "$W/A/.gitattributes" "$W/A/.gitattributes.keep"
+printf '* -text\n' >"$W/A/.gitattributes"
+ckf records/2026-11/11/20261111-010203-aa-0a0b.md "$W/fx/crlf.md"
+mv "$W/A/.gitattributes.keep" "$W/A/.gitattributes"
+[ "$r1" = 0 ] && [ "$r2" = 0 ] && [ "$RC" = 1 ] && has "needs normalizing: CRLF line endings" &&
+	ok "S13c check file: a good record passes, and so does its CRLF copy where git commits LF; where git would keep the CRLF, the store folder is listed as a file that needs normalizing" || no "S13c ($r1 $r2 $RC)"
+ckf records/2026-11/12/20261111-010203-aa-0a0b.md "$W/fx/good.md"
+[ "$RC" = 1 ] && has "the folder is not the one of the record's date" && ok "S13d a record in the wrong day folder is a problem" || no "S13d ($RC)"
+
+echo "== S14 add-only records and the push gate"
+f=$(cd "$W/A" && find records -name '*.md' | sort | tail -n 1)
+printf 'changed\n' >>"$W/A/$f"
+g A -c core.hooksPath=/dev/null commit -q -am "edit a record" -m "Written-by: topictree"
+tw "After editing a record." A add note --topic lan
+[ "$RC" = 3 ] && has "add-only" && ok "S14a an edited record is refused at the push gate" || no "S14a ($RC)"
+g A reset -q --hard refs/remotes/origin/dev
+
+echo "== S15 test marks, fixes, log, version"
+tw "Test-only note." A add note --topic lan --test
+TN=$(idof)
+tw "Fix of the test note." A fix "$TN"
+[ "$RC" = 0 ] && ok "S15a a fix corrects a note" || no "S15a"
+tw "Fix of a decision." A fix "$DN"
+[ "$RC" = 1 ] && ok "S15b a fix of a decision refused" || no "S15b"
+t A find --test
+has "$TN" && ok "S15c --test marks the record; topictree find --test lists it" || no "S15c"
+t A log lan
+has "$TN" && has "corrected by" && ok "S15d topictree log shows notes with their corrections" || no "S15d"
+t A version
+has "topictree $VER " && ok "S15e topictree version names itself, the version go/main.go gives ($VER)" || no "S15e"
+
+echo "== S17 refusal patterns on samples (tests/patterns-samples.txt), through topictree check"
+TABC=$(printf '\t')
+n=0
+wrong=0
+mkdir -p "$W/samples"
+while IFS="$TABC" read -r want text; do
+	[ -n "$want" ] || continue
+	n=$((n + 1))
+	f="$W/samples/s$n.md"
+	printf -- '---\nid: 20261111-010203-aa-0a0b\ntime: 2026-11-11T01:02:03\nkind: note\nhost: aa\ntopic: lan\n---\n%s\n' "$text" >"$f"
+	if TT_STORE_DIR="$W/A" $TSH "$TT" check file records/2026-11/11/20261111-010203-aa-0a0b.md "$f" >/dev/null 2>&1 </dev/null; then got=pass; else got=refuse; fi
+	[ "$got" = "$want" ] || {
+		wrong=$((wrong + 1))
+		echo "    wrong: want $want, got $got: $text"
+	}
+done <"$BASE/patterns-samples.txt"
+[ "$n" -ge 60 ] && [ "$wrong" = 0 ] && ok "S17 $n pattern samples: ordinary Chinese and device text passes, secrets and contact details are refused" || no "S17 ($wrong of $n wrong)"
+

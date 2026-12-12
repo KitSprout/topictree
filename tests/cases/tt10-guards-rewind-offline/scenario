@@ -1,0 +1,158 @@
+scenario_seed
+# The state the old suite had at section 10: sections 1 to 9 (prelude_s1,
+# prelude_s2_s9).
+prelude_s1
+prelude_s2_s9
+must [ -n "$D1" ]
+must [ -n "$T1" ]
+must [ -n "$T2" ]
+must [ -n "$T3" ]
+must [ -n "$T4" ]
+must [ -n "$T5" ]
+must [ -n "$D2" ]
+must [ -n "$DV" ]
+must [ -n "$DA" ]
+must [ -n "$DVA" ]
+must [ -n "$DN" ]
+must [ -n "$DP" ]
+must [ "$(g A symbolic-ref --short HEAD)" = dev ]
+must [ "$(g B symbolic-ref --short HEAD)" = dev ]
+must clean_copy A
+must [ "$(g A rev-parse HEAD)" = "$(git -C "$W/remote.git" rev-parse dev)" ]
+must [ "$(git -C "$W/remote.git" rev-parse main)" = "$(g seed rev-parse HEAD)" ]
+must [ -f "$W/B/.git/topictree/base-dev" ]
+must [ -f "$W/A/pages/lan.md" ]
+must [ ! -e "$W/A/pages/network.md" ]
+must grep -q -x -F -e "$(PTR lan)" "$W/A/pages/lan.md"
+must [ ! -e "$W/raw" ]
+must [ ! -s "$W/A/.git/topictree/alerts" ]
+
+echo "== S10 branch and history guards"
+g A checkout -q -b elsewhere
+tw "x" A add note --topic lan
+[ "$RC" = 1 ] && has "configured branch 'dev'" && ok "S10a topictree refuses on another branch" || no "S10a"
+g A checkout -q dev
+git clone -q -b dev "$W/remote.git" "$W/raw"
+cfg raw
+printf 'hand\n' >"$W/raw/README.md"
+g raw commit -q -am "README edit merged by the user" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+g raw push -q origin dev
+tw "After the README edit." A add note --topic lan
+[ "$RC" = 0 ] && ! has "ALERT" && ok "S10b a README commit with the product's trailer arrives without an alert" || no "S10b"
+g raw pull -q origin dev
+mkdir -p "$W/raw/records/2026-01/01"
+printf -- '---\nid: bad\n---\nx\n' >"$W/raw/records/2026-01/01/bad.md"
+g raw add -A
+g raw commit -q -m "a record with a format problem from outside topictree"
+g raw push -q origin dev
+tw "After the arrival of a format problem." A add note --topic lan
+r1=$RC
+o1=$OUT
+t A check
+[ "$r1" = 0 ] && ! printf '%s\n' "$o1" | grep -q ALERT && [ "$RC" = 1 ] && has "records/2026-01/01/bad.md:" && has "1 problem in 1 file." && ok "S10c0 an arriving format problem raises no alert: it goes to the repair list, which check prints" || no "S10c0 ($r1 $RC)"
+t A status
+has "repair list: 1 problem in 1 file" && ok "S10c1 status shows the repair list's count and its first lines" || no "S10c1"
+g raw pull -q origin dev
+printf -- '---\nid: worse\n---\n%s\n' "$TOK" >"$W/raw/records/2026-01/01/worse.md"
+g raw add -A
+g raw commit -q -m "a record that breaks a rule from outside topictree"
+g raw push -q origin dev
+tw "After the bad arrival." A add note --topic lan
+[ "$RC" = 0 ] && has "ALERT" && ! has "$TOK" && [ -s "$W/A/.git/topictree/alerts" ] && ok "S10c a commit that breaks a rule raises an alert, kept in the store folder" || no "S10c"
+printf 'hand edit\n' >>"$W/A/README.md"
+g A commit -q -am "a hand commit in the store folder"
+tw "After the hand commit." A add note --topic lan
+[ "$RC" = 0 ] && has "pushed" && [ "$(git -C "$W/remote.git" log -1 --format=%s dev~1)" = "a hand commit in the store folder" ] &&
+	ok "S10d a hand commit in the store folder is checked and pushed with the next write" || no "S10d ($RC)"
+printf 'token %s\n' "$TOK" >"$W/A/pages/lan2.md"
+g A add pages/lan2.md
+g A commit -q -m "plain commit with a token" 2>/dev/null
+[ -z "$(g A log -1 --format=%s | grep 'plain commit with a token')" ] && ok "S10e plain git commit in the store folder is checked by the pre-commit hook" || no "S10e"
+g A reset -q HEAD pages/lan2.md
+rm -f "$W/A/pages/lan2.md"
+g A reset -q --hard refs/remotes/origin/dev
+r0=$(git -C "$W/remote.git" rev-parse dev)
+g A push -q --force origin HEAD~1:dev 2>/dev/null
+[ "$(git -C "$W/remote.git" rev-parse dev)" = "$r0" ] && ok "S10f a plain push that would rewind the remote is refused by the pre-push hook" || no "S10f"
+
+echo "== S11 a rewritten remote branch stops topictree, and init in place does not reuse the store folder"
+git -C "$W/remote.git" update-ref refs/heads/dev "$(g seed rev-parse main)"
+hb=$(g B rev-parse HEAD)
+bb=$(cat "$W/B/.git/topictree/base-dev")
+tw "After the rewrite." B add note --topic lan
+[ "$RC" = 1 ] && has "rewritten" && has "Reset this store folder" && [ "$(g B rev-parse HEAD)" = "$hb" ] && clean_copy B && ok "S11a a write on a rewritten remote is refused with reset steps" || no "S11a ($RC)"
+t B init --host bb --branch dev
+[ "$RC" = 1 ] && has "rewritten" && [ "$(cat "$W/B/.git/topictree/base-dev")" = "$bb" ] && ok "S11b init in place on a rewritten remote refused, nothing changed" || no "S11b ($RC)"
+tw "Still after the rewrite." B add note --topic lan
+[ "$RC" = 1 ] && [ "$(g B rev-parse HEAD)" = "$hb" ] && ok "S11c the next write is still refused (old history never merged back)" || no "S11c"
+t B now lan
+[ "$RC" = 0 ] && has "rewritten" && ok "S11d a read on a rewritten remote warns and shows the store folder" || no "S11d"
+t B sync
+[ "$RC" = 1 ] && has "rewritten" && ok "S11e sync on a rewritten remote: refused, exit 1" || no "S11e ($RC)"
+r0=$(git -C "$W/remote.git" rev-parse dev)
+g B pull -q --no-rebase origin dev 2>/dev/null
+g B push -q origin HEAD:dev 2>/dev/null
+[ "$(git -C "$W/remote.git" rev-parse dev)" = "$r0" ] && ok "S11f plain git pull and push cannot bring the removed history back (pre-push hook)" || no "S11f"
+git -C "$W/remote.git" update-ref refs/heads/dev "$(g A rev-parse HEAD)"
+
+echo "== S12 offline writes, killed calls, the lock"
+mv "$W/remote.git" "$W/remote.off"
+tw "Offline note." A add note --topic lan
+RO=$(relof)
+[ "$RC" = 3 ] && has "Do not repeat" && ok "S12a offline: exit 3, record kept, told not to repeat" || no "S12a"
+mv "$W/remote.off" "$W/remote.git"
+t A sync
+[ "$RC" = 0 ] && onremote "$RO" && ok "S12b the next call pushes the waiting record" || no "S12b"
+DIE=after-place
+tw "Killed after placing." A add note --topic lan
+DIE=""
+tw "Next call." A add note --topic lan
+has "left by an interrupted call" && clean_copy A && ok "S12c a record left by a killed call is committed by the next call" || no "S12c"
+DIE=after-commit
+tw "Killed after commit." A add note --topic lan
+DIE=""
+t A sync
+[ "$RC" = 0 ] && [ "$(g A rev-list --count refs/remotes/origin/dev..HEAD)" = 0 ] && ok "S12d a commit left unpushed by a killed call is pushed by the next" || no "S12d"
+(printf 'Holder.\n' | TT_TEST_HOLD=4 TT_TEST_HOLD_MARK="$W/held-a" TT_STORE_DIR="$W/A" TT_STALE=0 $TSH "$TT" add note --topic lan >"$W/hold.out" 2>&1) &
+hp=$!
+wait_for "$W/held-a" || no "S12e/S12f setup: the holder never took the lock, so the checks below prove nothing"
+# STALE is set on a line of its own and cleared after the call: set in front of a
+# shell function, a variable outlasts the call in some shells (macOS's sh).
+STALE=0
+t A now lan
+STALE=
+rr=$RC
+rrout=$OUT
+tw "Waiter." A add note --topic lan
+rw=$RC
+wait "$hp"
+grep -q "pushed" "$W/hold.out" && [ "$rw" = 0 ] && ok "S12e a write waits for a live holder's lock, both recorded" || no "S12e ($rw)"
+OUT=$rrout
+[ "$rr" = 0 ] && ! has "another session is writing" && has "lan" && ok "S12f a read while the lock is held exits 0 and shows the page: format 3's reads fetch without the lock" || no "S12f ($rr)"
+pids=""
+i=0
+while [ $i -lt 8 ]; do
+	# the lock waits long enough for the other seven on a slow or loaded machine (about 4 s a write on a slow machine)
+	(printf 'Parallel note %s.\n' "$i" | TT_STORE_DIR="$W/A" TT_STALE=0 TOPICTREE_LOCK_WAIT=120 $TSH "$TT" add note --topic lan >"$W/par.$i" 2>&1) &
+	pids="$pids $!"
+	i=$((i + 1))
+done
+for p in $pids; do wait "$p"; done
+t A sync
+n=$(grep -l -r "Parallel note" "$W/A/records" | wc -l | tr -d ' ')
+[ "$n" = 8 ] && [ "$(g A rev-list --count refs/remotes/origin/dev..HEAD)" = 0 ] && clean_copy A && ok "S12g 8 parallel writes on one copy: all recorded and pushed" || no "S12g ($n)"
+i=0
+while [ $i -lt 4 ]; do
+	(printf 'A round %s.\n' "$i" | TT_STORE_DIR="$W/A" TT_STALE=0 $TSH "$TT" add note --topic lan >/dev/null 2>&1) &
+	pa=$!
+	(printf 'B round %s.\n' "$i" | TT_STORE_DIR="$W/B" TT_STALE=0 $TSH "$TT" add note --topic lan >/dev/null 2>&1) &
+	pb=$!
+	wait "$pa"
+	wait "$pb"
+	i=$((i + 1))
+done
+t A sync
+t B sync
+t A sync
+[ "$(g A rev-parse 'HEAD^{tree}')" = "$(g B rev-parse 'HEAD^{tree}')" ] && [ "$(grep -l -r -E "(A|B) round" "$W/A/records" | wc -l | tr -d ' ')" = 8 ] && ok "S12h two copies writing at once: both end equal, all 8 records present" || no "S12h"
+

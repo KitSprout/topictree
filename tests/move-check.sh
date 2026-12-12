@@ -10,6 +10,8 @@
 #   sh tests/move-check.sh diff <section> <case>
 #       the section's lines in test.sh against the case's scenario file, after
 #       the substitutions below (diff -u; exit 1 when they differ)
+#   For ids and diff, <section> may be a comma-separated list (S2,S3,S4):
+#   the sections' lines, one after another in the order given.
 #   sh tests/move-check.sh rc <test.sh output> <section> <side.log>
 #       the [<copy> rc=<n>] prefixes of the show lines of the section in a
 #       saved output of test.sh beside those of the scenario's side log (from
@@ -47,6 +49,14 @@ need_section() {
 		echo "move-check: test.sh has no section $1" >&2
 		exit 2
 	fi
+}
+# sections_lines <list>: section_lines of each section of a comma-separated
+# list, in its order (need_sections checks each exists)
+need_sections() {
+	for ns_s in $(printf '%s' "$1" | tr ',' ' '); do need_section "$ns_s"; done
+}
+sections_lines() {
+	for sl_s in $(printf '%s' "$1" | tr ',' ' '); do section_lines "$sl_s"; done
 }
 section_lines() {
 	awk -v s="$1" '
@@ -128,8 +138,8 @@ shift
 case $cmd in
 ids)
 	[ $# = 1 ] || usage
-	need_section "$1"
-	section_lines "$1" | label_ids
+	need_sections "$1"
+	sections_lines "$1" | label_ids
 	;;
 ids-of-case)
 	[ $# = 1 ] || usage
@@ -137,14 +147,14 @@ ids-of-case)
 	;;
 diff)
 	[ $# = 2 ] || usage
-	need_section "$1"
+	need_sections "$1"
 	[ -f "$CASES/$2/scenario" ] || {
 		echo "move-check: no file $CASES/$2/scenario" >&2
 		exit 2
 	}
 	tmp=$(mktemp -d "${TMPDIR:-/tmp}/move-check.XXXXXX") || exit 2
 	trap 'rm -rf "$tmp"' EXIT
-	section_lines "$1" | trim_blank >"$tmp/test.sh-$1"
+	sections_lines "$1" | trim_blank >"$tmp/test.sh-$1"
 	sed '/^scenario_seed$/d' "$CASES/$2/scenario" | trim_blank >"$tmp/$2-scenario"
 	if (cd "$tmp" && diff -u "test.sh-$1" "$2-scenario"); then
 		echo "same: test.sh's $1 and $2's scenario, after the substitutions"

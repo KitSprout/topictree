@@ -1,0 +1,107 @@
+scenario_seed
+# The state the old suite had at section 20: sections 1 to 18 (prelude_s1,
+# prelude_s2_s9, prelude_s10_s12, prelude_s13_s15, prelude_s18; sections 16
+# and 17 left nothing that section 20 reads).
+prelude_s1
+prelude_s2_s9
+prelude_s10_s12
+prelude_s13_s15
+prelude_s18
+must [ -n "$D1" ]
+must [ -n "$T1" ]
+must [ -n "$T2" ]
+must [ -n "$T3" ]
+must [ -n "$T4" ]
+must [ -n "$T5" ]
+must [ -n "$D2" ]
+must [ -n "$DV" ]
+must [ -n "$DA" ]
+must [ -n "$DVA" ]
+must [ -n "$DN" ]
+must [ -n "$DP" ]
+must [ -n "$TN" ]
+must [ "$(g raw config --get remote.origin.url)" = "$W/remote.git" ]
+must [ "$(g raw symbolic-ref --short HEAD)" = dev ]
+must [ "$(git -C "$W/remote.git" rev-parse dev)" != "$(g seed rev-parse main)" ]
+must [ "$(git -C "$W/remote.git" rev-parse main)" = "$(g seed rev-parse main)" ]
+must fails git -C "$W/remote.git" rev-parse -q --verify refs/heads/other
+must fails git -C "$W/remote.git" rev-parse -q --verify refs/tags/t1
+for d in C D proj nogit other.git; do must [ ! -e "$W/$d" ]; done
+
+echo "== S20 fixes after the second review"
+t C init --host cc --remote "$W/remote.git" --branch dev
+t D init --host dd --remote "$W/remote.git" --branch dev
+tw "Old camera." C topic add oldcam --under home
+mkdir -p "$W/C/pages" "$W/D/pages"
+printf '# Old camera\n\n## Current setup\nOld.\n' >"$W/C/pages/oldcam.md"
+t C checkin pages/oldcam.md --why "Old camera page."
+tw "Porch camera." C topic add porchcam --under home
+t D sync
+printf '# Porch camera\n\n## Current setup\nNew.\n' >"$W/D/pages/porchcam.md"
+t D checkin pages/porchcam.md --why "Porch camera page, made on D."
+STALE=99999
+t C topic merge oldcam porchcam
+STALE=
+[ "$RC" = 1 ] && has "both exist" && grep -q "New." "$W/C/pages/porchcam.md" && clean_copy C && ok "S20a a copy that has not fetched sees a page that just arrived before merging topics" || no "S20a ($RC)"
+tw "Shed camera." D topic add shedcam --under home
+printf '# Shed camera\n\n## Current setup\nShed.\n' >"$W/D/pages/shedcam.md"
+t D checkin pages/shedcam.md --why "Shed camera page."
+STALE=99999
+t C topic rename shedcam yardcam
+STALE=
+[ "$RC" = 0 ] && [ -f "$W/C/pages/yardcam.md" ] && [ ! -f "$W/C/pages/shedcam.md" ] && ok "S20b a copy that has not fetched still moves the page when renaming" || no "S20b ($RC)"
+git init -q -b feature "$W/proj"
+printf '#!/bin/sh\nexit 0\n' >"$W/proj/.git/hooks/pre-commit"
+chmod +x "$W/proj/.git/hooks/pre-commit"
+printf 'int main(void) { return 0; }\n' >"$W/proj/main.c"
+cp "$W/proj/.git/hooks/pre-commit" "$W/proj.hook.before"
+t proj topic list
+r1=$RC
+t proj init --host pp
+r2=$RC
+[ "$r1" = 1 ] && has "has no topictree.yaml" && [ "$r2" = 1 ] && cmp -s "$W/proj/.git/hooks/pre-commit" "$W/proj.hook.before" && [ -z "$(g proj config --local --get core.hooksPath)" ] && [ -z "$(g proj config --local --get topictree.host)" ] && [ ! -e "$W/proj/topictree.yaml" ] && ok "S20c a wrong copy path changes nothing in that repository" || no "S20c ($r1 $r2)"
+DIE=after-place
+tw "Killed, then git's index lock left behind." C add note --topic porchcam
+DIE=""
+: >"$W/C/.git/index.lock"
+tw "A write while the lock file is there." C add note --topic porchcam
+r1=$RC
+t C status
+r2=$RC
+s2=$OUT
+rm -f "$W/C/.git/index.lock"
+tw "After the lock file is gone." C add note --topic porchcam
+[ "$r1" = 1 ] && printf '%s\n' "$s2" | grep -q "index lock" && [ "$RC" = 0 ] && has "left by an interrupted call" && ok "S20d a repair that cannot finish keeps its journal; it finishes once the cause is gone" || no "S20d ($r1 $RC)"
+t C log porchcam
+has "Killed, then git's index lock left behind." && ok "S20e the killed call's record was committed by the repair" || no "S20e"
+tw "Every week." C add task --title "Water the plants" --topic porchcam --date 2026-11-01
+TW=$(idtask)
+tw "Watered." C update "$TW" --set state=done
+tw "Every week." C add task --title "Water the plants" --topic porchcam
+[ "$RC" = 0 ] && ok "S20f a recurring task can be added again after it was closed" || no "S20f ($RC)"
+t C init --host cc --remote "$W/other.git"
+[ "$RC" = 1 ] && has "does not change it" && ok "S20g init with another remote URL refused" || no "S20g ($RC)"
+g raw pull -q origin dev
+printf 'lower-case trailer\n' >>"$W/raw/README.md"
+g raw commit -q -am "README via a squash merge" -m "Co-authored-by: Claude <noreply@anthropic.com>"
+g raw push -q origin dev
+tw "After a lower-case trailer." C add note --topic porchcam
+[ "$RC" = 0 ] && ! has "ALERT" && ok "S20h a lower-case attribution trailer raises no alert" || no "S20h"
+g C push -q origin HEAD:refs/heads/other 2>/dev/null
+g C tag -a t1 -m "a tag" 2>/dev/null
+g C push -q origin t1 2>/dev/null
+! git -C "$W/remote.git" rev-parse -q --verify refs/heads/other >/dev/null && ! git -C "$W/remote.git" rev-parse -q --verify refs/tags/t1 >/dev/null && ok "S20i the pre-push hook refuses other branches and tags" || no "S20i"
+mkdir -p "$W/nogit"
+ln -s "$(command -v uname)" "$W/nogit/uname" # a link: macOS kills a copied system binary
+OUT=$(PATH="$W/nogit" TT_STORE_DIR="$W/C" /bin/sh "$TT" topic list 2>&1 </dev/null)
+RC=$?
+show C
+has "git is not installed" && ok "S20j without git, topictree says so" || no "S20j"
+printf '# Gate\n\n## Current setup\nC wrote this.\n' >"$W/C/pages/porchcam.md"
+printf '# Gate\n\n## Current setup\nD wrote this.\n' >"$W/D/pages/porchcam.md"
+t D sync
+t C checkin pages/porchcam.md --why "C's version."
+t D checkin pages/porchcam.md --why "D's version."
+[ "$RC" = 3 ] && has "stopped on a conflict in pages/porchcam.md" && has "Run topictree resolve" && [ -z "$(g D status --porcelain --untracked-files=no)" ] && [ ! -f "$W/D/.git/MERGE_HEAD" ] &&
+	ok "S20k a page changed on two copies: exit 3, the file in conflict and topictree resolve named, nothing left in progress" || no "S20k ($RC)"
+
