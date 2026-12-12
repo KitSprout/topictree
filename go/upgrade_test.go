@@ -1163,7 +1163,7 @@ func TestUpgradeVersionFloor(t *testing.T) {
 	b.unchanged(t)
 	// 0.13.0 itself is a rollback an assistant can propose
 	p := proposeAsAssistant(t, "--version", "0.13.0")
-	if p.text() != "downgrade topictree from 0.14.1 to 0.13.0" {
+	if p.text() != "downgrade topictree from 0.14.1 to 0.13.0, making a backup first" {
 		t.Errorf("proposed %q", p.text())
 	}
 }
@@ -1191,19 +1191,28 @@ func configText(t *testing.T) string {
 }
 
 // A rollback to 0.13.x writes the old config format before the swap. When
-// the swap then fails the program is unchanged, this topictree reads the old
-// file with the same stores, and no store folder's copy of the program is
-// touched.
+// the swap then fails the program is unchanged, the config file holds again
+// what it held before (settings the old format has no place for among them),
+// and no store folder's copy of the program is touched.
 func TestRollbackSwapFails(t *testing.T) {
 	b, store, _ := rollbackBench(t, "0.14.1", "0.13.9")
+	if _, err := userconf.Update(func(f *userconf.File) error {
+		s, _ := f.Store("work")
+		s.ConfirmCommands = "off"
+		f.PutStore(s)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before := configText(t)
 	t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "1")
 	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
-	if code != 1 || !strings.Contains(out, "the program was not replaced") || !strings.Contains(out, "in the 0.13 format now") {
+	if code != 1 || !strings.Contains(out, "the program was not replaced") || !strings.Contains(out, "the config file is as it was") {
 		t.Errorf("upgrade gave %d %q", code, out)
 	}
 	b.unchanged(t)
-	if c := configText(t); strings.Contains(c, "[store") || !strings.Contains(c, "store.work="+store) {
-		t.Errorf("the config file is not in the old format:\n%s", c)
+	if c := configText(t); c != before {
+		t.Errorf("the config file is not as it was:\n%s\nwant:\n%s", c, before)
 	}
 	f, err := userconf.LoadStrict()
 	if err != nil {
@@ -1275,5 +1284,45 @@ func TestRollbackWithin014KeepsConfig(t *testing.T) {
 	}
 	if len(backupFolders(backupParent())) != 1 {
 		t.Errorf("no backup before the rollback:\n%s", out)
+	}
+}
+
+// A rollback to 0.13.x says what it leaves: a skill folder that is a link to
+// one topictree wrote (left as it is), a saved store whose folder is missing,
+// and the comment lines the old config format drops.
+func TestRollbackSaysWhatItLeaves(t *testing.T) {
+	b, _, claude := rollbackBench(t, "0.14.1", "0.13.9")
+	missing := filepath.Join(t.TempDir(), "gone")
+	if _, err := userconf.Update(func(f *userconf.File) error {
+		f.PutStore(userconf.Store{Name: "gone", Folder: missing, ConfirmCommands: "on"})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	putTestFile(t, userconf.Path(), "# my note\n# and another\n"+configText(t))
+	linked := filepath.Join(t.TempDir(), "elsewhere")
+	putTestFile(t, filepath.Join(linked, "VERSION"), "topictree 0.14.1\n")
+	link := filepath.Join(claude, "skills", "topictree-linked")
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	symlinked := os.Symlink(linked, link) == nil
+	out, errOut, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	if !b.holds(t, b.rel.assets["0.13.9"]) {
+		t.Fatalf("upgrade gave %d %q %q", code, out, errOut)
+	}
+	if !strings.Contains(out, "2 comment lines") {
+		t.Errorf("the dropped comments are not said:\n%s", out)
+	}
+	if !strings.Contains(out, "Store gone: its folder "+missing+" is missing") {
+		t.Errorf("the missing store folder is not said:\n%s", out)
+	}
+	if symlinked {
+		if !strings.Contains(out, "left the skill "+link+", a link to "+linked+", as it is") {
+			t.Errorf("the linked skill is not said:\n%s", out)
+		}
+		if !exists(filepath.Join(linked, "VERSION")) {
+			t.Error("the folder the link leads to was changed")
+		}
 	}
 }

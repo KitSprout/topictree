@@ -284,16 +284,18 @@ func waitingUpgrade() *upgradeProposal {
 	return ps[0]
 }
 
-// text is the proposal's confirmation text.
+// text is the proposal's confirmation text. A downgrade always makes a
+// backup first, and says so.
 func (p *upgradeProposal) text() string {
 	t := "upgrade topictree from " + p.From + " to " + p.To
+	down := versionLess(p.To, p.From)
 	switch {
 	case p.To == p.From:
 		t = "reinstall topictree " + p.To
-	case versionLess(p.To, p.From):
+	case down:
 		t = "downgrade topictree from " + p.From + " to " + p.To
 	}
-	if p.Backup {
+	if p.Backup || down {
 		t += ", making a backup first"
 	}
 	if p.Force {
@@ -310,8 +312,12 @@ func (p *upgradeProposal) confirmLine() string {
 
 // stale says why the proposal can no longer be made by this program, "" when
 // it can: it was made by another version, or it is for a version at or below
-// this one and did not name its version.
+// this one and did not name its version, or its version is older than the
+// oldest one upgrade goes back to (the file was edited after it was kept).
 func (p *upgradeProposal) stale() string {
+	if versionLess(p.To, oldestRollback) {
+		return fmt.Sprintf("topictree %s is older than %s, the oldest version topictree upgrade goes back to.", p.To, oldestRollback)
+	}
 	if p.From != version {
 		return fmt.Sprintf("it was made by topictree %s, and this is topictree %s.", p.From, version)
 	}
@@ -365,7 +371,7 @@ func confirmUpgrade(id, text string) int {
 	}
 	if why := p.stale(); why != "" {
 		dropUpgradeProposal(p.ID)
-		panic(exitErr{code: 1, msg: fmt.Sprintf("proposal %s can no longer be made: %s It is dropped. Nothing written.", p.ID, why), kind: kindDropped})
+		panic(exitErr{code: 1, msg: fmt.Sprintf("proposal %s can no longer be made: %s It is dropped; the program is unchanged.", p.ID, why), kind: kindDropped})
 	}
 	return upgradeFromProposal(p)
 }

@@ -825,10 +825,20 @@ func (f *File) RenderOld() (text string, dropped []string) {
 	if f.hasPrimary && f.primary.val != "" {
 		ls = append(ls, "primary="+f.primary.val)
 	}
+	// store main alone is the one store without a name (store_dir), as
+	// 0.13.x wrote it; beside others it keeps its name: 0.13.x selects a
+	// store by its name only, and holds no second store beside one without
+	// a name
+	unnamedMain := true
+	for _, n := range f.storeNames() {
+		if n != "main" && f.stores[n].Folder != "" {
+			unnamedMain = false
+		}
+	}
 	for _, n := range f.storeNames() {
 		s := f.stores[n]
 		if s.Folder != "" {
-			if n == "main" {
+			if n == "main" && unnamedMain {
 				ls = append(ls, "store_dir="+s.Folder)
 			} else {
 				ls = append(ls, "store."+n+"="+s.Folder)
@@ -836,7 +846,7 @@ func (f *File) RenderOld() (text string, dropped []string) {
 		}
 		if s.Command != "" {
 			c := n
-			if n == "main" {
+			if n == "main" && unnamedMain {
 				c = ""
 			}
 			ls = append(ls, "cmd."+c+"="+s.Command)

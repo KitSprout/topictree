@@ -44,15 +44,9 @@ func markerWithin(r io.Reader, limit int64) bool {
 	return err == nil && int64(len(b)) <= limit && bytes.Contains(b, []byte(binaryMarker))
 }
 
-// asideNames are the names a replaced file is put aside under: f.old, then
-// f.old-2 and on.
-func asideNames(f string) []string {
-	out := []string{f + ".old"}
-	for i := 2; i <= 20; i++ {
-		out = append(out, fmt.Sprintf("%s.old-%d", f, i))
-	}
-	return out
-}
+// asideNames are the names a replaced file is put aside under: the ones the
+// upgrade swap uses, so that the cleanup reaches each.
+func asideNames(f string) []string { return upgrade.AsideNames(f) }
 
 // removeOldAsides removes what an earlier renewal left beside f: a file under
 // an aside name that is a topictree binary (a file of the user's is never

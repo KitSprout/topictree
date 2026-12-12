@@ -359,3 +359,18 @@ func isOldProgram(p string) bool {
 	b, err := io.ReadAll(io.LimitReader(f, maxProgram+1))
 	return err == nil && int64(len(b)) <= maxProgram && bytes.Contains(b, []byte(ProgramMarker))
 }
+
+// MaxAsides is how many names a replaced program file is put aside under on
+// Windows: the swap picks among them and the cleanup removes them, so no
+// aside is left that the cleanup never reaches.
+const MaxAsides = 20
+
+// AsideNames are the names a replaced file is put aside under, in order:
+// f.old, then f.old-2 to f.old-<MaxAsides>.
+func AsideNames(f string) []string {
+	out := []string{f + ".old"}
+	for i := 2; i <= MaxAsides; i++ {
+		out = append(out, fmt.Sprintf("%s.old-%d", f, i))
+	}
+	return out
+}

@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
+
+	"topictree/internal/upgrade"
 )
 
 const testMarker = "xx topictree init does not take %s; usage: yy"
@@ -168,6 +171,23 @@ func TestRemoveOldAsides(t *testing.T) {
 	}
 	if _, err := os.Lstat(f + ".old-2"); err != nil {
 		t.Error("a user's file was removed")
+	}
+}
+
+// The cleanup reaches every name the upgrade swap puts the old program under,
+// the last one too.
+func TestRemoveOldAsidesReachesSwapNames(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "topictree.exe")
+	names := upgrade.AsideNames(f)
+	if !reflect.DeepEqual(asideNames(f), names) {
+		t.Errorf("asideNames %q, the swap's %q", asideNames(f), names)
+	}
+	last := names[len(names)-1]
+	if err := os.WriteFile(last, []byte(testMarker), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if left := removeOldAsides(f); left || exists(last) {
+		t.Errorf("%s left (%v)", last, left)
 	}
 }
 

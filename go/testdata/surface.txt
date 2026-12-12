@@ -2019,9 +2019,6 @@ asStaged3:
     ?
     100644
     100755
-asideNames:
-    .old
-    %s.old-%d
 askClaude:
     Set up Claude Code for TopicTree too: write the personal skill %s and add TopicTree's permission entries to %s (backed up first)? [y/N] 
     skills
@@ -4020,7 +4017,7 @@ confirmOnLine:
     repository commands: confirmation on
 confirmUpgrade:
     the text given is not this proposal's text, so nothing is confirmed. Show the user the upgrade (topictree status %s prints it) and run exactly:\n%s\nNothing written.
-    proposal %s can no longer be made: %s It is dropped. Nothing written.
+    proposal %s can no longer be made: %s It is dropped; the program is unchanged.
 confirmedAdd:
     %s %s\n
     cannot write %s: %w
@@ -9803,6 +9800,7 @@ removeStoreSkills:
 removeWrittenSkills:
     skills
     VERSION
+    Claude Code: left the skill %s, a link to %s, as it is: a rollback removes only skill folders, never what a link leads to. If topictree %s's setup claude keeps it, remove the link and run topictree setup claude again.
     Claude Code: left the skill %s, which topictree wrote, as no backup holds it; if topictree %s's setup claude keeps it, move it aside and run topictree setup claude again.
     Claude Code: could not remove the skill %s (%v); move it aside and run topictree setup claude again.
     Claude Code: removed the skill %s, which topictree wrote, so that topictree %s writes its own (a copy is in %s).
@@ -9929,6 +9927,10 @@ rollbackClaude:
     setup
     claude
     Claude Code: topictree %s's setup claude did not finish (%v); run topictree setup claude once what it names is mended.
+rollbackDeinit:
+    main
+    deinit
+    deinit --store 
 rollbackInitLine:
     -C
     config
@@ -9955,6 +9957,7 @@ rollbackStores:
      
     /
     cannot read %s: %v, so the store folders it names are not known
+    Store %s: its folder %s is missing, so nothing there was given topictree %s; the config file still names it. Once the folder is back, %s does it; if the store is gone for good, take it off with topictree %s.
     Store %s: %s holds no store folder topictree init set up; nothing to refresh there.
     Store %s: could not give its hooks topictree %s (%v); %s does it.
     .git
@@ -11344,6 +11347,9 @@ updateSkills:
     removed
 updateUsage:
     topictree update <id> [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--set <key>=<value>]…; a task's state: topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <entry field>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>], with the text on stdin; a checkbox's state: topictree update <checkbox id> --set state=<s>; an entry's field: topictree update <entry id> --set <field>=<value> [--was <old value> | --was-pending]; a number taken on the remote: topictree update <task> --renumber
+upgrade.AsideNames:
+    .old
+    %s.old-%d
 upgrade.AssetName:
     linux
     darwin
@@ -11412,8 +11418,6 @@ upgrade.Stage:
 upgrade.Swap:
     syncing %s: %w
     %w (syncing %s: %v)
-    .old
-    %s.old-%d
     no free name for the old program beside %s
     %v; and the old program, now %s, could not be put back: %v
 upgrade.checkRedirect:
@@ -11430,7 +11434,7 @@ upgrade.stagedSuffix:
 upgrade.versionRE:
     ^[0-9]+\\.[0-9]+\\.[0-9]+$
 upgradeBackup:
-    could not back up: %v. The program is unchanged. Nothing written.
+    could not back up: %v. The program is unchanged.
     No backup needed: there are no TopicTree files on this machine to copy.
     The latest backup, %s, holds the same files; none made.
     Backed up this machine's TopicTree files to %s.
@@ -11464,6 +11468,7 @@ upgradeProposal.madeLine:
     , 
     , by the job 
 upgradeProposal.stale:
+    topictree %s is older than %s, the oldest version topictree upgrade goes back to.
     it was made by topictree %s, and this is topictree %s.
     topictree %s is at or past %s.
 upgradeProposal.text:
@@ -11491,10 +11496,11 @@ upgradeProposalStatus:
 upgradeRelease:
     topictree/
 upgradeRun.run:
-    release v%s now gives %s the checksum %s, not %s, which proposal %s was made with: the release was published again or changed on the way. The proposal is dropped; the program is unchanged. Nothing written.
+    release v%s now gives %s the checksum %s, not %s, which proposal %s was made with: the release was published again or changed on the way. The proposal is dropped; the program is unchanged.
     cannot download topictree %s: %v. The program is unchanged. Nothing written.
     cannot write the new program beside %s: %v. The program is unchanged. Nothing written.
-    the program was not replaced: %v. It is unchanged; the config file is in the 0.13 format now, which this topictree reads as well and converts again at its next write (%s holds it as it was).
+    the program was not replaced: %v. It is unchanged; the config file could not be put back (%v) and is in the 0.13 format now, which this topictree reads as well and converts again at its next write, without the settings that format has no place for: copy %s over %s to have them back.
+    the program was not replaced: %v. It is unchanged, and the config file is as it was (%s holds a copy).
     the program was not replaced: %v. It is unchanged.
     Replaced %s with topictree %s (it was topictree %s).
     Note: %v. Should the machine stop before it is written, run topictree upgrade again.
@@ -11532,6 +11538,8 @@ userconf.ConversionProblem:
      
 userconf.Downgrade:
     .lock
+    1 comment line
+     comment lines
     the config file could not be written in the 0.13 format safely: %s
     config-before-downgrade
 userconf.File.Folders:
@@ -11588,6 +11596,9 @@ userconf.Parse:
 userconf.Path:
     topictree
     config
+userconf.UndoDowngrade:
+    .lock
+    the config file was written again since, in the sectioned format
 userconf.Update:
     .lock
     config-before-0.14.0
@@ -11602,6 +11613,10 @@ userconf.carriedHeader:
     # Carried over from the file before 0.14.0:
 userconf.checkRender:
     the config file could not be converted safely: %s
+userconf.droppedComments:
+    \n
+    \r\n
+    #
 userconf.isAbs:
     /
     \\\\

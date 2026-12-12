@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -339,5 +340,12 @@ func TestIsOldProgram(t *testing.T) {
 	link := filepath.Join(dir, "link.old")
 	if os.Symlink(old, link) == nil && isOldProgram(link) {
 		t.Error("a link to an old program is taken for one")
+	}
+}
+
+func TestAsideNames(t *testing.T) {
+	got := AsideNames("/x/topictree.exe")
+	if len(got) != MaxAsides || got[0] != "/x/topictree.exe.old" || got[1] != "/x/topictree.exe.old-2" || got[MaxAsides-1] != fmt.Sprintf("/x/topictree.exe.old-%d", MaxAsides) {
+		t.Errorf("AsideNames = %q", got)
 	}
 }

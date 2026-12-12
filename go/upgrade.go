@@ -213,7 +213,7 @@ func (u upgradeRun) run() int {
 	if u.sum != "" && sum != u.sum {
 		// only a proposal pins a checksum
 		dropUpgradeProposal(u.proposal)
-		dieKind(kindDropped, "release v%s now gives %s the checksum %s, not %s, which proposal %s was made with: the release was published again or changed on the way. The proposal is dropped; the program is unchanged. Nothing written.", to, asset, sum, u.sum, u.proposal)
+		dieKind(kindDropped, "release v%s now gives %s the checksum %s, not %s, which proposal %s was made with: the release was published again or changed on the way. The proposal is dropped; the program is unchanged.", to, asset, sum, u.sum, u.proposal)
 	}
 	data, err := rel.Fetch(ctx, to, asset, sum)
 	if err != nil {
@@ -244,7 +244,10 @@ func (u upgradeRun) run() int {
 	aside, err := swapProgram(staged, target)
 	if err != nil && !errors.Is(err, upgrade.ErrSwappedNotSynced) {
 		if oldConfig != "" {
-			die("the program was not replaced: %v. It is unchanged; the config file is in the 0.13 format now, which this topictree reads as well and converts again at its next write (%s holds it as it was).", err, oldConfig)
+			if rerr := userconf.UndoDowngrade(oldConfig); rerr != nil {
+				die("the program was not replaced: %v. It is unchanged; the config file could not be put back (%v) and is in the 0.13 format now, which this topictree reads as well and converts again at its next write, without the settings that format has no place for: copy %s over %s to have them back.", err, rerr, oldConfig, userconf.Path())
+			}
+			die("the program was not replaced: %v. It is unchanged, and the config file is as it was (%s holds a copy).", err, oldConfig)
 		}
 		die("the program was not replaced: %v. It is unchanged.", err)
 	}
@@ -441,7 +444,7 @@ func upgradeBackup() string {
 	dir, same, err := makeUpgradeBackup()
 	switch {
 	case err != nil:
-		die("could not back up: %v. The program is unchanged. Nothing written.", err)
+		die("could not back up: %v. The program is unchanged.", err)
 	case dir == "":
 		say("No backup needed: there are no TopicTree files on this machine to copy.")
 	case same:
@@ -902,6 +905,10 @@ func rollbackStores(r rollbackRun) (failed bool) {
 	stores, _ := registry()
 	var done []storeEntry
 	for _, s := range stores {
+		if _, err := os.Stat(s.dir); errors.Is(err, fs.ErrNotExist) {
+			say("Store %s: its folder %s is missing, so nothing there was given topictree %s; the config file still names it. Once the folder is back, %s does it; if the store is gone for good, take it off with topictree %s.", s.name, s.dir, r.to, rollbackInitLine(s), rollbackDeinit(s, len(stores)))
+			continue
+		}
 		if !isStoreFolder(s.dir) {
 			say("Store %s: %s holds no store folder topictree init set up; nothing to refresh there.", s.name, s.dir)
 			continue
@@ -937,6 +944,15 @@ func rollbackInitLine(s storeEntry) string {
 		host = "<name>"
 	}
 	return "topictree init --dir " + s.dir + " --host " + host
+}
+
+// rollbackDeinit is the deinit of topictree 0.13.x that takes a saved store
+// off the machine: store main alone has no name there.
+func rollbackDeinit(s storeEntry, stores int) string {
+	if s.name == "main" && stores == 1 {
+		return "deinit"
+	}
+	return "deinit --store " + s.name
 }
 
 // rollbackLinks renews, on Windows, the short commands that are hard links
@@ -975,7 +991,13 @@ func removeWrittenSkills(backup, to string) {
 	}
 	for _, e := range ents {
 		dir := filepath.Join(root, e.Name())
-		if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() || !writtenByTopicTree(filepath.Join(dir, "VERSION")) {
+		fi, err := os.Lstat(dir)
+		if err == nil && fi.Mode()&fs.ModeSymlink != 0 && isDir(dir) && writtenByTopicTree(filepath.Join(dir, "VERSION")) {
+			dest, _ := os.Readlink(dir)
+			say("Claude Code: left the skill %s, a link to %s, as it is: a rollback removes only skill folders, never what a link leads to. If topictree %s's setup claude keeps it, remove the link and run topictree setup claude again.", dir, dest, to)
+			continue
+		}
+		if err != nil || !fi.IsDir() || !writtenByTopicTree(filepath.Join(dir, "VERSION")) {
 			continue
 		}
 		kept := ""

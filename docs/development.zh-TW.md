@@ -72,7 +72,7 @@ release workflow 使用這個映像檔從標籤建置。要重現相同的執行
 
 ## 測試
 
-CI 使用 Go 1.27.5，在 `go/` 執行 `go vet ./...` 和 `go test -race -timeout 30m ./...`。接著再加上 `-tags upgradetest` 執行一次，這個標籤會編入升級測試用的掛鉤（假的 release 主機、要替換的另一個程式檔、會失敗的替換）以及端對端升級測試；release 的建置從不使用它。Windows 和 macOS job 加上標籤時只跑升級測試（`-run 'Upgrade|E2E|Swap|Stage|Finish|Rollback|Downgrade|UnderTag|RefreshBinaryAt'`），不把整套測試跑兩次。Shell 測試會先建置執行檔，再用 Ubuntu 的 `/bin/sh` 執行。CI 依 C locale 排序案例名稱，將從零開始的索引除以八，按餘數分組。分組測試失敗時，CI 會上傳該組的執行資料夾，內含日誌和失敗的案例。Windows job 執行 `go vet ./...` 和 `go test -count=1 -timeout 30m ./...`，所有單元測試都會在 Windows 上執行；檢查 POSIX 專屬行為（權限位元、POSIX 的 `build.sh`、Git for Windows 不接受的名稱）的測試會附上原因跳過，執行環境無法建立符號連結時，用到符號連結的測試也會跳過。Shell 測試只在 Unix 上執行。CI 不涵蓋在 Windows 上執行 `chat` 時按 Ctrl-C 的情況。
+CI 使用 Go 1.27.5，在 `go/` 執行 `go vet ./...` 和 `go test -race -timeout 30m ./...`。接著再加上 `-tags upgradetest` 執行一次，這個標籤會編入升級測試用的掛鉤（假的 release 主機、要替換的另一個程式檔、會失敗的替換）以及端對端升級測試；release 的建置從不使用它。unit job 還會從 0.13.0 的標籤建置一份程式，對它執行回退測試（`TT_TEST_013_BINARY`）。Windows 和 macOS job 加上標籤時只跑升級測試（`-run 'Upgrade|E2E|Swap|Stage|Finish|Rollback|Downgrade|UnderTag|RefreshBinaryAt'`），不把整套測試跑兩次。Shell 測試會先建置執行檔，再用 Ubuntu 的 `/bin/sh` 執行。CI 依 C locale 排序案例名稱，將從零開始的索引除以八，按餘數分組。分組測試失敗時，CI 會上傳該組的執行資料夾，內含日誌和失敗的案例。Windows job 執行 `go vet ./...` 和 `go test -count=1 -timeout 30m ./...`，所有單元測試都會在 Windows 上執行；檢查 POSIX 專屬行為（權限位元、POSIX 的 `build.sh`、Git for Windows 不接受的名稱）的測試會附上原因跳過，執行環境無法建立符號連結時，用到符號連結的測試也會跳過。Shell 測試只在 Unix 上執行。CI 不涵蓋在 Windows 上執行 `chat` 時按 Ctrl-C 的情況。
 
 macOS workflow（`macos.yml`）在推送到 `main` 時和手動觸發時（Actions → macOS → Run workflow）執行，pull request 不會觸發：一個 job 跑單元測試和腳本測試，案例分四組（同樣的規則，除以四取餘數），因為在 macOS 上測試要久得多（見下文）。發布前確認它在 `main` 上最近一次執行通過；若那次失敗或被取消，就手動執行一次。govulncheck workflow 在 pull request、推送到 `main`、每週一和手動觸發時，用 Go 漏洞資料庫檢查 Go 模組，以及 CI 所用 Go 版本的標準函式庫。
 

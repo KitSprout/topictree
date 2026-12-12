@@ -411,7 +411,7 @@ func (m *e2eMachine) oldConfigText() string {
 func TestE2ERollbackFakeOld(t *testing.T) {
 	m := newE2E(t, "0.14.1", "0.13.9")
 	m.install("0.14.1")
-	work, home := m.store("work"), m.store("home")
+	work, main := m.store("work"), m.store("main")
 	if out, code := m.run(m.prog, nil, "setup", "claude"); code != 0 || m.skillVersion() != "topictree 0.14.1\n" {
 		t.Fatalf("setup claude gave %d, skill %q:\n%s", code, m.skillVersion(), out)
 	}
@@ -420,12 +420,12 @@ func TestE2ERollbackFakeOld(t *testing.T) {
 		t.Fatalf("the rollback gave %d:\n%s", code, out)
 	}
 	m.holds("0.13.9")
-	m.storesRun("0.13.9", work, home)
+	m.storesRun("0.13.9", work, main)
 	if m.skillVersion() != "topictree 0.13.9\n" {
 		t.Errorf("the skill is %q:\n%s", m.skillVersion(), out)
 	}
 	old := m.oldConfigText()
-	if strings.Contains(old, "[") || !strings.Contains(old, "store.work="+work) || !strings.Contains(old, "store.home="+home) {
+	if strings.Contains(old, "[") || !strings.Contains(old, "store.work="+work) || !strings.Contains(old, "store.main="+main) || strings.Contains(old, "store_dir=") {
 		t.Errorf("the config file was not written in the old format:\n%s", old)
 	}
 	if b, err := os.ReadFile(filepath.Join(m.configDir(), "backups", "config-before-downgrade")); err != nil || !strings.Contains(string(b), `[store "work"]`) {
@@ -439,7 +439,8 @@ func TestE2ERollbackFakeOld(t *testing.T) {
 var reE2EVersion = regexp.MustCompile(`^topictree (0\.13\.[0-9]+) \(source `)
 
 // 0.14.1 back to a real 0.13.x, named by TT_TEST_013_BINARY: that program
-// finds the store in the config file and installs its own skill.
+// finds both stores in the config file, store main among them by its name and
+// as the primary store, and installs its own skill.
 func TestE2ERollbackReal013(t *testing.T) {
 	real013 := os.Getenv("TT_TEST_013_BINARY")
 	if real013 == "" {
@@ -458,7 +459,10 @@ func TestE2ERollbackReal013(t *testing.T) {
 	m := newE2E(t, "0.14.1")
 	m.rel.set(old, data)
 	m.install("0.14.1")
-	work := m.store("work")
+	work, main := m.store("work"), m.store("main")
+	if out, code := m.run(m.prog, nil, "init", "--store", "main", "--host", "nas", "--primary"); code != 0 {
+		t.Fatalf("making store main the primary store gave %d:\n%s", code, out)
+	}
 	if out, code := m.run(m.prog, nil, "setup", "claude"); code != 0 {
 		t.Fatalf("setup claude gave %d:\n%s", code, out)
 	}
@@ -469,14 +473,21 @@ func TestE2ERollbackReal013(t *testing.T) {
 	if b, _ := os.ReadFile(m.prog); string(b) != string(data) {
 		t.Error("the program file is not the 0.13.x program")
 	}
-	st, code := m.run(m.prog, nil, "status", "--store", "work")
-	if code != 0 || !strings.Contains(st, work) {
-		t.Errorf("topictree %s status --store work gave %d:\n%s", old, code, st)
+	for name, dir := range map[string]string{"work": work, "main": main} {
+		st, code := m.run(m.prog, nil, "status", "--store", name)
+		if code != 0 || !strings.Contains(st, dir) {
+			t.Errorf("topictree %s status --store %s gave %d:\n%s", old, name, code, st)
+		}
+	}
+	if st, code := m.run(m.prog, nil, "status"); code != 0 || !strings.Contains(st, main) {
+		t.Errorf("topictree %s status, naming no store, gave %d (want the primary store, store main):\n%s", old, code, st)
 	}
 	if m.skillVersion() != fmt.Sprintf("topictree %s\n", old) {
 		t.Errorf("the skill is %q:\n%s", m.skillVersion(), out)
 	}
-	if s := m.stamp(work); !strings.HasPrefix(s, old+" ") {
-		t.Errorf("store work's hooks run %q", s)
+	for _, d := range []string{work, main} {
+		if s := m.stamp(d); !strings.HasPrefix(s, old+" ") {
+			t.Errorf("%s's hooks run %q", d, s)
+		}
 	}
 }

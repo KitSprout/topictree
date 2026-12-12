@@ -12,7 +12,7 @@ const stagedSuffix = ".exe"
 
 // Swap puts the staged file in place of target. A running program cannot be
 // overwritten on Windows but can be renamed, so target is renamed aside first
-// (.old, .old-2, ...: the next name that is free, or that holds an old copy of
+// (AsideNames: the next name that is free, or that holds an old copy of
 // the program that can be removed; one held open, or a file that is not such
 // a copy, is skipped and kept), then the staged file is renamed in. When that fails the aside is put back,
 // so target holds a complete program at every moment but the one between the
@@ -22,11 +22,7 @@ func Swap(staged, target string) (aside string, err error) {
 	if _, err := os.Stat(staged); err != nil {
 		return "", err
 	}
-	for i := 1; i <= 100; i++ {
-		name := target + ".old"
-		if i > 1 {
-			name = fmt.Sprintf("%s.old-%d", target, i)
-		}
+	for _, name := range AsideNames(target) {
 		if _, err := os.Lstat(name); err == nil {
 			// left by an earlier upgrade: remove it if nothing holds it open; a
 			// file of that name that is no copy of the program is the user's

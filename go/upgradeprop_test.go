@@ -231,7 +231,7 @@ func TestUpgradeProposalText(t *testing.T) {
 		want string
 	}{
 		{upgradeProposal{From: "0.14.0", To: "0.14.1"}, "upgrade topictree from 0.14.0 to 0.14.1"},
-		{upgradeProposal{From: "0.14.0", To: "0.13.2", Explicit: true}, "downgrade topictree from 0.14.0 to 0.13.2"},
+		{upgradeProposal{From: "0.14.0", To: "0.13.2", Explicit: true}, "downgrade topictree from 0.14.0 to 0.13.2, making a backup first"},
 		{upgradeProposal{From: "0.14.0", To: "0.14.10", Backup: true}, "upgrade topictree from 0.14.0 to 0.14.10, making a backup first"},
 		{upgradeProposal{From: "0.14.0", To: "0.15.0", Force: true}, "upgrade topictree from 0.14.0 to 0.15.0, past the before-upgrade checks"},
 		{upgradeProposal{From: "0.14.1", To: "0.14.0", Explicit: true, Backup: true, Force: true}, "downgrade topictree from 0.14.1 to 0.14.0, making a backup first, past the before-upgrade checks"},
@@ -269,7 +269,7 @@ func TestConfirmUpgradeFromMoved(t *testing.T) {
 	got := stubUpgradeRun(t)
 	p := saveTestUpgrade(t, upgradeProposal{From: "0.14.0", To: "0.14.2"})
 	out, code, kind := dispatchCaptured(t, "confirm", p.ID, p.text())
-	want := "proposal " + p.ID + " can no longer be made: it was made by topictree 0.14.0, and this is topictree 0.14.1. It is dropped. Nothing written."
+	want := "proposal " + p.ID + " can no longer be made: it was made by topictree 0.14.0, and this is topictree 0.14.1. It is dropped; the program is unchanged."
 	if code != 1 || out != want || kind != kindDropped {
 		t.Errorf("confirm gave %d %q %q, want %q", code, out, kind, want)
 	}
@@ -300,7 +300,7 @@ func TestConfirmUpgradeStale(t *testing.T) {
 		p := saveTestUpgrade(t, c.p)
 		out, code, kind := dispatchCaptured(t, "confirm", p.ID, p.text())
 		if c.stale {
-			want := "proposal " + p.ID + " can no longer be made: topictree 0.14.1 is at or past " + p.To + ". It is dropped. Nothing written."
+			want := "proposal " + p.ID + " can no longer be made: topictree 0.14.1 is at or past " + p.To + ". It is dropped; the program is unchanged."
 			if code != 1 || out != want || kind != kindDropped {
 				t.Errorf("%+v: confirm gave %d %q %q, want %q", c.p, code, out, kind, want)
 			}
@@ -318,6 +318,29 @@ func TestConfirmUpgradeStale(t *testing.T) {
 		if !gone(t, userconf.Path()) {
 			t.Errorf("%+v: confirm wrote the config file", c.p)
 		}
+	}
+}
+
+// A proposal edited to name a version below the oldest one upgrade goes back
+// to is refused at the confirm and dropped, as upgrade --version refuses it;
+// status says it can no longer be made.
+func TestConfirmUpgradeBelowFloor(t *testing.T) {
+	upgradeMachine(t, "0.14.1")
+	got := stubUpgradeRun(t)
+	p := saveTestUpgrade(t, upgradeProposal{From: "0.14.1", To: "0.12.0", Explicit: true})
+	if out, code, _ := dispatchCaptured(t, "status", p.ID); code != 1 || !strings.Contains(out, "can no longer be made: topictree 0.12.0 is older than 0.13.0") {
+		t.Errorf("status gave %d %q", code, out)
+	}
+	out, code, kind := dispatchCaptured(t, "confirm", p.ID, p.text())
+	want := "proposal " + p.ID + " can no longer be made: topictree 0.12.0 is older than 0.13.0, the oldest version topictree upgrade goes back to. It is dropped; the program is unchanged."
+	if code != 1 || out != want || kind != kindDropped {
+		t.Errorf("confirm gave %d %q %q, want %q", code, out, kind, want)
+	}
+	if !gone(t, upgradeFile(p)) {
+		t.Error("the proposal stayed")
+	}
+	if len(*got) != 0 {
+		t.Error("it reached the run")
 	}
 }
 

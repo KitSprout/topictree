@@ -252,8 +252,9 @@ func Convert() (backup string, err error) {
 // and compares the settings the old format holds; only then is the sectioned
 // file copied to backups/config-before-downgrade[-N] (backup names the copy)
 // and the old text written. dropped lists the settings the old format cannot
-// hold (each store's confirm_commands, the [log] keys). A missing file, or one
-// in the old format already, is left as it is: backup is "".
+// hold (each store's confirm_commands, the [log] keys) and the number of
+// comment lines it drops. A missing file, or one in the old format already,
+// is left as it is: backup is "".
 func Downgrade() (backup string, dropped []string, err error) {
 	path := Path()
 	if path == "" {
@@ -283,6 +284,11 @@ func Downgrade() (backup string, dropped []string, err error) {
 		return "", nil, nil
 	}
 	out, dropped := f.RenderOld()
+	if n := droppedComments(text, out); n == 1 {
+		dropped = append(dropped, "1 comment line")
+	} else if n > 1 {
+		dropped = append(dropped, strconv.Itoa(n)+" comment lines")
+	}
 	back, _ := Parse(out)
 	if d := firstDiff(oldPairs(f), oldPairs(back)); d != "" {
 		return "", nil, fmt.Errorf("the config file could not be written in the 0.13 format safely: %s", d)
@@ -298,6 +304,56 @@ func Downgrade() (backup string, dropped []string, err error) {
 		return backup, nil, err
 	}
 	return backup, dropped, nil
+}
+
+// UndoDowngrade puts back, under the config lock, the config file a
+// Downgrade kept as backup, when the file is still in the 0.13 format: a
+// rollback whose program was not replaced leaves the settings as they were.
+func UndoDowngrade(backup string) error {
+	path := Path()
+	if path == "" || backup == "" {
+		return os.ErrNotExist
+	}
+	kept, err := os.ReadFile(backup)
+	if err != nil {
+		return err
+	}
+	unlock, err := filelock.Beside(path + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	target, err := writeTarget(path)
+	if err != nil {
+		return err
+	}
+	text, err := readText()
+	if err != nil {
+		return err
+	}
+	if _, old := Parse(text); !old {
+		return fmt.Errorf("the config file was written again since, in the sectioned format")
+	}
+	write := atomicfile.WriteDurable
+	if writeHook != nil {
+		write = writeHook
+	}
+	return write(target, kept, 0o644)
+}
+
+// droppedComments counts the comment lines of text that out does not hold.
+func droppedComments(text, out string) int {
+	kept := map[string]bool{}
+	for _, l := range strings.Split(out, "\n") {
+		kept[strings.TrimSpace(l)] = true
+	}
+	n := 0
+	for _, l := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		if t := strings.TrimSpace(l); strings.HasPrefix(t, "#") && !kept[t] {
+			n++
+		}
+	}
+	return n
 }
 
 // oldPairs is Pairs without what the 0.13 format cannot hold: confirm_commands

@@ -30,6 +30,18 @@ jobs:
       # the upgrade tests with their test hooks, which release builds never hold
       - run: go vet -tags upgradetest ./... && go test -race -tags upgradetest -count=1 -timeout 30m ./...
         working-directory: go
+      # the rollback against a real 0.13.0, built from its tag; the step fails
+      # when the test is skipped
+      - name: Rollback to a real 0.13.0
+        run: |
+          git fetch --depth=1 origin tag v0.13.0
+          scratch="$RUNNER_TEMP/topictree-0.13.0"
+          mkdir -p "$scratch"
+          git archive v0.13.0 go | tar -x -C "$scratch"
+          sh "$scratch/go/build.sh" "$scratch/bin"
+          cd go
+          TT_TEST_013_BINARY="$scratch/bin/topictree-$(go env GOOS)-$(go env GOARCH)" go test -tags upgradetest -count=1 -run Real013 -v . | tee "$RUNNER_TEMP/real013.log"
+          grep -q -- '--- PASS: TestE2ERollbackReal013' "$RUNNER_TEMP/real013.log"
 
   script:
     runs-on: ubuntu-latest

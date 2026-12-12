@@ -88,6 +88,29 @@ func storeCmdsOf013(text string) map[string]string {
 	return out
 }
 
+func effectivePrimary013(stores []storeEntry013, primary string) string {
+	if len(stores) == 1 {
+		return stores[0].name
+	}
+	for _, s := range stores {
+		if s.name != "" && s.name == primary {
+			return primary
+		}
+	}
+	return ""
+}
+
+// byName013 is the store 0.13.x's --store <name> finds: a store saved under
+// that name, never the one without a name.
+func byName013(stores []storeEntry013, name string) (storeEntry013, bool) {
+	for _, s := range stores {
+		if s.name != "" && s.name == name {
+			return s, true
+		}
+	}
+	return storeEntry013{}, false
+}
+
 func TestRenderOld(t *testing.T) {
 	f := exampleFile()
 	f.Set("identity", "/Users/you/.codex", "Bob")
@@ -95,7 +118,7 @@ func TestRenderOld(t *testing.T) {
 	text, dropped := f.RenderOld()
 
 	stores, primary := registryOf013(strings.Split(text, "\n"))
-	want := []storeEntry013{{"", "/Users/you/topictree/main"}, {"work", "/Users/you/topictree/work"}}
+	want := []storeEntry013{{"main", "/Users/you/topictree/main"}, {"work", "/Users/you/topictree/work"}}
 	if !reflect.DeepEqual(stores, want) || primary != "work" {
 		t.Errorf("0.13.x read stores %+v primary %q from:\n%s", stores, primary, text)
 	}
@@ -107,7 +130,7 @@ func TestRenderOld(t *testing.T) {
 		m["commit_name:/Users/you/.codex"] != "Bob" || m["foo"] != "bar" {
 		t.Errorf("keys %v", m)
 	}
-	if strings.Contains(text, "store.main") || strings.Contains(text, "[") || strings.Contains(text, "confirm") {
+	if strings.Contains(text, "store_dir=") || strings.Contains(text, "[") || strings.Contains(text, "confirm") {
 		t.Errorf("text:\n%s", text)
 	}
 	wantDropped := []string{`[store "main"] confirm_commands`, `[store "work"] confirm_commands`, "[log] usage"}
@@ -142,7 +165,7 @@ func TestDowngradeWritesOldFormat(t *testing.T) {
 	b, _ := os.ReadFile(p)
 	text := string(b)
 	stores, primary := registryOf013(strings.Split(text, "\n"))
-	want := []storeEntry013{{"", "/Users/you/topictree/main"}, {"work", "/Users/you/topictree/work"}}
+	want := []storeEntry013{{"main", "/Users/you/topictree/main"}, {"work", "/Users/you/topictree/work"}}
 	if !reflect.DeepEqual(stores, want) || primary != "work" {
 		t.Errorf("0.13.x read stores %+v primary %q from:\n%s", stores, primary, text)
 	}
@@ -181,5 +204,40 @@ func TestDowngradeWritesOldFormat(t *testing.T) {
 	backup, _, err = Downgrade()
 	if err != nil || filepath.Base(backup) != "config-before-downgrade-2" {
 		t.Errorf("the next downgrade's backup %q %v", backup, err)
+	}
+}
+
+// With two or more stores, store main is written under its name, so that
+// 0.13.x selects it with --store main and primary = main names it; with store
+// main alone, it is the one store without a name, as 0.13.x wrote it.
+func TestRenderOldStoreMain(t *testing.T) {
+	f, _ := Parse("")
+	f.SetPrimary("main")
+	f.PutStore(Store{Name: "main", Folder: "/Users/you/topictree/main", Command: "tm", ConfirmCommands: "on"})
+	f.PutStore(Store{Name: "work", Folder: "/Users/you/topictree/work", Command: "tw", ConfirmCommands: "on"})
+	text, _ := f.RenderOld()
+	stores, primary := registryOf013(strings.Split(text, "\n"))
+	if s, ok := byName013(stores, "main"); !ok || s.dir != "/Users/you/topictree/main" {
+		t.Errorf("0.13.x --store main finds no store main in %+v:\n%s", stores, text)
+	}
+	if p := effectivePrimary013(stores, primary); p != "main" {
+		t.Errorf("0.13.x's primary store is %q:\n%s", p, text)
+	}
+	if got := storeCmdsOf013(text); !reflect.DeepEqual(got, map[string]string{"main": "tm", "work": "tw"}) {
+		t.Errorf("commands %v", got)
+	}
+	if strings.Contains(text, "store_dir=") || strings.Contains(text, "cmd.=") {
+		t.Errorf("store main written without its name:\n%s", text)
+	}
+	g, _ := Parse(text)
+	if storeByName(g, "main").Folder != "/Users/you/topictree/main" || storeByName(g, "main").Command != "tm" || g.Primary() != "main" || len(g.Stores()) != 2 {
+		t.Errorf("back: %q", g.Pairs())
+	}
+
+	one, _ := Parse("")
+	one.PutStore(Store{Name: "main", Folder: "/Users/you/topictree/main", ConfirmCommands: "on"})
+	text, _ = one.RenderOld()
+	if stores, _ := registryOf013(strings.Split(text, "\n")); !reflect.DeepEqual(stores, []storeEntry013{{"", "/Users/you/topictree/main"}}) || strings.Contains(text, "store.main") {
+		t.Errorf("store main alone: 0.13.x read %+v from:\n%s", stores, text)
 	}
 }
