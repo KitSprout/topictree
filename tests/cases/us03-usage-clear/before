@@ -10,3 +10,4 @@ code=0
 CLAUDECODE=1 sh "$TT" usage --clear >/dev/null 2>&1 || code=$?
 [ "$code" -eq 1 ]
 test -f "$L/usage.log" && test -f "$L/usage.log.1" && test -f "$L/topictree-debug.log"
+grep -q '"cmd":"usage","flags":\["--clear"\],.*"code":1,.*"kind":"refused"' "$L/usage.log"

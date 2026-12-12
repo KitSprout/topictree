@@ -271,6 +271,7 @@ func (s *State) setup() {
 	if s.ready {
 		return // set up already in this call: format 3's commands look at the store's format first
 	}
+	defer debugPhase("setup")()
 	needGit()
 	if s.copy == "" { // init sets it from --dir before the folder is set up
 		s.copy = copyPath()

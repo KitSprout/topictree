@@ -1,1 +1,1 @@
-usage --clear by a person removes both logs' files and names them; from an assistant's shell it is refused and removes nothing.
+usage --clear by a person removes both logs' files and names them; from an assistant's shell it is refused, removes nothing and writes its usage line.

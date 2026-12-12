@@ -489,9 +489,32 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 
 **轉寄它：`topictree usage --no-names`。** 摘要裡有你的資料庫名稱、使用者定義的指令和助手的 session。加上 `--no-names`，它們改以 `store-1`、`command-1`、`session-1` 等顯示，依在紀錄中第一次出現的順序編號，同一個名稱永遠是同一個標籤，所以這段文字可以轉給別人。內建的指令字、`unknown` 和 `all` 照原樣保留。它也不會印出紀錄所在的資料夾。
 
-**清除它：`topictree usage --clear`。** 它會移除 `logs/` 裡的 `usage.log`、`topictree-debug.log`、它們的 `.1` 檔和鎖檔，並列出移除了哪些；不接受其他選項。`TOPICTREE_DEBUG=<file>` 指到的檔案絕不會移除。它自己不寫使用紀錄行。在助手的 shell 和排程工作（job）裡會被拒絕（結束碼 1）：助手可以不經詢問就執行 `topictree`，卻不能執行 `rm`，所以這個拒絕讓清除仍然受助手自己「移除檔案」的權限提示把關。這並不能阻止的事：助手可以讀兩份紀錄，也可以用它被允許執行的一般 shell 指令改動或移除它們，就像它能處理你的其他任何檔案一樣。
+**清除它：`topictree usage --clear`。** 它會移除 `logs/` 裡的 `usage.log`、`topictree-debug.log`、它們的 `.1` 檔和鎖檔，並列出移除了哪些；不接受其他選項。`TOPICTREE_DEBUG=<file>` 指到的檔案絕不會移除。確實執行了的清除不寫自己的使用紀錄行；被拒絕的清除則和其他拒絕一樣寫一行。在助手的 shell 和排程工作（job）裡會被拒絕（結束碼 1）：助手可以不經詢問就執行 `topictree`，卻不能執行 `rm`，所以這個拒絕讓清除仍然受助手自己「移除檔案」的權限提示把關。這並不能阻止的事：助手可以讀兩份紀錄，也可以用它被允許執行的一般 shell 指令改動或移除它們，就像它能處理你的其他任何檔案一樣。
 
 這個檔案和你的其他檔案一樣：助手可以讀它，也能用它被允許執行的 shell 指令修改或刪除它。把它當成 TopicTree 使用情形的紀錄來讀，而不是證據。
+
+**單次呼叫的除錯紀錄：`TOPICTREE_DEBUG`。** 想看某一次呼叫做了什麼，就在設了這個變數的情況下執行它：`TOPICTREE_DEBUG=1 topictree status`。內容寫到設定檔旁的 `logs/topictree-debug.log`（資料夾和檔案權限與使用紀錄相同，只有你本人可用；到 1 MiB 時改名為 `topictree-debug.log.1`）。這個變數只在呼叫開始時讀一次；沒設或是空值時，什麼都不寫、什麼都不開。`1` 和絕對檔案路徑以外的任何值，會在標準錯誤印出一行 `topictree: TOPICTREE_DEBUG takes 1 or an absolute file path; no debug log is kept for this call`，呼叫照常執行，就像沒設一樣。沒有任何方式讓它在呼叫之間持續打開：它沒有對應的設定。
+
+`TOPICTREE_DEBUG=<絕對檔案路徑>` 改寫到你指定的檔案，而打錯的路徑永遠不會改到你的檔案。只有下列條件全部成立時才會使用這個檔案；否則上面那一行的結尾會加上原因，而且什麼都不寫：
+
+- 這次呼叫不是來自助手的 shell 或 job（那裡只接受 `1`，所以助手的 `topictree` 呼叫無法被拿來附加內容到它選的檔案，例如 git hook 或設定檔）；
+- 路徑是絕對路徑而且是最簡形式（沒有 `..`），通往它的資料夾（連結也算）沒有一個叫 `.git`；
+- 它的資料夾已經存在（不會建立資料夾），而且這個路徑不是符號連結，也不是有第二個名稱的檔案（硬連結）；
+- 檔案還不存在、是空的，或第一行是「# topictree debug log」（TopicTree 建立檔案時寫的那一行）。
+
+指定的檔案絕不會被改名：到 1 MiB 時 TopicTree 就不再寫入，並以一行說明。這個檔案由你自己刪除；`topictree usage --clear` 不會動它。
+
+每一行是 `<含毫秒的時間> <pid> <call id> <種類> <其餘內容>`；call id 是 8 個十六進位數字，同一個行程的每一行都相同。超過 16 KiB 的行會被截斷，以 `…` 結尾。種類有：
+
+- `start`：版本和這次呼叫的引數（JSON 陣列）。
+- `env`：每個名稱以 `TT_` 或 `TOPICTREE_` 開頭、有設定的變數，寫成 `NAME=value`，排序後成為 JSON 陣列。
+- `git`：每次執行 git，它的引數（JSON 陣列）、`ms=` 花的時間和 `exit=` git 自己的結束碼；失敗時加上 `stderr=`，即 git 在標準錯誤印出的第一行（`topictree git` 的輸出直接到你的終端機，這裡是空的）。
+- `phase`：呼叫的某個階段和它花的時間：`setup`（找到並檢查資料庫資料夾）、`index`（只在重建資料庫的索引檔時）、`scan`（寫入時以拒收規則檢查文字）、`check`（`topictree check`）和 `push`。
+- `end`：結束碼、與使用紀錄相同的 `kind`，以及呼叫結束時的訊息。
+
+一次呼叫啟動的執行都會繼承這個變數，寫到同一個檔案，各自有自己的 pid 和 call id：git 執行的 hook、`batch` 的每筆寫入、`--store all` 的各次執行，以及使用者定義的指令發出的 `topictree` 呼叫。TopicTree 自己的執行會寫除錯行，但不寫使用紀錄行。
+
+除錯紀錄是私密的：裡面有你的引數、路徑、頁面名稱、訊息，以及 TopicTree 變數的值。它不會被整理成摘要（`topictree usage` 不讀它），也不會傳送到任何地方。寫不進去時，標準錯誤會印一行說明，每次呼叫只印一次，呼叫照常進行，就像沒設一樣。
 
 ## 執行成本
 

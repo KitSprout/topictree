@@ -51,18 +51,21 @@ func main() {
 }
 
 func run(args []string) (code int) {
+	debugStart(args) // TOPICTREE_DEBUG is read once per call, here, before anything else
 	resetFacts(args)
-	clearing := false  // usage --clear writes no line: the file it removed is not made again
+	clearing := false  // a usage --clear carried out writes no line: the files it removed are not made again
 	usage.read = false // the switch is read once per call, here
 	setGitObserver()
 	defer func() {
 		var stopped *exitErr
+		msg := ""
 		if r := recover(); r != nil {
 			e, ok := r.(exitErr)
 			if !ok {
 				panic(r)
 			}
 			stopped = &exitErr{code: e.code, kind: e.kind} // as it stopped, before rules makes it 0
+			msg = e.msg
 			if rulesCall && e.code != 0 {
 				// The rules command reports why it could not read on standard output.
 				fmt.Fprintln(std.out, "topictree: "+e.msg)
@@ -76,9 +79,12 @@ func run(args []string) (code int) {
 			code = e.code
 		}
 		st.cleanup()
-		if !clearing {
-			writeUsage(code, endKind(stopped, code, facts.userExit))
+		kind := endKind(stopped, code, facts.userExit)
+		if clearing && (stopped == nil || stopped.kind != kindRefused) {
+			return // a refused clear removed nothing and is logged as any refusal
 		}
+		writeUsage(code, kind)
+		debugEnd(code, kind, msg)
 	}()
 	bare := len(args) == 0
 	if bare {

@@ -63,6 +63,7 @@ func commandsForCheck() commandSet {
 // status is 1 when there is a problem, else 0.
 
 func cmdCheck(args []string) {
+	defer debugPhase("check")()
 	switch {
 	case len(args) == 0:
 		storeCheck(false)

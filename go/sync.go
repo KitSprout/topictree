@@ -949,6 +949,7 @@ func pendingCount(remoteRef string) string {
 // checks them again. A failed push is tried again after a fresh fetch and
 // combination, pushTries times at most.
 func (s *State) pushOut() bool {
+	defer debugPhase("push")()
 	s.pushed = 0
 	if !hasRemote() {
 		return true

@@ -134,15 +134,25 @@ func debugFileDefault() string {
 	return ""
 }
 
-// setGitObserver sets the git observer for this call when a log is kept,
-// and clears it otherwise, so that no later code checks the switch again.
+// setGitObserver sets the git observer for this call when a log is kept (the
+// usage log, for a call that writes a usage line, or the debug log), one
+// observer for both, and clears it otherwise, so that no later code checks
+// the switches again.
 func setGitObserver() {
 	gitrun.Observe = nil
-	if on, _ := usageSwitch(); on && os.Getenv(internalVar) == "" {
-		gitrun.Observe = func([]string, time.Duration, int, string) {
+	on, _ := usageSwitch()
+	count := on && os.Getenv(internalVar) == ""
+	if !count && !debugOn {
+		return
+	}
+	gitrun.Observe = func(args []string, d time.Duration, exit int, stderr string) {
+		if count {
 			factsMu.Lock()
 			facts.git++
 			factsMu.Unlock()
+		}
+		if debugOn {
+			debugGit(args, d, exit, stderr)
 		}
 	}
 }

@@ -863,7 +863,7 @@ func TestInitNewStoreSaysUsageOff(t *testing.T) {
 		m.git("-C", seed, "-c", "user.name=seed", "-c", "user.email=seed@example.invalid", "commit", "-q", "-m", "seed")
 		m.git("-C", seed, "push", "-q", bare, "dev")
 		dir := filepath.Join(m.root, "stores", "new-"+c.name)
-		out, errOut, code := m.run("", nil, "init", "--dir", dir, "--host", "nas", "--remote", bare, "--branch", "dev", "--owner", "a@b.example")
+		out, errOut, code := m.run("", nil, "init", "--dir", dir, "--host", "nas", "--remote", bare, "--branch", "dev", "--owner", "a@b.example", "--timezone", "Asia/Taipei")
 		if code != 0 && code != 3 {
 			t.Fatalf("log %s: init exit %d:\n%s%s", c.name, code, out, errOut)
 		}

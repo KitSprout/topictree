@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -395,7 +396,8 @@ func TestUsageClear(t *testing.T) {
 	}
 }
 
-// run() writes no usage line for usage --clear.
+// run() writes no usage line for a usage --clear that was carried out; a
+// refused one writes its line.
 func TestUsageClearWritesNoLine(t *testing.T) {
 	captureStd(t)
 	isolateConfig(t)
@@ -405,6 +407,21 @@ func TestUsageClearWritesNoLine(t *testing.T) {
 	}
 	if !fileExists(usageFile()) {
 		t.Fatal("usage wrote no line")
+	}
+	t.Setenv("CLAUDECODE", "1")
+	if code := run([]string{"usage", "--clear"}); code != 1 {
+		t.Fatalf("clear from an assistant's shell: exit %d", code)
+	}
+	t.Setenv("CLAUDECODE", "")
+	b, err := os.ReadFile(usageFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+	var last usageEntry
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &last); err != nil || len(lines) != 2 ||
+		last.Cmd != "usage" || !reflect.DeepEqual(last.Flags, []string{"--clear"}) || last.Kind != kindRefused || last.Code != 1 {
+		t.Fatalf("a refused clear: %d lines, the last %+v %v", len(lines), last, err)
 	}
 	if code := run([]string{"usage", "--clear"}); code != 0 {
 		t.Fatalf("clear exit %d", code)

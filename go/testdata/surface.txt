@@ -1062,13 +1062,13 @@ State.proposalsNote:
 State.pushCheck:
     ..
 State.pushOut:
+    push
     rev-parse
     -q
     --verify
     rev-list
     --count
     HEAD
-    push
     origin
     HEAD:refs/heads/
     stopped, the push failed: 
@@ -1410,6 +1410,7 @@ State.settled:
     confirm
     confirmed %s
 State.setup:
+    setup
     .git
     no TopicTree store folder at %s; run: topictree init --host <name> --remote <url> --branch <branch>
     cannot enter %s: %v
@@ -1664,6 +1665,7 @@ Store.fileProblems:
      is 
     ; only plain files belong in TopicTree
 Store.leakCheck:
+    scan
     nothing that looks like a key, password or personal contact detail may be written. Nothing written.
     line %d of the text is a git conflict marker. Nothing written.
     allow
@@ -2192,6 +2194,8 @@ broughtCheck:
     ')
 budget:
     TT_BUDGET
+buildIndex:
+    index
 buildIndexAtInit:
     rev-parse
     -q
@@ -2349,12 +2353,16 @@ calllog.NamedHeader:
     # topictree debug log
 calllog.ellipsis:
     …
+calllog.errHardLinked:
+    a file with more than one name (a hard link)
 calllog.errNotPlain:
     not a plain file (a link or a folder)
 calllog.linesOf:
     %s is %w
 calllog.notOurs:
     %w: %w
+calllog.oneLine:
+    \r\n
 calllog.open:
     %s is %w
 calllog.openNoFollow:
@@ -2913,6 +2921,7 @@ cmdBatch:
     batch: %s, none of which changes anything; nothing is written.
     batch: %s landed as %s
 cmdCheck:
+    check
     --full
     -w
     --worktree
@@ -4192,9 +4201,64 @@ daysEntries:
     entry
     \n  
      
+debugEnd:
+    end
+    code=%d kind=%s msg=%s
+debugEnv:
+    =
+    windows
+    TT_
+    TOPICTREE_
 debugFileDefault:
     logs
     topictree-debug.log
+debugGit:
+    %s ms=%d exit=%d
+    \r\n
+    \n
+    \r
+     stderr=
+    git
+debugID:
+    00000000
+debugJSON:
+    ""
+    \n
+debugLine:
+    2006-01-02T15:04:05.000Z07:00
+     
+    %s: %s is not a file topictree made (a link, a file with a second name, or one whose first line is not %q).
+    topictree: the debug log %s is full (1 MiB; a named file is never rotated); no more lines are written to it. Remove it or name another file.
+    topictree: the debug log %s cannot be written (%v); no more debug lines are written for this call.
+debugNamedRefusal:
+    a named file is not taken in an assistant's shell; use TOPICTREE_DEBUG=1
+    TOPICTREE_JOB
+    a named file is not taken in a job; use TOPICTREE_DEBUG=1
+    the path is not in its plain form (
+    )
+    the path is inside a folder named .git
+    its folder 
+     does not exist (none is made)
+    x
+    its folder leads inside a folder named .git
+    the path is a symbolic link
+debugPhase:
+    phase
+    %s ms=%d
+debugRefused:
+    topictree: TOPICTREE_DEBUG takes 1 or an absolute file path; no debug log is kept for this call
+debugStart:
+    1
+    %s: the system names no user config folder.
+    %s.
+    %s: %s.
+    start
+     
+    env
+debugState.say:
+    \n
+debugVar:
+    TOPICTREE_DEBUG
 decideCmd:
     --replaces <id>
     --amends <id>
@@ -6263,6 +6327,9 @@ identity:
     TopicTree 
 identityUsage:
     topictree identity [<name> | --remove]
+inGitFolder:
+    /
+    .git
 inHEAD:
     cat-file
     -e
@@ -12392,6 +12459,7 @@ callfacts.go: encoding/json errors fmt os os/exec path/filepath regexp strings s
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
 cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
 commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/gitrun topictree/internal/userconf
+debuglog.go: crypto/rand encoding/hex encoding/json errors fmt os path/filepath runtime slices strconv strings sync time topictree/internal/calllog unicode/utf8
 upgradeprop.go: crypto/rand encoding/hex errors fmt io io/fs os path/filepath regexp runtime sort strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf unicode
 commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath
@@ -12403,7 +12471,7 @@ help.go: fmt slices strings unicode/utf8
 hooks.go: fmt os path/filepath runtime sort strings topictree/internal/atomicfile
 output.go: io os
 internal/filelock/beside.go: errors fmt os path/filepath time
-internal/calllog/calllog.go: bufio bytes errors fmt io os path/filepath topictree/internal/filelock unicode/utf8
+internal/calllog/calllog.go: bufio bytes errors fmt io os path/filepath time topictree/internal/filelock unicode/utf8
 internal/calllog/open_unix.go: errors fmt os syscall
 internal/calllog/open_windows.go: os syscall
 internal/upgrade/upgrade.go: bytes context crypto/sha256 crypto/tls encoding/hex errors fmt io net net/http net/url os path/filepath regexp sort strings time

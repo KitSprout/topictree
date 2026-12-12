@@ -489,9 +489,32 @@ While the log is on and no call has been recorded yet, it says so.
 
 **Forwarding it: `topictree usage --no-names`.** The summary names your stores, your user-defined commands and the assistant sessions. With `--no-names` it shows them as `store-1`, `command-1` and `session-1` and so on, numbered by first appearance in the log and the same name always the same label, so the text can be sent to someone else. Built-in command words, `unknown` and `all` are kept. It never prints the log's folder.
 
-**Clearing it: `topictree usage --clear`.** It removes `usage.log`, `topictree-debug.log`, their `.1` files and their lock files in `logs/`, and names what it removed; it takes no other option. A file that `TOPICTREE_DEBUG=<file>` names is never removed. It writes no usage line of its own. It is refused (exit 1) in an assistant's shell and in a job: an assistant may run `topictree` without a prompt but not `rm`, so the refusal keeps clearing behind the assistant's own permission prompt for removing files. What this does not prevent: an assistant can read both logs, and with the plain shell commands it is allowed to run it can change or remove them, as it can any other file of yours.
+**Clearing it: `topictree usage --clear`.** It removes `usage.log`, `topictree-debug.log`, their `.1` files and their lock files in `logs/`, and names what it removed; it takes no other option. A file that `TOPICTREE_DEBUG=<file>` names is never removed. A clear that was carried out writes no usage line of its own; a refused one writes its line like any refusal. It is refused (exit 1) in an assistant's shell and in a job: an assistant may run `topictree` without a prompt but not `rm`, so the refusal keeps clearing behind the assistant's own permission prompt for removing files. What this does not prevent: an assistant can read both logs, and with the plain shell commands it is allowed to run it can change or remove them, as it can any other file of yours.
 
 The file is yours like any other: an assistant can read it, and with the shell commands it is allowed to run it can change or remove it. Read it as a record of how TopicTree is used, not as proof.
+
+**The debug log for one call: `TOPICTREE_DEBUG`.** To see what one call did, run it with the variable set: `TOPICTREE_DEBUG=1 topictree status`. The lines go to `logs/topictree-debug.log` beside the config file (the same private folder and file modes as the usage log, renamed `topictree-debug.log.1` at 1 MiB). The variable is read once, at the start of the call; with it unset or empty nothing is written or opened. Any value other than `1` or an absolute file path prints one line on standard error, `topictree: TOPICTREE_DEBUG takes 1 or an absolute file path; no debug log is kept for this call`, and the call runs as without it. Nothing keeps it on between calls: there is no setting for it.
+
+`TOPICTREE_DEBUG=<absolute file>` writes to a file you name instead, so that a mistyped path can never change a file of yours. That file is taken only when all of these hold, and otherwise the line above ends with the reason and nothing is written:
+
+- the call is not from an assistant's shell or a job (there only `1` is taken, so an assistant's `topictree` call cannot be turned into an append to a file of its choice, such as a git hook or the config file);
+- the path is absolute and in its plain form (no `..`), and no folder on the way to it, through links too, is named `.git`;
+- its folder exists (none is made), and the path is not a symbolic link or a file with a second name (a hard link);
+- the file does not exist yet, is empty, or starts with the line "# topictree debug log", which TopicTree writes when it creates the file.
+
+A named file is never renamed: at 1 MiB TopicTree stops adding to it and says so in one line. It is yours to remove; `topictree usage --clear` leaves it.
+
+Each line is `<time with milliseconds> <pid> <call id> <kind> <rest>`; the call id is 8 hex digits, the same on every line of one process. A line over 16 KiB is cut and ends with `…`. The kinds:
+
+- `start`: the version and the call's arguments, as a JSON array.
+- `env`: every set variable whose name starts with `TT_` or `TOPICTREE_`, as `NAME=value`, sorted, as a JSON array.
+- `git`: each git run, its arguments as a JSON array, `ms=` how long it took and `exit=` git's own exit status; when it failed, `stderr=` the first line git printed on standard error (empty for `topictree git`, whose output goes to your terminal).
+- `phase`: a part of the call and how long it took: `setup` (finding and checking the store folder), `index` (only when the store's index file is built again), `scan` (a write's check of its text against the refusal patterns), `check` (`topictree check`) and `push`.
+- `end`: the exit status, the `kind` as in the usage log, and the message the call ended with.
+
+The runs a call starts inherit the variable and write to the same file, each with its own pid and call id: the hooks git runs, each write of a `batch`, the runs for `--store all`, and the `topictree` calls a user-defined command makes. TopicTree's own runs write debug lines but no usage line.
+
+The debug log is private: it holds your arguments, paths, page names, messages and the values of TopicTree's variables. It is never summarised (`topictree usage` does not read it) and never sent anywhere. When it cannot be written, one line on standard error says so, once per call, and the call goes on as without it.
 
 ## Running cost
 

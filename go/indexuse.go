@@ -338,6 +338,7 @@ func moveTo(x *ixStore, changed []rawChange, s *Settings, ls *Lists) {
 
 // buildIndex reads every file of a commit for its facts.
 func buildIndex(dir, c string, s *Settings, ls *Lists) (*ixStore, error) {
+	defer debugPhase("index")()
 	t, err := treeSource(c)
 	if err != nil {
 		return nil, err

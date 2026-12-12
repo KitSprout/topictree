@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 	"unicode/utf8"
 
 	"topictree/internal/filelock"
@@ -39,6 +40,15 @@ var (
 // errNotPlain is the error of a path that is a link or not a plain file.
 var errNotPlain = errors.New("not a plain file (a link or a folder)")
 
+// errHardLinked is the error of a file that has another name too: a line
+// written to it would change the file of that other name.
+var errHardLinked = errors.New("a file with more than one name (a hard link)")
+
+// emptyWait is how long a named file that reads as empty is read again
+// before it is taken as empty: another writer may have just created it and
+// not yet written its header.
+var emptyWait = 50 * time.Millisecond
+
 // rename is os.Rename; a variable so that a test can make it fail.
 var rename = os.Rename
 
@@ -59,9 +69,32 @@ func cut(line []byte) []byte {
 	return append(append(out, line[:keep]...), ellipsis...)
 }
 
-// record is a line as written: cut, with its newline.
+// oneLine replaces each carriage return, line feed or pair of both inside a
+// line with one space, so that one call writes one line.
+func oneLine(line []byte) []byte {
+	if !bytes.ContainsAny(line, "\r\n") {
+		return line
+	}
+	out := make([]byte, 0, len(line))
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; c {
+		case '\r':
+			if i+1 < len(line) && line[i+1] == '\n' {
+				i++
+			}
+			out = append(out, ' ')
+		case '\n':
+			out = append(out, ' ')
+		default:
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// record is a line as written: on one line, cut, with its newline.
 func record(line []byte) []byte {
-	line = cut(line)
+	line = cut(oneLine(line))
 	out := make([]byte, 0, len(line)+1)
 	return append(append(out, line...), '\n')
 }
@@ -83,7 +116,8 @@ func plain(path string) error {
 }
 
 // open opens a path for appending without following a link at it, and
-// makes sure that what it opened is a plain file. The opened file is not
+// makes sure that what it opened is a plain file with no other name. The
+// opened file is not
 // compared with the path again: another writer may have rotated it since,
 // and a line written to the rotated file is kept there.
 func open(path string, flag int) (*os.File, error) {
@@ -91,9 +125,14 @@ func open(path string, flag int) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	if held, err := f.Stat(); err != nil || !held.Mode().IsRegular() {
+	held, err := f.Stat()
+	if err != nil || !held.Mode().IsRegular() {
 		f.Close()
 		return nil, fmt.Errorf("%s is %w", path, errNotPlain)
+	}
+	if filelock.HardLinked(path, held) {
+		f.Close()
+		return nil, fmt.Errorf("%s is %w", path, errHardLinked)
 	}
 	return f, nil
 }
@@ -113,7 +152,9 @@ func write(f *os.File, b []byte) error {
 // is kept. A file at or over Cap is first renamed to <file>.1, replacing
 // it, under a lock beside it taken without waiting: when the lock is busy
 // or the rename fails, the line is appended without a rotation and a later
-// call rotates. A line longer than MaxLine is cut; it must hold no newline.
+// call rotates. A file with another name (a hard link) is refused. A line
+// longer than MaxLine is cut; a carriage return or line feed in it becomes
+// a space.
 func Append(file string, line []byte) error {
 	dir := filepath.Dir(file)
 	if _, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) {
@@ -154,10 +195,12 @@ func rotate(file string) {
 
 // AppendNamed adds a line to a file the user named. No folder is made and
 // the file is never rotated. A new file starts with NamedHeader. An existing
-// one is taken only when it is a plain file whose first line is NamedHeader
-// (ErrNotOurs otherwise) and is under Cap (ErrFull otherwise); it is left
-// unchanged when refused. A line longer than MaxLine is cut; it must hold no
-// newline.
+// one is taken only when it is a plain file with no other name whose first
+// line is NamedHeader (ErrNotOurs otherwise) and is under Cap (ErrFull
+// otherwise); it is left unchanged when refused. An existing file that stays
+// empty for emptyWait (one another writer has just created, or one that holds
+// nothing to lose) is taken and gets the header. A line longer than MaxLine
+// is cut; a carriage return or line feed in it becomes a space.
 func AppendNamed(file string, line []byte) error {
 	if err := plain(file); err != nil {
 		return notOurs(err)
@@ -175,9 +218,16 @@ func AppendNamed(file string, line []byte) error {
 	}
 	head := make([]byte, len(NamedHeader)+2)
 	n, rerr := f.ReadAt(head, 0)
+	for deadline := time.Now().Add(emptyWait); n == 0 && rerr == io.EOF && time.Now().Before(deadline); {
+		time.Sleep(emptyWait / 5)
+		n, rerr = f.ReadAt(head, 0)
+	}
 	if rerr != nil && rerr != io.EOF {
 		f.Close()
 		return rerr
+	}
+	if n == 0 {
+		return write(f, append([]byte(NamedHeader+"\n"), record(line)...))
 	}
 	first, _, _ := bytes.Cut(head[:n], []byte("\n"))
 	if len(first) == n || string(bytes.TrimSuffix(first, []byte("\r"))) != NamedHeader {
@@ -196,10 +246,10 @@ func AppendNamed(file string, line []byte) error {
 	return write(f, record(line))
 }
 
-// notOurs marks a path refused as a link or not a plain file with
-// ErrNotOurs; other errors are returned as they are.
+// notOurs marks a path refused as a link, not a plain file or a file with
+// another name with ErrNotOurs; other errors are returned as they are.
 func notOurs(err error) error {
-	if errors.Is(err, errNotPlain) {
+	if errors.Is(err, errNotPlain) || errors.Is(err, errHardLinked) {
 		return fmt.Errorf("%w: %w", err, ErrNotOurs)
 	}
 	return err

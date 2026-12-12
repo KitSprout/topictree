@@ -366,10 +366,14 @@ func TestAppendNamed(t *testing.T) {
 	if got := string(read(t, notes)); got != "# notes\nkeep\n" {
 		t.Fatalf("the user's file changed: %q", got)
 	}
+	// an empty file holds nothing to lose: it is taken and gets the header
 	empty := filepath.Join(dir, "empty")
-	os.WriteFile(empty, nil, 0o644)
-	if err := AppendNamed(empty, []byte("x")); !errors.Is(err, ErrNotOurs) {
-		t.Fatalf("an empty file: %v, want ErrNotOurs", err)
+	os.WriteFile(empty, nil, 0o600)
+	if err := AppendNamed(empty, []byte("x")); err != nil {
+		t.Fatalf("an empty file: %v", err)
+	}
+	if got := string(read(t, empty)); got != NamedHeader+"\nx\n" {
+		t.Fatalf("an empty file holds %q", got)
 	}
 
 	// no folder is made
@@ -478,5 +482,87 @@ func TestClear(t *testing.T) {
 	removed, err = Clear(a, b)
 	if err != nil || len(removed) != 0 {
 		t.Fatalf("second Clear: %q, %v", removed, err)
+	}
+}
+
+// A writer that loses the create of a named file may find it empty for a
+// moment, before the winner's header is there: it waits for the header and
+// does not refuse the file.
+func TestAppendNamedEmptyWhileCreated(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "debug.log")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		time.Sleep(5 * time.Millisecond)
+		f, err := os.OpenFile(file, os.O_APPEND|os.O_WRONLY, 0)
+		if err == nil {
+			_, err = f.WriteString(NamedHeader + "\nfirst\n")
+			f.Close()
+		}
+		done <- err
+	}()
+	if err := AppendNamed(file, []byte("second")); err != nil {
+		t.Fatalf("the file being created was refused: %v", err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got := string(read(t, file)); got != NamedHeader+"\nfirst\nsecond\n" {
+		t.Fatalf("file holds %q", got)
+	}
+}
+
+// A file with a second name (a hard link to another file) takes no line,
+// in either entry point.
+func TestAppendRefusesHardLink(t *testing.T) {
+	dir := t.TempDir()
+	for _, c := range []struct {
+		name   string
+		start  string
+		append func(string, []byte) error
+	}{
+		{"default", "a line\n", Append},
+		{"named", NamedHeader + "\na line\n", AppendNamed},
+	} {
+		other := filepath.Join(dir, c.name+"-hook")
+		if err := os.WriteFile(other, []byte(c.start), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		file := filepath.Join(dir, c.name+".log")
+		if err := os.Link(other, file); err != nil {
+			t.Skipf("hard links cannot be made here: %v", err)
+		}
+		if err := c.append(file, []byte("x")); err == nil {
+			t.Errorf("%s: a hard-linked file was accepted", c.name)
+		}
+		if got := string(read(t, other)); got != c.start {
+			t.Errorf("%s: the other name's file changed: %q", c.name, got)
+		}
+		for _, p := range []string{file + ".1", file + ".lock"} {
+			if _, err := os.Lstat(p); err == nil && c.name == "named" {
+				t.Errorf("%s: %s was made", c.name, p)
+			}
+		}
+	}
+}
+
+// A carriage return or line feed inside a line becomes one space: one call
+// writes one line.
+func TestAppendKeepsOneLine(t *testing.T) {
+	dir := t.TempDir()
+	for _, c := range []struct {
+		name   string
+		head   string
+		append func(string, []byte) error
+	}{{"default", "", Append}, {"named", NamedHeader + "\n", AppendNamed}} {
+		file := filepath.Join(dir, c.name+".log")
+		if err := c.append(file, []byte("one\ntwo\r\nthree\rfour")); err != nil {
+			t.Fatal(err)
+		}
+		if got := string(read(t, file)); got != c.head+"one two three four\n" {
+			t.Errorf("%s: file holds %q", c.name, got)
+		}
 	}
 }
