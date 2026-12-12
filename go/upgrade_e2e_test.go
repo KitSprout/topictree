@@ -186,6 +186,7 @@ func (m *e2eMachine) git(args ...string) {
 
 // store makes store <name> as a user would: a repository with a store's
 // settings on a bare remote, set up by the installed program's init --dir.
+// Store main's topictree.yaml gives no name, as a store main's does.
 func (m *e2eMachine) store(name string) string {
 	m.t.Helper()
 	bare := filepath.Join(m.root, "remotes", name+".git")
@@ -193,7 +194,11 @@ func (m *e2eMachine) store(name string) string {
 	dir := filepath.Join(m.root, "stores", name)
 	m.git("init", "-q", "--bare", "-b", "dev", bare)
 	m.git("init", "-q", "-b", "dev", seed)
-	putTestFile(m.t, filepath.Join(seed, "topictree.yaml"), "format: 3\nowners: [owner@example.com]\nname: "+name+"\n")
+	settings := "format: 3\nowners: [owner@example.com]\n"
+	if name != "main" {
+		settings += "name: " + name + "\n"
+	}
+	putTestFile(m.t, filepath.Join(seed, "topictree.yaml"), settings)
 	putTestFile(m.t, filepath.Join(seed, "topics", "home.md"), "# Home\n")
 	m.git("-C", seed, "add", "-A")
 	m.git("-C", seed, "-c", "user.name=seed", "-c", "user.email=seed@example.invalid", "commit", "-q", "-m", "seed")
@@ -439,8 +444,9 @@ func TestE2ERollbackFakeOld(t *testing.T) {
 var reE2EVersion = regexp.MustCompile(`^topictree (0\.13\.[0-9]+) \(source `)
 
 // 0.14.1 back to a real 0.13.x, named by TT_TEST_013_BINARY: that program
-// finds both stores in the config file, store main among them by its name and
-// as the primary store, and installs its own skill.
+// finds both stores in the config file, store main (whose topictree.yaml
+// gives no name) among them by its name and as the primary store, and
+// installs its own skill.
 func TestE2ERollbackReal013(t *testing.T) {
 	real013 := os.Getenv("TT_TEST_013_BINARY")
 	if real013 == "" {

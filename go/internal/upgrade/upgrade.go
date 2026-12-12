@@ -37,6 +37,11 @@ var (
 	// ErrSwappedNotSynced is returned by Swap when the target already holds
 	// the new program but the folder entry may not be on disk yet.
 	ErrSwappedNotSynced = errors.New("the new program is in place but its folder entry may not be on disk yet")
+	// ErrNotPutBack is returned by Swap (Windows) when the old program was
+	// moved aside, the new one could not be moved in, and the old one could
+	// not be put back: the target is missing, and the aside Swap returns
+	// holds the old program.
+	ErrNotPutBack = errors.New("the old program was moved aside and could not be put back")
 )
 
 // Limits on what is read; variables so that tests can lower them.

@@ -1,6 +1,7 @@
 package userconf
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -204,6 +205,85 @@ func TestDowngradeWritesOldFormat(t *testing.T) {
 	backup, _, err = Downgrade()
 	if err != nil || filepath.Base(backup) != "config-before-downgrade-2" {
 		t.Errorf("the next downgrade's backup %q %v", backup, err)
+	}
+
+	// store main as the only store, without a name, with a short command:
+	// 0.13.x gives a store without a name no short command of its own, so
+	// the command is left out and said, never written as cmd.=<word>
+	alone := "[store \"main\"]\nfolder = /Users/you/topictree/main\ncommand = tm\n"
+	if err := os.WriteFile(p, []byte(alone), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, dropped, err = Downgrade(); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(p)
+	text = string(b)
+	if strings.Contains(text, "cmd.") || len(storeCmdsOf013(text)) != 0 {
+		t.Errorf("a short command written for store main without a name:\n%s", text)
+	}
+	if stores, _ := registryOf013(strings.Split(text, "\n")); !reflect.DeepEqual(stores, []storeEntry013{{"", "/Users/you/topictree/main"}}) {
+		t.Errorf("store main alone: 0.13.x read %+v from:\n%s", stores, text)
+	}
+	if len(dropped) != 1 || !strings.Contains(dropped[0], `[store "main"] command tm`) || !strings.Contains(dropped[0], "no short command") {
+		t.Errorf("the short command left out is not said: %q", dropped)
+	}
+}
+
+// The header a conversion writes above the comments it carried over is the
+// program's own line: a downgrade does not count it among the user's comment
+// lines it drops.
+func TestDowngradeCountsUsersCommentsOnly(t *testing.T) {
+	p := home(t)
+	if err := os.WriteFile(p, []byte("# mine\nstore_dir=/Users/you/topictree/main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Convert(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); !strings.Contains(string(b), carriedHeader) {
+		t.Fatalf("the conversion wrote no header:\n%s", b)
+	}
+	_, dropped, err := Downgrade()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(dropped); n == 0 || dropped[n-1] != "1 comment line" {
+		t.Errorf("dropped %q, want the one comment line of the user's", dropped)
+	}
+}
+
+// UndoDowngrade leaves a config file written again in the sectioned format
+// since the downgrade as it is, and says so with ErrRewritten.
+func TestUndoDowngradeLeavesRewrittenFile(t *testing.T) {
+	p := home(t)
+	if err := os.WriteFile(p, []byte(exampleText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	backup, _, err := Downgrade()
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer := "[store \"other\"]\nfolder = /Users/you/topictree/other\n"
+	if err := os.WriteFile(p, []byte(newer), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := UndoDowngrade(backup); !errors.Is(err, ErrRewritten) {
+		t.Errorf("UndoDowngrade gave %v, want ErrRewritten", err)
+	}
+	if b, _ := os.ReadFile(p); string(b) != newer {
+		t.Errorf("the file written since was changed:\n%s", b)
+	}
+	// still in the 0.13 format: put back
+	again, _, err := Downgrade()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := UndoDowngrade(again); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); string(b) != newer {
+		t.Errorf("not put back:\n%s", b)
 	}
 }
 

@@ -409,17 +409,17 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 `topictree upgrade` 依序做這些事：
 
 1. **升級前檢查。** 對這台機器存著的每個資料庫，檢查是否有等待確認的提案、尚未 push 的 commit、中斷的寫入或同步，以及已 commit 但尚未寫進資料庫資料夾的檔案。有任何一項就停止升級，並說明是哪個資料庫、怎麼處理（`topictree status --store <name>` 列出提案：逐一確認或捨棄；`topictree sync --store <name>` 會 push 並完成同步）。`--force` 會略過它們繼續升級，但仍會列出。資料夾不存在、或不是 `init` 設定的資料夾的資料庫，會被點名，但不會擋下升級。
-2. **下載並校驗。** 透過 HTTPS 從專案的 GitHub Releases 讀取該 release 的 `SHA256SUMS`，下載這個系統用的檔案，並以校驗碼核對：不相符的檔案，或下載到的是網頁，都會停止升級。校驗碼保證的是完整性，不是來源真偽：它證明檔案就是 release 列出的那一個，不證明是誰發布了這個 release。下載會依照標準的 proxy 環境變數（`HTTPS_PROXY`、`NO_PROXY`），這是下載唯一讀取的環境設定；它們不會改變校驗的內容。
+2. **下載並校驗。** 透過 HTTPS 從專案的 GitHub Releases 讀取該 release 的 `SHA256SUMS`，下載這個系統用的檔案，並以校驗碼核對：不相符的檔案，或下載到的是網頁，都會停止升級。校驗碼保證的是完整性，不是來源真偽：它證明檔案就是 release 列出的那一個，不證明是誰發布了這個 release。下載和 git 一樣，照單全收環境中的 proxy 與 TLS 設定（`HTTPS_PROXY`、`NO_PROXY` 等 proxy 變數，`SSL_CERT_FILE`、`SSL_CERT_DIR` 等 CA 檔）；它們不會改變校驗的內容，但環境指定的 CA 檔決定信任哪些伺服器。
 3. **暫存。** 檔案完整寫到程式旁邊並執行一次，確認它就是要求的版本。
 4. **備份**（加 `--backup` 時）：和 `topictree backup` 做的一樣（見下方「備份」）。備份失敗就停止升級。
-5. **替換。** 新程式以一個步驟移到程式檔的位置。在這之前程式都沒有變：升級中途中斷會留下舊程式，下次升級會移除它留在旁邊的檔案。經由連結執行的程式，會替換連結指向的檔案。你無法寫入的資料夾裡的程式（由其他使用者安裝），或資料庫資料夾 `.git/topictree/` 裡的副本，會被拒絕，並指出安裝程式。
+5. **替換。** 新程式以一個步驟移到程式檔的位置。在這之前程式都沒有變：升級中途中斷會留下舊程式，下次升級會移除它留在旁邊的檔案。經由連結執行的程式，會替換連結指向的檔案。你無法寫入的資料夾裡的程式（由其他使用者安裝），或資料庫資料夾 `.git/topictree/` 裡的副本，會被拒絕，並指出安裝程式。經由本身是獨立檔案的短指令（Windows 上的硬連結）執行時，只有旁邊的 `topictree` 與短指令版本相同，才會替換它；版本不同（以其他方式升級後，仍留在舊程式上的短指令）會在下載任何東西之前被拒絕，並說明請直接執行 `topictree upgrade`。
 6. **由新程式收尾。** 新程式會把自己複製給每個資料庫資料夾的 hook 使用；Claude Code 的資料夾存在時，完整執行 `topictree setup claude`（skill 與權限項目）；在 Windows 上更新短指令。無法更新的資料庫，會附上能處理它的 `topictree init --store <name> --host <name>`。替換之後有任何失敗，都會印出手動完成的步驟，指令以結束碼 1 結束。
 
 一台機器同一時間只能執行一個升級。`--version <X.Y.Z>`（或 `vX.Y.Z`）改裝該版本而不是最新版，也可以重裝目前執行的版本。
 
 **由助手或 job 執行時。** 在助手的 shell 或 job（`TOPICTREE_JOB`）裡，`topictree upgrade` 不替換任何東西。它執行檢查、讀取 release 的校驗碼、留下一個升級提案，並以結束碼 1 結束：印出 `topictree: proposed u<12 個十六進位數字>`、確認時要給的文字，其中寫出兩個版本（較舊的版本以 `downgrade` 開頭；給了 `--backup` 或版本較舊時，結尾加上 `, making a backup first`，因為回退一定先做備份；給了 `--force` 時，結尾加上 `, past the before-upgrade checks`），以及確認它的指令。要更新 TopicTree 時，助手執行 `topictree upgrade`，再把提案拿給你看。`topictree confirm <id> '<text>'` 會重新下載那個版本、以提案記下的校驗碼核對，並再做一次檢查；release 以不同內容重新發布，或程式說它是另一個版本時，提案會被捨棄。這個提案屬於整台機器，不屬於某個資料庫：它存在設定資料夾的 `proposals/` 裡，一次只有一個（新的會取代舊的），不論機器上有幾個資料庫，`confirm`、`discard` 和 `status <id>` 都找得到它。`topictree status` 會列出它。由另一個版本建立的提案、目標版本比 0.13.0 舊的提案，或目標版本不比目前新、又不是用 `--version` 指定的提案，會在確認時被捨棄。在自訂指令裡只能執行 `--check`。
 
-**Windows。** 只有部分支援。執行中的程式無法覆寫，所以先改名到旁邊（`topictree.exe.old`；那個名稱仍在使用中、或是你自己的檔案時，改用下一個可用的名稱，最多到 `topictree.exe.old-20`；全都被占用時，升級會停止，程式不變），之後的 `upgrade` 或 `status` 會移除它。經由短指令執行的 `tt upgrade` 會替換 `topictree.exe`，仍指向舊程式的短指令會被更新。發生失敗時，指令會印出手動完成的步驟：安裝程式、`topictree setup claude`，以及每個資料庫的 `topictree init --store <name> --host <name>`。
+**Windows。** 只有部分支援。執行中的程式無法覆寫，所以先改名到旁邊（`topictree.exe.old`；那個名稱仍在使用中、或是你自己的檔案時，改用下一個可用的名稱，最多到 `topictree.exe.old-20`；全都被占用時，升級會停止，程式不變），之後的 `upgrade` 或 `status` 會移除它。經由短指令執行的 `tt upgrade` 會替換 `topictree.exe`（版本相同時，見步驟 5），仍指向舊程式的短指令會被更新。把新程式移入最多嘗試 5 次、每次間隔 100 ms，因為防毒程式可能會短暫占用剛寫好的檔案；仍然失敗時，舊程式會放回原處，程式不變。如果連放回也失敗，指令會說明 `topictree.exe` 已不存在，指出舊程式（`topictree.exe.old`），並說明把它改名回 `topictree.exe`，或執行安裝程式。發生失敗時，指令會印出手動完成的步驟：安裝程式、`topictree setup claude`，以及每個資料庫的 `topictree init --store <name> --host <name>`。
 
 升級之後，`topictree version` 會顯示新版本；執行 `topictree check`，並完成 Release 其餘的升級步驟。寫入這個資料庫的每台機器都要升級：尚未升級的機器，可能在升級前都不再接收遠端的內容。
 
@@ -427,7 +427,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 **回到舊版。** `topictree upgrade --version <X.Y.Z>` 指定較舊的版本就是回退，最多回到 0.13.0（更舊的版本會被拒絕，並附上安裝該版本的安裝程式指令）。回退一定先做備份。替換之後，TopicTree 寫在 Claude Code `skills/` 資料夾裡的 skill 資料夾會被移除（備份裡有它們），因為較舊的 `setup claude` 會保留較新版本寫的 skill；之後由裝上的版本寫入自己的 skill。是符號連結的 skill 資料夾會原樣保留並被點名，附上較舊版本保留它時該怎麼做。在 0.14 之內回退，收尾方式和升級相同。回退到 0.13.x 時，因為它只讀舊的 `key=value` 設定檔，也沒有收尾的執行：
 
-1. 替換之前，設定檔會寫成 0.13 的格式。旁邊還有其他資料庫時，store main 以它的名稱寫入（`store.main=`），讓 0.13 能用 `--store main` 選到它，也能把它當成主要資料庫；它是機器上唯一的資料庫時，則像 0.13 當初那樣寫成沒有名稱的資料庫（`store_dir=`）。每個資料庫的 `confirm_commands`、`[log]` 的鍵和註解行在那個格式裡沒有位置，會被略過並說明（註解行說明行數）；原本的檔案保留為 `backups/config-before-downgrade`（之後的加上 `-2`，依此類推）。如果接著替換失敗，程式不變，設定檔會還原成原本的內容。
+1. 替換之前，設定檔會寫成 0.13 的格式。旁邊還有其他資料庫時，store main 以它的名稱寫入（`store.main=`），讓 0.13 能用 `--store main` 選到它，也能把它當成主要資料庫；它是機器上唯一的資料庫時，則像 0.13 當初那樣寫成沒有名稱的資料庫（`store_dir=`）。每個資料庫的 `confirm_commands`、`[log]` 的鍵和註解行在那個格式裡沒有位置，會被略過並說明（註解行說明行數）；store main 是唯一的資料庫時，它的短指令也會被略過並說明，因為 0.13 不給沒有名稱的資料庫自己的短指令（`topictree` 與 `tt` 仍會用到它）；原本的檔案保留為 `backups/config-before-downgrade`（之後的加上 `-2`，依此類推）。如果接著替換失敗，程式不變，設定檔會還原成原本的內容；如果這段期間另一個 TopicTree 呼叫又把設定檔寫成分段格式，就保持原樣並說明（備份保存回退之前的檔案）。在 Windows 上，如果舊程式無法放回原處，指令會如上所述說明。
 2. 替換之後，由目前這個版本把 0.13 的程式交給每個資料庫資料夾的 hook，讀回每個資料庫的版本戳記，並點名仍停在其他版本的資料庫，附上能修正它的 `topictree init --dir <folder> --host <name>`；資料夾不見了的已儲存資料庫也會被點名，附上資料夾回來後要執行的那個 `init`，以及把它移除的 `deinit`；在 Windows 上更新短指令，並指出要手動刪除的舊程式（0.13 不會移除它）；最後執行 0.13 程式的 `setup claude`。
 
 用其他方式（安裝程式）回到 0.13 之後，把 `backups/config-before-0.14.0` 還原成設定檔，再手動重做之後的變更；或重新安裝 0.14，改用 `topictree upgrade --version 0.13.<z>`。

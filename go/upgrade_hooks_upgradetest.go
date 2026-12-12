@@ -2,14 +2,40 @@
 
 package main
 
-import "os"
+import (
+	"errors"
+	"fmt"
+	"os"
+	"topictree/internal/upgrade"
+	"topictree/internal/userconf"
+)
 
 // Under this build tag only, TT_TEST_UPGRADE_TARGET names the program file
 // upgrade replaces instead of this one, TT_TEST_UPGRADE_NO_FINISH=1 skips the
 // finishing run after the swap (and a rollback's setup claude), and
-// TT_TEST_UPGRADE_SWAP_FAIL=1 makes the swap fail.
+// TT_TEST_UPGRADE_SWAP_FAIL makes the swap fail: 1 as if the system refused
+// it, not-put-back as when the old program was moved aside and could not be
+// put back (Windows), config-rewritten after writing the config file again
+// in the sectioned format.
 func init() {
 	upgradeTargetHook = func() string { return os.Getenv("TT_TEST_UPGRADE_TARGET") }
 	upgradeNoFinishHook = func() bool { return os.Getenv("TT_TEST_UPGRADE_NO_FINISH") == "1" }
-	upgradeSwapFailHook = func() bool { return os.Getenv("TT_TEST_UPGRADE_SWAP_FAIL") == "1" }
+	upgradeSwapHook = func(staged, target string) (string, error) {
+		switch os.Getenv("TT_TEST_UPGRADE_SWAP_FAIL") {
+		case "1":
+			return "", errors.New("the swap was made to fail for a test")
+		case "not-put-back":
+			aside := target + ".old"
+			if err := os.Rename(target, aside); err != nil {
+				return "", err
+			}
+			return aside, fmt.Errorf("%w (the swap was made to fail for a test)", upgrade.ErrNotPutBack)
+		case "config-rewritten":
+			if _, err := userconf.Convert(); err != nil {
+				return "", err
+			}
+			return "", errors.New("the swap was made to fail for a test")
+		}
+		return upgrade.Swap(staged, target)
+	}
 }

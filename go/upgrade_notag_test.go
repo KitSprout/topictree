@@ -10,7 +10,7 @@ func TestUpgradeHooksNeedTag(t *testing.T) {
 	t.Setenv("TT_TEST_UPGRADE_TARGET", "/Users/you/elsewhere/topictree")
 	t.Setenv("TT_TEST_UPGRADE_NO_FINISH", "1")
 	t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "1")
-	if upgradeTargetHook != nil || upgradeNoFinishHook != nil || upgradeSwapFailHook != nil {
+	if upgradeTargetHook != nil || upgradeNoFinishHook != nil || upgradeSwapHook != nil {
 		t.Fatal("a test hook is set in a build without the upgradetest tag")
 	}
 }

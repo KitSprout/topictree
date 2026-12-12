@@ -376,7 +376,10 @@ func lockSettings(path string) (func(), error) {
 	return filelock.BesideGone(path + ".topictree-lock")
 }
 
-// mergeSettingsLocked is mergeSettings under the lock lockSettings holds.
+// mergeSettingsLocked adds the entries a settings file lacks to its
+// permissions lists, keeping every other member and the members' order; the
+// caller holds the lock lockSettings takes. It returns the entries added
+// ("allow: …") and the backup it made of the file as it was.
 func mergeSettingsLocked(path string, r permissionRules) (added []string, backup string, err error) {
 	return editSettingsLocked(path, r, false)
 }

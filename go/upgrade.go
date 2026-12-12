@@ -33,11 +33,11 @@ import (
 
 // Set only by the files built with the upgradetest tag: the program file
 // replaced instead of this one, whether the finishing run is skipped, and
-// whether the swap fails as if the system refused it.
+// the swap, which a test can make fail.
 var (
 	upgradeTargetHook   func() string
 	upgradeNoFinishHook func() bool
-	upgradeSwapFailHook func() bool
+	upgradeSwapHook     func(staged, target string) (aside string, err error)
 )
 
 const (
@@ -62,6 +62,9 @@ func cmdUpgrade(args []string) int {
 		// spell a call the permission entry for --finish does not match
 		if len(args) != 1 || callStore.given {
 			panic(exitErr{code: finishRefused, kind: kindUsage, msg: "--finish takes no other option. Nothing done."})
+		}
+		if commandDepth() > 0 {
+			panic(exitErr{code: finishRefused, kind: kindRefused, msg: "upgrade --finish is unavailable inside a user-defined command. Nothing done."})
 		}
 		return cmdFinish()
 	}
@@ -243,13 +246,22 @@ func (u upgradeRun) run() int {
 	}
 	aside, err := swapProgram(staged, target)
 	if err != nil && !errors.Is(err, upgrade.ErrSwappedNotSynced) {
-		if oldConfig != "" {
-			if rerr := userconf.UndoDowngrade(oldConfig); rerr != nil {
-				die("the program was not replaced: %v. It is unchanged; the config file could not be put back (%v) and is in the 0.13 format now, which this topictree reads as well and converts again at its next write, without the settings that format has no place for: copy %s over %s to have them back.", err, rerr, oldConfig, userconf.Path())
-			}
-			die("the program was not replaced: %v. It is unchanged, and the config file is as it was (%s holds a copy).", err, oldConfig)
+		program := "It is unchanged"
+		if errors.Is(err, upgrade.ErrNotPutBack) {
+			// Windows: the old program was moved aside and could not be put back
+			program = fmt.Sprintf("%s is missing now: the old program is %s; rename it back to %s, or run the installer: %s", target, aside, filepath.Base(target), installerCmd)
 		}
-		die("the program was not replaced: %v. It is unchanged.", err)
+		if oldConfig != "" {
+			rerr := userconf.UndoDowngrade(oldConfig)
+			switch {
+			case errors.Is(rerr, userconf.ErrRewritten):
+				die("the program was not replaced: %v. %s; the config file was written again since, in the format this topictree reads, and is left as it is (%s holds the file from before the rollback).", err, program, oldConfig)
+			case rerr != nil:
+				die("the program was not replaced: %v. %s; the config file could not be put back (%v) and is in the 0.13 format now, which this topictree reads as well and converts again at its next write, without the settings that format has no place for: copy %s over %s to have them back.", err, program, rerr, oldConfig, userconf.Path())
+			}
+			die("the program was not replaced: %v. %s; the config file is as it was (%s holds a copy).", err, program, oldConfig)
+		}
+		die("the program was not replaced: %v. %s.", err, program)
 	}
 	swapped = true
 	if u.proposal != "" {
@@ -271,6 +283,10 @@ func (u upgradeRun) run() int {
 // mustUpgradeTarget is the program file upgrade replaces, or the refusal.
 func mustUpgradeTarget() string {
 	target, err := upgradeTarget()
+	var other otherVersionBeside
+	if errors.As(err, &other) {
+		die("%v. Nothing written.", err)
+	}
 	if err != nil {
 		die("%v. The installer puts a release in a folder you can write: %s. Nothing written.", err, installerCmd)
 	}
@@ -298,8 +314,15 @@ func upgradeTarget() (string, error) {
 	target := self
 	if base := filepath.Base(self); base != binaryName() && !(runtime.GOOS == "windows" && strings.EqualFold(base, binaryName())) {
 		target = filepath.Join(filepath.Dir(self), binaryName())
-		if !isTopictreeProgram(target, self) {
+		says, ok := topictreeProgram(target, self)
+		if !ok {
 			return "", fmt.Errorf("this program, %s, is not named %s, and no topictree lies beside it to replace", self, binaryName())
+		}
+		if says != "" && says != version {
+			// a short command left on another program (a hard link on
+			// Windows): what it would decide, rollback or not, backup and
+			// skills, rests on this version, not the one it would replace
+			return "", otherVersionBeside(fmt.Sprintf("this program, %s, is topictree %s, and %s beside it is topictree %s; run topictree upgrade itself", self, version, target, says))
 		}
 	}
 	dir := filepath.Dir(target)
@@ -312,18 +335,30 @@ func upgradeTarget() (string, error) {
 	return target, nil
 }
 
-// isTopictreeProgram says whether p is a program file of topictree: this
-// program itself, or one that says it is topictree.
-func isTopictreeProgram(p, self string) bool {
+// otherVersionBeside is upgradeTarget's refusal of a topictree beside a
+// short command that says another version than this program.
+type otherVersionBeside string
+
+func (e otherVersionBeside) Error() string { return string(e) }
+
+// topictreeProgram says whether p is a program file of topictree: this
+// program itself (says is ""), or one that says it is topictree <says>.
+func topictreeProgram(p, self string) (says string, ok bool) {
 	fi, err := os.Stat(p)
 	if err != nil || !fi.Mode().IsRegular() {
-		return false
+		return "", false
 	}
 	if sf, err := os.Stat(self); err == nil && os.SameFile(fi, sf) {
-		return true
+		return "", true
 	}
 	out, err := runProgram(p, "version")
-	return err == nil && strings.HasPrefix(out, "topictree ")
+	if err != nil || !strings.HasPrefix(out, "topictree ") {
+		return "", false
+	}
+	if f := strings.Fields(out); len(f) > 1 {
+		says = f[1]
+	}
+	return says, true
 }
 
 // folderWritable says whether a file can be made in dir, by making one and
@@ -812,8 +847,8 @@ func upgradeManualSteps() string {
 // swapProgram is upgrade.Swap, or under the upgradetest tag a swap made to
 // fail.
 func swapProgram(staged, target string) (string, error) {
-	if upgradeSwapFailHook != nil && upgradeSwapFailHook() {
-		return "", errors.New("the swap was made to fail for a test")
+	if upgradeSwapHook != nil {
+		return upgradeSwapHook(staged, target)
 	}
 	return upgrade.Swap(staged, target)
 }

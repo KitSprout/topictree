@@ -3608,6 +3608,7 @@ cmdUpdate:
 cmdUpgrade:
     --finish
     --finish takes no other option. Nothing done.
+    upgrade --finish is unavailable inside a user-defined command. Nothing done.
     --check
     --force
     --backup
@@ -6286,6 +6287,11 @@ init:
     1
     TT_TEST_UPGRADE_NO_FINISH
     TT_TEST_UPGRADE_SWAP_FAIL
+    the swap was made to fail for a test
+    not-put-back
+    .old
+    %w (the swap was made to fail for a test)
+    config-rewritten
 initClaude3:
     settings.json
     %s
@@ -6391,9 +6397,6 @@ isStoreFolder:
     --local
     --get
     topictree.host
-isTopictreeProgram:
-    version
-    topictree 
 itemJSON:
     null
     id
@@ -7391,6 +7394,7 @@ modeOf:
 mustAsset:
     %v, so topictree upgrade has nothing to install. Nothing written.
 mustUpgradeTarget:
+    %v. Nothing written.
     %v. The installer puts a release in a folder you can write: %s. Nothing written.
 nameForm:
     lowercase letters and digits, with hyphens only between them
@@ -10912,8 +10916,6 @@ sumFields:
 summary:
     .
     ..
-swapProgram:
-    the swap was made to fail for a test
 syncMessage:
     rev-list
     --count
@@ -11131,6 +11133,9 @@ topicSlugIn:
     .md
 topiclessKind:
     the kind '%[1]s' takes no topic (topic: none in topictree.yaml), so
+topictreeProgram:
+    version
+    topictree 
 totalsRow.json:
     null
     {"value":%s,"count":%d
@@ -11350,6 +11355,8 @@ upgrade.ErrChecksum:
     the download does not match its checksum
 upgrade.ErrNoRelease:
     no such release or file
+upgrade.ErrNotPutBack:
+    the old program was moved aside and could not be put back
 upgrade.ErrSwappedNotSynced:
     the new program is in place but its folder entry may not be on disk yet
 upgrade.Leftovers:
@@ -11399,7 +11406,7 @@ upgrade.Swap:
     syncing %s: %w
     %w (syncing %s: %v)
     no free name for the old program beside %s
-    %v; and the old program, now %s, could not be put back: %v
+    %w (moving the new program in: %v; putting the old one back: %v)
 upgrade.checkRedirect:
     too many redirects
     https
@@ -11479,9 +11486,12 @@ upgradeRun.run:
     release v%s now gives %s the checksum %s, not %s, which proposal %s was made with: the release was published again or changed on the way. The proposal is dropped; the program is unchanged.
     cannot download topictree %s: %v. The program is unchanged. Nothing written.
     cannot write the new program beside %s: %v. The program is unchanged. Nothing written.
-    the program was not replaced: %v. It is unchanged; the config file could not be put back (%v) and is in the 0.13 format now, which this topictree reads as well and converts again at its next write, without the settings that format has no place for: copy %s over %s to have them back.
-    the program was not replaced: %v. It is unchanged, and the config file is as it was (%s holds a copy).
-    the program was not replaced: %v. It is unchanged.
+    It is unchanged
+    %s is missing now: the old program is %s; rename it back to %s, or run the installer: %s
+    the program was not replaced: %v. %s; the config file was written again since, in the format this topictree reads, and is left as it is (%s holds the file from before the rollback).
+    the program was not replaced: %v. %s; the config file could not be put back (%v) and is in the 0.13 format now, which this topictree reads as well and converts again at its next write, without the settings that format has no place for: copy %s over %s to have them back.
+    the program was not replaced: %v. %s; the config file is as it was (%s holds a copy).
+    the program was not replaced: %v. %s.
     Replaced %s with topictree %s (it was topictree %s).
     Note: %v. Should the machine stop before it is written, run topictree upgrade again.
     The old program was moved to %s.
@@ -11489,6 +11499,7 @@ upgradeTarget:
     cannot tell where this program's file is
     windows
     this program, %s, is not named %s, and no topictree lies beside it to replace
+    this program, %s, is topictree %s, and %s beside it is topictree %s; run topictree upgrade itself
     topictree
     .git
     %s is a store folder's copy of topictree, which its hooks run; upgrade replaces the topictree you installed (the one on your PATH)
@@ -11522,6 +11533,8 @@ userconf.Downgrade:
      comment lines
     the config file could not be written in the 0.13 format safely: %s
     config-before-downgrade
+userconf.ErrRewritten:
+    the config file was written again since, in the sectioned format
 userconf.File.Folders:
     store_dir
 userconf.File.Pairs:
@@ -11550,6 +11563,8 @@ userconf.File.RenderOld:
     main
     store_dir=
     store.
+    [store "main"] command 
+     (0.13 gives store main, saved without a name, no short command of its own; topictree and tt reach it)
     cmd.
     [store "
     "] confirm_commands
@@ -11561,6 +11576,8 @@ userconf.File.SetPrimary:
 userconf.File.StoreErr:
     store %s has two different folders in the config file: %s
      and 
+userconf.File.mainAlone:
+    main
 userconf.File.newOldStore:
     on
 userconf.File.setItem:
@@ -11578,7 +11595,6 @@ userconf.Path:
     config
 userconf.UndoDowngrade:
     .lock
-    the config file was written again since, in the sectioned format
 userconf.Update:
     .lock
     config-before-0.14.0
@@ -11608,6 +11624,8 @@ userconf.oldPairs:
     \x00
     store 
     confirm_commands
+    store "main"
+    command
 userconf.pairName:
     \x00
     [
@@ -12184,7 +12202,7 @@ upgradeprop.go: crypto/rand encoding/hex errors fmt io io/fs os path/filepath re
 commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath
 internal/userconf/format.go: fmt path/filepath regexp sort strconv strings
-internal/userconf/io.go: fmt os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
+internal/userconf/io.go: errors fmt os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
 internal/atomicfile/atomicfile.go: os path/filepath runtime
 internal/gitrun/gitrun.go: bytes context errors fmt os os/exec runtime strconv strings time unicode/utf8
 help.go: fmt slices strings unicode/utf8
@@ -12193,11 +12211,11 @@ output.go: io os
 internal/filelock/beside.go: errors fmt os path/filepath time
 internal/upgrade/upgrade.go: bytes context crypto/sha256 crypto/tls encoding/hex errors fmt io net net/http net/url os path/filepath regexp sort strings time
 internal/upgrade/swap_unix.go: fmt os path/filepath topictree/internal/atomicfile
-internal/upgrade/swap_windows.go: fmt os path/filepath topictree/internal/atomicfile
+internal/upgrade/swap_windows.go: fmt os path/filepath time topictree/internal/atomicfile
 internal/upgrade/hooks_upgradetest.go: os
 upgrade.go: context crypto/rand crypto/subtle encoding/hex errors fmt io io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
 upgradecheck.go: errors fmt io/fs os path/filepath strings
-upgrade_hooks_upgradetest.go: os
+upgrade_hooks_upgradetest.go: errors fmt os topictree/internal/upgrade topictree/internal/userconf
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 findwhere.go: fmt math/big regexp slices strings

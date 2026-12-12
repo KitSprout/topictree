@@ -4,11 +4,27 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"topictree/internal/atomicfile"
 )
 
 const stagedSuffix = ".exe"
+
+// rename is os.Rename; a variable so that a test can make it fail.
+var rename = os.Rename
+
+// renameIn moves the staged file onto target. A virus scanner or the search
+// indexer can hold a file just written and run for a moment, which fails the
+// rename; it is tried up to 5 times, 100 ms apart.
+func renameIn(staged, target string) error {
+	err := rename(staged, target)
+	for try := 2; err != nil && try <= 5; try++ {
+		time.Sleep(100 * time.Millisecond)
+		err = rename(staged, target)
+	}
+	return err
+}
 
 // Swap puts the staged file in place of target. A running program cannot be
 // overwritten on Windows but can be renamed, so target is renamed aside first
@@ -17,7 +33,10 @@ const stagedSuffix = ".exe"
 // a copy, is skipped and kept), then the staged file is renamed in. When that fails the aside is put back,
 // so target holds a complete program at every moment but the one between the
 // renames. The returned aside holds the old program; the caller removes it
-// when it can. Folder sync is best effort: folders cannot be opened for it.
+// when it can. When the aside cannot be put back, the error wraps
+// ErrNotPutBack and the aside is returned with it: target is missing, and
+// the aside is the old program. Folder sync is best effort: folders cannot be
+// opened for it.
 func Swap(staged, target string) (aside string, err error) {
 	if _, err := os.Stat(staged); err != nil {
 		return "", err
@@ -30,7 +49,7 @@ func Swap(staged, target string) (aside string, err error) {
 				continue
 			}
 		}
-		if err := os.Rename(target, name); err != nil {
+		if err := rename(target, name); err != nil {
 			if _, serr := os.Lstat(name); serr == nil {
 				continue
 			}
@@ -42,9 +61,9 @@ func Swap(staged, target string) (aside string, err error) {
 	if aside == "" {
 		return "", fmt.Errorf("no free name for the old program beside %s", target)
 	}
-	if err := os.Rename(staged, target); err != nil {
-		if rerr := os.Rename(aside, target); rerr != nil {
-			return "", fmt.Errorf("%v; and the old program, now %s, could not be put back: %v", err, aside, rerr)
+	if err := renameIn(staged, target); err != nil {
+		if rerr := rename(aside, target); rerr != nil {
+			return aside, fmt.Errorf("%w (moving the new program in: %v; putting the old one back: %v)", ErrNotPutBack, err, rerr)
 		}
 		return "", err
 	}

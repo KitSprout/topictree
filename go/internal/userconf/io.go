@@ -1,6 +1,7 @@
 package userconf
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,6 +18,10 @@ var renderHook func(string) string
 
 // writeHook is a test hook that replaces the final write; nil in builds.
 var writeHook func(path string, data []byte, mode os.FileMode) error
+
+// ErrRewritten is UndoDowngrade's refusal when the config file was written
+// again since the downgrade, in the sectioned format: it is left as it is.
+var ErrRewritten = errors.New("the config file was written again since, in the sectioned format")
 
 // Dir is the config file's folder, the folder of everything TopicTree keeps
 // on this machine; "" when the system names no config folder.
@@ -252,8 +257,9 @@ func Convert() (backup string, err error) {
 // and compares the settings the old format holds; only then is the sectioned
 // file copied to backups/config-before-downgrade[-N] (backup names the copy)
 // and the old text written. dropped lists the settings the old format cannot
-// hold (each store's confirm_commands, the [log] keys) and the number of
-// comment lines it drops. A missing file, or one in the old format already,
+// hold (each store's confirm_commands, the [log] keys, the short command of
+// store main written without a name) and the number of comment lines it
+// drops. A missing file, or one in the old format already,
 // is left as it is: backup is "".
 func Downgrade() (backup string, dropped []string, err error) {
 	path := Path()
@@ -309,6 +315,8 @@ func Downgrade() (backup string, dropped []string, err error) {
 // UndoDowngrade puts back, under the config lock, the config file a
 // Downgrade kept as backup, when the file is still in the 0.13 format: a
 // rollback whose program was not replaced leaves the settings as they were.
+// A file written again since in the sectioned format is left as it is
+// (ErrRewritten).
 func UndoDowngrade(backup string) error {
 	path := Path()
 	if path == "" || backup == "" {
@@ -332,7 +340,7 @@ func UndoDowngrade(backup string) error {
 		return err
 	}
 	if _, old := Parse(text); !old {
-		return fmt.Errorf("the config file was written again since, in the sectioned format")
+		return ErrRewritten
 	}
 	write := atomicfile.WriteDurable
 	if writeHook != nil {
@@ -341,7 +349,9 @@ func UndoDowngrade(backup string) error {
 	return write(target, kept, 0o644)
 }
 
-// droppedComments counts the comment lines of text that out does not hold.
+// droppedComments counts the comment lines of text that out does not hold;
+// the header a conversion wrote above the comments it carried over is the
+// program's own line, not counted.
 func droppedComments(text, out string) int {
 	kept := map[string]bool{}
 	for _, l := range strings.Split(out, "\n") {
@@ -349,7 +359,7 @@ func droppedComments(text, out string) int {
 	}
 	n := 0
 	for _, l := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
-		if t := strings.TrimSpace(l); strings.HasPrefix(t, "#") && !kept[t] {
+		if t := strings.TrimSpace(l); strings.HasPrefix(t, "#") && !kept[t] && t != carriedHeader {
 			n++
 		}
 	}
@@ -357,12 +367,17 @@ func droppedComments(text, out string) int {
 }
 
 // oldPairs is Pairs without what the 0.13 format cannot hold: confirm_commands
-// (which a conversion writes again) and the [log] keys.
+// (which a conversion writes again), the [log] keys, and the short command of
+// store main written without a name.
 func oldPairs(f *File) []string {
 	var out []string
+	alone := f.mainAlone()
 	for _, p := range f.Pairs() {
 		parts := strings.SplitN(p, "\x00", 3)
 		if parts[0] == secLog || (strings.HasPrefix(parts[0], "store ") && parts[1] == "confirm_commands") {
+			continue
+		}
+		if alone && parts[0] == `store "main"` && parts[1] == "command" {
 			continue
 		}
 		out = append(out, p)

@@ -516,6 +516,42 @@ func TestUpgradeReplacesTheLinkedFile(t *testing.T) {
 	}
 }
 
+// Run as a short command that is a file of its own (a hard link an earlier
+// upgrade left on the old program, on Windows), upgrade replaces topictree
+// beside it only when that one is this version: another version is refused
+// before anything is downloaded, saying to run topictree upgrade itself.
+func TestUpgradeShortCommandOtherVersionRefused(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.1", "0.14.2", "0.14.2")
+	tt := filepath.Join(filepath.Dir(b.target), "tt")
+	if runtime.GOOS == "windows" {
+		tt += ".exe"
+	}
+	putTestFile(t, tt, "a short command left on another program\n")
+	t.Setenv("TT_TEST_UPGRADE_TARGET", tt)
+	newer := fakeProgram(t, "0.14.3", "")
+	if err := os.WriteFile(b.target, newer, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, agent := range []string{"", "1"} {
+		t.Setenv("CLAUDECODE", agent)
+		out, _, code, _ := upgradeCall(t, "upgrade")
+		if code != 1 || !strings.Contains(out, b.target+" beside it is topictree 0.14.3") || !strings.Contains(out, "run topictree upgrade itself") || !strings.HasSuffix(out, "Nothing written.") {
+			t.Errorf("agent %q: upgrade gave %d %q", agent, code, out)
+		}
+	}
+	if waitingUpgrade() != nil || b.rel.served() != 0 || !b.holds(t, newer) {
+		t.Error("something was proposed, downloaded or replaced")
+	}
+	// this version beside it: replaced
+	t.Setenv("CLAUDECODE", "")
+	if err := os.WriteFile(b.target, fakeProgram(t, "0.14.1", ""), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, _, code, _ := upgradeCall(t, "upgrade"); code != 0 || !b.holds(t, b.rel.assets["0.14.2"]) {
+		t.Errorf("upgrade with this version beside gave %d %q", code, out)
+	}
+}
+
 // A program folder the user cannot write (installed by another user) is
 // refused before anything is downloaded, naming the installer; also when the
 // program is reached through a link from a folder the user can write.
@@ -899,6 +935,15 @@ func TestFinishNeedsToken(t *testing.T) {
 		t.Errorf("--store work --finish gave %d %q", withStore, kind)
 	}
 	nothingDone("--store work --finish")
+	// nor inside a user-defined command, as confirm is not
+	stdinHolds(t, right+"\n")
+	t.Setenv(commandDepthVar, "1")
+	_, _, inCmd, _ := upgradeCall(t, "upgrade", "--finish")
+	t.Setenv(commandDepthVar, "")
+	if inCmd != finishRefused || gone(t, finishTokenPath()) {
+		t.Errorf("--finish inside a user-defined command gave %d (token gone %v)", inCmd, gone(t, finishTokenPath()))
+	}
+	nothingDone("--finish inside a user-defined command")
 
 	stdinHolds(t, right+"\n")
 	out, _, code, _ := upgradeCall(t, "upgrade", "--finish")
@@ -1226,6 +1271,53 @@ func TestRollbackSwapFails(t *testing.T) {
 	}
 	if len(backupFolders(backupParent())) != 1 || !exists(filepath.Join(backupParent(), "config-before-downgrade")) {
 		t.Errorf("no backup before the rollback: %v", backupFolders(backupParent()))
+	}
+}
+
+// When the swap fails after the old program was moved aside and it cannot be
+// put back (Windows), the program file is missing: that is said, with where
+// the old program is and the one step back, never that it is unchanged. A
+// rollback's config file is put back all the same.
+func TestUpgradeSwapNotPutBack(t *testing.T) {
+	for _, c := range []struct{ name, running, to, config string }{
+		{"an upgrade", "0.14.1", "0.14.2", ""},
+		{"a rollback to 0.13", "0.14.1", "0.13.9", "the config file is as it was"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b, _, _ := rollbackBench(t, c.running, c.to)
+			before := configText(t)
+			t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "not-put-back")
+			out, _, code, _ := upgradeCall(t, "upgrade", "--version", c.to)
+			aside := b.target + ".old"
+			if code != 1 || strings.Contains(out, "unchanged") || !strings.Contains(out, b.target+" is missing now") ||
+				!strings.Contains(out, "the old program is "+aside) || !strings.Contains(out, "rename it back to "+filepath.Base(b.target)) ||
+				!strings.Contains(out, installerCmd) || !strings.Contains(out, c.config) {
+				t.Errorf("upgrade gave %d %q", code, out)
+			}
+			if b, err := os.ReadFile(aside); err != nil || string(b) != "the old program\n" {
+				t.Errorf("the old program is not at %s: %q %v", aside, b, err)
+			}
+			if c.config != "" && configText(t) != before {
+				t.Errorf("the config file is not as it was:\n%s", configText(t))
+			}
+		})
+	}
+}
+
+// When the config file was written again in the sectioned format between a
+// rollback's downgrade and its failed swap, it is left as it is and said so;
+// no advice to copy the backup over it.
+func TestRollbackSwapFailsConfigRewritten(t *testing.T) {
+	b, _, _ := rollbackBench(t, "0.14.1", "0.13.9")
+	t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "config-rewritten")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	if code != 1 || !strings.Contains(out, "the config file was written again since, in the format this topictree reads, and is left as it is") ||
+		strings.Contains(out, "copy ") || !strings.Contains(out, "config-before-downgrade") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	b.unchanged(t)
+	if c := configText(t); !strings.Contains(c, "[store") {
+		t.Errorf("the config file written since was changed:\n%s", c)
 	}
 }
 
