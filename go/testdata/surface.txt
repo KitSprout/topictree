@@ -2322,6 +2322,41 @@ byWorktree:
 calledAs:
     .exe
     topictree
+calllog.Append:
+    %s is not a folder (a link or a file)
+calllog.AppendNamed:
+    \n
+    \r
+    %s does not start with %q: %w
+    %s: %w
+calllog.Clear:
+    .1
+    .lock
+    %s is a folder
+calllog.ErrFull:
+    the file is full
+calllog.ErrNotOurs:
+    not a file TopicTree created
+calllog.Lines:
+    .1
+calllog.NamedHeader:
+    # topictree debug log
+calllog.ellipsis:
+    …
+calllog.errNotPlain:
+    not a plain file (a link or a folder)
+calllog.notOurs:
+    %w: %w
+calllog.open:
+    %s is %w
+calllog.openNoFollow:
+    %s is %w
+    open
+calllog.plain:
+    %s is %w
+calllog.rotate:
+    .lock
+    .1
 categories:
     open
     closed-done
@@ -12224,6 +12259,9 @@ help.go: fmt slices strings unicode/utf8
 hooks.go: fmt os path/filepath runtime sort strings topictree/internal/atomicfile
 output.go: io os
 internal/filelock/beside.go: errors fmt os path/filepath time
+internal/calllog/calllog.go: bufio bytes errors fmt io os path/filepath topictree/internal/filelock unicode/utf8
+internal/calllog/open_unix.go: errors fmt os syscall
+internal/calllog/open_windows.go: os syscall
 internal/upgrade/upgrade.go: bytes context crypto/sha256 crypto/tls encoding/hex errors fmt io net net/http net/url os path/filepath regexp sort strings time
 internal/upgrade/swap_unix.go: fmt os path/filepath topictree/internal/atomicfile
 internal/upgrade/swap_windows.go: fmt os path/filepath time topictree/internal/atomicfile
