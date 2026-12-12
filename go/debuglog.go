@@ -160,7 +160,8 @@ func inGitFolder(p string) bool {
 }
 
 // debugEnv is the env line: every variable whose name starts with TT_ or
-// TOPICTREE_, as NAME=value, sorted, as a JSON array; "" when none is set.
+// TOPICTREE_, as NAME=value with URL credentials masked, sorted, as a JSON
+// array; "" when none is set.
 func debugEnv(environ []string) string {
 	var vars []string
 	for _, kv := range environ {
@@ -176,7 +177,7 @@ func debugEnv(environ []string) string {
 		return ""
 	}
 	slices.Sort(vars)
-	return debugJSON(vars)
+	return debugJSON(maskedArgs(vars))
 }
 
 // debugJSON is a value as JSON on one line, with <, > and & as they are.
@@ -231,12 +232,12 @@ func debugLine(kind, rest string) bool {
 
 // debugGit writes a git line: git's arguments, how long it ran, its exit
 // status and, when it failed, the first line of its stderr ("" when its
-// stderr went to the terminal), cut to 200 bytes.
+// stderr went to the terminal), its URL credentials masked, cut to 200 bytes.
 func debugGit(args []string, d time.Duration, exit int, stderr string) {
 	rest := fmt.Sprintf("%s ms=%d exit=%d", debugJSON(maskedArgs(args)), d.Milliseconds(), exit)
 	if exit != 0 {
 		first, _, _ := strings.Cut(strings.TrimLeft(stderr, "\r\n"), "\n")
-		first = strings.TrimRight(first, "\r")
+		first = maskURLs(strings.TrimRight(first, "\r")) // masked before the cut, which could split a URL
 		if len(first) > 200 {
 			n := 200
 			for n > 0 && !utf8.RuneStart(first[n]) {
@@ -244,7 +245,7 @@ func debugGit(args []string, d time.Duration, exit int, stderr string) {
 			}
 			first = first[:n]
 		}
-		rest += " stderr=" + debugJSON(maskURLs(first))
+		rest += " stderr=" + debugJSON(first)
 	}
 	debugLine("git", rest)
 }
@@ -289,12 +290,12 @@ func debugPhase(name string) func() {
 }
 
 // debugEnd writes the call's end line: its exit status, the kind of how it
-// ended and the message it ended with. It has its own recover: the log never
+// ended and the message it ended with, its URL credentials masked. It has its own recover: the log never
 // changes how a call ends.
 func debugEnd(code int, kind, msg string) {
 	if !debugOn {
 		return
 	}
 	defer func() { _ = recover() }()
-	debugLine("end", fmt.Sprintf("code=%d kind=%s msg=%s", code, debugJSON(kind), debugJSON(msg)))
+	debugLine("end", fmt.Sprintf("code=%d kind=%s msg=%s", code, debugJSON(kind), debugJSON(maskURLs(msg))))
 }

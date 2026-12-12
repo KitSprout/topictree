@@ -411,6 +411,9 @@ func TestDebugEnvLine(t *testing.T) {
 	if got := debugEnv([]string{"TT_B=2", "GIT_DIR=/x", "TOPICTREE_A=1", "HOME=/home/you"}); got != `["TOPICTREE_A=1","TT_B=2"]` {
 		t.Errorf("two TopicTree variables: %q", got)
 	}
+	if got := debugEnv([]string{"TT_REMOTE=https://u:p@h.example/x", "TT_TOKEN=abc"}); got != `["TT_REMOTE=https://***@h.example/x","TT_TOKEN=abc"]` {
+		t.Errorf("a URL in a value: %q", got)
+	}
 }
 
 // debugTo turns the debug log on for this test process, to the default file
@@ -469,6 +472,26 @@ func TestDebugMasksURLCredentials(t *testing.T) {
 	}
 	if got := maskURLs("ssh://git@example.invalid/x.git git@example.invalid:x.git https://example.invalid/a@b"); got != "ssh://***@example.invalid/x.git git@example.invalid:x.git https://example.invalid/a@b" {
 		t.Errorf("maskURLs: %q", got)
+	}
+}
+
+// The end line's message and a git line's stderr cut at 200 bytes hold no
+// credential of a URL they quote.
+func TestDebugMasksEndAndCutStderr(t *testing.T) {
+	file := debugTo(t)
+	debugEnd(1, kindUsage, "find: unknown option --remote=https://u:pAss@h.example/x; topictree help find lists them")
+	url := "https://u:pAss@h.example/x.git"
+	pad := strings.Repeat("x", 200-len("fatal: ")-len("https://u:pA"))
+	debugGit([]string{"ls-remote", "origin"}, 0, 128, "fatal: "+pad+url+"\n")
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "pAss") || strings.Contains(string(b), "u:") || strings.Contains(string(b), "pA") {
+		t.Errorf("the debug file holds the credentials:\n%s", b)
+	}
+	if !strings.Contains(string(b), `msg="find: unknown option --remote=https://***@h.example/x;`) {
+		t.Errorf("the end line's message is not masked as expected:\n%s", b)
 	}
 }
 
