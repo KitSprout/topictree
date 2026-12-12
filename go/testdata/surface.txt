@@ -2672,10 +2672,6 @@ claudeDir:
     .claude
 claudeLeft:
     Claude Code is not set up for TopicTree on this machine, so it is left as it is; topictree setup claude sets it up.
-claudeLeftAlone:
-    skills
-    VERSION
-    settings.json
 claudeSessionVar:
     CLAUDE_CODE_SESSION_ID
 claudeSetup:
@@ -2695,6 +2691,10 @@ claudeSetup:
     The file as it was is kept in %s; to undo, remove these entries or copy that file back.
     The file is new; to undo, delete it.
     A new Claude Code session loads the skill.
+claudeSetupState:
+    settings.json
+    skills
+    VERSION
 cleanEnv:
     GIT_
     GIT_TERMINAL_PROMPT=0
@@ -4823,8 +4823,9 @@ finishClaude:
     ~/.claude
     Claude Code not found (%s does not exist); Claude Code skill setup skipped. Run topictree setup claude after installing it (and after topictree init on a new machine).
     No store is saved on this machine, so Claude Code is left as it is; run topictree setup claude after topictree init.
-    Claude Code: %s Run topictree setup claude once that is mended.
+    Claude Code: %s Run %s once that is mended.
     %s
+    --skills
 finishMerge:
     diff
     --name-only
@@ -9926,9 +9927,8 @@ rollbackClaude:
     Claude Code not found (%s does not exist); Claude Code skill setup skipped. Run topictree setup claude after installing it.
     No store is saved on this machine, so Claude Code is left as it is; run topictree setup claude after topictree init.
     %s
-    setup
-    claude
-    Claude Code: topictree %s's setup claude did not finish (%v); run topictree setup claude once what it names is mended.
+    Claude Code: topictree %s's %s did not finish (%v); run %s once what it names is mended.
+     
 rollbackDeinit:
     main
     deinit
@@ -9948,9 +9948,8 @@ rollbackLinks:
 rollbackManualSteps:
     To finish the rollback, run with topictree 
     :
-      topictree setup claude
-      topictree init --dir <folder> --host <name>, for each store this machine saves
       
+      topictree init --dir <folder> --host <name>, for each store this machine saves
     Should topictree 
      not run, the installer puts that release in place: 
      -s -- --version v
@@ -10340,6 +10339,13 @@ setupClaude:
     no TopicTree store folder at %s; run: topictree init --host <name> --remote <url> --branch <branch>
     topictree setup claude
     Nothing changed.
+setupClaudeArgs:
+    setup
+    claude
+    --skills
+setupClaudeLine:
+    topictree 
+     
 setupUsage:
     topictree setup claude [--check | --skills] | setup key
 shapeOf:
@@ -11448,9 +11454,8 @@ upgradeMadeLayout:
     2006-01-02T15:04:05
 upgradeManualSteps:
     To finish the upgrade, run with the new program:
-      topictree setup claude
-      topictree init --store <name> --host <name>, for each store this machine saves
       
+      topictree init --store <name> --host <name>, for each store this machine saves
     Should the new program not run, the installer puts a release in place: 
     \n
 upgradeProposal.confirmLine:

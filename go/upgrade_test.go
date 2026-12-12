@@ -48,6 +48,8 @@ func main() {
 	case len(os.Args) == 2 && os.Args[1] == "version":
 		self, _ := os.Executable()
 		fmt.Printf("topictree %s (source %.12s), %s\n", v, s, self)
+	case len(os.Args) >= 3 && os.Args[1] == "setup" && os.Args[2] == "claude":
+		fmt.Println("fake: Claude Code set up")
 	case len(os.Args) == 3 && os.Args[1] == "upgrade" && os.Args[2] == "--finish" && os.Getenv("FAKE_FINISH_TOKEN") != "":
 		// a finishing run that takes the token, then has a store it could not
 		// do, or refuses as finishRefused
@@ -1035,24 +1037,27 @@ func TestRefreshBinaryAt(t *testing.T) {
 func TestFinishRunsSetupClaude(t *testing.T) {
 	for _, c := range []struct {
 		name   string
-		strip  func(claude string)
+		strip  func(t *testing.T, claude string)
 		reword string
 	}{
-		{"skill and entries", func(string) {}, ""},
-		{"only the permission entries", func(claude string) {
+		{"skill and entries", func(*testing.T, string) {}, ""},
+		{"only the permission entries", func(t *testing.T, claude string) {
 			if err := os.RemoveAll(filepath.Join(claude, "skills")); err != nil {
 				t.Fatal(err)
 			}
 		}, ""},
-		{"only a written skill", func(claude string) {
-			putTestFile(t, filepath.Join(claude, "settings.json"), "{}\n")
+		{"only an entry, moved to allow", func(t *testing.T, claude string) {
+			if err := os.RemoveAll(filepath.Join(claude, "skills")); err != nil {
+				t.Fatal(err)
+			}
+			putTestFile(t, filepath.Join(claude, "settings.json"), `{"permissions":{"allow":["Bash(topictree confirm *)"]}}`+"\n")
 		}, "Claude Code: added to the permissions lists of"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			claude := finishMachine(t, "0.14.1")
 			dir := finishStore(t, "work")
 			stdoutOf(t, "", func() { setupClaude("") })
-			c.strip(claude)
+			c.strip(t, claude)
 			var code int
 			out := stdoutOf(t, "", func() { code = finishUpgrade() })
 			if code != 0 {
@@ -1102,10 +1107,65 @@ func TestFinishLeavesClaudeAloneWhenNotSetUp(t *testing.T) {
 	if b, _ := os.ReadFile(settings); string(b) != "{}\n" {
 		t.Errorf("the settings file was changed: %q", b)
 	}
-	if exists(filepath.Join(claude, "skills")) {
-		t.Error("a skill was written")
+	if ents, _ := os.ReadDir(claude); len(ents) != 1 || ents[0].Name() != "settings.json" {
+		t.Errorf("Claude Code's folder holds %v", ents)
 	}
 	if strings.Count(out, claudeLeftLine) != 1 {
+		t.Errorf("said:\n%s", out)
+	}
+}
+
+// Where Claude Code holds a skill topictree wrote but none of its permission
+// entries, the finishing run refreshes the skills and leaves the settings file
+// as it is.
+func TestFinishSkillsOnlyRefreshesSkills(t *testing.T) {
+	claude := finishMachine(t, "0.14.0")
+	finishStore(t, "work")
+	stdoutOf(t, "", func() { setupClaude("--skills") })
+	skill := filepath.Join(claude, "skills", "topictree", "VERSION")
+	if v, _ := os.ReadFile(skill); string(v) != "topictree 0.14.0\n" {
+		t.Fatalf("setup claude --skills wrote %q", v)
+	}
+	settings := filepath.Join(claude, "settings.json")
+	putTestFile(t, settings, "{}\n")
+	version = "0.14.1"
+	var code int
+	out := stdoutOf(t, "", func() { code = finishUpgrade() })
+	if code != 0 {
+		t.Fatalf("finish gave %d:\n%s", code, out)
+	}
+	if v, _ := os.ReadFile(skill); string(v) != "topictree 0.14.1\n" {
+		t.Errorf("the skill is %q:\n%s", v, out)
+	}
+	if b, _ := os.ReadFile(settings); string(b) != "{}\n" {
+		t.Errorf("the settings file was changed: %q", b)
+	}
+	if strings.Contains(out, claudeLeftLine) {
+		t.Errorf("said:\n%s", out)
+	}
+}
+
+// A rollback to 0.13.x where Claude Code holds a skill topictree wrote but none
+// of its permission entries runs the older program's setup claude --skills.
+func TestRollbackSkillsOnly(t *testing.T) {
+	b, _, claude := rollbackBench(t, "0.14.1", "0.13.9")
+	t.Setenv("TT_TEST_UPGRADE_NO_FINISH", "")
+	calls := filepath.Join(t.TempDir(), "calls")
+	t.Setenv("FAKE_CALLS", calls)
+	stdoutOf(t, "", func() { setupClaude("--skills") })
+	if !exists(filepath.Join(claude, "skills", "topictree", "VERSION")) {
+		t.Fatal("setup claude --skills wrote no skill")
+	}
+	out, errOut, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	if code != 0 || !b.holds(t, b.rel.assets["0.13.9"]) {
+		t.Fatalf("upgrade gave %d %q %q", code, out, errOut)
+	}
+	c, _ := os.ReadFile(calls)
+	lines := strings.Split(strings.TrimSpace(string(c)), "\n")
+	if !slices.Contains(lines, "setup claude --skills") || slices.Contains(lines, "setup claude") {
+		t.Errorf("the older program was run with %q", c)
+	}
+	if strings.Contains(out, claudeLeftLine) {
 		t.Errorf("said:\n%s", out)
 	}
 }
@@ -1125,8 +1185,8 @@ func TestRollbackLeavesClaudeAloneWhenNotSetUp(t *testing.T) {
 	if code != 0 || !b.holds(t, b.rel.assets["0.13.9"]) {
 		t.Fatalf("upgrade gave %d %q %q", code, out, errOut)
 	}
-	if c, _ := os.ReadFile(calls); strings.Contains(string(c), "setup") {
-		t.Errorf("the older program was run for its setup: %q", c)
+	if c, _ := os.ReadFile(calls); strings.Contains(string(c), "setup") || !strings.Contains(string(c), "version") {
+		t.Errorf("the older program's calls: %q", c)
 	}
 	if b, _ := os.ReadFile(settings); string(b) != "{}\n" {
 		t.Errorf("the settings file was changed: %q", b)
@@ -1169,7 +1229,8 @@ func TestFinishChildFailureShowsSteps(t *testing.T) {
 }
 
 // The manual steps are built even where the config file cannot be read; they
-// name setup claude only where Claude Code holds TopicTree's setup.
+// name setup claude only where Claude Code holds TopicTree's setup, with
+// --skills where it holds a skill topictree wrote alone.
 func TestUpgradeManualStepsNeverStop(t *testing.T) {
 	upgradeMachine(t, "0.14.0")
 	claude := t.TempDir()
@@ -1188,8 +1249,8 @@ func TestUpgradeManualStepsNeverStop(t *testing.T) {
 	if msg := refusalOf(t, func() { s = upgradeManualSteps() }); msg != "" {
 		t.Fatalf("stopped: %s", msg)
 	}
-	if !strings.Contains(s, "topictree setup claude") || !strings.Contains(s, installerCmd) {
-		t.Errorf("steps:\n%s", s)
+	if !strings.Contains(s, "  topictree setup claude --skills\n") || !strings.Contains(s, installerCmd) {
+		t.Errorf("steps where Claude Code holds a skill alone:\n%s", s)
 	}
 }
 

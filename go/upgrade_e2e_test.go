@@ -257,12 +257,18 @@ func TestE2EUpgradeForward(t *testing.T) {
 	m.install("0.14.0")
 	work, home := m.store("work"), m.store("home")
 	m.storesRun("0.14.0", work, home)
+	if out, code := m.run(m.prog, nil, "setup", "claude"); code != 0 || m.skillVersion() != "topictree 0.14.0\n" {
+		t.Fatalf("setup claude gave %d, skill %q:\n%s", code, m.skillVersion(), out)
+	}
 	out, code := m.run(m.prog, nil, "upgrade")
 	if code != 0 {
 		t.Fatalf("upgrade gave %d:\n%s", code, out)
 	}
 	m.holds("0.14.1")
 	m.storesRun("0.14.1", work, home)
+	if m.skillVersion() != "topictree 0.14.1\n" {
+		t.Errorf("the skill is %q:\n%s", m.skillVersion(), out)
+	}
 	m.says(m.shortCmd("tt"), "0.14.1")
 	if !strings.Contains(out, "The upgrade to topictree 0.14.1 is finished.") {
 		t.Errorf("upgrade said:\n%s", out)
@@ -438,6 +444,30 @@ func TestE2ERollbackFakeOld(t *testing.T) {
 	}
 	if !strings.Contains(out, "The rollback to topictree 0.13.9 is finished.") {
 		t.Errorf("the rollback said:\n%s", out)
+	}
+}
+
+// 0.14.2 back to 0.14.1 where Claude Code holds the skills topictree wrote but
+// none of its permission entries: the skills are written again by 0.14.1, and
+// no permission entry is added.
+func TestRollbackWithin014SkillsOnlyKeepsSkills(t *testing.T) {
+	m := newE2E(t, "0.14.2", "0.14.1")
+	m.install("0.14.2")
+	work := m.store("work")
+	if out, code := m.run(m.prog, nil, "setup", "claude", "--skills"); code != 0 || m.skillVersion() != "topictree 0.14.2\n" {
+		t.Fatalf("setup claude --skills gave %d, skill %q:\n%s", code, m.skillVersion(), out)
+	}
+	out, code := m.run(m.prog, nil, "upgrade", "--version", "0.14.1")
+	if code != 0 {
+		t.Fatalf("the rollback gave %d:\n%s", code, out)
+	}
+	m.holds("0.14.1")
+	m.storesRun("0.14.1", work)
+	if m.skillVersion() != "topictree 0.14.1\n" {
+		t.Errorf("the skill is %q:\n%s", m.skillVersion(), out)
+	}
+	if b, _ := os.ReadFile(filepath.Join(m.claude, "settings.json")); strings.Contains(string(b), "topictree") {
+		t.Errorf("a permission entry was added:\n%s", b)
 	}
 }
 
