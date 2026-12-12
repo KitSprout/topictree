@@ -33,6 +33,8 @@ var skillMarkers = []skillMarker{
 		skill: "core/SKILL.md", phrase: `or with "Already:" that nothing needed writing`},
 	{id: "exit-refused", re: `^topictree: \S`, stream: "stderr", codes: []int{1},
 		skill: "core/SKILL.md", phrase: "**Exit 1** means nothing was written on the store's branch"},
+	{id: "diagnostic-prefix", re: `^topictree: \S`, stream: "stderr",
+		skill: "core/SKILL.md", phrase: "TopicTree reports its own diagnostics on stderr with `topictree:`"},
 	{id: "exit-pending", re: `NOT pushed`, stream: "stdout", codes: []int{3},
 		skill: "core/SKILL.md", phrase: "**Exit 3** means written here or on a pull-request branch, with a push still pending"},
 
@@ -43,8 +45,10 @@ var skillMarkers = []skillMarker{
 		skill: "core/SKILL.md", phrase: "run the printed `topictree confirm <id> '<text>'`"},
 	{id: "command-proposed", re: `^topictree: proposed \S+$`, stream: "stderr", codes: []int{1},
 		skill: "core/SKILL.md", phrase: "When stderr shows `topictree: proposed <id>`"},
-	{id: "command-confirm-line", re: `^topictree confirm \S+ '`, stream: "stderr", codes: []int{1},
-		skill: "core/SKILL.md", phrase: "Follow the confirmation flow above"},
+	{id: "status-proposals", re: `^proposals waiting for the user's confirmation: \d+ \(topictree status <id> shows one`, stream: "stdout", codes: []int{0},
+		skill: "core/SKILL.md", phrase: "(`topictree status` lists proposals)"},
+	{id: "status-proposal", re: `\A(command )?proposal \S+: \S[^\n]*\n(?s:.*)^topictree confirm \S+ '`, stream: "stdout", codes: []int{0},
+		skill: "core/SKILL.md", phrase: "use `topictree status <id>` in the same store to verify the pending proposal and show the saved invocation"},
 
 	// What stops.md covers.
 	{id: "pr-branch", re: `^pr topictree/\S+$`, stream: "stdout", codes: []int{1, 3},
@@ -63,11 +67,11 @@ var skillMarkers = []skillMarker{
 		skill: "core/stops.md", phrase: `**"already recorded as <id>"** (exit 1)`},
 	{id: "renumber", re: `topictree update \S+ --renumber`, stream: "stdout",
 		skill: "core/stops.md", phrase: "run the `topictree update <task> --renumber` it prints"},
-	{id: "alert", re: `^ALERT: .*[Tt]ak(e|ing) the line out`, stream: "stdout",
+	{id: "alert", re: `^ALERT: .*\btopictree (repair|checkin|worktree add) \S`, stream: "stdout",
 		skill: "core/stops.md", phrase: "take the line out by the step the ALERT names"},
 	{id: "held-back", re: `^pushes held back since `, stream: "stdout",
 		skill: "core/stops.md", phrase: "**Pushes held back"},
-	{id: "tell-the-user", re: `[Tt]ell the user`, stream: "stdout",
+	{id: "tell-the-user", re: `(?:^|[.:;] )[Tt]ell the user\b`, stream: "stdout",
 		skill: "core/stops.md", phrase: "anything else topictree says to tell the user"},
 	{id: "repair-count", re: `\d+ (format )?problems? in \d+ files?; topictree check lists them`, stream: "stdout",
 		skill: "core/stops.md", phrase: "(`status` and each sync print its count when the store has problems)"},
@@ -87,8 +91,38 @@ var skillMarkers = []skillMarker{
 		skill: "core/SKILL.md", phrase: "what `settings` lists under Refusals"},
 	{id: "settings-folders", re: `^Folders\b`, stream: "stdout", codes: []int{0},
 		skill: "core/folder.md", phrase: "`topictree settings` lists the store's folders under \"Folders\""},
+	{id: "status-store-path", re: `^topictree \S+ [^\n]*; store folder: \S`, stream: "stdout", codes: []int{0},
+		skill: "core/SKILL.md", phrase: "this machine's clone is the store folder (`topictree status` prints its path)"},
+	{id: "now-order", re: `^Decisions in force \(\d+\):$(?s:.*)^Open tasks \(\d+\):$(?s:.*)^Page \S`, stream: "stdout", codes: []int{0},
+		skill: "core/SKILL.md", phrase: "the decisions in force (they override the page), the open tasks, then the page"},
+	{id: "check-fix", re: `^\S+:\d+: .*\. Fix: \S`, stream: "stdout",
+		skill: "core/stops.md", phrase: "`topictree check` lists each problem with its fix"},
+	{id: "hand-close", re: `: task \S+ closed without an entry \(`, stream: "stdout", codes: []int{0},
+		skill: "core/stops.md", phrase: "**A task closed by hand without its closing entry** (`topictree check changes` lists it)"},
 	{id: "pages-edited", re: `^Pages edited but not checked in: \S`, stream: "stdout", codes: []int{0},
 		skill: "core/folder.md", phrase: "and `topictree now` an edited topic page"},
+}
+
+// goPromise is a promise of the skill that no case can pin (its output
+// holds a value that changes from run to run, or only a test build makes
+// it); the Go test named pins it instead.
+type goPromise struct {
+	id     string
+	skill  string // the file under go/assistant/ that makes the promise
+	phrase string // the words in that file that make it
+	test   string // the Go test that pins it
+	file   string // the _test.go file that holds that test
+}
+
+var goPinnedPromises = []goPromise{
+	// The message names the last remote commit this store folder saw, by its hash.
+	{id: "rewritten", skill: "core/stops.md", phrase: "a remote that was rewritten",
+		test: "TestRewrittenRemoteMessage", file: "contract_test.go"},
+	// Only the upgradetest build can point upgrade at a release host of a test's own.
+	{id: "upgrade-proposed", skill: "core/SKILL.md", phrase: "it prints `proposed u…` with the upgrade",
+		test: "TestUpgradeAssistantProposes", file: "upgrade_test.go"},
+	{id: "upgrade-proposed-e2e", skill: "core/SKILL.md", phrase: "it prints `proposed u…` with the upgrade",
+		test: "TestE2EAssistantProposalThenConfirm", file: "upgrade_e2e_test.go"},
 }
 
 // contractCase is a case folder that names markers in a contract file.
@@ -406,6 +440,40 @@ func TestSkillPromises(t *testing.T) {
 			t.Error(p)
 		}
 	})
+	t.Run("the promises Go tests pin", func(t *testing.T) {
+		var rows []skillMarker
+		for _, g := range goPinnedPromises {
+			rows = append(rows, skillMarker{id: g.id, skill: g.skill, phrase: g.phrase})
+			b, err := os.ReadFile(g.file)
+			if err != nil || !strings.Contains(string(b), "\nfunc "+g.test+"(t *testing.T) {") {
+				t.Errorf("promise %s: %s holds no test %s (%v)", g.id, g.file, g.test, err)
+			}
+		}
+		for _, p := range promiseProblems(rows, readAssistantFile) {
+			t.Error(p)
+		}
+	})
+}
+
+// The message a rewritten remote stops with, which stops.md tells an
+// assistant to pass on to the user, keeps its stable words; the cases cannot
+// pin it, since it names a commit by its hash.
+func TestRewrittenRemoteMessage(t *testing.T) {
+	git := t.TempDir()
+	putUsageFile(t, filepath.Join(git, "topictree", "base-dev"), "0123456789abcdef0123456789abcdef01234567\n")
+	s := &State{copy: filepath.Join(t.TempDir(), "store"), gitDir: git, host: "nas", branch: "dev"}
+	var b strings.Builder
+	s.rewrittenMsg(&b)
+	for _, re := range []string{
+		`\AThe remote branch 'dev' was rewritten \(`,
+		`(?m)^Reset this store folder \(ask the user first\): `,
+		`log --name-status 0123456789abcdef0123456789abcdef01234567\.\.HEAD`,
+		`topictree init --host nas --remote <url> --branch dev`,
+	} {
+		if !regexp.MustCompile(re).MatchString(b.String()) {
+			t.Errorf("the message does not match %q:\n%s", re, b.String())
+		}
+	}
 }
 
 // The exit codes the skill names, through run's own mapping: 0 for a read
