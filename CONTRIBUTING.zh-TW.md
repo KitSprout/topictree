@@ -39,7 +39,7 @@
 
 ## 發 pull request 前的檢查
 
-以 `main` 或整合分支（`feat/<name>`）為目標分支的 pull request，以及推送到 `main` 時，GitHub Actions 會在 Ubuntu 上執行 vet、啟用競態偵測的單元測試、腳本測試和全部八組案例測試，在 Windows 上執行 vet 和所有單元測試（檢查 POSIX 專屬行為的測試會在該處跳過）。分組測試失敗時，執行資料夾會附在該次 workflow 的執行結果中。govulncheck 在同樣的時機、每週一和手動觸發時檢查 Go 模組和標準函式庫。macOS 上的測試只在合併到 `main` 後和手動觸發時執行。
+以 `main` 或整合分支（`feat/<name>`）為目標分支的 pull request，以及推送到 `main` 時，GitHub Actions 會在 Ubuntu 上執行 vet、啟用競態偵測的單元測試、腳本測試、案例測試主腳本的自我檢查和全部八組案例測試，在 Windows 上執行 vet 和所有單元測試（檢查 POSIX 專屬行為的測試會在該處跳過）。分組測試失敗時，執行資料夾會附在該次 workflow 的執行結果中。govulncheck 在同樣的時機、每週一和手動觸發時檢查 Go 模組和標準函式庫。macOS 上的測試只在合併到 `main` 後和手動觸發時執行。
 
 在 repository 根目錄、執行 `sh go/build.sh bin` 之後：
 
@@ -52,7 +52,7 @@
 | 腳本測試（建置產品頁需要 Python 3） | `sh tests/test.sh` |
 | 產品頁變更時 | `python3 -B -m unittest discover -s site`，再建置（見 `site/README.md`）並打開兩個語言的頁面 |
 | 改到 shell 腳本時，換一個 shell | 用 `TSH=dash sh tests/test.sh` 測試啟動程式和安裝腳本，用 `TSH=dash sh tests/cases.sh` 測試案例的啟動程式 |
-| 改到 shell 腳本時，每一種 Linux shell（需要 docker） | `sh tests/matrix.sh`（單元測試跑一次；腳本測試在 dash、bash、`bash --posix` 和 busybox sh 下執行啟動程式和安裝腳本，案例則在這些 shell 下執行啟動程式） |
+| 改到 shell 腳本時，每一種 Linux shell（需要 docker） | `sh tests/matrix.sh`（單元測試跑一次；腳本測試在 dash、bash、`bash --posix` 和 busybox sh 下執行啟動程式和安裝腳本，案例在這些 shell 下執行啟動程式，案例測試主腳本的自我檢查則在這些 shell 下執行主腳本和啟動程式） |
 | 沒有多餘空白 | `git diff --check origin/main...` |
 
 測試主腳本有變更時，直接用另一種 shell 執行（`dash tests/test.sh` 或 `dash tests/cases.sh`）。案例輔助腳本有變更時，用同一種 shell 搭配該腳本平時收到的引數直接執行。`TSH` 選擇執行啟動程式和安裝腳本的 shell。案例測試主腳本用 `sh` 執行輔助腳本與平行執行程式。
