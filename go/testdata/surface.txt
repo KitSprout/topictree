@@ -1062,13 +1062,13 @@ State.proposalsNote:
 State.pushCheck:
     ..
 State.pushOut:
+    push
     rev-parse
     -q
     --verify
     rev-list
     --count
     HEAD
-    push
     origin
     HEAD:refs/heads/
     stopped, the push failed: 
@@ -1410,6 +1410,7 @@ State.settled:
     confirm
     confirmed %s
 State.setup:
+    setup
     .git
     no TopicTree store folder at %s; run: topictree init --host <name> --remote <url> --branch <branch>
     cannot enter %s: %v
@@ -1664,6 +1665,7 @@ Store.fileProblems:
      is 
     ; only plain files belong in TopicTree
 Store.leakCheck:
+    scan
     nothing that looks like a key, password or personal contact detail may be written. Nothing written.
     line %d of the text is a git conflict marker. Nothing written.
     allow
@@ -2192,6 +2194,8 @@ broughtCheck:
     ')
 budget:
     TT_BUDGET
+buildIndex:
+    index
 buildIndexAtInit:
     rev-parse
     -q
@@ -2322,6 +2326,55 @@ byWorktree:
 calledAs:
     .exe
     topictree
+callerKind:
+    hook
+    TOPICTREE_JOB
+    job
+    assistant
+    user
+calllog.Append:
+    %s is not a folder (a link or a file)
+calllog.AppendNamed:
+    \n
+    \r
+    %s does not start with %q: %w
+    %s: %w
+calllog.Clear:
+    .1
+    .lock
+    %s is a folder
+calllog.ErrFull:
+    the file is full
+calllog.ErrNotOurs:
+    not a file TopicTree created
+calllog.Lines:
+    .1
+calllog.NamedHeader:
+    # topictree debug log
+calllog.ellipsis:
+    …
+calllog.errHardLinked:
+    a file with more than one name (a hard link), or one whose names cannot be counted
+calllog.errNotPlain:
+    not a plain file (a link or a folder)
+calllog.linesOf:
+    %s is %w
+calllog.notOurs:
+    %w: %w
+calllog.oneLine:
+    \r\n
+calllog.open:
+    %s is %w
+calllog.openNoFollow:
+    %s is %w
+    open
+calllog.openRead:
+    open
+calllog.plain:
+    %s is %w
+calllog.rotate:
+    .lock
+    .1
 categories:
     open
     closed-done
@@ -2708,6 +2761,8 @@ clearKeys:
     names
     refile
     detail
+clipName:
+    …
 clock:
     TT_TEST_NOW
 clockTime:
@@ -2866,6 +2921,7 @@ cmdBatch:
     batch: %s, none of which changes anything; nothing is written.
     batch: %s landed as %s
 cmdCheck:
+    check
     --full
     -w
     --worktree
@@ -3627,6 +3683,18 @@ cmdUpgrade:
     topictree %s is older than %s, the oldest version topictree upgrade goes back to. The installer installs any release: %s -s -- --version v%s. Nothing written.
     upgrade is unavailable inside a user-defined command. Run it directly. Nothing written.
     TOPICTREE_JOB
+cmdUsage:
+    --no-names
+    --clear
+    %s
+    off
+    on
+    the system names no user config folder (HOME, or on Windows %%AppData%%, is not set), so there is no usage log.
+    the usage log cannot be read: %v
+    usage log: on, and no call was recorded yet.
+    <the config file>
+    \n
+    usage log: %s\n%s
 cmdValue:
     topictree value add <list file> <value> [--under <closed value>] <<'EOF' (one-line definition) EOF
     usage: %s. Nothing written.
@@ -3821,6 +3889,7 @@ commands:
     chat
     backup
     upgrade
+    usage
 commandsForCheck:
     1
     cannot read the local commands snapshot: %v
@@ -4133,6 +4202,67 @@ daysEntries:
     entry
     \n  
      
+debugEnd:
+    end
+    code=%d kind=%s msg=%s
+debugEnv:
+    =
+    windows
+    TT_
+    TOPICTREE_
+debugFileDefault:
+    logs
+    topictree-debug.log
+debugGit:
+    %s ms=%d exit=%d
+    \r\n
+    \n
+    \r
+     stderr=
+    git
+debugID:
+    00000000
+debugJSON:
+    ""
+    \n
+debugLine:
+    2006-01-02T15:04:05.000Z07:00
+     
+    %s: %s is not a file topictree made (a link, a file with a second name, or one whose first line is not %q).
+    topictree: the debug log %s is full (1 MiB; a named file is never rotated); no more lines are written to it. Remove it or name another file.
+    topictree: the debug log %s cannot be written (%v); no more debug lines are written for this call.
+debugNamedRefusal:
+    a named file is not taken in an assistant's shell; use TOPICTREE_DEBUG=1
+    TOPICTREE_JOB
+    a named file is not taken in a job; use TOPICTREE_DEBUG=1
+    ..
+    the path holds a .. element
+    the path ends in a path separator: it names a folder, not a file
+    the path is inside a folder named .git
+    .git
+    the path is named .git
+    its folder 
+     does not exist (none is made)
+    x
+    its folder leads inside a folder named .git
+    the path is a symbolic link
+debugPhase:
+    phase
+    %s ms=%d
+debugRefused:
+    topictree: TOPICTREE_DEBUG takes 1 or an absolute file path; no debug log is kept for this call
+debugStart:
+    1
+    %s: the system names no user config folder.
+    %s.
+    %s: %s.
+    start
+     
+    env
+debugState.say:
+    \n
+debugVar:
+    TOPICTREE_DEBUG
 decideCmd:
     --replaces <id>
     --amends <id>
@@ -4375,6 +4505,7 @@ dispatch:
     rules
     deinit
     backup
+    usage
     upgrade
     help
     --help
@@ -4905,6 +5036,10 @@ fixedKeys:
     replaces
     amends
     parent
+flagNames:
+    hook
+    --
+    =
 flowText:
     […]
     {…}
@@ -5915,6 +6050,18 @@ helpTable:
     To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.
     topictree backup
     topictree backup --dir /Users/you/safe
+    usage [--no-names]
+    usage --clear
+    Summarise the usage log, or remove the log files.
+    --no-names
+    Replace store names, user-defined command words and session ids with store-1, command-1, session-1 and so on, so that the text can be forwarded.
+    --clear
+    Remove usage.log, topictree-debug.log, their .1 files and lock files in the logs folder beside the config file, and name what was removed. It takes no other option. A file named by TOPICTREE_DEBUG=<file> is left. Refused in an assistant's shell and in a job.
+    The usage log is off until usage = on is set under [log] in the config file; this command shows what it holds and never turns it on. It needs no store.
+    The summary gives the period and the number of calls; per command the calls, median and slowest milliseconds and average git processes; refusals by kind and caller; non-zero exits by caller; calls by store; and for the newest ten sessions the calls, proposals, refusals, repeated refusals and help calls. A call that is killed leaves no line.
+    Lines that are not usage lines are skipped and counted. With the log off and no file, it says so and how to turn the log on.
+    topictree usage
+    topictree usage --no-names
     upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]
     Replace this program with the latest release, or say whether one is out.
     --check
@@ -6184,6 +6331,9 @@ identity:
     TopicTree 
 identityUsage:
     topictree identity [<name> | --remove]
+inGitFolder:
+    /
+    .git
 inHEAD:
     cat-file
     -e
@@ -6392,6 +6542,11 @@ installedSkill.legacyFiles:
     -
 installerCmd:
     curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
+internalEnv:
+    =
+    =1
+internalVar:
+    TOPICTREE_INTERNAL
 introduced:
     \x00
 isAncestor:
@@ -6699,6 +6854,8 @@ kindValueOf:
     a single value
 kindsKey:
     \x1f
+labeler.label:
+    %s-%d
 lastUsableSettings:
     rev-list
     --max-count=200
@@ -7325,6 +7482,9 @@ markOld:
     2006-01-02
     \n
       [old: as of %s, %d days]
+maskURLs:
+    ://
+    ${1}***@
 matched:
     (no topic)
     [
@@ -7530,6 +7690,8 @@ noteCmd:
     Recorded note %s (%s)
 noteSilentStdin:
     topictree: note: stdin is open with nothing on it, so no text is read; pass </dev/null when there is no text, or the text through a quoted heredoc.\n
+noteStore:
+    main
 numberClash.text:
     closed-cancelled
     closed-done
@@ -7608,6 +7770,8 @@ openIxStore:
     it was kept by another version of topictree
 openTopic:
     '%s' is a value of the tree's list, %s, not an open topic: its line changes by an edit of that file checked in with topictree checkin %s, which the user confirms, or in a worktree (topictree worktree add <name>), which the user's merge of the pull request confirms, or by the user's own edit. Nothing written.
+optionNames:
+    |
 optionalText:
     \n
 orWords:
@@ -7653,6 +7817,9 @@ overviewForm:
     backup
     backup [--dir <folder>]
     Back up TopicTree files; the default place keeps three.
+    usage
+    usage [--no-names] | usage --clear
+    Summarise the usage log, or remove the log files.
     git
     git [options] <command>
     worktree
@@ -8063,6 +8230,9 @@ planSkills:
     -
     VERSION
     SOURCE
+plural:
+    1 %s
+    %d %ss
 pointerHead:
     > Read this page through topictree now 
 pointerKinds:
@@ -9374,6 +9544,8 @@ reScheme:
     ^[A-Za-z][A-Za-z0-9+.-]*:
 reSeriesPrefix:
     ^[A-Za-z]{1,8}$
+reSessionID:
+    ^[A-Za-z0-9_-]{1,64}$
 reSlug:
     ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$
 reSortKey:
@@ -9384,6 +9556,8 @@ reTrailerLine:
     ^[A-Za-z0-9][A-Za-z0-9-]*: 
 reURL:
     ^[A-Za-z][A-Za-z0-9+.-]+:\\S+$
+reURLCredentials:
+    ([A-Za-z][A-Za-z0-9+.-]*://)[^/\\s?#]*@
 reUpgradeID:
     ^u[0-9a-f]{12}$
 reUpgradeSum:
@@ -9904,6 +10078,9 @@ reservedName:
     lpt
 resetConfirmAt:
     on
+resetFacts:
+    unknown
+    help
 resolveUsage:
     topictree resolve | topictree resolve --drop <n>
 reviewDate:
@@ -10066,6 +10243,8 @@ run:
     rules
     topictree: %s\n
     hook
+    usage
+    --clear
     all
 runAll:
     topic
@@ -10080,6 +10259,7 @@ runAll:
     check
     --full
     cannot share the local commands file with the store checks: %v
+    all
     == store 
      (primary)
     %s, %s\n
@@ -10301,6 +10481,7 @@ setsUpItself:
     chat
     backup
     upgrade
+    usage
     sync
     off
     on
@@ -10928,6 +11109,15 @@ sumFields:
     invalid
     value
     .
+summarise:
+    command
+    store
+    session
+    unknown
+    all
+    other
+    help
+     
 summary:
     .
     ..
@@ -11531,6 +11721,70 @@ usableSettings:
     --first-parent
     --format=%H
     --
+usageCallers:
+    user
+    assistant
+    job
+    hook
+usageClear:
+    TOPICTREE_JOB
+    topictree usage --clear is for the user to run; it is refused in an assistant's shell and in a job. Nothing removed.
+    the system names no user config folder (HOME, or on Windows %%AppData%%, is not set), so there is no usage log. Nothing removed.
+    TOPICTREE_DEBUG
+    Nothing to remove: no log file is kept in %s.\n
+    Removed:
+      %s\n
+    some log files could not be removed: %v
+usageFile:
+    logs
+    usage.log
+usageOffHint:
+    usage log: off. To keep one on this machine, add usage = on under [log] in %s; topictree usage shows what it holds.
+usageSession:
+    CODEX_THREAD_ID
+usageSummary.text:
+    call
+    , 
+     to 
+    \n
+    %s skipped: not usage lines.\n
+    line
+     
+      
+      and %d more %s\n
+    %.1f
+    Commands
+    command
+    calls
+    median ms
+    slowest ms
+    avg git
+    commands
+    Refusals by kind and caller
+    kind
+    caller
+    Non-zero exits by caller
+    Calls by store
+    store
+    stores
+    Sessions, newest first (at most %d)
+    session
+    proposals
+    refusals
+    repeated
+    help
+    \nA call that is killed leaves no line, so it is not counted here.\n
+usageSwitch:
+    usage log: off
+    log
+    usage
+    on
+    usage log: on (
+    )
+    off
+    usage log: off (usage = %s in [log] of %s is neither on nor off; read as off)
+usageUsage:
+    usage: topictree usage [--no-names] | topictree usage --clear
 userWarned:
     ; write a correcting record instead
     ; write a new file instead
@@ -12200,7 +12454,7 @@ catalog.go: sort strings
 chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings topictree/internal/gitrun topictree/internal/userconf
 chat_unix.go: fmt os syscall
 chat_windows.go: errors os os/exec os/signal
-check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp slices sort strings topictree/internal/gitrun
+check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec path/filepath regexp slices sort strings time topictree/internal/gitrun
 cmdcheck.go: bytes encoding/json errors fmt io os os/exec path/filepath slices sort strconv strings time
 cmdconfirmed.go: fmt maps os path/filepath slices strings topictree/internal/atomicfile
 confirmswitch.go: fmt path/filepath topictree/internal/userconf
@@ -12210,9 +12464,11 @@ cmdlist.go: fmt maps path/filepath slices strconv strings unicode unicode/utf8
 cmdproposal.go: bytes crypto/rand crypto/sha256 encoding/gob encoding/hex encoding/json errors fmt maps os path/filepath reflect regexp runtime slices strconv strings
 cmdread.go: fmt io os path/filepath regexp sort strconv strings time
 cmdrun.go: errors fmt maps os os/exec os/signal path/filepath runtime slices strconv strings syscall
+callfacts.go: encoding/json errors fmt os os/exec path/filepath regexp strings sync time topictree/internal/calllog topictree/internal/gitrun topictree/internal/userconf
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
 cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
 commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/gitrun topictree/internal/userconf
+debuglog.go: crypto/rand encoding/hex encoding/json errors fmt os path/filepath regexp runtime slices strconv strings sync time topictree/internal/calllog unicode/utf8
 upgradeprop.go: crypto/rand encoding/hex errors fmt io io/fs os path/filepath regexp runtime sort strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf unicode
 commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath
@@ -12224,19 +12480,23 @@ help.go: fmt slices strings unicode/utf8
 hooks.go: fmt os path/filepath runtime sort strings topictree/internal/atomicfile
 output.go: io os
 internal/filelock/beside.go: errors fmt os path/filepath time
+internal/calllog/calllog.go: bufio bytes errors fmt io os path/filepath time topictree/internal/filelock unicode/utf8
+internal/calllog/open_unix.go: errors fmt os syscall
+internal/calllog/open_windows.go: os syscall
 internal/upgrade/upgrade.go: bytes context crypto/sha256 crypto/tls encoding/hex errors fmt io net net/http net/url os path/filepath regexp sort strings time
 internal/upgrade/swap_unix.go: fmt os path/filepath topictree/internal/atomicfile
 internal/upgrade/swap_windows.go: fmt os path/filepath time topictree/internal/atomicfile
 internal/upgrade/hooks_upgradetest.go: os
 upgrade.go: context crypto/rand crypto/subtle encoding/hex errors fmt io io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
 upgradecheck.go: errors fmt io/fs os path/filepath strings
+usage.go: encoding/json fmt os path/filepath slices strings time topictree/internal/calllog topictree/internal/userconf unicode/utf8
 upgrade_hooks_upgradetest.go: errors fmt os topictree/internal/upgrade topictree/internal/userconf
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 findwhere.go: fmt math/big regexp slices strings
 format3.go: fmt go.yaml.in/yaml/v3 io os path/filepath regexp sort strings
 git.go: fmt strings time topictree/internal/gitrun
-gitcmd.go: fmt os os/exec regexp sort strings topictree/internal/atomicfile topictree/internal/gitrun
+gitcmd.go: fmt os os/exec regexp sort strings time topictree/internal/atomicfile topictree/internal/gitrun
 index.go: crypto/sha1 encoding/binary encoding/hex fmt hash/fnv os path/filepath sort strconv strings topictree/internal/atomicfile
 indexfacts.go: fmt sort strconv strings
 indexuse.go: fmt os path/filepath sort strconv strings
@@ -12346,6 +12606,7 @@ Set up
   deinit  — Remove a store's setup from this machine.
   chat [<arguments>…]  — Start your assistant program in the folder this machine's chat.yaml names.
   backup [--dir <folder>]  — Back up TopicTree files; the default place keeps three.
+  usage [--no-names] | usage --clear  — Summarise the usage log, or remove the log files.
   upgrade [options]  — Replace this program with the latest release, or say whether one is out.
   setup claude [--check | --skills]  — Assemble Claude Code skills and set store permissions.
   setup key  — Set up the store folder's GitHub key.
@@ -13003,6 +13264,24 @@ To restore, copy the files back to the config folder and the skill folders back 
 Examples
   topictree backup
   topictree backup --dir /Users/you/safe
+
+  topictree usage [--no-names] | usage --clear
+
+Summarise the usage log, or remove the log files.
+
+Options
+  --no-names — Replace store names, user-defined command words and session ids with store-1, command-1, session-1 and so on, so that the text can be forwarded.
+  --clear — Remove usage.log, topictree-debug.log, their .1 files and lock files in the logs folder beside the config file, and name what was removed. It takes no other option. A file named by TOPICTREE_DEBUG=<file> is left. Refused in an assistant's shell and in a job.
+
+The usage log is off until usage = on is set under [log] in the config file; this command shows what it holds and never turns it on. It needs no store.
+
+The summary gives the period and the number of calls; per command the calls, median and slowest milliseconds and average git processes; refusals by kind and caller; non-zero exits by caller; calls by store; and for the newest ten sessions the calls, proposals, refusals, repeated refusals and help calls. A call that is killed leaves no line.
+
+Lines that are not usage lines are skipped and counted. With the log off and no file, it says so and how to turn the log on.
+
+Examples
+  topictree usage
+  topictree usage --no-names
 
   topictree upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]
 

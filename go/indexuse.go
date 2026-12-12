@@ -278,6 +278,7 @@ func ixCommit(c string, s *Settings, ls *Lists) *ixStore {
 			return nil
 		}
 		ixBuilds++
+		facts.index = true
 		moved = true
 		if !ixNoted && st.gitDir != "" {
 			ixNoted = true
@@ -337,6 +338,9 @@ func moveTo(x *ixStore, changed []rawChange, s *Settings, ls *Lists) {
 
 // buildIndex reads every file of a commit for its facts.
 func buildIndex(dir, c string, s *Settings, ls *Lists) (*ixStore, error) {
+	if dir != "" { // the index file is built again; "" is a comparison in memory
+		defer debugPhase("index")()
+	}
 	t, err := treeSource(c)
 	if err != nil {
 		return nil, err

@@ -34,7 +34,8 @@ const chatExample = "dir: ~/notes\nrun: [claude]"
 // chatRemovedVars are the variables that describe the TopicTree call they
 // are set in. Inherited into the session they would make every topictree call
 // there think it runs in that call (refuse confirm as nested, work in a fixed
-// store, mark its commits as TopicTree's own and confirmed), so the program
+// store, mark its commits as TopicTree's own and confirmed, keep no usage
+// line, keep a debug log the user asked for one call only), so the program
 // does not get them; the user's own settings (TOPICTREE_LOCK_WAIT,
 // TOPICTREE_GH…, TOPICTREE_GLAB…) stay. Git's location variables
 // (gitrun.LocationEnv) are dropped as well, by chatRemoved: inherited, they
@@ -44,7 +45,7 @@ const chatExample = "dir: ~/notes\nrun: [claude]"
 var chatRemovedVars = []string{
 	commandDepthVar, commandByVar, "TOPICTREE_COMMAND", "TOPICTREE_COMMAND_FILE",
 	commandStoreVar, commandStoreDirVar, storeDirEnv, ownCommitVar, confirmedVar,
-	pushCheckedVar, commitCheckedVar, checkLocalCommandsEnv,
+	pushCheckedVar, commitCheckedVar, checkLocalCommandsEnv, internalVar, debugVar,
 }
 
 const chatRemovedPrefix = "TT_COMMAND_PROPOSAL_"

@@ -63,6 +63,7 @@ func commandsForCheck() commandSet {
 // status is 1 when there is a problem, else 0.
 
 func cmdCheck(args []string) {
+	defer debugPhase("check")()
 	switch {
 	case len(args) == 0:
 		storeCheck(false)
@@ -339,6 +340,7 @@ func indexDiffers(sto *Store) bool {
 	}
 	fmt.Fprintf(std.out, "The store's index differs from a full read: %s%s. It is built again.\n", strings.Join(drift, "; "), more)
 	if x, err := buildIndex(filepath.Join(commonGitDir(), "topictree", "index"), head, at.Settings, at.Lists); err == nil {
+		facts.index = true
 		ixAt[head] = x
 		keepIndex(x)
 	}

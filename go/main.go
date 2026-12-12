@@ -51,12 +51,21 @@ func main() {
 }
 
 func run(args []string) (code int) {
+	debugStart(args) // TOPICTREE_DEBUG is read once per call, here, before anything else
+	resetFacts(args)
+	clearing := false  // a usage --clear carried out writes no line: the files it removed are not made again
+	usage.read = false // the switch is read once per call, here
+	setGitObserver()
 	defer func() {
+		var stopped *exitErr
+		msg := ""
 		if r := recover(); r != nil {
 			e, ok := r.(exitErr)
 			if !ok {
 				panic(r)
 			}
+			stopped = &exitErr{code: e.code, kind: e.kind} // as it stopped, before rules makes it 0
+			msg = e.msg
 			if rulesCall && e.code != 0 {
 				// The rules command reports why it could not read on standard output.
 				fmt.Fprintln(std.out, "topictree: "+e.msg)
@@ -70,6 +79,12 @@ func run(args []string) (code int) {
 			code = e.code
 		}
 		st.cleanup()
+		kind := endKind(stopped, code, facts.userExit)
+		if clearing && (stopped == nil || stopped.kind != kindRefused) {
+			return // a clear carried out writes no line; a refused one goes on and is logged as any refusal
+		}
+		writeUsage(code, kind)
+		debugEnd(code, kind, msg)
 	}()
 	bare := len(args) == 0
 	if bare {
@@ -93,6 +108,7 @@ func run(args []string) (code int) {
 		rest = takeStoreOpt(rest) // after the command word only: the word is always first
 	}
 	call.args = append([]string{cmd}, rest...)
+	clearing = cmd == "usage" && len(rest) == 1 && rest[0] == "--clear"
 	if isBuiltinWord(cmd) && callStore.name == "all" && os.Getenv(storeDirEnv) == "" {
 		return runAll(cmd, rest)
 	}
@@ -190,6 +206,8 @@ func dispatch(cmd string, rest []string) int {
 		cmdDeinit(rest)
 	case "backup":
 		cmdBackup(rest)
+	case "usage":
+		cmdUsage(rest)
 	case "upgrade":
 		return cmdUpgrade(rest)
 	case "help", "--help", "-h":
@@ -394,6 +412,8 @@ func cmdStatus(args []string) {
 	}
 	_, confirmLine := confirmFor(chooseStore())
 	say("%s", confirmLine)
+	_, usageLine := usageSwitch()
+	say("%s", usageLine)
 	if l := renameLine(st.host); l != "" {
 		say("%s", l)
 	}
@@ -891,6 +911,14 @@ func cmdInit(args []string) {
 	initGH()
 	if wrote {
 		// The new topictree.yaml is pushed like any write.
+		defer func() { // finish ends the call with a panic; the line still ends init's output
+			if r := recover(); r != nil {
+				if e, ok := r.(exitErr); ok && (e.code == 0 || e.code == 3) {
+					sayUsageOff()
+				}
+				panic(r)
+			}
+		}()
 		st.finish(fmt.Sprintf("Wrote %s (owners %s; time zone %s)", settingsFile, joinList(o.owners), zone))
 	}
 	buildIndexAtInit()
@@ -904,10 +932,12 @@ func cmdInit(args []string) {
 		}
 		if _, err := gitNet("push", "-q", "--dry-run", "origin", src+":refs/heads/"+st.branch); err != nil {
 			say("WARNING: a push from this store folder does not work without a prompt: %v. If that is a credential problem, set a credential git can use non-interactively in this store folder's own configuration; until then records stay in this store folder (exit 3).", err)
+			sayUsageOff()
 			panic(exitErr{code: 3, msg: ""})
 		}
 		say("A push without a prompt works.")
 	}
+	sayUsageOff()
 }
 
 // placeClone renames init's temporary clone in parent to the store's name,

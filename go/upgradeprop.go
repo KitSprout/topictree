@@ -145,6 +145,7 @@ func saveUpgradeProposal(p *upgradeProposal) error {
 	if err := atomicfile.Write(filepath.Join(dir, p.ID), []byte(b.String()), 0o600); err != nil {
 		return err
 	}
+	facts.proposal = true
 	ents, _ := os.ReadDir(dir)
 	for _, e := range ents {
 		if reUpgradeID.MatchString(e.Name()) && e.Name() != p.ID {

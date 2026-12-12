@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -13,6 +14,9 @@ import (
 // either, so a TMPDIR inside a repository does not lend the tests that
 // repository (see TestSyncStopFile).
 func TestMain(m *testing.M) {
+	if os.Getenv(testProgramVar) != "" && (len(os.Args) < 2 || !strings.HasPrefix(os.Args[1], "-test.")) {
+		os.Exit(runAsProgram(os.Args[1:]))
+	}
 	os.Exit(runIsolated(m))
 }
 
@@ -51,7 +55,7 @@ func runIsolated(m *testing.M) int {
 	}
 	// every variable agentShell recognises, so that a run inside an agent's
 	// shell tests what a run outside one does
-	unset := append([]string{"TT_STORE_DIR", "CLAUDE_CODE_SESSION_ID", "TOPICTREE_JOB", commandByVar, commandDepthVar, commandStoreVar}, agentVars...)
+	unset := append([]string{"TT_STORE_DIR", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "TOPICTREE_JOB", "TOPICTREE_DEBUG", internalVar, commandByVar, commandDepthVar, commandStoreVar}, agentVars...)
 	for _, k := range unset {
 		os.Unsetenv(k)
 	}

@@ -192,7 +192,7 @@ run: [claude]       # 程式與固定放在前面的參數
 | 同步 | `sync`、`sync off`、`sync on`、`resolve`、`resolve --drop <n>` |
 | 檢查 | `check [--full]`、`check -w <worktree>`、`check file`、`check --staged`、`check changes`、`scan`、`repair <id or path>` |
 | 分支 | `worktree add\|list\|remove`、`git [-w <worktree>] <command>`、`pr create\|list\|view\|drop` |
-| 設定 | `init [--dir <folder>] [--name <store name>]`（不加 `--dir` 且沒有選資料庫時，還沒存過的 `--remote` 放在 `~/topictree/<name>`）、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`backup [--dir <folder>]`（見下方「備份」）、`upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]`（見下方「升級」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
+| 設定 | `init [--dir <folder>] [--name <store name>]`（不加 `--dir` 且沒有選資料庫時，還沒存過的 `--remote` 放在 `~/topictree/<name>`）、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`backup [--dir <folder>]`（見下方「備份」）、`usage [--no-names]`、`usage --clear`（見下方「使用紀錄與除錯紀錄」）、`upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]`（見下方「升級」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
 
 - 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`。否則遇到一直開著的 pipe 會一直等待；stdin 是開著但沒有內容的 socket 時（例如某些助手的 shell），約一秒後會在沒有文字的情況下繼續，並說明這件事。
 - `--set <key>=<value>` 設定資料庫宣告的欄位，`<key>=` 則清空它；狀態一律寫成 `--set state=<s>`，不論資料庫把它的狀態欄位叫什麼。
@@ -452,6 +452,69 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 3. 它不刪除任何資料夾，並印出留給使用者的事：刪掉資料庫資料夾、它的 worktree 資料夾 `<store folder>.worktrees/` 和金鑰資料夾 `<store folder>.key/`；在 GitHub 上，從 repository 的設定移除這個資料庫資料夾的 deploy key。等待使用者合併的 pull request 會留下來，由使用者在 host 上合併或關閉（`topictree pr drop topictree/<id>` 只是讓資料庫資料夾忘掉這個分支）。
 
 先手動刪掉的資料庫資料夾，`deinit` 一樣會把它從設定檔和 Claude Code 的設定裡拿掉。之前搬移過的資料庫資料夾，會留下舊路徑的 `Read` 和 `Edit` 的 `allow` 項目：由使用者從 `settings.json` 移除（助手不修改這個檔案），或把備份 `settings.json.topictree-backup-<date>-<time>` 複製回去；備份保存的是當時的檔案，所以複製回去會丟掉之後所有的變更，不論是不是 TopicTree 做的。
+
+## 使用紀錄與除錯紀錄
+
+使用紀錄預設關閉，要由你手動打開：在 TopicTree 設定檔的 `[log]` 下加上 `usage = on`。沒有任何指令會寫這一行。沒有這個段落、沒有這個鍵、`off` 或其他任何值，都是關閉。這個開關在每次呼叫開始時讀一次。
+
+`topictree status` 會說明目前是哪一種：`usage log: off`、`usage log: on (<紀錄檔>)`，或在值既不是 on 也不是 off 時，列出那個值和設定檔的關閉行。關閉期間，`topictree init` 和不帶選項的 `topictree setup claude` 最後會多印一行，以 `usage log: off.` 開頭，並說明要在這台機器上保留紀錄，就在設定檔（行內會寫出它的路徑）的 `[log]` 下加上 `usage = on`。紀錄打開時、`setup claude --check` 或 `--skills`，以及升級或回退收尾時做的設定，都不會印這一行。
+
+打開時，你或助手的每次呼叫都會在設定檔旁的 `logs/usage.log` 加一行。資料夾只有你本人可用（0700），檔案也是（0600）。檔案到 1 MiB 時改名為 `usage.log.1`（取代較舊的那份），再開始新的檔案。這份紀錄不會傳送到任何地方：TopicTree 沒有為它寫任何網路程式。
+
+每一行是一個 JSON 物件，固定有下列所有的鍵，依這個順序：
+
+- `t`：當地時間，含秒數和時區位移。
+- `v`：TopicTree 的版本。
+- `cmd`：指令字（只打 `topictree` 時是 `help`）；使用者定義的指令，在 TopicTree 於資料庫裡找到它之後，記它的指令字；第一個字是其他任何東西（打錯的字、頁面名稱）時記成 `unknown`。
+- `flags`：這次呼叫給的選項名稱，以指令說明列出的為準（`--json`、`-w`）；以 `--name=value` 給的只記名稱；呼叫給了 `--store` 時記 `--store`（資料庫的短指令不用它就指名了資料庫，不記）；有 `--` 時記 `--`。最多 32 個。使用者定義的指令和 `unknown` 一律是空的。
+- `store`：這次呼叫使用的資料庫名稱（沒有已儲存資料庫指到的資料夾記成 `main`），`--store all` 記成 `all`，沒有選定資料庫時是空的。
+- `caller`：你自己在資料庫裡執行 git 指令（不是經由 `topictree git`，它的 hook 屬於那次呼叫），git 為它執行的 hook 是 `hook`，設了 `TOPICTREE_JOB` 是 `job`，助手的 shell 是 `assistant`，其他是 `user`。
+- `session`：助手 session 的 id（Claude Code 的，沒有時用 Codex 的），只有在它只由英文字母、數字、`-` 和 `_` 組成、最多 64 個字元時才保留；否則是空的。
+- `depth`：直接呼叫是 0，使用者定義的指令發出的呼叫是 1，依此類推。
+- `code`：結束碼。`ms`：這次呼叫花的毫秒數。
+- `kind`：呼叫停下的原因，用固定的字（`refused`、`usage`、`locked`、`pending`、`proposal-dropped`）；結束碼 0，以及使用者定義指令自己的結束碼，都是空的。`rules` 即使讀不到也以 0 結束，這時記下讓它停下的原因。
+- `proposal`：這次呼叫是否留下提案。`git`：它啟動了幾個 git 行程。`index`：它是否重建了資料庫的索引檔。
+
+一行裡絕不會有：引數的值、路徑、頁面或主題名稱、`--store` 後面打的但沒有對應已儲存資料庫的名稱、TopicTree 印出的訊息，或任何從標準輸入讀到的東西。一個值只有在正好是該指令的某個選項名稱時才會記下。
+
+每次呼叫一行：TopicTree 自己再執行自己時（`--store all` 時每個資料庫各一次、被拒絕後查看其他資料庫、`batch` 的每筆寫入、升級的收尾執行、git 為 TopicTree 自己的 commit 和 push 執行的 hook），只有你發出的那次呼叫會寫一行：設了 `TOPICTREE_INTERNAL` 的呼叫不寫任何一行，也不印除錯紀錄自己的任何提示（由呼叫它的那次呼叫印），TopicTree 會為它自己的執行設定這個變數。`topictree chat` 不寫。被強制結束的呼叫不會留下任何一行。這一行寫不進去時（`logs` 是一個檔案、資料夾唯讀、磁碟已滿）就略過：指令印出的內容、結束碼和寫入的東西，都和紀錄關閉時一樣。
+
+**讀它：`topictree usage`。** `topictree usage` 會整理使用紀錄（先讀 `usage.log.1`，再讀 `usage.log`）；它不需要資料庫，也不會打開紀錄。它以純文字印出：這些行涵蓋的期間和呼叫次數；每個指令的呼叫次數、`ms` 的中位數與最慢的一次（呼叫次數為偶數時取中間兩個裡較小的）和平均 `git`（一位小數）；依 `kind` 和 `caller` 分類的拒絕；依 `caller` 分類的非 0 結束碼；依資料庫分類的呼叫；以及最近十個 session 的呼叫、提案、拒絕、重複的拒絕（同一個指令連續兩次因同樣的原因被拒絕）和 `help` 呼叫。只打 `topictree`，以及查不到東西的 `help`，都以 1 結束，只算作呼叫和 `help` 呼叫，不算拒絕，也不算非 0 結束碼。不是使用紀錄行的行（不是帶 `cmd` 文字的 JSON 物件，或超過 16 KiB）會略過，合起來以一個數字回報，指令仍以 0 結束。被強制結束的呼叫不會留下任何一行，摘要會這樣說明。紀錄關閉而且沒有檔案時，它印出關閉那一行，以 0 結束：
+
+```
+usage log: off. To keep one on this machine, add usage = on under [log] in <the config file>; topictree usage shows what it holds.
+```
+
+紀錄打開但還沒有記下任何呼叫時，它會這樣說明。
+
+**轉寄它：`topictree usage --no-names`。** 摘要裡有你的資料庫名稱、使用者定義的指令和助手的 session。加上 `--no-names`，它們改以 `store-1`、`command-1`、`session-1` 等顯示，依在紀錄中第一次出現的順序編號，同一個名稱永遠是同一個標籤，所以這段文字可以轉給別人。內建的指令字、`unknown` 和 `all` 照原樣保留。它也不會印出紀錄所在的資料夾；還沒有記下任何呼叫時，也不印設定檔的路徑（改寫成 `<the config file>`）。
+
+**清除它：`topictree usage --clear`。** 它會移除 `logs/` 裡的 `usage.log`、`topictree-debug.log`、它們的 `.1` 檔和鎖檔，並列出移除了哪些；不接受其他選項。`TOPICTREE_DEBUG=<file>` 指到的檔案絕不會移除。確實執行了的清除不寫自己的使用紀錄行；被拒絕的清除則和其他拒絕一樣寫一行。在助手的 shell 和排程工作（job）裡會被拒絕（結束碼 1）：助手可以不經詢問就執行 `topictree`，卻不能執行 `rm`，所以這個拒絕讓清除仍然受助手自己「移除檔案」的權限提示把關。這並不能阻止的事：助手可以讀兩份紀錄，也可以用它被允許執行的一般 shell 指令改動或移除它們，就像它能處理你的其他任何檔案一樣。
+
+這個檔案和你的其他檔案一樣：助手可以讀它，也能用它被允許執行的 shell 指令修改或刪除它。把它當成 TopicTree 使用情形的紀錄來讀，而不是證據。
+
+**單次呼叫的除錯紀錄：`TOPICTREE_DEBUG`。** 想看某一次呼叫做了什麼，就在設了這個變數的情況下執行它：`TOPICTREE_DEBUG=1 topictree status`。內容寫到設定檔旁的 `logs/topictree-debug.log`（資料夾和檔案權限與使用紀錄相同，只有你本人可用；到 1 MiB 時改名為 `topictree-debug.log.1`）。這個變數只在呼叫開始時讀一次；沒設或是空值時，什麼都不寫、什麼都不開。`1` 和絕對檔案路徑以外的任何值，會在標準錯誤印出一行 `topictree: TOPICTREE_DEBUG takes 1 or an absolute file path; no debug log is kept for this call`，呼叫照常執行，就像沒設一樣。它沒有對應的設定：在你的 shell 裡設了這個變數的期間，發出的呼叫都會記錄；`topictree chat` 開啟的 session 不會繼承它。
+
+`TOPICTREE_DEBUG=<絕對檔案路徑>` 改寫到你指定的檔案，而打錯的路徑永遠不會改到你的檔案。只有下列條件全部成立時才會使用這個檔案；否則上面那一行的結尾會加上原因，而且什麼都不寫：
+
+- 這次呼叫不是來自助手的 shell 或 job（那裡只接受 `1`，所以助手的 `topictree` 呼叫無法被拿來附加內容到它選的檔案，例如 git hook 或設定檔）；
+- 路徑是不含 `..` 的絕對路徑（重複的分隔符號視為一個），它本身和通往它的資料夾（連結也算）都沒有一個叫 `.git`；
+- 它的資料夾已經存在（不會建立資料夾），而且這個路徑不是符號連結，也不是有第二個名稱的檔案（硬連結）；
+- 檔案還不存在，或第一行是「# topictree debug log」（TopicTree 建立檔案時寫的那一行）。
+
+指定的檔案絕不會被改名：到 1 MiB 時 TopicTree 就不再寫入，並以一行說明。這個檔案由你自己刪除；`topictree usage --clear` 不會動它。
+
+每一行是 `<含毫秒的時間> <pid> <call id> <種類> <其餘內容>`；call id 是 8 個十六進位數字，同一個行程的每一行都相同。超過 16 KiB 的行會被截斷，以 `…` 結尾。種類有：
+
+- `start`：版本和這次呼叫的引數（JSON 陣列）。
+- `env`：每個名稱以 `TT_` 或 `TOPICTREE_` 開頭、有設定的變數，寫成 `NAME=value`，排序後成為 JSON 陣列。
+- `git`：每次執行 git，它的引數（JSON 陣列）、`ms=` 花的時間和 `exit=` git 自己的結束碼；失敗時加上 `stderr=`，即 git 在標準錯誤印出的第一行（`topictree git` 的輸出直接到你的終端機，這裡是空的）。
+- `phase`：呼叫的某個階段和它花的時間：`setup`（找到並檢查資料庫資料夾）、`index`（只在重建資料庫的索引檔時）、`scan`（寫入時以拒收規則檢查文字）、`check`（`topictree check`）和 `push`。
+- `end`：結束碼、與使用紀錄相同的 `kind`，以及呼叫結束時的訊息。
+
+一次呼叫啟動的執行都會繼承這個變數，寫到同一個檔案，各自有自己的 pid 和 call id：git 執行的 hook、`batch` 的每筆寫入、`--store all` 的各次執行，以及使用者定義的指令發出的 `topictree` 呼叫。TopicTree 自己的執行會寫除錯行，但不寫使用紀錄行。
+
+除錯紀錄是私密的。裡面有你的引數、路徑、頁面名稱和訊息；資料庫的遠端位址（git 和 push hook 拿到的樣子）；git 出錯時印出的第一行；以及你的 shell 裡每個名稱以 `TT_` 或 `TOPICTREE_` 開頭的變數和它的值。寫在 URL 裡的使用者名稱、密碼或 token（`https://user:token@host/…`）在檔案裡會換成 `***`，但 token 仍可能出現在別處，例如某個變數的值：不要把這個檔案原封不動傳給任何人。它不會被整理成摘要（`topictree usage` 不讀它），也不會傳送到任何地方。寫不進去時，標準錯誤會印一行說明，每次呼叫只印一次，呼叫照常進行，就像沒設一樣。
 
 ## 執行成本
 

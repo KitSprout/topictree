@@ -272,6 +272,7 @@ func confirmCommand(id, text string) int {
 		fmt.Fprintf(std.err, "topictree: command proposal %s consumed, did not start: %v\n", id, err)
 		return 127
 	}
+	facts.userExit = true
 	return code
 }
 

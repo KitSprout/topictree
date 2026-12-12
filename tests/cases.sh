@@ -30,7 +30,8 @@
 #   stderr    the standard error expected, the same way; the case's run folder
 #             is written <run> in both, where it is not the store's path. The
 #             runner's default user config folder in the local commands path
-#             is written <user-config>
+#             is written <user-config>; it stands for the config path in the usage
+#             line as well
 #   code      the exit status expected
 # Every command needs a copy that topictree init set up, so the runner makes one
 # of the store: its files are committed on a seed clone and pushed to a bare
@@ -67,7 +68,7 @@ set -u
 unset GIT_CONFIG GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
 # Whose a commit is depends on the shell that makes it: the cases run outside an agent's shell and under no job's name, and a
 # case that needs one sets it (its env file, its scripts).
-unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT AI_AGENT TOPICTREE_JOB TOPICTREE_LOCK_WAIT CLAUDE_CODE_SESSION_ID TZ
+unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT AI_AGENT TOPICTREE_JOB TOPICTREE_LOCK_WAIT CLAUDE_CODE_SESSION_ID TZ TOPICTREE_DEBUG TOPICTREE_INTERNAL
 unset TOPICTREE_BY TOPICTREE_DEPTH TOPICTREE_STORE TOPICTREE_STORE_DIR
 # The saved store path and Claude Code's folder are the machine's own: the
 # cases see neither (W is set below; these are exported once it is).
@@ -330,7 +331,7 @@ run_case() {
 			while ((i = index($0, s)) > 0) $0 = substr($0, 1, i - 1) "<store>" substr($0, i + length(s))
 			while ((i = index($0, r)) > 0) $0 = substr($0, 1, i - 1) "<run>" substr($0, i + length(r))
 			for (c in configs) {
-				if ((i = index($0, configs[c] "/topictree/commands.yaml")) > 0 || (i = index($0, configs[c] "/topictree/config)")) > 0 || (i = index($0, configs[c] "/topictree/chat.yaml)")) > 0 || (i = index($0, configs[c] "/topictree/proposals/")) > 0 || (i = index($0, configs[c] "/topictree/upgrade-token)")) > 0) $0 = substr($0, 1, i - 1) "<user-config>" substr($0, i + length(configs[c]))
+				if ((i = index($0, configs[c] "/topictree/commands.yaml")) > 0 || (i = index($0, configs[c] "/topictree/config)")) > 0 || (i = index($0, configs[c] "/topictree/config;")) > 0 || (i = index($0, configs[c] "/topictree/chat.yaml)")) > 0 || (i = index($0, configs[c] "/topictree/proposals/")) > 0 || (i = index($0, configs[c] "/topictree/upgrade-token)")) > 0) $0 = substr($0, 1, i - 1) "<user-config>" substr($0, i + length(configs[c]))
 			}
 			while (match($0, /commit [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]+/)) $0 = substr($0, 1, RSTART - 1) "commit <commit>" substr($0, RSTART + RLENGTH)
 			while (match($0, /"commit":"[0-9a-f]+"/)) $0 = substr($0, 1, RSTART - 1) "\"commit\":\"<commit>\"" substr($0, RSTART + RLENGTH)

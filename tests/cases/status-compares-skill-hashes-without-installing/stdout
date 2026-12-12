@@ -1,5 +1,6 @@
 topictree 0.13.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
 repository commands: confirmation on
+usage log: off
 Claude Code: skills differ from the store files or this binary; run topictree setup claude.
 remote: origin is set
 automatic sync: on

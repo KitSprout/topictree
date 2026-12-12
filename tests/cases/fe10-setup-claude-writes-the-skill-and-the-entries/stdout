@@ -35,3 +35,4 @@ Claude Code: added to the permissions lists of <run>/claude/settings.json:
   deny: Edit(/<run>/links/tt)
 The file is new; to undo, delete it.
 A new Claude Code session loads the skill.
+usage log: off. To keep one on this machine, add usage = on under [log] in <run>/home/Library/Application Support/topictree/config; topictree usage shows what it holds.

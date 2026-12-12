@@ -280,7 +280,7 @@ func runInScratch(self, dir string, w batchWrite) (string, string, int) {
 			env = append(env, kv)
 		}
 	}
-	cmd.Env = env
+	cmd.Env = internalEnv(env)
 	if startDir != "" {
 		cmd.Dir = startDir
 	}

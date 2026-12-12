@@ -192,7 +192,7 @@ The store's README describes the format and how to read and write the data by ha
 | Sync | `sync`, `sync off`, `sync on`, `resolve`, `resolve --drop <n>` |
 | Checks | `check [--full]`, `check -w <worktree>`, `check file`, `check --staged`, `check changes`, `scan`, `repair <id or path>` |
 | Branches | `worktree add\|list\|remove`, `git [-w <worktree>] <command>`, `pr create\|list\|view\|drop` |
-| Setup | `init [--dir <folder>] [--name <store name>]` (without `--dir` and with no store selected, a `--remote` not yet saved goes to `~/topictree/<name>`), `chat` (your assistant program in a chosen folder, "Starting a session" above), `backup [--dir <folder>]` ("Backups" below), `upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]` ("Upgrading" below), `setup claude [--check \| --skills]`, `setup key`, `skill list\|copy\|diff\|rebase`, `identity`, `version` |
+| Setup | `init [--dir <folder>] [--name <store name>]` (without `--dir` and with no store selected, a `--remote` not yet saved goes to `~/topictree/<name>`), `chat` (your assistant program in a chosen folder, "Starting a session" above), `backup [--dir <folder>]` ("Backups" below), `usage [--no-names]`, `usage --clear` ("Usage log and debug log" below), `upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]` ("Upgrading" below), `setup claude [--check \| --skills]`, `setup key`, `skill list\|copy\|diff\|rebase`, `identity`, `version` |
 
 - Text comes on stdin through a quoted heredoc (`<<'EOF'`); `confirm` takes its text as an argument, and `checkin` its reason with `--why`. A command whose text is optional (`add task`, `add <kind>`, `topic update`) reads stdin to its end: with no text, give `</dev/null`. Otherwise it waits on a pipe that stays open; where stdin is an open socket with nothing on it, as in some assistants' shells, it goes on without text after about a second and says so.
 - `--set <key>=<value>` sets a field the store declares, and `<key>=` clears it; a state is always `--set state=<s>`, whatever the store calls its state field.
@@ -452,6 +452,69 @@ There is no restore command. To restore, copy the files you want from the dated 
 3. It deletes no folder, and prints what is left for the user: delete the store folder, its worktrees folder `<store folder>.worktrees/` and its key folder `<store folder>.key/`; on GitHub, remove the store folder's deploy key from the repository's settings. A pull request waiting for the user's merge survives, and the user merges or closes it on the host (`topictree pr drop topictree/<id>` only forgets the branch in the store folder).
 
 A store folder deleted by hand first is taken out of the config file and Claude Code's settings by `deinit` all the same. A store folder moved earlier leaves `allow` entries for `Read` and `Edit` of its old path: the user removes those from `settings.json` (an assistant does not edit that file), or copies back a backup `settings.json.topictree-backup-<date>-<time>`, which holds the file as it was then, so copying it back drops every later change, TopicTree's or not.
+
+## Usage log and debug log
+
+The usage log is off until you turn it on by hand: add `usage = on` under `[log]` in TopicTree's config file. No command writes that line. No section, no key, `off` and any other value leave it off. The switch is read once at the start of each call.
+
+`topictree status` says which it is: `usage log: off`, `usage log: on (<the log file>)`, or, for a value that is neither, the off line naming that value and the config file. While it is off, `topictree init` and a plain `topictree setup claude` end with one line that starts `usage log: off.` and tells you to add `usage = on` under `[log]` in the config file, which it names, to keep a log on this machine. The line is not printed when the log is on, by `setup claude --check` or `--skills`, or by the setup an upgrade or a rollback finishes with.
+
+While it is on, each call you or an assistant makes adds one line to `logs/usage.log` beside the config file. The folder is private to you (0700) and so is the file (0600). At 1 MiB the file is renamed `usage.log.1`, replacing the older one, and a new file starts. The log is never sent anywhere: TopicTree has no network code for it.
+
+Each line is one JSON object with these keys, always all of them, in this order:
+
+- `t`: the local time, with seconds and the time zone offset.
+- `v`: TopicTree's version.
+- `cmd`: the command word (`help` for `topictree` alone); a user-defined command's word once TopicTree has found that command in the store; `unknown` for anything else typed first, such as a mistyped word or a page name.
+- `flags`: the option names the call gave, as the command's help lists them (`--json`, `-w`), only the name of one given as `--name=value`; `--store` when the call gave `--store` (a store's short command names its store without it and logs none); `--` when it was there. At most 32. Empty for a user-defined command and for `unknown`.
+- `store`: the name of the store the call worked in (`main` for a folder no saved store names), `all` for `--store all`, empty when no store was chosen.
+- `caller`: `hook` for a hook that git runs for a git command you ran yourself in the store (not through `topictree git`, whose hooks are part of that call), `job` when `TOPICTREE_JOB` is set, `assistant` in an assistant's shell, else `user`.
+- `session`: the assistant session's id (Claude Code's, else Codex's), kept only when it is letters, digits, `-` and `_`, at most 64 characters; else empty.
+- `depth`: 0 for a direct call, 1 for a call a user-defined command made, and so on.
+- `code`: the exit status. `ms`: how long the call took, in milliseconds.
+- `kind`: why the call stopped, as a fixed word (`refused`, `usage`, `locked`, `pending`, `proposal-dropped`); empty for exit status 0 and for a user-defined command's own exit status. For `rules`, which exits 0 even when it could not read, the kind of what stopped it.
+- `proposal`: whether the call kept a proposal. `git`: how many git processes it started. `index`: whether it built the store's index file again.
+
+What a line never holds: an argument's value, a path, a page or topic name, a store name typed after `--store` that names no saved store, a message TopicTree printed, or anything read from standard input. A value is logged only when it is exactly one of the command's option names.
+
+One line per call: where TopicTree runs itself (once per store for `--store all`, the look into the other stores after a refusal, each write of a `batch`, an upgrade's finishing runs, the hooks git runs for TopicTree's own commits and pushes), only the call you made writes a line: a call made with `TOPICTREE_INTERNAL` set, which TopicTree sets for its own runs, writes no line and prints none of the debug log's own notices (its caller prints them). `topictree chat` writes none. A call that is killed leaves no line. When the line cannot be written (`logs` is a file, the folder is read-only, the disk is full), it is skipped: the command prints, returns and writes the same as with the log off.
+
+**Reading it: `topictree usage`.** `topictree usage` summarises the usage log (`usage.log.1` and then `usage.log`); it needs no store and does not turn the log on. It prints, as plain text: the period the lines cover and the number of calls; for each command the calls, the median and the slowest `ms` (for an even number of calls the lower of the two middle ones) and the average `git`, to one decimal; refusals by `kind` and `caller`; non-zero exits by `caller`; calls by store; and for the newest ten sessions the calls, proposals, refusals, repeated refusals (the same command refused for the same reason twice in a row) and `help` calls. A bare `topictree` and a `help` lookup that finds nothing exit 1 and are counted as calls and `help` calls, not as refusals or non-zero exits. A line that is not a usage line (not a JSON object with a `cmd` text, or longer than 16 KiB) is skipped and counted in one number, and the command still exits 0. A call that is killed leaves no line, and the summary says so. While the log is off and there is no file, it prints the off line and exits 0:
+
+```
+usage log: off. To keep one on this machine, add usage = on under [log] in <the config file>; topictree usage shows what it holds.
+```
+
+While the log is on and no call has been recorded yet, it says so.
+
+**Forwarding it: `topictree usage --no-names`.** The summary names your stores, your user-defined commands and the assistant sessions. With `--no-names` it shows them as `store-1`, `command-1` and `session-1` and so on, numbered by first appearance in the log and the same name always the same label, so the text can be sent to someone else. Built-in command words, `unknown` and `all` are kept. It never prints the log's folder, nor the config file's path when no call is recorded yet (it writes `<the config file>` there).
+
+**Clearing it: `topictree usage --clear`.** It removes `usage.log`, `topictree-debug.log`, their `.1` files and their lock files in `logs/`, and names what it removed; it takes no other option. A file that `TOPICTREE_DEBUG=<file>` names is never removed. A clear that was carried out writes no usage line of its own; a refused one writes its line like any refusal. It is refused (exit 1) in an assistant's shell and in a job: an assistant may run `topictree` without a prompt but not `rm`, so the refusal keeps clearing behind the assistant's own permission prompt for removing files. What this does not prevent: an assistant can read both logs, and with the plain shell commands it is allowed to run it can change or remove them, as it can any other file of yours.
+
+The file is yours like any other: an assistant can read it, and with the shell commands it is allowed to run it can change or remove it. Read it as a record of how TopicTree is used, not as proof.
+
+**The debug log for one call: `TOPICTREE_DEBUG`.** To see what one call did, run it with the variable set: `TOPICTREE_DEBUG=1 topictree status`. The lines go to `logs/topictree-debug.log` beside the config file (the same private folder and file modes as the usage log, renamed `topictree-debug.log.1` at 1 MiB). The variable is read once, at the start of the call; with it unset or empty nothing is written or opened. Any value other than `1` or an absolute file path prints one line on standard error, `topictree: TOPICTREE_DEBUG takes 1 or an absolute file path; no debug log is kept for this call`, and the call runs as without it. There is no setting for it: it is on for the calls made while the variable is set in your shell, and a `topictree chat` session does not inherit it.
+
+`TOPICTREE_DEBUG=<absolute file>` writes to a file you name instead, so that a mistyped path can never change a file of yours. That file is taken only when all of these hold, and otherwise the line above ends with the reason and nothing is written:
+
+- the call is not from an assistant's shell or a job (there only `1` is taken, so an assistant's `topictree` call cannot be turned into an append to a file of its choice, such as a git hook or the config file);
+- the path is an absolute path without `..` (a doubled separator is read as one), neither it nor any folder on the way to it, through links too, is named `.git`;
+- its folder exists (none is made), and the path is not a symbolic link or a file with a second name (a hard link);
+- the file does not exist yet, or starts with the line "# topictree debug log", which TopicTree writes when it creates the file.
+
+A named file is never renamed: at 1 MiB TopicTree stops adding to it and says so in one line. It is yours to remove; `topictree usage --clear` leaves it.
+
+Each line is `<time with milliseconds> <pid> <call id> <kind> <rest>`; the call id is 8 hex digits, the same on every line of one process. A line over 16 KiB is cut and ends with `…`. The kinds:
+
+- `start`: the version and the call's arguments, as a JSON array.
+- `env`: every set variable whose name starts with `TT_` or `TOPICTREE_`, as `NAME=value`, sorted, as a JSON array.
+- `git`: each git run, its arguments as a JSON array, `ms=` how long it took and `exit=` git's own exit status; when it failed, `stderr=` the first line git printed on standard error (empty for `topictree git`, whose output goes to your terminal).
+- `phase`: a part of the call and how long it took: `setup` (finding and checking the store folder), `index` (only when the store's index file is built again), `scan` (a write's check of its text against the refusal patterns), `check` (`topictree check`) and `push`.
+- `end`: the exit status, the `kind` as in the usage log, and the message the call ended with.
+
+The runs a call starts inherit the variable and write to the same file, each with its own pid and call id: the hooks git runs, each write of a `batch`, the runs for `--store all`, and the `topictree` calls a user-defined command makes. TopicTree's own runs write debug lines but no usage line.
+
+The debug log is private. It holds your arguments, paths, page names and messages; the store's remote address, as git and the push hook are given it; the first line git printed on an error; and every variable in your shell whose name starts with `TT_` or `TOPICTREE_`, with its value. A user name, password or token written in a URL (`https://user:token@host/…`) is replaced by `***` in what the file holds, but a token can still sit elsewhere, for example in a variable's value: do not send the file to anyone as it is. It is never summarised (`topictree usage` does not read it) and never sent anywhere. When it cannot be written, one line on standard error says so, once per call, and the call goes on as without it.
 
 ## Running cost
 

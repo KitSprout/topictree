@@ -84,6 +84,7 @@ macOS workflow（`macos.yml`）在推送到 `main` 時和手動觸發時（Actio
 - 在 macOS 上，測試比在 Linux 上慢好幾倍。每個案例建立的資料庫都有自己的一份執行檔，而 macOS 會在每個新執行檔第一次執行時逐一檢查（在 Apple M4 上每個約 0.7 秒），所以增加案例執行程式數幫助不大。當 `PATH` 上找到的 git 是 `/usr/bin/git`（每次呼叫都會查找開發者工具的 shim）時，測試會把選定的開發者工具資料夾放在 `PATH` 中 `/usr/bin` 之前（`tests/fast-git.sh`），讓案例測試快約四分之一。
 - checkout 案例使用本機的 Git 遠端測試 `core.autocrlf=true`。Git 狀態乾淨的 checkout 案例會執行印出的[修復指令](../template/docs/procedures.md#repairing-a-checkout-with-crlf-line-endings)，確認工作檔案使用 LF、Git 狀態乾淨，且 `topictree check` 不再回報問題。Windows 交叉建置驗證編譯。要驗證 Windows 上的 checkout 行為，需使用 Git for Windows 執行案例。
 - `sh tests/skill-eval/run.sh <binary> [runs]` 用指定的 TopicTree 執行檔設定 skill，檢查新開的 Claude Code 對話是否會為應使用 skill 的請求載入組合後的 skill，並對相近但無關的請求不載入（見[它的 README](../tests/skill-eval/README.md)，英文）。它需要已登入的 `claude` 和 `jq`，且會消耗模型用量，所以不在 CI 中；在 skill 描述變更後和發布前執行。
+- 調查某次呼叫做了什麼時（時間花在哪裡、哪一次 git 執行失敗、它為什麼這樣結束），用 `TOPICTREE_DEBUG=1` 執行它一次，或用 `TOPICTREE_DEBUG=<絕對檔案路徑>` 把它的內容另外存放，再讀那個檔案：它的 `start`、`env`、`git`、`phase` 和 `end` 行，以及它啟動的 hook、batch 寫入和巢狀呼叫以各自 pid 寫下的行（[使用指南](guide.zh-TW.md#使用紀錄與除錯紀錄)）。在測試裡，測試自己的機器（`newUsageMachine`）把測試執行檔當成 topictree 執行，所以一次呼叫和它啟動的每個子執行都寫到測試讀取的那個檔案。這個檔案含有路徑、頁面名稱、訊息和變數的值：絕不要原封不動附在 issue 或 pull request 裡。
 - 發布前，擁有者會執行 `sh tests/matrix.sh`：在 Linux 上用 bash、`bash --posix`、dash 和 busybox sh 跑單元測試、案例測試和腳本測試。
 
 ## 發布

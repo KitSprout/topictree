@@ -1,0 +1,2 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+ls -A "$XDG_CONFIG_HOME/topictree/logs" | wc -c | tr -d ' '

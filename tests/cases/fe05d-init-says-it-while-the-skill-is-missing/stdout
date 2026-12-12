@@ -2,3 +2,4 @@ TopicTree store folder <store>: host nas, branch dev.
 TopicTree's hook line is in place in <store>/.git/hooks (pre-commit and pre-push).
 Claude Code is not set up for TopicTree on this machine; topictree setup claude does it (the user approves that command).
 A push without a prompt works.
+usage log: off. To keep one on this machine, add usage = on under [log] in <run>/home/Library/Application Support/topictree/config; topictree usage shows what it holds.

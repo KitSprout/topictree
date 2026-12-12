@@ -442,7 +442,9 @@ func releaseSum(ctx context.Context, rel *upgrade.Release, to, asset string) str
 func runProgram(p string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), stagedRunWait)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, p, args...).Output()
+	cmd := exec.CommandContext(ctx, p, args...)
+	cmd.Env = internalEnv(os.Environ())
+	out, err := cmd.Output()
 	return string(out), err
 }
 
@@ -542,6 +544,7 @@ func finishByNewProgram(target string) int {
 	}
 	defer removeFinishToken(tok)
 	cmd := exec.Command(target, "upgrade", "--finish")
+	cmd.Env = internalEnv(os.Environ())
 	cmd.Stdin = strings.NewReader(tok + "\n")
 	cmd.Stdout, cmd.Stderr = std.say, std.err
 	err = cmd.Run()
@@ -1187,6 +1190,7 @@ func rollbackClaude(target, to string, state claudeHolds) bool {
 		return true
 	}
 	cmd := exec.Command(target, args...)
+	cmd.Env = internalEnv(os.Environ())
 	cmd.Stdout, cmd.Stderr = std.say, std.err
 	if err := cmd.Run(); err != nil {
 		say("Claude Code: topictree %s's %s did not finish (%v); run %s once what it names is mended.", to, strings.Join(args, " "), err, setupClaudeLine(state))

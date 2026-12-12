@@ -299,6 +299,7 @@ func (sto *Store) settle(d *draft) (notes []string) {
 // git conflict marker, and nothing that looks like a key, a password or
 // personal data, except the kinds the user allowed in a decision's Words.
 func (sto *Store) leakCheck(d *draft, content string) {
+	defer debugPhase("scan")()
 	pass := passes(sto.Settings)
 	const may = "nothing that looks like a key, password or personal contact detail may be written. Nothing written."
 	if n := conflictMarker(d.Body); n > 0 {
