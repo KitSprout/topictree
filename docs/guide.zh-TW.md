@@ -493,14 +493,14 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 
 這個檔案和你的其他檔案一樣：助手可以讀它，也能用它被允許執行的 shell 指令修改或刪除它。把它當成 TopicTree 使用情形的紀錄來讀，而不是證據。
 
-**單次呼叫的除錯紀錄：`TOPICTREE_DEBUG`。** 想看某一次呼叫做了什麼，就在設了這個變數的情況下執行它：`TOPICTREE_DEBUG=1 topictree status`。內容寫到設定檔旁的 `logs/topictree-debug.log`（資料夾和檔案權限與使用紀錄相同，只有你本人可用；到 1 MiB 時改名為 `topictree-debug.log.1`）。這個變數只在呼叫開始時讀一次；沒設或是空值時，什麼都不寫、什麼都不開。`1` 和絕對檔案路徑以外的任何值，會在標準錯誤印出一行 `topictree: TOPICTREE_DEBUG takes 1 or an absolute file path; no debug log is kept for this call`，呼叫照常執行，就像沒設一樣。沒有任何方式讓它在呼叫之間持續打開：它沒有對應的設定。
+**單次呼叫的除錯紀錄：`TOPICTREE_DEBUG`。** 想看某一次呼叫做了什麼，就在設了這個變數的情況下執行它：`TOPICTREE_DEBUG=1 topictree status`。內容寫到設定檔旁的 `logs/topictree-debug.log`（資料夾和檔案權限與使用紀錄相同，只有你本人可用；到 1 MiB 時改名為 `topictree-debug.log.1`）。這個變數只在呼叫開始時讀一次；沒設或是空值時，什麼都不寫、什麼都不開。`1` 和絕對檔案路徑以外的任何值，會在標準錯誤印出一行 `topictree: TOPICTREE_DEBUG takes 1 or an absolute file path; no debug log is kept for this call`，呼叫照常執行，就像沒設一樣。它沒有對應的設定：在你的 shell 裡設了這個變數的期間，發出的呼叫都會記錄；`topictree chat` 開啟的 session 不會繼承它。
 
 `TOPICTREE_DEBUG=<絕對檔案路徑>` 改寫到你指定的檔案，而打錯的路徑永遠不會改到你的檔案。只有下列條件全部成立時才會使用這個檔案；否則上面那一行的結尾會加上原因，而且什麼都不寫：
 
 - 這次呼叫不是來自助手的 shell 或 job（那裡只接受 `1`，所以助手的 `topictree` 呼叫無法被拿來附加內容到它選的檔案，例如 git hook 或設定檔）；
-- 路徑是絕對路徑而且是最簡形式（沒有 `..`），通往它的資料夾（連結也算）沒有一個叫 `.git`；
+- 路徑是不含 `..` 的絕對路徑（重複的分隔符號視為一個），它本身和通往它的資料夾（連結也算）都沒有一個叫 `.git`；
 - 它的資料夾已經存在（不會建立資料夾），而且這個路徑不是符號連結，也不是有第二個名稱的檔案（硬連結）；
-- 檔案還不存在、是空的，或第一行是「# topictree debug log」（TopicTree 建立檔案時寫的那一行）。
+- 檔案還不存在，或第一行是「# topictree debug log」（TopicTree 建立檔案時寫的那一行）。
 
 指定的檔案絕不會被改名：到 1 MiB 時 TopicTree 就不再寫入，並以一行說明。這個檔案由你自己刪除；`topictree usage --clear` 不會動它。
 

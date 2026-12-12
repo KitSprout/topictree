@@ -493,14 +493,14 @@ While the log is on and no call has been recorded yet, it says so.
 
 The file is yours like any other: an assistant can read it, and with the shell commands it is allowed to run it can change or remove it. Read it as a record of how TopicTree is used, not as proof.
 
-**The debug log for one call: `TOPICTREE_DEBUG`.** To see what one call did, run it with the variable set: `TOPICTREE_DEBUG=1 topictree status`. The lines go to `logs/topictree-debug.log` beside the config file (the same private folder and file modes as the usage log, renamed `topictree-debug.log.1` at 1 MiB). The variable is read once, at the start of the call; with it unset or empty nothing is written or opened. Any value other than `1` or an absolute file path prints one line on standard error, `topictree: TOPICTREE_DEBUG takes 1 or an absolute file path; no debug log is kept for this call`, and the call runs as without it. Nothing keeps it on between calls: there is no setting for it.
+**The debug log for one call: `TOPICTREE_DEBUG`.** To see what one call did, run it with the variable set: `TOPICTREE_DEBUG=1 topictree status`. The lines go to `logs/topictree-debug.log` beside the config file (the same private folder and file modes as the usage log, renamed `topictree-debug.log.1` at 1 MiB). The variable is read once, at the start of the call; with it unset or empty nothing is written or opened. Any value other than `1` or an absolute file path prints one line on standard error, `topictree: TOPICTREE_DEBUG takes 1 or an absolute file path; no debug log is kept for this call`, and the call runs as without it. There is no setting for it: it is on for the calls made while the variable is set in your shell, and a `topictree chat` session does not inherit it.
 
 `TOPICTREE_DEBUG=<absolute file>` writes to a file you name instead, so that a mistyped path can never change a file of yours. That file is taken only when all of these hold, and otherwise the line above ends with the reason and nothing is written:
 
 - the call is not from an assistant's shell or a job (there only `1` is taken, so an assistant's `topictree` call cannot be turned into an append to a file of its choice, such as a git hook or the config file);
-- the path is absolute and in its plain form (no `..`), and no folder on the way to it, through links too, is named `.git`;
+- the path is an absolute path without `..` (a doubled separator is read as one), neither it nor any folder on the way to it, through links too, is named `.git`;
 - its folder exists (none is made), and the path is not a symbolic link or a file with a second name (a hard link);
-- the file does not exist yet, is empty, or starts with the line "# topictree debug log", which TopicTree writes when it creates the file.
+- the file does not exist yet, or starts with the line "# topictree debug log", which TopicTree writes when it creates the file.
 
 A named file is never renamed: at 1 MiB TopicTree stops adding to it and says so in one line. It is yours to remove; `topictree usage --clear` leaves it.
 

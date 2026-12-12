@@ -366,14 +366,14 @@ func TestAppendNamed(t *testing.T) {
 	if got := string(read(t, notes)); got != "# notes\nkeep\n" {
 		t.Fatalf("the user's file changed: %q", got)
 	}
-	// an empty file holds nothing to lose: it is taken and gets the header
+	// an existing empty file may be any file of the user's: it stays empty
 	empty := filepath.Join(dir, "empty")
 	os.WriteFile(empty, nil, 0o600)
-	if err := AppendNamed(empty, []byte("x")); err != nil {
-		t.Fatalf("an empty file: %v", err)
+	if err := AppendNamed(empty, []byte("x")); !errors.Is(err, ErrNotOurs) {
+		t.Fatalf("an empty file: %v, want ErrNotOurs", err)
 	}
-	if got := string(read(t, empty)); got != NamedHeader+"\nx\n" {
-		t.Fatalf("an empty file holds %q", got)
+	if got := read(t, empty); len(got) != 0 {
+		t.Fatalf("the empty file was grown: %q", got)
 	}
 
 	// no folder is made

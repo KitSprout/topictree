@@ -2354,7 +2354,7 @@ calllog.NamedHeader:
 calllog.ellipsis:
     …
 calllog.errHardLinked:
-    a file with more than one name (a hard link)
+    a file with more than one name (a hard link), or one whose names cannot be counted
 calllog.errNotPlain:
     not a plain file (a link or a folder)
 calllog.linesOf:
@@ -4234,9 +4234,11 @@ debugNamedRefusal:
     a named file is not taken in an assistant's shell; use TOPICTREE_DEBUG=1
     TOPICTREE_JOB
     a named file is not taken in a job; use TOPICTREE_DEBUG=1
-    the path is not in its plain form (
-    )
+    ..
+    the path holds a .. element
     the path is inside a folder named .git
+    .git
+    the path is named .git
     its folder 
      does not exist (none is made)
     x

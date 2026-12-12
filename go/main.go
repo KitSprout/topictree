@@ -81,7 +81,7 @@ func run(args []string) (code int) {
 		st.cleanup()
 		kind := endKind(stopped, code, facts.userExit)
 		if clearing && (stopped == nil || stopped.kind != kindRefused) {
-			return // a refused clear removed nothing and is logged as any refusal
+			return // a clear carried out writes no line; a refused one goes on and is logged as any refusal
 		}
 		writeUsage(code, kind)
 		debugEnd(code, kind, msg)

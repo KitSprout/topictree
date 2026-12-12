@@ -20,6 +20,15 @@ func openNoFollow(path string, flag int) (*os.File, error) {
 	return f, err
 }
 
+// linkCount is how many names the opened file has, from its own status.
+func linkCount(_ *os.File, held os.FileInfo) (n uint64, ok bool) {
+	st, ok := held.Sys().(*syscall.Stat_t)
+	if !ok {
+		return 0, false
+	}
+	return uint64(st.Nlink), true
+}
+
 // openRead opens a path for reading without following a link at it and
 // without waiting on a special file.
 func openRead(path string) (*os.File, error) {

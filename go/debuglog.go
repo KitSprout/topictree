@@ -62,10 +62,11 @@ var debugID = sync.OnceValue(func() string {
 // debugStart reads TOPICTREE_DEBUG for this call, once, and when it is on
 // writes the call's start and env lines. It resets what an earlier run() in
 // the same process left. A named file is checked here, before anything is
-// written to it: not from an assistant's shell or a job, an absolute and
-// clean path, no folder named .git on the way (through links too), a folder
-// that exists; the first write then takes the file only when TopicTree made
-// it (or it is new) and it is under the cap. A refusal prints one line,
+// written to it: not from an assistant's shell or a job, an absolute path
+// without a .. element (taken in its plain form), neither it nor a folder on
+// the way (through links too) named .git, a folder that exists; the first
+// write then takes the file only when it is new or TopicTree made it, and it
+// is under the cap. A refusal prints one line,
 // except in a child run of TopicTree's own, whose caller already said it.
 func debugStart(args []string) {
 	debugOn = false
@@ -90,7 +91,7 @@ func debugStart(args []string) {
 			debug.say("%s: %s.", debugRefused, why)
 			return
 		}
-		debug.file, debug.named = v, true
+		debug.file, debug.named = filepath.Clean(v), true
 	}
 	debugOn = true
 	if args == nil {
@@ -105,17 +106,23 @@ func debugStart(args []string) {
 }
 
 // debugNamedRefusal is why a named debug file is not taken before anything
-// is written to it, "" when these checks pass.
+// is written to it, "" when these checks pass. The checks after the caller's
+// look at the path in its plain form, the one written.
 func debugNamedRefusal(p string) string {
 	switch {
-	case agentShell():
+	case assistantShell():
 		return "a named file is not taken in an assistant's shell; use TOPICTREE_DEBUG=1"
 	case os.Getenv("TOPICTREE_JOB") != "":
 		return "a named file is not taken in a job; use TOPICTREE_DEBUG=1"
-	case filepath.Clean(p) != p:
-		return "the path is not in its plain form (" + filepath.Clean(p) + ")"
+	case slices.Contains(strings.FieldsFunc(p, func(r rune) bool { return r < 0x80 && os.IsPathSeparator(byte(r)) }), ".."):
+		return "the path holds a .. element"
+	}
+	p = filepath.Clean(p)
+	switch {
 	case inGitFolder(p):
 		return "the path is inside a folder named .git"
+	case strings.EqualFold(filepath.Base(p), ".git"):
+		return "the path is named .git"
 	}
 	dir := filepath.Dir(p)
 	fi, err := os.Stat(dir)
@@ -129,6 +136,16 @@ func debugNamedRefusal(p string) string {
 		return "the path is a symbolic link"
 	}
 	return ""
+}
+
+// assistantShell says whether the call comes from an assistant's shell: the
+// marks agentShell reads, and every mark chat treats as an assistant's
+// (Codex's among them).
+func assistantShell() bool {
+	if agentShell() {
+		return true
+	}
+	return slices.ContainsFunc(chatAssistantVars, func(v string) bool { return os.Getenv(v) != "" })
 }
 
 // inGitFolder says whether a folder on the way to a path is named .git, in

@@ -163,6 +163,16 @@ func TestDebugNamedFileGuards(t *testing.T) {
 	putUsageFile(t, notes, "# My notes\n")
 	header := filepath.Join(m.root, "ours.log")
 	putUsageFile(t, header, calllog.NamedHeader+"\n")
+	empty := filepath.Join(m.root, "empty.rc")
+	putUsageFile(t, empty, "")
+	putUsageFile(t, filepath.Join(m.root, "proj", "README.md"), "# Project\n")
+	// .GIT names the store's git folder where the file system ignores case
+	caseDir := filepath.Join(dir, ".GIT")
+	_, err := os.Stat(caseDir)
+	caseFold := err == nil
+	if !caseFold {
+		t.Logf("the file system tells .GIT from .git: the .GIT folder case is left out")
+	}
 	type guard struct {
 		name, path string
 		more       []string
@@ -174,10 +184,18 @@ func TestDebugNamedFileGuards(t *testing.T) {
 		{"a hook in the store's git folder", filepath.Join(dir, ".git", "hooks", "pre-push"), nil},
 		{"a new file in the store's git folder", filepath.Join(dir, ".git", "hooks", "post-merge"), nil},
 		{"a folder that is missing", filepath.Join(m.root, "missing", "debug.log"), nil},
-		{"a path that is not clean", m.root + string(filepath.Separator) + "stores" + string(filepath.Separator) + ".." + string(filepath.Separator) + "fresh.log", nil},
+		{"a path with ..", m.root + string(filepath.Separator) + "stores" + string(filepath.Separator) + ".." + string(filepath.Separator) + "fresh.log", nil},
 		{"an assistant's shell", filepath.Join(m.root, "agent.log"), []string{"CLAUDECODE=1"}},
 		{"an assistant's shell, a file with the header", header, []string{"CLAUDECODE=1"}},
 		{"a job", filepath.Join(m.root, "job.log"), []string{"TOPICTREE_JOB=x"}},
+		{"Codex's shell", filepath.Join(m.root, "codex.log"), []string{"CODEX_THREAD_ID=x"}},
+		{"an empty file of the user's", empty, nil},
+		{"a path that ends in .git", filepath.Join(m.root, "proj", ".git"), nil},
+		{"a path that ends in .GIT", filepath.Join(m.root, "proj", ".GIT"), nil},
+		{"a path through a .GIT folder", filepath.Join(caseDir, "hooks", "post-merge"), nil},
+	}
+	if !caseFold {
+		guards = guards[:len(guards)-1] // the folder is not the git folder there
 	}
 	if runtime.GOOS != "windows" {
 		link := filepath.Join(m.root, "link.log")
@@ -290,6 +308,21 @@ func TestDebugNamedFile(t *testing.T) {
 	}
 	if _, err := os.Lstat(file + ".1"); err == nil {
 		t.Errorf("the full file was rotated")
+	}
+}
+
+// A path with a doubled separator is taken in its plain form.
+func TestDebugNamedFileDoubledSeparator(t *testing.T) {
+	m := newUsageMachine(t)
+	m.store("work", nil)
+	sep := string(filepath.Separator)
+	file := filepath.Join(m.root, "debug.log")
+	given := m.root + sep + sep + "debug.log"
+	if _, errOut, code := m.run("", []string{"TOPICTREE_DEBUG=" + given}, "version"); code != 0 || errOut != "" {
+		t.Fatalf("version gave %d: %s", code, errOut)
+	}
+	if es := readDebug(t, file); len(kinds(es, "start")) != 1 || len(kinds(es, "end")) != 1 {
+		t.Errorf("the file at the plain path: %+v", es)
 	}
 }
 

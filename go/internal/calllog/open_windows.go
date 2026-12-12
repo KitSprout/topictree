@@ -43,6 +43,15 @@ func openNoFollow(path string, flag int) (*os.File, error) {
 	return os.NewFile(uintptr(h), path), nil
 }
 
+// linkCount is how many names the opened file has, read from its handle.
+func linkCount(f *os.File, _ os.FileInfo) (n uint64, ok bool) {
+	var info syscall.ByHandleFileInformation
+	if err := syscall.GetFileInformationByHandle(syscall.Handle(f.Fd()), &info); err != nil {
+		return 0, false
+	}
+	return uint64(info.NumberOfLinks), true
+}
+
 // openRead opens a path for reading; a link at the path is opened as the
 // link itself, so that the caller finds it is not a plain file.
 func openRead(path string) (*os.File, error) {

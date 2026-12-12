@@ -42,7 +42,7 @@ var errNotPlain = errors.New("not a plain file (a link or a folder)")
 
 // errHardLinked is the error of a file that has another name too: a line
 // written to it would change the file of that other name.
-var errHardLinked = errors.New("a file with more than one name (a hard link)")
+var errHardLinked = errors.New("a file with more than one name (a hard link), or one whose names cannot be counted")
 
 // emptyWait is how long a named file that reads as empty is read again
 // before it is taken as empty: another writer may have just created it and
@@ -116,11 +116,13 @@ func plain(path string) error {
 }
 
 // open opens a path for appending without following a link at it, and
-// makes sure that what it opened is a plain file with no other name. The
-// opened file is not
-// compared with the path again: another writer may have rotated it since,
-// and a line written to the rotated file is kept there.
-func open(path string, flag int) (*os.File, error) {
+// makes sure that what it opened is a plain file with no other name, read
+// from the opened file itself. Where the system cannot tell how many names
+// the file has, a strict caller (a file the user named) is refused and
+// another goes on. The opened file is not compared with the path again:
+// another writer may have rotated it since, and a line written to the
+// rotated file is kept there.
+func open(path string, flag int, strict bool) (*os.File, error) {
 	f, err := openNoFollow(path, flag)
 	if err != nil {
 		return nil, err
@@ -130,7 +132,7 @@ func open(path string, flag int) (*os.File, error) {
 		f.Close()
 		return nil, fmt.Errorf("%s is %w", path, errNotPlain)
 	}
-	if filelock.HardLinked(path, held) {
+	if n, ok := linkCount(f, held); n > 1 || !ok && strict {
 		f.Close()
 		return nil, fmt.Errorf("%s is %w", path, errHardLinked)
 	}
@@ -173,7 +175,7 @@ func Append(file string, line []byte) error {
 		return err
 	}
 	rotate(file)
-	f, err := open(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY)
+	f, err := open(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, false)
 	if err != nil {
 		return err
 	}
@@ -197,9 +199,10 @@ func rotate(file string) {
 // the file is never rotated. A new file starts with NamedHeader. An existing
 // one is taken only when it is a plain file with no other name whose first
 // line is NamedHeader (ErrNotOurs otherwise) and is under Cap (ErrFull
-// otherwise); it is left unchanged when refused. An existing file that stays
-// empty for emptyWait (one another writer has just created, or one that holds
-// nothing to lose) is taken and gets the header. A line longer than MaxLine
+// otherwise); it is left unchanged when refused. An existing file that reads
+// as empty is read again for up to emptyWait, since another writer may have
+// just created it and be writing its header; one that stays empty may be any
+// file of the user's and is refused. A line longer than MaxLine
 // is cut; a carriage return or line feed in it becomes a space.
 func AppendNamed(file string, line []byte) error {
 	if err := plain(file); err != nil {
@@ -212,7 +215,7 @@ func AppendNamed(file string, line []byte) error {
 	if !errors.Is(err, os.ErrExist) {
 		return err
 	}
-	f, err = open(file, os.O_APPEND|os.O_RDWR)
+	f, err = open(file, os.O_APPEND|os.O_RDWR, true)
 	if err != nil {
 		return notOurs(err)
 	}
@@ -225,9 +228,6 @@ func AppendNamed(file string, line []byte) error {
 	if rerr != nil && rerr != io.EOF {
 		f.Close()
 		return rerr
-	}
-	if n == 0 {
-		return write(f, append([]byte(NamedHeader+"\n"), record(line)...))
 	}
 	first, _, _ := bytes.Cut(head[:n], []byte("\n"))
 	if len(first) == n || string(bytes.TrimSuffix(first, []byte("\r"))) != NamedHeader {
