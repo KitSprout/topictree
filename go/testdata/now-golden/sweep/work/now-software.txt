@@ -1,0 +1,11 @@
+#### stdout
+== software: Firmware and tools.  [group]
+
+Decisions in force (0):
+
+Open tasks (1):
+- 20261112-100000-pc-0b01  2026-11-12  page tasks/2026-11-12 Review the viewer's export format.md  [tool]  [review]
+  Review the viewer's export format
+#### stderr
+2 format problems in 1 file; topictree check lists them.
+#### exit 0

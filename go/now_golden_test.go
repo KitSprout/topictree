@@ -1,0 +1,376 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// The now goldens pin every byte now prints, both forms, before its code is
+// restructured: the sweep over the example stores under tests/stores, and the
+// gap fixtures for the rare parts no example store produces. Each golden is
+// one plain text file per call: the call's standard output, its standard
+// error and its exit code (nowGoldenText). The store folder's absolute path
+// is written <store>, and the separators after it on its line /, so that the
+// same file holds in any temporary folder and on Windows; nothing else is
+// rewritten. A golden is written only with the switch:
+//
+//	TT_UPDATE_NOW_GOLDEN=1 go test -run TestNowGolden
+//
+// and a missing one fails the test.
+const (
+	// nowGoldenNow is the clock of every call: 2026-12-03 in the stores' zone,
+	// so that of the example stores' rechecks 2026-11-12 and 2026-12-01 are
+	// due and 2026-12-05 is not.
+	nowGoldenNow = "2026-12-03T01:30:00Z"
+	// nowGoldenBudget is TT_BUDGET for the second pass over the example
+	// stores' pages: below the bytes of any topic with a page, so the page is
+	// cut to its headings, Rules and limits and Pitfalls.
+	nowGoldenBudget = "200"
+)
+
+func nowGoldenDir(t *testing.T) string {
+	t.Helper()
+	d, err := filepath.Abs(filepath.Join("testdata", "now-golden"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func TestNowGoldenSweep(t *testing.T) {
+	goldens := filepath.Join(nowGoldenDir(t), "sweep")
+	stores := filepath.Join("..", "tests", "stores")
+	entries, err := os.ReadDir(stores)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		if e.IsDir() {
+			names = append(names, e.Name())
+		}
+	}
+	sort.Strings(names)
+	if len(names) == 0 {
+		t.Fatal("no example store under tests/stores")
+	}
+	for _, store := range names {
+		t.Run(store, func(t *testing.T) {
+			from, err := filepath.Abs(filepath.Join(stores, store))
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir := t.TempDir()
+			if err := copyTree(from, dir); err != nil {
+				t.Fatal(err)
+			}
+			t.Chdir(dir)
+			nowGoldenEnv(t, dir)
+			want := filepath.Join(goldens, store)
+			calls := nowGoldenCalls(t, dir)
+			for _, c := range calls {
+				got := nowGoldenRun(t, dir, c.args)
+				checkNowGoldenFile(t, filepath.Join(want, c.file), got)
+			}
+			// The second pass: the topics with a page, under a small budget.
+			t.Setenv("TT_BUDGET", nowGoldenBudget)
+			for _, c := range calls {
+				if c.page {
+					got := nowGoldenRun(t, dir, c.args)
+					checkNowGoldenFile(t, filepath.Join(want, "budget-"+nowGoldenBudget, c.file), got)
+				}
+			}
+			nowGoldenStale(t, want, calls)
+		})
+	}
+}
+
+// nowGoldenEnv fixes what the output depends on besides the store: the clock,
+// the default budget, and no git (GIT_DIR names a folder that does not
+// exist, as TestNowNestedEqualsBefore runs: no fetch, no note on edited pages).
+func nowGoldenEnv(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("TT_TEST_NOW", nowGoldenNow)
+	t.Setenv("TT_BUDGET", "")
+	t.Setenv("GIT_DIR", filepath.Join(dir, "absent.git"))
+}
+
+type nowGoldenCall struct {
+	args []string
+	file string
+	page bool // the name's page is a plain file
+}
+
+// nowGoldenCalls are now, then now <name> for every name of the store's
+// tree (its topics and tree values), sorted.
+func nowGoldenCalls(t *testing.T, dir string) []nowGoldenCall {
+	t.Helper()
+	oldState := st
+	st = &State{copy: dir, ready: true}
+	sto := loadStore(workSource())
+	st = oldState
+	if sto.Cat == nil {
+		t.Fatalf("the store at %s cannot be read", dir)
+	}
+	var names []string
+	for n := range sto.Cat.nodes {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	calls := []nowGoldenCall{{file: "now.txt"}}
+	for _, n := range names {
+		c := nowGoldenCall{args: []string{n}, file: "now-" + n + ".txt"}
+		if p := sto.Settings.Pages; p != "" {
+			if fi, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(p+n+".md"))); err == nil && fi.Mode().IsRegular() {
+				c.page = true
+			}
+		}
+		calls = append(calls, c)
+	}
+	return calls
+}
+
+// nowGoldenStale fails on a golden file of the folder that no call wrote: a
+// name the store no longer has would otherwise keep its golden unread.
+func nowGoldenStale(t *testing.T, want string, calls []nowGoldenCall) {
+	t.Helper()
+	known := map[string]bool{}
+	for _, c := range calls {
+		known[c.file] = true
+		if c.page {
+			known[filepath.Join("budget-"+nowGoldenBudget, c.file)] = true
+		}
+	}
+	_ = filepath.WalkDir(want, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(want, p)
+		if !known[rel] {
+			t.Errorf("golden %s belongs to no call; remove it", p)
+		}
+		return nil
+	})
+}
+
+// nowGoldenRun runs now in process against the store folder dir, as
+// nowStdout does, and returns the golden text of the call: standard output,
+// standard error and exit code. A refusal is written as run writes it.
+func nowGoldenRun(t *testing.T, dir string, args []string) []byte {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	oldState, oldStd := st, std
+	defer func() { st, std = oldState, oldStd }()
+	st, std = &State{copy: dir, ready: true}, output{out: &out, err: &errOut, say: &out}
+	code := func() (code int) {
+		defer func() {
+			if r := recover(); r != nil {
+				e, ok := r.(exitErr)
+				if !ok {
+					panic(r)
+				}
+				if e.msg != "" {
+					errOut.WriteString("topictree: " + e.msg + "\n")
+				}
+				code = e.code
+			}
+		}()
+		cmdNow(args)
+		return 0
+	}()
+	return nowGoldenText(dir, out.String(), errOut.String(), code)
+}
+
+// nowGoldenText is the golden of one call. Each part follows a line of its
+// own name; a part that does not end in a line break is followed by the
+// line "(no line break at the end)".
+func nowGoldenText(dir, out, errOut string, code int) []byte {
+	var b strings.Builder
+	for _, part := range []struct{ name, text string }{{"stdout", out}, {"stderr", errOut}} {
+		b.WriteString("#### " + part.name + "\n")
+		text := nowGoldenPaths(dir, part.text)
+		b.WriteString(text)
+		if text != "" && !strings.HasSuffix(text, "\n") {
+			b.WriteString("\n(no line break at the end)\n")
+		}
+	}
+	b.WriteString("#### exit " + strconv.Itoa(code) + "\n")
+	return []byte(b.String())
+}
+
+// nowGoldenPaths writes the store folder dir as <store>, and every \ after it
+// on its line as /.
+func nowGoldenPaths(dir, text string) string {
+	if !strings.Contains(text, dir) {
+		return text
+	}
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		if at := strings.Index(l, dir); at >= 0 {
+			rest := strings.ReplaceAll(l[at+len(dir):], dir, "<store>")
+			lines[i] = l[:at] + "<store>" + strings.ReplaceAll(rest, `\`, "/")
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// checkNowGoldenFile compares a call's golden text with its file, or writes
+// the file under the switch.
+func checkNowGoldenFile(t *testing.T, path string, got []byte) {
+	t.Helper()
+	if os.Getenv("TT_UPDATE_NOW_GOLDEN") == "1" {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("no now golden (%v); write it with TT_UPDATE_NOW_GOLDEN=1 and read it", err)
+	}
+	want := string(b)
+	if string(got) == want {
+		return
+	}
+	g, w := strings.Split(string(got), "\n"), strings.Split(want, "\n")
+	t.Errorf("now's output differs from %s (- golden, + now):\n%s", path, unifiedDiff(w, g, 3))
+}
+
+// TestNowGoldenGaps pins the parts of now's output that no example store
+// produces, on two stores built here: nowGapFiles (the rare marks, headings,
+// groups and page blocks) and nowGapStatesFiles (a store whose first open
+// state is not todo, with a detail level). Each store runs now, then now
+// <name> for every name of its tree, then the earlier names given, then
+// the calls under a small budget.
+func TestNowGoldenGaps(t *testing.T) {
+	goldens := filepath.Join(nowGoldenDir(t), "gaps")
+	for _, fx := range []struct {
+		name    string
+		files   map[string]string
+		dirs    []string // folders made at a page's path
+		earlier []string // names the store's nodes had before
+		budget  string
+		cut     []string // names called under the budget
+	}{
+		{"pages", nowGapFiles(), []string{"pages/cellar.md"}, []string{"house", "old-nas"}, "300", []string{"boiler"}},
+		{"states", nowGapStatesFiles(), nil, nil, "", nil},
+	} {
+		t.Run(fx.name, func(t *testing.T) {
+			dir := storeIn(t, fx.files)
+			for _, d := range fx.dirs {
+				if err := os.MkdirAll(filepath.Join(dir, filepath.FromSlash(d), "inside"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			nowGoldenEnv(t, dir)
+			want := filepath.Join(goldens, fx.name)
+			calls := nowGoldenCalls(t, dir)
+			for _, n := range fx.earlier {
+				calls = append(calls, nowGoldenCall{args: []string{n}, file: "earlier-" + n + ".txt"})
+			}
+			for _, c := range calls {
+				checkNowGoldenFile(t, filepath.Join(want, c.file), nowGoldenRun(t, dir, c.args))
+			}
+			var cut []nowGoldenCall
+			if fx.budget != "" {
+				t.Setenv("TT_BUDGET", fx.budget)
+				for _, n := range fx.cut {
+					c := nowGoldenCall{args: []string{n}, file: "budget-" + fx.budget + "/now-" + n + ".txt"}
+					checkNowGoldenFile(t, filepath.Join(want, filepath.FromSlash(c.file)), nowGoldenRun(t, dir, c.args))
+					cut = append(cut, c)
+				}
+			}
+			for _, c := range cut {
+				calls = append(calls, nowGoldenCall{file: filepath.FromSlash(c.file)})
+			}
+			nowGoldenStale(t, want, calls)
+		})
+	}
+}
+
+// nowGapID is a record's or task's id in the gap fixtures, on 2026-11-<day>.
+func nowGapID(day, n int) string { return fmt.Sprintf("202611%02d-0900%02d-nas-%04x", day, n, n) }
+
+// nowGapFiles is a store with a closed tree and open topics that, together,
+// show the rare parts of now: a test decision; amends and amended by; a
+// decision replaced by two; a decision with no date; a waiting task with no
+// owner; a task with no id and no date; two tasks whose parents loop;
+// deferred tasks whose rechecks are all due; a page whose review came the day
+// before; topics with no home and with a home not in the tree; a topic whose
+// page path is a folder; a page with old "as of" lines and a replaced
+// citation, outside and inside the parts a cut keeps; a topic merged into
+// another; a tree value with an earlier name.
+func nowGapFiles() map[string]string {
+	settings := head3 + "fields:\n  next_review: {type: date, kinds: [device]}\nkinds:\n  device:\n    path: '{title}.md'\n" +
+		"paths:\n  'records/': {kind: record}\n  'pages/': {kind: page}\n  'lists/': {kind: list}\n  'tasks/': {kind: task}\n  'devices/': {kind: device}\n"
+	files := map[string]string{
+		settingsFile:     settings,
+		"lists/area.md":  "- home: The house. (was: house)\n- garden: The garden.\n",
+		"lists/owner.md": "- owner: The owner.\n- partner: The second.\n",
+	}
+	rec := func(day, n int, kind, extra, body string) string {
+		id := nowGapID(day, n)
+		files[recPath(id)] = recText(id, kind, extra, body)
+		return id
+	}
+	topic := func(day, n int, extra, desc string) { rec(day, n, "topic", extra, desc+"\n") }
+	topic(1, 1, "slug: nas\nunder: home", "The NAS in the office.")
+	topic(1, 2, "slug: loft", "The loft, not yet placed.")
+	topic(1, 3, "slug: shed\nunder: barn", "The shed by the barn.")
+	topic(1, 4, "slug: cellar\nunder: home", "The cellar.")
+	topic(1, 5, "slug: boiler\nunder: home", "The boiler.")
+	topic(1, 6, "slug: old-nas\nunder: home", "The NAS before the move.")
+	topic(2, 7, "slug: nas\nfrom: [old-nas]\nop: merge", "The NAS in the office, with the old one's history.")
+	decision := func(day, n int, extra, text string) string {
+		return rec(day, n, "decision", "topic: nas\n"+extra, text+sections)
+	}
+	decision(3, 8, "test: yes", "Try the new backup tool on a copy.")
+	base := decision(3, 9, "", "Keep two copies of every share.")
+	decision(4, 10, "amends: "+base, "Keep three copies of the photos share.")
+	split := decision(4, 11, "", "Spin the disks down at night.")
+	decision(5, 12, "replaces: "+split, "Never spin the disks down.")
+	decision(5, 13, "replaces: "+split, "Spin the disks down after an hour idle.")
+	undated := nowGapID(6, 14)
+	files[recPath(undated)] = "---\nid: " + undated + "\nkind: decision\nhost: nas\ntopic: nas\n---\nLabel every disk." + sections
+	task := func(path, head, body string) { files["tasks/"+path] = "---\n" + head + "---\n" + body }
+	task("2026-11-07 Ask the vendor.md", "id: "+nowGapID(7, 15)+"\ntopic: nas\nstate: waiting\n", "# Ask the vendor about the fan\n\n## Log\n")
+	task("Sort the cables.md", "topic: nas\n", "# Sort the cables\n\n## Log\n")
+	task("2026-11-08 First of a loop.md", "id: "+nowGapID(8, 16)+"\ntopic: nas\nparent: "+nowGapID(8, 17)+"\n", "# First of a loop\n\n## Log\n")
+	task("2026-11-08 Second of a loop.md", "id: "+nowGapID(8, 17)+"\ntopic: nas\nparent: "+nowGapID(8, 16)+"\n", "# Second of a loop\n\n## Log\n")
+	task("2026-11-09 Paint the loft.md", "id: "+nowGapID(9, 18)+"\ntopic: loft\nstate: deferred\nrecheck: 2026-11-30\n", "# Paint the loft\n\n## Log\n")
+	task("2026-11-09 Insulate the loft.md", "id: "+nowGapID(9, 19)+"\ntopic: loft\nstate: deferred\nrecheck: 2026-11-20\n", "# Insulate the loft\n\n## Log\n")
+	files["devices/NAS box.md"] = "---\nid: " + nowGapID(10, 20) + "\ntopic: nas\nnext_review: 2026-12-02\n---\n# NAS box\n"
+	files["pages/boiler.md"] = "# Boiler\n" + pointerHead + "boiler" + pointerTail + "\n\n## What it is\n" +
+		"- A gas boiler, serviced as of 2026-01-10.\n- Set up as decided in " + split + ".\n- Pressure 1.5 bar as of 2026-02-01.\n\n" +
+		"## Current setup\n- Runs from six to ten.\n\n## Rules and limits\n- Bleed the radiators each autumn (as of 2025-12-01).\n\n## Pitfalls\n- The pilot goes out in a draught.\n"
+	return files
+}
+
+// nowGapStatesFiles is a store whose states begin with doing, not todo, and
+// whose tree has a detail level: the first group is doing, a task in another
+// open state carries its state under a topic, and a decision reaches a part
+// through detail.
+func nowGapStatesFiles() map[string]string {
+	settings := head3 + "detail: true\ntree:\n  levels: [group, domain, part]\nstates:\n  - doing: open\n  - waiting: open\n  - done: closed-done\n" +
+		"paths:\n  'records/': {kind: record}\n  'pages/': {kind: page}\n  'lists/': {kind: list}\n  'tasks/': {kind: task}\n"
+	files := map[string]string{
+		settingsFile:     settings,
+		"lists/group.md": "- hardware: Boards and parts.\n\t- sensor: Sensor boards.\n\t\t- imu: Inertial sensors.\n\t\t- tof: Time-of-flight sensors.\n",
+		"lists/owner.md": "- owner: The owner.\n",
+	}
+	id := nowGapID(11, 1)
+	files[recPath(id)] = recText(id, "decision", "topic: sensor\ndetail: [imu]", "Sample the IMU at 200 Hz."+sections)
+	files["tasks/2026-11-12 Solder the header.md"] = "---\nid: " + nowGapID(12, 2) + "\ntopic: sensor\n---\n# Solder the header\n\n## Log\n"
+	files["tasks/2026-11-12 Wait for the boards.md"] = "---\nid: " + nowGapID(12, 3) + "\ntopic: sensor\nstate: waiting\nowner: owner\n---\n# Wait for the boards\n\n## Log\n"
+	files["tasks/2026-11-13 Ship the samples.md"] = "---\nid: " + nowGapID(13, 4) + "\ntopic: sensor\nstate: done\n---\n# Ship the samples\n\n## Log\n"
+	return files
+}

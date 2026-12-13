@@ -1,0 +1,9 @@
+#### stdout
+== network: the router, the switches and Wi-Fi  [area]
+
+Decisions in force (0):
+
+Open tasks (0):
+#### stderr
+5 format problems in 3 files; topictree check lists them.
+#### exit 0

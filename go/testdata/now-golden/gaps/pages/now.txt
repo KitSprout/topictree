@@ -1,0 +1,24 @@
+#### stdout
+todo (3)
+== nas (3)
+- (no id)  (no date)  page tasks/Sort the cables.md
+  Sort the cables
+- 20261108-090016-nas-0010  2026-11-08  page tasks/2026-11-08 First of a loop.md
+  First of a loop
+  - 20261108-090017-nas-0011  2026-11-08  page tasks/2026-11-08 Second of a loop.md
+    Second of a loop
+
+waiting (1)
+== (no owner) (1)
+- 20261107-090015-nas-000f  2026-11-07  page tasks/2026-11-07 Ask the vendor.md  nas
+  Ask the vendor about the fan
+
+deferred (2)
+== recheck due (2)
+- 20261109-090019-nas-0013  2026-11-09  page tasks/2026-11-09 Insulate the loft.md  loft  recheck 2026-11-20 (due)
+  Insulate the loft
+- 20261109-090018-nas-0012  2026-11-09  page tasks/2026-11-09 Paint the loft.md  loft  recheck 2026-11-30 (due)
+  Paint the loft
+#### stderr
+5 format problems in 5 files; topictree check lists them.
+#### exit 0

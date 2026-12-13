@@ -1,0 +1,18 @@
+#### stdout
+== shed: The shed by the barn.  [no home: 'barn' is not in the tree]
+
+Decisions in force (0):
+
+Open tasks (0):
+
+No page for shed yet. A page holds only how things are now, in this shape:
+  # <Title>
+  > Read this page through topictree now shed: the decisions in force shown there override it.
+  ## What it is
+  ## Current setup
+  ## Rules and limits
+  ## Pitfalls
+Write it at <store>/pages/shed.md, then run topictree checkin pages/shed.md --why '<one line>'.
+#### stderr
+5 format problems in 5 files; topictree check lists them.
+#### exit 0

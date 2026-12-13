@@ -1,0 +1,1 @@
+printf -- '- The second pool sits in the bottom bay.\n' >>"$1/pages/storage.md"

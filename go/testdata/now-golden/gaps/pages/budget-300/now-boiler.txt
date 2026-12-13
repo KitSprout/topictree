@@ -1,0 +1,27 @@
+#### stdout
+== boiler: The boiler.  [under home]
+
+Decisions in force (0):
+
+Open tasks (0):
+
+Page <store>/pages/boiler.md (not checked in yet). The decisions above override it.
+!! 1 line(s) of the page cite a decision that was replaced or is no longer in force, or an id that is not a record; 0 of them are in the parts shown below, marked [!! ...]; read the others in the page.
+!! 3 line(s) of the page carry an "as of" date more than 90 days old; 1 of them are in the parts shown below, marked [old ...]; read the others in the page. Check those values where they are read before relying on them, then update the page and check it in.
+
+(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/pages/boiler.md.)
+# Boiler
+## What it is
+## Current setup
+## Rules and limits
+## Pitfalls
+
+## Rules and limits
+- Bleed the radiators each autumn (as of 2025-12-01).  [old: as of 2025-12-01, 367 days]
+
+## Pitfalls
+- The pilot goes out in a draught.
+
+#### stderr
+5 format problems in 5 files; topictree check lists them.
+#### exit 0
