@@ -544,8 +544,11 @@ func cmdNow(args []string) {
 	if len(names) > 1 {
 		die("usage: topictree now [<topic>] [--json]")
 	}
+	// A topic given, even an empty one (a name the tree does not have), is
+	// asked about; only no topic at all lists every open task.
+	topic := len(names) == 1
 	name := ""
-	if len(names) == 1 {
+	if topic {
 		name = names[0]
 	}
 	if asJSON {
@@ -556,7 +559,7 @@ func cmdNow(args []string) {
 	sto := openReadNamed(name)
 	if asJSON {
 		var err error
-		if name == "" {
+		if !topic {
 			err = renderNowListJSON(std.out, sto.nowListOf(true))
 		} else {
 			err = renderNowTopicJSON(std.out, sto.nowTopicOf(name, true))
@@ -567,7 +570,7 @@ func cmdNow(args []string) {
 		// A failed write to standard output is left as find --json leaves it.
 		return
 	}
-	if name == "" {
+	if !topic {
 		sto.openTodos(std.out)
 		st.pagesNote(std.out)
 		return

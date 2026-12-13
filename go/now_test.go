@@ -781,8 +781,9 @@ func TestNowTopicJSONNulls(t *testing.T) {
 }
 
 // nowCmdRun runs cmdNow with args over a store written from files, as a
-// call would: say goes to standard output until the command moves it.
-func nowCmdRun(t *testing.T, files map[string]string, args ...string) (out, errOut *bytes.Buffer) {
+// call would: say goes to standard output until the command moves it. A
+// refusal is given back as its message, "" when there is none.
+func nowCmdRun(t *testing.T, files map[string]string, args ...string) (out, errOut *bytes.Buffer, refused string) {
 	t.Helper()
 	dir := storeIn(t, files)
 	nowGoldenEnv(t, dir)
@@ -791,11 +792,22 @@ func nowCmdRun(t *testing.T, files map[string]string, args ...string) (out, errO
 	oldState, oldStd := st, std
 	defer func() { st, std = oldState, oldStd }()
 	st, std = &State{copy: dir, ready: true}, output{out: out, err: errOut, say: out}
-	cmdNow(args)
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				e, ok := r.(exitErr)
+				if !ok {
+					panic(r)
+				}
+				refused = e.msg
+			}
+		}()
+		cmdNow(args)
+	}()
 	if std.say != io.Writer(out) {
 		t.Errorf("now %s left say moved", strings.Join(args, " "))
 	}
-	return out, errOut
+	return out, errOut, refused
 }
 
 // TestNowJSONCmd: now --json writes one document whole on standard output,
@@ -803,9 +815,14 @@ func nowCmdRun(t *testing.T, files map[string]string, args ...string) (out, errO
 // and say back where it was once the command returns.
 func TestNowJSONCmd(t *testing.T) {
 	files := nowGapMarksFiles()
+	// the text form is cut under the same budget
+	if out, _, refused := nowCmdRun(t, files, "pump"); refused != "" || strings.Contains(out.String(), files["pages/pump.md"]) ||
+		!strings.Contains(out.String(), "The whole page would make this output too long") {
+		t.Errorf("now pump under the budget is not cut (refused %q):\n%s", refused, out)
+	}
 	for _, args := range [][]string{{"pump", "--json"}, {"--json", "pump"}} {
-		out, errOut := nowCmdRun(t, files, args...)
-		if errOut.Len() != 0 || strings.Count(out.String(), "\n") != 1 {
+		out, errOut, refused := nowCmdRun(t, files, args...)
+		if refused != "" || errOut.Len() != 0 || strings.Count(out.String(), "\n") != 1 {
 			t.Fatalf("now %v: stdout %q, stderr %q", args, out, errOut)
 		}
 		checkNowTopicJSONKeys(t, out.Bytes())
@@ -820,9 +837,17 @@ func TestNowJSONCmd(t *testing.T) {
 			t.Errorf("now %v: form %q, page %+v", args, doc.Form, doc.Page)
 		}
 	}
-	out, errOut := nowCmdRun(t, files, "--json")
-	if errOut.Len() != 0 || strings.Count(out.String(), "\n") != 1 || !strings.HasPrefix(out.String(), `{"version":1,"form":"list",`) {
+	out, errOut, refused := nowCmdRun(t, files, "--json")
+	if refused != "" || errOut.Len() != 0 || strings.Count(out.String(), "\n") != 1 || !strings.HasPrefix(out.String(), `{"version":1,"form":"list",`) {
 		t.Fatalf("now --json: stdout %q, stderr %q", out, errOut)
 	}
 	checkNowListJSONKeys(t, out.Bytes())
+	// a refusal prints no document, and say is back all the same; an empty
+	// name is a name the tree does not have, in either form
+	for _, args := range [][]string{{"nosuch", "--json"}, {"", "--json"}, {""}} {
+		out, _, refused := nowCmdRun(t, files, args...)
+		if want := "'" + args[0] + "' is not in the store's tree; topictree topic list prints the tree."; refused != want || out.Len() != 0 {
+			t.Errorf("now %q: refused %q, stdout %q", args, refused, out)
+		}
+	}
 }
