@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -80,6 +81,7 @@ func TestNowGoldenSweep(t *testing.T) {
 				got := nowGoldenRun(t, dir, c.args)
 				checkNowGoldenFile(t, filepath.Join(want, c.file), got)
 			}
+			checkNowGoldenJSON(t, filepath.Join(want, nowGoldenJSONFile), nowGoldenJSON(t, dir))
 			// The second pass: the topics with a page, under a small budget.
 			t.Setenv("TT_BUDGET", nowGoldenBudget)
 			for _, c := range calls {
@@ -88,7 +90,7 @@ func TestNowGoldenSweep(t *testing.T) {
 					checkNowGoldenFile(t, filepath.Join(want, "budget-"+nowGoldenBudget, c.file), got)
 				}
 			}
-			nowGoldenStale(t, want, calls)
+			nowGoldenStale(t, want, append(calls, nowGoldenCall{file: nowGoldenJSONFile}))
 		})
 	}
 }
@@ -250,6 +252,50 @@ func nowGoldenPaths(dir, text string) string {
 	return strings.Join(lines, "\n")
 }
 
+// nowGoldenJSONFile is the golden of now's list as the JSON document,
+// beside the text one.
+const nowGoldenJSONFile = "now.json"
+
+// nowGoldenJSON renders now's list as the JSON document against the store
+// folder dir, through the builder and the JSON renderer: nothing reaches the
+// document from the command line yet.
+func nowGoldenJSON(t *testing.T, dir string) []byte {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	oldState, oldStd := st, std
+	defer func() { st, std = oldState, oldStd }()
+	st, std = &State{copy: dir, ready: true}, output{out: &out, err: &errOut, say: &out}
+	var b bytes.Buffer
+	renderNowListJSON(&b, openReadNamed("").nowListOf(true))
+	return b.Bytes()
+}
+
+// checkNowGoldenJSON checks that the document is one line with no space
+// outside its texts, with every key of its kind once and in order, and
+// compares it, indented, with its golden: indenting such a document is
+// undone by compacting it, so the comparison holds every byte.
+func checkNowGoldenJSON(t *testing.T, path string, got []byte) {
+	t.Helper()
+	line := bytes.TrimSuffix(got, []byte("\n"))
+	if !bytes.HasSuffix(got, []byte("\n")) || bytes.Contains(line, []byte("\n")) {
+		t.Fatalf("the document is not one line: %q", got)
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, line); err != nil {
+		t.Fatalf("the document does not read: %v", err)
+	}
+	if !bytes.Equal(compact.Bytes(), line) {
+		t.Errorf("the document has space outside its texts")
+	}
+	checkNowListJSONKeys(t, line)
+	var indented bytes.Buffer
+	if err := json.Indent(&indented, line, "", "  "); err != nil {
+		t.Fatal(err)
+	}
+	indented.WriteString("\n")
+	checkNowGoldenFile(t, path, indented.Bytes())
+}
+
 // checkNowGoldenFile compares a call's golden text with its file, or writes
 // the file under the switch.
 func checkNowGoldenFile(t *testing.T, path string, got []byte) {
@@ -316,6 +362,8 @@ func TestNowGoldenGaps(t *testing.T) {
 			for _, c := range calls {
 				checkNowGoldenFile(t, filepath.Join(want, c.file), nowGoldenRun(t, dir, c.args))
 			}
+			checkNowGoldenJSON(t, filepath.Join(want, nowGoldenJSONFile), nowGoldenJSON(t, dir))
+			calls = append(calls, nowGoldenCall{file: nowGoldenJSONFile})
 			var cut []nowGoldenCall
 			if fx.budget != "" {
 				t.Setenv("TT_BUDGET", fx.budget)

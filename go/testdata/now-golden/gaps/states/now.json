@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "form": "list",
+  "sync_stop": null,
+  "pages_edited": [],
+  "groups": [
+    {
+      "state": "doing",
+      "role": "first",
+      "count": 1,
+      "subgroups": [
+        {
+          "kind": "topic",
+          "name": "sensor",
+          "count": 1,
+          "items": [
+            {
+              "item": {
+                "id": "20261112-090002-nas-0002",
+                "id_stable": true,
+                "part": "page",
+                "kind": "task",
+                "path": "tasks/2026-11-12 Solder the header.md",
+                "parent_id": null,
+                "fingerprint": null,
+                "anchor": null,
+                "time": null,
+                "date": "2026-11-12",
+                "topic": "sensor",
+                "also": [],
+                "detail": [],
+                "under": null,
+                "related": null,
+                "names": null,
+                "slug": null,
+                "from": null,
+                "op": null,
+                "state": "doing",
+                "state_category": "open",
+                "owner": [],
+                "recheck": null,
+                "blocked_by": null,
+                "ref": null,
+                "replaces": null,
+                "amends": null,
+                "allow": null,
+                "page": null,
+                "replaced_by": null,
+                "host": null,
+                "session": null,
+                "job": null,
+                "test": null,
+                "fields": {},
+                "inherited": [],
+                "problems": [],
+                "text": null,
+                "after_close": null,
+                "closing": null
+              },
+              "title": "Solder the header",
+              "recheck_due": false,
+              "blocked_by_closed": false,
+              "open_boxes": [],
+              "children": []
+            }
+          ]
+        }
+      ],
+      "items": [],
+      "not_due": null
+    },
+    {
+      "state": "waiting",
+      "role": "waiting",
+      "count": 1,
+      "subgroups": [
+        {
+          "kind": "owner",
+          "name": "owner",
+          "count": 1,
+          "items": [
+            {
+              "item": {
+                "id": "20261112-090003-nas-0003",
+                "id_stable": true,
+                "part": "page",
+                "kind": "task",
+                "path": "tasks/2026-11-12 Wait for the boards.md",
+                "parent_id": null,
+                "fingerprint": null,
+                "anchor": null,
+                "time": null,
+                "date": "2026-11-12",
+                "topic": "sensor",
+                "also": [],
+                "detail": [],
+                "under": null,
+                "related": null,
+                "names": null,
+                "slug": null,
+                "from": null,
+                "op": null,
+                "state": "waiting",
+                "state_category": "open",
+                "owner": [
+                  "owner"
+                ],
+                "recheck": null,
+                "blocked_by": null,
+                "ref": null,
+                "replaces": null,
+                "amends": null,
+                "allow": null,
+                "page": null,
+                "replaced_by": null,
+                "host": null,
+                "session": null,
+                "job": null,
+                "test": null,
+                "fields": {},
+                "inherited": [],
+                "problems": [],
+                "text": null,
+                "after_close": null,
+                "closing": null
+              },
+              "title": "Wait for the boards",
+              "recheck_due": false,
+              "blocked_by_closed": false,
+              "open_boxes": [],
+              "children": []
+            }
+          ]
+        }
+      ],
+      "items": [],
+      "not_due": null
+    }
+  ]
+}

@@ -108,21 +108,33 @@ func (s *State) remoteRef() string { return "refs/remotes/origin/" + s.branch }
 
 // pagesNote: every call lists pages edited but not checked in.
 func (s *State) pagesNote(w io.Writer) {
-	if s.gitDir == "" {
-		return
+	paths, pages := s.pagesEdited()
+	var names []string
+	for _, p := range paths {
+		names = append(names, strings.TrimSuffix(strings.TrimPrefix(p, pages), ".md"))
 	}
-	_, pages := s.storeFolders()
+	if len(names) > 0 {
+		fmt.Fprintf(w, storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).\n"), strings.Join(names, " "), pages)
+	}
+}
+
+// pagesEdited gives the pages edited but not checked in, as paths from the
+// store folder, and the store's pages folder.
+func (s *State) pagesEdited() (paths []string, pages string) {
+	if s.gitDir == "" {
+		return nil, ""
+	}
+	_, pages = s.storeFolders()
 	if !s.folders3 {
-		return // settings without format: 3: unusable, refused by every command
+		return nil, pages // settings without format: 3: unusable, refused by every command
 	}
 	if pages == "" {
-		return // a format-3 store that gives no topic-pages folder
+		return nil, pages // a format-3 store that gives no topic-pages folder
 	}
 	out, err := git("-C", s.copy, "-c", "core.fsmonitor=false", "status", "--porcelain", "--no-renames", "--untracked-files=all", "-z", "--", strings.TrimSuffix(pages, "/"))
 	if err != nil || out == "" {
-		return
+		return nil, pages
 	}
-	var names []string
 	for _, e := range strings.Split(out, "\x00") {
 		if len(e) < 4 {
 			continue
@@ -131,11 +143,9 @@ func (s *State) pagesNote(w io.Writer) {
 		if s.folders3 && !strings.HasSuffix(p, ".md") {
 			continue // format 3: a file of the pages folder that is no page
 		}
-		names = append(names, strings.TrimSuffix(strings.TrimPrefix(p, pages), ".md"))
+		paths = append(paths, p)
 	}
-	if len(names) > 0 {
-		fmt.Fprintf(w, storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).\n"), strings.Join(names, " "), pages)
-	}
+	return paths, pages
 }
 
 // storeDirEnv is the program's own switch that names the folder a call

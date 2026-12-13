@@ -890,7 +890,7 @@ State.notes3:
     note: %s not taken in: this store folder's last sync stopped on a conflict in %s; topictree resolve sets aside what conflicts and takes the remote in.
     commit on the remote
     stopped, conflict in 
-State.pagesNote:
+State.pagesEdited:
     -C
     -c
     core.fsmonitor=false
@@ -902,6 +902,8 @@ State.pagesNote:
     --
     /
     \x00
+    .md
+State.pagesNote:
     .md
     Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).\n
      
@@ -1686,23 +1688,23 @@ Store.mustWrite:
     it
     %s; topictree check lists %s. Nothing written.
     .
-Store.openTodos:
+Store.nowListOf:
+    page
+    serial
+    value
     open
     todo
     waiting
     monitoring
     deferred
-      
-    page
-    == %s (%d)\n
-    deferred (%d): topictree find --state deferred lists them.\n
-    deferred (%d)\n== recheck due (%d)\n
-    == not due (%d): topictree find --state deferred lists them.\n
-    %s (%d)\n
-    ready to resume
-    (no owner)
-    blocked by an open item
-    No open tasks.
+    other
+    first
+    topic
+    due
+    ready
+    owner
+    no_owner
+    blocked
 Store.pageAlone:
     id
     page-id-twice
@@ -7692,6 +7694,44 @@ noteSilentStdin:
     topictree: note: stdin is open with nothing on it, so no text is read; pass </dev/null when there is no text, or the text through a quoted heredoc.\n
 noteStore:
     main
+nowBoxLines:
+      
+    - [ ] 
+      (
+    )
+nowLead:
+    (no id)
+    (no date)
+    - 
+      
+      page 
+     (closed)
+nowMarks:
+      [test]
+      [
+    ]
+      owner: 
+      recheck 
+     (due)
+      blocked by 
+     (closed)
+nowRowsJSON:
+    {"id":
+    ,"text":
+    ,"depth":
+    }
+    null
+    {"item":
+    ,"title":
+    ,"recheck_due":
+    ,"blocked_by_closed":
+    ,"open_boxes":[
+    ,
+    ],"children":
+    [
+    ]
+nowTopicText:
+    (no topic)
 numberClash.text:
     closed-cancelled
     closed-done
@@ -9994,6 +10034,45 @@ renameLine:
     now names it 
     now gives it no name, which makes it store main
     store %s's %s %s; topictree init --store %s --host %s renames it here (the folder stays where it is).
+renderNowListJSON:
+    null
+    topic
+    owner
+    {"kind":
+    ,"name":
+    ,"count":
+    ,"items":
+    }
+    deferred
+    {"state":
+    ,"role":
+    ,"subgroups":[
+    ,
+    ],"items":
+    ,"not_due":
+    {"version":1,"form":"list","sync_stop":
+    ,"pages_edited":
+    ,"groups":[
+    ]}
+renderNowListText:
+      
+    == %s (%d)\n
+    deferred
+    deferred (%d): topictree find --state deferred lists them.\n
+    deferred (%d)\n== recheck due (%d)\n
+    == not due (%d): topictree find --state deferred lists them.\n
+    %s (%d)\n
+    first
+    (no topic)
+    waiting
+    ready
+    ready to resume
+    owner
+    no_owner
+    (no owner)
+    blocked
+    blocked by an open item
+    No open tasks.
 renewShortCommands:
     <command> … works in the primary store
     <command> … works in store 
@@ -12493,6 +12572,9 @@ usage.go: encoding/json fmt os path/filepath slices strings time topictree/inter
 upgrade_hooks_upgradetest.go: errors fmt os topictree/internal/upgrade topictree/internal/userconf
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
+now.go: sort
+nowjson.go: fmt io strconv strings
+nowtext.go: fmt io strings
 findwhere.go: fmt math/big regexp slices strings
 format3.go: fmt go.yaml.in/yaml/v3 io os path/filepath regexp sort strings
 git.go: fmt strings time topictree/internal/gitrun
