@@ -8231,7 +8231,7 @@ plainCommit3:
 plainDir:
     /
     dir
-plainFile:
+plainFileErr:
     symlink
     %s is a symbolic link; only plain files belong in TopicTree
     not_a_file

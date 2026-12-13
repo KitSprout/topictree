@@ -594,8 +594,11 @@ func (s *State) leaksNote() {
 // link there: one that arrived from the remote (the ALERT names it) would
 // otherwise let a page show, or a check-in write into, whatever it points to.
 // It words what plainFileFacts finds.
-func plainFile(p string) error {
-	switch kind, at := plainFileFacts(p); kind {
+func plainFile(p string) error { return plainFileErr(plainFileFacts(p)) }
+
+// plainFileErr words what plainFileFacts found; nil when nothing is wrong.
+func plainFileErr(kind, at string) error {
+	switch kind {
 	case "symlink":
 		return fmt.Errorf("%s is a symbolic link; only plain files belong in TopicTree", at)
 	case "not_a_file":

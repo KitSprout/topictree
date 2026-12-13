@@ -753,7 +753,7 @@ func (sto *Store) nowTopicOf(name string, doc bool) nowTopic {
 	case pg == "":
 		pv.Kind = "none"
 	case kind != "":
-		pv.Kind, pv.Err, pv.ErrKind, pv.ErrPath = "not_plain", plainFile(pg).Error(), kind, at
+		pv.Kind, pv.Err, pv.ErrKind, pv.ErrPath = "not_plain", plainFileErr(kind, at).Error(), kind, at
 	case !exists(pg):
 		// A value of the tree may have a page; only a topic is asked for one.
 		pv.Kind, pv.Template = "missing", !node.Closed
