@@ -1,6 +1,6 @@
 #!/bin/sh
 # The full test matrix in docker, on any machine with docker: the unit tests,
-# and tests/test.sh, tests/cases.sh and the case runner's self-checks
+# and tests/cases.sh and the case runner's self-checks
 # (tests/cases-selftest.sh) under each Linux shell the project supports.
 #   unit        go vet (also for Windows) and go test -race, in the Go image
 #   dash        the Go image's /bin/sh (Debian's dash)
@@ -18,7 +18,7 @@
 # runs in containers of its own, all at once; -j is the case runners per shell
 # (default: the CPUs docker has, shared out among the shells). The logs,
 # summary.txt and the run folder of a failed suite
-# (<entry>-<test|cases|selftest>-run.tar) go to
+# (<entry>-<cases|selftest>-run.tar) go to
 # the log folder (default bin/matrix/<time>-<pid>/). Exits 0 only when every suite
 # passed. The busybox image is built once per version of its Dockerfile;
 # docker rmi topictree-tests-busybox:<tag> makes the next run build it anew.
@@ -134,8 +134,8 @@ say "matrix: logs in $LOGS"
 start=$(date +%s)
 elapsed() { echo "$(($(date +%s) - $1))s"; }
 
-# The binaries, built once in the Go image (all five: test.sh checks each);
-# the unit tests alone need none.
+# The binaries, built once in the Go image (all five: the case runner's
+# source check reads each); the unit tests alone need none.
 if [ "$shells" -gt 0 ]; then
 	mkdir "$SNAP/repo/bin"
 	t=$(date +%s)
@@ -200,7 +200,7 @@ run_as_user() { # <image> <log name> <TSH> <command line for sh -c>
 # One suite in a container of its own; its log, then one summary line. A
 # failed suite's run folder is kept in the log folder as <name>-run.tar (for
 # the self-checks, their scratch folder, kept under it).
-suite() { # <shell> <test|cases|selftest>
+suite() { # <shell> <cases|selftest>
 	case $1 in
 	dash) img=$GO_IMAGE tsh=sh ;;
 	bash) img=$GO_IMAGE tsh=bash ;;
@@ -210,14 +210,13 @@ suite() { # <shell> <test|cases|selftest>
 	case $2 in
 	cases) cmd="sh /repo/tests/cases.sh -j $J" ;;
 	selftest) cmd="TMPDIR=/tmp/run KEEP=1 sh /repo/tests/cases-selftest.sh" ;;
-	*) cmd="sh /repo/tests/test.sh" ;;
 	esac
 	name=$1-$2
 	t=$(date +%s)
 	run_as_user "$img" "$name" "$tsh" \
 		"mkdir /tmp/run && RUNBASE=/tmp/run $cmd; rc=\$?; [ \$rc = 0 ] || tar -C /tmp -cf \"/logs/\$NAME-run.tar\" run 2>/dev/null; exit \$rc"
 	rc=$?
-	result=$(grep -E '^(RESULT: |cases: |selftest: )[0-9]* passed' "$LOGS/$name.log" | tail -n 1)
+	result=$(grep -E '^(cases: |selftest: )[0-9]* passed' "$LOGS/$name.log" | tail -n 1)
 	if [ "$rc" = 0 ]; then
 		say "ok   $name ($(elapsed "$t")): ${result:-no result line}"
 	else
@@ -245,8 +244,6 @@ for s in "$@"; do
 		pids="$pids $!"
 		continue
 	fi
-	suite "$s" test &
-	pids="$pids $!"
 	suite "$s" cases &
 	pids="$pids $!"
 	suite "$s" selftest &

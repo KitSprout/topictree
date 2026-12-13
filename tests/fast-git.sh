@@ -1,4 +1,4 @@
-# Sourced by test.sh and cases.sh.
+# Sourced by cases.sh.
 # On macOS, /usr/bin/git is a shim that looks up the developer tools on every
 # call, and the suites call git about eighty times per case. When that shim is
 # the git found, the selected developer tools' own folder goes on PATH just

@@ -119,7 +119,8 @@
 # puts them back on a clean tree.
 set -u
 # topictree clears git's config variables for its own git, so the cases' git
-# must not see them either (see test.sh).
+# must not see them either: it would read and write another global config than
+# topictree does, possibly a real file that one of them names.
 unset GIT_CONFIG GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
 # Whose a commit is depends on the shell that makes it: the cases run outside an agent's shell and under no job's name, and a
 # case that needs one sets it (its env file, its scripts).

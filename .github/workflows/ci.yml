@@ -53,17 +53,6 @@ jobs:
           TT_TEST_013_BINARY="$scratch/bin/topictree-$(go env GOOS)-$(go env GOARCH)" go test -tags upgradetest -count=1 -run Real013 -v . | tee "$RUNNER_TEMP/real013.log"
           grep -q -- '--- PASS: TestE2ERollbackReal013' "$RUNNER_TEMP/real013.log"
 
-  script:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: '1.27.5'
-          cache-dependency-path: go/go.sum
-      - run: sh go/build.sh bin
-      - run: sh tests/test.sh
-
   # the case runner's own checks (tests/cases-selftest.sh), on small cases
   # they make in a temporary folder
   selftest:

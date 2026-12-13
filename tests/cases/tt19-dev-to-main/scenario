@@ -2,7 +2,11 @@ scenario_seed
 # The state the old suite had at section 19, which ran after section 30
 # there: sections 1 to 18 on copy A, the remote and the seed (prelude_s1,
 # prelude_s2_s9, prelude_s10_s12, prelude_s13_s15, prelude_s18). Sections 16,
-# 17 and 20 to 30 left nothing on copy A, the remote's main or the seed.
+# 17 and 20 to 30 left nothing on copy A, the remote's main or the seed. One
+# thing differs: there, sections 20 to 30 had pushed further commits to the
+# remote's dev before this section ran, so its first sync took them in; here
+# that sync takes in none. No check of the section reads those commits: S19a
+# and S19b read main, and S19c's refusal depends only on dev being rewound.
 prelude_s1
 prelude_s2_s9
 prelude_s10_s12

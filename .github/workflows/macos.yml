@@ -16,7 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  script:
+  # the unit tests and the case runner's self-checks
+  unit:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -31,9 +32,8 @@ jobs:
         working-directory: go
       - run: sh go/build.sh bin
       - run: sh tests/cases-selftest.sh
-      - run: sh tests/test.sh
 
-  # Four case shards and the script job: five jobs, the most macOS jobs a
+  # Four case shards and the unit job: five jobs, the most macOS jobs a
   # free account runs at once.
   cases:
     runs-on: macos-latest

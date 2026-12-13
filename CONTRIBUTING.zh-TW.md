@@ -39,7 +39,7 @@
 
 ## 發 pull request 前的檢查
 
-以 `main` 或整合分支（`feat/<name>`）為目標分支的 pull request，以及推送到 `main` 時，GitHub Actions 會在 Ubuntu 上執行 vet、啟用競態偵測的單元測試、腳本測試、案例測試主腳本的自我檢查和全部八組案例測試，在 Windows 上執行 vet 和所有單元測試（檢查 POSIX 專屬行為的測試會在該處跳過）。分組測試失敗時，執行資料夾會附在該次 workflow 的執行結果中。govulncheck 在同樣的時機、每週一和手動觸發時檢查 Go 模組和標準函式庫。macOS 上的測試只在合併到 `main` 後和手動觸發時執行。
+以 `main` 或整合分支（`feat/<name>`）為目標分支的 pull request，以及推送到 `main` 時，GitHub Actions 會在 Ubuntu 上執行 vet、啟用競態偵測的單元測試、案例測試主腳本的自我檢查和全部八組案例測試，在 Windows 上執行 vet 和所有單元測試（檢查 POSIX 專屬行為的測試會在該處跳過）。分組測試失敗時，執行資料夾會附在該次 workflow 的執行結果中。govulncheck 在同樣的時機、每週一和手動觸發時檢查 Go 模組和標準函式庫。macOS 上的測試只在合併到 `main` 後和手動觸發時執行。
 
 在 repository 根目錄、執行 `sh go/build.sh bin` 之後：
 
@@ -47,15 +47,14 @@
 |---|---|
 | vet 與單元測試 | `(cd go && go vet ./... && go test -race ./...)` |
 | surface 清單是最新的 | `(cd go && go test -run TestSurface .)`（依上述說明更新之後） |
-| 案例 | `sh tests/cases.sh -j 4`（全部案例，開發中可依名稱執行受影響的案例） |
+| 案例（建置產品頁需要 Python 3） | `sh tests/cases.sh -j 4`（全部案例，開發中可依名稱執行受影響的案例） |
 | 改到 `tests/cases.sh` 或 `tests/scenario-lib.sh` 時，案例測試主腳本本身 | `sh tests/cases-selftest.sh`，也在 `TSH=dash` 和 `TSH="bash --posix"` 下執行 |
-| 腳本測試（建置產品頁需要 Python 3） | `sh tests/test.sh` |
 | 產品頁變更時 | `python3 -B -m unittest discover -s site`，再建置（見 `site/README.md`）並打開兩個語言的頁面 |
-| 改到 shell 腳本時，換一個 shell | 用 `TSH=dash sh tests/test.sh` 測試啟動程式和安裝腳本，用 `TSH=dash sh tests/cases.sh` 測試案例的啟動程式 |
-| 改到 shell 腳本時，每一種 Linux shell（需要 docker） | `sh tests/matrix.sh`（單元測試跑一次；腳本測試在 dash、bash、`bash --posix` 和 busybox sh 下執行啟動程式和安裝腳本，案例在這些 shell 下執行啟動程式，案例測試主腳本的自我檢查則在這些 shell 下執行主腳本和啟動程式） |
+| 改到 shell 腳本時，換一個 shell | 用 `TSH=dash sh tests/cases.sh` 測試啟動程式和安裝腳本（`tt71-install-sh`） |
+| 改到 shell 腳本時，每一種 Linux shell（需要 docker） | `sh tests/matrix.sh`（單元測試跑一次；案例在 dash、bash、`bash --posix` 和 busybox sh 下執行啟動程式和安裝腳本，案例測試主腳本的自我檢查則在這些 shell 下執行主腳本和啟動程式） |
 | 沒有多餘空白 | `git diff --check origin/main...` |
 
-測試主腳本有變更時，直接用另一種 shell 執行（`dash tests/test.sh` 或 `dash tests/cases.sh`）。案例輔助腳本有變更時，用同一種 shell 搭配該腳本平時收到的引數直接執行。`TSH` 選擇執行啟動程式和安裝腳本的 shell。案例測試主腳本用 `sh` 執行輔助腳本與平行執行程式。
+測試主腳本有變更時，直接用另一種 shell 執行（`dash tests/cases.sh`）。案例輔助腳本有變更時，用同一種 shell 搭配該腳本平時收到的引數直接執行。`TSH` 選擇執行啟動程式和安裝腳本的 shell。案例測試主腳本用 `sh` 執行輔助腳本與平行執行程式。
 
 修改本來就要改變許多案例的輸出時，`UPDATE=1 sh tests/cases.sh [<case>…]` 會把新的輸出寫進它們的預期檔案；變更的結束碼、失敗的 `after` 腳本、真實路徑，以及每次執行都不同的輸出，它都拒絕寫入；對情境案例，它只在 `scenario.out` 新增 id，絕不刪除（細節見 `docs/development.zh-TW.md`）。要在乾淨的工作目錄上執行，絕不用來掩蓋還沒弄清楚原因的失敗。用 `git diff -U0 tests/cases | grep '^[-+][^-+]' | sort | uniq -c | sort -rn` 檢查差異，它把相同的變更行分組，讓例外的變更顯露出來，最後交給 CI 確認。
 
