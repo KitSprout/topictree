@@ -36,6 +36,7 @@ const (
 
 func nowGoldenDir(t *testing.T) string {
 	t.Helper()
+	nowGoldenWrite(t)
 	d, err := filepath.Abs(filepath.Join("testdata", "now-golden"))
 	if err != nil {
 		t.Fatal(err)
@@ -60,6 +61,7 @@ func TestNowGoldenSweep(t *testing.T) {
 	if len(names) == 0 {
 		t.Fatal("no example store under tests/stores")
 	}
+	nowGoldenFolders(t, goldens, names)
 	for _, store := range names {
 		t.Run(store, func(t *testing.T) {
 			from, err := filepath.Abs(filepath.Join(stores, store))
@@ -134,6 +136,34 @@ func nowGoldenCalls(t *testing.T, dir string) []nowGoldenCall {
 		calls = append(calls, c)
 	}
 	return calls
+}
+
+// nowGoldenWrite says whether the goldens are written rather than compared,
+// and fails the test when the switch is set in CI, so that a variable that
+// leaks into a CI job cannot rewrite them.
+func nowGoldenWrite(t *testing.T) bool {
+	t.Helper()
+	on := os.Getenv("TT_UPDATE_NOW_GOLDEN")
+	if on != "" && os.Getenv("CI") != "" {
+		t.Fatalf("TT_UPDATE_NOW_GOLDEN=%s is set in CI; the now goldens are written only by hand", on)
+	}
+	return on == "1"
+}
+
+// nowGoldenFolders fails on an entry of a goldens folder that is not the
+// folder of one of the stores the test runs: a store or fixture that is gone
+// would otherwise keep its goldens unread.
+func nowGoldenFolders(t *testing.T, root string, stores []string) {
+	t.Helper()
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !contains(stores, e.Name()) {
+			t.Errorf("golden %s belongs to no store of the test; remove it", filepath.Join(root, e.Name()))
+		}
+	}
 }
 
 // nowGoldenStale fails on a golden file of the folder that no call wrote: a
@@ -224,7 +254,7 @@ func nowGoldenPaths(dir, text string) string {
 // the file under the switch.
 func checkNowGoldenFile(t *testing.T, path string, got []byte) {
 	t.Helper()
-	if os.Getenv("TT_UPDATE_NOW_GOLDEN") == "1" {
+	if nowGoldenWrite(t) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -253,7 +283,7 @@ func checkNowGoldenFile(t *testing.T, path string, got []byte) {
 // the calls under a small budget.
 func TestNowGoldenGaps(t *testing.T) {
 	goldens := filepath.Join(nowGoldenDir(t), "gaps")
-	for _, fx := range []struct {
+	fixtures := []struct {
 		name    string
 		files   map[string]string
 		dirs    []string // folders made at a page's path
@@ -263,7 +293,13 @@ func TestNowGoldenGaps(t *testing.T) {
 	}{
 		{"pages", nowGapFiles(), []string{"pages/cellar.md"}, []string{"house", "old-nas"}, "300", []string{"boiler"}},
 		{"states", nowGapStatesFiles(), nil, nil, "", nil},
-	} {
+	}
+	var names []string
+	for _, fx := range fixtures {
+		names = append(names, fx.name)
+	}
+	nowGoldenFolders(t, goldens, names)
+	for _, fx := range fixtures {
 		t.Run(fx.name, func(t *testing.T) {
 			dir := storeIn(t, fx.files)
 			for _, d := range fx.dirs {
