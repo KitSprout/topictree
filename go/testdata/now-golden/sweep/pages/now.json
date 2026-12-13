@@ -67,6 +67,7 @@
                 "closing": null
               },
               "title": "UPS replacement",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": true,
@@ -140,6 +141,7 @@
                 "closing": null
               },
               "title": "2026-11-14",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": true,
@@ -201,6 +203,7 @@
                 "closing": null
               },
               "title": "2026-11-15",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": true,

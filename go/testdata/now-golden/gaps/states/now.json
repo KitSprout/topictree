@@ -58,6 +58,7 @@
                 "closing": null
               },
               "title": "Solder the header",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": false,
@@ -126,6 +127,7 @@
                 "closing": null
               },
               "title": "Wait for the boards",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": false,

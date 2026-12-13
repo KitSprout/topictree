@@ -76,6 +76,7 @@
           "closing": null
         },
         "title": "Fix the door",
+        "serial": "Q5",
         "recheck_due": false,
         "blocked_by_closed": false,
         "boxes_only": false,
@@ -147,6 +148,7 @@
           "closing": null
         },
         "title": "Call the plumber",
+        "serial": "Q6",
         "recheck_due": false,
         "blocked_by_closed": false,
         "boxes_only": false,

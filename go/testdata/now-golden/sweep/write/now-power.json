@@ -76,6 +76,7 @@
           "closing": null
         },
         "title": "Replace the battery",
+        "serial": null,
         "recheck_due": false,
         "blocked_by_closed": false,
         "boxes_only": false,

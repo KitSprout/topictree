@@ -378,7 +378,7 @@ func checkNowListJSONKeys(t *testing.T, doc []byte) { checkNowJSONKeys(t, doc, "
 func checkNowTopicJSONKeys(t *testing.T, doc []byte) { checkNowJSONKeys(t, doc, "topic_document") }
 
 // nowJSONRowKeys are the keys of a row, in order.
-var nowJSONRowKeys = []string{"item", "title", "recheck_due", "blocked_by_closed", "boxes_only", "open_boxes", "children"}
+var nowJSONRowKeys = []string{"item", "title", "serial", "recheck_due", "blocked_by_closed", "boxes_only", "open_boxes", "children"}
 
 func checkNowJSONKeys(t *testing.T, doc []byte, top string) {
 	t.Helper()

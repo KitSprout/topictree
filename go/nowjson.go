@@ -68,7 +68,11 @@ func nowRowJSON(r nowRow, topic bool, extra string) string {
 	for j, x := range r.Boxes {
 		boxes[j] = `{"id":` + jsonOr(x.ID) + `,"text":` + jsonText(x.Text) + `,"depth":` + strconv.Itoa(x.Depth) + `}`
 	}
-	s := `{"item":` + r.Item + `,"title":` + jsonText(r.Title) + `,"recheck_due":` + strconv.FormatBool(r.RecheckDue) +
+	serial := "null" // a task page's number, as the text leads its line with it
+	if r.HasSerial {
+		serial = jsonText(r.Serial)
+	}
+	s := `{"item":` + r.Item + `,"title":` + jsonText(r.Title) + `,"serial":` + serial + `,"recheck_due":` + strconv.FormatBool(r.RecheckDue) +
 		`,"blocked_by_closed":` + strconv.FormatBool(r.BlockedClosed) + `,"boxes_only":` + strconv.FormatBool(r.BoxesOnly) +
 		`,"open_boxes":[` + strings.Join(boxes, ",") + `],"children":` + nowRowsJSON(r.Children, topic) + extra
 	if topic {

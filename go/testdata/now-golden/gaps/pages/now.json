@@ -60,6 +60,7 @@
                 "closing": null
               },
               "title": "Sort the cables",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": false,
@@ -110,6 +111,7 @@
                 "closing": null
               },
               "title": "First of a loop",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": false,
@@ -159,6 +161,7 @@
                     "closing": null
                   },
                   "title": "Second of a loop",
+                  "serial": null,
                   "recheck_due": false,
                   "blocked_by_closed": false,
                   "boxes_only": false,
@@ -229,6 +232,7 @@
                 "closing": null
               },
               "title": "Ask the vendor about the fan",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": false,
@@ -295,6 +299,7 @@
                 "closing": null
               },
               "title": "Insulate the loft",
+              "serial": null,
               "recheck_due": true,
               "blocked_by_closed": false,
               "boxes_only": false,
@@ -345,6 +350,7 @@
                 "closing": null
               },
               "title": "Paint the loft",
+              "serial": null,
               "recheck_due": true,
               "blocked_by_closed": false,
               "boxes_only": false,

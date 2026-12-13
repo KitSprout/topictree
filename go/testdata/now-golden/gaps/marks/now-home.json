@@ -174,6 +174,7 @@
           "closing": null
         },
         "title": "Wait for the part",
+        "serial": null,
         "recheck_due": false,
         "blocked_by_closed": true,
         "boxes_only": false,
@@ -236,6 +237,7 @@
           "closing": null
         },
         "title": "Watch the defrost",
+        "serial": null,
         "recheck_due": true,
         "blocked_by_closed": false,
         "boxes_only": false,
@@ -285,6 +287,7 @@
               "closing": null
             },
             "title": "Watch the drain",
+            "serial": null,
             "recheck_due": false,
             "blocked_by_closed": false,
             "boxes_only": false,
@@ -345,6 +348,7 @@
           "closing": null
         },
         "title": "Wait for the defrost",
+        "serial": null,
         "recheck_due": false,
         "blocked_by_closed": false,
         "boxes_only": false,
@@ -401,6 +405,7 @@
           "closing": null
         },
         "title": "Repaint the casing",
+        "serial": null,
         "recheck_due": true,
         "blocked_by_closed": false,
         "boxes_only": false,
@@ -457,6 +462,7 @@
           "closing": null
         },
         "title": "Review the settings",
+        "serial": null,
         "recheck_due": false,
         "blocked_by_closed": false,
         "boxes_only": false,
@@ -506,6 +512,7 @@
               "closing": null
             },
             "title": "Review the timer",
+            "serial": null,
             "recheck_due": false,
             "blocked_by_closed": false,
             "boxes_only": false,
@@ -574,6 +581,7 @@
         "closing": null
       },
       "title": "Pump valve",
+      "serial": null,
       "recheck_due": false,
       "blocked_by_closed": false,
       "boxes_only": false,
@@ -635,6 +643,7 @@
         "closing": null
       },
       "title": "Pump unit",
+      "serial": null,
       "recheck_due": false,
       "blocked_by_closed": false,
       "boxes_only": false,

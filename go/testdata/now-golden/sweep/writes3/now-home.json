@@ -125,6 +125,7 @@
           "closing": null
         },
         "title": "nas",
+        "serial": null,
         "recheck_due": false,
         "blocked_by_closed": false,
         "boxes_only": true,
@@ -190,6 +191,7 @@
           "closing": null
         },
         "title": "Replace the filter",
+        "serial": null,
         "recheck_due": false,
         "blocked_by_closed": false,
         "boxes_only": false,

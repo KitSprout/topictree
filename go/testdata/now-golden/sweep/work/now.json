@@ -61,6 +61,7 @@
             "closing": null
           },
           "title": "Review the viewer's export format",
+          "serial": null,
           "recheck_due": false,
           "blocked_by_closed": false,
           "boxes_only": false,

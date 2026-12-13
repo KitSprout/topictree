@@ -67,6 +67,7 @@
           "closing": null
         },
         "title": "Paint the loft",
+        "serial": null,
         "recheck_due": true,
         "blocked_by_closed": false,
         "boxes_only": false,
@@ -121,6 +122,7 @@
           "closing": null
         },
         "title": "Insulate the loft",
+        "serial": null,
         "recheck_due": true,
         "blocked_by_closed": false,
         "boxes_only": false,

@@ -7709,8 +7709,10 @@ nowRowJSON:
     ,"text":
     ,"depth":
     }
+    null
     {"item":
     ,"title":
+    ,"serial":
     ,"recheck_due":
     ,"blocked_by_closed":
     ,"boxes_only":

@@ -63,6 +63,7 @@
                 "closing": null
               },
               "title": "Measure the signal in the office",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": false,
@@ -130,6 +131,7 @@
             "closing": null
           },
           "title": "Wait for the vendor's firmware for the UPS",
+          "serial": null,
           "recheck_due": true,
           "blocked_by_closed": false,
           "boxes_only": false,

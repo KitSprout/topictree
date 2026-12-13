@@ -58,6 +58,7 @@
                 "closing": null
               },
               "title": "Clean the gutters",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": false,
@@ -107,6 +108,7 @@
                     "closing": null
                   },
                   "title": "Borrow the long ladder",
+                  "serial": null,
                   "recheck_due": false,
                   "blocked_by_closed": false,
                   "boxes_only": false,
@@ -175,6 +177,7 @@
                 "closing": null
               },
               "title": "Paint the fence",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": true,
               "boxes_only": false,
@@ -235,6 +238,7 @@
                 "closing": null
               },
               "title": "Choose the roofer",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": false,
@@ -295,6 +299,7 @@
                 "closing": null
               },
               "title": "Choose the roofer",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": false,
@@ -347,6 +352,7 @@
                 "closing": null
               },
               "title": "Agree on the fence colour",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": false,
@@ -404,6 +410,7 @@
                 "closing": null
               },
               "title": "Seal the gutter joints",
+              "serial": null,
               "recheck_due": false,
               "blocked_by_closed": false,
               "boxes_only": false,
@@ -466,6 +473,7 @@
             "closing": null
           },
           "title": "Wait for the roofer's quote",
+          "serial": null,
           "recheck_due": true,
           "blocked_by_closed": false,
           "boxes_only": false,
@@ -516,6 +524,7 @@
             "closing": null
           },
           "title": "Watch whether the new post settles",
+          "serial": null,
           "recheck_due": false,
           "blocked_by_closed": false,
           "boxes_only": false,
