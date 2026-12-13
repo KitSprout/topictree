@@ -63,15 +63,9 @@
         "closing": null
       },
       "title": "Run the pump at 45 degrees.",
-      "recheck_due": false,
-      "blocked_by_closed": false,
-      "boxes_only": false,
-      "open_boxes": [],
-      "children": [],
       "statement": "Run the pump at 45 degrees.",
       "amended_by": [],
       "newer_than_page": false,
-      "inherited_from": null,
       "match": {
         "kind": "below",
         "topic": "pump"
@@ -121,15 +115,9 @@
         "closing": null
       },
       "title": "Defrost before seven.",
-      "recheck_due": false,
-      "blocked_by_closed": false,
-      "boxes_only": false,
-      "open_boxes": [],
-      "children": [],
       "statement": "Defrost before seven.",
       "amended_by": [],
       "newer_than_page": false,
-      "inherited_from": null,
       "match": {
         "kind": "below",
         "topic": "pump"

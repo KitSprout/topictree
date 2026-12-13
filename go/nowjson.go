@@ -112,8 +112,11 @@ func renderNowTopicJSON(w io.Writer, v nowTopic) error {
 	}
 	decisions := make([]string, len(v.Decisions))
 	for i, d := range v.Decisions {
-		decisions[i] = nowRowJSON(d.Row, true, `,"statement":`+jsonText(d.Statement)+`,"amended_by":`+list(d.AmendedBy)+
-			`,"newer_than_page":`+strconv.FormatBool(d.NewerThanPage)+`,"inherited_from":`+jsonOr(d.InheritedFrom))
+		// only what can apply to a decision: no task's keys, and the
+		// ancestor of an inherited one is its match's topic
+		decisions[i] = `{"item":` + d.Row.Item + `,"title":` + jsonText(d.Row.Title) + `,"statement":` + jsonText(d.Statement) +
+			`,"amended_by":` + list(d.AmendedBy) + `,"newer_than_page":` + strconv.FormatBool(d.NewerThanPage) +
+			`,"match":{"kind":` + jsonText(d.Row.Match.Kind) + `,"topic":` + jsonOr(d.Row.Match.Topic) + `}}`
 	}
 	reviews := make([]string, len(v.Reviews))
 	for i, p := range v.Reviews {

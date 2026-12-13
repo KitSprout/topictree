@@ -69,15 +69,9 @@
         "closing": null
       },
       "title": "Back up the NAS every night to the second pool and weekly off site.",
-      "recheck_due": false,
-      "blocked_by_closed": false,
-      "boxes_only": false,
-      "open_boxes": [],
-      "children": [],
       "statement": "Back up the NAS every night to the second pool and weekly off site.",
       "amended_by": [],
       "newer_than_page": false,
-      "inherited_from": null,
       "match": {
         "kind": "main",
         "topic": "nas-backup"

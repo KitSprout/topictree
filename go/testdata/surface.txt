@@ -10088,10 +10088,14 @@ renderNowTopicJSON:
     ,"was":
     {"id":
     ,"replaced_by":
+    {"item":
+    ,"title":
     ,"statement":
     ,"amended_by":
     ,"newer_than_page":
-    ,"inherited_from":
+    ,"match":{"kind":
+    ,"topic":
+    }}
     ,"review_date":
     ,"days_due":
     not_plain
@@ -10117,7 +10121,6 @@ renderNowTopicJSON:
     {"version":1,"form":"topic","sync_stop":
     ,"pages_edited":
     ,"alias":
-    ,"topic":
     ,"conflicts":[
     ],"decisions":[
     ],"open_tasks":{"count":

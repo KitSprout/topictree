@@ -498,7 +498,6 @@ type nowDecision struct {
 	Amends        string   // the decision it amends, when the store has it
 	AmendedBy     []string // the decisions in force that amend it
 	NewerThanPage bool     // recorded after the page's last check-in
-	InheritedFrom string   // the ancestor it is filed on, "" for none
 }
 
 // nowReview is a page whose review date has come.
@@ -641,9 +640,6 @@ func (sto *Store) nowTopicOf(name string, doc bool) nowTopic {
 		row := rw.row(d.it, false)
 		row.Match = d.m
 		dec := nowDecision{Row: row, NewerThanPage: pt != "" && r.order > pt, AmendedBy: append([]string(nil), amendments[r]...)}
-		if d.m.Kind == "inherited" {
-			dec.InheritedFrom = d.m.Topic
-		}
 		if a := c.amended(r); a != nil {
 			dec.Amends = a.ID
 		}

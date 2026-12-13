@@ -77,15 +77,9 @@
         "closing": null
       },
       "title": "Try the new backup tool on a copy.",
-      "recheck_due": false,
-      "blocked_by_closed": false,
-      "boxes_only": false,
-      "open_boxes": [],
-      "children": [],
       "statement": "Try the new backup tool on a copy.",
       "amended_by": [],
       "newer_than_page": false,
-      "inherited_from": null,
       "match": {
         "kind": "below",
         "topic": "nas"
@@ -135,17 +129,11 @@
         "closing": null
       },
       "title": "Keep two copies of every share.",
-      "recheck_due": false,
-      "blocked_by_closed": false,
-      "boxes_only": false,
-      "open_boxes": [],
-      "children": [],
       "statement": "Keep two copies of every share.",
       "amended_by": [
         "20261104-090010-nas-000a"
       ],
       "newer_than_page": false,
-      "inherited_from": null,
       "match": {
         "kind": "below",
         "topic": "nas"
@@ -195,15 +183,9 @@
         "closing": null
       },
       "title": "Keep three copies of the photos share.",
-      "recheck_due": false,
-      "blocked_by_closed": false,
-      "boxes_only": false,
-      "open_boxes": [],
-      "children": [],
       "statement": "Keep three copies of the photos share.",
       "amended_by": [],
       "newer_than_page": false,
-      "inherited_from": null,
       "match": {
         "kind": "below",
         "topic": "nas"
@@ -253,15 +235,9 @@
         "closing": null
       },
       "title": "Never spin the disks down.",
-      "recheck_due": false,
-      "blocked_by_closed": false,
-      "boxes_only": false,
-      "open_boxes": [],
-      "children": [],
       "statement": "Never spin the disks down.",
       "amended_by": [],
       "newer_than_page": false,
-      "inherited_from": null,
       "match": {
         "kind": "below",
         "topic": "nas"
@@ -311,15 +287,9 @@
         "closing": null
       },
       "title": "Spin the disks down after an hour idle.",
-      "recheck_due": false,
-      "blocked_by_closed": false,
-      "boxes_only": false,
-      "open_boxes": [],
-      "children": [],
       "statement": "Spin the disks down after an hour idle.",
       "amended_by": [],
       "newer_than_page": false,
-      "inherited_from": null,
       "match": {
         "kind": "below",
         "topic": "nas"
@@ -371,15 +341,9 @@
         "closing": null
       },
       "title": "Label every disk.",
-      "recheck_due": false,
-      "blocked_by_closed": false,
-      "boxes_only": false,
-      "open_boxes": [],
-      "children": [],
       "statement": "Label every disk.",
       "amended_by": [],
       "newer_than_page": false,
-      "inherited_from": null,
       "match": {
         "kind": "below",
         "topic": "nas"

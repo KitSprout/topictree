@@ -65,15 +65,9 @@
         "closing": null
       },
       "title": "Sample the IMU at 200 Hz.",
-      "recheck_due": false,
-      "blocked_by_closed": false,
-      "boxes_only": false,
-      "open_boxes": [],
-      "children": [],
       "statement": "Sample the IMU at 200 Hz.",
       "amended_by": [],
       "newer_than_page": false,
-      "inherited_from": null,
       "match": {
         "kind": "main",
         "topic": "sensor"

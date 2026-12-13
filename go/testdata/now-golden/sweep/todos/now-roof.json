@@ -63,15 +63,9 @@
         "closing": null
       },
       "title": "Work on the house is planned a season ahead.",
-      "recheck_due": false,
-      "blocked_by_closed": false,
-      "boxes_only": false,
-      "open_boxes": [],
-      "children": [],
       "statement": "Work on the house is planned a season ahead.",
       "amended_by": [],
       "newer_than_page": false,
-      "inherited_from": "house",
       "match": {
         "kind": "inherited",
         "topic": "house"

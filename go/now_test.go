@@ -404,7 +404,7 @@ func checkNowJSONKeys(t *testing.T, doc []byte, top string) {
 		"alias":      {"kind", "from", "to"},
 		"topic":      {"name", "description", "closed", "retired", "level", "under", "no_home", "no_home_value", "also", "names", "was"},
 		"conflict":   {"id", "replaced_by"},
-		"decision":   row("statement", "amended_by", "newer_than_page", "inherited_from", "match"),
+		"decision":   {"item", "title", "statement", "amended_by", "newer_than_page", "match"},
 		"topic_row":  row("match"),
 		"review":     row("review_date", "days_due", "match"),
 		"open_tasks": {"count", "records", "pages"},
@@ -427,7 +427,8 @@ func checkNowJSONKeys(t *testing.T, doc []byte, top string) {
 		"row.item": "item", "topic_document.alias": "alias", "topic_document.topic": "topic", "topic_document.open_tasks": "open_tasks",
 		"topic_document.page": "page", "document.sync_stop": "sync_stop", "topic_document.sync_stop": "sync_stop",
 	}
-	for _, kind := range []string{"decision", "topic_row", "review"} {
+	objects["decision.item"], objects["decision.match"] = "item", "match"
+	for _, kind := range []string{"topic_row", "review"} {
 		lists[kind+".children"], lists[kind+".open_boxes"], objects[kind+".item"], objects[kind+".match"] = "topic_row", "box", "item", "match"
 	}
 	lists["decision.amended_by"] = "texts"
@@ -530,7 +531,7 @@ func TestNowTopicBuilds(t *testing.T) {
 		if !reflect.DeepEqual(base.AmendedBy, []string{nowGapID(4, 10)}) || amend.Amends != nowGapID(3, 9) || base.Amends != "" {
 			t.Errorf("amendments: base %+v, amendment %+v", base, amend)
 		}
-		if d := v.Decisions[0]; !d.Row.Test || d.Row.Match != (nowMatch{Kind: "main", Topic: "nas"}) || d.InheritedFrom != "" ||
+		if d := v.Decisions[0]; !d.Row.Test || d.Row.Match != (nowMatch{Kind: "main", Topic: "nas"}) ||
 			d.Statement != "Try the new backup tool on a copy." {
 			t.Errorf("first decision: %+v", d)
 		}
@@ -593,7 +594,7 @@ func TestNowTopicBuilds(t *testing.T) {
 	})
 	t.Run("an inherited decision", func(t *testing.T) {
 		v := nowTopicView(t, nowGapStatesFiles(), nil, "tof", false)
-		if len(v.Decisions) != 1 || v.Decisions[0].InheritedFrom != "sensor" || v.Decisions[0].Row.Match != (nowMatch{Kind: "inherited", Topic: "sensor"}) {
+		if len(v.Decisions) != 1 || v.Decisions[0].Row.Match != (nowMatch{Kind: "inherited", Topic: "sensor"}) {
 			t.Errorf("decisions: %+v", v.Decisions)
 		}
 		if v.Node.Level != "part" {
