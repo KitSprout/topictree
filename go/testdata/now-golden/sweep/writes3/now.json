@@ -65,6 +65,7 @@
               "title": "nas",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": true,
               "open_boxes": [
                 {
                   "id": "20261101-080000-nas-0004/x/1fce9834",
@@ -125,6 +126,7 @@
               "title": "Replace the filter",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             }

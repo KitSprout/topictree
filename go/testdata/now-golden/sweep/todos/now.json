@@ -60,6 +60,7 @@
               "title": "Clean the gutters",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": [
                 {
@@ -108,6 +109,7 @@
                   "title": "Borrow the long ladder",
                   "recheck_due": false,
                   "blocked_by_closed": false,
+                  "boxes_only": false,
                   "open_boxes": [],
                   "children": []
                 }
@@ -175,6 +177,7 @@
               "title": "Paint the fence",
               "recheck_due": false,
               "blocked_by_closed": true,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             }
@@ -234,6 +237,7 @@
               "title": "Choose the roofer",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             }
@@ -293,6 +297,7 @@
               "title": "Choose the roofer",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             },
@@ -344,6 +349,7 @@
               "title": "Agree on the fence colour",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             }
@@ -400,6 +406,7 @@
               "title": "Seal the gutter joints",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             }
@@ -461,6 +468,7 @@
           "title": "Wait for the roofer's quote",
           "recheck_due": true,
           "blocked_by_closed": false,
+          "boxes_only": false,
           "open_boxes": [],
           "children": []
         },
@@ -510,6 +518,7 @@
           "title": "Watch whether the new post settles",
           "recheck_due": false,
           "blocked_by_closed": false,
+          "boxes_only": false,
           "open_boxes": [],
           "children": []
         }

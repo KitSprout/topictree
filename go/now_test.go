@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -370,8 +371,16 @@ func nowJSONRead(d *json.Decoder) (any, error) {
 }
 
 // checkNowListJSONKeys walks the whole list document: every object has no
-// key twice and exactly the keys of its kind, in order.
-func checkNowListJSONKeys(t *testing.T, doc []byte) {
+// key twice and exactly the keys of its kind, in order; a list is never null.
+func checkNowListJSONKeys(t *testing.T, doc []byte) { checkNowJSONKeys(t, doc, "document") }
+
+// checkNowTopicJSONKeys walks the whole document of now <topic> the same way.
+func checkNowTopicJSONKeys(t *testing.T, doc []byte) { checkNowJSONKeys(t, doc, "topic_document") }
+
+// nowJSONRowKeys are the keys of a row, in order.
+var nowJSONRowKeys = []string{"item", "title", "recheck_due", "blocked_by_closed", "boxes_only", "open_boxes", "children"}
+
+func checkNowJSONKeys(t *testing.T, doc []byte, top string) {
 	t.Helper()
 	d := json.NewDecoder(bytes.NewReader(doc))
 	d.UseNumber()
@@ -382,31 +391,55 @@ func checkNowListJSONKeys(t *testing.T, doc []byte) {
 	if _, err := d.Token(); err != io.EOF {
 		t.Fatalf("more than one value in the document: %v", err)
 	}
+	row := func(more ...string) []string { return append(append([]string{}, nowJSONRowKeys...), more...) }
 	keys := map[string][]string{
 		"document": {"version", "form", "sync_stop", "pages_edited", "groups"},
 		"group":    {"state", "role", "count", "subgroups", "items", "not_due"},
 		"subgroup": {"kind", "name", "count", "items"},
-		"row":      {"item", "title", "recheck_due", "blocked_by_closed", "open_boxes", "children"},
+		"row":      row(),
 		"box":      {"id", "text", "depth"},
 		"item":     append(append([]string{}, itemKeys...), "after_close", "closing"),
+		"topic_document": {"version", "form", "sync_stop", "pages_edited", "alias", "topic", "conflicts", "decisions",
+			"open_tasks", "reviews", "page"},
+		"alias":      {"kind", "from", "to"},
+		"topic":      {"name", "description", "closed", "retired", "level", "under", "no_home", "also", "names", "was"},
+		"conflict":   {"id", "replaced_by"},
+		"decision":   row("statement", "amended_by", "newer_than_page", "inherited_from", "match"),
+		"topic_row":  row("match"),
+		"review":     row("review_date", "days_due", "match"),
+		"open_tasks": {"count", "records", "pages"},
+		"match":      {"kind", "topic"},
+		"page":       {"kind", "path", "error", "template", "checked_in", "dirty", "newer_decisions", "newer_notes", "text", "marks"},
+		"mark":       {"line", "kind", "cites", "date", "days"},
+		"cite":       {"id", "problem", "replaced_by"},
 	}
+	// what each key of a kind holds: a list of objects of a kind, a list of
+	// texts ("texts"), or one object of a kind
+	lists := map[string]string{
+		"document.groups": "group", "document.pages_edited": "texts", "group.subgroups": "subgroup", "group.items": "row",
+		"subgroup.items": "row", "row.children": "row", "row.open_boxes": "box",
+		"topic_document.pages_edited": "texts", "topic_document.conflicts": "conflict", "topic_document.decisions": "decision",
+		"topic_document.reviews": "review", "topic.also": "texts", "topic.names": "texts", "topic.was": "texts",
+		"conflict.replaced_by": "texts", "open_tasks.records": "topic_row", "open_tasks.pages": "topic_row",
+		"page.marks": "mark", "mark.cites": "cite", "cite.replaced_by": "texts",
+	}
+	objects := map[string]string{
+		"row.item": "item", "topic_document.alias": "alias", "topic_document.topic": "topic", "topic_document.open_tasks": "open_tasks",
+		"topic_document.page": "page", "document.sync_stop": "sync_stop", "topic_document.sync_stop": "sync_stop",
+	}
+	for _, kind := range []string{"decision", "topic_row", "review"} {
+		lists[kind+".children"], lists[kind+".open_boxes"], objects[kind+".item"], objects[kind+".match"] = "topic_row", "box", "item", "match"
+	}
+	lists["decision.amended_by"] = "texts"
 	var check func(v any, kind, at string)
-	list := func(v any, kind, at string) {
-		a, ok := v.([]any)
-		if !ok {
-			t.Errorf("%s is not a list", at) // null included: a list is [] when empty
-			return
-		}
-		for i, x := range a {
-			check(x, kind, fmt.Sprintf("%s[%d]", at, i))
-		}
-	}
 	check = func(v any, kind, at string) {
 		o, ok := v.(*nowJSONObject)
 		if !ok {
-			if kind == "item" && v == nil {
+			switch {
+			case kind == "item" && v == nil:
 				t.Errorf("%s: a row has no find object", at)
-			} else if kind != "sync_stop" {
+			case (kind == "sync_stop" || kind == "alias") && v == nil:
+			default:
 				t.Errorf("%s is not an object", at)
 			}
 			return
@@ -423,33 +456,286 @@ func checkNowListJSONKeys(t *testing.T, doc []byte) {
 		}
 		for i, k := range o.keys {
 			sub := at + "." + k
-			switch {
-			case kind == "document" && k == "groups":
-				list(o.vals[i], "group", sub)
-			case kind == "document" && k == "sync_stop":
-				check(o.vals[i], "sync_stop", sub)
-			case kind == "group" && k == "subgroups":
-				list(o.vals[i], "subgroup", sub)
-			case (kind == "group" || kind == "subgroup") && k == "items", kind == "row" && k == "children":
-				list(o.vals[i], "row", sub)
-			case kind == "row" && k == "open_boxes":
-				list(o.vals[i], "box", sub)
-			case kind == "row" && k == "item":
-				check(o.vals[i], "item", sub)
-			default:
-				// any other object (a field's value, the sync stop's) is
-				// checked for duplicates only
-				if x, ok := o.vals[i].(*nowJSONObject); ok {
-					check(x, "other", sub)
-				} else if a, ok := o.vals[i].([]any); ok {
-					for j, y := range a {
-						if x, ok := y.(*nowJSONObject); ok {
-							check(x, "other", fmt.Sprintf("%s[%d]", sub, j))
+			if el, ok := lists[kind+"."+k]; ok {
+				a, ok := o.vals[i].([]any)
+				if !ok {
+					t.Errorf("%s is not a list", sub) // null included: a list is [] when empty
+					continue
+				}
+				for j, x := range a {
+					if el == "texts" {
+						if _, ok := x.(string); !ok {
+							t.Errorf("%s[%d] is not a text", sub, j)
 						}
+						continue
+					}
+					check(x, el, fmt.Sprintf("%s[%d]", sub, j))
+				}
+				continue
+			}
+			if el, ok := objects[kind+"."+k]; ok {
+				check(o.vals[i], el, sub)
+				continue
+			}
+			// any other object (a field's value, the sync stop's) is checked
+			// for duplicates only
+			if x, ok := o.vals[i].(*nowJSONObject); ok {
+				check(x, "other", sub)
+			} else if a, ok := o.vals[i].([]any); ok {
+				for j, y := range a {
+					if x, ok := y.(*nowJSONObject); ok {
+						check(x, "other", fmt.Sprintf("%s[%d]", sub, j))
 					}
 				}
 			}
 		}
 	}
-	check(v, "document", "document")
+	check(v, top, "document")
+}
+
+// nowTopicView builds the view of now <name> over a store written from
+// files, at nowGoldenNow, with no git; dirs are folders made at a page's
+// path.
+func nowTopicView(t *testing.T, files map[string]string, dirs []string, name string, doc bool) nowTopic {
+	t.Helper()
+	dir := storeIn(t, files)
+	for _, d := range dirs {
+		if err := os.MkdirAll(filepath.Join(dir, filepath.FromSlash(d), "inside"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nowGoldenEnv(t, dir)
+	var out, errOut bytes.Buffer
+	oldState, oldStd := st, std
+	defer func() { st, std = oldState, oldStd }()
+	st, std = &State{copy: dir, ready: true}, output{out: &out, err: &errOut, say: &out}
+	v := openReadNamed(name).nowTopicOf(name, doc)
+	if out.Len() != 0 {
+		t.Errorf("building the view of now %s wrote %q", name, out.String())
+	}
+	return v
+}
+
+func TestNowTopicBuilds(t *testing.T) {
+	cellar := []string{"pages/cellar.md"}
+	t.Run("conflict, amendments, missing page with the template", func(t *testing.T) {
+		v := nowTopicView(t, nowGapFiles(), cellar, "nas", false)
+		if want := []nowConflict{{ID: nowGapID(4, 11), ReplacedBy: []string{nowGapID(5, 12), nowGapID(5, 13)}}}; !reflect.DeepEqual(v.Conflicts, want) {
+			t.Errorf("conflicts: got %+v, want %+v", v.Conflicts, want)
+		}
+		if len(v.Decisions) != 6 {
+			t.Fatalf("%d decisions in force, want 6", len(v.Decisions))
+		}
+		base, amend := v.Decisions[1], v.Decisions[2]
+		if !reflect.DeepEqual(base.AmendedBy, []string{nowGapID(4, 10)}) || amend.Amends != nowGapID(3, 9) || base.Amends != "" {
+			t.Errorf("amendments: base %+v, amendment %+v", base, amend)
+		}
+		if d := v.Decisions[0]; !d.Row.Test || d.Row.Match != (nowMatch{Kind: "main", Topic: "nas"}) || d.InheritedFrom != "" ||
+			d.Statement != "Try the new backup tool on a copy." {
+			t.Errorf("first decision: %+v", d)
+		}
+		if v.Alias.Kind != "" || v.Node.Under != "home" || v.Node.NoHome || !reflect.DeepEqual(v.Node.Was, []string{"old-nas"}) {
+			t.Errorf("node %+v, alias %+v", v.Node, v.Alias)
+		}
+		if v.OpenCount != 4 || len(v.Pages) != 3 || len(v.Pages[2].Children) != 1 || len(v.Records) != 0 {
+			t.Errorf("open tasks: count %d, pages %s, records %d", v.OpenCount, nowRowIDs(v.Pages), len(v.Records))
+		}
+		if len(v.Reviews) != 1 || v.Reviews[0].Date != "2026-12-02" || v.Reviews[0].DaysDue != 1 {
+			t.Errorf("reviews: %+v", v.Reviews)
+		}
+		if p := v.Page; p.Kind != "missing" || !p.Template || p.Path != "pages/nas.md" || p.Text != "" || p.CheckedIn != "" {
+			t.Errorf("page: %+v", p)
+		}
+	})
+	t.Run("alias and closed value, missing page without the template", func(t *testing.T) {
+		v := nowTopicView(t, nowGapFiles(), cellar, "house", false)
+		if v.Alias != (nowAlias{Kind: "renamed", From: "house", To: "home"}) {
+			t.Errorf("alias: %+v", v.Alias)
+		}
+		if n := v.Node; !n.Closed || n.Level != "area" || n.Under != "" || n.NoHome || !reflect.DeepEqual(n.Was, []string{"house"}) {
+			t.Errorf("node: %+v", n)
+		}
+		if p := v.Page; p.Kind != "missing" || p.Template {
+			t.Errorf("page: %+v", p)
+		}
+		if v.Decisions[0].Row.Match != (nowMatch{Kind: "below", Topic: "nas"}) {
+			t.Errorf("match: %+v", v.Decisions[0].Row.Match)
+		}
+		if m := nowTopicView(t, nowGapFiles(), cellar, "old-nas", false).Alias; m != (nowAlias{Kind: "merged", From: "old-nas", To: "nas"}) {
+			t.Errorf("merged alias: %+v", m)
+		}
+	})
+	t.Run("a page that cites a replaced decision and old dates", func(t *testing.T) {
+		v := nowTopicView(t, nowGapFiles(), cellar, "boiler", false)
+		want := []nowMark{
+			{Line: 5, Kind: "old_as_of", Date: "2026-01-10", Days: 327},
+			{Line: 6, Kind: "replaced_citation", Cites: []nowCite{{ID: nowGapID(4, 11), Problem: "replaced", ReplacedBy: []string{nowGapID(5, 12), nowGapID(5, 13)}}}},
+			{Line: 7, Kind: "old_as_of", Date: "2026-02-01", Days: 305},
+			{Line: 13, Kind: "old_as_of", Date: "2025-12-01", Days: 367},
+		}
+		if p := v.Page; p.Kind != "shown" || !reflect.DeepEqual(p.Marks, want) || !strings.HasPrefix(p.Text, "# Boiler\n") || p.CheckedIn != "" || p.Dirty {
+			t.Errorf("page: %+v\nwant marks %+v", p, want)
+		}
+	})
+	t.Run("a path that is no plain file", func(t *testing.T) {
+		p := nowTopicView(t, nowGapFiles(), cellar, "cellar", false).Page
+		if p.Kind != "not_plain" || !strings.Contains(p.Err, "is not a plain file") {
+			t.Errorf("page: %+v", p)
+		}
+	})
+	t.Run("no home", func(t *testing.T) {
+		if n := nowTopicView(t, nowGapFiles(), cellar, "loft", false).Node; !n.NoHome || n.UnderRaw != "" || n.Under != "" {
+			t.Errorf("loft: %+v", n)
+		}
+		if n := nowTopicView(t, nowGapFiles(), cellar, "shed", false).Node; !n.NoHome || n.UnderRaw != "barn" {
+			t.Errorf("shed: %+v", n)
+		}
+	})
+	t.Run("an inherited decision", func(t *testing.T) {
+		v := nowTopicView(t, nowGapStatesFiles(), nil, "tof", false)
+		if len(v.Decisions) != 1 || v.Decisions[0].InheritedFrom != "sensor" || v.Decisions[0].Row.Match != (nowMatch{Kind: "inherited", Topic: "sensor"}) {
+			t.Errorf("decisions: %+v", v.Decisions)
+		}
+		if v.Node.Level != "part" {
+			t.Errorf("level %q", v.Node.Level)
+		}
+	})
+	t.Run("a page checked in, with decisions and notes since", func(t *testing.T) {
+		v := nowTopicView(t, nowGapMarksFiles(), nil, "pump", false)
+		if p := v.Page; p.Kind != "shown" || p.CheckedIn != "2026-11-15" || p.NewerDecisions != 1 || p.NewerNotes != 1 || p.Dirty || len(p.Marks) != 0 {
+			t.Errorf("page: %+v", p)
+		}
+		if len(v.Decisions) != 2 || v.Decisions[0].NewerThanPage || !v.Decisions[1].NewerThanPage {
+			t.Errorf("decisions: %+v", v.Decisions)
+		}
+		waiting := v.Pages[0]
+		if waiting.BoxesOnly || len(waiting.Boxes) != 1 || !waiting.BlockedClosed || !reflect.DeepEqual(waiting.Owners, []string{"partner"}) {
+			t.Errorf("the waiting task: %+v", waiting)
+		}
+		if len(v.Reviews) != 2 || v.Reviews[0].DaysDue != 13 || v.Reviews[1].DaysDue != 0 {
+			t.Errorf("reviews: %+v", v.Reviews)
+		}
+	})
+	t.Run("no pages folder", func(t *testing.T) {
+		files := nowGapStatesFiles()
+		files[settingsFile] = strings.Replace(files[settingsFile], "  'pages/': {kind: page}\n", "", 1)
+		if p := nowTopicView(t, files, nil, "sensor", false).Page; p.Kind != "none" || p.Path != "" || p.Abs != "" {
+			t.Errorf("page: %+v", p)
+		}
+	})
+}
+
+// nowTopicRowsDoc clears the find objects of rows, failing on a row that
+// has none.
+func nowTopicRowsDoc(t *testing.T, rows []nowRow) {
+	t.Helper()
+	for i := range rows {
+		if rows[i].Item == "" {
+			t.Errorf("a row of the document's view has no find object: %s", rows[i].ID)
+		}
+		rows[i].Item = ""
+		nowTopicRowsDoc(t, rows[i].Children)
+	}
+}
+
+// TestNowTopicDocSame: the view of a topic is the same with and without the
+// document's fields; a text view renders as no document.
+func TestNowTopicDocSame(t *testing.T) {
+	for _, name := range []string{"nas", "home", "boiler"} {
+		text := nowTopicView(t, nowGapFiles(), []string{"pages/cellar.md"}, name, false)
+		doc := nowTopicView(t, nowGapFiles(), []string{"pages/cellar.md"}, name, true)
+		if !doc.Doc || text.Doc {
+			t.Errorf("%s: Doc: text %v, document %v", name, text.Doc, doc.Doc)
+		}
+		nowTopicRowsDoc(t, doc.Records)
+		nowTopicRowsDoc(t, doc.Pages)
+		for i := range doc.Decisions {
+			nowTopicRowsDoc(t, []nowRow{doc.Decisions[i].Row})
+			doc.Decisions[i].Row.Item = ""
+		}
+		for i := range doc.Reviews {
+			nowTopicRowsDoc(t, []nowRow{doc.Reviews[i].Row})
+			doc.Reviews[i].Row.Item = ""
+		}
+		doc.Doc, doc.SyncStop, doc.PagesEdited = false, "", nil
+		// the page's absolute path holds each test's own folder
+		doc.Page.Abs, text.Page.Abs = "", ""
+		if !reflect.DeepEqual(text, doc) {
+			t.Errorf("%s: the two views differ:\n text %+v\n doc  %+v", name, text, doc)
+		}
+		var b bytes.Buffer
+		if err := renderNowTopicJSON(&b, text); err == nil || b.Len() != 0 {
+			t.Errorf("%s: a text view rendered as JSON: error %v, %q", name, err, b.String())
+		}
+	}
+}
+
+func TestNowTopicJSON(t *testing.T) {
+	for _, c := range []struct {
+		name, topic string
+		files       map[string]string
+	}{
+		{"bare", "garden", nowGapFiles()},
+		{"full", "nas", nowGapFiles()},
+		{"alias", "house", nowGapFiles()},
+		{"page", "boiler", nowGapFiles()},
+		{"checked in", "pump", nowGapMarksFiles()},
+		{"inherited", "tof", nowGapStatesFiles()},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var b bytes.Buffer
+			if err := renderNowTopicJSON(&b, nowTopicView(t, c.files, []string{"pages/cellar.md"}, c.topic, true)); err != nil {
+				t.Fatal(err)
+			}
+			out := b.String()
+			if strings.Count(out, "\n") != 1 || !strings.HasSuffix(out, "\n") {
+				t.Fatalf("the document is not one line: %q", out)
+			}
+			var doc struct {
+				Version     int
+				Form        string
+				SyncStop    any      `json:"sync_stop"`
+				PagesEdited []string `json:"pages_edited"`
+				Topic       struct{ Name string }
+			}
+			if err := json.Unmarshal(b.Bytes(), &doc); err != nil {
+				t.Fatalf("the document does not decode: %v\n%s", err, out)
+			}
+			if doc.Version != 1 || doc.Form != "topic" || doc.SyncStop != nil || doc.PagesEdited == nil {
+				t.Errorf("document %+v", doc)
+			}
+			checkNowTopicJSONKeys(t, b.Bytes())
+		})
+	}
+	// a page's text as the file holds it, and a nested task under its parent
+	var b bytes.Buffer
+	if err := renderNowTopicJSON(&b, nowTopicView(t, nowGapMarksFiles(), nil, "pump", true)); err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		OpenTasks struct {
+			Count int
+			Pages []struct {
+				Item      struct{ ID string }
+				BoxesOnly bool `json:"boxes_only"`
+				Match     struct{ Kind, Topic string }
+				Children  []struct{ Item struct{ ID string } }
+			}
+		} `json:"open_tasks"`
+		Page struct {
+			Text      string
+			CheckedIn string `json:"checked_in"`
+		}
+	}
+	if err := json.Unmarshal(b.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if want := nowGapMarksFiles()["pages/pump.md"]; doc.Page.Text != want || doc.Page.CheckedIn != "2026-11-15" {
+		t.Errorf("page: %+v", doc.Page)
+	}
+	p := doc.OpenTasks.Pages
+	if doc.OpenTasks.Count != 8 || len(p) != 5 || p[1].Item.ID != nowGapID(17, 8) || len(p[1].Children) != 1 ||
+		p[1].Children[0].Item.ID != nowGapID(17, 9) || p[0].Match.Kind != "main" || p[0].Match.Topic != "pump" {
+		t.Errorf("open tasks: %+v", doc.OpenTasks)
+	}
 }

@@ -13,12 +13,11 @@ Catalog.blockedCheck:
     rec-derived-minute
     rec-derived
     rec-blocked
-Catalog.citeProblem:
-    is neither a record nor a page in this store folder
+Catalog.citeOf:
+    not_a_record
     decision
-    was replaced by 
-     and 
-    is no longer in force (it amends a decision that was replaced)
+    replaced
+    not_in_force
 Catalog.findEntries:
     date
     time
@@ -40,28 +39,10 @@ Catalog.items:
     detail
     not_recorded
     page
-Catalog.markPage:
-    \n
-     
-      [!! 
-    ; 
-    ]
 Catalog.names:
     [[
     rec-link
     rec-node
-Catalog.nodeMarks:
-      [
-    ]
-      (was: 
-    )
-      (retired)
-      [under 
-      [no home: '
-    ' is not in the tree]
-      [no home]
-      [also: 
-      [names: 
 Catalog.openTopics:
     topic
     slug
@@ -151,6 +132,10 @@ Catalog.pageKeys:
     -
     page-no-date-id-field
     page-no-date-id
+Catalog.pageMarks:
+    replaced_citation
+    2006-01-02
+    old_as_of
 Catalog.pageState:
     change
     removed
@@ -1689,22 +1674,36 @@ Store.mustWrite:
     %s; topictree check lists %s. Nothing written.
     .
 Store.nowListOf:
-    page
-    serial
-    value
     open
     todo
     waiting
     monitoring
     deferred
+    page
     other
     first
+    (no topic)
     topic
     due
     ready
     owner
     no_owner
     blocked
+Store.nowTopicOf:
+    .md
+    decision
+    inherited
+    page
+    note
+    parent
+    none
+    not_plain
+    missing
+    shown
+    -C
+    status
+    --porcelain
+    --
 Store.pageAlone:
     id
     page-id-twice
@@ -1736,15 +1735,6 @@ Store.settle:
     list
 Store.today:
     2006-01-02
-Store.todoMarks:
-      [test]
-      [
-    ]
-      owner: 
-      recheck 
-     (due)
-      blocked by 
-     (closed)
 Totals.json:
     :
     [
@@ -1960,6 +1950,13 @@ agoAt:
     minute
     hour
     day
+aliasLine:
+    Topic
+    renamed to
+    Value
+    merged
+    merged into
+    %s %s was %s %s; showing %s.\n
 allByOwners:
     log
     --format=%ae
@@ -2129,11 +2126,6 @@ binaryName:
 binaryStamp:
      
     /
-boxLines:
-      
-    - [ ] 
-      (
-    )
 boxRef:
     /x/
     #^
@@ -2705,6 +2697,14 @@ chooseStore:
     this machine has %d stores (%s) and no primary store, so a command that names none is refused: add --store <name> after the command word (topictree settings --store <name> says what a store is for), or make one the primary: topictree init --store <name> --host <its host name> --primary. Nothing written.
 chosenStore.refuseTwoFolders:
      Nothing written.
+citeWhy:
+    not_a_record
+    is neither a record nor a page in this store folder
+    replaced
+    was replaced by 
+     and 
+    not_in_force
+    is no longer in force (it amends a decision that was replaced)
 claimCommand:
     the text given does not match command proposal %s. Run topictree status %s to see the confirmation command
     topictree %s
@@ -3228,51 +3228,6 @@ cmdNow:
     -
     unknown option %s for topictree now; it takes a topic, or nothing for every open task.
     usage: topictree now [<topic>]
-    == 
-    : 
-    \n
-    .md
-    decision
-    [from 
-    ]
-    page
-    note
-    !! %s is replaced by both %s; ask the user which one holds.\n
-     and 
-    \nDecisions in force (%d):\n
-    - 
-      
-      [newer than the page]
-      [test]
-      (amends 
-    )
-      amended by 
-    , 
-    \nOpen tasks (%d):\n
-    parent
-    \nPages to review (%d):\n
-    \nnote: %v, so the page is not shown; tell the user.
-     \t\n
-    \nPage %s (not checked in yet). The decisions above override it.\n
-    \nPage %s, checked in %s; since then %d decision(s) and %d note(s). The decisions above override it.\n
-    -C
-    status
-    --porcelain
-    --
-    \nPage %s, checked in %s, shown with an edit that is not checked in; since then %d decision(s) and %d note(s). The decisions above override it.\n
-    #
-    Rules and limits
-    Pitfalls
-    !! %d line(s) of the page cite a decision that was replaced or is no longer in force, or an id that is not a record
-      [!! 
-    ; each is marked [!! ...] below.\n
-    ; %d of them are in the parts shown below, marked [!! ...]; read the others in the page.\n
-    !! %d line(s) of the page carry an "as of" date more than %d days old
-      [old: as of 
-    ; each is marked [old ...] below.
-    ; %d of them are in the parts shown below, marked [old ...]; read the others in the page.
-     Check those values where they are read before relying on them, then update the page and check it in.\n
-    (The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)
 cmdPR:
     usage: topictree pr create <worktree or topictree/<id>> | list | view <number> | drop topictree/<id>
     create
@@ -4190,13 +4145,13 @@ dateRange:
     %04d-%02d-01
     -01-01
     -12-31
-dated:
-    (no date)
 datedKind:
     date
     yyyy
     mm
     dd
+datedText:
+    (no date)
 daysEntries:
     The page's entries:
     The page's entries of 
@@ -7482,19 +7437,14 @@ manyListField:
     list
 mapBody:
      \t
-markOld:
-    2006-01-02
-    \n
-      [old: as of %s, %d days]
 maskURLs:
     ://
     ${1}***@
-matched:
-    (no topic)
-    [
-    ]
-    [also: 
-    [detail: 
+matchOf:
+    main
+    below
+    also
+    detail
 mergeAbort:
     MERGE_HEAD
     no merge is in progress in worktree %s
@@ -7648,12 +7598,23 @@ noTrailers:
     false
 noUpgradeProposal:
     no upgrade proposal %s waits on this machine; topictree status lists the one that does. Nothing written.
-nodeOrDie:
+nodeMarksText:
+      [
+    ]
+      (was: 
+    )
+      (retired)
+      [under 
+      [no home: '
+    ' is not in the tree]
+      [no home]
+      [also: 
+      [names: 
+nodeNamed:
     '%s' is not in the store's tree; topictree topic list prints the tree.%s
-    Topic
-    Value
-    renamed to
-    %s %s was %s %s; showing %s.\n
+    renamed
+    merged into
+    merged
 nodeSign:
     \x1f
     \x1e
@@ -7717,7 +7678,30 @@ nowMarks:
      (due)
       blocked by 
      (closed)
-nowRowsJSON:
+nowMatch.mark:
+    (no topic)
+    below
+    [
+    ]
+    also
+    [also: 
+    detail
+    [detail: 
+    inherited
+    [from 
+nowPageLines:
+     \t\n
+    \n
+nowPageText:
+    replaced_citation
+     
+      [!! 
+    ; 
+    ]
+    old_as_of
+      [old: as of %s, %d days]
+    \n
+nowRowJSON:
     {"id":
     ,"text":
     ,"depth":
@@ -7726,10 +7710,19 @@ nowRowsJSON:
     ,"title":
     ,"recheck_due":
     ,"blocked_by_closed":
+    ,"boxes_only":
     ,"open_boxes":[
     ,
     ],"children":
+    ,"match":{"kind":
+    ,"topic":
+nowRower.row:
+    page
+    serial
+    value
+nowRowsJSON:
     [
+    ,
     ]
 nowTopicText:
     (no topic)
@@ -7982,7 +7975,6 @@ pageSets:
     --set %s is given twice, and %s takes one value. Nothing written.
 pageTemplate:
     \nNo page for %s yet. A page holds only how things are now, in this shape:\n  # <Title>\n  %s%s%s\n  ## What it is\n  ## Current setup\n  ## Rules and limits\n  ## Pitfalls\nWrite it at %s, then run %s %s%s.md --why '<one line>'.\n
-    .md
     topictree checkin
 pageText:
     \n
@@ -10074,6 +10066,98 @@ renderNowListText:
     blocked
     blocked by an open item
     No open tasks.
+renderNowTopicJSON:
+    null
+    {"kind":
+    ,"from":
+    ,"to":
+    }
+    {"name":
+    ,"description":
+    ,"closed":
+    ,"retired":
+    ,"level":
+    ,"under":
+    ,"no_home":
+    ,"also":
+    ,"names":
+    ,"was":
+    {"id":
+    ,"replaced_by":
+    ,"statement":
+    ,"amended_by":
+    ,"newer_than_page":
+    ,"inherited_from":
+    ,"review_date":
+    ,"days_due":
+    not_plain
+    shown
+    ,"problem":
+    old_as_of
+    {"line":
+    ,"kind":
+    ,"cites":[
+    ,
+    ],"date":
+    ,"days":
+    ,"path":
+    ,"error":
+    ,"template":
+    ,"checked_in":
+    ,"dirty":
+    ,"newer_decisions":
+    ,"newer_notes":
+    ,"text":
+    ,"marks":[
+    ]}
+    {"version":1,"form":"topic","sync_stop":
+    ,"pages_edited":
+    ,"alias":
+    ,"topic":
+    ,"conflicts":[
+    ],"decisions":[
+    ],"open_tasks":{"count":
+    ,"records":
+    ,"pages":
+    },"reviews":[
+    ],"page":
+renderNowTopicText:
+    == 
+    : 
+    \n
+    !! %s is replaced by both %s; ask the user which one holds.\n
+     and 
+    \nDecisions in force (%d):\n
+    - 
+      
+      [newer than the page]
+      [test]
+      (amends 
+    )
+      amended by 
+    , 
+    \nOpen tasks (%d):\n
+    \nPages to review (%d):\n
+    none
+    not_plain
+    \nnote: %v, so the page is not shown; tell the user.
+    missing
+    \nPage %s (not checked in yet). The decisions above override it.\n
+    \nPage %s, checked in %s; since then %d decision(s) and %d note(s). The decisions above override it.\n
+    \nPage %s, checked in %s, shown with an edit that is not checked in; since then %d decision(s) and %d note(s). The decisions above override it.\n
+    #
+    Rules and limits
+    Pitfalls
+    !! %d line(s) of the page cite a decision that was replaced or is no longer in force, or an id that is not a record
+      [!! 
+    ; each is marked [!! ...] below.\n
+    ; %d of them are in the parts shown below, marked [!! ...]; read the others in the page.\n
+    !! %d line(s) of the page carry an "as of" date more than %d days old
+      [old: as of 
+    ; each is marked [old ...] below.
+    ; %d of them are in the parts shown below, marked [old ...]; read the others in the page.
+     Check those values where they are read before relying on them, then update the page and check it in.\n
+    (The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)
 renewShortCommands:
     <command> … works in the primary store
     <command> … works in store 
@@ -10166,8 +10250,9 @@ resolveUsage:
 reviewDate:
     date
     value
-reviewDue:
+reviewDays:
     2006-01-02
+reviewDueText:
      
      (due today)
      (due 1 day ago)
@@ -11340,24 +11425,10 @@ textProblems:
 today:
     2006-01-02
     15:04
-todoLead:
-    (no id)
-    (no date)
-    - 
-      
-    page
-    serial
-    value
-      page 
-     (closed)
 todoPageKeys:
     owner
     recheck
     blocked_by
-todoText:
-    page
-todoTopic:
-    (no topic)
 tookCount:
     rev-list
     --count
@@ -12542,7 +12613,7 @@ cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io regexp str
 cmdkinds.go: fmt io strings unicode/utf8
 cmdlist.go: fmt maps path/filepath slices strconv strings unicode unicode/utf8
 cmdproposal.go: bytes crypto/rand crypto/sha256 encoding/gob encoding/hex encoding/json errors fmt maps os path/filepath reflect regexp runtime slices strconv strings
-cmdread.go: fmt io os path/filepath regexp sort strconv strings time
+cmdread.go: fmt io os regexp sort strconv strings
 cmdrun.go: errors fmt maps os os/exec os/signal path/filepath runtime slices strconv strings syscall
 callfacts.go: encoding/json errors fmt os os/exec path/filepath regexp strings sync time topictree/internal/calllog topictree/internal/gitrun topictree/internal/userconf
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
@@ -12573,7 +12644,7 @@ usage.go: encoding/json fmt os path/filepath slices strings time topictree/inter
 upgrade_hooks_upgradetest.go: errors fmt os topictree/internal/upgrade topictree/internal/userconf
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
-now.go: sort
+now.go: os path/filepath sort strings time
 nowjson.go: errors fmt io strconv strings
 nowtext.go: fmt io strings
 findwhere.go: fmt math/big regexp slices strings

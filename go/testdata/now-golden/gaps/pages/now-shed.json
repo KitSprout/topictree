@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "form": "topic",
+  "sync_stop": null,
+  "pages_edited": [],
+  "alias": null,
+  "topic": {
+    "name": "shed",
+    "description": "The shed by the barn.",
+    "closed": false,
+    "retired": false,
+    "level": null,
+    "under": null,
+    "no_home": "barn",
+    "also": [],
+    "names": [],
+    "was": []
+  },
+  "conflicts": [],
+  "decisions": [],
+  "open_tasks": {
+    "count": 0,
+    "records": [],
+    "pages": []
+  },
+  "reviews": [],
+  "page": {
+    "kind": "missing",
+    "path": "pages/shed.md",
+    "error": null,
+    "template": true,
+    "checked_in": null,
+    "dirty": false,
+    "newer_decisions": 0,
+    "newer_notes": 0,
+    "text": null,
+    "marks": []
+  }
+}

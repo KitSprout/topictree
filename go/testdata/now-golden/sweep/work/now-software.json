@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "form": "topic",
+  "sync_stop": null,
+  "pages_edited": [],
+  "alias": null,
+  "topic": {
+    "name": "software",
+    "description": "Firmware and tools.",
+    "closed": true,
+    "retired": false,
+    "level": "group",
+    "under": null,
+    "no_home": null,
+    "also": [],
+    "names": [],
+    "was": []
+  },
+  "conflicts": [],
+  "decisions": [],
+  "open_tasks": {
+    "count": 1,
+    "records": [],
+    "pages": [
+      {
+        "item": {
+          "id": "20261112-100000-pc-0b01",
+          "id_stable": true,
+          "part": "page",
+          "kind": "task",
+          "path": "tasks/2026-11-12 Review the viewer's export format.md",
+          "parent_id": null,
+          "fingerprint": null,
+          "anchor": null,
+          "time": null,
+          "date": "2026-11-12",
+          "topic": "tool",
+          "also": [],
+          "detail": [],
+          "under": null,
+          "related": null,
+          "names": null,
+          "slug": null,
+          "from": null,
+          "op": null,
+          "state": "review",
+          "state_category": "open",
+          "owner": [],
+          "recheck": null,
+          "blocked_by": null,
+          "ref": null,
+          "replaces": null,
+          "amends": null,
+          "allow": null,
+          "page": null,
+          "replaced_by": null,
+          "host": null,
+          "session": null,
+          "job": null,
+          "test": null,
+          "fields": {
+            "product": {
+              "state": "value",
+              "value": [
+                "a1"
+              ]
+            }
+          },
+          "inherited": [],
+          "problems": [],
+          "text": null,
+          "after_close": null,
+          "closing": null
+        },
+        "title": "Review the viewer's export format",
+        "recheck_due": false,
+        "blocked_by_closed": false,
+        "boxes_only": false,
+        "open_boxes": [],
+        "children": [],
+        "match": {
+          "kind": "below",
+          "topic": "tool"
+        }
+      }
+    ]
+  },
+  "reviews": [],
+  "page": {
+    "kind": "missing",
+    "path": "pages/software.md",
+    "error": null,
+    "template": false,
+    "checked_in": null,
+    "dirty": false,
+    "newer_decisions": 0,
+    "newer_notes": 0,
+    "text": null,
+    "marks": []
+  }
+}

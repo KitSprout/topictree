@@ -36,31 +36,122 @@ func renderNowListJSON(w io.Writer, v nowList) error {
 				name = jsonOr(sg.Name)
 			}
 			subs[j] = `{"kind":` + jsonText(sg.Kind) + `,"name":` + name + `,"count":` + strconv.Itoa(sg.Count) +
-				`,"items":` + nowRowsJSON(sg.Rows) + `}`
+				`,"items":` + nowRowsJSON(sg.Rows, false) + `}`
 		}
 		notDue := "null"
 		if g.Role == "deferred" {
 			notDue = strconv.Itoa(g.NotDue)
 		}
 		groups[i] = `{"state":` + jsonText(g.State) + `,"role":` + jsonText(g.Role) + `,"count":` + strconv.Itoa(g.Count) +
-			`,"subgroups":[` + strings.Join(subs, ",") + `],"items":` + nowRowsJSON(g.Rows) + `,"not_due":` + notDue + `}`
+			`,"subgroups":[` + strings.Join(subs, ",") + `],"items":` + nowRowsJSON(g.Rows, false) + `,"not_due":` + notDue + `}`
 	}
 	_, err := fmt.Fprintln(w, `{"version":1,"form":"list","sync_stop":`+v.SyncStop+`,"pages_edited":`+jsonList(paths)+
 		`,"groups":[`+strings.Join(groups, ",")+`]}`)
 	return err
 }
 
-// nowRowsJSON writes rows, each with the rows listed under it.
-func nowRowsJSON(rows []nowRow) string {
+// nowRowsJSON writes rows, each with the rows listed under it; under a
+// topic each also says why it is listed there.
+func nowRowsJSON(rows []nowRow, topic bool) string {
 	parts := make([]string, len(rows))
 	for i, r := range rows {
-		boxes := make([]string, len(r.Boxes))
-		for j, x := range r.Boxes {
-			boxes[j] = `{"id":` + jsonOr(x.ID) + `,"text":` + jsonText(x.Text) + `,"depth":` + strconv.Itoa(x.Depth) + `}`
-		}
-		parts[i] = `{"item":` + r.Item + `,"title":` + jsonText(r.Title) + `,"recheck_due":` + strconv.FormatBool(r.RecheckDue) +
-			`,"blocked_by_closed":` + strconv.FormatBool(r.BlockedClosed) + `,"open_boxes":[` + strings.Join(boxes, ",") +
-			`],"children":` + nowRowsJSON(r.Children) + `}`
+		parts[i] = nowRowJSON(r, topic, "")
 	}
 	return "[" + strings.Join(parts, ",") + "]"
+}
+
+// nowRowJSON writes one row: find's object for its item, what only now
+// knows of it, the rows under it, then extra (the keys of a decision or a
+// review, each with its leading comma) and, under a topic, its match.
+func nowRowJSON(r nowRow, topic bool, extra string) string {
+	boxes := make([]string, len(r.Boxes))
+	for j, x := range r.Boxes {
+		boxes[j] = `{"id":` + jsonOr(x.ID) + `,"text":` + jsonText(x.Text) + `,"depth":` + strconv.Itoa(x.Depth) + `}`
+	}
+	s := `{"item":` + r.Item + `,"title":` + jsonText(r.Title) + `,"recheck_due":` + strconv.FormatBool(r.RecheckDue) +
+		`,"blocked_by_closed":` + strconv.FormatBool(r.BlockedClosed) + `,"boxes_only":` + strconv.FormatBool(r.BoxesOnly) +
+		`,"open_boxes":[` + strings.Join(boxes, ",") + `],"children":` + nowRowsJSON(r.Children, topic) + extra
+	if topic {
+		s += `,"match":{"kind":` + jsonText(r.Match.Kind) + `,"topic":` + jsonOr(r.Match.Topic) + `}`
+	}
+	return s + "}"
+}
+
+// renderNowTopicJSON writes the view of now <topic> as one JSON document on
+// one line, every key always present: version, form "topic", sync_stop and
+// pages_edited as the list has them, the earlier name that led here, the
+// topic, the decisions replaced by more than one, the decisions in force,
+// the open tasks, the pages to review and the page, its text as the file
+// holds it with its marked lines; no budget applies. It reads nothing but the
+// view, and refuses one that was not built for the document.
+func renderNowTopicJSON(w io.Writer, v nowTopic) error {
+	if !v.Doc {
+		return errNowNotDoc
+	}
+	list := func(xs []string) string { // a list that is never null
+		if xs == nil {
+			xs = []string{}
+		}
+		return jsonList(xs)
+	}
+	alias := "null"
+	if v.Alias.Kind != "" {
+		alias = `{"kind":` + jsonText(v.Alias.Kind) + `,"from":` + jsonText(v.Alias.From) + `,"to":` + jsonText(v.Alias.To) + `}`
+	}
+	n := v.Node
+	noHome := "null"
+	if n.NoHome {
+		noHome = jsonText(n.UnderRaw)
+	}
+	topic := `{"name":` + jsonText(n.Name) + `,"description":` + jsonOr(n.Description) + `,"closed":` + strconv.FormatBool(n.Closed) +
+		`,"retired":` + strconv.FormatBool(n.Retired) + `,"level":` + jsonOr(n.Level) + `,"under":` + jsonOr(n.Under) +
+		`,"no_home":` + noHome + `,"also":` + list(n.Also) + `,"names":` + list(n.Names) + `,"was":` + list(n.Was) + `}`
+	conflicts := make([]string, len(v.Conflicts))
+	for i, x := range v.Conflicts {
+		conflicts[i] = `{"id":` + jsonText(x.ID) + `,"replaced_by":` + list(x.ReplacedBy) + `}`
+	}
+	decisions := make([]string, len(v.Decisions))
+	for i, d := range v.Decisions {
+		decisions[i] = nowRowJSON(d.Row, true, `,"statement":`+jsonText(d.Statement)+`,"amended_by":`+list(d.AmendedBy)+
+			`,"newer_than_page":`+strconv.FormatBool(d.NewerThanPage)+`,"inherited_from":`+jsonOr(d.InheritedFrom))
+	}
+	reviews := make([]string, len(v.Reviews))
+	for i, p := range v.Reviews {
+		reviews[i] = nowRowJSON(p.Row, true, `,"review_date":`+jsonText(p.Date)+`,"days_due":`+strconv.Itoa(p.DaysDue))
+	}
+	pv := v.Page
+	path, errText, checkedIn, text := "null", "null", "null", "null"
+	if pv.Path != "" {
+		path = jsonText(pv.Path)
+	}
+	if pv.Kind == "not_plain" {
+		errText = jsonText(pv.Err)
+	}
+	if pv.CheckedIn != "" {
+		checkedIn = jsonText(pv.CheckedIn)
+	}
+	if pv.Kind == "shown" {
+		text = jsonText(pv.Text)
+	}
+	marks := make([]string, len(pv.Marks))
+	for i, m := range pv.Marks {
+		cites := make([]string, len(m.Cites))
+		for j, f := range m.Cites {
+			cites[j] = `{"id":` + jsonText(f.ID) + `,"problem":` + jsonText(f.Problem) + `,"replaced_by":` + list(f.ReplacedBy) + `}`
+		}
+		date, days := "null", "null"
+		if m.Kind == "old_as_of" {
+			date, days = jsonText(m.Date), strconv.Itoa(m.Days)
+		}
+		marks[i] = `{"line":` + strconv.Itoa(m.Line) + `,"kind":` + jsonText(m.Kind) + `,"cites":[` + strings.Join(cites, ",") +
+			`],"date":` + date + `,"days":` + days + `}`
+	}
+	page := `{"kind":` + jsonText(pv.Kind) + `,"path":` + path + `,"error":` + errText + `,"template":` + strconv.FormatBool(pv.Template) +
+		`,"checked_in":` + checkedIn + `,"dirty":` + strconv.FormatBool(pv.Dirty) + `,"newer_decisions":` + strconv.Itoa(pv.NewerDecisions) +
+		`,"newer_notes":` + strconv.Itoa(pv.NewerNotes) + `,"text":` + text + `,"marks":[` + strings.Join(marks, ",") + `]}`
+	_, err := fmt.Fprintln(w, `{"version":1,"form":"topic","sync_stop":`+v.SyncStop+`,"pages_edited":`+list(v.PagesEdited)+
+		`,"alias":`+alias+`,"topic":`+topic+`,"conflicts":[`+strings.Join(conflicts, ",")+`],"decisions":[`+strings.Join(decisions, ",")+
+		`],"open_tasks":{"count":`+strconv.Itoa(v.OpenCount)+`,"records":`+nowRowsJSON(v.Records, true)+`,"pages":`+nowRowsJSON(v.Pages, true)+
+		`},"reviews":[`+strings.Join(reviews, ",")+`],"page":`+page+`}`)
+	return err
 }

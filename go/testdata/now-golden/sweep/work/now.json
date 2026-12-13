@@ -63,6 +63,7 @@
           "title": "Review the viewer's export format",
           "recheck_due": false,
           "blocked_by_closed": false,
+          "boxes_only": false,
           "open_boxes": [],
           "children": []
         }

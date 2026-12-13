@@ -69,6 +69,7 @@
               "title": "UPS replacement",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": true,
               "open_boxes": [
                 {
                   "id": "20261101-090000-nas-0a01/x/ba5a179e",
@@ -141,6 +142,7 @@
               "title": "2026-11-14",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": true,
               "open_boxes": [
                 {
                   "id": "day-2026-11-14/x/adceb359",
@@ -201,6 +203,7 @@
               "title": "2026-11-15",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": true,
               "open_boxes": [
                 {
                   "id": "day-2026-11-15/x/d9011755",

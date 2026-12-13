@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "form": "topic",
+  "sync_stop": null,
+  "pages_edited": [],
+  "alias": null,
+  "topic": {
+    "name": "network",
+    "description": "Routers, switches, Wi-Fi and VPN.",
+    "closed": true,
+    "retired": false,
+    "level": "area",
+    "under": null,
+    "no_home": null,
+    "also": [],
+    "names": [],
+    "was": []
+  },
+  "conflicts": [],
+  "decisions": [
+    {
+      "item": {
+        "id": "20261114-203000-nas-b002",
+        "id_stable": true,
+        "part": "record",
+        "kind": "decision",
+        "path": "records/2026-11/14/20261114-203000-nas-b002.md",
+        "parent_id": null,
+        "fingerprint": null,
+        "anchor": null,
+        "time": "2026-11-14T20:30:00",
+        "date": "2026-11-14",
+        "topic": "nas-backup",
+        "also": [
+          "network"
+        ],
+        "detail": null,
+        "under": null,
+        "related": null,
+        "names": null,
+        "slug": null,
+        "from": null,
+        "op": null,
+        "state": null,
+        "state_category": null,
+        "owner": null,
+        "recheck": null,
+        "blocked_by": null,
+        "ref": null,
+        "replaces": "20261110-100000-nas-b001",
+        "amends": null,
+        "allow": null,
+        "page": null,
+        "replaced_by": [],
+        "host": "nas",
+        "session": "0f1e2d3c",
+        "job": null,
+        "test": false,
+        "fields": {},
+        "inherited": [],
+        "problems": [],
+        "text": null,
+        "after_close": null,
+        "closing": null
+      },
+      "title": "Back up the NAS every night to the second pool and weekly off site.",
+      "recheck_due": false,
+      "blocked_by_closed": false,
+      "boxes_only": false,
+      "open_boxes": [],
+      "children": [],
+      "statement": "Back up the NAS every night to the second pool and weekly off site.",
+      "amended_by": [],
+      "newer_than_page": false,
+      "inherited_from": null,
+      "match": {
+        "kind": "also",
+        "topic": "nas-backup"
+      }
+    }
+  ],
+  "open_tasks": {
+    "count": 1,
+    "records": [],
+    "pages": [
+      {
+        "item": {
+          "id": "20261113-090000-mac-c005",
+          "id_stable": true,
+          "part": "page",
+          "kind": "task",
+          "path": "tasks/2026-11-13 Measure the signal in the office.md",
+          "parent_id": null,
+          "fingerprint": null,
+          "anchor": null,
+          "time": null,
+          "date": "2026-11-13",
+          "topic": "wifi-mesh",
+          "also": [],
+          "detail": null,
+          "under": null,
+          "related": null,
+          "names": null,
+          "slug": null,
+          "from": null,
+          "op": null,
+          "state": "todo",
+          "state_category": "open",
+          "owner": [],
+          "recheck": null,
+          "blocked_by": null,
+          "ref": null,
+          "replaces": null,
+          "amends": null,
+          "allow": null,
+          "page": null,
+          "replaced_by": null,
+          "host": null,
+          "session": null,
+          "job": null,
+          "test": null,
+          "fields": {
+            "room": {
+              "state": "value",
+              "value": "office"
+            }
+          },
+          "inherited": [],
+          "problems": [],
+          "text": null,
+          "after_close": null,
+          "closing": null
+        },
+        "title": "Measure the signal in the office",
+        "recheck_due": false,
+        "blocked_by_closed": false,
+        "boxes_only": false,
+        "open_boxes": [],
+        "children": [],
+        "match": {
+          "kind": "below",
+          "topic": "wifi-mesh"
+        }
+      }
+    ]
+  },
+  "reviews": [],
+  "page": {
+    "kind": "missing",
+    "path": "pages/network.md",
+    "error": null,
+    "template": false,
+    "checked_in": null,
+    "dirty": false,
+    "newer_decisions": 0,
+    "newer_notes": 0,
+    "text": null,
+    "marks": []
+  }
+}

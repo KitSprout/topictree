@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "form": "topic",
+  "sync_stop": null,
+  "pages_edited": [],
+  "alias": null,
+  "topic": {
+    "name": "nas-backup",
+    "description": "Nightly backups of the NAS.",
+    "closed": false,
+    "retired": false,
+    "level": null,
+    "under": "storage",
+    "no_home": null,
+    "also": [],
+    "names": [],
+    "was": []
+  },
+  "conflicts": [],
+  "decisions": [],
+  "open_tasks": {
+    "count": 0,
+    "records": [],
+    "pages": []
+  },
+  "reviews": [],
+  "page": {
+    "kind": "missing",
+    "path": "pages/nas-backup.md",
+    "error": null,
+    "template": true,
+    "checked_in": null,
+    "dirty": false,
+    "newer_decisions": 0,
+    "newer_notes": 0,
+    "text": null,
+    "marks": []
+  }
+}

@@ -60,6 +60,7 @@
               "title": "Solder the header",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             }
@@ -127,6 +128,7 @@
               "title": "Wait for the boards",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             }

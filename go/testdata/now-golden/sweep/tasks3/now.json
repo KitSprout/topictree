@@ -69,6 +69,7 @@
               "title": "Fix the door",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [
                 {
                   "id": "20261120-090000-nas-0a01/x/bc9b5bd1",
@@ -151,6 +152,7 @@
               "title": "Call the plumber",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             }

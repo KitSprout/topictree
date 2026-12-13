@@ -4,12 +4,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 )
 
 // topics, log and now: what a store holds, by its tree and by its todos'
@@ -18,21 +16,40 @@ import (
 // nodeOrDie finds the node a command is asked about. A name the node had
 // before is said so, on the command's first line.
 func nodeOrDie(c *Catalog, name string, w io.Writer) *TreeNode {
+	n, a := nodeNamed(c, name)
+	if a.Kind != "" {
+		fmt.Fprint(w, aliasLine(n.Closed, a))
+	}
+	return n
+}
+
+// nodeNamed finds the node a command is asked about, and how an earlier name
+// of it led there; refused when the store's tree has no such name.
+func nodeNamed(c *Catalog, name string) (*TreeNode, nowAlias) {
 	n := c.resolve(name)
 	if n == nil {
 		die("'%s' is not in the store's tree; topictree topic list prints the tree.%s", name, unknownName3())
 	}
-	if n.Name != name {
-		what, how := "Topic", c.aliasHow[name]
-		if n.Closed {
-			what = "Value"
-		}
-		if how == "" {
-			how = "renamed to"
-		}
-		fmt.Fprintf(w, "%s %s was %s %s; showing %s.\n", what, name, how, n.Name, n.Name)
+	if n.Name == name {
+		return n, nowAlias{}
 	}
-	return n
+	kind := "renamed"
+	if c.aliasHow[name] == "merged into" {
+		kind = "merged"
+	}
+	return n, nowAlias{Kind: kind, From: name, To: n.Name}
+}
+
+// aliasLine says which earlier name led to a node.
+func aliasLine(closed bool, a nowAlias) string {
+	what, how := "Topic", "renamed to"
+	if closed {
+		what = "Value"
+	}
+	if a.Kind == "merged" {
+		how = "merged into"
+	}
+	return fmt.Sprintf("%s %s was %s %s; showing %s.\n", what, a.From, how, a.To, a.To)
 }
 
 // earlierNames lists the names an open topic had before, in order.
@@ -50,39 +67,71 @@ func (c *Catalog) earlierNames(n *TreeNode) []string {
 // nodeMarks is what follows a node's name and description: an open topic's
 // home, also and names, a closed value's level, and the names it had before.
 func (c *Catalog) nodeMarks(n *TreeNode, withHome bool) string {
-	var b strings.Builder
+	return nodeMarksText(c.nodeOf(n), withHome)
+}
+
+// nodeOf copies what a node's heading shows of it.
+func (c *Catalog) nodeOf(n *TreeNode) nowNode {
+	v := nowNode{Name: n.Name, Description: c.described(n), Closed: n.Closed}
 	if n.Closed {
-		v := c.L.Tree.Lookup(n.Name)
-		if withHome && n.Depth >= 1 && n.Depth <= len(c.S.Levels) {
-			b.WriteString("  [" + c.S.Levels[n.Depth-1] + "]")
+		if n.Depth >= 1 && n.Depth <= len(c.S.Levels) {
+			v.Level = c.S.Levels[n.Depth-1]
 		}
-		if v != nil && len(v.Was) > 0 {
+		if lv := c.L.Tree.Lookup(n.Name); lv != nil {
+			v.Was = append([]string(nil), lv.Was...)
+		}
+		v.Retired = n.Retired
+		return v
+	}
+	t := n.state
+	if p := parentOf(n); p != nil {
+		v.Under = p.Name
+	} else {
+		v.NoHome = true
+		if t != nil {
+			v.UnderRaw = t.UnderRaw
+		}
+	}
+	if t != nil {
+		v.Also, v.Names = append([]string(nil), t.Also...), append([]string(nil), t.Names...)
+	}
+	v.Was = c.earlierNames(n)
+	return v
+}
+
+// nodeMarksText writes a node's marks, its home with withHome.
+func nodeMarksText(v nowNode, withHome bool) string {
+	var b strings.Builder
+	if v.Closed {
+		if withHome && v.Level != "" {
+			b.WriteString("  [" + v.Level + "]")
+		}
+		if len(v.Was) > 0 {
 			b.WriteString("  (was: " + joinList(v.Was) + ")")
 		}
-		if n.Retired {
+		if v.Retired {
 			b.WriteString("  (retired)")
 		}
 		return b.String()
 	}
-	t := n.state
 	if withHome {
 		switch {
-		case parentOf(n) != nil:
-			b.WriteString("  [under " + parentOf(n).Name + "]")
-		case t != nil && t.UnderRaw != "":
-			b.WriteString("  [no home: '" + t.UnderRaw + "' is not in the tree]")
+		case !v.NoHome:
+			b.WriteString("  [under " + v.Under + "]")
+		case v.UnderRaw != "":
+			b.WriteString("  [no home: '" + v.UnderRaw + "' is not in the tree]")
 		default:
 			b.WriteString("  [no home]")
 		}
 	}
-	if t != nil && len(t.Also) > 0 {
-		b.WriteString("  [also: " + joinList(t.Also) + "]")
+	if len(v.Also) > 0 {
+		b.WriteString("  [also: " + joinList(v.Also) + "]")
 	}
-	if t != nil && len(t.Names) > 0 {
-		b.WriteString("  [names: " + joinList(t.Names) + "]")
+	if len(v.Names) > 0 {
+		b.WriteString("  [names: " + joinList(v.Names) + "]")
 	}
-	if was := c.earlierNames(n); len(was) > 0 {
-		b.WriteString("  (was: " + joinList(was) + ")")
+	if len(v.Was) > 0 {
+		b.WriteString("  (was: " + joinList(v.Was) + ")")
 	}
 	return b.String()
 }
@@ -169,41 +218,68 @@ func printTree(args []string, name string) {
 // node; "[also: <its topic>]" or "[detail: <its topic>]" when it reaches the
 // node that way.
 func matched(it *Item, node *TreeNode) (mark string, ok bool) {
+	m, ok := matchOf(it, node)
+	return m.mark(), ok
+}
+
+// matchOf says how an item is matched by a node, as find --topic matches.
+func matchOf(it *Item, node *TreeNode) (nowMatch, bool) {
 	p := it.Place
 	if p == nil {
-		return "", false
+		return nowMatch{}, false
 	}
 	topic := shownTopic(it)
-	if topic == "" {
-		topic = "(no topic)"
-	}
 	if p.topic != nil {
 		switch t := canon(p.topic); {
 		case t == node:
-			return "", true
+			return nowMatch{Kind: "main", Topic: node.Name}, true
 		case under(t, node):
-			return "[" + t.Name + "]", true
+			return nowMatch{Kind: "below", Topic: t.Name}, true
 		}
 	}
 	for _, n := range it.Reach {
 		if under(n, node) {
-			return "[also: " + topic + "]", true
+			return nowMatch{Kind: "also", Topic: topic}, true
 		}
 	}
 	for _, n := range p.detailAt {
 		if under(n, node) {
-			return "[detail: " + topic + "]", true
+			return nowMatch{Kind: "detail", Topic: topic}, true
 		}
 	}
-	return "", false
+	return nowMatch{}, false
+}
+
+// mark is how a list marks a match: nothing for the item's main topic, the
+// topic it is filed under, how it reaches the topic, or the ancestor a
+// decision is filed on.
+func (m nowMatch) mark() string {
+	topic := m.Topic
+	if topic == "" {
+		topic = "(no topic)"
+	}
+	switch m.Kind {
+	case "below":
+		return "[" + topic + "]"
+	case "also":
+		return "[also: " + topic + "]"
+	case "detail":
+		return "[detail: " + topic + "]"
+	case "inherited":
+		return "[from " + topic + "]"
+	}
+	return ""
 }
 
 // dated is a record's day, as a list shows it.
-func dated(r *RecordFile) string {
-	if r.Date == "" {
+func dated(r *RecordFile) string { return datedText(r.Date) }
+
+// datedText is a day as a list shows it.
+func datedText(d string) string {
+	if d == "" {
 		return "(no date)"
 	}
-	return r.Date
+	return d
 }
 
 func cmdLog(args []string) {
@@ -343,37 +419,6 @@ func (sto *Store) today() string {
 	return now.In(sto.Settings.Loc).Format("2006-01-02")
 }
 
-// todoMarks is what follows a todo's id and day in a list: its test mark, its
-// state when asked for, its owners when asked for, its recheck with (due)
-// from that day on, and what it is blocked by, with (closed) when that is a
-// todo that is closed.
-func (sto *Store) todoMarks(it *Item, withState, withOwner bool) string {
-	c := sto.Cat
-	var b strings.Builder
-	if it.Test {
-		b.WriteString("  [test]")
-	}
-	if withState && it.State != firstOpen(sto.Settings) {
-		b.WriteString("  [" + it.State + "]")
-	}
-	if withOwner && len(it.Owner) > 0 {
-		b.WriteString("  owner: " + joinList(it.Owner))
-	}
-	if it.Recheck != "" {
-		b.WriteString("  recheck " + it.Recheck)
-		if realDate(it.Recheck) && it.Recheck <= sto.today() {
-			b.WriteString(" (due)")
-		}
-	}
-	if it.BlockedBy != "" {
-		b.WriteString("  blocked by " + it.BlockedBy)
-		if to := c.byID[it.BlockedBy]; to != nil && to.Todo && isClosed(to.Category) {
-			b.WriteString(" (closed)")
-		}
-	}
-	return b.String()
-}
-
 // reviewField is the name of the date field that holds a page's review date:
 // a store that declares it as a date field has its pages listed in
 // now <topic> once the date has come.
@@ -389,14 +434,8 @@ func reviewDate(it *Item) string {
 	return ""
 }
 
-// reviewDue is a due review date's mark, with how long ago it came.
-func reviewDue(d, today string) string {
-	a, err1 := time.Parse("2006-01-02", d)
-	b, err2 := time.Parse("2006-01-02", today)
-	days := 0
-	if err1 == nil && err2 == nil {
-		days = int(b.Sub(a).Hours() / 24)
-	}
+// reviewDueText is a due review date's mark, with how long ago it came.
+func reviewDueText(d string, days int) string {
 	switch days {
 	case 0:
 		return reviewField + " " + d + " (due today)"
@@ -410,41 +449,6 @@ func reviewDue(d, today string) string {
 // not one of the store's, which closes nothing.
 func isOpen(it *Item) bool { return it.Todo && !isClosed(it.Category) }
 
-// todoLead is the start of a todo's line in a list: its id and day, and for a
-// page the word page and its path, marked when the page is closed.
-func todoLead(it *Item) string {
-	id := it.ID
-	if id == "" {
-		id = "(no id)"
-	}
-	date := it.Date
-	if date == "" {
-		date = "(no date)"
-	}
-	l := "- " + id + "  " + date
-	for _, fv := range it.Fields {
-		// format 3: a task's number leads its line
-		if it.Part == "page" && fv != nil && fv.Field.Type == "serial" && fv.State == "value" {
-			l = "- " + fv.One + "  " + id + "  " + date
-		}
-	}
-	if it.Part == "page" {
-		l += "  page " + it.Path
-		if it.Todo && isClosed(it.Category) {
-			l += " (closed)"
-		}
-	}
-	return l
-}
-
-// todoText is the line under a todo's: a record's summary, a page's title.
-func todoText(it *Item) string {
-	if it.Part == "page" {
-		return shownText(it.Head)
-	}
-	return shownText(it.Rec.summaryLine())
-}
-
 // openBoxes lists a page's open checkboxes, in document order.
 func openBoxes(it *Item) []*Item {
 	var out []*Item
@@ -457,36 +461,6 @@ func openBoxes(it *Item) []*Item {
 		}
 	}
 	return out
-}
-
-// boxLines writes a page's open checkboxes under it, each nested under the
-// open checkboxes it sits in.
-func boxLines(w io.Writer, boxes []*Item, pad string) {
-	open := map[*Item]bool{}
-	for _, x := range boxes {
-		open[x] = true
-	}
-	for _, x := range boxes {
-		depth := 0
-		for p, i := x.parentBox, 0; p != nil && i < 100; p, i = p.parentBox, i+1 {
-			if open[p] {
-				depth++
-			}
-		}
-		l := pad + strings.Repeat("  ", depth) + "- [ ] " + shownText(x.Head)
-		if x.ID != "" {
-			l += "  (" + x.ID + ")"
-		}
-		fmt.Fprintln(w, l)
-	}
-}
-
-// todoTopic is the topic a todo's line carries.
-func todoTopic(it *Item) string {
-	if t := shownTopic(it); t != "" {
-		return t
-	}
-	return "(no topic)"
 }
 
 // childrenByParent groups items with a parent, in the order they were given.
@@ -516,9 +490,11 @@ func budget() int {
 	return 25000
 }
 
-func pageTemplate(topic, folder string) string {
+// pageTemplate offers the shape of a topic's page, to be written at abs, the
+// absolute path of folder<topic>.md.
+func pageTemplate(topic, folder, abs string) string {
 	return fmt.Sprintf("\nNo page for %s yet. A page holds only how things are now, in this shape:\n  # <Title>\n  %s%s%s\n  ## What it is\n  ## Current setup\n  ## Rules and limits\n  ## Pitfalls\nWrite it at %s, then run %s %s%s.md --why '<one line>'.\n",
-		topic, pointerHead, topic, pointerTail, filepath.Join(st.copy, filepath.FromSlash(folder+topic+".md")), "topictree checkin", folder, topic)
+		topic, pointerHead, topic, pointerTail, abs, "topictree checkin", folder, topic)
 }
 
 func section(page, heading string) string {
@@ -570,287 +546,7 @@ func cmdNow(args []string) {
 		st.pagesNote(std.out)
 		return
 	}
-	s, c := sto.Settings, sto.Cat
-	var b strings.Builder
-	node := nodeOrDie(c, args[0], &b)
-	b.WriteString("== " + node.Name + ": " + c.described(node) + c.nodeMarks(node, true) + "\n")
-	// The page's last check-in, when there is a page to compare with.
-	pg := ""
-	if s.Pages != "" { // a format-3 store that gives no topic-pages folder has no pages
-		pg = s.Pages + node.Name + ".md"
-	}
-	pt := ""
-	if exists(pg) && plainFile(pg) == nil {
-		if at, gone := c.pageState(node); !gone {
-			pt = at
-		}
-	}
-	// The decisions in force: those the node matches, and those filed under one
-	// of its ancestors, which hold for it too.
-	above := map[*TreeNode]bool{}
-	for n, i := parentOf(node), 0; n != nil && i < 1000; n, i = parentOf(n), i+1 {
-		above[n] = true
-	}
-	type shown struct {
-		it   *Item
-		mark string
-	}
-	var decs, todos, reviews []shown
-	var pages []*Item
-	pageMarks := map[*Item]string{}
-	today := sto.today()
-	newerDec, newerNotes := 0, 0
-	for _, it := range c.Items {
-		mark, ok := matched(it, node)
-		if !ok {
-			if it.Kind == "decision" && it.Place != nil && it.Place.topic != nil && above[canon(it.Place.topic)] && c.inForce(it.Rec) {
-				decs = append(decs, shown{it, "[from " + canon(it.Place.topic).Name + "]"})
-			}
-			continue
-		}
-		if it.Part == "page" {
-			// A page-kind todo, and a page's open checkboxes, under the page.
-			if isOpen(it) || len(openBoxes(it)) > 0 {
-				pages = append(pages, it)
-				pageMarks[it] = mark
-			}
-			if d := reviewDate(it); realDate(d) && d <= today {
-				reviews = append(reviews, shown{it, mark})
-			}
-			continue
-		}
-		if it.Rec == nil {
-			continue // an entry or a checkbox: shown with its page
-		}
-		if pt != "" && it.Rec.order > pt && !it.Test {
-			switch it.Kind {
-			case "decision":
-				newerDec++
-			case "note":
-				newerNotes++
-			}
-		}
-		switch {
-		case it.Kind == "decision":
-			if n := len(c.replacedBy[it.Rec.ID]); n > 1 {
-				fmt.Fprintf(&b, "!! %s is replaced by both %s; ask the user which one holds.\n", it.Rec.ID, strings.Join(c.replacedBy[it.Rec.ID], " and "))
-			}
-			if c.inForce(it.Rec) {
-				decs = append(decs, shown{it, mark})
-			}
-		case isOpen(it):
-			todos = append(todos, shown{it, mark})
-		}
-	}
-	amendments := map[*RecordFile][]string{}
-	if len(decs) > 0 {
-		for _, r := range c.Records {
-			if r.Kind == "decision" {
-				if target := c.amended(r); target != nil && c.inForce(r) {
-					amendments[target] = append(amendments[target], r.ID)
-				}
-			}
-		}
-	}
-	fmt.Fprintf(&b, "\nDecisions in force (%d):\n", len(decs))
-	for _, d := range decs {
-		r := d.it.Rec
-		l := "- " + r.ID + "  " + dated(r)
-		if d.mark != "" {
-			l += "  " + d.mark
-		}
-		if pt != "" && r.order > pt {
-			l += "  [newer than the page]"
-		}
-		if r.Test {
-			l += "  [test]"
-		}
-		if a := c.amended(r); a != nil {
-			l += "  (amends " + a.ID + ")"
-		}
-		stmt, _ := sectionsOf(r.Body)
-		b.WriteString(l + "\n" + indent(shownText(stmt), "  ") + "\n")
-		if am := amendments[r]; len(am) > 0 {
-			b.WriteString("  amended by " + strings.Join(am, ", ") + "\n")
-		}
-	}
-	open := len(todos)
-	for _, p := range pages {
-		if isOpen(p) {
-			open++
-		}
-		open += len(openBoxes(p))
-	}
-	fmt.Fprintf(&b, "\nOpen tasks (%d):\n", open)
-	listed := map[string]bool{}
-	recordChildren := map[string][]shown{}
-	for _, t := range todos {
-		r := t.it.Rec
-		listed[r.ID] = true
-		parent := r.one["parent"]
-		recordChildren[parent] = append(recordChildren[parent], t)
-	}
-	done := map[string]bool{}
-	var tree func(t shown, pad string, depth int)
-	tree = func(t shown, pad string, depth int) {
-		r := t.it.Rec
-		done[r.ID] = true
-		l := pad + "- " + r.ID + "  " + dated(r)
-		if t.mark != "" {
-			l += "  " + t.mark
-		}
-		b.WriteString(l + sto.todoMarks(t.it, true, true) + "\n" + indent(shownText(r.summaryLine()), pad+"  ") + "\n")
-		if depth > 50 {
-			return
-		}
-		for _, k := range recordChildren[r.ID] {
-			if !done[k.it.Rec.ID] {
-				tree(k, pad+"  ", depth+1)
-			}
-		}
-	}
-	for _, t := range todos {
-		if par := t.it.Rec.one["parent"]; done[t.it.Rec.ID] || (par != "" && listed[par]) {
-			continue
-		}
-		tree(t, "", 0)
-	}
-	for _, t := range todos { // a todo whose parent chain loops is listed all the same
-		if !done[t.it.Rec.ID] {
-			tree(t, "", 0)
-		}
-	}
-	// Format 3: a task under its parent, when the parent is listed here too.
-	pageChildren := childrenByParent(pages)
-	shownPage := map[string]bool{}
-	for _, p := range pages {
-		if p.ID != "" {
-			shownPage[p.ID] = true
-		}
-	}
-	pageDone := map[*Item]bool{}
-	var pageTree func(p *Item, pad string, depth int)
-	pageTree = func(p *Item, pad string, depth int) {
-		if pageDone[p] {
-			return
-		}
-		pageDone[p] = true
-		l := pad + todoLead(p)
-		if mark := pageMarks[p]; mark != "" {
-			l += "  " + mark
-		}
-		if p.Todo {
-			l += sto.todoMarks(p, !isClosed(p.Category), true)
-		}
-		b.WriteString(l + "\n" + indent(todoText(p), pad+"  ") + "\n")
-		boxLines(&b, openBoxes(p), pad+"  ")
-		if depth > 50 {
-			return
-		}
-		for _, k := range pageChildren[p.ID] {
-			if k.ID != p.ID {
-				pageTree(k, pad+"  ", depth+1)
-			}
-		}
-	}
-	for _, p := range pages {
-		if p.ParentID == p.ID || !shownPage[p.ParentID] {
-			pageTree(p, "", 0)
-		}
-	}
-	for _, p := range pages {
-		if pageDone[p] {
-			continue // listed under its parent
-		}
-		pageTree(p, "", 0) // a task whose parents loop is listed all the same
-	}
-	if len(reviews) > 0 {
-		// The pages whose review date has come, the earliest first.
-		sort.SliceStable(reviews, func(i, j int) bool { return reviewDate(reviews[i].it) < reviewDate(reviews[j].it) })
-		fmt.Fprintf(&b, "\nPages to review (%d):\n", len(reviews))
-		for _, p := range reviews {
-			l := todoLead(p.it)
-			if p.mark != "" {
-				l += "  " + p.mark
-			}
-			b.WriteString(l + "  " + reviewDue(reviewDate(p.it), today) + "\n" + indent(todoText(p.it), "  ") + "\n")
-		}
-	}
-	text := b.String()
-	abs := filepath.Join(st.copy, filepath.FromSlash(pg))
-	if pg == "" {
-		fmt.Fprint(std.out, text)
-		st.pagesNote(std.out)
-		return
-	}
-	if err := plainFile(pg); err != nil {
-		fmt.Fprint(std.out, text)
-		say("\nnote: %v, so the page is not shown; tell the user.", err)
-		st.pagesNote(std.out)
-		return
-	}
-	if !exists(pg) {
-		fmt.Fprint(std.out, text)
-		// A value of the tree may have a page; only a topic is asked for one.
-		if !node.Closed && pg != "" {
-			fmt.Fprint(std.out, pageTemplate(node.Name, s.Pages))
-		}
-		st.pagesNote(std.out)
-		return
-	}
-	raw, _ := os.ReadFile(pg)
-	page, marked := c.markPage(strings.TrimRight(normalizeText(raw), " \t\n") + "\n")
-	page, old := markOld(page, sto.today())
-	var head string
-	if pt == "" {
-		head = fmt.Sprintf("\nPage %s (not checked in yet). The decisions above override it.\n", abs)
-	} else {
-		head = fmt.Sprintf("\nPage %s, checked in %s; since then %d decision(s) and %d note(s). The decisions above override it.\n", abs, day(pt), newerDec, newerNotes)
-		if out, _ := git("-C", st.copy, "status", "--porcelain", "--", pg); strings.TrimSpace(out) != "" {
-			head = fmt.Sprintf("\nPage %s, checked in %s, shown with an edit that is not checked in; since then %d decision(s) and %d note(s). The decisions above override it.\n", abs, day(pt), newerDec, newerNotes)
-		}
-	}
-	fits := len(text)+len(head)+len(page) <= budget()
-	out := page
-	if !fits {
-		// Over the budget: the headings, then Rules and limits and Pitfalls.
-		var short []string
-		for _, l := range strings.Split(page, "\n") {
-			if strings.HasPrefix(l, "#") {
-				short = append(short, l)
-			}
-		}
-		short = append(short, "")
-		for _, h := range []string{"Rules and limits", "Pitfalls"} {
-			if sec := section(page, h); sec != "" {
-				short = append(short, sec)
-			}
-		}
-		out = strings.Join(short, "\n") + "\n"
-	}
-	if marked > 0 {
-		head += fmt.Sprintf("!! %d line(s) of the page cite a decision that was replaced or is no longer in force, or an id that is not a record", marked)
-		if n := strings.Count(out, "  [!! "); n == marked {
-			head += "; each is marked [!! ...] below.\n"
-		} else {
-			head += fmt.Sprintf("; %d of them are in the parts shown below, marked [!! ...]; read the others in the page.\n", n)
-		}
-	}
-	if old > 0 {
-		head += fmt.Sprintf("!! %d line(s) of the page carry an \"as of\" date more than %d days old", old, oldAsOfDays)
-		if n := strings.Count(out, "  [old: as of "); n == old {
-			head += "; each is marked [old ...] below."
-		} else {
-			head += fmt.Sprintf("; %d of them are in the parts shown below, marked [old ...]; read the others in the page.", n)
-		}
-		head += " Check those values where they are read before relying on them, then update the page and check it in.\n"
-	}
-	head += "\n"
-	fmt.Fprint(std.out, text+head)
-	if !fits {
-		say("(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)", abs)
-	}
-	fmt.Fprint(std.out, out)
+	renderNowTopicText(std.out, sto.nowTopicOf(args[0], false), budget(), say)
 	st.pagesNote(std.out)
 }
 
@@ -859,41 +555,37 @@ func cmdNow(args []string) {
 // citeProblem says what is wrong with a page citing id: neither a record nor
 // a page (a task's id, say), a replaced decision, or a decision no longer in
 // force; "" when nothing is.
-func (c *Catalog) citeProblem(id string) string {
+func (c *Catalog) citeProblem(id string) string { return citeWhy(c.citeOf(id)) }
+
+// citeOf says what is wrong with a page citing id, as facts.
+func (c *Catalog) citeOf(id string) nowCite {
 	r := c.ByID[id]
 	switch {
 	case r == nil && c.pageByID[id] != nil:
-		return ""
+		return nowCite{ID: id}
 	case r == nil:
-		return "is neither a record nor a page in this store folder"
+		return nowCite{ID: id, Problem: "not_a_record"}
 	case r.Kind != "decision":
-		return ""
+		return nowCite{ID: id}
 	case len(c.replacedBy[id]) > 0:
-		return "was replaced by " + strings.Join(c.replacedBy[id], " and ")
+		return nowCite{ID: id, Problem: "replaced", ReplacedBy: append([]string(nil), c.replacedBy[id]...)}
 	case !c.inForce(r):
+		return nowCite{ID: id, Problem: "not_in_force"}
+	}
+	return nowCite{ID: id}
+}
+
+// citeWhy words what citeOf found; "" when nothing is wrong.
+func citeWhy(f nowCite) string {
+	switch f.Problem {
+	case "not_a_record":
+		return "is neither a record nor a page in this store folder"
+	case "replaced":
+		return "was replaced by " + strings.Join(f.ReplacedBy, " and ")
+	case "not_in_force":
 		return "is no longer in force (it amends a decision that was replaced)"
 	}
 	return ""
-}
-
-// markPage marks the page lines that cite a replaced decision, a decision no
-// longer in force, or an id that is not a record; it returns how many.
-func (c *Catalog) markPage(page string) (string, int) {
-	lines := strings.Split(page, "\n")
-	n := 0
-	for i, l := range lines {
-		var probs []string
-		for _, id := range citedIDs(l) {
-			if why := c.citeProblem(id); why != "" {
-				probs = append(probs, id+" "+why)
-			}
-		}
-		if len(probs) > 0 {
-			lines[i] = l + "  [!! " + strings.Join(probs, "; ") + "]"
-			n++
-		}
-	}
-	return strings.Join(lines, "\n"), n
 }
 
 // oldAsOfDays is how old an "as of <date>" stamp on a topic page may be before
@@ -904,35 +596,6 @@ const oldAsOfDays = 90
 // reAsOf finds the skill's stamp for a value that cannot be read live,
 // "as of <yyyy>-<mm>-<dd>", in any letter case.
 var reAsOf = regexp.MustCompile(`(?i)\bas of (\d{4}-\d{2}-\d{2})\b`)
-
-// markOld marks each line of a topic page whose oldest "as of" date lies more
-// than oldAsOfDays before today, and counts them. A date that is no real day
-// is left alone. Only now's output carries the mark; the page is not changed.
-func markOld(page, today string) (string, int) {
-	t, err := time.Parse("2006-01-02", today)
-	if err != nil {
-		return page, 0
-	}
-	lines := strings.Split(page, "\n")
-	n := 0
-	for i, l := range lines {
-		oldest := ""
-		for _, m := range reAsOf.FindAllStringSubmatch(l, -1) {
-			if realDate(m[1]) && (oldest == "" || m[1] < oldest) {
-				oldest = m[1]
-			}
-		}
-		if oldest == "" {
-			continue
-		}
-		d, _ := time.Parse("2006-01-02", oldest)
-		if days := int(t.Sub(d).Hours() / 24); days > oldAsOfDays {
-			lines[i] = l + fmt.Sprintf("  [old: as of %s, %d days]", oldest, days)
-			n++
-		}
-	}
-	return strings.Join(lines, "\n"), n
-}
 
 // linesCiting maps each id a text cites to the lines that cite it, sorted.
 func linesCiting(text string) map[string][]string {

@@ -69,6 +69,7 @@
               "title": "Replace the battery",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [
                 {
                   "id": "20261101-090000-nas-0a01/x/f2ef8416",
@@ -136,6 +137,7 @@
               "title": "2026-11-15",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": true,
               "open_boxes": [
                 {
                   "id": "day-2026-11-15/x/d9011755",

@@ -62,6 +62,7 @@
               "title": "Sort the cables",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             },
@@ -111,6 +112,7 @@
               "title": "First of a loop",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": [
                 {
@@ -159,6 +161,7 @@
                   "title": "Second of a loop",
                   "recheck_due": false,
                   "blocked_by_closed": false,
+                  "boxes_only": false,
                   "open_boxes": [],
                   "children": []
                 }
@@ -228,6 +231,7 @@
               "title": "Ask the vendor about the fan",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             }
@@ -293,6 +297,7 @@
               "title": "Insulate the loft",
               "recheck_due": true,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             },
@@ -342,6 +347,7 @@
               "title": "Paint the loft",
               "recheck_due": true,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             }

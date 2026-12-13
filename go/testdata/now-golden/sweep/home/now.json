@@ -65,6 +65,7 @@
               "title": "Measure the signal in the office",
               "recheck_due": false,
               "blocked_by_closed": false,
+              "boxes_only": false,
               "open_boxes": [],
               "children": []
             }
@@ -131,6 +132,7 @@
           "title": "Wait for the vendor's firmware for the UPS",
           "recheck_due": true,
           "blocked_by_closed": false,
+          "boxes_only": false,
           "open_boxes": [],
           "children": []
         }

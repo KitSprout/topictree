@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "form": "topic",
+  "sync_stop": null,
+  "pages_edited": [],
+  "alias": null,
+  "topic": {
+    "name": "ups",
+    "description": "The UPS and its shutdown rules.",
+    "closed": false,
+    "retired": false,
+    "level": null,
+    "under": "power",
+    "no_home": null,
+    "also": [],
+    "names": [],
+    "was": []
+  },
+  "conflicts": [],
+  "decisions": [],
+  "open_tasks": {
+    "count": 0,
+    "records": [],
+    "pages": []
+  },
+  "reviews": [],
+  "page": {
+    "kind": "shown",
+    "path": "pages/ups.md",
+    "error": null,
+    "template": false,
+    "checked_in": null,
+    "dirty": false,
+    "newer_decisions": 0,
+    "newer_notes": 0,
+    "text": "# UPS\n> Read this page through topictree now ups: the decisions in force shown there override it.\n\n## What it is\nThe UPS under the rack.\n",
+    "marks": []
+  }
+}
