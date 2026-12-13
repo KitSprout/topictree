@@ -52,5 +52,3 @@ t A topic list
 git -C "$W/remote.git" update-ref refs/heads/dev "$(g seed rev-parse main)"
 t A init --host aa --branch dev
 [ "$RC" = 1 ] && has "rewritten" && [ "$(g A symbolic-ref --short HEAD)" = main ] && ok "S19c switching back to a rewritten branch is refused before anything changes" || no "S19c ($RC)"
-
-

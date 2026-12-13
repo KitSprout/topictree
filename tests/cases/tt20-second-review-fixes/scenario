@@ -112,4 +112,3 @@ t C checkin pages/porchcam.md --why "C's version."
 t D checkin pages/porchcam.md --why "D's version."
 [ "$RC" = 3 ] && has "stopped on a conflict in pages/porchcam.md" && has "Run topictree resolve" && [ -z "$(g D status --porcelain --untracked-files=no)" ] && [ ! -f "$W/D/.git/MERGE_HEAD" ] &&
 	ok "S20k a page changed on two copies: exit 3, the file in conflict and topictree resolve named, nothing left in progress" || no "S20k ($RC)"
-

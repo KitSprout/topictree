@@ -8,7 +8,7 @@
 - [ ] `(cd go && go vet ./... && go test -race ./...)`
 - [ ] Surface listing regenerated as needed and diff reviewed (`(cd go && TT_UPDATE_SURFACE=1 go test -run TestSurface .)`)
 - [ ] `sh tests/cases.sh` (all), new cases first seen failing
-- [ ] Blessed expected files (`UPDATE=1`), if any, made on a clean tree and their grouped diff reviewed; `sh tests/cases-selftest.sh` if `tests/cases.sh` changed
+- [ ] Blessed expected files (`UPDATE=1`), if any, made on a clean tree and their grouped diff reviewed; `sh tests/cases-selftest.sh` if `tests/cases.sh` or `tests/scenario-lib.sh` changed
 - [ ] For shell changes, `TSH=dash sh tests/cases.sh` as applicable. Run changed harnesses and helpers directly under the alternate shell too.
 
 ## Documents

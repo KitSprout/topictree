@@ -120,4 +120,3 @@ STALE=99999
 t A now lan
 STALE=
 [ "$RC" = 0 ] && [ "$(cat "$W/A/.git/topictree/last-fetch")" = "$lf0" ] && ok "S18e a read within the refresh interval does not fetch" || no "S18e"
-

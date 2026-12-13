@@ -210,6 +210,7 @@ suite() { # <shell> <cases|selftest>
 	case $2 in
 	cases) cmd="sh /repo/tests/cases.sh -j $J" ;;
 	selftest) cmd="TMPDIR=/tmp/run KEEP=1 sh /repo/tests/cases-selftest.sh" ;;
+	*) echo "matrix.sh: unknown suite: $2" >&2; return 1 ;;
 	esac
 	name=$1-$2
 	t=$(date +%s)

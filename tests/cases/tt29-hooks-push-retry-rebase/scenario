@@ -268,4 +268,3 @@ g w29seed push -q "$W/w29.git" dev
 t W29 init --host w9 --remote "$W/w29.git" --branch dev --owner owner@example.invalid --timezone Asia/Taipei
 [ "$RC" = 0 ] && ! has "warning: there is no topictree.yaml" && has "Wrote topictree.yaml" &&
 	ok "S29v init's commit of a new topictree.yaml brings no warning that the file is missing" || no "S29v ($RC)"
-

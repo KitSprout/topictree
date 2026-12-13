@@ -163,4 +163,3 @@ t A sync
 t B sync
 t A sync
 [ "$(g A rev-parse 'HEAD^{tree}')" = "$(g B rev-parse 'HEAD^{tree}')" ] && [ "$(grep -l -r -E "(A|B) round" "$W/A/records" | wc -l | tr -d ' ')" = 8 ] && ok "S12h two copies writing at once: both end equal, all 8 records present" || no "S12h"
-

@@ -449,4 +449,3 @@ git -C "$W/c25.git" update-ref refs/pull/7/head "$(git -C "$W/W25.worktrees/carr
 t W25 pr view 7
 [ "$r0" = 0 ] && [ "$r1" = 0 ] && [ "$RC" = 0 ] && has "rewritten" && has "FAIL" && has "removed from the configured branch" &&
 	ok "S25p pr view after a rewrite: the verdict fails a pull request that carries the removed history" || no "S25p ($r0 $r1 $RC)"
-

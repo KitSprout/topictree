@@ -251,4 +251,3 @@ t A now wifi
 [ "$RC" = 0 ] && has "$DP" && ok "S9j merge: the merged topic's records show under the target" || no "S9j"
 tw "$(DEC "Printer replaced along lineage." "沿著")" A add decision --topic wifi --replaces "$DP"
 [ "$RC" = 0 ] && ok "S9k replaces may point along lineage" || no "S9k"
-

@@ -142,4 +142,3 @@ OUT=$($TSH "$TT" help options 2>&1 </dev/null)
 RC=$?
 [ "$RC" = 0 ] && has "  --store all" && has "TOPICTREE_LOCK_WAIT" && has "CLAUDE_CONFIG_DIR" &&
 	ok "S16v help options prints general options and environment variables" || no "S16v ($RC)"
-

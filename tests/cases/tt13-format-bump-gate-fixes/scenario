@@ -135,4 +135,3 @@ while IFS="$TABC" read -r want text; do
 	}
 done <"$BASE/patterns-samples.txt"
 [ "$n" -ge 60 ] && [ "$wrong" = 0 ] && ok "S17 $n pattern samples: ordinary Chinese and device text passes, secrets and contact details are refused" || no "S17 ($wrong of $n wrong)"
-

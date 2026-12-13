@@ -15,7 +15,7 @@ How to propose a change to the `topictree` program and its documents, and what a
 
 1. **A case first.** Write the case that shows the change (`tests/cases/<name>/`, format in the header of `tests/cases.sh`; a scenario case when one command cannot show it) or the unit test, and see it fail on the current code. Name a case by what it shows, in plain words (`setup-claude-keeps-local-skill-files`).
 2. **Change the code** in `go/`. Keep the change to what it needs: no refactor or new package it does not require.
-3. **Build** the binaries the tests run (`sh go/build.sh bin`). Both shell suites report a stale source checksum as a test failure and continue.
+3. **Build** the binaries the tests run (`sh go/build.sh bin`). The case runner reports a stale source checksum as a test failure and continues.
 4. **Update what the change reaches**, in the same pull request (below).
 5. **Run the checks** (below) and say in the pull request which ones you ran.
 

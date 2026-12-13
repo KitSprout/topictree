@@ -287,4 +287,3 @@ else
 	skip S23t3 "no ssh-keygen here"
 	skip S23t4 "no ssh-keygen here"
 fi
-

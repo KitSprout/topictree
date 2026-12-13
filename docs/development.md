@@ -56,7 +56,7 @@ The version in `go/main.go` changes only in the release pull request (Releasing)
 
 ## Building
 
-Tests run binaries from the git-ignored `bin/` folder. Both shell suites compare `topictree version --source` with `go/build.sh --sum` and count a mismatch as a test failure while continuing; the case runner also checks that each of the five `bin/topictree-*` binaries carries that checksum. In path order, the checksum hashes paths relative to `go/` and file contents for `go/go.mod`, `go/go.sum`, `go/patterns.txt`, top-level non-test `go/*.go` files, non-test `.go` files under `go/internal/` and every regular file under `go/assistant/` and `go/vendor/`. Rebuild after changes to these inputs, and after changes to the build recipe (`go/build.sh`) or toolchain, which the checksum does not cover. With Go installed, build all targets from the repository root.
+Tests run binaries from the git-ignored `bin/` folder. The case runner compares `topictree version --source` with `go/build.sh --sum` and counts a mismatch as a test failure while continuing; it also checks that each of the five `bin/topictree-*` binaries carries that checksum. In path order, the checksum hashes paths relative to `go/` and file contents for `go/go.mod`, `go/go.sum`, `go/patterns.txt`, top-level non-test `go/*.go` files, non-test `.go` files under `go/internal/` and every regular file under `go/assistant/` and `go/vendor/`. Rebuild after changes to these inputs, and after changes to the build recipe (`go/build.sh`) or toolchain, which the checksum does not cover. With Go installed, build all targets from the repository root.
 
 ```
 sh go/build.sh bin

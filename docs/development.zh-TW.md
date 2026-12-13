@@ -56,7 +56,7 @@
 
 ## 建置
 
-測試執行 git 忽略的 `bin/` 資料夾中的執行檔。兩套 shell 測試都會比對 `topictree version --source` 和 `go/build.sh --sum`，不一致時記為測試失敗並繼續執行；案例測試主腳本也會檢查五個 `bin/topictree-*` 執行檔是否都帶有這個校驗和。校驗和依路徑順序計算，納入各檔案相對於 `go/` 的路徑及內容，包括 `go/go.mod`、`go/go.sum`、`go/patterns.txt`、頂層非測試的 `go/*.go`、`go/internal/` 下非測試的 `.go` 檔，以及 `go/assistant/` 和 `go/vendor/` 下的每個一般檔案。這些輸入有變時要重新建置，建置方式（`go/build.sh`）或工具鏈有變時也要重新建置，因為校驗和未涵蓋後兩者。已安裝 Go 時，在 repo 根目錄建置所有目標。
+測試執行 git 忽略的 `bin/` 資料夾中的執行檔。案例測試主腳本會比對 `topictree version --source` 和 `go/build.sh --sum`，不一致時記為測試失敗並繼續執行；它也會檢查五個 `bin/topictree-*` 執行檔是否都帶有這個校驗和。校驗和依路徑順序計算，納入各檔案相對於 `go/` 的路徑及內容，包括 `go/go.mod`、`go/go.sum`、`go/patterns.txt`、頂層非測試的 `go/*.go`、`go/internal/` 下非測試的 `.go` 檔，以及 `go/assistant/` 和 `go/vendor/` 下的每個一般檔案。這些輸入有變時要重新建置，建置方式（`go/build.sh`）或工具鏈有變時也要重新建置，因為校驗和未涵蓋後兩者。已安裝 Go 時，在 repo 根目錄建置所有目標。
 
 ```
 sh go/build.sh bin
