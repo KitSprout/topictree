@@ -851,3 +851,21 @@ func TestNowJSONCmd(t *testing.T) {
 		}
 	}
 }
+
+// TestFindJSONPutsSayBack: find --json writes its document on standard
+// output and gives say back to where it was once the command returns.
+func TestFindJSONPutsSayBack(t *testing.T) {
+	dir := storeIn(t, nowGapMarksFiles())
+	nowGoldenEnv(t, dir)
+	out, errOut := &bytes.Buffer{}, &bytes.Buffer{}
+	oldState, oldStd := st, std
+	defer func() { st, std = oldState, oldStd }()
+	st, std = &State{copy: dir, ready: true}, output{out: out, err: errOut, say: out}
+	cmdFind([]string{"--json"})
+	if std.say != io.Writer(out) {
+		t.Error("find --json left say moved")
+	}
+	if !strings.HasPrefix(out.String(), `{"version":1,"items":[`) || errOut.Len() != 0 {
+		t.Errorf("find --json: stdout %q, stderr %q", out, errOut)
+	}
+}

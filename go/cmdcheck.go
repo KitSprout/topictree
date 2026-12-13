@@ -661,7 +661,8 @@ func changesList(args []string) {
 	}
 	st.setup()
 	if asJSON {
-		std.say = std.err // what the refresh says never breaks the document
+		// what the refresh says never breaks the document
+		defer std.sayInto(std.err)()
 	}
 	st.refreshIfStale()
 	var list []handChange
