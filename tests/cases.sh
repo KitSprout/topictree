@@ -543,8 +543,11 @@ exit 0' scenario "$c/scenario" >"$sw/transcript" 2>>"$sw/side.log" </dev/null
 	runner_listing >"$sw/runner-after"
 	sc_wrote=
 	if ! cmp -s "$sw/runner-before" "$sw/runner-after"; then
-		# the first file that differs, else the first folder or link
-		diff "$sw/runner-before" "$sw/runner-after" | sed -n 's/^[<>] //p' >"$sw/runner-changes"
+		# the first file that differs, else the first folder or link; comm on
+		# the two sorted listings, not diff, whose format differs (busybox's
+		# diff prints the unified one): an entry only in the second listing
+		# comes with a leading tab
+		LC_ALL=C comm -3 "$sw/runner-before" "$sw/runner-after" | sed 's/^	//' >"$sw/runner-changes"
 		sc_wrote=$({ grep '^file ' "$sw/runner-changes"; cat "$sw/runner-changes"; } | head -n 1 | sed -e 's/^[a-z]* //' -e 's/	.*//')
 		[ -n "$sc_wrote" ] || sc_wrote="(the listing differs)"
 	fi
