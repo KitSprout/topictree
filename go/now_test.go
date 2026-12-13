@@ -402,7 +402,7 @@ func checkNowJSONKeys(t *testing.T, doc []byte, top string) {
 		"topic_document": {"version", "form", "sync_stop", "pages_edited", "alias", "topic", "conflicts", "decisions",
 			"open_tasks", "reviews", "page"},
 		"alias":      {"kind", "from", "to"},
-		"topic":      {"name", "description", "closed", "retired", "level", "under", "no_home", "also", "names", "was"},
+		"topic":      {"name", "description", "closed", "retired", "level", "under", "no_home", "no_home_value", "also", "names", "was"},
 		"conflict":   {"id", "replaced_by"},
 		"decision":   row("statement", "amended_by", "newer_than_page", "inherited_from", "match"),
 		"topic_row":  row("match"),
@@ -733,9 +733,49 @@ func TestNowTopicJSON(t *testing.T) {
 	if want := nowGapMarksFiles()["pages/pump.md"]; doc.Page.Text != want || doc.Page.CheckedIn != "2026-11-15" {
 		t.Errorf("page: %+v", doc.Page)
 	}
+	if n := nowJSONAt(t, b.Bytes(), "page"); n["newer_decisions"] != json.Number("1") || n["newer_notes"] != json.Number("1") {
+		t.Errorf("a page checked in: newer %v, %v", n["newer_decisions"], n["newer_notes"])
+	}
 	p := doc.OpenTasks.Pages
 	if doc.OpenTasks.Count != 8 || len(p) != 5 || p[1].Item.ID != nowGapID(17, 8) || len(p[1].Children) != 1 ||
 		p[1].Children[0].Item.ID != nowGapID(17, 9) || p[0].Match.Kind != "main" || p[0].Match.Topic != "pump" {
 		t.Errorf("open tasks: %+v", doc.OpenTasks)
+	}
+}
+
+// nowJSONAt decodes the document of now <topic> and gives the object under
+// key, its numbers kept as written.
+func nowJSONAt(t *testing.T, doc []byte, key string) map[string]any {
+	t.Helper()
+	d := json.NewDecoder(bytes.NewReader(doc))
+	d.UseNumber()
+	var v map[string]any
+	if err := d.Decode(&v); err != nil {
+		t.Fatal(err)
+	}
+	o, _ := v[key].(map[string]any)
+	return o
+}
+
+// TestNowTopicJSONNulls: a topic with no home says so with a boolean, the
+// home it names beside it; the newer counts of a page are null without a
+// check-in.
+func TestNowTopicJSONNulls(t *testing.T) {
+	for _, c := range []struct {
+		topic, noHome string
+		value         any
+	}{{"loft", "true", nil}, {"shed", "true", "barn"}, {"nas", "false", nil}} {
+		var b bytes.Buffer
+		if err := renderNowTopicJSON(&b, nowTopicView(t, nowGapFiles(), []string{"pages/cellar.md"}, c.topic, true)); err != nil {
+			t.Fatal(err)
+		}
+		topic := nowJSONAt(t, b.Bytes(), "topic")
+		if fmt.Sprint(topic["no_home"]) != c.noHome || topic["no_home_value"] != c.value {
+			t.Errorf("%s: no_home %v, no_home_value %v", c.topic, topic["no_home"], topic["no_home_value"])
+		}
+		page := nowJSONAt(t, b.Bytes(), "page")
+		if page["checked_in"] != nil || page["newer_decisions"] != nil || page["newer_notes"] != nil {
+			t.Errorf("%s: not checked in, yet %v, %v, %v", c.topic, page["checked_in"], page["newer_decisions"], page["newer_notes"])
+		}
 	}
 }

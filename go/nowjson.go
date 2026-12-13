@@ -99,13 +99,13 @@ func renderNowTopicJSON(w io.Writer, v nowTopic) error {
 		alias = `{"kind":` + jsonText(v.Alias.Kind) + `,"from":` + jsonText(v.Alias.From) + `,"to":` + jsonText(v.Alias.To) + `}`
 	}
 	n := v.Node
-	noHome := "null"
+	noHomeValue := "null" // the home a topic with no home names, as written
 	if n.NoHome {
-		noHome = jsonText(n.UnderRaw)
+		noHomeValue = jsonOr(n.UnderRaw)
 	}
 	topic := `{"name":` + jsonText(n.Name) + `,"description":` + jsonOr(n.Description) + `,"closed":` + strconv.FormatBool(n.Closed) +
 		`,"retired":` + strconv.FormatBool(n.Retired) + `,"level":` + jsonOr(n.Level) + `,"under":` + jsonOr(n.Under) +
-		`,"no_home":` + noHome + `,"also":` + list(n.Also) + `,"names":` + list(n.Names) + `,"was":` + list(n.Was) + `}`
+		`,"no_home":` + strconv.FormatBool(n.NoHome) + `,"no_home_value":` + noHomeValue + `,"also":` + list(n.Also) + `,"names":` + list(n.Names) + `,"was":` + list(n.Was) + `}`
 	conflicts := make([]string, len(v.Conflicts))
 	for i, x := range v.Conflicts {
 		conflicts[i] = `{"id":` + jsonText(x.ID) + `,"replaced_by":` + list(x.ReplacedBy) + `}`
@@ -121,6 +121,7 @@ func renderNowTopicJSON(w io.Writer, v nowTopic) error {
 	}
 	pv := v.Page
 	path, errText, checkedIn, text := "null", "null", "null", "null"
+	newerDecisions, newerNotes := "null", "null" // counted from a check-in only
 	if pv.Path != "" {
 		path = jsonText(pv.Path)
 	}
@@ -129,6 +130,7 @@ func renderNowTopicJSON(w io.Writer, v nowTopic) error {
 	}
 	if pv.CheckedIn != "" {
 		checkedIn = jsonText(pv.CheckedIn)
+		newerDecisions, newerNotes = strconv.Itoa(pv.NewerDecisions), strconv.Itoa(pv.NewerNotes)
 	}
 	if pv.Kind == "shown" {
 		text = jsonText(pv.Text)
@@ -147,8 +149,8 @@ func renderNowTopicJSON(w io.Writer, v nowTopic) error {
 			`],"date":` + date + `,"days":` + days + `}`
 	}
 	page := `{"kind":` + jsonText(pv.Kind) + `,"path":` + path + `,"error":` + errText + `,"template":` + strconv.FormatBool(pv.Template) +
-		`,"checked_in":` + checkedIn + `,"dirty":` + strconv.FormatBool(pv.Dirty) + `,"newer_decisions":` + strconv.Itoa(pv.NewerDecisions) +
-		`,"newer_notes":` + strconv.Itoa(pv.NewerNotes) + `,"text":` + text + `,"marks":[` + strings.Join(marks, ",") + `]}`
+		`,"checked_in":` + checkedIn + `,"dirty":` + strconv.FormatBool(pv.Dirty) + `,"newer_decisions":` + newerDecisions +
+		`,"newer_notes":` + newerNotes + `,"text":` + text + `,"marks":[` + strings.Join(marks, ",") + `]}`
 	_, err := fmt.Fprintln(w, `{"version":1,"form":"topic","sync_stop":`+v.SyncStop+`,"pages_edited":`+list(v.PagesEdited)+
 		`,"alias":`+alias+`,"topic":`+topic+`,"conflicts":[`+strings.Join(conflicts, ",")+`],"decisions":[`+strings.Join(decisions, ",")+
 		`],"open_tasks":{"count":`+strconv.Itoa(v.OpenCount)+`,"records":`+nowRowsJSON(v.Records, true)+`,"pages":`+nowRowsJSON(v.Pages, true)+

@@ -11,7 +11,8 @@
     "retired": false,
     "level": null,
     "under": null,
-    "no_home": "",
+    "no_home": true,
+    "no_home_value": null,
     "also": [],
     "names": [],
     "was": []
@@ -140,8 +141,8 @@
     "template": true,
     "checked_in": null,
     "dirty": false,
-    "newer_decisions": 0,
-    "newer_notes": 0,
+    "newer_decisions": null,
+    "newer_notes": null,
     "text": null,
     "marks": []
   }

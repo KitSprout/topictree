@@ -11,7 +11,8 @@
     "retired": false,
     "level": null,
     "under": "home",
-    "no_home": null,
+    "no_home": false,
+    "no_home_value": null,
     "also": [],
     "names": [],
     "was": []
