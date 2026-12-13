@@ -870,6 +870,15 @@ TT_CASES_RUNNER=1 HOME="$S/home" TMPDIR="$S/tmp" RUNBASE="$S/runs" CASES_DIR="$d
 rc=$?
 [ "$rc" = 0 ] || why="$why; runner: exit $rc"
 has "PASS the binary for this machine and the five in bin/ are built from the current source" || why="$why; runner: no source check"
+# a -j run removes its marker once its runners are done, kept folders or not
+rm -rf "${S:?}"/runs/tt-cases.*
+cp -R "$d/good" "$d/second"
+runner keep "$d" -j 2
+[ "$rc" = 0 ] || why="$why; -j: exit $rc"
+for k in "$S"/runs/tt-cases.*; do
+	[ -d "$k" ] || why="$why; -j: no run folder"
+	[ ! -e "$k/.cases-runner" ] || why="$why; -j: the marker is left in $k"
+done
 if [ -z "$why" ]; then pass runner-ignores-test-variables; else fail runner-ignores-test-variables "${why#; }"; fi
 
 rm -f "$S/out"

@@ -16,14 +16,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Each job's timeout-minutes is about three times its longest recent green
-  # run, at least 10: a job that hangs (a scenario's background job that never
-  # ends, which the case runner waits for) stops there.
-
+  # timeout-minutes: a job that runs go test gets more than go test's own
+  # -timeout 30m, so that a hung test is reported by Go itself; the others get
+  # about three times their longest recent green run, at least 10, so that a
+  # job that hangs (a scenario's background job that never ends, which the
+  # case runner waits for) stops there.
   # the unit tests and the case runner's self-checks
   unit:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

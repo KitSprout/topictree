@@ -75,11 +75,14 @@
 #   scenario.out the transcript expected: PASS <id> lines in order. The
 #                transcript must equal it line for line and the script must
 #                exit 0; a script that prints no check fails. The runner
-#                waits for the background jobs the script started (it reads
-#                the transcript once they end, so a check a job prints late
-#                counts), also when the script stops early: a scenario must
-#                not leave a job that never ends, or its run hangs (in CI,
-#                until the job's timeout)
+#                waits for the background jobs the script started with & in
+#                its own shell (it reads the transcript once they end, so a
+#                check a job prints late counts), also when the script stops
+#                early; not for a job's detached child (( cmd & )) or a job
+#                started inside $( ). A scenario must not leave a job that
+#                never ends, or its run hangs (in CI, until the job's
+#                timeout), and must not set an EXIT trap of its own, which
+#                would replace the runner's wait
 #   skips        optional: ids allowed to skip, one a line; a SKIP <id> line
 #                stands for PASS <id> only when the id is listed here and
 #                SCENARIO_NO_SKIP is not 1, and fails the case otherwise
@@ -553,7 +556,9 @@ do_scenario() {
 	# the sourced script returns (a script that parses, checked above, and
 	# that did not exit on its own). However the wrapper ends (that exit, the
 	# script's own exit, must's, a set -u error), its EXIT trap first waits
-	# for the background jobs the script left, whose checks reach the
+	# for the background jobs the script started with & in its own shell
+	# (not a job's detached child, not one started inside $( ); a scenario's
+	# own EXIT trap would replace this one), whose checks reach the
 	# transcript before it is read, and keeps the wrapper's exit status.
 	W="$sw" TT="$TT" BASE="$BASE" sh -c 'trap '\''sc_rc=$?; wait; exit "$sc_rc"'\'' EXIT
 . "$BASE/scenario-lib.sh" || exit 125
@@ -919,6 +924,9 @@ if [ "$J" -gt 1 ]; then
 		k=$((k + 1))
 	done
 	wait
+	# the runners are done: a later run given this folder as RUNBASE is no
+	# runner of this one (KEEP=1 too)
+	rm -f "$W/.cases-runner"
 	k=0
 	while [ "$k" -lt "$J" ]; do
 		if [ -s "$W/runner-$k.list" ]; then
