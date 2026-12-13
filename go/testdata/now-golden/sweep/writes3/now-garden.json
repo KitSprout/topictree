@@ -29,6 +29,7 @@
     "kind": "missing",
     "path": "topics/garden.md",
     "error": null,
+    "error_path": null,
     "template": false,
     "checked_in": null,
     "dirty": false,

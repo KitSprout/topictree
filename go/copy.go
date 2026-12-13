@@ -593,25 +593,43 @@ func (s *State) leaksNote() {
 // with no symbolic link on the way. topictree never reads or writes through a
 // link there: one that arrived from the remote (the ALERT names it) would
 // otherwise let a page show, or a check-in write into, whatever it points to.
+// It words what plainFileFacts finds.
 func plainFile(p string) error {
+	switch kind, at := plainFileFacts(p); kind {
+	case "symlink":
+		return fmt.Errorf("%s is a symbolic link; only plain files belong in TopicTree", at)
+	case "not_a_file":
+		return fmt.Errorf("%s is not a plain file; only plain files belong in TopicTree", at)
+	case "not_a_folder":
+		return fmt.Errorf("%s is not a folder", at)
+	}
+	return nil
+}
+
+// plainFileFacts says why a path in the store folder is not absent or a
+// plain file reached without a symbolic link: kind "symlink" (the path, or
+// a folder on the way, is a symbolic link), "not_a_file" (the path is
+// something other than a plain file), "not_a_folder" (a component on the way
+// is not a folder), "" when nothing is wrong; at is that component, with /.
+func plainFileFacts(p string) (kind, at string) {
 	parts := strings.Split(filepath.ToSlash(p), "/")
 	for i := range parts {
 		q := filepath.FromSlash(strings.Join(parts[:i+1], "/"))
 		fi, err := os.Lstat(q)
 		if err != nil {
-			return nil // absent from here on
+			return "", "" // absent from here on
 		}
 		last := i == len(parts)-1
 		switch {
 		case fi.Mode()&os.ModeSymlink != 0:
-			return fmt.Errorf("%s is a symbolic link; only plain files belong in TopicTree", filepath.ToSlash(q))
+			return "symlink", filepath.ToSlash(q)
 		case last && !fi.Mode().IsRegular():
-			return fmt.Errorf("%s is not a plain file; only plain files belong in TopicTree", filepath.ToSlash(q))
+			return "not_a_file", filepath.ToSlash(q)
 		case !last && !fi.IsDir():
-			return fmt.Errorf("%s is not a folder", filepath.ToSlash(q))
+			return "not_a_folder", filepath.ToSlash(q)
 		}
 	}
-	return nil
+	return "", ""
 }
 
 // writeMessage puts a commit message in a file of the store folder's git folder, for

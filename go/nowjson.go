@@ -127,13 +127,13 @@ func renderNowTopicJSON(w io.Writer, v nowTopic) error {
 		reviews[i] = nowRowJSON(p.Row, true, `,"review_date":`+jsonText(p.Date)+`,"days_due":`+strconv.Itoa(p.DaysDue))
 	}
 	pv := v.Page
-	path, errText, checkedIn, text := "null", "null", "null", "null"
+	path, errText, errPath, checkedIn, text := "null", "null", "null", "null", "null"
 	newerDecisions, newerNotes := "null", "null" // counted from a check-in only
 	if pv.Path != "" {
 		path = jsonText(pv.Path)
 	}
 	if pv.Kind == "not_plain" {
-		errText = jsonText(pv.Err)
+		errText, errPath = jsonText(pv.ErrKind), jsonText(pv.ErrPath)
 	}
 	if pv.CheckedIn != "" {
 		checkedIn = jsonText(pv.CheckedIn)
@@ -155,7 +155,7 @@ func renderNowTopicJSON(w io.Writer, v nowTopic) error {
 		marks[i] = `{"line":` + strconv.Itoa(m.Line) + `,"kind":` + jsonText(m.Kind) + `,"cites":[` + strings.Join(cites, ",") +
 			`],"date":` + date + `,"days":` + days + `}`
 	}
-	page := `{"kind":` + jsonText(pv.Kind) + `,"path":` + path + `,"error":` + errText + `,"template":` + strconv.FormatBool(pv.Template) +
+	page := `{"kind":` + jsonText(pv.Kind) + `,"path":` + path + `,"error":` + errText + `,"error_path":` + errPath + `,"template":` + strconv.FormatBool(pv.Template) +
 		`,"checked_in":` + checkedIn + `,"dirty":` + strconv.FormatBool(pv.Dirty) + `,"newer_decisions":` + newerDecisions +
 		`,"newer_notes":` + newerNotes + `,"text":` + text + `,"marks":[` + strings.Join(marks, ",") + `]}`
 	_, err := fmt.Fprintln(w, `{"version":1,"form":"topic","sync_stop":`+v.SyncStop+`,"pages_edited":`+list(v.PagesEdited)+

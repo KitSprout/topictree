@@ -8232,10 +8232,17 @@ plainDir:
     /
     dir
 plainFile:
-    /
+    symlink
     %s is a symbolic link; only plain files belong in TopicTree
+    not_a_file
     %s is not a plain file; only plain files belong in TopicTree
+    not_a_folder
     %s is not a folder
+plainFileFacts:
+    /
+    symlink
+    not_a_file
+    not_a_folder
 plainMessage:
     \n
     \n\nOp: 
@@ -10112,6 +10119,7 @@ renderNowTopicJSON:
     ,"days":
     ,"path":
     ,"error":
+    ,"error_path":
     ,"template":
     ,"checked_in":
     ,"dirty":

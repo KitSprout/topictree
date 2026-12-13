@@ -515,7 +515,9 @@ type nowPage struct {
 	Path     string // from the store folder, "" for none
 	Abs      string // the absolute path the text form prints
 	Folder   string // the store's pages folder
-	Err      string // not_plain: why
+	Err      string // not_plain: why, as plainFile words it
+	ErrKind  string // not_plain: "symlink", "not_a_file", "not_a_folder"
+	ErrPath  string // not_plain: the component it is about, from the store folder
 	Template bool   // missing: the text form offers the page's shape (a topic, not a value)
 	// CheckedIn: the day of the page's last check-in, "" for none; Dirty:
 	// the page has an edit that is not checked in; NewerDecisions,
@@ -747,11 +749,11 @@ func (sto *Store) nowTopicOf(name string, doc bool) nowTopic {
 	if pg != "" {
 		pv.Abs = filepath.Join(st.copy, filepath.FromSlash(pg))
 	}
-	switch err := plainFile(pg); {
+	switch kind, at := plainFileFacts(pg); {
 	case pg == "":
 		pv.Kind = "none"
-	case err != nil:
-		pv.Kind, pv.Err = "not_plain", err.Error()
+	case kind != "":
+		pv.Kind, pv.Err, pv.ErrKind, pv.ErrPath = "not_plain", plainFile(pg).Error(), kind, at
 	case !exists(pg):
 		// A value of the tree may have a page; only a topic is asked for one.
 		pv.Kind, pv.Template = "missing", !node.Closed

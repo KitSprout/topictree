@@ -409,7 +409,7 @@ func checkNowJSONKeys(t *testing.T, doc []byte, top string) {
 		"review":     row("review_date", "days_due", "match"),
 		"open_tasks": {"count", "records", "pages"},
 		"match":      {"kind", "topic"},
-		"page":       {"kind", "path", "error", "template", "checked_in", "dirty", "newer_decisions", "newer_notes", "text", "marks"},
+		"page":       {"kind", "path", "error", "error_path", "template", "checked_in", "dirty", "newer_decisions", "newer_notes", "text", "marks"},
 		"mark":       {"line", "kind", "cites", "date", "days"},
 		"cite":       {"id", "problem", "replaced_by"},
 	}
@@ -868,5 +868,56 @@ func TestFindJSONPutsSayBack(t *testing.T) {
 	}
 	if !strings.HasPrefix(out.String(), `{"version":1,"items":[`) || errOut.Len() != 0 {
 		t.Errorf("find --json: stdout %q, stderr %q", out, errOut)
+	}
+}
+
+// TestPlainFileFacts: plainFileFacts says which of plainFile's three cases a
+// path meets, and the path of the component it is about; plainFile words the
+// same facts as it always has.
+func TestPlainFileFacts(t *testing.T) {
+	storeIn(t, map[string]string{"pages/a.md": "# A\n", "notdir": "a file\n"})
+	if err := os.MkdirAll(filepath.Join("pages", "dir.md"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct{ p, kind, at, text string }{
+		{"pages/a.md", "", "", ""},
+		{"pages/none.md", "", "", ""},
+		{"pages/dir.md", "not_a_file", "pages/dir.md", "pages/dir.md is not a plain file; only plain files belong in TopicTree"},
+		{"notdir/x.md", "not_a_folder", "notdir", "notdir is not a folder"},
+	}
+	if os.Symlink("a.md", filepath.Join("pages", "link.md")) == nil && os.Symlink("pages", "lnk") == nil {
+		cases = append(cases,
+			struct{ p, kind, at, text string }{"pages/link.md", "symlink", "pages/link.md", "pages/link.md is a symbolic link; only plain files belong in TopicTree"},
+			struct{ p, kind, at, text string }{"lnk/a.md", "symlink", "lnk", "lnk is a symbolic link; only plain files belong in TopicTree"})
+	}
+	for _, c := range cases {
+		kind, at := plainFileFacts(c.p)
+		text := ""
+		if err := plainFile(c.p); err != nil {
+			text = err.Error()
+		}
+		if kind != c.kind || at != c.at || text != c.text {
+			t.Errorf("%s: facts %q %q, plainFile %q; want %q %q, %q", c.p, kind, at, text, c.kind, c.at, c.text)
+		}
+	}
+}
+
+// TestNowTopicJSONNotPlain: a page path that is a folder is a word and a
+// path in the document.
+func TestNowTopicJSONNotPlain(t *testing.T) {
+	var b bytes.Buffer
+	if err := renderNowTopicJSON(&b, nowTopicView(t, nowGapFiles(), []string{"pages/cellar.md"}, "cellar", true)); err != nil {
+		t.Fatal(err)
+	}
+	page := nowJSONAt(t, b.Bytes(), "page")
+	if page["kind"] != "not_plain" || page["error"] != "not_a_file" || page["error_path"] != "pages/cellar.md" {
+		t.Errorf("page %v", page)
+	}
+	b.Reset()
+	if err := renderNowTopicJSON(&b, nowTopicView(t, nowGapFiles(), []string{"pages/cellar.md"}, "nas", true)); err != nil {
+		t.Fatal(err)
+	}
+	if page := nowJSONAt(t, b.Bytes(), "page"); page["error"] != nil || page["error_path"] != nil {
+		t.Errorf("a page with no error: %v", page)
 	}
 }

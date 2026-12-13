@@ -661,6 +661,7 @@
     "kind": "shown",
     "path": "pages/pump.md",
     "error": null,
+    "error_path": null,
     "template": false,
     "checked_in": "2026-11-15",
     "dirty": false,

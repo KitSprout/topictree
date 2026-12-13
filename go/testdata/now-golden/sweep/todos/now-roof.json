@@ -417,6 +417,7 @@
     "kind": "missing",
     "path": "pages/roof.md",
     "error": null,
+    "error_path": null,
     "template": true,
     "checked_in": null,
     "dirty": false,
