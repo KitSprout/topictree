@@ -266,8 +266,8 @@ func nowGoldenPaths(dir, text string) string {
 const nowGoldenJSONFile = "now.json"
 
 // nowGoldenJSON renders now's list as the JSON document against the store
-// folder dir, through the builder and the JSON renderer: nothing reaches the
-// document from the command line yet.
+// folder dir, through the builder and the JSON renderer: the goldens call the
+// renderers directly, while the cases run the command.
 func nowGoldenJSON(t *testing.T, dir string) []byte {
 	t.Helper()
 	var out, errOut bytes.Buffer
