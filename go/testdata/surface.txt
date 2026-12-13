@@ -4658,6 +4658,8 @@ eolTextPath:
     .yml
 errNameTaken:
     the name is saved already
+errNowNotDoc:
+    the view of now was built for the text form, not for the JSON document
 errRenameTaken:
     the new name is saved already
 escapeConfirmText:
@@ -7720,7 +7722,6 @@ nowRowsJSON:
     ,"text":
     ,"depth":
     }
-    null
     {"item":
     ,"title":
     ,"recheck_due":
@@ -12573,7 +12574,7 @@ upgrade_hooks_upgradetest.go: errors fmt os topictree/internal/upgrade topictree
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 now.go: sort
-nowjson.go: fmt io strconv strings
+nowjson.go: errors fmt io strconv strings
 nowtext.go: fmt io strings
 findwhere.go: fmt math/big regexp slices strings
 format3.go: fmt go.yaml.in/yaml/v3 io os path/filepath regexp sort strings

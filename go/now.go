@@ -9,6 +9,10 @@ import "sort"
 
 // nowList is every open task, by state.
 type nowList struct {
+	// Doc: the view was built for the document (nowListOf with doc set), so
+	// it holds what only the document carries; the JSON renderer refuses a
+	// view without it.
+	Doc bool
 	// SyncStop is the store folder's sync stop as find --json writes it
 	// (JSON, "null" when there is none), and PagesEdited the pages edited and
 	// not checked in, as paths from the store folder: filled only for a
@@ -85,7 +89,7 @@ type nowBox struct {
 // carries: the sync stop, the pages edited and each row's find object.
 func (sto *Store) nowListOf(doc bool) nowList {
 	s, c := sto.Settings, sto.Cat
-	var v nowList
+	v := nowList{Doc: doc}
 	if doc {
 		v.SyncStop = syncStopJSON()
 		v.PagesEdited, _ = st.pagesEdited()
@@ -95,7 +99,7 @@ func (sto *Store) nowListOf(doc bool) nowList {
 	row := func(it *Item, own bool) nowRow {
 		r := nowRow{ID: it.ID, Date: it.Date, Path: it.Path, Topic: shownTopic(it), Page: it.Part == "page",
 			Task: it.Todo, Closed: it.Todo && isClosed(it.Category), Own: own, Test: it.Test, State: it.State,
-			FirstOpen: it.State == first0, Owners: it.Owner, Recheck: it.Recheck, BlockedBy: it.BlockedBy}
+			FirstOpen: it.State == first0, Owners: append([]string(nil), it.Owner...), Recheck: it.Recheck, BlockedBy: it.BlockedBy}
 		for _, fv := range it.Fields {
 			// format 3: a task's number leads its line
 			if it.Part == "page" && fv != nil && fv.Field.Type == "serial" && fv.State == "value" {

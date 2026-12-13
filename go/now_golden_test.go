@@ -274,7 +274,9 @@ func nowGoldenJSON(t *testing.T, dir string) []byte {
 	defer func() { st, std = oldState, oldStd }()
 	st, std = &State{copy: dir, ready: true}, output{out: &out, err: &errOut, say: &out}
 	var b bytes.Buffer
-	renderNowListJSON(&b, openReadNamed("").nowListOf(true))
+	if err := renderNowListJSON(&b, openReadNamed("").nowListOf(true)); err != nil {
+		t.Fatal(err)
+	}
 	return b.Bytes()
 }
 

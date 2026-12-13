@@ -213,7 +213,9 @@ func TestNowListJSON(t *testing.T) {
 	}{{"empty", empty, 0}, {"full", full, 4}} {
 		t.Run(c.name, func(t *testing.T) {
 			var b bytes.Buffer
-			renderNowListJSON(&b, nowListDoc(t, c.sto))
+			if err := renderNowListJSON(&b, nowListDoc(t, c.sto)); err != nil {
+				t.Fatal(err)
+			}
 			out := b.String()
 			if strings.Count(out, "\n") != 1 || !strings.HasSuffix(out, "\n") {
 				t.Fatalf("the document is not one line: %q", out)
@@ -236,7 +238,9 @@ func TestNowListJSON(t *testing.T) {
 	}
 	// nested rows: the child under its parent, the loop's second task under the first
 	var b bytes.Buffer
-	renderNowListJSON(&b, nowListDoc(t, full))
+	if err := renderNowListJSON(&b, nowListDoc(t, full)); err != nil {
+		t.Fatal(err)
+	}
 	var doc struct {
 		Groups []struct {
 			Subgroups []struct {
@@ -265,6 +269,58 @@ func TestNowListJSON(t *testing.T) {
 	}
 	if boxes := home[0].OpenBoxes; len(boxes) != 2 || boxes[1].ID != nil || boxes[1].Depth != 1 || boxes[1].Text != "Inner box" {
 		t.Errorf("open boxes: %+v", boxes)
+	}
+}
+
+// TestNowListJSONRefusesTextView: a view built for the text form renders as
+// no document; the renderer says so and writes nothing.
+func TestNowListJSONRefusesTextView(t *testing.T) {
+	var b bytes.Buffer
+	if err := renderNowListJSON(&b, nowViewStore(t).nowListOf(false)); err == nil || b.Len() != 0 {
+		t.Errorf("a text view rendered as JSON: error %v, %q", err, b.String())
+	}
+}
+
+// TestNowListDocSame: the view lists the same with and without the
+// document's fields.
+func TestNowListDocSame(t *testing.T) {
+	text := nowViewStore(t).nowListOf(false)
+	doc := nowListDoc(t, nowViewStore(t))
+	var clear func(rows []nowRow)
+	clear = func(rows []nowRow) {
+		for i := range rows {
+			if rows[i].Item == "" {
+				t.Errorf("a row of the document's view has no find object: %s", rows[i].ID)
+			}
+			rows[i].Item = ""
+			clear(rows[i].Children)
+		}
+	}
+	for _, g := range doc.Groups {
+		clear(g.Rows)
+		for _, sg := range g.Subs {
+			clear(sg.Rows)
+		}
+	}
+	if !doc.Doc || text.Doc {
+		t.Errorf("Doc: text %v, document %v", text.Doc, doc.Doc)
+	}
+	doc.Doc, doc.SyncStop, doc.PagesEdited = false, "", nil
+	if !reflect.DeepEqual(text, doc) {
+		t.Errorf("the two views differ:\n text %+v\n doc  %+v", text, doc)
+	}
+}
+
+// TestNowRowOwnersCopied: a row's owners are its own, not the catalog's.
+func TestNowRowOwnersCopied(t *testing.T) {
+	sto := nowViewStore(t)
+	v := sto.nowListOf(false)
+	r := v.Groups[1].Subs[1].Rows[0]
+	r.Owners[0] = "changed"
+	for _, it := range sto.Cat.Items {
+		if contains(it.Owner, "changed") {
+			t.Fatalf("changing a row's owners changed the catalog's item %s", it.ID)
+		}
 	}
 }
 
@@ -337,8 +393,8 @@ func checkNowListJSONKeys(t *testing.T, doc []byte) {
 	var check func(v any, kind, at string)
 	list := func(v any, kind, at string) {
 		a, ok := v.([]any)
-		if !ok && v != nil {
-			t.Errorf("%s is not a list", at)
+		if !ok {
+			t.Errorf("%s is not a list", at) // null included: a list is [] when empty
 			return
 		}
 		for i, x := range a {
