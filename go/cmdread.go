@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -528,25 +529,50 @@ func (c *Catalog) pageState(node *TreeNode) (at string, gone bool) {
 }
 
 func cmdNow(args []string) {
+	asJSON := false
+	var names []string
 	for _, a := range args {
-		if strings.HasPrefix(a, "-") {
-			dieKind(kindUsage, "unknown option %s for topictree now; it takes a topic, or nothing for every open task.", a)
+		switch {
+		case a == "--json":
+			asJSON = true
+		case strings.HasPrefix(a, "-"):
+			dieKind(kindUsage, "unknown option %s for topictree now; it takes a topic, or nothing for every open task, and --json for one document.", a)
+		default:
+			names = append(names, a)
 		}
 	}
-	if len(args) > 1 {
-		die("usage: topictree now [<topic>]")
+	if len(names) > 1 {
+		die("usage: topictree now [<topic>] [--json]")
 	}
 	name := ""
-	if len(args) == 1 {
-		name = args[0]
+	if len(names) == 1 {
+		name = names[0]
+	}
+	if asJSON {
+		// Standard output holds the one document: what the store folder's
+		// refresh says goes to standard error, from before the store is read.
+		defer std.sayInto(std.err)()
 	}
 	sto := openReadNamed(name)
-	if len(args) == 0 {
+	if asJSON {
+		var err error
+		if name == "" {
+			err = renderNowListJSON(std.out, sto.nowListOf(true))
+		} else {
+			err = renderNowTopicJSON(std.out, sto.nowTopicOf(name, true))
+		}
+		if errors.Is(err, errNowNotDoc) {
+			die("internal error: %v", err)
+		}
+		// A failed write to standard output is left as find --json leaves it.
+		return
+	}
+	if name == "" {
 		sto.openTodos(std.out)
 		st.pagesNote(std.out)
 		return
 	}
-	renderNowTopicText(std.out, sto.nowTopicOf(args[0], false), budget(), say)
+	renderNowTopicText(std.out, sto.nowTopicOf(name, false), budget(), say)
 	st.pagesNote(std.out)
 }
 

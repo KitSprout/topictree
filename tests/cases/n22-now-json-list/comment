@@ -1,0 +1,1 @@
+now --json prints the open tasks by state as one document: version 1, form list, every key present.

@@ -1,1 +1,1 @@
-topictree: usage: topictree now [<topic>]
+topictree: usage: topictree now [<topic>] [--json]

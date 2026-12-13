@@ -143,7 +143,7 @@ func TestHelpComplete(t *testing.T) {
 // such as rename|merge, and the words after an option group in brackets.
 func TestHelpForms(t *testing.T) {
 	// The full forms for existing commands.
-	const shipped = `now [<topic>]
+	const shipped = `now [<topic>] [--json]
 log <topic> [--all]
 topic list
 settings

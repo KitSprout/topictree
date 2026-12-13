@@ -1,1 +1,1 @@
-topictree: unknown option --bogus for topictree now; it takes a topic, or nothing for every open task.
+topictree: unknown option --bogus for topictree now; it takes a topic, or nothing for every open task, and --json for one document.

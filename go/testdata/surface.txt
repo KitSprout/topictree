@@ -3225,9 +3225,11 @@ cmdLog:
     (%d older entries not shown; topictree log %s --all shows them)
     No notes, progress, fixes or page check-ins for %s.
 cmdNow:
+    --json
     -
-    unknown option %s for topictree now; it takes a topic, or nothing for every open task.
-    usage: topictree now [<topic>]
+    unknown option %s for topictree now; it takes a topic, or nothing for every open task, and --json for one document.
+    usage: topictree now [<topic>] [--json]
+    internal error: %v
 cmdPR:
     usage: topictree pr create <worktree or topictree/<id>> | list | view <number> | drop topictree/<id>
     create
@@ -5685,11 +5687,14 @@ helpSetup:
 helpSync:
     Sync
 helpTable:
-    now [<topic>]
+    now [<topic>] [--json]
     Show open tasks, or one topic's decisions, tasks and page.
+    --json
+    Print one JSON document.
     Without a topic, tasks are grouped by state. With a topic, show its decisions in force and its open tasks.
+    With --json, print it as one JSON document with a version; notes go to standard error, and a refusal prints no document.
     topictree now
-    topictree now garden
+    topictree now garden --json
     log <topic> [--all]
     Show the last 30 notes, fixes, page check-ins and task entries.
     --all
@@ -5720,8 +5725,6 @@ helpTable:
     Add overall and per-group totals for a declared number field.
     --all-words
     Require every word to match the same item, including ids and task numbers.
-    --json
-    Print one JSON document.
     --text
     Include the full text with each result.
     --test
@@ -12614,7 +12617,7 @@ cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io regexp str
 cmdkinds.go: fmt io strings unicode/utf8
 cmdlist.go: fmt maps path/filepath slices strconv strings unicode unicode/utf8
 cmdproposal.go: bytes crypto/rand crypto/sha256 encoding/gob encoding/hex encoding/json errors fmt maps os path/filepath reflect regexp runtime slices strconv strings
-cmdread.go: fmt io os regexp sort strconv strings
+cmdread.go: errors fmt io os regexp sort strconv strings
 cmdrun.go: errors fmt maps os os/exec os/signal path/filepath runtime slices strconv strings syscall
 callfacts.go: encoding/json errors fmt os os/exec path/filepath regexp strings sync time topictree/internal/calllog topictree/internal/gitrun topictree/internal/userconf
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
@@ -12726,7 +12729,7 @@ Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.
 
 Read
-  now [<topic>]  — Show open tasks, or one topic's decisions, tasks and page.
+  now [<topic>] [--json]  — Show open tasks, or one topic's decisions, tasks and page.
   log <topic> [--all]  — Show the last 30 notes, fixes, page check-ins and task entries.
   find [<words>…] [options]  — Find records, pages, entries and checkboxes.
   topic list  — Show the store's tree of closed values and open topics.
@@ -12785,15 +12788,20 @@ topictree 0.13.0
 Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.
 
-  topictree now [<topic>]
+  topictree now [<topic>] [--json]
 
 Show open tasks, or one topic's decisions, tasks and page.
 
+Options
+  --json — Print one JSON document.
+
 Without a topic, tasks are grouped by state. With a topic, show its decisions in force and its open tasks.
+
+With --json, print it as one JSON document with a version; notes go to standard error, and a refusal prints no document.
 
 Examples
   topictree now
-  topictree now garden
+  topictree now garden --json
 
   topictree log <topic> [--all]
 

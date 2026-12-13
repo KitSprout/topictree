@@ -779,3 +779,50 @@ func TestNowTopicJSONNulls(t *testing.T) {
 		}
 	}
 }
+
+// nowCmdRun runs cmdNow with args over a store written from files, as a
+// call would: say goes to standard output until the command moves it.
+func nowCmdRun(t *testing.T, files map[string]string, args ...string) (out, errOut *bytes.Buffer) {
+	t.Helper()
+	dir := storeIn(t, files)
+	nowGoldenEnv(t, dir)
+	t.Setenv("TT_BUDGET", "300") // cuts the text form of now pump
+	out, errOut = &bytes.Buffer{}, &bytes.Buffer{}
+	oldState, oldStd := st, std
+	defer func() { st, std = oldState, oldStd }()
+	st, std = &State{copy: dir, ready: true}, output{out: out, err: errOut, say: out}
+	cmdNow(args)
+	if std.say != io.Writer(out) {
+		t.Errorf("now %s left say moved", strings.Join(args, " "))
+	}
+	return out, errOut
+}
+
+// TestNowJSONCmd: now --json writes one document whole on standard output,
+// with --json before or after the topic, the page not cut by the budget,
+// and say back where it was once the command returns.
+func TestNowJSONCmd(t *testing.T) {
+	files := nowGapMarksFiles()
+	for _, args := range [][]string{{"pump", "--json"}, {"--json", "pump"}} {
+		out, errOut := nowCmdRun(t, files, args...)
+		if errOut.Len() != 0 || strings.Count(out.String(), "\n") != 1 {
+			t.Fatalf("now %v: stdout %q, stderr %q", args, out, errOut)
+		}
+		checkNowTopicJSONKeys(t, out.Bytes())
+		var doc struct {
+			Form string
+			Page struct{ Kind, Text string }
+		}
+		if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		if doc.Form != "topic" || doc.Page.Kind != "shown" || doc.Page.Text != files["pages/pump.md"] {
+			t.Errorf("now %v: form %q, page %+v", args, doc.Form, doc.Page)
+		}
+	}
+	out, errOut := nowCmdRun(t, files, "--json")
+	if errOut.Len() != 0 || strings.Count(out.String(), "\n") != 1 || !strings.HasPrefix(out.String(), `{"version":1,"form":"list",`) {
+		t.Fatalf("now --json: stdout %q, stderr %q", out, errOut)
+	}
+	checkNowListJSONKeys(t, out.Bytes())
+}
