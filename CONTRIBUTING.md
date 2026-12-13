@@ -13,9 +13,9 @@ How to propose a change to the `topictree` program and its documents, and what a
 
 ## Making the change
 
-1. **A case first.** Write the case that shows the change (`tests/cases/<name>/`, format in the header of `tests/cases.sh`) or the unit test, and see it fail on the current code. Name a case by what it shows, in plain words (`setup-claude-keeps-local-skill-files`).
+1. **A case first.** Write the case that shows the change (`tests/cases/<name>/`, format in the header of `tests/cases.sh`; a scenario case when one command cannot show it) or the unit test, and see it fail on the current code. Name a case by what it shows, in plain words (`setup-claude-keeps-local-skill-files`).
 2. **Change the code** in `go/`. Keep the change to what it needs: no refactor or new package it does not require.
-3. **Build** the binaries the tests run (`sh go/build.sh bin`). Both shell suites report a stale source checksum as a test failure and continue.
+3. **Build** the binaries the tests run (`sh go/build.sh bin`). The case runner reports a stale source checksum as a test failure and continues.
 4. **Update what the change reaches**, in the same pull request (below).
 5. **Run the checks** (below) and say in the pull request which ones you ran.
 
@@ -39,7 +39,7 @@ Use the table in [What a change updates](docs/development.md#what-a-change-updat
 
 ## Checks before a pull request
 
-GitHub Actions runs vet, race-enabled unit tests, the scripted suite and all eight case shards on Ubuntu for pull requests to `main` or to an integration branch (`feat/<name>`) and pushes to `main`, and on Windows vet and every unit test (tests of POSIX-only behaviour skip there). Failed case shards attach their run folders to the workflow run. govulncheck checks the Go module and the standard library on the same events, every Monday and on demand. The macOS suites run only after a merge to `main` and on demand.
+GitHub Actions runs vet, race-enabled unit tests, the case runner's self-checks and all eight case shards on Ubuntu for pull requests to `main` or to an integration branch (`feat/<name>`) and pushes to `main`, and on Windows vet and every unit test (tests of POSIX-only behaviour skip there). Failed case shards attach their run folders to the workflow run. govulncheck checks the Go module and the standard library on the same events, every Monday and on demand. The macOS suites run only after a merge to `main` and on demand.
 
 Run from the repository's root, after `sh go/build.sh bin`:
 
@@ -47,14 +47,16 @@ Run from the repository's root, after `sh go/build.sh bin`:
 |---|---|
 | vet and unit tests | `(cd go && go vet ./... && go test -race ./...)` |
 | surface listing current | `(cd go && go test -run TestSurface .)` (after updating it as above) |
-| cases | `sh tests/cases.sh -j 4` (all cases, or run affected cases by name while working) |
-| scripted suite (requires Python 3 for the product page build) | `sh tests/test.sh` |
+| cases (requires Python 3 for the product page build) | `sh tests/cases.sh -j 4` (all cases, or run affected cases by name while working) |
+| the case runner, when `tests/cases.sh` or `tests/scenario-lib.sh` changes | `sh tests/cases-selftest.sh`, also with `TSH=dash` and `TSH="bash --posix"` |
 | product page, when it changes | `python3 -B -m unittest discover -s site`, then build it (`site/README.md`) and open both pages |
-| another shell, when shell scripts change | `TSH=dash sh tests/test.sh` for the launcher and installer, `TSH=dash sh tests/cases.sh` for the case launcher |
-| every Linux shell, when shell scripts change (needs docker) | `sh tests/matrix.sh` (unit tests once; under each of dash, bash, `bash --posix` and busybox sh, the scripted suite runs the launcher and installer and the cases run the launcher) |
+| another shell, when shell scripts change | `TSH=dash sh tests/cases.sh` for the launcher and the installer (`tt71-install-sh`) |
+| every Linux shell, when shell scripts change (needs docker) | `sh tests/matrix.sh` (unit tests once; under each of dash, bash, `bash --posix` and busybox sh, the cases run the launcher and installer and the case runner's self-checks run the runner and the launcher) |
 | no stray whitespace | `git diff --check origin/main...` |
 
-Run a changed harness directly under the alternate shell (`dash tests/test.sh` or `dash tests/cases.sh`) and invoke changed case helpers directly under it with their usual arguments. `TSH` selects the shell for the launcher and installer. The case harness invokes its helpers and parallel runners with `sh`.
+Run a changed harness directly under the alternate shell (`dash tests/cases.sh`) and invoke changed case helpers directly under it with their usual arguments. `TSH` selects the shell for the launcher and installer. The case harness invokes its helpers and parallel runners with `sh`.
+
+When a change is meant to alter what many cases print, `UPDATE=1 sh tests/cases.sh [<case>…]` writes the new output into their expected files, refusing a changed exit code, a failing `after` script, a real path or output that differs from run to run; for a scenario case it adds ids to `scenario.out` and never removes one (details in `docs/development.md`). Run it on a clean tree and never to silence a failure you have not explained. Review the diff with `git diff -U0 tests/cases | grep '^[-+][^-+]' | sort | uniq -c | sort -rn`, which groups identical changed lines so the odd ones stand out, and let CI confirm.
 
 The full case suite takes a while. Run the affected cases while working and the whole suite once before the pull request. The owner also runs `sh tests/matrix.sh` before a release.
 

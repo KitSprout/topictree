@@ -16,7 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  script:
+  # the unit tests and the case runner's self-checks
+  unit:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -30,9 +31,9 @@ jobs:
       - run: go vet -tags upgradetest ./... && go test -race -tags upgradetest -count=1 -timeout 30m -run 'Upgrade|E2E|Swap|Stage|Finish|Rollback|Downgrade|UnderTag|RefreshBinaryAt' ./...
         working-directory: go
       - run: sh go/build.sh bin
-      - run: sh tests/test.sh
+      - run: sh tests/cases-selftest.sh
 
-  # Four case shards and the script job: five jobs, the most macOS jobs a
+  # Four case shards and the unit job: five jobs, the most macOS jobs a
   # free account runs at once.
   cases:
     runs-on: macos-latest

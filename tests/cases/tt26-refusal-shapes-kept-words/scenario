@@ -1,0 +1,51 @@
+scenario_seed
+
+echo "== S26 0.5.2: ambiguous shapes pass, a password after a change verb is refused, the user's refused words stored as typed with add decision --allow"
+git init -q --bare -b main "$W/c26.git"
+g seed push -q "$W/c26.git" main main:dev
+t X26 init --host xx --remote "$W/c26.git" --branch dev
+r0=$RC
+t Y26 init --host yy --remote "$W/c26.git" --branch dev
+r1=$RC
+tw "Home network: router and switches." X26 topic add network --under home
+r2=$RC
+t Y26 sync
+[ "$r0" = 0 ] && [ "$r1" = 0 ] && [ "$r2" = 0 ] && [ "$RC" = 0 ] && ok "S26a0 two copies of a fresh remote for the 0.5.2 tests" || no "S26a0 ($r0 $r1 $r2 $RC)"
+tw "UPS 序號 0912345678, S/N A123456789, 料號 04-1234-5678." X26 add note --topic network
+[ "$RC" = 0 ] && ok "S26a serial and part numbers shaped like phone or ID numbers are written when no phone or ID word stands next to them" || no "S26a ($RC)"
+tw "Wi-Fi 密碼改成 abcd1234 after the outage." X26 add note --topic network
+r0=$RC
+tw "The router password was changed to Hunter2026." X26 add note --topic network
+[ "$r0" = 1 ] && [ "$RC" = 1 ] && has "labelled secret" && ok "S26b a password after 改成 or 'changed to' is refused" || no "S26b ($r0 $RC)"
+W26="「小明的手機 0912345678 要記下來」"
+tw "$(DEC "Keep Xiaoming's number on the network page." "$W26")" X26 add decision --topic network
+[ "$RC" = 1 ] && has "mobile number" && ok "S26c the user's words with a number next to 手機 are refused without --allow" || no "S26c ($RC)"
+tw "$(DEC "Keep Xiaoming's number on the network page." "$W26")" X26 add decision --topic network --allow 'Mobile Number'
+R26=$(relof)
+[ "$RC" = 0 ] && [ -n "$R26" ] && [ "$(sed -n '/^allow:$/{n;p;}' "$W/X26/$R26")" = "  - mobile number" ] && grep -q -F '0912345678' "$W/X26/$R26" && git -C "$W/c26.git" cat-file -e "dev:$R26" 2>/dev/null &&
+	ok "S26d with --allow the words are stored as typed and pushed; allow: names the kind as topictree reports it" || no "S26d ($RC)"
+tw "$(DEC "Call 手機 0912345678 first." "「先打」")" X26 add decision --topic network --allow 'mobile number'
+r0=$RC
+tw "$(DEC "Mail it." "「寄到 someone@example.com」")" X26 add decision --topic network --allow 'mobile number'
+r1=$RC
+tw "$(DEC "Keep it." "$W26")" X26 add decision --topic network --allow 'phone numbers'
+r2=$RC
+has "not a kind topictree refuses" && r2m=1 || r2m=0
+tw "A note." X26 add note --topic network --allow 'mobile number'
+[ "$r0" = 1 ] && [ "$r1" = 1 ] && [ "$r2" = 1 ] && [ "$r2m" = 1 ] && [ "$RC" = 1 ] && has "unknown option --allow" &&
+	ok "S26e --allow covers neither the statement nor a kind it does not name; an unknown kind and --allow on a note are refused" || no "S26e ($r0 $r1 $r2 $r2m $RC)"
+t Y26 sync
+[ "$RC" = 0 ] && [ -n "$R26" ] && [ -f "$W/Y26/$R26" ] && ! has "ALERT" && ok "S26f another copy takes the allowed decision in without an alert" || no "S26f ($RC)"
+printf -- '---\nid: 20261112-150000-aa-0a0b\ntime: 2026-11-12T15:00:00\nkind: note\nhost: aa\ntopic: network\nallow:\n  - mobile number\n---\nA note.\n' >"$W/s26note.md"
+t X26 check file records/2026-11/12/20261112-150000-aa-0a0b.md "$W/s26note.md"
+[ "$RC" = 1 ] && has "allow" && ok "S26g allow: on a note is refused" || no "S26g ($RC)"
+t X26 worktree add allow26
+mkrec "$W/X26.worktrees/allow26" decision a26a "$(DEC "Keep the number." "$W26")" "topic: network" "allow: mobile number"
+t X26 git -w allow26 commit
+r0=$RC
+t X26 check -w allow26
+r1=$RC
+mkrec "$W/X26.worktrees/allow26" decision a26b "$(DEC "Call 手機 0912345678 first." "「先打」")" "topic: network" "allow: mobile number"
+t X26 git -w allow26 commit
+[ "$r0" = 0 ] && [ "$r1" = 0 ] && [ "$RC" = 1 ] && has "mobile number" &&
+	ok "S26h a hand decision with allow: passes the commit hook and the whole-tree check; the same kind in its statement is refused" || no "S26h ($r0 $r1 $RC)"

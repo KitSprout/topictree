@@ -1,0 +1,1 @@
+A combination the check before the push stops stays, its pushes held back; now, status and find --json say why, until a later commit resolves it; a conflict and an unreachable remote leave the store folder behind until the next sync clears it.

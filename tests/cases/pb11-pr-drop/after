@@ -1,4 +1,4 @@
 . "$(dirname "$0")/../../after-lib.sh"
 echo "branches in the store folder: $(git -C "$1" branch --list 'topictree/*' | wc -l | tr -d ' '); on the remote: $(git -C "$2" branch --list 'topictree/*' | wc -l | tr -d ' ')"
 TT_ENV=
-tt "$1" status | grep -c "^pull-request branches"
+tt "$1" status | grep -c "^pull-request branches" || :

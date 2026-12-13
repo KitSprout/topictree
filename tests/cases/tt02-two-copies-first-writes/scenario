@@ -1,0 +1,253 @@
+scenario_seed
+# The state the old suite had at section 2: the seed on the remote's main and
+# dev, and section 1's refused call, which made no copy A.
+prelude_s1
+must [ ! -e "$W/B" ]
+must [ ! -e "$W/full" ]
+cmp_a=$(git -C "$W/remote.git" rev-parse main)
+cmp_b=$(g seed rev-parse HEAD)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
+cmp_a=$(git -C "$W/remote.git" rev-parse dev)
+cmp_b=$(g seed rev-parse HEAD)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
+
+echo "== S2 two copies on the development branch; a topic made on one is used on the other"
+t A init --host aa --remote "$W/remote.git" --branch dev
+ra=$RC
+t B init --host bb --remote "$W/remote.git" --branch dev
+rb=$RC
+[ "$ra" = 0 ] && [ "$rb" = 0 ] && ok "S2a init both copies" || no "S2a ($ra $rb)"
+tw "Home network: router, switches and Wi-Fi." A topic add network --under home
+r0=$RC
+tw "B uses the topic made on A." B add note --topic network
+r1=$RC
+[ "$r0" = 0 ] && [ "$r1" = 0 ] && ok "S2b topic made on A usable on B" || no "S2b ($r0 $r1)"
+[ "$(git -C "$W/remote.git" rev-parse main)" = "$(g seed rev-parse HEAD)" ] && ok "S2c main untouched; writes went to dev" || no "S2c"
+t A init --host zz
+[ "$RC" = 1 ] && has "already host" && ok "S2d a copy keeps its host name" || no "S2d"
+mkdir -p "$W/full"
+: >"$W/full/x"
+t full init --host cc --remote "$W/remote.git" --branch dev
+[ "$RC" = 1 ] && has "not empty" && ok "S2e init into a non-empty folder refused" || no "S2e"
+t B init --host bb
+[ "$RC" = 0 ] && [ "$(g B symbolic-ref --short HEAD)" = dev ] && ok "S2f init on an existing copy without --branch keeps its branch" || no "S2f"
+
+echo "== S3 decisions need statement, the user's words, premises and overrides"
+t A sync
+h0=$(g A rev-parse HEAD)
+tw "Only a statement." A add decision --topic network
+r1=$RC
+tw "$(printf 'Statement.\n\n## Words\nyes\n\n## Premises\nP.\n')" A add decision --topic network
+r2=$RC
+[ "$r1" = 1 ] && [ "$r2" = 1 ] && [ "$(g A rev-parse HEAD)" = "$h0" ] && clean_copy A && ok "S3a incomplete decisions refused, nothing written" || no "S3a ($r1 $r2)"
+tw "$(DEC "Servers get fixed addresses from the router's reservation list." "是，用路由器保留 \$HOME 'quoted' \`tick\`")" A add decision --topic network
+D1=$(idof)
+R1=$(relof)
+[ "$RC" = 0 ] && onremote "$R1" && ok "S3b complete decision recorded and pushed" || no "S3b"
+grep -q -F -e "是，用路由器保留 \$HOME 'quoted' \`tick\`" "$W/A/$R1" && ok "S3c the user's words stored byte for byte" || no "S3c"
+
+echo "== S4 refusal patterns through a write: refused without echo, nothing written"
+h0=$(g A rev-parse HEAD)
+n=0
+for bad in "token $TOK" "mail someone@example.com" "Password: hunter22" "密碼：abcd1234" "rtsp://admin:Secret123@10.0.0.5/stream" \
+	"mobile 0912 345 678" "home 02-2345-6789" "住在民生路25號"; do
+	tw "$bad" A add note --topic network
+	if [ "$RC" = 1 ] && ! printf '%s\n' "$OUT" | grep -q -F -e "$bad"; then n=$((n + 1)); else no "S4a refused without echo: $bad"; fi
+done
+[ "$n" = 8 ] && [ "$(g A rev-parse HEAD)" = "$h0" ] && clean_copy A && ok "S4a secrets and contact details refused, value never printed, nothing written" || no "S4a ($n)"
+m=0
+for good in "Router at 192.168.1.1, switch MAC aa:bb:cc:dd:ee:ff." "區網的路由器是 2 號機，韌體 v1.2.3。" "ssh root@nas.local works again."; do
+	tw "$good" A add note --topic network
+	[ "$RC" = 0 ] && m=$((m + 1)) || no "S4b refused: $good"
+done
+[ "$m" = 3 ] && ok "S4b device text passes" || no "S4b ($m)"
+
+echo "== S5 topics"
+tw "x" A add note --topic nosuch
+[ "$RC" = 1 ] && has "'nosuch' is not in the store's tree" && has "topictree topic list" && ok "S5a a topic the tree does not have is refused, with where to find the tree" || no "S5a"
+tw "Reserved." A topic add aux --under home
+[ "$RC" = 1 ] && ok "S5b Windows-reserved slug refused" || no "S5b"
+tw "Again." A topic add network --under home
+[ "$RC" = 1 ] && has "exists" && ok "S5c existing topic refused" || no "S5c"
+tw "Robot vacuum in the living room." A topic add vacuum --under home --also office
+[ "$RC" = 0 ] && ok "S5d topic with an also: value" || no "S5d"
+tw "Bad also." A topic add printer --under home --also nosuch
+[ "$RC" = 1 ] && has "also: 'nosuch' is not in the store's tree" && ok "S5e an also: value the tree does not have is refused" || no "S5e"
+t A topic list
+has "home: The house and its systems." && has "  vacuum - Robot vacuum in the living room.  [also: office]" && ok "S5f topic list prints the tree: closed values, open topics under their homes" || no "S5f"
+tw "No home." A topic add printer
+[ "$RC" = 1 ] && has "needs --under" && ok "S5f2 topic add without --under is refused" || no "S5f2"
+tw "Tags are gone." A topic add printer --under home --tags network
+[ "$RC" = 1 ] && has "unknown option --tags" && ok "S5f3 --tags is no option any more" || no "S5f3"
+tw "Same text twice." A add note --topic network
+tw "Same text twice." A add note --topic network
+[ "$RC" = 1 ] && has "already recorded" && ok "S5g duplicate note refused" || no "S5g"
+tw "Home network: router, switches, Wi-Fi and the NAS." A topic update network
+t A topic list
+[ "$RC" = 0 ] && has "network - Home network: router, switches, Wi-Fi and the NAS." && ok "S5h topic update changes the description" || no "S5h"
+
+echo "== S6 tasks: progress, close, dropped, sub-items, the duplicate guard compares the entry and the state"
+tw "Ready by Friday." A add task --title "Move the printer to a reserved address" --topic network
+T1=$(idtask)
+tw "Its notes are on the page." A add task --title "Check the switch firmware" --topic network
+T2=$(idtask)
+tw "Before the move." A add task --title "Note the printer's MAC first" --topic network --parent "$T1"
+T3=$(idtask)
+tw "Waiting for the router." A update "$T1" --set state=waiting --set owner=owner
+tw "Waiting for the router." A update "$T1" --set state=deferred
+[ "$RC" = 0 ] && ok "S6a the same line with another state is not a duplicate" || no "S6a"
+tw "Done." A update "$T2" --set state=done
+r1=$RC
+tw "Done." A update "$T3" --set state=done
+r2=$RC
+[ "$r1" = 0 ] && [ "$r2" = 0 ] && ok "S6b two tasks closed with the same text" || no "S6b ($r1 $r2)"
+tw "Not done after all: it was dropped." A update "$T2" --set state=dropped
+[ "$RC" = 0 ] && ok "S6c a closed task's closing is corrected with another closed state" || no "S6c"
+tw "x" A entry "$T2"
+[ "$RC" = 1 ] && has "is closed (dropped)" && has "--set state=todo" && ok "S6d an entry without a state on a closed task is refused, with how to reopen it" || no "S6d"
+tw "Opened again." A update "$T2" --set state=todo
+r1=$RC
+tw "Closed for good." A update "$T2" --set state=done
+[ "$r1" = 0 ] && [ "$RC" = 0 ] && ok "S6d2 an open state reopens a closed task" || no "S6d2 ($r1 $RC)"
+tw "x" A update "$T1" --set "state=Partly!"
+[ "$RC" = 1 ] && has "is not a state of" && ok "S6e a state that is not one of the store's is refused" || no "S6e"
+tw "Under the printer task." A add task --title "Child of the printer task" --topic network --parent "$T1"
+T4=$(idtask)
+tw "x" A update "$T4" --set state=waiting
+[ "$RC" = 1 ] && has "--set owner=" && ok "S6e2 waiting without an owner or a blocking item is refused, with the option that gives it" || no "S6e2"
+tw "Maybe later." A add task --title "Old idea" --topic network
+T5=$(idtask)
+tw "Not needed any more." A update "$T5" --set state=dropped
+[ "$RC" = 0 ] && ok "S6f a task dropped" || no "S6f"
+t A now network
+has "deferred" && ! has "$T2" && ! has "$T5" && printf '%s\n' "$OUT" | grep -q "^  - $T4" && ok "S6g now: state shown, closed and dropped tasks gone, sub-item nested" || no "S6g"
+t B now
+has "== network" && has "$T4" && has "deferred (1)" && ! has "$T2" && ok "S6h now without a topic lists every open task by state (seen from B)" || no "S6h"
+
+echo "== S7 decisions in force: replaces, amends, conflicts"
+tw "$(DEC "Servers keep static addresses set on each device." "改成各自設定")" A add decision --topic network --replaces "$D1"
+D2=$(idof)
+[ "$RC" = 0 ] && ok "S7a replacing decision recorded" || no "S7a"
+t A now network
+has "$D2" && ! has "$D1" && ok "S7b the replaced decision is no longer in force" || no "S7b"
+tw "$(DEC "Something else." "再改")" A add decision --topic network --replaces "$D1"
+[ "$RC" = 1 ] && has "already replaced" && ok "S7c replacing a replaced decision refused" || no "S7c"
+tw "$(DEC "Vacuum decision." "掃地機")" A add decision --topic vacuum
+DV=$(idof)
+tw "$(DEC "Unrelated replace." "無關")" A add decision --topic network --replaces "$DV"
+[ "$RC" = 1 ] && has "names none of them" && ok "S7d replacing a decision on an unrelated topic refused" || no "S7d"
+tw "$(DEC "Also keep a list of the static addresses on the page." "加一份清單")" A add decision --topic network --amends "$D2"
+DA=$(idof)
+t A now network
+has "amended by $DA" && has "(amends $D2)" && ok "S7e amendment shown with the decision it amends" || no "S7e"
+t B now network >/dev/null
+mv "$W/remote.git" "$W/remote.off"
+tw "$(DEC "A says: printers too." "A 的")" A add decision --topic network --replaces "$DA"
+ra=$RC
+tw "$(DEC "B says: no printers." "B 的")" B add decision --topic network --replaces "$DA"
+rb=$RC
+mv "$W/remote.off" "$W/remote.git"
+t A sync
+t B sync
+t A sync
+t A now network
+[ "$ra" = 3 ] && [ "$rb" = 3 ] && has "is replaced by both 20" && has "ask the user" && ok "S7f two offline replacements of one decision: flagged to ask the user" || no "S7f ($ra $rb)"
+tw "$(DEC "The vacuum also mops on Fridays." "週五拖地")" A add decision --topic vacuum --amends "$DV"
+DVA=$(idof)
+tw "$(DEC "The vacuum runs only at night." "只在晚上")" A add decision --topic vacuum --replaces "$DV"
+t A now vacuum
+[ "$RC" = 0 ] && ! has "$DVA" && ! has "amended by" && ok "S7g an amendment falls with the decision it amends" || no "S7g"
+
+echo "== S8 pages: pointer line, headings, check-in, newer decisions, budget, removal"
+mkdir -p "$W/A/pages"
+printf '# Home network\n\n## What it is\nThe router and switches.\n\n## Current setup\n- Router at 192.168.1.1.\n\n## Extra\nx\n' >"$W/A/pages/network.md"
+t A topic list
+has "Pages edited but not checked in: network" && ok "S8a every call lists pages not checked in" || no "S8a"
+t A checkin pages/network.md --why "First version of the page."
+[ "$RC" = 0 ] && has "added the pointer line" && has "warning: '## Extra'" && ok "S8b page done: pointer line added, extra heading warned, pushed" || no "S8b"
+[ "$(sed -n 2p "$W/A/pages/network.md")" = "$(PTR network)" ] && ok "S8c pointer line is the first line after the title" || no "S8c"
+onremote pages/network.md && ok "S8d page on the remote" || no "S8d"
+sleep 1
+tw "$(DEC "The guest Wi-Fi stays off." "訪客網路關掉")" A add decision --topic network
+DN=$(idof)
+tw "A note after the page." A add note --topic network
+has "Reminder: pages/network.md exists" && ok "S8e a record on a paged topic reminds to edit the page" || no "S8e"
+t B now network
+has "$W/B/pages/network.md, checked in" && has "since then 1 decision(s) and 1 note(s)" && has "[newer than the page]" && has "## Current setup" && ok "S8f now shows the page by its full path, its date, newer records counted and marked" || no "S8f"
+t A checkin pages/network.md --why "No change."
+[ "$RC" = 1 ] && has "no change to check in" && ok "S8g a check-in without changes refused" || no "S8g"
+printf 'no title\n' >"$W/A/pages/vacuum.md"
+t A checkin pages/vacuum.md --why "Bad page."
+[ "$RC" = 1 ] && [ -z "$(g A diff --cached --name-only)" ] && ok "S8h a page without a title refused, nothing staged" || no "S8h"
+printf '# Vacuum\n\n## Current setup\n%s\n' "$TOK" >"$W/A/pages/vacuum.md"
+cp "$W/A/pages/vacuum.md" "$W/vacuum.before"
+t A checkin pages/vacuum.md --why "Secret page."
+[ "$RC" = 1 ] && ! has "$TOK" && cmp -s "$W/A/pages/vacuum.md" "$W/vacuum.before" && ok "S8i a page holding a token refused, value not printed, page left as it was" || no "S8i"
+printf '# Vacuum\n\n## Current setup\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n' >"$W/A/pages/vacuum.md"
+t A checkin pages/vacuum.md --why "Conflicted page."
+[ "$RC" = 1 ] && has "conflict marker" && ok "S8j a page with conflict markers refused" || no "S8j"
+{
+	printf '# Vacuum\n\n## What it is\nRobot.\n\n## Current setup\n'
+	i=0
+	while [ $i -lt 600 ]; do
+		printf -- '- Setting line %s with some text to make the page long enough.\n' "$i"
+		i=$((i + 1))
+	done
+	printf '\n## Rules and limits\n- Never mop the rug.\n\n## Pitfalls\n- The dock blinks red when the bin is full (2026-11-01, manual).\n'
+} >"$W/A/pages/vacuum.md"
+t A checkin pages/vacuum.md --why "I don't know \$why; it's long."
+[ "$RC" = 0 ] && ok "S8k long page checked in (a reason with an apostrophe and a dollar sign)" || no "S8k"
+t A now vacuum
+has "too long" && has "Never mop the rug" && has "dock blinks red" && ! has "Setting line 500" && ok "S8l over the budget: headings, Rules and limits, Pitfalls only" || no "S8l"
+rm "$W/A/pages/vacuum.md"
+t A checkin pages/vacuum.md --why "The page is no longer needed."
+[ "$RC" = 1 ] && has "proposed p" && has "operations.delete, ask" && onremote pages/vacuum.md && ok "S8m0 a page's removal is kept as a proposal: nothing is written until the user confirms" || no "S8m0 ($RC)"
+confirm A
+[ "$RC" = 0 ] && ! onremote pages/vacuum.md && ok "S8m page removal committed with a change record" || no "S8m"
+t A now vacuum
+has "No page for vacuum yet" && ok "S8n a topic without a page gets the template" || no "S8n"
+cp "$W/A/README.md" "$W/readme.before"
+t A checkin ../README.md --why "Path trick."
+[ "$RC" = 1 ] && cmp -s "$W/A/README.md" "$W/readme.before" && ok "S8o done with a path outside the store folder refused, nothing touched" || no "S8o"
+
+echo "== S9 topic lineage"
+t A topic rename network lan
+[ "$RC" = 0 ] && [ -f "$W/A/pages/lan.md" ] && [ ! -f "$W/A/pages/network.md" ] && ok "S9a rename moves the page" || no "S9a"
+grep -q -x -F -e "$(PTR lan)" "$W/A/pages/lan.md" && ok "S9b the moved page's pointer line names the new topic" || no "S9b"
+tw "Written under the earlier name." A add note --topic network
+f=$(relof)
+[ "$RC" = 0 ] && has "'network' is an earlier name of lan" && grep -q -x "topic: lan" "$W/A/$f" && ok "S9c a write under an earlier name is filed under the current one, and says so" || no "S9c"
+t B now network
+has "renamed to lan" && has "$DN" && has "pages/lan.md, checked in" && ok "S9d now on the old name shows the new topic, its records and the page's check-in" || no "S9d"
+t A topic list
+has "  lan - Home network: router, switches, Wi-Fi and the NAS.  (was: network)" && ok "S9e topic list shows the topic under its new name, with the earlier one" || no "S9e"
+tw "Still waiting for the router." A entry "$T1"
+PR=$(printf '%s\n' "$OUT" | sed -n 's/^Added entry \([^ ]*\) to .*/\1/p' | head -n 1)
+t A log lan --all
+[ -n "$PR" ] && has "Still waiting for the router." && ok "S9f an entry on a renamed topic's task is listed under the new topic" || no "S9f"
+t A topic split lan wifi
+[ "$RC" = 1 ] && has "topic split is gone" && ok "S9g0 topic split is no command any more, and says what replaces it" || no "S9g0"
+tw "Wi-Fi only." A topic add wifi --under lan
+tw "It is about the Wi-Fi." A refile "$DN" --topic wifi
+r1=$RC
+t A now wifi
+[ "$r1" = 0 ] && [ "$RC" = 0 ] && has "$DN" && has "[under lan]" && ok "S9g a topic is split with topic add and refile: the refiled decision shows under the new topic" || no "S9g ($r1 $RC)"
+t A now lan
+has "$DN" && has "[wifi]" && ok "S9g2 the topic above still shows it, marked with the topic it is filed under" || no "S9g2"
+tw "Printer." A topic add printer --under home
+tw "$(DEC "The printer sleeps after 10 minutes." "印表機十分鐘休眠")" A add decision --topic printer
+DP=$(idof)
+printf '# Printer\n\n## What it is\nThe printer.\n' >"$W/A/pages/printer.md"
+t A checkin pages/printer.md --why "Printer page."
+t A topic merge printer lan
+[ "$RC" = 1 ] && has "both exist" && clean_copy A && ok "S9h merge refused while both topics have pages, nothing changed" || no "S9h"
+t A topic merge printer wifi
+[ "$RC" = 0 ] && [ -f "$W/A/pages/wifi.md" ] && [ ! -f "$W/A/pages/printer.md" ] && ok "S9i merge into a topic without a page moves the page" || no "S9i"
+t A now wifi
+[ "$RC" = 0 ] && has "$DP" && ok "S9j merge: the merged topic's records show under the target" || no "S9j"
+tw "$(DEC "Printer replaced along lineage." "沿著")" A add decision --topic wifi --replaces "$DP"
+[ "$RC" = 0 ] && ok "S9k replaces may point along lineage" || no "S9k"

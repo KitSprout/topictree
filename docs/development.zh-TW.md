@@ -9,11 +9,11 @@
 - `go/`：Go 原始碼、拒收規則（`patterns.txt`，編譯進程式）、給助手的文字（`assistant/`，編譯進程式）、vendor 進來的模組（`vendor/`，屬於原始碼的一部分）、程式自己的內部套件（`internal/`：`filelock`、`atomicfile`、`userconf`、`gitrun`）、單元測試和 `build.sh`。
   - `assistant/core/`：skill 的機制部分（`SKILL.md`、`folder.md`、`stops.md`）、描述的觸發句（`description.md` 第一行），以及每個資料庫共通的規則（`rules.md` 裡 `- ` 開頭的各行；`topictree settings` 會印出，`setup claude` 會列在 skill 本文裡）。
   - `assistant/templates/`：政策範本（`decisions.md`、`notes-tasks.md`、`topics.md`、`topic-pages.md`），各以 `when:` 那一行開頭；以及 `description.md`，skill 描述中的政策觸發句，用於沒有自己 `description.md` 的資料庫。資料庫可以把範本複製到自己的 `skills/` 資料夾（`topictree skill copy`）；`topictree setup claude` 會把核心、資料庫的政策檔和它自己的檔案組成要安裝的 skill。
-- `tests/`：測試用的啟動程式（`bin/topictree`，執行 repo 的 `bin/` 裡這台機器用的執行檔）、腳本測試（`test.sh`，也測試 `install.sh` 並建置產品頁）、案例測試（`cases.sh`，每個案例在 `cases/` 底下一個資料夾，共用的範例資料庫在 `stores/`），腳本測試和單元測試共用的拒收規則樣本，以及 skill 觸發評估（`skill-eval/`，手動執行，不在 CI 中）。
+- `tests/`：測試用的啟動程式（`bin/topictree`，執行 repo 的 `bin/` 裡這台機器用的執行檔）、案例測試（`cases.sh`，每個案例在 `cases/` 底下一個資料夾，共用的範例資料庫在 `stores/`，情境案例的輔助函式在 `scenario-lib.sh`；情境案例 `tt71-install-sh` 和 `tt72-site-build` 測試 `install.sh` 並建置產品頁）、案例測試主腳本的自我檢查（`cases-selftest.sh`）、某個情境案例和單元測試共用的拒收規則樣本，以及 skill 觸發評估（`skill-eval/`，手動執行，不在 CI 中）。
 - `template/`：資料 repo 的起始檔案（母本）：`.gitattributes`、`README.md`（格式說明，以及如何手動讀寫資料庫）和資料庫 README 的 Procedures 一節所連結的維護程序。資料 repo 會保留一份副本，讓它在沒有 TopicTree 時仍然看得懂；發布的版本若改了 `template/`，就到資料 repo 開一個 pull request 更新那份副本。資料庫的 `topictree.yaml` 由 `topictree init` 寫入。
 - `.github/workflows/release.yml`：發布 Release 時，從它的標籤建置五個執行檔，把它們和 `SHA256SUMS` 附到 Release 上。
 - `.github/workflows/pages.yml` 從 Release 標籤中的 `site/` 建置英文和繁體中文產品頁，並和同一標籤的 `install.sh` 一起發布到 GitHub Pages。
-- `.github/workflows/ci.yml`：以 `main` 或整合分支（`feat/<name>`）為目標分支的 pull request，以及推送到 `main` 時，在 Ubuntu 上執行單元測試、腳本測試和分組的案例測試，另有一個 Windows job。
+- `.github/workflows/ci.yml`：以 `main` 或整合分支（`feat/<name>`）為目標分支的 pull request，以及推送到 `main` 時，在 Ubuntu 上執行單元測試、案例測試主腳本的自我檢查和分組的案例測試，另有一個 Windows job。
 - `.github/pull_request_template.md`：新 pull request 的檢查清單。
 - `install.sh`：從 Release，或從存有 Release 檔案的本機資料夾（`--from <folder>`），一條指令安裝 `topictree` 指令（見 README 的「安裝」）。由 Pages 提供；repo 的 Pages 來源設為「GitHub Actions」（Settings → Pages）。
 - `site/` 包含靜態產品頁的英文和繁體中文內容、共用的範本、資產和字型、Python 建置腳本和它的測試（`test_build.py`）。見[產品頁的 README](../site/README.md)。
@@ -34,28 +34,29 @@
 | 變更涉及… | 也要更新 |
 |---|---|
 | 任何行為 | 一個案例（`tests/cases/<name>/`）或單元測試，變更前失敗、變更後通過 |
-| 指令、選項或訊息 | 更新 `go/help.go` 中受影響的說明和案例輸出。CLI 有變更時，在兩份使用指南、根目錄的兩份 README、`template/`、`go/assistant/`、兩份貢獻指南和 `.github/pull_request_template.md` 搜尋舊寫法。若 `TestHelpForms` 有檢查變更的寫法，也要更新。 |
+| 許多案例的輸出 | 在乾淨的工作目錄上用 `UPDATE=1` 更新它們的預期輸出（見測試），並檢查分組後的差異。 |
+| 指令、選項或訊息 | 更新 `go/help.go` 中受影響的說明和案例輸出。skill 依賴的標記（`go/contract_test.go` 中的表格）要和它在表格中的那一列及 skill 檔案在同一個 commit 中修改。CLI 有變更時，在兩份使用指南、根目錄的兩份 README、`template/`、`go/assistant/`、兩份貢獻指南和 `.github/pull_request_template.md` 搜尋舊寫法。若 `TestHelpForms` 有檢查變更的寫法，也要更新。 |
 | 原始碼檔案或程式介面 | 將新增的正式 Go 原始碼檔案（頂層或 `go/internal/` 下）登錄到 `go/surface_test.go` 的 `formatTwoFiles`。收錄的文字、匯入項目、設定鍵或預設值，或問題的屬性有變時，重新產生 `go/testdata/surface.txt` 並檢查差異。 |
 | 問題代碼 | 更新 `go/problems.go` 及適用的測試，包括設定（`TestSettingsProblems`）、清單（`TestListProblems`）、頁面（`TestPageProblems`）或紀錄（`TestRecordProblems` 及適用時的 `TestRepairRouteSentences`）。代碼、措辭或阻擋寫入的行為有變時，更新介面清單。 |
-| 拒收規則（`go/patterns.txt`） | 在 `tests/patterns-samples.txt` 加入應拒收和相近但應放行的範例（`TestPatternSamples`、`TestScanSpans` 和 `tests/test.sh`）。重新命名標籤時，決定如何處理既有 `refuse.allow` 設定和決策的 `allow` 值，分別用舊值測試，並在 `template/README.md` 和 Release 說明記載任何遷移步驟。 |
+| 拒收規則（`go/patterns.txt`） | 在 `tests/patterns-samples.txt` 加入應拒收和相近但應放行的範例（`TestPatternSamples`、`TestScanSpans` 和 `tests/cases/tt13-format-bump-gate-fixes` 的 S17 檢查）。重新命名標籤時，決定如何處理既有 `refuse.allow` 設定和決策的 `allow` 值，分別用舊值測試，並在 `template/README.md` 和 Release 說明記載任何遷移步驟。 |
 | 使用者看到或要做的事 | 更新 `docs/guide.md` 和 `docs/guide.zh-TW.md`。安裝或初次使用有變時，也更新 `README.md` 和 `README.zh-TW.md`。 |
 | 資料庫設定、預設值或檔案格式 | 更新 `template/README.md` 的資料庫參考說明。 |
 | 警示或復原程序 | 視情況更新 `template/docs/procedures.md`，並檢查 `go/copy.go`、`go/assistant/core/` 和兩份使用指南中的相關指引。 |
-| skill（`go/assistant/`） | 新增或重新命名隨程式提供的檔案時，更新適用的清單（`go/skills.go` 中的 `templates` 或 `addCore`）、安裝後的連結和測試資料。每個檔案都須符合 `tests/test.sh` 的大小限制，且每個政策範本都要保留 `when:` 那一行。確認組合後的 `description` 和 `when_to_use` 合計不超過 1,024 個字元（`<` 和 `>` 依 `&lt;`、`&gt;` 計算），並記下範本變更，供 Release 說明使用。描述的觸發句有變更時，執行 skill 觸發評估（見「測試」）。 |
+| skill（`go/assistant/`） | 新增或重新命名隨程式提供的檔案時，更新適用的清單（`go/skills.go` 中的 `templates` 或 `addCore`）、安裝後的連結和測試資料。每個 core 和範本檔案都須小於 12,300 位元組（`TestSkillFileBudgets`），且每個政策範本都要保留 `when:` 那一行。確認組合後的 `description` 和 `when_to_use` 合計不超過 1,024 個字元（`<` 和 `>` 依 `&lt;`、`&gt;` 計算），並記下範本變更，供 Release 說明使用。描述的觸發句有變更時，執行 skill 觸發評估（見「測試」）。 |
 | Claude 權限項目 | `topictree setup claude` 會補上缺少的項目並保留既有項目。新增時，請使用者執行該指令。移除或替換時，在 Release 說明中列出 `settings.json` 裡要清理的確切清單和項目，並在舊項目仍存在的情況下測試升級步驟。 |
 | `template/` | 在 Release 說明中記載變更，並在發布後開 pull request 更新各資料 repo 的副本。 |
-| `install.sh` | 更新 `tests/test.sh` 的安裝測試並以 `TSH=dash` 執行。視需要更新根目錄兩份 README 的安裝段落。 |
+| `install.sh` | 更新 `tests/cases/tt71-install-sh` 的安裝檢查並以 `TSH=dash sh tests/cases.sh tt71-install-sh` 執行。視需要更新根目錄兩份 README 的安裝段落。 |
 | 產品頁（`site/`）或程式輸出 | 修改產品頁時，同步更新 `site/content.json` 和 `site/content.zh-TW.json`。確認每句話仍符合程式的行為，再建置頁面並打開兩個語言的版本（見 `site/README.md`）。 |
 | repo 的建置、測試或發布方式 | 更新 `docs/development.md` 和 `docs/development.zh-TW.md`。檢查項目有變時，也更新 `CONTRIBUTING.md` 和 `CONTRIBUTING.zh-TW.md`。 |
 | Go 建置映像檔或最低 Go 版本 | 更換映像檔時，更新「建置」一節與 `.github/workflows/release.yml` 的映像檔標籤。提高最低版本時，更新 `go/go.mod` 的 `go` 指示，並確認建置映像檔符合要求。 |
 | Go 相依套件 | 變更相依套件需求後，執行 `(cd go && go mod tidy && go mod vendor)`，並讓 `go/go.mod`、`go/go.sum` 與 `go/vendor/` 保持同步，供使用 vendor 的建置使用。 |
-| 發布的目標平台或資產名稱 | 視需要更新 `go/build.sh`、`install.sh`、`tests/bin/topictree`、`tests/test.sh` 中的執行檔數量和安裝檢查、`.github/workflows/release.yml`，以及根目錄兩份 README 的資產表。 |
+| 發布的目標平台或資產名稱 | 視需要更新 `go/build.sh`、`install.sh`、`tests/bin/topictree`、案例測試主腳本來源檢查（`tests/cases.sh`）中的執行檔數量、`tests/cases/tt71-install-sh` 中的安裝檢查、`.github/workflows/release.yml`，以及根目錄兩份 README 的資產表。 |
 
 `go/main.go` 的版本號只在發布用的 pull request 裡改（見發布）。
 
 ## 建置
 
-測試執行 git 忽略的 `bin/` 資料夾中的執行檔。兩套 shell 測試都會比對 `topictree version --source` 和 `go/build.sh --sum`，不一致時記為測試失敗並繼續執行。校驗和依路徑順序計算，納入各檔案相對於 `go/` 的路徑及內容，包括 `go/go.mod`、`go/go.sum`、`go/patterns.txt`、頂層非測試的 `go/*.go`、`go/internal/` 下非測試的 `.go` 檔，以及 `go/assistant/` 和 `go/vendor/` 下的每個一般檔案。這些輸入有變時要重新建置，建置方式（`go/build.sh`）或工具鏈有變時也要重新建置，因為校驗和未涵蓋後兩者。已安裝 Go 時，在 repo 根目錄建置所有目標。
+測試執行 git 忽略的 `bin/` 資料夾中的執行檔。案例測試主腳本會比對 `topictree version --source` 和 `go/build.sh --sum`，不一致時記為測試失敗並繼續執行；它也會檢查五個 `bin/topictree-*` 執行檔是否都帶有這個校驗和。校驗和依路徑順序計算，納入各檔案相對於 `go/` 的路徑及內容，包括 `go/go.mod`、`go/go.sum`、`go/patterns.txt`、頂層非測試的 `go/*.go`、`go/internal/` 下非測試的 `.go` 檔，以及 `go/assistant/` 和 `go/vendor/` 下的每個一般檔案。這些輸入有變時要重新建置，建置方式（`go/build.sh`）或工具鏈有變時也要重新建置，因為校驗和未涵蓋後兩者。已安裝 Go 時，在 repo 根目錄建置所有目標。
 
 ```
 sh go/build.sh bin
@@ -72,20 +73,24 @@ release workflow 使用這個映像檔從標籤建置。要重現相同的執行
 
 ## 測試
 
-CI 使用 Go 1.27.5，在 `go/` 執行 `go vet ./...` 和 `go test -race -timeout 30m ./...`。接著再加上 `-tags upgradetest` 執行一次，這個標籤會編入升級測試用的掛鉤（假的 release 主機、要替換的另一個程式檔、會失敗的替換）以及端對端升級測試；release 的建置從不使用它。unit job 還會從 0.13.0 的標籤建置一份程式，對它執行回退測試（`TT_TEST_013_BINARY`）。Windows 和 macOS job 加上標籤時只跑升級測試（`-run 'Upgrade|E2E|Swap|Stage|Finish|Rollback|Downgrade|UnderTag|RefreshBinaryAt'`），不把整套測試跑兩次。Shell 測試會先建置執行檔，再用 Ubuntu 的 `/bin/sh` 執行。CI 依 C locale 排序案例名稱，將從零開始的索引除以八，按餘數分組。分組測試失敗時，CI 會上傳該組的執行資料夾，內含日誌和失敗的案例。Windows job 執行 `go vet ./...` 和 `go test -count=1 -timeout 30m ./...`，所有單元測試都會在 Windows 上執行；檢查 POSIX 專屬行為（權限位元、POSIX 的 `build.sh`、Git for Windows 不接受的名稱）的測試會附上原因跳過，執行環境無法建立符號連結時，用到符號連結的測試也會跳過。Shell 測試只在 Unix 上執行。CI 不涵蓋在 Windows 上執行 `chat` 時按 Ctrl-C 的情況。
+CI 使用 Go 1.27.5，在 `go/` 執行 `go vet ./...` 和 `go test -race -timeout 30m ./...`。另一個 job 同時加上 `-tags upgradetest` 再執行一次，這個標籤會編入升級測試用的掛鉤（假的 release 主機、要替換的另一個程式檔、會失敗的替換）以及端對端升級測試；release 的建置從不使用它。這第二個 job 還會從 0.13.0 的標籤建置一份程式，對它執行回退測試（`TT_TEST_013_BINARY`）。Windows 和 macOS job 加上標籤時只跑升級測試（`-run 'Upgrade|E2E|Swap|Stage|Finish|Rollback|Downgrade|UnderTag|RefreshBinaryAt'`），不把整套測試跑兩次。Shell 測試會先建置執行檔，再用 Ubuntu 的 `/bin/sh` 執行；案例測試主腳本的自我檢查（`tests/cases-selftest.sh`）由一個獨立的小 job 執行。CI 依 C locale 排序案例名稱，將從零開始的索引除以八，按餘數分組；各組以 `SCENARIO_NO_SKIP=1` 執行，因此情境案例中跳過的檢查在那裡會失敗。分組測試失敗時，CI 會上傳該組的執行資料夾，內含日誌和失敗的案例。Windows job 執行 `go vet ./...` 和 `go test -count=1 -timeout 30m ./...`，所有單元測試都會在 Windows 上執行；檢查 POSIX 專屬行為（權限位元、POSIX 的 `build.sh`、Git for Windows 不接受的名稱）的測試會附上原因跳過，執行環境無法建立符號連結時，用到符號連結的測試也會跳過。Shell 測試只在 Unix 上執行。CI 不涵蓋在 Windows 上執行 `chat` 時按 Ctrl-C 的情況。
 
-macOS workflow（`macos.yml`）在推送到 `main` 時和手動觸發時（Actions → macOS → Run workflow）執行，pull request 不會觸發：一個 job 跑單元測試和腳本測試，案例分四組（同樣的規則，除以四取餘數），因為在 macOS 上測試要久得多（見下文）。發布前確認它在 `main` 上最近一次執行通過；若那次失敗或被取消，就手動執行一次。govulncheck workflow 在 pull request、推送到 `main`、每週一和手動觸發時，用 Go 漏洞資料庫檢查 Go 模組，以及 CI 所用 Go 版本的標準函式庫。
+macOS workflow（`macos.yml`）在推送到 `main` 時和手動觸發時（Actions → macOS → Run workflow）執行，pull request 不會觸發：一個 job 跑單元測試和案例測試主腳本的自我檢查，案例分四組（同樣的規則，除以四取餘數），因為在 macOS 上測試要久得多（見下文）。發布前確認它在 `main` 上最近一次執行通過；若那次失敗或被取消，就手動執行一次。govulncheck workflow 在 pull request、推送到 `main`、每週一和手動觸發時，用 Go 漏洞資料庫檢查 Go 模組，以及 CI 所用 Go 版本的標準函式庫。
 
 - 在 `go/` 執行 `go vet ./...` 和 `go test -race ./...`。修改 `upgrade` 或它的套件後，兩者都再加上 `-tags upgradetest` 執行一次。`TT_TEST_013_BINARY=<0.13.x 的程式> go test -tags upgradetest -run Real013 .` 還會回退到真正的 0.13 release（用該標籤的 `go/build.sh` 建置一份）；沒有這個變數時，該測試會跳過。比對快速路徑與整個資料庫結果的測試會抽樣測試資料庫、變體和隨機步驟。`TT_FULL_TESTS=1 go test -timeout 60m .` 會跑全部的資料庫、變體和步驟，需要好幾分鐘。
 - `TestHelpComplete` 檢查說明表是否有指令條目，以及有限的原始碼掃描找到的選項在說明中是否附有解釋。部分選項有例外。`TestDocsNameKnownCommands` 檢查行內程式碼及程式碼區塊中 `topictree` 後的第一個指令詞，也會在一般文字中查找特定的停用寫法。它會掃描根目錄的 README，以及 `docs/`、`template/`、`template/docs/`、`go/assistant/core/` 和 `go/assistant/templates/` 裡的 Markdown 檔案。請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例。
 - `go/testdata/surface.txt` 收錄說明、設定鍵與預設值、問題的屬性、`formatTwoFiles` 中的字串常值和匯入項目，以及較早期檔案中的部分字串，限於 `case` 或相等、不等比較式中的字串。用 `(cd go && TT_UPDATE_SURFACE=1 go test -run TestSurface .)` 從根目錄重新產生，並檢查差異。
-- 用 `sh tests/test.sh` 執行腳本測試，用 `sh tests/cases.sh [-j <n>] [<case>…]` 執行案例。範例資料庫、指令和預期輸出詳見 `tests/cases.sh` 開頭。`TSH="bash --posix"` 或 `TSH=dash` 會更換執行啟動程式與安裝腳本的 shell。測試主腳本或案例輔助腳本有變更時，直接用另一種 shell 執行，因為案例測試主腳本以 `sh` 執行輔助腳本與平行執行程式。
-- `sh tests/matrix.sh [-j <n>] [-o <log folder>] [<entry>…]` 在 docker 中跑完整的測試矩陣，任何裝有 docker 的機器都能執行：單元測試（`unit`：`go vet`，含 Windows，以及 `go test -race`），以及搭配 dash、bash、`bash --posix` 和 busybox sh（`dash`、`bash`、`bash-posix`、`busybox`；bash 這兩項由 `TSH` 用 bash 執行啟動程式和安裝腳本，測試主腳本仍用 dash）的腳本測試與案例測試，每一項以檔案擁有者的身分在各自的容器中同時執行。它測試的是工作目錄在提交時的內容（已追蹤檔案的目前內容，以及未被忽略的未追蹤檔案）；選擇 shell 測試時，會在 CI 所用版本的 Go 映像中建置執行檔（可用 `GO_IMAGE` 指定其他映像），選擇 `busybox` 時則用 `tests/busybox.Dockerfile` 建置 busybox 映像，並把各測試的紀錄、`summary.txt` 和失敗的 shell 測試的執行資料夾（`<entry>-<test|cases>-run.tar`）寫到 `bin/matrix/<time>-<process id>/`（或 `-o` 指定的資料夾）。`-j` 設定每種 shell 的案例執行程式數（預設為 docker 可用的 CPU 數平均分給各 shell）。在 10 核心的機器上，整個矩陣約需 50 分鐘（單元測試 10、腳本測試 12、案例測試 49）。
+- 用 `sh tests/cases.sh [-j <n>] [<case>…]` 執行案例。範例資料庫、指令和預期輸出詳見 `tests/cases.sh` 開頭。`TSH="bash --posix"` 或 `TSH=dash` 會更換執行啟動程式與安裝腳本的 shell。測試主腳本或案例輔助腳本有變更時，直接用另一種 shell 執行，因為案例測試主腳本以 `sh` 執行輔助腳本與平行執行程式。案例的 `after` 腳本必須以 0 結束：失敗的 `after` 腳本會讓案例失敗。
+- 情境案例（格式見 `tests/cases.sh` 開頭）以 shell 腳本 `scenario` 取代 `cmd`，用於單一指令無法呈現的情況：在它自己建立的資料庫上執行數個指令，每個檢查之後接 `ok "<id> <words>"` 或 `no "<id> <words>"`。主腳本用 `sh` 在它自己的執行資料夾（`W`）中執行它，由 `tests/scenario-lib.sh` 在那裡提供它自己的 HOME、git 身分和設定、輔助函式（`t`、`tw`、`show`、`has`、`confirm`、`g`、`scenario_seed`、`must` 等），以及只收 `PASS <id>`、`FAIL <id>` 或 `SKIP <id>` 的紀錄，`<id>` 是標籤的第一個字；它印出的其他內容都寫進執行資料夾裡的 `side.log`。`scenario.out` 依序列出預期的 `PASS <id>` 行：紀錄必須與它相同，腳本也必須以 0 結束。`skip <id>` 用於在這台機器上無法執行的檢查（缺少某個工具），只有該 id 列在案例的 `skips` 檔中、且不在 `SCENARIO_NO_SKIP=1` 下時才算通過。失敗時會指出第一個不同的行、失敗、沒有執行或不在預期中的 id、從第一個失敗檢查之前最後一個通過的檢查起的 side log，以及保留下來的執行資料夾：在那裡讀 side log 的 `[<copy> rc=<n>]` 行。情境案例不得在執行資料夾以外寫入任何東西：改動了主腳本自己的 HOME、設定或 Claude Code 資料夾的情境案例會失敗。由於紀錄只含 id，檢查措辭仍用腳本裡的 `has` 檢查。有語法錯誤的情境案例會在執行前就以語法錯誤失敗；`tt<NN>-…` 案例保存原本腳本測試的檢查，而情境案例的名稱不得含有它的 `has` 檢查要找的字（執行資料夾底下的路徑就會讓該檢查通過；`tests/cases-selftest.sh` 遇到這種名稱會失敗）。
+- `UPDATE=1 sh tests/cases.sh [-j <n>] [<case>…]` 更新案例的預期輸出（沒有指定名稱時是全部案例）：對 `stdout`、`stderr` 或 `after.out` 不符的每個案例，把正規化後的實際輸出寫進案例資料夾，再跑一次該案例，通過時印出 `BLESSED <case>: <files>`。第二次執行仍不符時（真實日期、未正規化的 id、會變動的順序），它會把檔案放回原狀，該案例失敗。它絕不寫入不符的 `code`、`after` 腳本失敗的案例的輸出、仍含有真實路徑（執行資料夾、repository、`HOME` 或 `TMPDIR`）的輸出，執行檔過期時也什麼都不寫；只有每處不符都已更新時，才以 0 結束。對情境案例，它把紀錄寫進 `scenario.out`，`SKIP <id>` 寫成 `PASS <id>`，只新增 id、絕不刪除：預期的 id 沒有執行、紀錄含有 `FAIL` 行或不允許的跳過、腳本以非 0 結束，或它在執行資料夾以外寫入時，它什麼都不寫。只有 `UPDATE=1` 會更新；其他值都是一般執行。只更新這次修改本來就要改變的輸出，絕不更新還沒弄清楚原因的失敗，而且要在乾淨的工作目錄上執行，讓 `git diff` 只顯示它寫入的內容；中途被停止的更新可能留下已寫入、卻還沒經過第二次執行的檔案，`git checkout tests/cases` 可以把它們放回原狀。檢查方式：先看 `git diff --stat tests/cases`，再用 `git diff -U0 tests/cases | grep '^[-+][^-+]' | sort | uniq -c | sort -rn` 把相同的變更行分組，同一處措辭變更在許多案例中只算一行，例外的變更就會顯露出來；逐一閱讀這些例外。最後交給 CI 確認。
+- `go/contract_test.go` 守護 skill（`go/assistant/`）要助理依賴的內容。它的表格列出每個標記或結束代碼：一個 id、一個正規表示式、輸出串流（`stdout`、`stderr` 或 `after.out`）、允許的結束代碼，以及做出這項承諾的 skill 檔案和其中的字句。案例資料夾的 `contract` 檔列出該案例預期輸出所固定的標記 id，一行一個（空行和以 `#` 開頭的行不計）。加了標記的案例，其預期串流沒有符合所列標記的行、`code` 不是該標記允許的代碼、`contract` 檔列出未知的 id，或某個標記沒有任何案例固定時，`TestSkillContract` 會失敗。表格某列的字句已不在它的 skill 檔案中時，`TestSkillPromises` 會失敗；它也檢查第二張表，列出案例無法固定的承諾（輸出含有 commit 的雜湊值，或只有 `upgradetest` 建置才會產生），以及固定每項承諾的 Go 測試。`TestRunExitCodes` 檢查 run 的結束代碼 0、1 和 3，以及 `rules` 把拒絕訊息印在標準輸出並以 0 結束。因此，更新預期輸出時若改了某個標記的措辭，契約測試就會失敗：標記的措辭、它在表格中的那一列、相關案例和 skill 檔案要在同一個 commit 中一起修改。
+- `sh tests/cases-selftest.sh` 在暫存資料夾中建立幾個小案例（`CASES_DIR`），檢查案例測試主腳本本身（更新模式和它的拒絕條件、情境案例的形式和隔離、來源檢查）。修改 `tests/cases.sh` 或 `tests/scenario-lib.sh` 後執行它，也要在 `TSH=dash` 和 `TSH="bash --posix"` 下執行，這兩者會同時更換執行主腳本和啟動程式的 shell。
+- `sh tests/matrix.sh [-j <n>] [-o <log folder>] [<entry>…]` 在 docker 中跑完整的測試矩陣，任何裝有 docker 的機器都能執行：單元測試（`unit`：`go vet`，含 Windows，以及 `go test -race`），以及搭配 dash、bash、`bash --posix` 和 busybox sh（`dash`、`bash`、`bash-posix`、`busybox`；bash 這兩項由 `TSH` 用 bash 執行啟動程式和安裝腳本，測試主腳本仍用 dash）的案例測試與案例測試主腳本的自我檢查，每一項以檔案擁有者的身分在各自的容器中同時執行。它測試的是工作目錄在提交時的內容（已追蹤檔案的目前內容，以及未被忽略的未追蹤檔案）；選擇 shell 測試時，會在 CI 所用版本的 Go 映像中建置執行檔（可用 `GO_IMAGE` 指定其他映像），選擇 `busybox` 時則用 `tests/busybox.Dockerfile` 建置 busybox 映像，並把各測試的紀錄、`summary.txt` 和失敗的 shell 測試的執行資料夾（`<entry>-<cases|selftest>-run.tar`；自我檢查則是它的暫存資料夾）寫到 `bin/matrix/<time>-<process id>/`（或 `-o` 指定的資料夾）。`-j` 設定每種 shell 的案例執行程式數（預設為 docker 可用的 CPU 數平均分給各 shell）。在 10 核心的機器上，整個矩陣約需 50 分鐘，幾乎都花在案例測試上（約 49 分鐘；單元測試約 10 分鐘、案例測試主腳本的自我檢查幾分鐘，與之同時執行）。
 - 在 macOS 上，測試比在 Linux 上慢好幾倍。每個案例建立的資料庫都有自己的一份執行檔，而 macOS 會在每個新執行檔第一次執行時逐一檢查（在 Apple M4 上每個約 0.7 秒），所以增加案例執行程式數幫助不大。當 `PATH` 上找到的 git 是 `/usr/bin/git`（每次呼叫都會查找開發者工具的 shim）時，測試會把選定的開發者工具資料夾放在 `PATH` 中 `/usr/bin` 之前（`tests/fast-git.sh`），讓案例測試快約四分之一。
 - checkout 案例使用本機的 Git 遠端測試 `core.autocrlf=true`。Git 狀態乾淨的 checkout 案例會執行印出的[修復指令](../template/docs/procedures.md#repairing-a-checkout-with-crlf-line-endings)，確認工作檔案使用 LF、Git 狀態乾淨，且 `topictree check` 不再回報問題。Windows 交叉建置驗證編譯。要驗證 Windows 上的 checkout 行為，需使用 Git for Windows 執行案例。
 - `sh tests/skill-eval/run.sh <binary> [runs]` 用指定的 TopicTree 執行檔設定 skill，檢查新開的 Claude Code 對話是否會為應使用 skill 的請求載入組合後的 skill，並對相近但無關的請求不載入（見[它的 README](../tests/skill-eval/README.md)，英文）。它需要已登入的 `claude` 和 `jq`，且會消耗模型用量，所以不在 CI 中；在 skill 描述變更後和發布前執行。
 - 調查某次呼叫做了什麼時（時間花在哪裡、哪一次 git 執行失敗、它為什麼這樣結束），用 `TOPICTREE_DEBUG=1` 執行它一次，或用 `TOPICTREE_DEBUG=<絕對檔案路徑>` 把它的內容另外存放，再讀那個檔案：它的 `start`、`env`、`git`、`phase` 和 `end` 行，以及它啟動的 hook、batch 寫入和巢狀呼叫以各自 pid 寫下的行（[使用指南](guide.zh-TW.md#使用紀錄與除錯紀錄)）。在測試裡，測試自己的機器（`newUsageMachine`）把測試執行檔當成 topictree 執行，所以一次呼叫和它啟動的每個子執行都寫到測試讀取的那個檔案。這個檔案含有路徑、頁面名稱、訊息和變數的值：絕不要原封不動附在 issue 或 pull request 裡。
-- 發布前，擁有者會執行 `sh tests/matrix.sh`：在 Linux 上用 bash、`bash --posix`、dash 和 busybox sh 跑單元測試、案例測試和腳本測試。
+- 發布前，擁有者會執行 `sh tests/matrix.sh`：在 Linux 上用 bash、`bash --posix`、dash 和 busybox sh 跑單元測試、案例測試和案例測試主腳本的自我檢查。
 
 ## 發布
 

@@ -1,0 +1,116 @@
+echo "== S70 page writes at the same moment, in one copy and from two machines, on tests/stores/write"
+mkdir -p "$W/raw70" && cp -RP "$BASE/stores/write/." "$W/raw70/"
+git init -q --bare -b dev "$W/r70.git"
+git init -q -b dev "$W/raw70"
+g raw70 add -A
+g raw70 -c user.name=seed -c user.email=seed@example.invalid commit -q -m seed
+g raw70 push -q "$W/r70.git" dev
+t M71 init --host m1 --remote "$W/r70.git" --branch dev
+t M72 init --host m2 --remote "$W/r70.git" --branch dev
+day70="Daily/2026/11/2026-11-15.md"
+# bg70 <store folder> <out file> <text> <arguments>: a call that runs beside another
+bg70() {
+	b_copy=$1
+	b_out=$2
+	b_text=$3
+	shift 3
+	(
+		printf '%s\n' "$b_text" | TT_STORE_DIR="$W/$b_copy" TT_STALE=0 $TSH "$TT" "$@" >"$W/$b_out" 2>&1
+		echo $? >"$W/$b_out.rc"
+	) &
+}
+# Two entries written at the same moment in one copy: the store folder's lock takes
+# them one after the other, and both land.
+bg70 M71 o70a "First of two at once" entry day-2026-11-15 --section '## Entries' --time 10:01
+bg70 M71 o70b "Second of two at once" entry day-2026-11-15 --section '## Entries' --time 10:02
+wait
+sed 's/^/    [o70a] /' "$W/o70a"
+sed 's/^/    [o70b] /' "$W/o70b"
+[ "$(cat "$W/o70a.rc")" = 0 ] && [ "$(cat "$W/o70b.rc")" = 0 ] && [ "$(git -C "$W/r70.git" show "dev:$day70" | grep -c '^### 10:0[12] ')" = 2 ] && clean_copy M71 &&
+	ok "S70a two entries at once in one copy: both are written, each in its own commit, and pushed" || no "S70a ($(cat "$W/o70a.rc") $(cat "$W/o70b.rc"))"
+[ "$(g M71 log --format=%s -2 | grep -c '^entry day: ')" = 2 ] && ok "S70b each of them is one commit that holds the page alone" || no "S70b"
+# Two new pages at once from two machines: no file in common, so the second
+# push combines and both land.
+bg70 M71 o70c "Bought on Monday." add task --title "Buy a UPS battery" --topic power
+bg70 M72 o70d "Bought on Tuesday." add task --title "Buy a network cable" --topic network
+wait
+sed 's/^/    [o70c] /' "$W/o70c"
+sed 's/^/    [o70d] /' "$W/o70d"
+on70() { git -C "$W/r70.git" cat-file -e "dev:$1" 2>/dev/null; }
+[ "$(cat "$W/o70c.rc")" = 0 ] && [ "$(cat "$W/o70d.rc")" = 0 ] && on70 "Tasks/Buy a UPS battery.md" && on70 "Tasks/Buy a network cable.md" &&
+	ok "S70c two new pages at once from two machines: both are pushed" || no "S70c ($(cat "$W/o70c.rc") $(cat "$W/o70d.rc"))"
+# Two entries for one section of one page at once from two machines. Each
+# write takes the remote in first and pushes at once, so the second either
+# finds the first's entry (exit 0) or meets it at its push: a conflict, which
+# git cannot place (exit 3). The agent that meets it runs topictree resolve
+# and its write again; either way both entries end on the remote.
+t M71 sync
+t M72 sync
+bg70 M71 o70e "From machine one" entry day-2026-11-15 --section '## Conversations' --time 11:01
+bg70 M72 o70f "From machine two" entry day-2026-11-15 --section '## Conversations' --time 11:02
+wait
+sed 's/^/    [o70e] /' "$W/o70e"
+sed 's/^/    [o70f] /' "$W/o70f"
+rc1=$(cat "$W/o70e.rc")
+rc2=$(cat "$W/o70f.rc")
+redo70() { # copy, exit code, time, text: what an agent does after a conflict stop
+	[ "$2" = 3 ] || return 0
+	grep -q "Run topictree resolve" "$W/$5" || return 1
+	t "$1" resolve
+	[ "$RC" = 0 ] || return 1
+	has "Set aside as" || return 1
+	tw "$4" "$1" entry day-2026-11-15 --section '## Conversations' --time "$3"
+	[ "$RC" = 0 ] || return 1
+	has "is set aside as 1" || return 1
+	t "$1" resolve --drop 1
+	[ "$RC" = 0 ] && has "Dropped the set-aside version 1"
+}
+case "$rc1$rc2" in
+00 | 03 | 30) ok "S70d two entries at once from two machines: each exits 0 or stops on the conflict ($rc1 $rc2)" ;;
+*) no "S70d ($rc1 $rc2)" ;;
+esac
+redo70 M71 "$rc1" 11:01 "From machine one" o70e && redo70 M72 "$rc2" 11:02 "From machine two" o70f && ok "S70e the one that met the conflict resolves it, writes its entry again and drops what was set aside" || no "S70e"
+t M71 sync
+t M72 sync
+[ "$(git -C "$W/r70.git" show "dev:$day70" | grep -c '^### 11:0[12] From machine ')" = 2 ] && clean_copy M71 && clean_copy M72 &&
+	[ "$(g M71 rev-parse HEAD)" = "$(g M72 rev-parse HEAD)" ] && [ -z "$(find "$W/M71/.git/topictree/aside" "$W/M72/.git/topictree/aside" -type f 2>/dev/null)" ] &&
+	ok "S70f both entries are on the remote, both copies hold the same commit, and nothing is left set aside" || no "S70f"
+t M72 check
+[ "$RC" = 0 ] && has "No problems." && ok "S70g and the store reads clean" || no "S70g ($RC)"
+# One day's page made on two machines at once: one of them wins; the other
+# either finds the page (refused: it exists) or meets it at its push.
+bg70 M71 o70h "" add day --date 2026-11-21
+bg70 M72 o70i "" add day --date 2026-11-21
+wait
+sed 's/^/    [o70h] /' "$W/o70h"
+sed 's/^/    [o70i] /' "$W/o70i"
+rc1=$(cat "$W/o70h.rc")
+rc2=$(cat "$W/o70i.rc")
+for m in M71 M72; do
+	t "$m" status
+	if has "stopped, conflict in"; then
+		t "$m" resolve
+	fi
+	t "$m" sync
+done
+t M71 sync
+case "$rc1$rc2" in 00 | 01 | 10 | 03 | 30) rc70=ok ;; *) rc70=bad ;; esac
+[ "$rc70" = ok ] && [ "$(git -C "$W/r70.git" ls-tree -r --name-only dev | grep -c '^Daily/2026/11/2026-11-21\.md$')" = 1 ] && [ "$(g M71 rev-parse HEAD)" = "$(g M72 rev-parse HEAD)" ] && clean_copy M71 && clean_copy M72 &&
+	ok "S70h one day's page made on two machines at once ends as one page everywhere ($rc1 $rc2)" || no "S70h ($rc1 $rc2)"
+tw "After the race" M72 entry day-2026-11-21 --section '## Entries' --time 08:00
+[ "$RC" = 0 ] && ok "S70i and it takes an entry afterwards" || no "S70i ($RC)"
+# A hand edit checked in on one machine while the other writes an entry into
+# the same page: the check-in stops on the conflict and is redone.
+t M71 sync
+awk '{ print } /^- \[ \] Wipe the old disks$/ { print "- [ ] A box typed by hand on machine one" }' "$W/M71/$day70" >"$W/M71/$day70.tmp" && mv "$W/M71/$day70.tmp" "$W/M71/$day70"
+tw "Machine two adds a box" M72 checkbox day-2026-11-15
+r2=$RC
+t M71 checkin "$day70"
+r1=$RC
+if [ "$r1" = 3 ]; then
+	t M71 resolve
+	awk '{ print } /^- \[ \] Wipe the old disks$/ { print "- [ ] A box typed by hand on machine one" }' "$W/M71/$day70" >"$W/M71/$day70.tmp" && mv "$W/M71/$day70.tmp" "$W/M71/$day70"
+	t M71 checkin "$day70"
+fi
+[ "$r1" = 3 ] && [ "$r2" = 0 ] && [ "$RC" = 0 ] && [ "$(git -C "$W/r70.git" show "dev:$day70" | grep -c 'A box typed by hand on machine one\|Machine two adds a box')" = 2 ] && clean_copy M71 &&
+	ok "S70j a hand edit and another machine's checkbox at one place: the check-in stops on the conflict, is redone after topictree resolve, and both are kept" || no "S70j ($r1 $r2 $RC)"

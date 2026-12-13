@@ -1,0 +1,8 @@
+topictree 0.13.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
+repository commands: confirmation on
+usage log: off
+remote: origin is set
+automatic sync: on
+last fetch: <seconds> s ago
+commits not pushed: 2
+pushes held back since 2026-11-27T09:30:00: stopped by the check before the push: archive/2025.md: the route of this path is refused: only the user changes it

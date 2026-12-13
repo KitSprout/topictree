@@ -1,0 +1,63 @@
+scenario_seed
+
+echo "== S21 page citation marks and warnings; import is not in this version"
+git init -q --bare -b main "$W/imp.git"
+g seed push -q "$W/imp.git" main:dev
+t E init --host ee --remote "$W/imp.git" --branch dev
+t F init --host ff --remote "$W/imp.git" --branch dev
+tw "Home network." E topic add net --under home
+h0=$(g E rev-parse HEAD)
+t E import check "$W/batches"
+[ "$RC" = 1 ] && has "unknown command 'import'; see topictree help" && [ "$(g E rev-parse HEAD)" = "$h0" ] && clean_copy E && ok "S21a import is no command of this version: an unknown command, as any name that never existed" || no "S21a ($RC)"
+tw "Robot vacuum in the living room." E topic add vacuum --under home
+tw "$(DEC "The vacuum never mops the rug." "不要拖地毯")" E add decision --topic vacuum
+DID=$(idof)
+mkdir -p "$W/E/pages"
+{
+	printf '# Robot vacuum\n\n## What it is\nA robot vacuum with a mopping pad.\n\n## Rules and limits\n'
+	printf -- '- Never mop the rug (%s).\n' "$DID"
+} >"$W/E/pages/vacuum.md"
+t E checkin pages/vacuum.md --why "The vacuum's page."
+t F now vacuum
+has "The vacuum never mops the rug." && has "Never mop the rug ($DID)" && ok "S21h seen from another copy: the decision and the page that cites it" || no "S21h"
+tw "$(DEC "The vacuum may mop the rug on the lowest setting." "低速可以拖地毯")" E add decision --topic vacuum --replaces "$DID"
+DNEW=$(idof)
+has "Pages that cite $DID: pages/vacuum.md" && ok "S21r replacing a cited decision names the page" || no "S21r"
+t E now vacuum
+has "[!! $DID was replaced by $DNEW]" && has "1 line(s) of the page cite" && ok "S21s now marks the page line that cites the replaced decision" || no "S21s"
+tw "Empty it after each run." E add task --title "Empty the dust bin" --topic vacuum
+TV=$(idtask)
+{
+	printf '# Robot vacuum\n\n## What it is\nA robot vacuum.\n\n## Rules and limits\n'
+	printf -- '- Never mop the rug (%s).\n' "$DID"
+	printf -- '- Mop the rug only on the lowest setting (%s).\n' "$DNEW"
+	printf -- '- The old schedule: 20260101-000000-zz-0000.\n'
+	printf -- '- Its dock moves with the task %s.\n' "$TV"
+} >"$W/E/pages/vacuum.md"
+t E checkin pages/vacuum.md --why "The rug rule changed."
+[ "$RC" = 0 ] && has "cites $DID, which was replaced by $DNEW" && has "cites 20260101-000000-zz-0000, which is neither a record nor a page" && ok "S21t checkin pages/warns.md about a replaced and an unknown citation" || no "S21t ($RC)"
+[ "$RC" = 0 ] && [ -n "$TV" ] && ! has "cites $TV" && ok "S21v a page citing a task's id is not warned about: a page's id may be cited" || no "S21v ($RC)"
+{
+	printf '# Robot vacuum\n\n## What it is\nA robot vacuum.\n\n## Rules and limits\n'
+	printf -- '- Mop the rug on any setting (%s).\n' "$DNEW"
+} >"$W/E/pages/vacuum.md"
+t E checkin pages/vacuum.md --why "Reworded."
+[ "$RC" = 0 ] && has "that cites $DNEW, a decision in force, was changed or removed" && ok "S21u checkin pages/warns.md when an entry citing a decision in force changes" || no "S21u ($RC)"
+printf '%s\n' '- The dock is under the stairs.' >>"$W/E/pages/vacuum.md"
+t E now vacuum
+[ "$RC" = 0 ] && has "checked in " && has "shown with an edit that is not checked in" && has "The dock is under the stairs." && ok "S21x now says the topic page it shows holds an edit not checked in" || no "S21x ($RC)"
+printf -- '---\nid: 20260601-120000-ee-0a0b\nstate: todo\ntopic: vacuum\n---\n# Clean the brushes\n\n## Log\n' >"$W/E/tasks/2026-06-01 Clean the brushes.md"
+printf -- '- Its brushes: task 20260601-120000-ee-0a0b.\n' >>"$W/E/pages/vacuum.md"
+t E checkin "tasks/2026-06-01 Clean the brushes.md" pages/vacuum.md --why "The brushes' task."
+[ "$RC" = 0 ] && has "Checked in" && ! has "cites 20260601-120000-ee-0a0b" && ok "S21y a page citing a task checked in with it is not warned about" || no "S21y ($RC)"
+{
+	printf '# Robot vacuum\n\n## What it is\nA robot vacuum.\n\n## Current setup\n'
+	printf -- '- Set up as decided in %s.\n' "$DID"
+	printf '\n## Rules and limits\n'
+	printf -- '- Mop the rug on any setting (%s).\n' "$DNEW"
+} >"$W/E/pages/vacuum.md"
+t E checkin pages/vacuum.md --why "A setup line."
+export TT_BUDGET=100
+t E now vacuum
+unset TT_BUDGET
+has "too long" && has "0 of them are in the parts shown below" && ok "S21w over the budget, a marked line outside the parts shown is not claimed as shown" || no "S21w"

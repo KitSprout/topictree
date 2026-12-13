@@ -16,7 +16,7 @@ Open `$out/index.html` for English or `$out/zh-TW/index.html` for Traditional Ch
 pictures' labels and accessible descriptions, is a `$name` filled from the content file of each language;
 `$link_<name>` inside a string is that language's link from the file's `links`. Strings are HTML.
 `assets/site.css` and `assets/site.js` (the copy button) are shared by both pages. `test_build.py` checks
-that both content files have the same keys and fill the template completely; `tests/test.sh` runs it.
+that both content files have the same keys and fill the template completely; the scenario case `tests/cases/tt72-site-build` runs it.
 
 Every sentence must hold for the Release the page is published with: the Pages workflow builds the page
 from the published Release's tag.

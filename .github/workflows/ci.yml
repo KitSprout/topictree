@@ -27,7 +27,17 @@ jobs:
         working-directory: go
       - run: go test -race -timeout 30m ./...
         working-directory: go
-      # the upgrade tests with their test hooks, which release builds never hold
+
+  # the same tests once more with the upgrade tests' hooks, which release
+  # builds never hold; a job of its own so that it runs beside the plain pass
+  unit-tagged:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: go/go.sum
       - run: go vet -tags upgradetest ./... && go test -race -tags upgradetest -count=1 -timeout 30m ./...
         working-directory: go
       # the rollback against a real 0.13.0, built from its tag; the step fails
@@ -43,7 +53,9 @@ jobs:
           TT_TEST_013_BINARY="$scratch/bin/topictree-$(go env GOOS)-$(go env GOARCH)" go test -tags upgradetest -count=1 -run Real013 -v . | tee "$RUNNER_TEMP/real013.log"
           grep -q -- '--- PASS: TestE2ERollbackReal013' "$RUNNER_TEMP/real013.log"
 
-  script:
+  # the case runner's own checks (tests/cases-selftest.sh), on small cases
+  # they make in a temporary folder
+  selftest:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -52,7 +64,7 @@ jobs:
           go-version: '1.27.5'
           cache-dependency-path: go/go.sum
       - run: sh go/build.sh bin
-      - run: sh tests/test.sh
+      - run: sh tests/cases-selftest.sh
 
   windows:
     runs-on: windows-latest
@@ -89,6 +101,8 @@ jobs:
           LC_ALL: C
           RUNBASE: ${{ runner.temp }}/topictree-cases
           SHARD: ${{ matrix.shard }}
+          # every tool the scenario cases use is here: none of their checks may skip
+          SCENARIO_NO_SKIP: '1'
         run: |
           mkdir -p "$RUNBASE"
           set --

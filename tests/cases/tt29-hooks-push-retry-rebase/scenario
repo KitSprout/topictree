@@ -1,0 +1,270 @@
+scenario_seed
+
+echo "== S29 the hook line's places, the pre-push hook's comparison, the push's retry, rebase's edges, a HEAD-based normalization"
+git init -q --bare -b dev "$W/r29.git"
+g seed push -q "$W/r29.git" main:dev
+git clone -q -b dev "$W/r29.git" "$W/raw29"
+cfg raw29
+t P29 init --host p9 --remote "$W/r29.git" --branch dev
+ls "$W/P29/.git/hooks/"*.sample >/dev/null 2>&1 && grep -q -F "TopicTree's hook line" "$W/P29/.git/hooks/pre-commit" && grep -q -F "TopicTree's hook line" "$W/P29/.git/hooks/pre-push" && [ -z "$(g P29 config --get core.hooksPath)" ] &&
+	ok "S29a a new clone's sample hooks are not the store's: init writes TopicTree's two files there, without core.hooksPath" || no "S29a"
+printf '#!/bin/sh\necho "the store%ss own check"\n' "'" >"$W/P29/.git/hooks/pre-commit"
+mv "$W/P29/.git/hooks/pre-push" "$W/P29/pre-push.kept"
+t P29 init --host p9
+[ "$RC" = 0 ] && has "holds the store's own hooks (pre-commit)" && has "  pre-commit: topictree_git=" && has "  pre-push: topictree_git=" &&
+	grep -q "the store's own check" "$W/P29/.git/hooks/pre-commit" && [ ! -e "$W/P29/.git/hooks/pre-push" ] &&
+	ok "S29b where the hook folder holds the store's own hooks, init writes nothing there and prints the lines to add" || no "S29b ($RC)"
+t P29 check
+[ "$RC" = 1 ] && has ".git/hooks/pre-commit:1: TopicTree's hook line is missing" && has ".git/hooks/pre-push:1: TopicTree's hook line is missing" && grep -q "the store's own check" "$W/P29/.git/hooks/pre-commit" &&
+	ok "S29c check reports both missing lines and adds neither" || no "S29c ($RC)"
+mv "$W/P29/pre-push.kept" "$W/P29/.git/hooks/pre-push"
+printf '#!/bin/sh\n' >"$W/P29/.git/hooks/pre-commit"
+printf '%s\n' 'topictree_git=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -d "$topictree_git/topictree" ] || topictree_git=$(git rev-parse --absolute-git-dir); [ ! -e "$topictree_git/topictree/topictree" ] || "$topictree_git/topictree/topictree" hook pre-commit || exit 1' >>"$W/P29/.git/hooks/pre-commit"
+t P29 check
+[ "$RC" = 0 ] && has "No problems." && ok "S29d the exact line in a store's own hook file satisfies check" || no "S29d ($RC)"
+t Q29 init --host q9 --remote "$W/r29.git" --branch dev
+g Q29 config core.hooksPath githooks
+mkdir -p "$W/Q29/githooks"
+t Q29 init --host q9
+[ "$RC" = 0 ] && has "lies inside the working tree" && has "  pre-push: topictree_git=" && [ -z "$(ls "$W/Q29/githooks")" ] &&
+	ok "S29e a hook folder inside the working tree gets nothing written" || no "S29e ($RC)"
+mkdir -p "$W/globalhooks"
+git config --global core.hooksPath "$W/globalhooks"
+t G29 init --host g9 --remote "$W/r29.git" --branch dev
+git config --global --unset core.hooksPath
+[ "$RC" = 0 ] && has "is named by core.hooksPath in file:" && has "serves every repository on this machine" && [ -z "$(ls "$W/globalhooks")" ] &&
+	ok "S29f a hook folder named by a core.hooksPath outside the repository gets nothing written" || no "S29f ($RC)"
+# The pre-push hook compares what the pushed commits bring with the remote's
+# head alone: a hand merge in the store folder, pushed with plain git.
+mkdir -p "$W/P29/records/2026-11/16"
+printf -- '---\nid: 20261116-090000-p9-0001\ntime: 2026-11-16T09:00:00\nkind: note\nhost: p9\ntopic: lan\n---\nA hand note.\n' >"$W/P29/records/2026-11/16/20261116-090000-p9-0001.md"
+tw "The wired network." P29 topic add lan --under home
+g P29 add records
+OUT=$(g P29 commit -q -m 'note lan: a hand note' 2>&1)
+r1=$?
+g raw29 pull -q origin dev
+printf 'format: 3\nowners: [owner@example.invalid]\ntimezone: Asia/Taipei\npaths:\n  records/: {kind: record}\n  pages/: {kind: page}\n  lists/: {kind: list}\n  tasks/: {kind: task}\nfields:\n  room: {type: text, kinds: [note], required: true}\n' >"$W/raw29/topictree.yaml"
+g raw29 commit -q -am 'settings: a note names its room'
+g raw29 push -q origin dev
+g P29 fetch -q origin
+g P29 merge -q --no-edit refs/remotes/origin/dev
+OUT=$(g P29 push -q origin dev 2>&1)
+RC=$?
+[ "$r1" = 0 ] && [ "$RC" != 0 ] && has "the required field room is missing" && [ "$(git -C "$W/r29.git" log -1 --format=%s dev)" = "settings: a note names its room" ] &&
+	ok "S29g the pre-push hook refuses a push whose commits bring a problem to the remote's head" || no "S29g ($r1 $RC)"
+g P29 reset -q --hard refs/remotes/origin/dev
+# A failed push is tried again after a fresh fetch and combination.
+printf '#!/bin/sh\n[ -f "$GIT_DIR/rejected-once" ] && exit 0\n: >"$GIT_DIR/rejected-once"\necho "rejected once" >&2\nexit 1\n' >"$W/r29.git/hooks/pre-receive"
+chmod 755 "$W/r29.git/hooks/pre-receive"
+tw "Pushed on the second try." P29 add note --topic lan --set room=office
+[ "$RC" = 0 ] && has "pushed" && [ -f "$W/r29.git/rejected-once" ] && [ "$(g P29 rev-parse HEAD)" = "$(git -C "$W/r29.git" rev-parse dev)" ] &&
+	ok "S29h a refused push is tried again after a fresh combination" || no "S29h ($RC)"
+printf '#!/bin/sh\necho "rejected always" >&2\nexit 1\n' >"$W/r29.git/hooks/pre-receive"
+tw "Never pushed." P29 add note --topic lan --set room=office
+[ "$RC" = 3 ] && has "NOT pushed: the push failed" && ok "S29i a push refused every time stops after the bounded tries, exit 3" || no "S29i ($RC)"
+# The remote moves, and a reading command takes it in: the store folder still cannot
+# push, so the kept stop stays until a push goes through.
+printf '#!/bin/sh\nexit 0\n' >"$W/r29.git/hooks/pre-receive"
+g raw29 pull -q origin dev
+g raw29 commit -q --allow-empty -m 'the remote moves'
+g raw29 push -q origin dev
+printf '#!/bin/sh\necho "rejected always" >&2\nexit 1\n' >"$W/r29.git/hooks/pre-receive"
+t P29 topic list
+t P29 status
+has "pushes held back since" && has "the push failed" && ok "S29i2 a read that takes the remote in keeps the push-failed stop" || no "S29i2"
+printf '#!/bin/sh\nexit 0\n' >"$W/r29.git/hooks/pre-receive"
+t P29 sync
+[ "$RC" = 0 ] && has "sync: pushed 2" && ok "S29j the waiting commit is pushed by the next sync, with the merge of what the remote gained" || no "S29j ($RC)"
+# rebase: a commit whose change the remote holds already is left out; a merge
+# commit is not re-applied, the commits it joined are.
+g raw29 pull -q origin dev
+printf 'format: 3\nowners: [owner@example.invalid]\ntimezone: Asia/Taipei\npaths:\n  records/: {kind: record}\n  pages/: {kind: page}\n  lists/: {kind: list}\n  tasks/: {kind: task}\nsync: rebase\nfields:\n  room: {type: text, kinds: [note], required: true}\n' >"$W/raw29/topictree.yaml"
+g raw29 commit -q -am 'settings: rebase'
+g raw29 push -q origin dev
+t P29 sync
+mkdir -p "$W/P29/docs" "$W/raw29/docs"
+printf 'the same text\n' >"$W/P29/docs/same.md"
+g P29 add docs/same.md
+g P29 commit -q -m 'docs: the same file, made here'
+g raw29 pull -q origin dev
+printf 'the same text\n' >"$W/raw29/docs/same.md"
+g raw29 add docs/same.md
+g raw29 commit -q -m 'docs: the same file, made on the other machine'
+g raw29 push -q origin dev
+t P29 sync
+[ "$RC" = 0 ] && has "sync: nothing to push" && [ "$(g P29 rev-parse HEAD)" = "$(git -C "$W/r29.git" rev-parse dev)" ] &&
+	ok "S29k rebase leaves out a commit whose change the remote holds already" || no "S29k ($RC)"
+g P29 switch -q -c side29
+printf 'from the side branch\n' >"$W/P29/docs/side.md"
+g P29 add docs/side.md
+g P29 commit -q -m 'docs: a side file'
+g P29 switch -q dev
+printf 'on dev\n' >"$W/P29/docs/dev.md"
+g P29 add docs/dev.md
+g P29 commit -q -m 'docs: a dev file'
+g P29 merge -q --no-ff --no-edit side29
+g raw29 pull -q origin dev
+printf 'remote\n' >"$W/raw29/docs/remote.md"
+g raw29 add docs/remote.md
+g raw29 commit -q -m 'docs: a remote file'
+g raw29 push -q origin dev
+t P29 sync
+[ "$RC" = 0 ] && has "sync: re-applied 2, pushed 2" && [ -z "$(g P29 log --merges --format=%H refs/remotes/origin/dev~2..HEAD)" ] &&
+	[ -f "$W/P29/docs/side.md" ] && [ -f "$W/P29/docs/dev.md" ] && [ -f "$W/P29/docs/remote.md" ] &&
+	ok "S29l rebase re-applies the commits a hand merge joined, not the merge" || no "S29l ($RC)"
+# A normalization is committed on HEAD alone: another writer's staged change
+# stays staged and out of it. The page arrives from another machine with a
+# byte order mark, which an arriving commit may carry.
+g raw29 pull -q origin dev
+mkdir -p "$W/raw29/pages"
+printf '\357\273\277# LAN\n\n## What it is\nThe wired network.\n' >"$W/raw29/pages/lan.md"
+g raw29 add pages/lan.md
+g raw29 commit -q -m 'pages: lan with a byte order mark, from another machine'
+g raw29 push -q origin dev
+t P29 sync
+printf 'staged by another writer\n' >"$W/P29/docs/staged.md"
+g P29 add docs/staged.md
+printf '\n## Current setup\nOne switch.\n' >>"$W/P29/pages/lan.md"
+t P29 checkin pages/lan.md --why "Added the setup."
+[ "$RC" = 0 ] && has "committed alone first" && [ "$(g P29 show --name-only --format= HEAD~1)" = "pages/lan.md" ] &&
+	[ "$(g P29 log -1 --format=%an HEAD~1)" = "TopicTree p9" ] && [ "$(g P29 status --porcelain -- docs/staged.md)" = "A  docs/staged.md" ] &&
+	ok "S29m a normalization is committed on HEAD alone, under TopicTree's identity; another writer's staged change stays staged" || no "S29m ($RC)"
+
+# A sync killed after the files were updated and before the branch moved: the
+# next call finishes it. A plain commit made in between takes the remote's
+# changes in with it, and never reverts them.
+g P29 reset -q -- docs/staged.md
+g raw29 pull -q origin dev
+printf 'after a killed sync\n' >"$W/raw29/docs/killed.md"
+g raw29 add docs/killed.md
+g raw29 commit -q -m 'docs: a file that arrives during a killed sync'
+g raw29 push -q origin dev
+DIE=after-files
+t P29 sync
+r1=$RC
+DIE=""
+staged=$(g P29 status --porcelain --untracked-files=no -- docs/killed.md)
+t P29 sync
+[ "$r1" = 137 ] && [ "$staged" = "A  docs/killed.md" ] && [ "$RC" = 0 ] && has "finished a combination with the remote" &&
+	[ "$(g P29 rev-parse HEAD)" = "$(git -C "$W/r29.git" rev-parse dev)" ] && [ -z "$(g P29 status --porcelain --untracked-files=no)" ] && [ ! -f "$W/P29/.git/topictree/placing" ] &&
+	ok "S29n a sync killed between updating the files and moving the branch is finished by the next call" || no "S29n ($r1 $RC)"
+g raw29 pull -q origin dev
+printf 'the Mac changed this\n' >"$W/raw29/docs/killed.md"
+g raw29 commit -q -am 'docs: the Mac changes the file again'
+g raw29 push -q origin dev
+DIE=after-files
+t P29 sync
+r1=$RC
+DIE=""
+printf 'An unrelated edit by a script.\n' >>"$W/P29/README.md"
+g P29 commit -q -am 'a script commits everything'
+t P29 sync
+[ "$r1" = 137 ] && [ "$RC" = 0 ] && [ "$(git -C "$W/r29.git" show dev:docs/killed.md)" = "the Mac changed this" ] &&
+	[ "$(g P29 rev-list --count refs/remotes/origin/dev..HEAD)" = 0 ] && [ ! -f "$W/P29/.git/topictree/placing" ] &&
+	ok "S29o a plain commit made after a killed sync keeps the remote's change, and the next sync pushes it without reverting anything" || no "S29o ($r1 $RC)"
+# The pre-push line shares the hook's standard input with the store's own
+# lines after it; put after them, it refuses rather than check nothing.
+cp "$W/P29/.git/hooks/pre-push" "$W/P29/pre-push.topictree"
+{
+	printf '#!/bin/sh\n'
+	sed -n '3p' "$W/P29/pre-push.topictree"
+	printf 'n=$(wc -l | tr -d " ")\necho "the store saw $n ref line(s)" >&2\n'
+} >"$W/P29/.git/hooks/pre-push"
+chmod 755 "$W/P29/.git/hooks/pre-push"
+g P29 commit -q --allow-empty --no-verify -m "a token in a message: $TOK"
+OUT=$(g P29 push -q origin dev 2>&1)
+r1=$?
+o1=$OUT
+g P29 reset -q HEAD~1
+g P29 commit -q --allow-empty -m 'an empty commit pushed by hand'
+OUT=$(g P29 push -q origin dev 2>&1)
+r2=$?
+o2=$OUT
+{
+	printf '#!/bin/sh\n'
+	printf 'n=$(wc -l | tr -d " ")\necho "the store saw $n ref line(s)" >&2\n'
+	sed -n '3p' "$W/P29/pre-push.topictree"
+} >"$W/P29/.git/hooks/pre-push"
+g P29 commit -q --allow-empty -m 'another empty commit'
+OUT=$(g P29 push -q origin dev 2>&1)
+r3=$?
+cp "$W/P29/pre-push.topictree" "$W/P29/.git/hooks/pre-push"
+[ "$r1" != 0 ] && printf '%s\n' "$o1" | grep -q "looks like a GitHub token" && [ "$r2" = 0 ] && printf '%s\n' "$o2" | grep -q "the store saw 1 ref line" &&
+	[ "$r3" != 0 ] && has "standard input names no ref" &&
+	ok "S29p the pre-push line hands the refs on to the store's own lines, and refuses when they read them first" || no "S29p ($r1 $r2 $r3)"
+g P29 reset -q refs/remotes/origin/dev
+# The line steps aside in a clone without TopicTree's binary, such as the
+# user's own clone that a store's hook installer gave it.
+git clone -q "$W/r29.git" "$W/own29"
+cp "$W/P29/.git/hooks/pre-commit" "$W/P29/.git/hooks/pre-push" "$W/own29/.git/hooks/"
+printf 'edited in the user own clone\n' >>"$W/own29/README.md"
+OUT=$(git -C "$W/own29" commit -q -am 'a commit in the user own clone' 2>&1)
+r1=$?
+OUT2=$(git -C "$W/own29" push -q origin dev 2>&1)
+r2=$?
+[ "$r1" = 0 ] && [ -z "$OUT" ] && [ "$r2" = 0 ] && ok "S29q in a clone without TopicTree's binary the line steps aside: commits and pushes go on" || no "S29q ($r1 $r2)"
+t P29 sync
+# A hook file of TopicTree's that someone has added to is never rewritten.
+cat >"$W/P29/.git/hooks/pre-commit" <<'HOOK'
+#!/bin/sh
+# TopicTree's hook line, written by topictree init. TopicTree does not rewrite this file; topictree check reports the line when it is missing.
+topictree_git=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [ -d "$topictree_git/topictree" ] || topictree_git=$(git rev-parse --absolute-git-dir); [ ! -e "$topictree_git/topictree/topictree" ] || "$topictree_git/topictree/topictree" hook pre-commit || exit 1
+HOOK
+printf 'echo "a line the user added"\n' >>"$W/P29/.git/hooks/pre-commit"
+t P29 init --host p9
+[ "$RC" = 0 ] && grep -q "a line the user added" "$W/P29/.git/hooks/pre-commit" && has "hook line is in place" &&
+	ok "S29r init leaves a hook file of TopicTree's that someone has added to as it is" || no "S29r ($RC)"
+# sync names a refusal before it begins on its first line.
+(printf 'Holder.\n' | TT_TEST_HOLD=10 TT_TEST_HOLD_MARK="$W/held-p29" TT_STORE_DIR="$W/P29" TT_STALE=0 $TSH "$TT" add note --topic lan --set room=office >"$W/hold29.out" 2>&1) &
+hp=$!
+wait_for "$W/held-p29" || no "S29s setup: the holder never took the lock, so the check below proves nothing"
+OUT=$(TOPICTREE_LOCK_WAIT=0 TT_STORE_DIR="$W/P29" $TSH "$TT" sync 2>/dev/null </dev/null)
+RC=$?
+wait "$hp"
+[ "$RC" = 1 ] && [ "$(printf '%s\n' "$OUT" | head -n 1)" = "sync: refused, another session is writing to this store folder; try again in a minute. Nothing written." ] &&
+	ok "S29s sync with the store folder's lock held: its first line names the refusal, exit 1" || no "S29s ($RC: $OUT)"
+# A retry after a failed push re-applies the same commits again; the count
+# says how many were re-applied, once (rebase mode).
+cat >"$W/r29.git/hooks/pre-receive" <<'HOOK'
+#!/bin/sh
+[ -f "$GIT_DIR/moved-once" ] && exit 0
+: >"$GIT_DIR/moved-once"
+q() { env -u GIT_QUARANTINE_PATH -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES "$@"; }
+tree=$(git rev-parse refs/heads/dev^{tree})
+c=$(GIT_AUTHOR_NAME=other GIT_AUTHOR_EMAIL=other@example.invalid GIT_COMMITTER_NAME=other GIT_COMMITTER_EMAIL=other@example.invalid q git commit-tree "$tree" -p refs/heads/dev -m 'another machine, during the push')
+q git update-ref refs/heads/dev "$c"
+echo "the remote moved meanwhile" >&2
+exit 1
+HOOK
+chmod 755 "$W/r29.git/hooks/pre-receive"
+t P29 sync
+printf 'one more hand note\n' >"$W/P29/docs/retry.md"
+g P29 add docs/retry.md
+g P29 commit -q -m 'docs: a hand note pushed after a retry'
+t P29 sync
+[ "$RC" = 0 ] && has "sync: re-applied 1, pushed 1" && [ -f "$W/r29.git/moved-once" ] && [ "$(g P29 rev-parse HEAD)" = "$(git -C "$W/r29.git" rev-parse dev)" ] &&
+	ok "S29t a push refused once while the remote moved is combined again and pushed; the count is not doubled" || no "S29t ($RC)"
+printf '#!/bin/sh\nexit 0\n' >"$W/r29.git/hooks/pre-receive"
+# rebase keeps a commit that was empty from the start; it leaves out, and
+# names, one whose change the remote holds already.
+g P29 commit -q --allow-empty -m 'a marker, empty from the start'
+g raw29 pull -q origin dev
+printf 'remote again\n' >"$W/raw29/docs/remote2.md"
+g raw29 add docs/remote2.md
+g raw29 commit -q -m 'docs: another remote file'
+g raw29 push -q origin dev
+t P29 sync
+[ "$RC" = 0 ] && has "sync: re-applied 1, pushed 1" && [ "$(g P29 log -1 --format=%s)" = "a marker, empty from the start" ] &&
+	ok "S29u rebase keeps a commit that was empty from the start" || no "S29u ($RC)"
+# init's own commit of a new topictree.yaml brings no warning that it is missing.
+git init -q --bare -b dev "$W/w29.git"
+git init -q -b dev "$W/w29seed"
+cfg w29seed
+mkdir -p "$W/w29seed/lists"
+printf -- '- home: The house.\n' >"$W/w29seed/lists/area.md"
+g w29seed add -A
+g w29seed commit -q -m 'a store without settings'
+g w29seed push -q "$W/w29.git" dev
+t W29 init --host w9 --remote "$W/w29.git" --branch dev --owner owner@example.invalid --timezone Asia/Taipei
+[ "$RC" = 0 ] && ! has "warning: there is no topictree.yaml" && has "Wrote topictree.yaml" &&
+	ok "S29v init's commit of a new topictree.yaml brings no warning that the file is missing" || no "S29v ($RC)"

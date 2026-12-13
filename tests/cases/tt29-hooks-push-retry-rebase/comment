@@ -1,0 +1,1 @@
+Where TopicTree's hook line goes, the pre-push hook's comparison with the remote's head, a push tried again after a refusal, rebase's edge cases, a normalization on HEAD alone, killed syncs, the hook's standard input shared, a clone without the binary, and sync under the store folder's lock.

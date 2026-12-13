@@ -1,0 +1,1 @@
+The worktree gate reads the configured branch live (a rewrite, commits not fetched), and hand records in a worktree are checked as of their branch point (an earlier topic name; a change record names its own topic's page).
