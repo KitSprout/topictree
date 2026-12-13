@@ -15,8 +15,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # timeout-minutes: a job that runs go test gets more than go test's own
+  # -timeout 30m, so that a hung test is reported by Go itself; the others get
+  # about three times their longest recent green run, at least 10, so that a
+  # job that hangs (a scenario's background job that never ends, which the
+  # case runner waits for) stops there.
   unit:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -32,6 +38,7 @@ jobs:
   # builds never hold; a job of its own so that it runs beside the plain pass
   unit-tagged:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -57,6 +64,7 @@ jobs:
   # they make in a temporary folder
   selftest:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -68,6 +76,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -84,6 +93,7 @@ jobs:
 
   cases:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:

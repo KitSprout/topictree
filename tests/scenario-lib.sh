@@ -184,19 +184,8 @@ DEC() { # statement, words
 	printf '%s\n\n## Words\n%s\n\n## Premises\nA premise.\n\n## Overrides\nnothing\n' "$1" "$2"
 }
 PTR() { printf '> Read this page through topictree now %s: the decisions in force shown there override it.' "$1"; }
-# wait_for <path>: wait until <path> exists (a holder of the store folder's
-# lock creates it once it holds the lock: TT_TEST_HOLD_MARK), at most 20 s.
-wait_for() {
-	wait_for_n=0
-	while [ ! -e "$1" ]; do
-		wait_for_n=$((wait_for_n + 1))
-		if [ "$wait_for_n" -gt 200 ]; then
-			echo "wait_for: $1 never appeared" >&2
-			return 1
-		fi
-		sleep 0.1
-	done
-}
+# wait_for <path> (wait-for.sh)
+. "$BASE/wait-for.sh"
 # mkrec <folder> <kind> <hex> <text> [<header line>...]: a record written by
 # hand into the folder, as the data README says, with the store's local time
 # (the seed's zone) as its time; sets REL (its path in the folder) and MID (its

@@ -74,7 +74,15 @@
 #                before it runs
 #   scenario.out the transcript expected: PASS <id> lines in order. The
 #                transcript must equal it line for line and the script must
-#                exit 0; a script that prints no check fails
+#                exit 0; a script that prints no check fails. The runner
+#                waits for the background jobs the script started with & in
+#                its own shell (it reads the transcript once they end, so a
+#                check a job prints late counts), also when the script stops
+#                early; not for a job's detached child (( cmd & )) or a job
+#                started inside $( ). A scenario must not leave a job that
+#                never ends, or its run hangs (in CI, until the job's
+#                timeout), and must not set an EXIT trap of its own, which
+#                would replace the runner's wait
 #   skips        optional: ids allowed to skip, one a line; a SKIP <id> line
 #                stands for PASS <id> only when the id is listed here and
 #                SCENARIO_NO_SKIP is not 1, and fails the case otherwise
@@ -86,6 +94,7 @@
 # before and after each scenario: a scenario that wrote there fails.
 # Run from anywhere:
 #   sh tests/cases.sh [-j <n>] [<case name>...]
+# Without names it runs every case; a run that finds no case fails.
 # -j <n> deals the cases round-robin to n runners at once, each with a run
 # folder (and so a HOME) of its own under this run's folder, as n separate runs
 # would have; their reports follow one runner after another.
@@ -170,6 +179,16 @@ case ${UPDATE:-} in
 1) ;;
 *) UPDATE= ;;
 esac
+# The test-only variables count only with their marker, so that one left
+# exported by hand changes nothing: TT_CASES_TEST_SUM and TT_CASES_TEST_BIN
+# (the source check's, below) need TT_CASES_SELFTEST=1, which only the
+# self-checks set; TT_CASES_RUNNER (a -j runner's) needs the file a -j parent
+# writes into its run folder, RUNBASE for its runners, before it starts them.
+# Without its marker a variable is dropped, and the run is a plain one.
+[ "${TT_CASES_SELFTEST:-}" = 1 ] || unset TT_CASES_TEST_SUM TT_CASES_TEST_BIN
+if [ -n "${TT_CASES_RUNNER:-}" ] && { [ -z "${RUNBASE:-}" ] || [ ! -f "$RUNBASE/.cases-runner" ]; }; then
+	unset TT_CASES_RUNNER
+fi
 W0=$(mktemp -d "${RUNBASE:-${TMPDIR:-/tmp}}/tt-cases.XXXXXX")
 # The folder by its physical path: git prints paths with links resolved (macOS's
 # /var is /private/var), and a trailing / of TMPDIR (macOS's) is dropped.
@@ -222,10 +241,11 @@ B=0
 # machine and each of the five in bin/ must carry the source's checksum. A
 # bless run then writes nothing.
 if [ -z "${TT_CASES_RUNNER:-}" ]; then
-	# Test-only: TT_CASES_TEST_SUM stands for the source checksum, so that the
-	# runner's self-checks (cases-selftest.sh) can hand the checksum they
-	# computed once, or a wrong one to make this check fail; TT_CASES_TEST_BIN
-	# stands for bin/, so that they can make one of the five stale.
+	# Test-only (with TT_CASES_SELFTEST=1, above): TT_CASES_TEST_SUM stands for
+	# the source checksum, so that the runner's self-checks (cases-selftest.sh)
+	# can hand the checksum they computed once, or a wrong one to make this
+	# check fail; TT_CASES_TEST_BIN stands for bin/, so that they can make one
+	# of the five stale.
 	want=${TT_CASES_TEST_SUM:-$(sh "$BASE/../go/build.sh" --sum 2>/dev/null)}
 	got=$($TSH "$TT" version --source 2>/dev/null)
 	stale=
@@ -534,8 +554,14 @@ do_scenario() {
 	# the library's scenario_home opens the transcript on descriptor 3 and
 	# sends the script's own output to the side log; the wrapper exits 0 when
 	# the sourced script returns (a script that parses, checked above, and
-	# that did not exit on its own)
-	W="$sw" TT="$TT" BASE="$BASE" sh -c '. "$BASE/scenario-lib.sh" || exit 125
+	# that did not exit on its own). However the wrapper ends (that exit, the
+	# script's own exit, must's, a set -u error), its EXIT trap first waits
+	# for the background jobs the script started with & in its own shell
+	# (not a job's detached child, not one started inside $( ); a scenario's
+	# own EXIT trap would replace this one), whose checks reach the
+	# transcript before it is read, and keeps the wrapper's exit status.
+	W="$sw" TT="$TT" BASE="$BASE" sh -c 'trap '\''sc_rc=$?; wait; exit "$sc_rc"'\'' EXIT
+. "$BASE/scenario-lib.sh" || exit 125
 scenario_home || exit 125
 . "$1"
 exit 0' scenario "$c/scenario" >"$sw/transcript" 2>>"$sw/side.log" </dev/null
@@ -864,12 +890,20 @@ run_case() {
 	fi
 }
 
-if [ $# -eq 0 ] && [ "$J" -gt 1 ]; then
+# Without names, every case folder; a run that finds none fails (a name that
+# matches no case fails as that case).
+if [ $# -eq 0 ]; then
 	for d in "$CASES_DIR"/*/; do
 		[ -d "$d" ] && set -- "$@" "$(basename "$d")"
 	done
+	if [ $# -eq 0 ]; then
+		F=$((F + 1))
+		echo "FAIL no cases in $CASES_DIR"
+	fi
 fi
 if [ "$J" -gt 1 ]; then
+	# the marker a runner needs before it takes TT_CASES_RUNNER (see above)
+	: >"$W/.cases-runner"
 	k=0
 	while [ "$k" -lt "$J" ]; do
 		: >"$W/runner-$k.list"
@@ -890,6 +924,9 @@ if [ "$J" -gt 1 ]; then
 		k=$((k + 1))
 	done
 	wait
+	# the runners are done: a later run given this folder as RUNBASE is no
+	# runner of this one (KEEP=1 too)
+	rm -f "$W/.cases-runner"
 	k=0
 	while [ "$k" -lt "$J" ]; do
 		if [ -s "$W/runner-$k.list" ]; then
@@ -922,13 +959,8 @@ if [ "$J" -gt 1 ]; then
 		fi
 		k=$((k + 1))
 	done
-elif [ $# -gt 0 ]; then
-	for n in "$@"; do run_case "$n"; done
 else
-	for d in "$CASES_DIR"/*/; do
-		[ -d "$d" ] || continue
-		run_case "$(basename "$d")"
-	done
+	for n in "$@"; do run_case "$n"; done
 fi
 echo "cases: $P passed, $F failed"
 [ -z "$UPDATE" ] || echo "blessed $B cases; review: git diff --stat tests/cases"

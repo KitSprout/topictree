@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "form": "topic",
+  "sync_stop": null,
+  "pages_edited": [],
+  "alias": null,
+  "topic": {
+    "name": "tof",
+    "description": "Time-of-flight sensors.",
+    "closed": true,
+    "retired": false,
+    "level": "part",
+    "under": null,
+    "no_home": false,
+    "no_home_value": null,
+    "also": [],
+    "names": [],
+    "was": []
+  },
+  "conflicts": [],
+  "decisions": [
+    {
+      "item": {
+        "id": "20261111-090001-nas-0001",
+        "id_stable": true,
+        "part": "record",
+        "kind": "decision",
+        "path": "records/2026-11/11/20261111-090001-nas-0001.md",
+        "parent_id": null,
+        "fingerprint": null,
+        "anchor": null,
+        "time": "2026-11-11T09:00:01",
+        "date": "2026-11-11",
+        "topic": "sensor",
+        "also": [],
+        "detail": [
+          "imu"
+        ],
+        "under": null,
+        "related": null,
+        "names": null,
+        "slug": null,
+        "from": null,
+        "op": null,
+        "state": null,
+        "state_category": null,
+        "owner": null,
+        "recheck": null,
+        "blocked_by": null,
+        "ref": null,
+        "replaces": null,
+        "amends": null,
+        "allow": null,
+        "page": null,
+        "replaced_by": [],
+        "host": "nas",
+        "session": null,
+        "job": null,
+        "test": false,
+        "fields": {},
+        "inherited": [],
+        "problems": [],
+        "text": null,
+        "after_close": null,
+        "closing": null
+      },
+      "title": "Sample the IMU at 200 Hz.",
+      "statement": "Sample the IMU at 200 Hz.",
+      "amended_by": [],
+      "newer_than_page": false,
+      "match": {
+        "kind": "inherited",
+        "topic": "sensor"
+      }
+    }
+  ],
+  "open_tasks": {
+    "count": 0,
+    "records": [],
+    "pages": []
+  },
+  "reviews": [],
+  "page": {
+    "kind": "missing",
+    "path": "pages/tof.md",
+    "error": null,
+    "error_path": null,
+    "template": false,
+    "checked_in": null,
+    "dirty": false,
+    "newer_decisions": null,
+    "newer_notes": null,
+    "text": null,
+    "marks": []
+  }
+}

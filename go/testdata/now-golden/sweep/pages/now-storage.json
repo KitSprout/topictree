@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "form": "topic",
+  "sync_stop": null,
+  "pages_edited": [],
+  "alias": null,
+  "topic": {
+    "name": "storage",
+    "description": "disks, pools and backups",
+    "closed": true,
+    "retired": false,
+    "level": "area",
+    "under": null,
+    "no_home": false,
+    "no_home_value": null,
+    "also": [],
+    "names": [],
+    "was": []
+  },
+  "conflicts": [],
+  "decisions": [],
+  "open_tasks": {
+    "count": 0,
+    "records": [],
+    "pages": []
+  },
+  "reviews": [],
+  "page": {
+    "kind": "missing",
+    "path": "pages/storage.md",
+    "error": null,
+    "error_path": null,
+    "template": false,
+    "checked_in": null,
+    "dirty": false,
+    "newer_decisions": null,
+    "newer_notes": null,
+    "text": null,
+    "marks": []
+  }
+}

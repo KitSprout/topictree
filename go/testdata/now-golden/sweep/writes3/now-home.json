@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "form": "topic",
+  "sync_stop": null,
+  "pages_edited": [],
+  "alias": null,
+  "topic": {
+    "name": "home",
+    "description": "the home",
+    "closed": true,
+    "retired": false,
+    "level": "area",
+    "under": null,
+    "no_home": false,
+    "no_home_value": null,
+    "also": [],
+    "names": [],
+    "was": []
+  },
+  "conflicts": [],
+  "decisions": [
+    {
+      "item": {
+        "id": "20261121-090000-nas-0002",
+        "id_stable": true,
+        "part": "record",
+        "kind": "decision",
+        "path": "records/2026-11/21/20261121-090000-nas-0002.md",
+        "parent_id": null,
+        "fingerprint": null,
+        "anchor": null,
+        "time": "2026-11-21T09:00:00",
+        "date": "2026-11-21",
+        "topic": "home",
+        "also": [],
+        "detail": null,
+        "under": null,
+        "related": null,
+        "names": null,
+        "slug": null,
+        "from": null,
+        "op": null,
+        "state": null,
+        "state_category": null,
+        "owner": null,
+        "recheck": null,
+        "blocked_by": null,
+        "ref": null,
+        "replaces": null,
+        "amends": null,
+        "allow": null,
+        "page": null,
+        "replaced_by": [],
+        "host": "nas",
+        "session": null,
+        "job": null,
+        "test": false,
+        "fields": {},
+        "inherited": [],
+        "problems": [],
+        "text": null,
+        "after_close": null,
+        "closing": null
+      },
+      "title": "Service the boiler every autumn.",
+      "statement": "Service the boiler every autumn.",
+      "amended_by": [],
+      "newer_than_page": false,
+      "match": {
+        "kind": "main",
+        "topic": "home"
+      }
+    }
+  ],
+  "open_tasks": {
+    "count": 2,
+    "records": [],
+    "pages": [
+      {
+        "item": {
+          "id": "20261101-080000-nas-0004",
+          "id_stable": true,
+          "part": "page",
+          "kind": "device",
+          "path": "devices/nas.md",
+          "parent_id": null,
+          "fingerprint": null,
+          "anchor": null,
+          "time": null,
+          "date": "2026-11-01",
+          "topic": "home",
+          "also": [],
+          "detail": null,
+          "under": null,
+          "related": null,
+          "names": null,
+          "slug": null,
+          "from": null,
+          "op": null,
+          "state": null,
+          "state_category": null,
+          "owner": null,
+          "recheck": null,
+          "blocked_by": null,
+          "ref": null,
+          "replaces": null,
+          "amends": null,
+          "allow": null,
+          "page": null,
+          "replaced_by": null,
+          "host": null,
+          "session": null,
+          "job": null,
+          "test": null,
+          "fields": {
+            "room": {
+              "state": "value",
+              "value": "hall"
+            }
+          },
+          "inherited": [],
+          "problems": [],
+          "text": null,
+          "after_close": null,
+          "closing": null
+        },
+        "title": "nas",
+        "serial": null,
+        "recheck_due": false,
+        "blocked_by_closed": false,
+        "boxes_only": true,
+        "open_boxes": [
+          {
+            "id": "20261101-080000-nas-0004/x/1fce9834",
+            "text": "Add a disk",
+            "depth": 0
+          }
+        ],
+        "children": [],
+        "match": {
+          "kind": "main",
+          "topic": "home"
+        }
+      },
+      {
+        "item": {
+          "id": "20261121-100000-nas-0003",
+          "id_stable": true,
+          "part": "page",
+          "kind": "task",
+          "path": "tasks/2026-11-21 Replace the filter.md",
+          "parent_id": null,
+          "fingerprint": null,
+          "anchor": null,
+          "time": null,
+          "date": "2026-11-21",
+          "topic": "home",
+          "also": [],
+          "detail": null,
+          "under": null,
+          "related": null,
+          "names": null,
+          "slug": null,
+          "from": null,
+          "op": null,
+          "state": "todo",
+          "state_category": "open",
+          "owner": [],
+          "recheck": null,
+          "blocked_by": null,
+          "ref": null,
+          "replaces": null,
+          "amends": null,
+          "allow": null,
+          "page": null,
+          "replaced_by": null,
+          "host": null,
+          "session": null,
+          "job": null,
+          "test": null,
+          "fields": {
+            "room": {
+              "state": "value",
+              "value": "attic"
+            }
+          },
+          "inherited": [],
+          "problems": [],
+          "text": null,
+          "after_close": null,
+          "closing": null
+        },
+        "title": "Replace the filter",
+        "serial": null,
+        "recheck_due": false,
+        "blocked_by_closed": false,
+        "boxes_only": false,
+        "open_boxes": [],
+        "children": [],
+        "match": {
+          "kind": "main",
+          "topic": "home"
+        }
+      }
+    ]
+  },
+  "reviews": [],
+  "page": {
+    "kind": "shown",
+    "path": "topics/home.md",
+    "error": null,
+    "error_path": null,
+    "template": false,
+    "checked_in": null,
+    "dirty": false,
+    "newer_decisions": null,
+    "newer_notes": null,
+    "text": "# Home\n> Read this page through topictree now home: the decisions in force shown there override it.\n\nThe house and what is in it.\n",
+    "marks": []
+  }
+}

@@ -8,7 +8,7 @@
 # shell that runs the runner under test and the launcher (default sh).
 # KEEP=1 keeps the scratch folder.
 set -u
-unset UPDATE CASES_DIR RUNBASE TT_CASES_RUNNER TT_CASES_REAL TT_CASES_TEST_SUM TT_CASES_TEST_BIN SCENARIO_NO_SKIP
+unset UPDATE CASES_DIR RUNBASE TT_CASES_RUNNER TT_CASES_REAL TT_CASES_TEST_SUM TT_CASES_TEST_BIN TT_CASES_SELFTEST SCENARIO_NO_SKIP
 BASE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$BASE/.." && pwd -P)
 TSH=${TSH:-sh}
@@ -74,7 +74,7 @@ runner() {
 	esac
 	# TSH is a command with its arguments (bash --posix)
 	# shellcheck disable=SC2086
-	UPDATE=$r_update TT_CASES_TEST_SUM=$r_sum TT_CASES_TEST_BIN=$r_bin SCENARIO_NO_SKIP=$r_noskip KEEP=$r_keep HOME="$S/home" TMPDIR="$S/tmp" RUNBASE="$S/runs" CASES_DIR="$r_dir" $TSH "$BASE/cases.sh" "$@" >"$S/out" 2>&1
+	TT_CASES_SELFTEST=1 UPDATE=$r_update TT_CASES_TEST_SUM=$r_sum TT_CASES_TEST_BIN=$r_bin SCENARIO_NO_SKIP=$r_noskip KEEP=$r_keep HOME="$S/home" TMPDIR="$S/tmp" RUNBASE="$S/runs" CASES_DIR="$r_dir" $TSH "$BASE/cases.sh" "$@" >"$S/out" 2>&1
 	rc=$?
 }
 # has <text>: the runner's output holds a line with the text
@@ -808,6 +808,78 @@ runner "blessbin=$S/bin5" "$d" good
 ! has "BLESSED" || why="$why; bless: a case was blessed"
 [ "$(cat "$d/good/stdout")" = wrong ] || why="$why; bless: stdout written"
 if [ -z "$why" ]; then pass source-check-all-five; else fail source-check-all-five "${why#; }"; fi
+
+# runner-no-cases-fails: a run that finds no case, serial, under -j and as a
+# bless run, fails and says where it looked
+mkdir -p "$S/nocases"
+why=""
+for m in plain j bless; do
+	case $m in
+	j) runner plain "$S/nocases" -j 2 ;;
+	*) runner "$m" "$S/nocases" ;;
+	esac
+	[ "$rc" != 0 ] || why="$why; $m: exit 0"
+	has "FAIL no cases in $S/nocases" || why="$why; $m: no failure line"
+done
+if [ -z "$why" ]; then pass runner-no-cases-fails; else fail runner-no-cases-fails "${why#; }"; fi
+
+# scenario-late-check-compared: a check a background job prints after the
+# script's last line is compared like any other: a late FAIL fails the case, a
+# late PASS that scenario.out expects passes it; a scenario stopped by must
+# still has its job waited for, and its exit status stays its own
+d="$S/scen-late"
+rm -rf "$d"
+mkscen "$d" latefail L1 <<'EOF'
+( sleep 2; no "L2 late" ) &
+ok "L1 one"
+EOF
+mkscen "$d" latepass L1 L2 <<'EOF'
+( sleep 2; ok "L2 late" ) &
+ok "L1 one"
+EOF
+mkscen "$d" muststop L1 L3 <<'EOF'
+ok "L1 one"
+( sleep 2; ok "L3 late" ) &
+must false
+EOF
+rm -rf "${S:?}"/runs/tt-cases.*
+runner keep "$d"
+why=""
+[ "$rc" = 1 ] || why="$why; exit $rc"
+has "FAIL latefail: its checks differ from scenario.out" || why="$why; latefail not failed for its checks"
+has "failed: L2" || why="$why; L2 not named failed"
+has "PASS latepass" || why="$why; latepass did not pass"
+has "FAIL muststop: the scenario exited 1" || why="$why; muststop's exit status not 1"
+k=$(kept muststop)
+[ -n "$k" ] && [ "$(cat "$k/transcript")" = "PASS L1
+FAIL prelude
+PASS L3" ] || why="$why; muststop's transcript: $(tr '\n' '|' <"$k/transcript" 2>/dev/null)"
+if [ -z "$why" ]; then pass scenario-late-check-compared; else fail scenario-late-check-compared "${why#; }"; fi
+
+# runner-ignores-test-variables: the runner's test-only variables, exported by
+# hand without the self-checks' marker, change nothing: a wrong
+# TT_CASES_TEST_SUM and TT_CASES_TEST_BIN are ignored, and TT_CASES_RUNNER
+# without the file a -j parent writes still runs the source check
+d=$(fresh testvars)
+why=""
+TT_CASES_TEST_SUM=0000 TT_CASES_TEST_BIN="$S/no-bin" HOME="$S/home" TMPDIR="$S/tmp" RUNBASE="$S/runs" CASES_DIR="$d" $TSH "$BASE/cases.sh" good >"$S/out" 2>&1
+rc=$?
+[ "$rc" = 0 ] || why="$why; test sum: exit $rc"
+has "PASS the binary for this machine and the five in bin/ are built from the current source" || why="$why; test sum: the source check did not pass"
+TT_CASES_RUNNER=1 HOME="$S/home" TMPDIR="$S/tmp" RUNBASE="$S/runs" CASES_DIR="$d" $TSH "$BASE/cases.sh" good >"$S/out" 2>&1
+rc=$?
+[ "$rc" = 0 ] || why="$why; runner: exit $rc"
+has "PASS the binary for this machine and the five in bin/ are built from the current source" || why="$why; runner: no source check"
+# a -j run removes its marker once its runners are done, kept folders or not
+rm -rf "${S:?}"/runs/tt-cases.*
+cp -R "$d/good" "$d/second"
+runner keep "$d" -j 2
+[ "$rc" = 0 ] || why="$why; -j: exit $rc"
+for k in "$S"/runs/tt-cases.*; do
+	[ -d "$k" ] || why="$why; -j: no run folder"
+	[ ! -e "$k/.cases-runner" ] || why="$why; -j: the marker is left in $k"
+done
+if [ -z "$why" ]; then pass runner-ignores-test-variables; else fail runner-ignores-test-variables "${why#; }"; fi
 
 rm -f "$S/out"
 echo "selftest: $P passed, $F failed"

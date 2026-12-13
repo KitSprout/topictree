@@ -1,0 +1,8 @@
+#### stdout
+== power: The UPS and the wiring.  [area]  (was: electric)
+
+Decisions in force (0):
+
+Open tasks (0):
+#### stderr
+#### exit 0

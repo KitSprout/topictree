@@ -1,0 +1,8 @@
+#### stdout
+== network: Routers, switches, Wi-Fi and VPN.  [area]
+
+Decisions in force (0):
+
+Open tasks (0):
+#### stderr
+#### exit 0

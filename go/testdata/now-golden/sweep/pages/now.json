@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "form": "list",
+  "sync_stop": null,
+  "pages_edited": [],
+  "groups": [
+    {
+      "state": "todo",
+      "role": "first",
+      "count": 4,
+      "subgroups": [
+        {
+          "kind": "topic",
+          "name": "power",
+          "count": 2,
+          "items": [
+            {
+              "item": {
+                "id": "20261101-090000-nas-0a01",
+                "id_stable": true,
+                "part": "page",
+                "kind": "project",
+                "path": "Projects/ups-replacement.md",
+                "parent_id": null,
+                "fingerprint": null,
+                "anchor": null,
+                "time": null,
+                "date": "2026-11-01",
+                "topic": "power",
+                "also": [],
+                "detail": null,
+                "under": null,
+                "related": null,
+                "names": null,
+                "slug": null,
+                "from": null,
+                "op": null,
+                "state": null,
+                "state_category": null,
+                "owner": null,
+                "recheck": null,
+                "blocked_by": null,
+                "ref": null,
+                "replaces": null,
+                "amends": null,
+                "allow": null,
+                "page": null,
+                "replaced_by": null,
+                "host": null,
+                "session": null,
+                "job": null,
+                "test": null,
+                "fields": {
+                  "created": {
+                    "state": "value",
+                    "value": "2026-11-01"
+                  },
+                  "status": {
+                    "state": "value",
+                    "value": "active"
+                  }
+                },
+                "inherited": [],
+                "problems": [],
+                "text": null,
+                "after_close": null,
+                "closing": null
+              },
+              "title": "UPS replacement",
+              "serial": null,
+              "recheck_due": false,
+              "blocked_by_closed": false,
+              "boxes_only": true,
+              "open_boxes": [
+                {
+                  "id": "20261101-090000-nas-0a01/x/ba5a179e",
+                  "text": "Compare two models",
+                  "depth": 0
+                },
+                {
+                  "id": "20261101-090000-nas-0a01/x/ab324fdb",
+                  "text": "Ask for a quote",
+                  "depth": 1
+                }
+              ],
+              "children": []
+            }
+          ]
+        },
+        {
+          "kind": "topic",
+          "name": null,
+          "count": 2,
+          "items": [
+            {
+              "item": {
+                "id": "day-2026-11-14",
+                "id_stable": true,
+                "part": "page",
+                "kind": "day",
+                "path": "Daily/2026/11/2026-11-14.md",
+                "parent_id": null,
+                "fingerprint": null,
+                "anchor": null,
+                "time": null,
+                "date": "2026-11-14",
+                "topic": null,
+                "also": [],
+                "detail": null,
+                "under": null,
+                "related": null,
+                "names": null,
+                "slug": null,
+                "from": null,
+                "op": null,
+                "state": null,
+                "state_category": null,
+                "owner": null,
+                "recheck": null,
+                "blocked_by": null,
+                "ref": null,
+                "replaces": null,
+                "amends": null,
+                "allow": null,
+                "page": null,
+                "replaced_by": null,
+                "host": null,
+                "session": null,
+                "job": null,
+                "test": null,
+                "fields": {
+                  "created": {
+                    "state": "not_recorded",
+                    "value": null
+                  }
+                },
+                "inherited": [],
+                "problems": [],
+                "text": null,
+                "after_close": null,
+                "closing": null
+              },
+              "title": "2026-11-14",
+              "serial": null,
+              "recheck_due": false,
+              "blocked_by_closed": false,
+              "boxes_only": true,
+              "open_boxes": [
+                {
+                  "id": "day-2026-11-14/x/adceb359",
+                  "text": "Order a spare fan",
+                  "depth": 0
+                }
+              ],
+              "children": []
+            },
+            {
+              "item": {
+                "id": "day-2026-11-15",
+                "id_stable": true,
+                "part": "page",
+                "kind": "day",
+                "path": "Daily/2026/11/2026-11-15.md",
+                "parent_id": null,
+                "fingerprint": null,
+                "anchor": null,
+                "time": null,
+                "date": "2026-11-15",
+                "topic": null,
+                "also": [],
+                "detail": null,
+                "under": null,
+                "related": null,
+                "names": null,
+                "slug": null,
+                "from": null,
+                "op": null,
+                "state": null,
+                "state_category": null,
+                "owner": null,
+                "recheck": null,
+                "blocked_by": null,
+                "ref": null,
+                "replaces": null,
+                "amends": null,
+                "allow": null,
+                "page": null,
+                "replaced_by": null,
+                "host": null,
+                "session": null,
+                "job": null,
+                "test": null,
+                "fields": {
+                  "created": {
+                    "state": "not_recorded",
+                    "value": null
+                  }
+                },
+                "inherited": [],
+                "problems": [],
+                "text": null,
+                "after_close": null,
+                "closing": null
+              },
+              "title": "2026-11-15",
+              "serial": null,
+              "recheck_due": false,
+              "blocked_by_closed": false,
+              "boxes_only": true,
+              "open_boxes": [
+                {
+                  "id": "day-2026-11-15/x/d9011755",
+                  "text": "Wipe the old disks",
+                  "depth": 0
+                }
+              ],
+              "children": []
+            }
+          ]
+        }
+      ],
+      "items": [],
+      "not_due": null
+    }
+  ]
+}

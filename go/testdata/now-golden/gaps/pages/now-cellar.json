@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "form": "topic",
+  "sync_stop": null,
+  "pages_edited": [],
+  "alias": null,
+  "topic": {
+    "name": "cellar",
+    "description": "The cellar.",
+    "closed": false,
+    "retired": false,
+    "level": null,
+    "under": "home",
+    "no_home": false,
+    "no_home_value": null,
+    "also": [],
+    "names": [],
+    "was": []
+  },
+  "conflicts": [],
+  "decisions": [],
+  "open_tasks": {
+    "count": 0,
+    "records": [],
+    "pages": []
+  },
+  "reviews": [],
+  "page": {
+    "kind": "not_plain",
+    "path": "pages/cellar.md",
+    "error": "not_a_file",
+    "error_path": "pages/cellar.md",
+    "template": false,
+    "checked_in": null,
+    "dirty": false,
+    "newer_decisions": null,
+    "newer_notes": null,
+    "text": null,
+    "marks": []
+  }
+}

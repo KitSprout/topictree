@@ -408,7 +408,8 @@ func haystack(it *Item) []string {
 func cmdFind(args []string) {
 	q := parseFind(args)
 	if q.json {
-		std.say = std.err // standard output holds the one document
+		// standard output holds the one document
+		defer std.sayInto(std.err)()
 	}
 	sto := openReadNamed(q.topic)
 	s, c := sto.Settings, sto.Cat

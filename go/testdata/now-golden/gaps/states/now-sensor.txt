@@ -1,0 +1,14 @@
+#### stdout
+== sensor: Sensor boards.  [domain]
+
+Decisions in force (1):
+- 20261111-090001-nas-0001  2026-11-11
+  Sample the IMU at 200 Hz.
+
+Open tasks (2):
+- 20261112-090002-nas-0002  2026-11-12  page tasks/2026-11-12 Solder the header.md
+  Solder the header
+- 20261112-090003-nas-0003  2026-11-12  page tasks/2026-11-12 Wait for the boards.md  [waiting]  owner: owner
+  Wait for the boards
+#### stderr
+#### exit 0

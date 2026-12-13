@@ -458,6 +458,8 @@ func TestFlagNames(t *testing.T) {
 		{"now", []string{"--store", "work", "status"}, []string{"--store"}},
 		{"now", []string{"--store", "--json"}, []string{"--store"}},
 		{"now", []string{"--store=work"}, []string{"--store"}},
+		{"now", []string{"garden", "--json"}, []string{"--json"}},
+		{"now", []string{"--json", "garden", "--store", "home"}, []string{"--json", "--store"}},
 		{"status", []string{"--secret", "-x", "--json-ish", "json"}, []string{}},
 		{"add", []string{"--version of the plan", "--version"}, []string{}},
 		{"find", many, many[:32]},

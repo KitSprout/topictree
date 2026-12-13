@@ -1,0 +1,1 @@
+now <topic> --json prints the topic's decisions, open tasks and page as one document: version 1, form topic, the page's text whole, its check-in date and what was recorded since.

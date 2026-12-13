@@ -1,0 +1,10 @@
+#### stdout
+== storage: Disks, pools and backups.  [area]
+
+Decisions in force (1):
+- 20261114-203000-nas-b002  2026-11-14  [nas-backup]
+  Back up the NAS every night to the second pool and weekly off site.
+
+Open tasks (0):
+#### stderr
+#### exit 0

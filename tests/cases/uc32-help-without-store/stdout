@@ -3,7 +3,7 @@ Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.
 
 Read
-  now [<topic>]  — Show open tasks, or one topic's decisions, tasks and page.
+  now [<topic>] [--json]  — Show open tasks, or one topic's decisions, tasks and page.
   log <topic> [--all]  — Show the last 30 notes, fixes, page check-ins and task entries.
   find [<words>…] [options]  — Find records, pages, entries and checkboxes.
   topic list  — Show the store's tree of closed values and open topics.

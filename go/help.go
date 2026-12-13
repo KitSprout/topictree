@@ -53,10 +53,12 @@ var (
 // are separate strings so the same data drives display and command matching.
 var helpTable = []helpEntry{
 	{
-		Forms: []string{"now [<topic>]"}, Group: helpRead,
-		Summary:  "Show open tasks, or one topic's decisions, tasks and page.",
-		Notes:    []string{"Without a topic, tasks are grouped by state. With a topic, show its decisions in force and its open tasks."},
-		Examples: []string{"topictree now", "topictree now garden"},
+		Forms: []string{"now [<topic>] [--json]"}, Group: helpRead,
+		Summary: "Show open tasks, or one topic's decisions, tasks and page.",
+		Options: []helpOption{{Name: "--json", Explain: "Print one JSON document."}},
+		Notes: []string{"Without a topic, tasks are grouped by state. With a topic, show its decisions in force and its open tasks.",
+			"With --json, print it as one JSON document with a version; notes go to standard error, and a refusal prints no document."},
+		Examples: []string{"topictree now", "topictree now garden --json"},
 	},
 	{
 		Forms: []string{"log <topic> [--all]"}, Group: helpRead,

@@ -1,0 +1,12 @@
+#### stdout
+todo (3)
+== power (2)
+- 20261101-090000-nas-0a01  2026-11-01  page Tasks/Replace the battery.md
+  Replace the battery
+  - [ ] Order the battery  (20261101-090000-nas-0a01/x/f2ef8416)
+== (no topic) (1)
+- day-2026-11-15  2026-11-15  page Daily/2026/11/2026-11-15.md
+  2026-11-15
+  - [ ] Wipe the old disks  (day-2026-11-15/x/d9011755)
+#### stderr
+#### exit 0

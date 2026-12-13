@@ -108,21 +108,33 @@ func (s *State) remoteRef() string { return "refs/remotes/origin/" + s.branch }
 
 // pagesNote: every call lists pages edited but not checked in.
 func (s *State) pagesNote(w io.Writer) {
-	if s.gitDir == "" {
-		return
+	paths, pages := s.pagesEdited()
+	var names []string
+	for _, p := range paths {
+		names = append(names, strings.TrimSuffix(strings.TrimPrefix(p, pages), ".md"))
 	}
-	_, pages := s.storeFolders()
+	if len(names) > 0 {
+		fmt.Fprintf(w, storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).\n"), strings.Join(names, " "), pages)
+	}
+}
+
+// pagesEdited gives the pages edited but not checked in, as paths from the
+// store folder, and the store's pages folder.
+func (s *State) pagesEdited() (paths []string, pages string) {
+	if s.gitDir == "" {
+		return nil, ""
+	}
+	_, pages = s.storeFolders()
 	if !s.folders3 {
-		return // settings without format: 3: unusable, refused by every command
+		return nil, pages // settings without format: 3: unusable, refused by every command
 	}
 	if pages == "" {
-		return // a format-3 store that gives no topic-pages folder
+		return nil, pages // a format-3 store that gives no topic-pages folder
 	}
 	out, err := git("-C", s.copy, "-c", "core.fsmonitor=false", "status", "--porcelain", "--no-renames", "--untracked-files=all", "-z", "--", strings.TrimSuffix(pages, "/"))
 	if err != nil || out == "" {
-		return
+		return nil, pages
 	}
-	var names []string
 	for _, e := range strings.Split(out, "\x00") {
 		if len(e) < 4 {
 			continue
@@ -131,11 +143,9 @@ func (s *State) pagesNote(w io.Writer) {
 		if s.folders3 && !strings.HasSuffix(p, ".md") {
 			continue // format 3: a file of the pages folder that is no page
 		}
-		names = append(names, strings.TrimSuffix(strings.TrimPrefix(p, pages), ".md"))
+		paths = append(paths, p)
 	}
-	if len(names) > 0 {
-		fmt.Fprintf(w, storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).\n"), strings.Join(names, " "), pages)
-	}
+	return paths, pages
 }
 
 // storeDirEnv is the program's own switch that names the folder a call
@@ -583,25 +593,46 @@ func (s *State) leaksNote() {
 // with no symbolic link on the way. topictree never reads or writes through a
 // link there: one that arrived from the remote (the ALERT names it) would
 // otherwise let a page show, or a check-in write into, whatever it points to.
-func plainFile(p string) error {
+// It words what plainFileFacts finds.
+func plainFile(p string) error { return plainFileErr(plainFileFacts(p)) }
+
+// plainFileErr words what plainFileFacts found; nil when nothing is wrong.
+func plainFileErr(kind, at string) error {
+	switch kind {
+	case "symlink":
+		return fmt.Errorf("%s is a symbolic link; only plain files belong in TopicTree", at)
+	case "not_a_file":
+		return fmt.Errorf("%s is not a plain file; only plain files belong in TopicTree", at)
+	case "not_a_folder":
+		return fmt.Errorf("%s is not a folder", at)
+	}
+	return nil
+}
+
+// plainFileFacts says why a path in the store folder is not absent or a
+// plain file reached without a symbolic link: kind "symlink" (the path, or
+// a folder on the way, is a symbolic link), "not_a_file" (the path is
+// something other than a plain file), "not_a_folder" (a component on the way
+// is not a folder), "" when nothing is wrong; at is that component, with /.
+func plainFileFacts(p string) (kind, at string) {
 	parts := strings.Split(filepath.ToSlash(p), "/")
 	for i := range parts {
 		q := filepath.FromSlash(strings.Join(parts[:i+1], "/"))
 		fi, err := os.Lstat(q)
 		if err != nil {
-			return nil // absent from here on
+			return "", "" // absent from here on
 		}
 		last := i == len(parts)-1
 		switch {
 		case fi.Mode()&os.ModeSymlink != 0:
-			return fmt.Errorf("%s is a symbolic link; only plain files belong in TopicTree", filepath.ToSlash(q))
+			return "symlink", filepath.ToSlash(q)
 		case last && !fi.Mode().IsRegular():
-			return fmt.Errorf("%s is not a plain file; only plain files belong in TopicTree", filepath.ToSlash(q))
+			return "not_a_file", filepath.ToSlash(q)
 		case !last && !fi.IsDir():
-			return fmt.Errorf("%s is not a folder", filepath.ToSlash(q))
+			return "not_a_folder", filepath.ToSlash(q)
 		}
 	}
-	return nil
+	return "", ""
 }
 
 // writeMessage puts a commit message in a file of the store folder's git folder, for

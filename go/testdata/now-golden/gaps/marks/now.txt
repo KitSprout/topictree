@@ -1,0 +1,33 @@
+#### stdout
+todo (1)
+== pump (1)
+- 20261116-090007-nas-0007  2026-11-16  page tasks/2026-11-16 Wait for the part.md  [waiting]  blocked by 20261116-090006-nas-0006 (closed)
+  Wait for the part
+  - [ ] Measure the box  (20261116-090007-nas-0007#^size)
+
+waiting (2)
+== partner (1)
+- 20261116-090007-nas-0007  2026-11-16  page tasks/2026-11-16 Wait for the part.md  pump  blocked by 20261116-090006-nas-0006 (closed)
+  Wait for the part
+== blocked by an open item (1)
+- 20261118-090010-nas-000a  2026-11-18  page tasks/2026-11-18 Wait for the defrost.md  pump  blocked by 20261117-090008-nas-0008
+  Wait for the defrost
+
+monitoring (2)
+- 20261117-090008-nas-0008  2026-11-17  page tasks/2026-11-17 Watch the defrost.md  pump  owner: owner  recheck 2026-12-01 (due)
+  Watch the defrost
+  - 20261117-090009-nas-0009  2026-11-17  page tasks/2026-11-17 Watch the drain.md  pump  recheck 2026-12-20
+    Watch the drain
+
+deferred (1)
+== recheck due (1)
+- 20261118-090011-nas-000b  2026-11-18  page tasks/2026-11-18 Repaint the casing.md  pump  owner: owner  recheck 2026-11-25 (due)
+  Repaint the casing
+
+review (2)
+- 20261119-090012-nas-000c  2026-11-19  page tasks/2026-11-19 Review the settings.md  pump  owner: partner
+  Review the settings
+  - 20261119-090013-nas-000d  2026-11-19  page tasks/2026-11-19 Review the timer.md  pump
+    Review the timer
+#### stderr
+#### exit 0
