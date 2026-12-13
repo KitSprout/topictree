@@ -196,6 +196,14 @@ func nowGoldenStale(t *testing.T, want string, calls []nowGoldenCall) {
 // standard error and exit code. A refusal is written as run writes it.
 func nowGoldenRun(t *testing.T, dir string, args []string) []byte {
 	t.Helper()
+	out, errOut, code := nowGoldenCapture(t, dir, args)
+	return nowGoldenText(dir, out, errOut, code)
+}
+
+// nowGoldenCapture runs now as nowGoldenRun does and returns its standard
+// output and standard error as written, and its exit code.
+func nowGoldenCapture(t *testing.T, dir string, args []string) (string, string, int) {
+	t.Helper()
 	var out, errOut bytes.Buffer
 	oldState, oldStd := st, std
 	defer func() { st, std = oldState, oldStd }()
@@ -216,7 +224,7 @@ func nowGoldenRun(t *testing.T, dir string, args []string) []byte {
 		cmdNow(args)
 		return 0
 	}()
-	return nowGoldenText(dir, out.String(), errOut.String(), code)
+	return out.String(), errOut.String(), code
 }
 
 // nowGoldenText is the golden of one call. Each part follows a line of its
@@ -322,11 +330,12 @@ func checkNowGoldenFile(t *testing.T, path string, got []byte) {
 }
 
 // TestNowGoldenGaps pins the parts of now's output that no example store
-// produces, on two stores built here: nowGapFiles (the rare marks, headings,
-// groups and page blocks) and nowGapStatesFiles (a store whose first open
-// state is not todo, with a detail level). Each store runs now, then now
-// <name> for every name of its tree, then the earlier names given, then
-// the calls under a small budget.
+// produces, on three stores built here: nowGapFiles (the rare marks, headings,
+// groups and page blocks), nowGapStatesFiles (a store whose first open
+// state is not todo, with a detail level) and nowGapMarksFiles (the marks of
+// a row no other store shows, and a page checked in). Each store runs now,
+// then now <name> for every name of its tree, then the earlier names given,
+// then the calls under a small budget and at the budget's edge.
 func TestNowGoldenGaps(t *testing.T) {
 	goldens := filepath.Join(nowGoldenDir(t), "gaps")
 	fixtures := []struct {
@@ -336,9 +345,13 @@ func TestNowGoldenGaps(t *testing.T) {
 		earlier []string // names the store's nodes had before
 		budget  string
 		cut     []string // names called under the budget
+		// edge: names whose page carries no marked line, called with the
+		// budget at the edge of the page's fitting (nowGoldenEdge)
+		edge []string
 	}{
-		{"pages", nowGapFiles(), []string{"pages/cellar.md"}, []string{"house", "old-nas"}, "300", []string{"boiler"}},
-		{"states", nowGapStatesFiles(), nil, nil, "", nil},
+		{"pages", nowGapFiles(), []string{"pages/cellar.md"}, []string{"house", "old-nas"}, "300", []string{"boiler"}, nil},
+		{"states", nowGapStatesFiles(), nil, nil, "", nil, nil},
+		{"marks", nowGapMarksFiles(), nil, nil, "300", []string{"pump"}, []string{"pump"}},
 	}
 	var names []string
 	for _, fx := range fixtures {
@@ -376,9 +389,33 @@ func TestNowGoldenGaps(t *testing.T) {
 			for _, c := range cut {
 				calls = append(calls, nowGoldenCall{file: filepath.FromSlash(c.file)})
 			}
+			for _, n := range fx.edge {
+				calls = append(calls, nowGoldenEdge(t, dir, want, n)...)
+			}
 			nowGoldenStale(t, want, calls)
 		})
 	}
+}
+
+// nowGoldenEdge pins the byte count behind the budget: the page fits when the
+// text before it, the page's head line and the page together are no longer
+// than the budget; the blank line after the head is not counted. A page with
+// no marked line is so shown whole with the budget one byte below what the
+// call prints, and cut one byte lower. It returns the two calls.
+func nowGoldenEdge(t *testing.T, dir, want, name string) []nowGoldenCall {
+	t.Helper()
+	t.Setenv("TT_BUDGET", "")
+	whole, _, _ := nowGoldenCapture(t, dir, []string{name})
+	var calls []nowGoldenCall
+	for i, edge := range []string{"edge-fits", "edge-cut"} {
+		t.Setenv("TT_BUDGET", strconv.Itoa(len(whole)-1-i))
+		c := nowGoldenCall{args: []string{name}, file: edge + "/now-" + name + ".txt"}
+		got := nowGoldenRun(t, dir, c.args)
+		checkNowGoldenFile(t, filepath.Join(want, filepath.FromSlash(c.file)), got)
+		calls = append(calls, nowGoldenCall{file: filepath.FromSlash(c.file)})
+	}
+	t.Setenv("TT_BUDGET", "")
+	return calls
 }
 
 // nowGapID is a record's or task's id in the gap fixtures, on 2026-11-<day>.
@@ -456,5 +493,53 @@ func nowGapStatesFiles() map[string]string {
 	files["tasks/2026-11-12 Solder the header.md"] = "---\nid: " + nowGapID(12, 2) + "\ntopic: sensor\n---\n# Solder the header\n\n## Log\n"
 	files["tasks/2026-11-12 Wait for the boards.md"] = "---\nid: " + nowGapID(12, 3) + "\ntopic: sensor\nstate: waiting\nowner: owner\n---\n# Wait for the boards\n\n## Log\n"
 	files["tasks/2026-11-13 Ship the samples.md"] = "---\nid: " + nowGapID(13, 4) + "\ntopic: sensor\nstate: done\n---\n# Ship the samples\n\n## Log\n"
+	return files
+}
+
+// nowGapMarksFiles is a store with a state of its own (review) and tasks that
+// show the marks of a row no other store shows: a waiting task with an owner,
+// an open checkbox and a blocker that is closed (listed in the first group
+// with its state and checkbox); a waiting task blocked by an open one; a
+// monitoring task with an owner, a recheck that is due and a child task
+// whose recheck is not; a deferred task with an owner and a due recheck; a
+// task in the store's own state with an owner and a child. Its topic pump
+// has a page checked in on 2026-11-15, a decision and a note after that and
+// a decision before; two pages whose review came today and 13 days ago.
+func nowGapMarksFiles() map[string]string {
+	settings := head3 + "fields:\n  next_review: {type: date, kinds: [device]}\nkinds:\n  task:\n    checkboxes: [\"## Steps\"]\n  device:\n    path: '{title}.md'\n" +
+		"states:\n  - todo: open\n  - waiting: open\n  - deferred: open\n  - monitoring: open\n  - review: open\n  - done: closed-done\n" +
+		"paths:\n  'records/': {kind: record}\n  'pages/': {kind: page}\n  'lists/': {kind: list}\n  'tasks/': {kind: task}\n  'devices/': {kind: device}\n"
+	files := map[string]string{
+		settingsFile:     settings,
+		"lists/area.md":  "- home: The house.\n",
+		"lists/owner.md": "- owner: The owner.\n- partner: The second.\n",
+	}
+	rec := func(day, n int, kind, extra, body string) string {
+		id := nowGapID(day, n)
+		files[recPath(id)] = recText(id, kind, extra, body)
+		return id
+	}
+	rec(1, 1, "topic", "slug: pump\nunder: home", "The heat pump.\n")
+	rec(14, 2, "decision", "topic: pump", "Run the pump at 45 degrees."+sections)
+	rec(15, 3, "change", "topic: pump\npage: pages/pump.md", "Wrote the page.\n")
+	rec(20, 4, "decision", "topic: pump", "Defrost before seven."+sections)
+	rec(21, 5, "note", "topic: pump", "The fan hums at night.\n")
+	task := func(day, n int, title, head, body string) string {
+		id := nowGapID(day, n)
+		files["tasks/2026-11-"+fmt.Sprintf("%02d", day)+" "+title+".md"] = "---\nid: " + id + "\ntopic: pump\n" + head + "---\n# " + title + "\n\n" + body + "## Log\n"
+		return id
+	}
+	done := task(16, 6, "Order the part", "state: done\n", "")
+	task(16, 7, "Wait for the part", "state: waiting\nowner: partner\nblocked_by: "+done+"\n", "## Steps\n- [ ] Measure the box ^size\n\n")
+	mon := task(17, 8, "Watch the defrost", "state: monitoring\nowner: owner\nrecheck: 2026-12-01\n", "")
+	task(17, 9, "Watch the drain", "state: monitoring\nparent: "+mon+"\nrecheck: 2026-12-20\n", "")
+	task(18, 10, "Wait for the defrost", "state: waiting\nblocked_by: "+mon+"\n", "")
+	task(18, 11, "Repaint the casing", "state: deferred\nowner: owner\nrecheck: 2026-11-25\n", "")
+	rev := task(19, 12, "Review the settings", "state: review\nowner: partner\n", "")
+	task(19, 13, "Review the timer", "state: review\nparent: "+rev+"\n", "")
+	files["devices/Pump unit.md"] = "---\nid: " + nowGapID(22, 14) + "\ntopic: pump\nnext_review: 2026-12-03\n---\n# Pump unit\n"
+	files["devices/Pump valve.md"] = "---\nid: " + nowGapID(22, 15) + "\ntopic: pump\nnext_review: 2026-11-20\n---\n# Pump valve\n"
+	files["pages/pump.md"] = "# Pump\n" + pointerHead + "pump" + pointerTail + "\n\n## What it is\n- An air-to-water heat pump.\n\n" +
+		"## Current setup\n- Flow at 45 degrees.\n\n## Rules and limits\n- Keep the grille clear.\n\n## Pitfalls\n- Ice on the fan in January.\n"
 	return files
 }
