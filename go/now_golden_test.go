@@ -214,16 +214,51 @@ type nowGoldenSayWriter struct {
 	text   bytes.Buffer
 }
 
-// Write records one marker per line. say always writes complete lines.
+// Write leaves a marker at the start of each say line.
 func (w *nowGoldenSayWriter) Write(p []byte) (int, error) {
 	if len(p) == 0 {
 		return 0, nil
 	}
-	if out := w.stdout.Bytes(); (len(out) > 0 && out[len(out)-1] != '\n') || p[len(p)-1] != '\n' {
-		w.t.Fatal("say output must occupy complete stdout lines")
+	if out := w.stdout.Bytes(); len(out) > 0 && out[len(out)-1] != '\n' {
+		w.t.Fatal("say output must start on a new stdout line")
 	}
-	w.stdout.WriteString(strings.Repeat(nowGoldenSayMarker+"\n", bytes.Count(p, []byte("\n"))))
+	lines := nowGoldenLineCount(p)
+	if text := w.text.Bytes(); len(text) > 0 && text[len(text)-1] != '\n' {
+		// The previous write already marked the line this write continues.
+		lines--
+	}
+	w.stdout.WriteString(strings.Repeat(nowGoldenSayMarker+"\n", lines))
 	return w.text.Write(p)
+}
+
+func nowGoldenLineCount(text []byte) int {
+	lines := 0
+	for range bytes.Lines(text) {
+		lines++
+	}
+	return lines
+}
+
+func (w *nowGoldenSayWriter) capture(stderr string, code int) nowGoldenOutput {
+	w.t.Helper()
+	stdout, sayText := w.stdout.String(), w.text.String()
+	sayLines := nowGoldenLineCount(w.text.Bytes())
+	markers := 0
+	for line := range strings.Lines(stdout) {
+		if strings.TrimSuffix(line, "\n") == nowGoldenSayMarker {
+			markers++
+		}
+	}
+	if markers != sayLines {
+		w.t.Fatalf("plain stdout contains the reserved %q marker", nowGoldenSayMarker)
+	}
+	return nowGoldenOutput{
+		stdout:      stdout,
+		stderr:      stderr,
+		say:         sayText,
+		code:        code,
+		stdoutBytes: len(stdout) - sayLines*(len(nowGoldenSayMarker)+1) + len(sayText),
+	}
 }
 
 // nowGoldenCapture runs now and keeps say output apart from plain stdout.
@@ -250,24 +285,7 @@ func nowGoldenCapture(t *testing.T, dir string, args []string) nowGoldenOutput {
 		cmdNow(args)
 		return 0
 	}()
-	stdout, sayText := out.String(), sayOut.text.String()
-	sayLines := strings.Count(sayText, "\n")
-	markers := 0
-	for line := range strings.Lines(stdout) {
-		if strings.TrimSuffix(line, "\n") == nowGoldenSayMarker {
-			markers++
-		}
-	}
-	if markers != sayLines {
-		t.Fatalf("plain stdout contains the reserved %q marker", nowGoldenSayMarker)
-	}
-	return nowGoldenOutput{
-		stdout:      stdout,
-		stderr:      errOut.String(),
-		say:         sayText,
-		code:        code,
-		stdoutBytes: len(stdout) - sayLines*(len(nowGoldenSayMarker)+1) + len(sayText),
-	}
+	return sayOut.capture(errOut.String(), code)
 }
 
 // nowGoldenText is the golden of one call. Each part follows a line of its
@@ -281,6 +299,32 @@ func nowGoldenText(dir string, got nowGoldenOutput) []byte {
 	}
 	b.WriteString("#### exit " + strconv.Itoa(got.code) + "\n")
 	return []byte(b.String())
+}
+
+func TestNowGoldenUnterminatedSay(t *testing.T) {
+	stdout := bytes.NewBufferString("before\n")
+	sayOut := nowGoldenSayWriter{t: t, stdout: stdout}
+	if _, err := sayOut.Write([]byte("complete\nfinal fragment")); err != nil {
+		t.Fatal(err)
+	}
+	got := sayOut.capture("", 0)
+	want := `#### stdout
+before
+(say)
+(say)
+#### stderr
+#### say
+complete
+final fragment
+(no line break at the end)
+#### exit 0
+`
+	if text := string(nowGoldenText(t.TempDir(), got)); text != want {
+		t.Fatalf("golden text = %q, want %q", text, want)
+	}
+	if wantBytes := len("before\ncomplete\nfinal fragment"); got.stdoutBytes != wantBytes {
+		t.Fatalf("stdoutBytes = %d, want %d", got.stdoutBytes, wantBytes)
+	}
 }
 
 // nowGoldenPart applies the same spelling to each output section.
