@@ -17,10 +17,16 @@ type nowOracleRow struct {
 	Item struct {
 		ID, Part, Date, Path string
 		Owner                []string
+		BlockedBy            string `json:"blocked_by"`
+		Amends, Replaces     string
 	}
 	Title, Serial string
-	BoxesOnly     bool `json:"boxes_only"`
+	BoxesOnly     bool     `json:"boxes_only"`
+	BlockedClosed bool     `json:"blocked_by_closed"`
+	Boxes         []nowBox `json:"open_boxes"`
 	Children      []nowOracleRow
+	Statement     *string
+	AmendedBy     []string `json:"amended_by"`
 }
 
 type nowOracleSub struct {
@@ -30,6 +36,12 @@ type nowOracleSub struct {
 
 func checkNowOracle(t *testing.T, got nowGoldenOutput, document []byte) {
 	t.Helper()
+	for _, problem := range nowOracleProblems(got, document) {
+		t.Error(problem)
+	}
+}
+
+func nowOracleProblems(got nowGoldenOutput, document []byte) []string {
 	var doc struct {
 		Form   string
 		Groups []struct {
@@ -40,30 +52,118 @@ func checkNowOracle(t *testing.T, got nowGoldenOutput, document []byte) {
 			Items       []nowOracleRow
 		}
 		Decisions, Reviews []nowOracleRow
-		OpenTasks          struct {
+		Alias              nowAlias
+		Topic              struct {
+			Name, Description string
+			Closed            bool
+		}
+		Conflicts []struct {
+			ID         string
+			ReplacedBy []string `json:"replaced_by"`
+		}
+		Page struct {
+			Kind, Path string
+			Template   bool
+		}
+		PagesEdited []string `json:"pages_edited"`
+		OpenTasks   struct {
 			Records, Pages []nowOracleRow
 		} `json:"open_tasks"`
 	}
 	if err := json.Unmarshal(document, &doc); err != nil {
-		t.Fatal(err)
+		return []string{err.Error()}
 	}
-	o := nowOracle{t: t, lines: strings.Split(nowOracleStdout(got), "\n")}
+	o := nowOracle{lines: strings.Split(strings.TrimSuffix(nowOracleStdout(got), "\n"), "\n")}
 	if doc.Form == "topic" {
+		if doc.Alias.Kind != "" {
+			o.line(strings.TrimSuffix(aliasLine(doc.Topic.Closed, doc.Alias), "\n"))
+		}
+		title := strings.TrimSpace(doc.Topic.Name + "  " + oracleSingleLine(doc.Topic.Description))
+		o.next("topic heading "+title, func(line string) bool {
+			return line == title || strings.HasPrefix(line, title+"  ")
+		})
+		for _, conflict := range doc.Conflicts {
+			o.line(fmt.Sprintf("!! %s is replaced by both %s; ask the user which one holds.", conflict.ID, strings.Join(conflict.ReplacedBy, " and ")))
+		}
+		o.line("")
 		o.section("Decisions in force", doc.Decisions)
+		o.line("")
 		open := append(doc.OpenTasks.Records, doc.OpenTasks.Pages...)
 		o.heading("Open tasks", nowOracleCount(open), len(open) == 0)
 		o.rows(open, 2)
+		o.line("")
 		o.section("Pages to review", doc.Reviews)
-		return
+		switch doc.Page.Kind {
+		case "shown":
+			o.line("")
+			o.next("page header for "+doc.Page.Path, func(line string) bool {
+				return strings.HasPrefix(line, "Page ") &&
+					strings.Contains(strings.ReplaceAll(line, "\\", "/"), "/"+doc.Page.Path+" (")
+			})
+			// The page body (including any excerpt) is checked by its text golden.
+			return o.problems
+		case "missing":
+			if doc.Page.Template {
+				o.line("")
+				o.next("missing-page hint", func(line string) bool { return strings.HasPrefix(line, "Page none yet: ") })
+			}
+		case "not_plain":
+			o.line("")
+			o.next("unreadable-page note", func(line string) bool {
+				return strings.HasPrefix(line, "note: ") && strings.HasSuffix(line, ", so the page is not shown; tell the user.")
+			})
+		}
+		if len(doc.PagesEdited) != 0 {
+			o.pagesEdited()
+		}
+		o.end()
+		return o.problems
 	}
+
+	// The JSON first group holds every checkbox. For text, move a
+	// checkbox-only row's details when its page appears in another group.
+	listed := map[string]bool{}
+	var listPages func([]nowOracleRow)
+	listPages = func(rows []nowOracleRow) {
+		for _, r := range rows {
+			if r.Item.Part == "page" {
+				listed[r.Item.Path] = true
+			}
+			listPages(r.Children)
+		}
+	}
+	for _, g := range doc.Groups {
+		if g.Role != "first" {
+			listPages(g.Items)
+			for _, sub := range g.Subgroups {
+				listPages(sub.Items)
+			}
+		}
+	}
+	o.movedBoxes = map[string][]nowBox{}
+	shown := false
 	for _, g := range doc.Groups {
 		count := g.Count
 		if g.Role == "first" {
 			count = 0
-			for _, sub := range g.Subgroups {
-				count += nowOracleCount(sub.Items)
+			for i, sub := range g.Subgroups {
+				g.Subgroups[i].Items = slices.DeleteFunc(sub.Items, func(r nowOracleRow) bool {
+					if r.BoxesOnly && r.Item.Part == "page" && listed[r.Item.Path] {
+						o.movedBoxes[r.Item.Path] = r.Boxes
+						return true
+					}
+					return false
+				})
+				count += nowOracleCount(g.Subgroups[i].Items)
+			}
+			if !slices.ContainsFunc(g.Subgroups, func(sub nowOracleSub) bool { return len(sub.Items) > 0 }) {
+				continue
 			}
 		}
+		if shown {
+			o.line("")
+		}
+		shown = true
 		if g.Role == "deferred" && len(g.Subgroups) == 0 {
 			o.line(fmt.Sprintf("deferred (%d): topictree find --state deferred", count))
 			continue
@@ -72,6 +172,9 @@ func checkNowOracle(t *testing.T, got nowGoldenOutput, document []byte) {
 		for i, sub := range g.Subgroups {
 			switch sub.Kind {
 			case "topic":
+				if len(sub.Items) == 0 {
+					continue
+				}
 				name := sub.Name
 				if name == "" {
 					name = "(no topic)"
@@ -99,6 +202,11 @@ func checkNowOracle(t *testing.T, got nowGoldenOutput, document []byte) {
 	if len(doc.Groups) == 0 {
 		o.line("No open tasks.")
 	}
+	if len(doc.PagesEdited) != 0 {
+		o.pagesEdited()
+	}
+	o.end()
+	return o.problems
 }
 
 func nowOracleStdout(got nowGoldenOutput) string {
@@ -114,24 +222,45 @@ func nowOracleStdout(got nowGoldenOutput) string {
 }
 
 type nowOracle struct {
-	t     *testing.T
-	lines []string
+	lines      []string
+	problems   []string
+	movedBoxes map[string][]nowBox
 }
 
-func (o *nowOracle) next(find func(string) bool) (string, bool) {
-	for i, line := range o.lines {
-		if find(line) {
-			o.lines = o.lines[i+1:]
-			return line, true
-		}
+func (o *nowOracle) problem(format string, args ...any) {
+	o.problems = append(o.problems, fmt.Sprintf(format, args...))
+}
+
+func (o *nowOracle) next(want string, match func(string) bool) (string, bool) {
+	if len(o.lines) == 0 {
+		o.problem("expected %s at end of output", want)
+		return "", false
 	}
-	return "", false
+	line := o.lines[0]
+	o.lines = o.lines[1:]
+	if !match(line) {
+		o.problem("expected %s, got %q", want, line)
+		return line, false
+	}
+	return line, true
 }
 
 func (o *nowOracle) line(want string) {
-	if _, ok := o.next(func(line string) bool { return line == want }); !ok {
-		o.t.Errorf("missing line in order: %q", want)
+	o.next(fmt.Sprintf("%q", want), func(line string) bool { return line == want })
+}
+
+func (o *nowOracle) end() {
+	if len(o.lines) > 0 {
+		o.problem("%d unexpected line(s) at end of output, starting with %q", len(o.lines), o.lines[0])
 	}
+}
+
+func (o *nowOracle) pagesEdited() {
+	o.next("edited-pages note", func(line string) bool { return strings.HasPrefix(line, "Pages edited but not checked in: ") })
+}
+
+func oracleSingleLine(s string) string {
+	return strings.TrimSpace(strings.ReplaceAll(shownText(s), "\n", " "))
 }
 
 func (o *nowOracle) heading(name string, count int, empty bool) {
@@ -172,30 +301,89 @@ func (o *nowOracle) rows(rows []nowOracleRow, depth int) {
 		if handle == "" {
 			handle = "(no id)"
 		}
-		line, ok := o.next(func(line string) bool {
+		want := fmt.Sprintf("main line at indent %d ending in %q", depth, handle)
+		line, ok := o.next(want, func(line string) bool {
 			return len(indentOf(line)) == depth && strings.HasSuffix(line, "  "+handle)
 		})
-		if !ok {
-			o.t.Errorf("missing main line at indent %d ending in %q", depth, handle)
-			continue
-		}
 		fields := strings.Split(strings.TrimSpace(line), "  ")
-		if r.Item.Date != "" && !slices.Contains(fields, r.Item.Date) {
-			o.t.Errorf("main line lacks date %q: %q", r.Item.Date, line)
+		if ok && r.Item.Date != "" && !slices.Contains(fields, r.Item.Date) {
+			o.problem("main line lacks date %q: %q", r.Item.Date, line)
 		}
-		if r.Serial != "" && !slices.Contains(strings.Fields(line), r.Serial) {
-			o.t.Errorf("main line lacks serial %q: %q", r.Serial, line)
+		if ok && r.Serial != "" && !slices.Contains(strings.Fields(line), r.Serial) {
+			o.problem("main line lacks serial %q: %q", r.Serial, line)
 		}
-		title := strings.TrimSpace(strings.ReplaceAll(shownText(r.Title), "\n", " "))
-		if title != "" && !strings.Contains(line, title) {
-			// A page's path can occupy the title field. A distinct title
-			// still follows on an indented detail line.
-			detail := strings.Repeat(" ", depth+4) + title
-			if r.Item.Part != "page" || len(o.lines) == 0 || o.lines[0] != detail {
-				o.t.Errorf("row lacks title %q: %q", title, line)
+		pad := strings.Repeat(" ", depth+4)
+		title := oracleSingleLine(r.Title)
+		if ok && title != "" && !strings.Contains(line, title) {
+			if r.Item.Part == "page" {
+				o.line(pad + title)
+			} else {
+				o.problem("row lacks title %q: %q", title, line)
 			}
 		}
+		if r.Statement != nil {
+			for _, line := range strings.Split(shownText(*r.Statement), "\n") {
+				o.line(pad + line)
+			}
+			// JSON holds the raw amendment target. It can be unresolved
+			// or use an ID that resolves to a different canonical ID.
+			if r.Item.Amends != "" && r.Item.Replaces == "" && len(o.lines) > 0 &&
+				strings.HasPrefix(o.lines[0], pad+"(amends ") && strings.HasSuffix(o.lines[0], ")") {
+				o.lines = o.lines[1:]
+			}
+			if len(r.AmendedBy) > 0 {
+				o.line(pad + "amended by " + strings.Join(r.AmendedBy, ", "))
+			}
+		}
+		if r.Item.BlockedBy != "" {
+			blocker := pad + "blocked by " + r.Item.BlockedBy
+			if r.BlockedClosed {
+				blocker += " (closed)"
+			}
+			o.line(blocker)
+		}
+		boxes := r.Boxes
+		if r.Item.Part == "page" && !r.BoxesOnly && len(boxes) == 0 {
+			boxes = o.movedBoxes[r.Item.Path]
+		}
+		for _, box := range boxes {
+			line := pad + strings.Repeat("  ", box.Depth) + "[ ] " + oracleSingleLine(box.Text)
+			if box.ID != "" {
+				line += "  " + box.ID
+			}
+			o.line(line)
+		}
 		o.rows(r.Children, depth+2)
+	}
+}
+
+func TestNowOracleRejectsDuplicate(t *testing.T) {
+	document := []byte(`{"form":"list","groups":[
+		{"state":"todo","role":"first","count":1,"subgroups":[{"kind":"topic","name":"roof","items":[
+		{"item":{"id":"task-1","part":"page","path":"tasks/roofer.md"},"boxes_only":true,
+		"open_boxes":[{"id":"task-1#^quote","text":"Compare quotes","depth":0}]}]}]},
+		{"state":"waiting","role":"waiting","count":2,
+		"subgroups":[{"kind":"owner","name":"owner","items":[{"item":{"id":"task-1","part":"page","path":"tasks/roofer.md","owner":["owner","partner"]},"title":"Choose the roofer"}]},
+		{"kind":"owner","name":"partner","items":[{"item":{"id":"task-1","part":"page","path":"tasks/roofer.md","owner":["owner","partner"]},"title":"Choose the roofer"},
+		{"item":{"id":"task-2","owner":["partner"]},"title":"Agree on the fence colour"}]}]}]}`)
+	const row = "  2026-11-10  roof  Choose the roofer  task-1\n"
+	const checkbox = "      [ ] Compare quotes  task-1#^quote\n"
+	const heading = "owner partner (1)\n"
+	const text = "waiting (2)\nowner owner, partner (1)\n" + row + checkbox +
+		heading + "  2026-11-10  fence  Agree on the fence colour  task-2\n"
+	checkNowOracle(t, nowGoldenOutput{stdout: text}, document)
+	for _, edit := range []struct{ name, text string }{
+		{"duplicate main row", strings.Replace(text, row+checkbox, row+checkbox+row, 1)},
+		{"duplicate heading", strings.Replace(text, heading, heading+heading, 1)},
+		{"extra trailing row", text + row},
+		{"malformed main row", strings.Replace(text, heading, "  malformed row\n"+heading, 1)},
+		{"changed checkbox id", strings.Replace(text, "task-1#^quote", "task-1#^wrong", 1)},
+	} {
+		t.Run(edit.name, func(t *testing.T) {
+			if problems := nowOracleProblems(nowGoldenOutput{stdout: edit.text}, document); len(problems) == 0 {
+				t.Fatalf("oracle accepted %s", edit.name)
+			}
+		})
 	}
 }
 

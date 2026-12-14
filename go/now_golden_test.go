@@ -94,8 +94,7 @@ func TestNowGoldenSweep(t *testing.T) {
 			t.Setenv("TT_BUDGET", nowGoldenBudget)
 			for _, c := range calls {
 				if c.page {
-					got := nowGoldenRun(t, dir, c.args)
-					checkNowGoldenFile(t, filepath.Join(want, "budget-"+nowGoldenBudget, c.file), got)
+					checkNowGoldenBudget(t, dir, filepath.Join(want, "budget-"+nowGoldenBudget, c.file), c.args[0])
 				}
 			}
 			nowGoldenStale(t, want, append(append(calls, nowGoldenCall{file: nowGoldenJSONFile}), docs...))
@@ -204,6 +203,13 @@ func nowGoldenStale(t *testing.T, want string, calls []nowGoldenCall) {
 func nowGoldenRun(t *testing.T, dir string, args []string) []byte {
 	t.Helper()
 	return nowGoldenText(dir, nowGoldenCapture(t, dir, args))
+}
+
+func checkNowGoldenBudget(t *testing.T, dir, path, topic string) {
+	t.Helper()
+	got := nowGoldenCapture(t, dir, []string{topic})
+	checkNowOracle(t, got, nowGoldenTopicJSON(t, dir, topic))
+	checkNowGoldenFile(t, path, nowGoldenText(dir, got))
 }
 
 type nowGoldenOutput struct {
@@ -525,12 +531,23 @@ func TestNowGoldenGaps(t *testing.T) {
 				checkNowOracle(t, nowGoldenCapture(t, dir, nil), document)
 			})
 			calls = append(append(calls, nowGoldenCall{file: nowGoldenJSONFile}), nowGoldenTopicJSONs(t, dir, want, calls)...)
+			if fx.name == "pages" {
+				const file = "now-mixed-deferred.txt"
+				t.Run("mixed-deferred", func(t *testing.T) {
+					// One loft task is due on this date and the other is still folded.
+					t.Setenv("TT_TEST_NOW", "2026-11-25T01:30:00Z")
+					got := nowGoldenCapture(t, dir, nil)
+					checkNowOracle(t, got, nowGoldenJSON(t, dir))
+					checkNowGoldenFile(t, filepath.Join(want, file), nowGoldenText(dir, got))
+				})
+				calls = append(calls, nowGoldenCall{file: file})
+			}
 			var cut []nowGoldenCall
 			if fx.budget != "" {
 				t.Setenv("TT_BUDGET", fx.budget)
 				for _, n := range fx.cut {
 					c := nowGoldenCall{args: []string{n}, file: "budget-" + fx.budget + "/now-" + n + ".txt"}
-					checkNowGoldenFile(t, filepath.Join(want, filepath.FromSlash(c.file)), nowGoldenRun(t, dir, c.args))
+					checkNowGoldenBudget(t, dir, filepath.Join(want, filepath.FromSlash(c.file)), n)
 					cut = append(cut, c)
 				}
 			}
@@ -558,8 +575,7 @@ func nowGoldenEdge(t *testing.T, dir, want, name string) []nowGoldenCall {
 	for i, edge := range []string{"edge-fits", "edge-cut"} {
 		t.Setenv("TT_BUDGET", strconv.Itoa(whole.stdoutBytes-1-i))
 		c := nowGoldenCall{args: []string{name}, file: edge + "/now-" + name + ".txt"}
-		got := nowGoldenRun(t, dir, c.args)
-		checkNowGoldenFile(t, filepath.Join(want, filepath.FromSlash(c.file)), got)
+		checkNowGoldenBudget(t, dir, filepath.Join(want, filepath.FromSlash(c.file)), name)
 		calls = append(calls, nowGoldenCall{file: filepath.FromSlash(c.file)})
 	}
 	t.Setenv("TT_BUDGET", "")

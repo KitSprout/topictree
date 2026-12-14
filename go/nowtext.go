@@ -11,6 +11,7 @@ type nowText struct {
 	w          io.Writer
 	layout     layout
 	plainBytes int
+	movedBoxes map[string][]nowBox
 }
 
 func (o *nowText) line(s string) {
@@ -107,7 +108,11 @@ func (o *nowText) items(items []nowTextItem, withTopic bool) {
 			}
 			o.line(detail + blocker)
 		}
-		for _, box := range r.Boxes {
+		boxes := r.Boxes
+		if r.Own && r.Page && len(boxes) == 0 {
+			boxes = o.movedBoxes[r.Path]
+		}
+		for _, box := range boxes {
 			line := "[ ] " + nowSingleLine(box.Text)
 			if box.ID != "" {
 				line += "  " + box.ID
@@ -205,37 +210,92 @@ func nowOwnerGroups(subs []nowSub) ([]string, map[string][]nowTextItem) {
 	return names, groups
 }
 
+// nowMovedBoxes finds checkbox-only task pages that have a main row in
+// another state group. A folded deferred task has no such row.
+func nowMovedBoxes(groups []nowGroup) map[string][]nowBox {
+	if len(groups) < 2 || groups[0].Role != "first" {
+		return nil
+	}
+	pending := map[string][]nowBox{}
+	for _, sub := range groups[0].Subs {
+		for _, r := range sub.Rows {
+			if r.BoxesOnly && r.Task {
+				pending[r.Path] = r.Boxes
+			}
+		}
+	}
+	if len(pending) == 0 {
+		return nil
+	}
+	moved := map[string][]nowBox{}
+	var visit func([]nowRow)
+	visit = func(rows []nowRow) {
+		for _, r := range rows {
+			if r.Page && r.Own {
+				if boxes, ok := pending[r.Path]; ok {
+					moved[r.Path] = boxes
+					delete(pending, r.Path)
+				}
+			}
+			visit(r.Children)
+		}
+	}
+	for _, g := range groups[1:] {
+		visit(g.Rows)
+		for _, s := range g.Subs {
+			visit(s.Rows)
+		}
+	}
+	return moved
+}
+
 // renderNowListText prints the list of open tasks from its view.
 func renderNowListText(w io.Writer, v nowList) {
-	o := nowText{w: w, layout: layoutOf(w)}
+	o := nowText{w: w, layout: layoutOf(w), movedBoxes: nowMovedBoxes(v.Groups)}
 	group := func(name string, items []nowTextItem, topic bool) {
 		o.section(name, nowTaskCount(items), false)
 		o.items(items, topic)
 	}
-	for i, g := range v.Groups {
-		if i > 0 {
+	shownGroup := false
+	for _, g := range v.Groups {
+		count := g.Count
+		var topics [][]nowTextItem
+		if g.Role == "first" {
+			topics = make([][]nowTextItem, len(g.Subs))
+			count = 0
+			shown := false
+			for i, s := range g.Subs {
+				items := nowTaskItems(nil, s.Rows, 0, true, false)
+				topics[i] = slices.DeleteFunc(items, func(item nowTextItem) bool {
+					return item.row.BoxesOnly && o.movedBoxes[item.row.Path] != nil
+				})
+				count += nowTaskCount(topics[i])
+				shown = shown || len(topics[i]) > 0
+			}
+			if !shown {
+				continue
+			}
+		}
+		if shownGroup {
 			o.line("")
 		}
+		shownGroup = true
 		if g.Role == "deferred" && len(g.Subs) == 0 {
 			say("deferred (%d): topictree find --state deferred", g.Count)
 			continue
-		}
-		count := g.Count
-		if g.Role == "first" {
-			count = 0
-			for _, sub := range g.Subs {
-				count += nowTaskCount(nowTaskItems(nil, sub.Rows, 0, true, false))
-			}
 		}
 		o.section(g.State, count, false)
 		for i, sub := range g.Subs {
 			switch sub.Kind {
 			case "topic":
+				if len(topics[i]) == 0 {
+					continue
+				}
 				name := sub.Name
 				if name == "" {
 					name = "(no topic)"
 				}
-				group("topic "+name, nowTaskItems(nil, sub.Rows, 0, true, false), false)
+				group("topic "+name, topics[i], false)
 			case "ready":
 				group("ready to resume", nowTaskItems(nil, sub.Rows, 0, false, false), true)
 			case "owner":

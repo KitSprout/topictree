@@ -38,7 +38,7 @@ type nowGroup struct {
 	// what is due), "other" (the store's other open states and states it
 	// does not have).
 	Role   string
-	Count  int      // the number its heading shows
+	Count  int      // JSON count: open tasks, plus open checkboxes in the first group
 	Subs   []nowSub // first: by topic; waiting: ready, owners, no owner, blocked; deferred: the due ones
 	Rows   []nowRow // monitoring and other
 	NotDue int      // deferred: how many are not listed
@@ -48,7 +48,7 @@ type nowGroup struct {
 type nowSub struct {
 	Kind  string // "topic", "ready", "owner", "no_owner", "blocked", "due"
 	Name  string // the topic ("" for none) or the owner; "" for the other kinds
-	Count int    // the number its heading shows
+	Count int    // JSON count: includes open checkboxes by topic and counts a waiting task under each owner
 	Rows  []nowRow
 }
 
@@ -65,8 +65,8 @@ type nowRow struct {
 	Closed    bool // a task in a closed state
 	Own       bool // an open task of the group it is listed in (first: not a page listed only for its checkboxes)
 	// BoxesOnly: the item is listed only because it has open checkboxes
-	// (the first group; the open tasks of a topic): the heading's count
-	// holds its checkboxes, not the item.
+	// (the first group; the open tasks of a topic): the JSON count
+	// includes its checkboxes. Text headings count open tasks once.
 	BoxesOnly bool
 	Test      bool
 	State     string
@@ -447,7 +447,7 @@ type nowTopic struct {
 	Node        nowNode
 	Conflicts   []nowConflict // the topic's decisions replaced by more than one
 	Decisions   []nowDecision // in force: the topic's, and those of its ancestors
-	OpenCount   int           // the number "Open tasks" shows: open tasks and their open checkboxes
+	OpenCount   int           // JSON count: open tasks and their open checkboxes
 	Records     []nowRow      // open tasks that are records, nested by parent
 	Pages       []nowRow      // task pages and pages with open checkboxes, nested by parent
 	Reviews     []nowReview   // pages whose review date has come, the earliest first

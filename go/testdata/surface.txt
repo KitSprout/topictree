@@ -7686,6 +7686,8 @@ nowMatch.mark:
     [detail: 
     inherited
     [from 
+nowMovedBoxes:
+    first
 nowOwnerGroups:
     , 
 nowPageLines:
@@ -10076,9 +10078,9 @@ renderNowListJSON:
     ,"groups":[
     ]}
 renderNowListText:
+    first
     deferred
     deferred (%d): topictree find --state deferred
-    first
     topic
     (no topic)
     topic 
