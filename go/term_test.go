@@ -16,6 +16,7 @@ const (
 	termEmoji    = "😀"                                   // wide
 	termFamily   = "👨\u200d👩\u200d👧"                     // a ZWJ sequence: three wide emoji joined
 	termZero     = "a\u200bb\u200cc\u200dd\u2060e\ufe0f" // the zero-width characters
+	termSpacing  = "\u0915\u093e"                        // Devanagari ka and the vowel sign aa, a spacing mark (Mc)
 )
 
 func TestTermCells(t *testing.T) {
@@ -34,6 +35,7 @@ func TestTermCells(t *testing.T) {
 		{termEmoji, 2, 2},
 		{termFamily, 6, 6},
 		{termZero, 5, 5},
+		{termSpacing, 2, 2}, // a spacing mark keeps its cell
 		{"a\tb", 3, 3},
 		{"a\xffb", 3, 3},     // an invalid byte counts 1
 		{"\xe4\xb8", 2, 2},   // a cut-off CJK character: two invalid bytes
@@ -99,6 +101,12 @@ func TestTermCut(t *testing.T) {
 		{"ab\xffcd", 4, "a..."},
 		{"\xff\xff\xff\xff\xff", 4, "\xff..."},
 		{"\xff\xff\xff", 3, "\xff\xff\xff"},
+		// A spacing mark keeps its cell and stays with its letter: the cut
+		// comes before the letter when the two do not fit.
+		{termSpacing + "xyz", 5, termSpacing + "xyz"},
+		{termSpacing + "xyz", 4, "..."},
+		{"ab" + termSpacing + "xyz", 5, "ab..."},
+		{termSpacing + termSpacing + "xyz", 6, termSpacing + "..."},
 	} {
 		got := cut(c.s, c.n)
 		if got != c.want {
@@ -152,6 +160,18 @@ func TestTermWrap(t *testing.T) {
 		{"a  b", 80, 0, "a  b"},
 		// Invalid UTF-8 counts 1 a byte.
 		{"\xff\xff \xff", 2, 0, "\xff\xff\n\xff"},
+		// A spacing mark stays with its letter.
+		{termSpacing + termSpacing + termSpacing, 3, 0, termSpacing + "\n" + termSpacing + "\n" + termSpacing},
+		// The indent leaves a line after the first two cells at least.
+		{"a b", 2, 2, "a\nb"},
+		{"a b", 1, 3, "a\nb"},
+		{"a 中", 3, 2, "a\n 中"},
+		{"ab 中", 4, 2, "ab\n  中"},
+		{"a b", 3, -1, "a b"},
+		// No empty last line; nothing in, nothing out.
+		{"abc ", 3, 0, "abc"},
+		{"abc ", 10, 0, "abc "},
+		{"", 5, 2, ""},
 	} {
 		got := wrap(c.text, c.width, c.indent)
 		if got != c.want {
@@ -172,37 +192,73 @@ func TestTermWrap(t *testing.T) {
 func TestTermColumns(t *testing.T) {
 	for _, c := range []struct {
 		rows [][]string
-		free []string
 		want []string
 	}{
-		{nil, nil, nil},
-		{[][]string{{"D1", "todo"}, {"D12", "waiting"}}, []string{"first", "second"},
+		{nil, nil},
+		{[][]string{{"D1", "todo", "first"}, {"D12", "waiting", "second"}},
 			[]string{"D1   todo     first", "D12  waiting  second"}},
 		// Padded by cells: CJK and fullwidth take two, a combining mark none,
 		// an Ambiguous character one.
-		{[][]string{{"中文"}, {"ab"}, {"Ａ"}}, []string{"t", "u", "v"},
+		{[][]string{{"中文", "t"}, {"ab", "u"}, {"Ａ", "v"}},
 			[]string{"中文  t", "ab    u", "Ａ    v"}},
-		{[][]string{{termCombined}, {"ab"}}, []string{"t", "u"},
+		{[][]string{{termCombined, "t"}, {"ab", "u"}},
 			[]string{termCombined + "   t", "ab  u"}},
-		{[][]string{{"—"}, {"ab"}}, []string{"t", "u"},
+		{[][]string{{termSpacing, "t"}, {"abc", "u"}},
+			[]string{termSpacing + "   t", "abc  u"}},
+		{[][]string{{"—", "t"}, {"ab", "u"}},
 			[]string{"—   t", "ab  u"}},
-		{[][]string{{termEmoji}, {termFamily}}, []string{"t", "u"},
+		{[][]string{{termEmoji, "t"}, {termFamily, "u"}},
 			[]string{termEmoji + "      t", termFamily + "  u"}},
-		// The free text is left as it is, however long; with none, the line
-		// ends at its last field.
-		{[][]string{{"a", "b"}, {"ccc", "d"}}, []string{"x\ty  z", ""},
-			[]string{"a    b  x\ty  z", "ccc  d"}},
-		// A row with fewer fields is padded as if the rest were empty.
-		{[][]string{{"a", "bb"}, {"c"}}, []string{"t", "u"},
-			[]string{"a  bb  t", "c      u"}},
+		// The free field is left as it is, however long; an empty one leaves
+		// no trailing spaces.
+		{[][]string{{"a", "b", "x\ty  z "}, {"ccc", "d", ""}},
+			[]string{"a    b  x\ty  z ", "ccc  d"}},
+		// A row with fewer fixed fields is padded as if the rest were empty; a
+		// row holding only its free field prints it alone.
+		{[][]string{{"a", "bb", "t"}, {"c", "u"}, {"only free"}, {}},
+			[]string{"a  bb  t", "c      u", "only free", ""}},
 		// Invalid UTF-8 counts 1 a byte.
-		{[][]string{{"\xff\xff"}, {"a"}}, []string{"t", "u"},
+		{[][]string{{"\xff\xff", "t"}, {"a", "u"}},
 			[]string{"\xff\xff  t", "a   u"}},
 	} {
-		got := columns(c.rows, c.free)
+		got := columns(c.rows)
 		if strings.Join(got, "\n") != strings.Join(c.want, "\n") || len(got) != len(c.want) {
-			t.Errorf("columns(%q, %q) =\n%q, want\n%q", c.rows, c.free, got, c.want)
+			t.Errorf("columns(%q) =\n%q, want\n%q", c.rows, got, c.want)
 		}
+	}
+}
+
+// A main line is cut at the terminal's width less one, and at one cell at
+// least; off a terminal it is left as it is.
+func TestTermMainLine(t *testing.T) {
+	long := strings.Repeat("abcdefghij", 10)
+	for _, c := range []struct {
+		l    layout
+		s    string
+		want string
+	}{
+		{layout{}, long, long},
+		{layout{}, "a\tb", "a\tb"},
+		{layout{on: true, width: 1}, "hello", "."},
+		{layout{on: true, width: 2}, "hello", "."},
+		{layout{on: true, width: 3}, "hello", ".."},
+		{layout{on: true, width: 80}, long, long[:76] + "..."},
+		{layout{on: true, width: 80}, long[:79], long[:79]},
+		{layout{on: true, width: 80}, "a\tb", "a b"},
+	} {
+		if got := c.l.mainLine(c.s); got != c.want {
+			t.Errorf("%+v.mainLine(%q) = %q, want %q", c.l, c.s, got, c.want)
+		}
+	}
+}
+
+// A long unbroken field is wrapped reading each character once: a hundred
+// thousand characters at a width of ten take no time.
+func TestTermWrapLongField(t *testing.T) {
+	w := strings.Repeat("a", 100000)
+	lines := strings.Split(wrap(w, 10, 0), "\n")
+	if len(lines) != 10000 || lines[0] != "aaaaaaaaaa" || lines[9999] != "aaaaaaaaaa" {
+		t.Errorf("%d lines, the first %q", len(lines), lines[0])
 	}
 }
 
@@ -286,12 +342,18 @@ func TestTermFileAndPipeArePlain(t *testing.T) {
 	}
 }
 
-// keepStreams puts the layouts and the console switch back after the test.
+// keepStreams puts the layouts, the console switch and its restore back after
+// the test.
 func keepStreams(t *testing.T) {
 	t.Helper()
-	was, wasSwitch := streams, vtSwitch
-	t.Cleanup(func() { streams, vtSwitch = was, wasSwitch })
+	was, wasSwitch, wasBack := streams, vtSwitch, consoleBack
+	t.Cleanup(func() { streams, vtSwitch, consoleBack = was, wasSwitch, wasBack })
 }
+
+// sliceWriter is a writer whose type cannot be compared.
+type sliceWriter []byte
+
+func (sliceWriter) Write(p []byte) (int, error) { return len(p), nil }
 
 // A writer gets the layout read for it; any other writer, the plain one. say
 // under --json writes to stderr and gets stderr's layout.
@@ -315,10 +377,59 @@ func TestTermLayoutOfWriter(t *testing.T) {
 		t.Errorf("say under --json: %+v, want stderr's", got)
 	}
 	restore()
-	for _, w := range []io.Writer{&bytes.Buffer{}, io.Discard, nil} {
+	for _, w := range []io.Writer{&bytes.Buffer{}, io.Discard, nil, sliceWriter{}} {
 		if got := layoutOf(w); got != (layout{}) {
 			t.Errorf("%T: %+v, want the plain layout", w, got)
 		}
+	}
+	// A writer that cannot be compared is never matched, even against one
+	// of its own type: the plain layout, and no panic.
+	streams = append(streams, stream{sliceWriter{}, outL})
+	if got := layoutOf(sliceWriter{}); got != (layout{}) {
+		t.Errorf("a writer that cannot be compared: %+v", got)
+	}
+}
+
+// The console is put back once, however often its restore is called: by
+// run()'s return and by an exit that skips it.
+func TestTermConsoleBackOnce(t *testing.T) {
+	keepStreams(t)
+	captureStd(t)
+	f, err := os.CreateTemp(t.TempDir(), "out")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	std.out, std.say = f, f
+	restored := 0
+	vtSwitch = func(_ *os.File, turnOn bool) (bool, func()) {
+		if !turnOn {
+			return false, func() {}
+		}
+		return true, func() { restored++ }
+	}
+	streams = nil
+	back := readLayouts()
+	back()
+	consoleBack()
+	back()
+	readLayouts()() // read already: the same restore
+	if restored != 1 {
+		t.Errorf("restored %d times, want once", restored)
+	}
+}
+
+// A console mode that cannot be put back is noted in the debug log, and
+// nothing is printed.
+func TestTermConsoleNotRestoredIsLogged(t *testing.T) {
+	file := debugTo(t)
+	consoleNotRestored(0x7, errors.New("The handle is invalid."))
+	cs := kinds(readDebug(t, file), "console")
+	if len(cs) != 1 || cs[0].rest != `restore mode=0x7 err="The handle is invalid."` {
+		t.Errorf("console lines: %+v", cs)
+	}
+	if out, errOut := std.out.(*bytes.Buffer), std.err.(*bytes.Buffer); out.Len() != 0 || errOut.Len() != 0 {
+		t.Errorf("printed %q, on stderr %q", out, errOut)
 	}
 }
 
@@ -369,6 +480,10 @@ func TestTermRunReadsLayoutsAndRestoresConsole(t *testing.T) {
 	}
 	if switched != 1 || restored != 1 {
 		t.Errorf("after a command that finished: switched %d, restored %d", switched, restored)
+	}
+	consoleBack()
+	if restored != 1 {
+		t.Errorf("an exit after run() returned restored again: %d", restored)
 	}
 	run([]string{"version"})
 	if switched != 1 || restored != 1 {

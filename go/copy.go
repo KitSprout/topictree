@@ -386,9 +386,11 @@ func lockWait() time.Duration {
 	return time.Duration(n) * time.Second
 }
 
-// dieAt lets the tests stop a call abruptly at a named point (no cleanup runs).
+// dieAt lets the tests stop a call abruptly at a named point (no cleanup of
+// the store runs; the console's mode is put back, as run()'s return would).
 func dieAt(point string) {
 	if os.Getenv("TT_TEST_DIE") == point {
+		consoleBack()
 		os.Exit(137)
 	}
 }

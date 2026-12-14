@@ -972,6 +972,7 @@ func (h *heldIndex3) watch() {
 		h.mu.Lock()
 		h.drop()
 		h.mu.Unlock()
+		consoleBack() // the exit skips run()'s return, which would put the console back
 		os.Exit(exitOnSignal3(sig))
 	}()
 }
