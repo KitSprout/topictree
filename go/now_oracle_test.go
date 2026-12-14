@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -18,15 +19,16 @@ type nowOracleRow struct {
 		ID, Part, Date, Path string
 		Owner                []string
 		BlockedBy            string `json:"blocked_by"`
-		Amends, Replaces     string
+		Amends               string
 	}
-	Title, Serial string
-	BoxesOnly     bool     `json:"boxes_only"`
-	BlockedClosed bool     `json:"blocked_by_closed"`
-	Boxes         []nowBox `json:"open_boxes"`
-	Children      []nowOracleRow
-	Statement     *string
-	AmendedBy     []string `json:"amended_by"`
+	Title, Serial   string
+	BoxesOnly       bool     `json:"boxes_only"`
+	BlockedClosed   bool     `json:"blocked_by_closed"`
+	Boxes           []nowBox `json:"open_boxes"`
+	Children        []nowOracleRow
+	Statement       *string
+	AmendedBy       []string `json:"amended_by"`
+	amendmentTarget string
 }
 
 type nowOracleSub struct {
@@ -36,12 +38,13 @@ type nowOracleSub struct {
 
 func checkNowOracle(t *testing.T, got nowGoldenOutput, document []byte) {
 	t.Helper()
-	for _, problem := range nowOracleProblems(got, document) {
+	for _, problem := range nowOracleProblems(t, got, document) {
 		t.Error(problem)
 	}
 }
 
-func nowOracleProblems(got nowGoldenOutput, document []byte) []string {
+func nowOracleProblems(t *testing.T, got nowGoldenOutput, document []byte) []string {
+	t.Helper()
 	var doc struct {
 		Form   string
 		Groups []struct {
@@ -75,6 +78,7 @@ func nowOracleProblems(got nowGoldenOutput, document []byte) []string {
 	}
 	o := nowOracle{lines: strings.Split(strings.TrimSuffix(nowOracleStdout(got), "\n"), "\n")}
 	if doc.Form == "topic" {
+		nowOracleResolveAmendments(t, doc.Decisions)
 		if doc.Alias.Kind != "" {
 			o.line(strings.TrimSuffix(aliasLine(doc.Topic.Closed, doc.Alias), "\n"))
 		}
@@ -209,6 +213,34 @@ func nowOracleProblems(got nowGoldenOutput, document []byte) []string {
 	return o.problems
 }
 
+func nowOracleResolveAmendments(t *testing.T, decisions []nowOracleRow) {
+	t.Helper()
+	if !slices.ContainsFunc(decisions, func(r nowOracleRow) bool { return r.Item.Amends != "" }) {
+		return
+	}
+	// JSON holds the raw reference. The catalog resolves it even when the
+	// target decision is outside the topic and has no row in the document.
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldState := st
+	defer func() { st = oldState }()
+	st = &State{copy: dir, ready: true}
+	catalog := loadStore(workSource()).Cat
+	if catalog == nil {
+		t.Fatal("cannot load the catalog for the amendment oracle")
+	}
+	for i := range decisions {
+		r := &decisions[i]
+		if decision := catalog.ByID[r.Item.ID]; decision != nil {
+			if target := catalog.amended(decision); target != nil {
+				r.amendmentTarget = target.ID
+			}
+		}
+	}
+}
+
 func nowOracleStdout(got nowGoldenOutput) string {
 	var out strings.Builder
 	notes := strings.Split(got.say, "\n")
@@ -314,10 +346,14 @@ func (o *nowOracle) rows(rows []nowOracleRow, depth int) {
 		}
 		pad := strings.Repeat(" ", depth+4)
 		title := oracleSingleLine(r.Title)
-		if ok && title != "" && !strings.Contains(line, title) {
-			if r.Item.Part == "page" {
+		if ok && title != "" {
+			// The owner field is populated for tasks, even with no owners.
+			// Other pages use the path field in place of the title.
+			pageUsesPath := r.Item.Part == "page" && r.Item.Owner == nil
+			switch {
+			case pageUsesPath && !strings.Contains(r.Item.Path, title):
 				o.line(pad + title)
-			} else {
+			case !pageUsesPath && !strings.Contains(line, title):
 				o.problem("row lacks title %q: %q", title, line)
 			}
 		}
@@ -325,11 +361,8 @@ func (o *nowOracle) rows(rows []nowOracleRow, depth int) {
 			for _, line := range strings.Split(shownText(*r.Statement), "\n") {
 				o.line(pad + line)
 			}
-			// JSON holds the raw amendment target. It can be unresolved
-			// or use an ID that resolves to a different canonical ID.
-			if r.Item.Amends != "" && r.Item.Replaces == "" && len(o.lines) > 0 &&
-				strings.HasPrefix(o.lines[0], pad+"(amends ") && strings.HasSuffix(o.lines[0], ")") {
-				o.lines = o.lines[1:]
+			if r.amendmentTarget != "" {
+				o.line(pad + "(amends " + r.amendmentTarget + ")")
 			}
 			if len(r.AmendedBy) > 0 {
 				o.line(pad + "amended by " + strings.Join(r.AmendedBy, ", "))
@@ -380,11 +413,45 @@ func TestNowOracleRejectsDuplicate(t *testing.T) {
 		{"changed checkbox id", strings.Replace(text, "task-1#^quote", "task-1#^wrong", 1)},
 	} {
 		t.Run(edit.name, func(t *testing.T) {
-			if problems := nowOracleProblems(nowGoldenOutput{stdout: edit.text}, document); len(problems) == 0 {
+			if problems := nowOracleProblems(t, nowGoldenOutput{stdout: edit.text}, document); len(problems) == 0 {
 				t.Fatalf("oracle accepted %s", edit.name)
 			}
 		})
 	}
+	t.Run("changed amendment target", func(t *testing.T) {
+		const target = "20261120-090000-0-0001"
+		const amendment = "20261120-090000-0-0002"
+		dir := storeIn(t, map[string]string{
+			settingsFile:       smallStore[settingsFile],
+			"lists/area.md":    smallStore["lists/area.md"],
+			recPath(target):    recText(target, "decision", "topic: network", "Set the schedule."+sections),
+			recPath(amendment): recText(amendment, "decision", "topic: storage\namends: "+target, "Set the storage schedule."+sections),
+		})
+		nowGoldenEnv(t, dir)
+		document := nowGoldenTopicJSON(t, dir, "storage")
+		got := nowGoldenCapture(t, dir, []string{"storage"})
+		checkNowOracle(t, got, document)
+		const detail = "(amends " + target + ")"
+		if !strings.Contains(got.stdout, detail) {
+			t.Fatalf("fixture lacks %q", detail)
+		}
+		got.stdout = strings.Replace(got.stdout, detail, "(amends "+amendment+")", 1)
+		if problems := nowOracleProblems(t, got, document); len(problems) == 0 {
+			t.Fatal("oracle accepted a changed amendment target")
+		}
+	})
+}
+
+func TestNowOraclePageTitleMatchesDate(t *testing.T) {
+	document := []byte(`{"form":"list","groups":[{"state":"todo","role":"first","subgroups":[
+		{"kind":"topic","name":"power","items":[{"item":{"id":"page-1","part":"page",
+		"path":"Projects/ups-replacement.md","date":"2026-11-01"},"title":"2026-11-01",
+		"boxes_only":true,"open_boxes":[{"text":"Compare two models"}]}]}]}]}`)
+	const text = "todo (0)\ntopic power (0)\n" +
+		"  2026-11-01  Projects/ups-replacement.md  page-1\n" +
+		"      2026-11-01\n" +
+		"      [ ] Compare two models\n"
+	checkNowOracle(t, nowGoldenOutput{stdout: text}, document)
 }
 
 func (o *nowOracle) owners(subs []nowOracleSub) {
