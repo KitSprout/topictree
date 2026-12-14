@@ -78,7 +78,9 @@ tw "Robot vacuum in the living room." A topic add vacuum --under home --also off
 tw "Bad also." A topic add printer --under home --also nosuch
 [ "$RC" = 1 ] && has "also: 'nosuch' is not in the store's tree" && ok "S5e an also: value the tree does not have is refused" || no "S5e"
 t A topic list
-has "home: The house and its systems." && has "  vacuum - Robot vacuum in the living room.  [also: office]" && ok "S5f topic list prints the tree: closed values, open topics under their homes" || no "S5f"
+printf '%s\n' "$OUT" | grep -Eq '^home {2,}The house and its systems\.  \[area\]$' &&
+	printf '%s\n' "$OUT" | grep -Eq '^  vacuum {2,}Robot vacuum in the living room\.  \[also: office\]$' &&
+	ok "S5f topic list prints the tree: closed values, open topics under their homes" || no "S5f"
 tw "No home." A topic add printer
 [ "$RC" = 1 ] && has "needs --under" && ok "S5f2 topic add without --under is refused" || no "S5f2"
 tw "Tags are gone." A topic add printer --under home --tags network
@@ -88,7 +90,8 @@ tw "Same text twice." A add note --topic network
 [ "$RC" = 1 ] && has "already recorded" && ok "S5g duplicate note refused" || no "S5g"
 tw "Home network: router, switches, Wi-Fi and the NAS." A topic update network
 t A topic list
-[ "$RC" = 0 ] && has "network - Home network: router, switches, Wi-Fi and the NAS." && ok "S5h topic update changes the description" || no "S5h"
+[ "$RC" = 0 ] && printf '%s\n' "$OUT" | grep -Eq '^  network {2,}Home network: router, switches, Wi-Fi and the NAS\.$' &&
+	ok "S5h topic update changes the description" || no "S5h"
 
 echo "== S6 tasks: progress, close, dropped, sub-items, the duplicate guard compares the entry and the state"
 tw "Ready by Friday." A add task --title "Move the printer to a reserved address" --topic network
@@ -224,7 +227,8 @@ f=$(relof)
 t B now network
 has "renamed to lan" && has "$DN" && has "pages/lan.md (checked in" && ok "S9d now on the old name shows the new topic, its records and the page's check-in" || no "S9d"
 t A topic list
-has "  lan - Home network: router, switches, Wi-Fi and the NAS.  (was: network)" && ok "S9e topic list shows the topic under its new name, with the earlier one" || no "S9e"
+printf '%s\n' "$OUT" | grep -Eq '^  lan {2,}Home network: router, switches, Wi-Fi and the NAS\.  \[was: network\]$' &&
+	ok "S9e topic list shows the topic under its new name, with the earlier one" || no "S9e"
 tw "Still waiting for the router." A entry "$T1"
 PR=$(printf '%s\n' "$OUT" | sed -n 's/^Added entry \([^ ]*\) to .*/\1/p' | head -n 1)
 t A log lan --all

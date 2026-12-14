@@ -65,12 +65,6 @@ func (c *Catalog) earlierNames(n *TreeNode) []string {
 	return out
 }
 
-// nodeMarks is what follows a node's name and description: an open topic's
-// home, also and names, a closed value's level, and the names it had before.
-func (c *Catalog) nodeMarks(n *TreeNode, withHome bool) string {
-	return nodeMarksText(c.nodeOf(n), withHome)
-}
-
 // nodeOf copies what a node's heading shows of it.
 func (c *Catalog) nodeOf(n *TreeNode) nowNode {
 	v := nowNode{Name: n.Name, Description: c.described(n), Closed: n.Closed}
@@ -100,39 +94,42 @@ func (c *Catalog) nodeOf(n *TreeNode) nowNode {
 	return v
 }
 
-// nodeMarksText writes a node's marks, its home with withHome.
+// nodeMarksText formats a node's marks for now <topic>.
 func nodeMarksText(v nowNode, withHome bool) string {
+	return nodeMarks(v, withHome, "(", ")")
+}
+
+// nodeMarks formats a node's marks. withHome shows the level of a closed
+// value or the home of an open topic.
+func nodeMarks(v nowNode, withHome bool, historyLeft, historyRight string) string {
 	var b strings.Builder
 	if v.Closed {
 		if withHome && v.Level != "" {
 			b.WriteString("  [" + v.Level + "]")
 		}
-		if len(v.Was) > 0 {
-			b.WriteString("  (was: " + joinList(v.Was) + ")")
+	} else {
+		if withHome {
+			switch {
+			case !v.NoHome:
+				b.WriteString("  [under " + v.Under + "]")
+			case v.UnderRaw != "":
+				b.WriteString("  [no home: '" + v.UnderRaw + "' is not in the tree]")
+			default:
+				b.WriteString("  [no home]")
+			}
 		}
-		if v.Retired {
-			b.WriteString("  (retired)")
+		if len(v.Also) > 0 {
+			b.WriteString("  [also: " + joinList(v.Also) + "]")
 		}
-		return b.String()
-	}
-	if withHome {
-		switch {
-		case !v.NoHome:
-			b.WriteString("  [under " + v.Under + "]")
-		case v.UnderRaw != "":
-			b.WriteString("  [no home: '" + v.UnderRaw + "' is not in the tree]")
-		default:
-			b.WriteString("  [no home]")
+		if len(v.Names) > 0 {
+			b.WriteString("  [names: " + joinList(v.Names) + "]")
 		}
-	}
-	if len(v.Also) > 0 {
-		b.WriteString("  [also: " + joinList(v.Also) + "]")
-	}
-	if len(v.Names) > 0 {
-		b.WriteString("  [names: " + joinList(v.Names) + "]")
 	}
 	if len(v.Was) > 0 {
-		b.WriteString("  (was: " + joinList(v.Was) + ")")
+		b.WriteString("  " + historyLeft + "was: " + joinList(v.Was) + historyRight)
+	}
+	if v.Closed && v.Retired {
+		b.WriteString("  " + historyLeft + "retired" + historyRight)
 	}
 	return b.String()
 }
@@ -166,7 +163,8 @@ func printTree(args []string, name string) {
 	sto := openRead()
 	c := sto.Cat
 	w := std.out
-	children := map[*TreeNode][]*TreeNode{} // a node -> the open topics that hang under it
+	l := layoutOf(w)
+	children := map[*TreeNode][]*TreeNode{}
 	var homeless []*TreeNode
 	for _, t := range c.topics {
 		if t.merged || t.Last == nil {
@@ -178,39 +176,49 @@ func printTree(args []string, name string) {
 			homeless = append(homeless, t.Node)
 		}
 	}
-	var open func(n *TreeNode, pad string, depth int)
-	open = func(n *TreeNode, pad string, depth int) {
-		fmt.Fprintf(w, "%s%s - %s%s\n", pad, n.Name, c.described(n), c.nodeMarks(n, false))
-		if depth > 50 {
-			return
-		}
-		for _, k := range children[n] {
-			open(k, pad+"  ", depth+1)
-		}
-	}
-	var closed func(v *ListValue, pad string)
-	closed = func(v *ListValue, pad string) {
+	// Keep the tree's list order, with open topics first under a value and
+	// homeless topics last at the root.
+	var roots []*TreeNode
+	for _, v := range c.L.Tree.Values {
 		n := c.nodes[v.Name]
 		if n == nil {
-			return
+			continue
 		}
-		fmt.Fprintf(w, "%s%s: %s%s\n", pad, v.Name, v.Def, c.nodeMarks(n, false))
-		for _, k := range children[n] {
-			open(k, pad+"  ", 0)
-		}
-		for _, k := range v.Children {
-			closed(k, pad+"  ")
+		if p := n.Parent; p != nil {
+			children[p] = append(children[p], n)
+		} else {
+			roots = append(roots, n)
 		}
 	}
-	if len(c.L.Tree.Top) == 0 && len(homeless) == 0 {
+	roots = append(roots, homeless...)
+	if len(roots) == 0 {
 		fmt.Fprintf(w, "The store's tree has no values yet: %s holds none. A topic's home is a value of the tree; the user adds the first ones to that file.\n", c.L.Tree.Path)
 	}
-	for _, v := range c.L.Tree.Top {
-		closed(v, "")
+
+	var printSiblings func(nodes []*TreeNode, pad string, openDepth int)
+	printSiblings = func(nodes []*TreeNode, pad string, openDepth int) {
+		rows := make([][]string, len(nodes))
+		for i, n := range nodes {
+			v := c.nodeOf(n)
+			marks := nodeMarks(v, n.Closed || pad == "", "[", "]")
+			text := v.Description + marks
+			if v.Description == "" {
+				text = strings.TrimPrefix(text, "  ")
+			}
+			rows[i] = []string{n.Name, text}
+		}
+		for i, line := range columns(rows) {
+			fmt.Fprintln(w, l.mainLine(pad+line))
+			n := nodes[i]
+			switch {
+			case n.Closed:
+				printSiblings(children[n], pad+"  ", 0)
+			case pad != "" && openDepth <= 50:
+				printSiblings(children[n], pad+"  ", openDepth+1)
+			}
+		}
 	}
-	for _, n := range homeless {
-		fmt.Fprintf(w, "%s - %s%s\n", n.Name, c.described(n), c.nodeMarks(n, true))
-	}
+	printSiblings(roots, "", 0)
 	st.pagesNote(std.out)
 }
 

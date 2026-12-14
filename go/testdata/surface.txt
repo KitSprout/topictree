@@ -7634,18 +7634,21 @@ noTrailers:
     false
 noUpgradeProposal:
     no upgrade proposal %s waits on this machine; topictree status lists the one that does. Nothing written.
-nodeMarksText:
+nodeMarks:
       [
     ]
-      (was: 
-    )
-      (retired)
       [under 
       [no home: '
     ' is not in the tree]
       [no home]
       [also: 
       [names: 
+      
+    was: 
+    retired
+nodeMarksText:
+    (
+    )
 nodeNamed:
     '%s' is not in the store's tree; topictree topic list prints the tree.%s
     renamed
@@ -8760,11 +8763,10 @@ printTemplateDiff:
     %s
 printTree:
     %s takes no argument; topictree now <topic> shows one topic.
-    %s%s - %s%s\n
-      
-    %s%s: %s%s\n
     The store's tree has no values yet: %s holds none. A topic's home is a value of the tree; the user adds the first ones to that file.\n
-    %s - %s%s\n
+    [
+    ]
+      
 priorSkillsChecked:
     /
     it holds no object

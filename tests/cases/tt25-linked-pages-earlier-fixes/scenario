@@ -254,7 +254,7 @@ r1=$RC
 o1=$OUT
 t Q25 topic list
 [ "$r1" = 0 ] && printf '%s\n' "$o1" | grep -q "20991231-235959-ww-0001, is dated 2099-12-31T23:59:59, after this machine's clock" &&
-	[ "$RC" = 0 ] && has "printer - Printers at home." &&
+	[ "$RC" = 0 ] && printf '%s\n' "$OUT" | grep -Eq '^  printer {2,}Printers at home\.$' &&
 	ok "S25q2 a write made while a record of another machine is dated ahead of this machine's clock says so: it is read before that record" || no "S25q2 ($r1 $RC)"
 wt25 mirror
 tw "The scanner at home." W25 topic add scanner --under home

@@ -8,6 +8,83 @@ import (
 	"testing"
 )
 
+func TestTopicListTerminal(t *testing.T) {
+	const sample = "修q\u0301—"
+	desc := strings.Repeat(sample, 18)
+	dir := t.TempDir()
+	if err := copyTree(filepath.Join("..", "tests", "stores", "home"), dir); err != nil {
+		t.Fatal(err)
+	}
+	for path, edit := range map[string][2]string{
+		"topictree.yaml": {"format: 3\n", "format: 3\ntree:\n  levels: [area, category]\n"},
+		"lists/area.md": {
+			"Disks, pools and backups.",
+			desc + "\n  - backup-disks: Spare disks.",
+		},
+	} {
+		path = filepath.Join(dir, path)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), edit[0]) {
+			t.Fatalf("fixture %s is missing %q", path, edit[0])
+		}
+		if err := os.WriteFile(path, []byte(strings.Replace(string(data), edit[0], edit[1], 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+	nowGoldenEnv(t, dir)
+	out, errOut := captureStd(t)
+	oldState, oldStreams := st, streams
+	t.Cleanup(func() { st, streams = oldState, oldStreams })
+	run := func(t *testing.T, l layout) string {
+		t.Helper()
+		st = &State{copy: dir, ready: true}
+		streams = []stream{{w: out, l: l}}
+		out.Reset()
+		errOut.Reset()
+		if stop := stopsWith(func() { cmdTopicList(nil) }); stop != "" || errOut.Len() != 0 {
+			t.Fatalf("topic list stop = %q, stderr = %q", stop, errOut)
+		}
+		return out.String()
+	}
+
+	plain := run(t, layout{})
+	wantStart := "storage  " + desc + "  [area]\n" +
+		"  nas-backup    Nightly backups of the NAS.  [also: network]  [names: NAS backup]\n" +
+		"  backup-disks  Spare disks.  [category]\n" +
+		"network  Routers, switches, Wi-Fi and VPN.  [area]\n" +
+		"  wifi-mesh  Wi-Fi mesh coverage at home.  [was: wifi]\n" +
+		"power    The UPS and the wiring.  [area]  [was: electric]\n" +
+		"  ups  The UPS and its shutdown rules.\n" +
+		"media    The old music and video library.  [area]  [retired]\n"
+	if !strings.HasPrefix(plain, wantStart) {
+		t.Errorf("plain topic list = %q, want prefix %q", plain, wantStart)
+	}
+	if strings.Contains(plain, "\x1b") {
+		t.Errorf("plain topic list used terminal escapes: %q", plain)
+	}
+
+	for _, tc := range []struct{ width, repeats int }{{40, 5}, {80, 13}} {
+		for _, bold := range []bool{false, true} {
+			t.Run(fmt.Sprintf("width_%d/bold_%t", tc.width, bold), func(t *testing.T) {
+				got := run(t, layout{on: true, width: tc.width, bold: bold})
+				first, _, _ := strings.Cut(got, "\n")
+				if want := "storage  " + strings.Repeat(sample, tc.repeats) + "修..."; first != want {
+					t.Errorf("first main line = %q, want %q", first, want)
+				}
+				for line := range strings.SplitSeq(got, "\n") {
+					if cutCells(line) >= tc.width || strings.Contains(line, "\x1b") {
+						t.Errorf("row exceeds %d cells or uses terminal escapes: %q", tc.width-1, line)
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestLogTerminal(t *testing.T) {
 	const sample = "修q\u0301—"
 	const prefix = "2026-11-11  entry   "
