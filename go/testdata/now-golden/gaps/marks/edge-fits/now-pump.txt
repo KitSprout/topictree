@@ -47,4 +47,5 @@ Page <store>/pages/pump.md, checked in 2026-11-15; since then 1 decision(s) and 
 ## Pitfalls
 - Ice on the fan in January.
 #### stderr
+#### say
 #### exit 0

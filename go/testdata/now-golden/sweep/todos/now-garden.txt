@@ -13,4 +13,5 @@ Open tasks (4):
 - 20261113-100000-nas-c009  2026-11-13  page tasks/2026-11-13 Plant a hedge along the fence.md  [fence]  [deferred]
   Plant a hedge along the fence
 #### stderr
+#### say
 #### exit 0

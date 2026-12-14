@@ -19,4 +19,5 @@ Page <store>/topics/home.md (not checked in yet). The decisions above override i
 
 The house and what is in it.
 #### stderr
+#### say
 #### exit 0

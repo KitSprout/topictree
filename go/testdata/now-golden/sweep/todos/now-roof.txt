@@ -28,4 +28,5 @@ No page for roof yet. A page holds only how things are now, in this shape:
   ## Pitfalls
 Write it at <store>/pages/roof.md, then run topictree checkin pages/roof.md --why '<one line>'.
 #### stderr
+#### say
 #### exit 0

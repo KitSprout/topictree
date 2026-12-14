@@ -43,16 +43,20 @@ func TestNowNestedEqualsBefore(t *testing.T) {
 				{"topic", []string{store.topic}},
 			} {
 				t.Run(mode.name, func(t *testing.T) {
-					got := nowStdout(t, dir, mode.args)
+					got := nowGoldenCapture(t, dir, mode.args)
+					if got.code != 0 {
+						t.Fatalf("now exited %d with stderr %q", got.code, got.stderr)
+					}
 					if store.name == "generated" {
-						if !bytes.Contains(got, []byte("(3000)")) {
+						if !strings.Contains(got.stdout, "(3000)") {
 							t.Fatal("the generated group is missing tasks")
 						}
-						if mode.name == "topic" && !bytes.Contains(got, []byte("  amended by "+nowTaskID(3001)+", "+nowTaskID(3003)+"\n")) {
+						if mode.name == "topic" && !strings.Contains(got.stdout, "  amended by "+nowTaskID(3001)+", "+nowTaskID(3003)+"\n") {
 							t.Fatal("the generated topic is missing the ordered amendments")
 						}
 					}
-					checkNowGolden(t, filepath.Join(goldens, store.name+"-"+mode.name+".txt.gz"), got)
+					text := nowGoldenPart(dir, got.stdout) + "#### say\n" + nowGoldenPart(dir, got.say)
+					checkNowCompressedGolden(t, filepath.Join(goldens, store.name+"-"+mode.name+".txt.gz"), []byte(text))
 				})
 			}
 		})
@@ -107,29 +111,24 @@ func nowNestedFiles() map[string]string {
 	return files
 }
 
-// Run the command against an isolated store folder without setting up a remote.
-func nowStdout(t *testing.T, dir string, args []string) []byte {
+// The compressed goldens hold stdout without a heading, followed by the say
+// section. Compression keeps the large group fixture small.
+func checkNowCompressedGolden(t *testing.T, path string, got []byte) {
 	t.Helper()
-	out, err := os.CreateTemp(t.TempDir(), "stdout")
-	if err != nil {
-		t.Fatal(err)
+	if nowGoldenWrite(t) {
+		var data bytes.Buffer
+		zip := gzip.NewWriter(&data)
+		if _, err := zip.Write(got); err != nil {
+			t.Fatal(err)
+		}
+		if err := zip.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
 	}
-	defer out.Close()
-	oldState, oldStd := st, std
-	defer func() { st, std = oldState, oldStd }()
-	st, std.out, std.say = &State{copy: dir, ready: true}, out, out
-	cmdNow(args)
-	got, err := os.ReadFile(out.Name())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return got
-}
-
-// The goldens hold the full stdout of the 0.11.0 renderer, compressed so the
-// large group can be compared byte for byte without a large text fixture.
-func checkNowGolden(t *testing.T, path string, got []byte) {
-	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +147,7 @@ func checkNowGolden(t *testing.T, path string, got []byte) {
 		for i < min(len(got), len(want)) && got[i] == want[i] {
 			i++
 		}
-		t.Fatalf("stdout differs at byte %d\n got: %q\nwant: %q", i, got[i:min(i+100, len(got))], want[i:min(i+100, len(want))])
+		t.Fatalf("golden differs at byte %d\n got: %q\nwant: %q", i, got[i:min(i+100, len(got))], want[i:min(i+100, len(want))])
 	}
 }
 

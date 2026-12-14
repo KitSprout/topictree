@@ -32,7 +32,7 @@ Pages to review (2):
 
 Page <store>/pages/pump.md, checked in 2026-11-15; since then 1 decision(s) and 1 note(s). The decisions above override it.
 
-(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/pages/pump.md.)
+(say)
 # Pump
 ## What it is
 ## Current setup
@@ -46,4 +46,6 @@ Page <store>/pages/pump.md, checked in 2026-11-15; since then 1 decision(s) and 
 - Ice on the fan in January.
 
 #### stderr
+#### say
+(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/pages/pump.md.)
 #### exit 0

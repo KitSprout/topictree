@@ -27,4 +27,5 @@ Page <store>/pages/boiler.md (not checked in yet). The decisions above override 
 - The pilot goes out in a draught.
 #### stderr
 5 format problems in 5 files; topictree check lists them.
+#### say
 #### exit 0

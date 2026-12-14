@@ -5,4 +5,5 @@ Decisions in force (0):
 
 Open tasks (0):
 #### stderr
+#### say
 #### exit 0

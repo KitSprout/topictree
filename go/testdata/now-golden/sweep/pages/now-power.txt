@@ -10,4 +10,5 @@ Open tasks (2):
     - [ ] Ask for a quote  (20261101-090000-nas-0a01/x/ab324fdb)
 #### stderr
 5 format problems in 3 files; topictree check lists them.
+#### say
 #### exit 0

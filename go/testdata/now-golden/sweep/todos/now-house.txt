@@ -19,4 +19,5 @@ Open tasks (6):
 - 20261113-090000-nas-c008  2026-11-13  page tasks/2026-11-13 Replace the skylight.md  [roof]  [deferred]
   Replace the skylight
 #### stderr
+#### say
 #### exit 0

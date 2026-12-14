@@ -7,9 +7,11 @@ Open tasks (0):
 
 Page <store>/pages/ups.md (not checked in yet). The decisions above override it.
 
-(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/pages/ups.md.)
+(say)
 # UPS
 ## What it is
 
 #### stderr
+#### say
+(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/pages/ups.md.)
 #### exit 0

@@ -4,8 +4,11 @@
 Decisions in force (0):
 
 Open tasks (0):
-
-note: pages/cellar.md is not a plain file; only plain files belong in TopicTree, so the page is not shown; tell the user.
+(say)
+(say)
 #### stderr
 5 format problems in 5 files; topictree check lists them.
+#### say
+
+note: pages/cellar.md is not a plain file; only plain files belong in TopicTree, so the page is not shown; tell the user.
 #### exit 0

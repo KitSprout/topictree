@@ -11,4 +11,5 @@ Open tasks (2):
 - 20261112-090003-nas-0003  2026-11-12  page tasks/2026-11-12 Wait for the boards.md  [sensor]  [waiting]  owner: owner
   Wait for the boards
 #### stderr
+#### say
 #### exit 0

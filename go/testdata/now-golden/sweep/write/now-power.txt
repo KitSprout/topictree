@@ -8,4 +8,5 @@ Open tasks (2):
   Replace the battery
   - [ ] Order the battery  (20261101-090000-nas-0a01/x/f2ef8416)
 #### stderr
+#### say
 #### exit 0

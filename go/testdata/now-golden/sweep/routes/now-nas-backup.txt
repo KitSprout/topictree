@@ -14,4 +14,5 @@ No page for nas-backup yet. A page holds only how things are now, in this shape:
   ## Pitfalls
 Write it at <store>/pages/nas-backup.md, then run topictree checkin pages/nas-backup.md --why '<one line>'.
 #### stderr
+#### say
 #### exit 0

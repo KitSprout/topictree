@@ -30,4 +30,5 @@ Pages to review (2):
 - 20261122-090014-nas-000e  2026-11-22  page devices/Pump unit.md  [pump]  next_review 2026-12-03 (due today)
   Pump unit
 #### stderr
+#### say
 #### exit 0

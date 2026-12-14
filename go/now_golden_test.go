@@ -15,13 +15,15 @@ import (
 // The now goldens pin every byte now prints, both forms, before its code is
 // restructured: the sweep over the example stores under tests/stores, and the
 // gap fixtures for the rare parts no example store produces. Each golden is
-// one plain text file per call: the call's standard output, its standard
-// error and its exit code (nowGoldenText). The store folder's absolute path
-// is written <store>, and the separators after it on its line /, so that the
-// same file holds in any temporary folder and on Windows; nothing else is
-// rewritten. A golden is written only with the switch:
+// one plain text file per call: the call's standard output, standard error,
+// say output and exit code (nowGoldenText). A reserved line "(say)" in stdout
+// stands for the next line in the say section, including a blank say line.
+// The capture rejects plain stdout with a line equal to the marker. The
+// store folder's absolute path is written <store>, and the separators after
+// it on its line /, so that the same file holds in any temporary folder and
+// on Windows. A golden is written only with the switch:
 //
-//	TT_UPDATE_NOW_GOLDEN=1 go test -run TestNowGolden
+//	TT_UPDATE_NOW_GOLDEN=1 go test -run 'TestNowGolden|TestNowNestedEqualsBefore'
 //
 // and a missing one fails the test.
 const (
@@ -32,7 +34,8 @@ const (
 	// nowGoldenBudget is TT_BUDGET for the second pass over the example
 	// stores' pages: below the bytes of any topic with a page, so the page is
 	// cut to its headings, Rules and limits and Pitfalls.
-	nowGoldenBudget = "200"
+	nowGoldenBudget    = "200"
+	nowGoldenSayMarker = "(say)"
 )
 
 func nowGoldenDir(t *testing.T) string {
@@ -192,23 +195,45 @@ func nowGoldenStale(t *testing.T, want string, calls []nowGoldenCall) {
 	})
 }
 
-// nowGoldenRun runs now in process against the store folder dir, as
-// nowStdout does, and returns the golden text of the call: standard output,
-// standard error and exit code. A refusal is written as run writes it.
+// nowGoldenRun runs now in process against the store folder dir and returns
+// the golden text of the call. A refusal is written as run writes it.
 func nowGoldenRun(t *testing.T, dir string, args []string) []byte {
 	t.Helper()
-	out, errOut, code := nowGoldenCapture(t, dir, args)
-	return nowGoldenText(dir, out, errOut, code)
+	return nowGoldenText(dir, nowGoldenCapture(t, dir, args))
 }
 
-// nowGoldenCapture runs now as nowGoldenRun does and returns its standard
-// output and standard error as written, and its exit code.
-func nowGoldenCapture(t *testing.T, dir string, args []string) (string, string, int) {
+type nowGoldenOutput struct {
+	stdout, stderr, say string
+	code                int
+	stdoutBytes         int // bytes the command would have written with say on stdout
+}
+
+type nowGoldenSayWriter struct {
+	t      *testing.T
+	stdout *bytes.Buffer
+	text   bytes.Buffer
+}
+
+// Write records one marker per line. say always writes complete lines.
+func (w *nowGoldenSayWriter) Write(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	if out := w.stdout.Bytes(); (len(out) > 0 && out[len(out)-1] != '\n') || p[len(p)-1] != '\n' {
+		w.t.Fatal("say output must occupy complete stdout lines")
+	}
+	w.stdout.WriteString(strings.Repeat(nowGoldenSayMarker+"\n", bytes.Count(p, []byte("\n"))))
+	return w.text.Write(p)
+}
+
+// nowGoldenCapture runs now and keeps say output apart from plain stdout.
+func nowGoldenCapture(t *testing.T, dir string, args []string) nowGoldenOutput {
 	t.Helper()
 	var out, errOut bytes.Buffer
+	sayOut := nowGoldenSayWriter{t: t, stdout: &out}
 	oldState, oldStd := st, std
 	defer func() { st, std = oldState, oldStd }()
-	st, std = &State{copy: dir, ready: true}, output{out: &out, err: &errOut, say: &out}
+	st, std = &State{copy: dir, ready: true}, output{out: &out, err: &errOut, say: &sayOut}
 	code := func() (code int) {
 		defer func() {
 			if r := recover(); r != nil {
@@ -225,24 +250,46 @@ func nowGoldenCapture(t *testing.T, dir string, args []string) (string, string, 
 		cmdNow(args)
 		return 0
 	}()
-	return out.String(), errOut.String(), code
+	stdout, sayText := out.String(), sayOut.text.String()
+	sayLines := strings.Count(sayText, "\n")
+	markers := 0
+	for line := range strings.Lines(stdout) {
+		if strings.TrimSuffix(line, "\n") == nowGoldenSayMarker {
+			markers++
+		}
+	}
+	if markers != sayLines {
+		t.Fatalf("plain stdout contains the reserved %q marker", nowGoldenSayMarker)
+	}
+	return nowGoldenOutput{
+		stdout:      stdout,
+		stderr:      errOut.String(),
+		say:         sayText,
+		code:        code,
+		stdoutBytes: len(stdout) - sayLines*(len(nowGoldenSayMarker)+1) + len(sayText),
+	}
 }
 
 // nowGoldenText is the golden of one call. Each part follows a line of its
 // own name; a part that does not end in a line break is followed by the
 // line "(no line break at the end)".
-func nowGoldenText(dir, out, errOut string, code int) []byte {
+func nowGoldenText(dir string, got nowGoldenOutput) []byte {
 	var b strings.Builder
-	for _, part := range []struct{ name, text string }{{"stdout", out}, {"stderr", errOut}} {
+	for _, part := range []struct{ name, text string }{{"stdout", got.stdout}, {"stderr", got.stderr}, {"say", got.say}} {
 		b.WriteString("#### " + part.name + "\n")
-		text := nowGoldenPaths(dir, part.text)
-		b.WriteString(text)
-		if text != "" && !strings.HasSuffix(text, "\n") {
-			b.WriteString("\n(no line break at the end)\n")
-		}
+		b.WriteString(nowGoldenPart(dir, part.text))
 	}
-	b.WriteString("#### exit " + strconv.Itoa(code) + "\n")
+	b.WriteString("#### exit " + strconv.Itoa(got.code) + "\n")
 	return []byte(b.String())
+}
+
+// nowGoldenPart applies the same spelling to each output section.
+func nowGoldenPart(dir, text string) string {
+	text = nowGoldenPaths(dir, text)
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		text += "\n(no line break at the end)\n"
+	}
+	return text
 }
 
 // nowGoldenPaths writes the store folder dir as <store>, and every \ after it
@@ -450,10 +497,10 @@ func TestNowGoldenGaps(t *testing.T) {
 func nowGoldenEdge(t *testing.T, dir, want, name string) []nowGoldenCall {
 	t.Helper()
 	t.Setenv("TT_BUDGET", "")
-	whole, _, _ := nowGoldenCapture(t, dir, []string{name})
+	whole := nowGoldenCapture(t, dir, []string{name})
 	var calls []nowGoldenCall
 	for i, edge := range []string{"edge-fits", "edge-cut"} {
-		t.Setenv("TT_BUDGET", strconv.Itoa(len(whole)-1-i))
+		t.Setenv("TT_BUDGET", strconv.Itoa(whole.stdoutBytes-1-i))
 		c := nowGoldenCall{args: []string{name}, file: edge + "/now-" + name + ".txt"}
 		got := nowGoldenRun(t, dir, c.args)
 		checkNowGoldenFile(t, filepath.Join(want, filepath.FromSlash(c.file)), got)

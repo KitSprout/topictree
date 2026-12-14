@@ -8,4 +8,5 @@ Open tasks (1):
   Review the viewer's export format
 #### stderr
 2 format problems in 1 file; topictree check lists them.
+#### say
 #### exit 0

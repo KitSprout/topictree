@@ -8,4 +8,5 @@ monitoring (1)
 - 20261111-100000-nas-c004  2026-11-11  page tasks/2026-11-11 Wait for the vendor's firmware for the UPS.md  ups  recheck 2026-12-01 (due)
   Wait for the vendor's firmware for the UPS
 #### stderr
+#### say
 #### exit 0

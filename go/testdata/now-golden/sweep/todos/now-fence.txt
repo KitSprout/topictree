@@ -22,4 +22,5 @@ No page for fence yet. A page holds only how things are now, in this shape:
   ## Pitfalls
 Write it at <store>/pages/fence.md, then run topictree checkin pages/fence.md --why '<one line>'.
 #### stderr
+#### say
 #### exit 0

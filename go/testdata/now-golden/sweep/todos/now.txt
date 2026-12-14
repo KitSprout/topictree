@@ -30,4 +30,5 @@ monitoring (2)
 
 deferred (2): topictree find --state deferred lists them.
 #### stderr
+#### say
 #### exit 0

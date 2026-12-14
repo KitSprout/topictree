@@ -16,4 +16,5 @@ No page for wifi-mesh yet. A page holds only how things are now, in this shape:
   ## Pitfalls
 Write it at <store>/pages/wifi-mesh.md, then run topictree checkin pages/wifi-mesh.md --why '<one line>'.
 #### stderr
+#### say
 #### exit 0

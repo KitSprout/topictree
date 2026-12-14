@@ -14,4 +14,5 @@ No page for wifi yet. A page holds only how things are now, in this shape:
   ## Pitfalls
 Write it at <store>/pages/wifi.md, then run topictree checkin pages/wifi.md --why '<one line>'.
 #### stderr
+#### say
 #### exit 0

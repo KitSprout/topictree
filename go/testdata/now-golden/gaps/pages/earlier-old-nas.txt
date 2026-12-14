@@ -42,4 +42,5 @@ No page for nas yet. A page holds only how things are now, in this shape:
 Write it at <store>/pages/nas.md, then run topictree checkin pages/nas.md --why '<one line>'.
 #### stderr
 5 format problems in 5 files; topictree check lists them.
+#### say
 #### exit 0

@@ -14,4 +14,5 @@ todo (4)
   - [ ] Wipe the old disks  (day-2026-11-15/x/d9011755)
 #### stderr
 5 format problems in 3 files; topictree check lists them.
+#### say
 #### exit 0

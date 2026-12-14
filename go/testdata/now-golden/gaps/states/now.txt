@@ -9,4 +9,5 @@ waiting (1)
 - 20261112-090003-nas-0003  2026-11-12  page tasks/2026-11-12 Wait for the boards.md  sensor
   Wait for the boards
 #### stderr
+#### say
 #### exit 0

@@ -9,4 +9,5 @@ Open tasks (1):
 - 20261113-090000-mac-c005  2026-11-13  page tasks/2026-11-13 Measure the signal in the office.md  [wifi-mesh]
   Measure the signal in the office
 #### stderr
+#### say
 #### exit 0

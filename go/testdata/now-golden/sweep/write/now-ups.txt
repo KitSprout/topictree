@@ -13,4 +13,5 @@ Page <store>/pages/ups.md (not checked in yet). The decisions above override it.
 ## What it is
 The UPS under the rack.
 #### stderr
+#### say
 #### exit 0

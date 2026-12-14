@@ -16,4 +16,5 @@ No page for ups yet. A page holds only how things are now, in this shape:
   ## Pitfalls
 Write it at <store>/pages/ups.md, then run topictree checkin pages/ups.md --why '<one line>'.
 #### stderr
+#### say
 #### exit 0

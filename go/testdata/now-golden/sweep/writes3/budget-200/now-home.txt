@@ -14,8 +14,10 @@ Open tasks (2):
 
 Page <store>/topics/home.md (not checked in yet). The decisions above override it.
 
-(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/topics/home.md.)
+(say)
 # Home
 
 #### stderr
+#### say
+(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/topics/home.md.)
 #### exit 0

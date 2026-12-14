@@ -10,4 +10,5 @@ Open tasks (3):
 - Q6  20261122-090000-nas-0a03  2026-11-22  page tasks/2026-11-22 Call the plumber.md  [waiting]  owner: ann
   Call the plumber
 #### stderr
+#### say
 #### exit 0

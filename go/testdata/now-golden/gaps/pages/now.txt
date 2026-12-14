@@ -21,4 +21,5 @@ deferred (2)
   Paint the loft
 #### stderr
 5 format problems in 5 files; topictree check lists them.
+#### say
 #### exit 0
