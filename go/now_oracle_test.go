@@ -324,6 +324,36 @@ func nowOracleCount(rows []nowOracleRow) int {
 	return count
 }
 
+func nowOraclePagePath(line string, r nowOracleRow) string {
+	// Non-task page rows have no topic column. Keep spaces inside the path.
+	beforeDate, path, _ := strings.Cut("  "+strings.TrimSpace(line), "  "+datedText(r.Item.Date)+"  ")
+	path = strings.TrimLeft(path, " ")
+	if r.Serial != "" && beforeDate == "" {
+		path = strings.TrimPrefix(path, r.Serial+" ")
+	}
+	if r.Item.ID == "" {
+		// The path is the final field after any marks.
+		for path != r.Item.Path && strings.HasPrefix(path, "[") {
+			_, rest, found := strings.Cut(path, "]  ")
+			if !found {
+				break
+			}
+			path = rest
+		}
+		return path
+	}
+	path = strings.TrimSuffix(path, "  "+r.Item.ID)
+	// Review and match marks can intervene between the path and ID.
+	for strings.HasSuffix(path, "]") {
+		mark := strings.LastIndex(path, "  [")
+		if mark < 0 {
+			break
+		}
+		path = path[:mark]
+	}
+	return path
+}
+
 func (o *nowOracle) rows(rows []nowOracleRow, depth int) {
 	for _, r := range rows {
 		handle := r.Item.ID
@@ -344,12 +374,18 @@ func (o *nowOracle) rows(rows []nowOracleRow, depth int) {
 		if ok && r.Serial != "" && !slices.Contains(strings.Fields(line), r.Serial) {
 			o.problem("main line lacks serial %q: %q", r.Serial, line)
 		}
+		// The owner field is populated for tasks, even with no owners.
+		// Other pages use the path field in place of the title.
+		pageUsesPath := r.Item.Part == "page" && r.Item.Owner == nil
+		if ok && pageUsesPath {
+			if path := nowOraclePagePath(line, r); path != r.Item.Path {
+				o.problem("main line path is %q, want %q: %q", path, r.Item.Path, line)
+				ok = false
+			}
+		}
 		pad := strings.Repeat(" ", depth+4)
 		title := oracleSingleLine(r.Title)
 		if ok && title != "" {
-			// The owner field is populated for tasks, even with no owners.
-			// Other pages use the path field in place of the title.
-			pageUsesPath := r.Item.Part == "page" && r.Item.Owner == nil
 			switch {
 			case pageUsesPath && !strings.Contains(r.Item.Path, title):
 				o.line(pad + title)
@@ -418,6 +454,28 @@ func TestNowOracleRejectsDuplicate(t *testing.T) {
 			}
 		})
 	}
+	t.Run("changed page path", func(t *testing.T) {
+		const fixture = "testdata/now-golden/gaps/marks/now-home"
+		document, err := os.ReadFile(fixture + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		text, err := os.ReadFile(fixture + ".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		stdout, hasStdout := strings.CutPrefix(string(text), "#### stdout\n")
+		stdout, _, hasStderr := strings.Cut(stdout, "#### stderr\n")
+		const path = "devices/Pump valve.md"
+		if !hasStdout || !hasStderr || !strings.Contains(stdout, path) {
+			t.Fatalf("fixture stdout lacks %q", path)
+		}
+		checkNowOracle(t, nowGoldenOutput{stdout: stdout}, document)
+		got := nowGoldenOutput{stdout: strings.Replace(stdout, path, "devices/wrong.md", 1)}
+		if problems := nowOracleProblems(t, got, document); len(problems) == 0 {
+			t.Fatal("oracle accepted a changed page path")
+		}
+	})
 	t.Run("changed amendment target", func(t *testing.T) {
 		const target = "20261120-090000-0-0001"
 		const amendment = "20261120-090000-0-0002"
@@ -452,6 +510,16 @@ func TestNowOraclePageTitleMatchesDate(t *testing.T) {
 		"      2026-11-01\n" +
 		"      [ ] Compare two models\n"
 	checkNowOracle(t, nowGoldenOutput{stdout: text}, document)
+	t.Run("path without id", func(t *testing.T) {
+		const path = "Projects/ups-replacement.md"
+		noIDDocument := bytes.Replace(document, []byte(`"id":"page-1",`), nil, 1)
+		stdout := strings.Replace(text, path+"  page-1", "[test]  "+path, 1)
+		checkNowOracle(t, nowGoldenOutput{stdout: stdout}, noIDDocument)
+		got := nowGoldenOutput{stdout: strings.Replace(stdout, path, "Other  "+path, 1)}
+		if problems := nowOracleProblems(t, got, noIDDocument); len(problems) == 0 {
+			t.Fatal("oracle accepted a changed page path without an ID")
+		}
+	})
 }
 
 func (o *nowOracle) owners(subs []nowOracleSub) {
