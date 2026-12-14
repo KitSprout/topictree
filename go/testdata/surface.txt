@@ -179,9 +179,6 @@ Catalog.pointers:
     rec-ref-kind
 Catalog.printFindText:
     No items.
-    entry
-    \t
-     
     \n
      \t
         

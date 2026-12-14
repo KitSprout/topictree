@@ -428,7 +428,7 @@ func printRows(w io.Writer, rows []totalsRow, shares bool) {
 	}
 }
 
-// printText prints the totals after find's lines, one block per key.
+// printText prints the totals, one block per key.
 func (t *Totals) printText(w io.Writer) {
 	l := layoutOf(w)
 	fmt.Fprintln(w, l.heading("Totals"))

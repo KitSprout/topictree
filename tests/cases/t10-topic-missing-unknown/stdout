@@ -1,7 +1,3 @@
-2026-11-10  note  storage     Under a value of the tree.  20261110-090000-nas-0001
-2026-11-10  note  backups     Under a topic the tree does not have.  20261110-090100-nas-0002
-2026-11-10  note  (no topic)  With no topic at all.  20261110-090200-nas-0003
-
 Totals
   counted: 3
   without a main topic: 1
@@ -10,3 +6,7 @@ by area:
   storage  1  100.0%
   (none)   1
   left out: 1 invalid
+
+2026-11-10  note  storage     Under a value of the tree.  20261110-090000-nas-0001
+2026-11-10  note  backups     Under a topic the tree does not have.  20261110-090100-nas-0002
+2026-11-10  note  (no topic)  With no topic at all.  20261110-090200-nas-0003

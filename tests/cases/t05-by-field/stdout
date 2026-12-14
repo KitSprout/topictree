@@ -1,3 +1,11 @@
+Totals
+  counted: 7
+  test records left out: 1
+by room:
+  living-room  1  50.0%
+  office       1  50.0%
+  (none)       5
+
 2026-10-15  note   ups         Replaced the UPS battery.  20261015-080000-nas-d002
 2026-11-10  task   nas-backup  Choose the pool for the nightly backup  [done]  20261110-110000-nas-c001
 2026-11-10  note   media       Archived the old music library.  20261110-120000-nas-d006
@@ -9,11 +17,3 @@
 2026-11-13  task   wifi-mesh   Measure the signal in the office  [todo]  20261113-090000-mac-c005
 2026-11-14  entry  wifi-mesh   Measured two rooms; the office is left.  20261113-090000-mac-c005/2026-11-14/1
 2026-11-15  note   nas-backup  A test note.  [test]  20261115-090000-nas-d005
-
-Totals
-  counted: 7
-  test records left out: 1
-by room:
-  living-room  1  50.0%
-  office       1  50.0%
-  (none)       5

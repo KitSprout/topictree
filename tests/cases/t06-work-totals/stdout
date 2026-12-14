@@ -1,10 +1,3 @@
-2026-11-10  note  sensor  Ported the driver.  20261110-090000-pc-0a01
-2026-11-11  note  sensor  Compared the two sensors on the bench.  20261111-090000-pc-0a02
-2026-11-12  note  power   Measured the standby current.  20261112-090000-pc-0a03
-2026-11-12  task  tool    Review the viewer's export format  [review]  20261112-100000-pc-0b01
-2026-11-13  note  tool    Fixed the log viewer.  20261113-090000-pc-0a04
-2026-11-13  note  sensor  Logged the sensor's noise with the viewer.  20261113-100000-pc-0a05
-
 Totals
   counted: 6
 by group:
@@ -30,3 +23,10 @@ by customer:
   (none)  2         hour 1.5
   left out: 1 invalid
 sum of hour: 6.5 (left out: 1 pending, 1 invalid)
+
+2026-11-10  note  sensor  Ported the driver.  20261110-090000-pc-0a01
+2026-11-11  note  sensor  Compared the two sensors on the bench.  20261111-090000-pc-0a02
+2026-11-12  note  power   Measured the standby current.  20261112-090000-pc-0a03
+2026-11-12  task  tool    Review the viewer's export format  [review]  20261112-100000-pc-0b01
+2026-11-13  note  tool    Fixed the log viewer.  20261113-090000-pc-0a04
+2026-11-13  note  sensor  Logged the sensor's noise with the viewer.  20261113-100000-pc-0a05

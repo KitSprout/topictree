@@ -70,6 +70,41 @@ func TestFindOracle(t *testing.T) {
 	}
 }
 
+func TestFindIDLessRows(t *testing.T) {
+	dir := storeIn(t, map[string]string{
+		settingsFile: head3 + folders3 + `  'Projects/': {kind: project}
+kinds:
+  project:
+    path: '{title}.md'
+    entries:
+      - upper: '## Log'
+        start: '{date} {title}'
+    checkboxes: ['## Todo']
+`,
+		"Projects/Filter.md": `# Filter
+
+## Log
+2026-11-11 1. Replace filter
+
+## Todo
+- [ ] Order spares
+`,
+	})
+	nowGoldenEnv(t, dir)
+	want := `Totals
+  counted: 2
+  without a main topic: 2
+by kind:
+  project  2  100.0%
+
+2026-11-11  entry    (no topic)  1. Replace filter  Projects/Filter.md:4
+(no date)   project  (no topic)  Order spares  [todo]  Projects/Filter.md:7
+`
+	if got := findOracleRun(t, dir, "--part", "entry", "--part", "checkbox", "--by", "kind"); got != want {
+		t.Errorf("find rows:\n got\n%swant\n%s", got, want)
+	}
+}
+
 func findOracleRun(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	var out, errOut, sayOut bytes.Buffer
@@ -450,13 +485,20 @@ func TestFindEntryHead(t *testing.T) {
 		{"### {time} {title}", "### 09:00 Morning", "09:00 Morning"},
 		{"- {date} {hour} {title}", "- 2026-11-11 0.5 Reviewed", "0.5 Reviewed"},
 		{"### {date} {title}", "### 2026-11-11—missing space", "—missing space"},
+		{"{date} {title}", "2026-11-11 1. Replace filter", "1. Replace filter"},
+		{"{date} {title}", "2026-11-11 - Replace filter", "- Replace filter"},
+		{"{date} {title}", "2026-11-11 # Replace filter", "# Replace filter"},
+		{"{title} {date}", "1. Replace filter 2026-11-11", "1. Replace filter"},
+		{"1. {date} {title}", "1. 2026-11-11 2. Replace filter", "2. Replace filter"},
 	} {
 		tmpl := c.template(tc.start)
-		caps, ok := tmpl.matchLine(tc.line)
+		_, ok := tmpl.matchLine(tc.line)
 		if !ok {
-			caps, _ = tmpl.startsLike(tc.line)
+			if _, near := tmpl.startsLike(tc.line); !near {
+				t.Fatalf("%q does not match %q", tc.line, tc.start)
+			}
 		}
-		if got := findEntryHead(&entry{tmpl: tmpl, caps: caps, invalid: !ok, first: tc.line}); got != tc.want {
+		if got := findEntryHead(tc.line, tmpl, !ok); got != tc.want {
 			t.Errorf("%q: got %q, want %q", tc.line, got, tc.want)
 		}
 	}
@@ -472,7 +514,7 @@ func TestFindTerminal(t *testing.T) {
 	c := &Catalog{}
 	var plain bytes.Buffer
 	c.printFindText(&plain, items, totals, true)
-	if want := prefix + detail + "  " + id + "\n    " + detail + "\n\nTotals\n  counted: 1\n"; plain.String() != want {
+	if want := "Totals\n  counted: 1\n\n" + prefix + detail + "  " + id + "\n    " + detail + "\n"; plain.String() != want {
 		t.Fatalf("plain find: got %q, want %q", plain.String(), want)
 	}
 	old := streams
@@ -487,7 +529,7 @@ func TestFindTerminal(t *testing.T) {
 				if bold {
 					heading = "\x1b[1mTotals\x1b[0m"
 				}
-				want := prefix + strings.Repeat(sample, tc.repeats) + "...\n    " + detail + "\n\n" + heading + "\n  counted: 1\n"
+				want := heading + "\n  counted: 1\n\n" + prefix + strings.Repeat(sample, tc.repeats) + "...\n    " + detail + "\n"
 				if out.String() != want {
 					t.Errorf("terminal find: got %q, want %q", out.String(), want)
 				}

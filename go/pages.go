@@ -1370,7 +1370,8 @@ func (c *Catalog) pageItems(pg *PageFile) {
 		}
 		text := strings.Join(lines, "\n")
 		x := &Item{Part: "entry", Kind: pk.Name, Path: pg.Path, Date: date, ParentID: pg.ID, Fingerprint: fingerprint(text),
-			Invalid: e.invalid, Head: lines[0], Text: text, Page: pg, Pos: e.start + 1, Place: pg.place, Anchor: e.anchor}
+			Invalid: e.invalid, Head: lines[0], Text: text, Page: pg, Pos: e.start + 1, Place: pg.place, Anchor: e.anchor,
+			entryStart: e.tmpl}
 		if pk.Name == s.TodoKind && strings.HasPrefix(e.caps["title"], afterClose) {
 			x.AfterClose = true // an entry written after the task's close
 		}

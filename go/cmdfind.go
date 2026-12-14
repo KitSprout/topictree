@@ -587,31 +587,38 @@ func itemLine(it *Item, first, number string) []string {
 	return []string{date, kind, topic, strings.Join(rest, "  ")}
 }
 
-// findEntryHead removes the date captured by the entry's start template.
-// Other values and any date written in the entry's title are kept.
-func findEntryHead(e *entry) string {
-	line := e.first
-	if e.caps["date"] != "" {
-		holders, pattern := e.tmpl.holders, e.tmpl.full
-		if e.invalid {
-			holders, pattern = e.tmpl.leadHolders, e.tmpl.lead
-		}
-		match := pattern.FindStringSubmatchIndex(line)
-		for i := len(holders) - 1; i >= 0; i-- {
-			if holders[i] == "date" {
-				start, end := match[2*i+2], match[2*i+3]
-				left, right := line[:start], line[end:]
-				if strings.HasPrefix(right, " ") || strings.HasPrefix(right, "\t") {
-					left = strings.TrimRight(left, " \t")
-				}
-				line = left + right
+// findEntryHead drops the original line's structural Markdown marker and the
+// date captured by the matched template. Captured title and field text stays.
+func findEntryHead(line string, tmpl *lineTemplate, invalid bool) string {
+	holders, pattern := tmpl.holders, tmpl.full
+	if invalid {
+		holders, pattern = tmpl.leadHolders, tmpl.lead
+	}
+	match := pattern.FindStringSubmatchIndex(line)
+	if match == nil {
+		return line
+	}
+	prefix := 0
+	if m := reListItem.FindStringSubmatchIndex(line); m != nil {
+		prefix = m[5] // end of the list marker
+	} else if m := reHeadLine.FindStringSubmatchIndex(line); m != nil {
+		prefix = m[3] // end of the heading marker
+	}
+	// A marker inside a placeholder is content, including in title-first templates.
+	if len(match) > 2 && match[2] >= 0 && match[2] < prefix {
+		prefix = 0
+	}
+	for i := len(holders) - 1; i >= 0; i-- {
+		if holders[i] == "date" {
+			start, end := match[2*i+2], match[2*i+3]
+			left, right := line[:start], line[end:]
+			if strings.HasPrefix(right, " ") || strings.HasPrefix(right, "\t") {
+				left = strings.TrimRight(left, " \t")
 			}
+			line = left + right
 		}
 	}
-	if m := reListItem.FindStringSubmatch(line); m != nil {
-		return m[3]
-	}
-	return reHeadLine.ReplaceAllString(line, "")
+	return strings.TrimSpace(line[prefix:])
 }
 
 // plainLine gives one line of a record's text as find prints it: a control
@@ -629,20 +636,21 @@ func (c *Catalog) printFindText(w io.Writer, items []*Item, totals *Totals, with
 	l := layoutOf(w)
 	if len(items) == 0 {
 		fmt.Fprintln(w, "No items.")
+		if totals != nil {
+			fmt.Fprintln(w)
+		}
+	}
+	if totals != nil {
+		totals.printText(w)
+		if len(items) > 0 {
+			fmt.Fprintln(w)
+		}
 	}
 	rows := make([][]string, 0, len(items))
-	entryHeads := make(map[*PageFile]map[int]string)
 	for _, it := range items {
 		first, number := it.Head, ""
-		if it.Part == "entry" {
-			if entryHeads[it.Page] == nil {
-				heads := make(map[int]string)
-				for _, e := range c.findEntries(it.Page, mapBody(it.Page)) {
-					heads[e.start+1] = findEntryHead(e)
-				}
-				entryHeads[it.Page] = heads
-			}
-			first = entryHeads[it.Page][it.Pos]
+		if it.entryStart != nil {
+			first = findEntryHead(first, it.entryStart, it.Invalid)
 		}
 		if it.Todo {
 			number = numberOf(c.S, it.Page)
@@ -650,9 +658,6 @@ func (c *Catalog) printFindText(w io.Writer, items []*Item, totals *Totals, with
 		rows = append(rows, itemLine(it, first, number))
 	}
 	for i, line := range columns(rows) {
-		if l.on {
-			line = strings.ReplaceAll(line, "\t", " ")
-		}
 		fmt.Fprintln(w, l.mainLine(line))
 		it := items[i]
 		if withText && it.Text != "" {
@@ -664,10 +669,6 @@ func (c *Catalog) printFindText(w io.Writer, items []*Item, totals *Totals, with
 				}
 			}
 		}
-	}
-	if totals != nil {
-		fmt.Fprintln(w)
-		totals.printText(w)
 	}
 }
 
