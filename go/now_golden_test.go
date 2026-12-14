@@ -212,6 +212,31 @@ func checkNowGoldenBudget(t *testing.T, dir, path, topic string) {
 	checkNowGoldenFile(t, path, nowGoldenText(dir, got))
 }
 
+func TestNowGoldenAssignedReview(t *testing.T) {
+	want := filepath.Join(nowGoldenDir(t), "assigned-review")
+	const id = "20261122-090016-nas-0010"
+	dir := storeIn(t, map[string]string{
+		settingsFile: head3 + folders3 + "  'tasks/': {kind: task}\n" +
+			"fields:\n  next_review: {type: date, kinds: [task]}\n" +
+			"kinds:\n  task:\n    checkboxes: [\"## Steps\"]\n",
+		"lists/area.md":                     "- home: The house.\n",
+		"lists/owner.md":                    "- owner: The owner.\n",
+		"tasks/2026-11-22 Test the pump.md": "---\nid: " + id + "\ntopic: home\nowner: owner\nnext_review: 2026-12-01\n---\n# Test the pump\n\n## Steps\n- [ ] Check the gauge ^gauge\n\n## Log\n",
+	})
+	nowGoldenEnv(t, dir)
+	list := nowGoldenCapture(t, dir, nil)
+	if !strings.Contains(list.stdout, "Test the pump  [owner: owner]  "+id) {
+		t.Errorf("owner mark missing from the first group:\n%s", list.stdout)
+	}
+	got := nowGoldenCapture(t, dir, []string{"home"})
+	if !strings.Contains(got.stdout, "[review 2026-12-01, due]  "+id) {
+		t.Errorf("due review mark missing from the open task:\n%s", got.stdout)
+	}
+	checkNowOracle(t, got, nowGoldenTopicJSON(t, dir, "home"))
+	checkNowGoldenFile(t, filepath.Join(want, "now.txt"), nowGoldenText(dir, list))
+	checkNowGoldenFile(t, filepath.Join(want, "now-home.txt"), nowGoldenText(dir, got))
+}
+
 type nowGoldenOutput struct {
 	stdout, stderr, say string
 	code                int

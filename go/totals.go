@@ -395,12 +395,12 @@ func printRows(w io.Writer, rows []totalsRow, shares bool) {
 			return "(none)"
 		}
 		if r.Title != "" {
-			return r.Value + "  " + r.Title
+			return escapeDisplayWithTabs(r.Value + "  " + r.Title)
 		}
 		if r.Path != "" {
-			return r.Value + "  " + r.Path
+			return escapeDisplayWithTabs(r.Value + "  " + r.Path)
 		}
-		return r.Value
+		return escapeDisplayWithTabs(r.Value)
 	}
 	for _, r := range rows {
 		if n := cells(name(r)); n > wide {
@@ -422,7 +422,7 @@ func printRows(w io.Writer, rows []totalsRow, shares bool) {
 			if i == 0 && shares && r.None {
 				line += strings.Repeat(" ", marks+2)
 			}
-			line += "  " + s.Field + " " + s.text()
+			line += "  " + escapeDisplayWithTabs(s.Field) + " " + s.text()
 		}
 		fmt.Fprintln(w, l.mainLine(line))
 	}
@@ -448,7 +448,7 @@ func (t *Totals) printText(w io.Writer) {
 	for _, tb := range t.Tables {
 		out := leftOut(tb.Pending, tb.Invalid)
 		if tb.Shares {
-			fmt.Fprintln(w, l.heading("by "+tb.Key+":"))
+			fmt.Fprintln(w, l.heading("by "+escapeDisplayWithTabs(tb.Key)+":"))
 			printRows(w, tb.Rows, true)
 			if out != "" {
 				fmt.Fprintln(w, "  left out: "+out)
@@ -459,7 +459,7 @@ func (t *Totals) printText(w io.Writer) {
 			if len(t.Sums) > 0 {
 				note += "; sums count such an item under each value"
 			}
-			fmt.Fprintln(w, l.heading("involved, by "+tb.Key+" ("+note+"):"))
+			fmt.Fprintln(w, l.heading("involved, by "+escapeDisplayWithTabs(tb.Key)+" ("+note+"):"))
 			printRows(w, tb.InvolvedRows, false)
 			if out != "" && !tb.Shares {
 				fmt.Fprintln(w, "  left out: "+out)

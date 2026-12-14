@@ -1,0 +1,8 @@
+#### stdout
+todo (1)
+topic home (1)
+  2026-11-22  Test the pump  [owner: owner]  20261122-090016-nas-0010
+      [ ] Check the gauge  20261122-090016-nas-0010#^gauge
+#### stderr
+#### say
+#### exit 0

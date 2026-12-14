@@ -762,7 +762,7 @@ func runAll(cmd string, rest []string) int {
 		if s.name == prim {
 			label += "  [primary]"
 		}
-		fmt.Fprintln(std.out, "\n"+l.heading(fmt.Sprintf("store %s  %s", label, s.dir)))
+		fmt.Fprintln(std.out, "\n"+l.heading(fmt.Sprintf("store %s  %s", escapeDisplayWithTabs(label), escapeDisplayWithTabs(s.dir))))
 		args := append(append([]string{cmd}, rest...), storeOpt, s.name)
 		c := exec.Command(self, args...)
 		c.Env = internalEnv(append(os.Environ(), storeDirEnv+"="+s.dir))

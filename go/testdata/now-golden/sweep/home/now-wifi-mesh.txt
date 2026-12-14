@@ -1,5 +1,5 @@
 #### stdout
-wifi-mesh  Wi-Fi mesh coverage at home.  [under network]  (was: wifi)
+wifi-mesh  Wi-Fi mesh coverage at home.  [under network]  [was: wifi]
 
 Decisions in force: none
 

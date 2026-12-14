@@ -114,7 +114,7 @@ func (s *State) pagesNote(w io.Writer) {
 		names = append(names, strings.TrimSuffix(strings.TrimPrefix(p, pages), ".md"))
 	}
 	if len(names) > 0 {
-		fmt.Fprintf(w, storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).\n"), strings.Join(names, " "), pages)
+		fmt.Fprintf(w, storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).\n"), escapeDisplayWithTabs(strings.Join(names, " ")), escapeDisplayWithTabs(pages))
 	}
 }
 
@@ -1000,11 +1000,16 @@ func foreignRecords() []string {
 func (s *State) rewrittenMsg(w io.Writer) {
 	fmt.Fprintf(w, "The remote branch '%s' was rewritten (its history no longer contains what this store folder last saw), probably to take something out of the history. topictree stops so that the old history is not merged back.\n", s.branch)
 	if n := len(s.proposals()); n > 0 {
-		fmt.Fprintf(w, "First: %s for the user's confirmation in this store folder and nowhere else, and the reset below loses them. Note each (topictree status lists them, topictree status <id> shows one), to propose it again afterwards.\n", waitWord(n))
+		fmt.Fprintf(w, "First: %s for the user's confirmation in this store folder and nowhere else, and the reset below loses them. Note each (%s lists them, %s shows one), to propose it again afterwards.\n",
+			waitWord(n), storeCmds("topictree status"), storeCmds("topictree status <id>"))
 	}
 	// Every unpushed commit and every change not committed is listed, a
 	// task, a page or an asset as much as a record.
-	fmt.Fprintf(w, "Reset this store folder (ask the user first): 1) list what this store folder holds and the remote lacks: the files its unpushed commits changed (git -C %s log --name-status %s..HEAD) and the files changed and not committed (git -C %s status --short); 2) list its worktrees (topictree worktree list) and note any work there that is not on the remote, then the user removes them (git -C %s worktree remove <path>: topictree's own commands stop on the rewritten remote; a branch made before the rewrite is not pushed again); 3) move the store folder aside; 4) run topictree init into the now empty folder: topictree init --host %s --remote <url> --branch %s; 5) write again whatever of the listed work the new store folder lacks: a record or a task by its command, any other file by hand and topictree checkin, copying it from the moved-aside folder. topictree init refuses to reuse a store folder whose remote was rewritten. The moved-aside folder is the backup until the user says it can go.\n", shellWords([]string{s.copy}), s.baseOr("<last seen remote commit>"), shellWords([]string{s.copy}), shellWords([]string{s.copy}), s.host, s.branch)
+	dir := shellWords([]string{s.copy})
+	fmt.Fprintf(w, "Reset this store folder (ask the user first): 1) list what this store folder holds and the remote lacks: the files its unpushed commits changed (git -C %s log --name-status %s..HEAD) and the files changed and not committed (git -C %s status --short); 2) list its worktrees (%s) and note any work there that is not on the remote, then the user removes them (git -C %s worktree remove <path>: topictree's own commands stop on the rewritten remote; a branch made before the rewrite is not pushed again); 3) move the store folder aside; 4) run %s into the now empty folder: %s; 5) write again whatever of the listed work the new store folder lacks: a record or a task by its command, any other file by hand and %s, copying it from the moved-aside folder. %s refuses to reuse a store folder whose remote was rewritten. The moved-aside folder is the backup until the user says it can go.\n",
+		dir, s.baseOr("<last seen remote commit>"), dir, storeCmds("topictree worktree list"), dir,
+		storeCmds("topictree init"), fmt.Sprintf(storeCmds("topictree init --host %s --remote <url> --branch %s"), s.host, s.branch),
+		storeCmds("topictree checkin"), storeCmds("topictree init"))
 }
 
 // basePath holds the last remote commit this store folder saw on its branch; a remote

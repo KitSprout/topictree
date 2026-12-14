@@ -8,6 +8,34 @@ import (
 	"testing"
 )
 
+func TestTopicListAndNowEscapeStoreText(t *testing.T) {
+	const raw = "first\x1b[31m\u202e\tsecond"
+	const escaped = "first\\x1b[31m\\u202e\tsecond"
+	dir := storeIn(t, map[string]string{
+		settingsFile:    head3 + folders3 + "  'pages/': {kind: page}\n",
+		"lists/area.md": "- home: " + raw + "\n",
+		"pages/home.md": "# Home\n\n" + raw + "\nleft\tright\n",
+	})
+	nowGoldenEnv(t, dir)
+	out, errOut := captureStd(t)
+	oldState := st
+	t.Cleanup(func() { st = oldState })
+	st = &State{copy: dir, ready: true}
+	if stop := stopsWith(func() { cmdTopicList(nil) }); stop != "" {
+		t.Fatalf("topic list stopped: %s (%s)", stop, errOut)
+	}
+	got := nowGoldenCapture(t, dir, []string{"home"})
+	for _, tc := range []struct{ name, output, want string }{
+		{"topic list", out.String(), "home  " + escaped + "  [area]\n"},
+		{"now topic line", got.stdout, "home  " + escaped + "  [area]\n"},
+		{"now page text", got.stdout, "\n" + escaped + "\nleft\tright\n"},
+	} {
+		if !strings.Contains(tc.output, tc.want) || strings.ContainsAny(tc.output, "\x1b\u202e") {
+			t.Errorf("%s: want %q without raw controls, got %q", tc.name, tc.want, tc.output)
+		}
+	}
+}
+
 func TestTopicListTerminal(t *testing.T) {
 	const sample = "修q\u0301—"
 	desc := strings.Repeat(sample, 18)

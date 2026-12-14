@@ -1,5 +1,5 @@
 #### stdout
-home  The house.  [area]  (was: house)
+home  The house.  [area]  [was: house]
 !! 20261104-090011-nas-000b is replaced by both 20261105-090012-nas-000c and 20261105-090013-nas-000d; ask the user which one holds.
 
 Decisions in force (6)

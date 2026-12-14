@@ -872,14 +872,17 @@ State.notes3:
     files
     note: an interrupted write left files to put in place; the next write puts them.
     unplaced
-    note: files committed but not yet written in the store folder wait; the next write tries again (topictree status names them).
+    note: files committed but not yet written in the store folder wait; the next write tries again (%s names them).
+    topictree status
     placing
-    note: an interrupted combination with the remote waits; the next write or topictree sync finishes it.
+    note: an interrupted combination with the remote waits; the next write or %s finishes it.
+    topictree sync
     note: %s; nothing of it is taken in until topictree is updated. Tell the user.
     conflict
-    note: %s not taken in: this store folder's last sync stopped on a conflict in %s; topictree resolve sets aside what conflicts and takes the remote in.
+    note: %s not taken in: this store folder's last sync stopped on a conflict in %s; %s sets aside what conflicts and takes the remote in.
     commit on the remote
     stopped, conflict in 
+    topictree resolve
 State.pagesEdited:
     -C
     -c
@@ -1356,9 +1359,15 @@ State.restoreRemoteRef:
     -d
 State.rewrittenMsg:
     The remote branch '%s' was rewritten (its history no longer contains what this store folder last saw), probably to take something out of the history. topictree stops so that the old history is not merged back.\n
-    First: %s for the user's confirmation in this store folder and nowhere else, and the reset below loses them. Note each (topictree status lists them, topictree status <id> shows one), to propose it again afterwards.\n
-    Reset this store folder (ask the user first): 1) list what this store folder holds and the remote lacks: the files its unpushed commits changed (git -C %s log --name-status %s..HEAD) and the files changed and not committed (git -C %s status --short); 2) list its worktrees (topictree worktree list) and note any work there that is not on the remote, then the user removes them (git -C %s worktree remove <path>: topictree's own commands stop on the rewritten remote; a branch made before the rewrite is not pushed again); 3) move the store folder aside; 4) run topictree init into the now empty folder: topictree init --host %s --remote <url> --branch %s; 5) write again whatever of the listed work the new store folder lacks: a record or a task by its command, any other file by hand and topictree checkin, copying it from the moved-aside folder. topictree init refuses to reuse a store folder whose remote was rewritten. The moved-aside folder is the backup until the user says it can go.\n
+    First: %s for the user's confirmation in this store folder and nowhere else, and the reset below loses them. Note each (%s lists them, %s shows one), to propose it again afterwards.\n
+    topictree status
+    topictree status <id>
+    Reset this store folder (ask the user first): 1) list what this store folder holds and the remote lacks: the files its unpushed commits changed (git -C %s log --name-status %s..HEAD) and the files changed and not committed (git -C %s status --short); 2) list its worktrees (%s) and note any work there that is not on the remote, then the user removes them (git -C %s worktree remove <path>: topictree's own commands stop on the rewritten remote; a branch made before the rewrite is not pushed again); 3) move the store folder aside; 4) run %s into the now empty folder: %s; 5) write again whatever of the listed work the new store folder lacks: a record or a task by its command, any other file by hand and %s, copying it from the moved-aside folder. %s refuses to reuse a store folder whose remote was rewritten. The moved-aside folder is the backup until the user says it can go.\n
     <last seen remote commit>
+    topictree worktree list
+    topictree init
+    topictree init --host %s --remote <url> --branch %s
+    topictree checkin
 State.rulesGate:
     rules-seen
     this store
@@ -1717,9 +1726,10 @@ Store.pageAlone:
     page-parent
     page
 Store.problemLines:
-    %s in %s; topictree check lists them.\n
+    %s in %s; %s lists them.\n
     format problem
     file
+    topictree check
 Store.repairList:
     repair list: %s in %s; topictree check lists them. The first:
     problem
@@ -7641,12 +7651,8 @@ nodeMarks:
       [no home]
       [also: 
       [names: 
-      
-    was: 
-    retired
-nodeMarksText:
-    (
-    )
+      [was: 
+      [retired]
 nodeNamed:
     '%s' is not in the store's tree; topictree topic list prints the tree.%s
     renamed
@@ -7765,6 +7771,7 @@ nowText.items:
      
       
         
+    \n
     blocked by 
      (closed)
     [ ] 
@@ -8762,8 +8769,6 @@ printTemplateDiff:
 printTree:
     %s takes no argument; topictree now <topic> shows one topic.
     The store's tree has no values yet: %s holds none. A topic's home is a value of the tree; the user adds the first ones to that file.\n
-    [
-    ]
       
 priorSkillsChecked:
     /
@@ -10183,11 +10188,13 @@ renderNowTopicText:
     , 
     [
     ]
+    [review 
+    , due]
     Open tasks
     Pages to review
     none
     not_plain
-    \nnote: %v, so the page is not shown; tell the user.
+    \nnote: %s, so the page is not shown; tell the user.
     missing
     Page none yet: write %s in the shape topictree help checkin shows, then run topictree checkin %s --why '<one line>'.
     \nPage %s (not checked in yet; the decisions above override it)\n
@@ -11651,7 +11658,9 @@ unchangeable:
 unescapeLink:
     \\
 unknownName3:
-     Automatic sync is off for this store folder, so the remote was not asked; topictree sync takes in what it holds.
+     Automatic sync is off for this store folder, so the remote was not asked; 
+    topictree sync
+     takes in what it holds.
 unreadFolders3:
     /
     rec-not-plain
@@ -12244,7 +12253,8 @@ waitingNote:
     it
      commits on the remote are
     them
-    note: %s not taken in, because this store folder's own commits (%d) wait to be pushed; topictree sync, or the next write, takes %s in.
+    note: %s not taken in, because this store folder's own commits (%d) wait to be pushed; %s, or the next write, takes %s in.
+    topictree sync
 waitingOutcome:
     it
     them
@@ -12669,7 +12679,7 @@ check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec 
 cmdcheck.go: bytes encoding/json errors fmt io os os/exec path/filepath slices sort strconv strings time
 cmdconfirmed.go: fmt maps os path/filepath slices strings topictree/internal/atomicfile
 confirmswitch.go: fmt path/filepath topictree/internal/userconf
-cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io regexp strconv strings time unicode
+cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io regexp strconv strings time
 cmdkinds.go: fmt io strings unicode/utf8
 cmdlist.go: fmt maps path/filepath slices strconv strings unicode unicode/utf8
 cmdproposal.go: bytes crypto/rand crypto/sha256 encoding/gob encoding/hex encoding/json errors fmt maps os path/filepath reflect regexp runtime slices strconv strings

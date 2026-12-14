@@ -1,5 +1,5 @@
 #### stdout
-media  The old music and video library.  [area]  (retired)
+media  The old music and video library.  [area]  [retired]
 
 Decisions in force: none
 

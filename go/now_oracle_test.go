@@ -28,6 +28,7 @@ type nowOracleRow struct {
 	Children        []nowOracleRow
 	Statement       *string
 	AmendedBy       []string `json:"amended_by"`
+	ReviewDate      string   `json:"review_date"`
 	amendmentTarget string
 }
 
@@ -93,10 +94,27 @@ func nowOracleProblems(t *testing.T, got nowGoldenOutput, document []byte) []str
 		o.section("Decisions in force", doc.Decisions)
 		o.line("")
 		open := append(doc.OpenTasks.Records, doc.OpenTasks.Pages...)
+		pages := map[string]bool{}
+		var collect func([]nowOracleRow)
+		collect = func(rows []nowOracleRow) {
+			for _, r := range rows {
+				pages[r.Item.Path] = true
+				collect(r.Children)
+			}
+		}
+		collect(doc.OpenTasks.Pages)
+		o.reviewDates = map[string]string{}
+		reviews := slices.DeleteFunc(doc.Reviews, func(r nowOracleRow) bool {
+			if !pages[r.Item.Path] {
+				return false
+			}
+			o.reviewDates[r.Item.Path] = r.ReviewDate
+			return true
+		})
 		o.heading("Open tasks", nowOracleCount(open), len(open) == 0)
 		o.rows(open, 2)
 		o.line("")
-		o.section("Pages to review", doc.Reviews)
+		o.section("Pages to review", reviews)
 		switch doc.Page.Kind {
 		case "shown":
 			o.line("")
@@ -254,9 +272,10 @@ func nowOracleStdout(got nowGoldenOutput) string {
 }
 
 type nowOracle struct {
-	lines      []string
-	problems   []string
-	movedBoxes map[string][]nowBox
+	lines       []string
+	problems    []string
+	movedBoxes  map[string][]nowBox
+	reviewDates map[string]string
 }
 
 func (o *nowOracle) problem(format string, args ...any) {
@@ -373,6 +392,11 @@ func (o *nowOracle) rows(rows []nowOracleRow, depth int) {
 		}
 		if ok && r.Serial != "" && !slices.Contains(strings.Fields(line), r.Serial) {
 			o.problem("main line lacks serial %q: %q", r.Serial, line)
+		}
+		if date := o.reviewDates[r.Item.Path]; ok && r.Item.Part == "page" && date != "" {
+			if mark := "[review " + date + ", due]"; !slices.Contains(fields, mark) {
+				o.problem("main line lacks %s: %q", mark, line)
+			}
 		}
 		// The owner field is populated for tasks, even with no owners.
 		// Other pages use the path field in place of the title.

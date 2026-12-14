@@ -1,6 +1,6 @@
 #### stdout
 Topic old-nas was merged into nas; showing nas.
-nas  The NAS in the office, with the old one's history.  [under home]  (was: old-nas)
+nas  The NAS in the office, with the old one's history.  [under home]  [was: old-nas]
 !! 20261104-090011-nas-000b is replaced by both 20261105-090012-nas-000c and 20261105-090013-nas-000d; ask the user which one holds.
 
 Decisions in force (6)

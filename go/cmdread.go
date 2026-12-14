@@ -50,7 +50,7 @@ func aliasLine(closed bool, a nowAlias) string {
 	if a.Kind == "merged" {
 		how = "merged into"
 	}
-	return fmt.Sprintf("%s %s was %s %s; showing %s.\n", what, a.From, how, a.To, a.To)
+	return fmt.Sprintf("%s %s was %s %s; showing %s.\n", what, escapeDisplayWithTabs(a.From), how, escapeDisplayWithTabs(a.To), escapeDisplayWithTabs(a.To))
 }
 
 // earlierNames lists the names an open topic had before, in order.
@@ -94,14 +94,9 @@ func (c *Catalog) nodeOf(n *TreeNode) nowNode {
 	return v
 }
 
-// nodeMarksText formats a node's marks for now <topic>.
-func nodeMarksText(v nowNode, withHome bool) string {
-	return nodeMarks(v, withHome, "(", ")")
-}
-
 // nodeMarks formats a node's marks. withHome shows the level of a closed
 // value or the home of an open topic.
-func nodeMarks(v nowNode, withHome bool, historyLeft, historyRight string) string {
+func nodeMarks(v nowNode, withHome bool) string {
 	var b strings.Builder
 	if v.Closed {
 		if withHome && v.Level != "" {
@@ -126,10 +121,10 @@ func nodeMarks(v nowNode, withHome bool, historyLeft, historyRight string) strin
 		}
 	}
 	if len(v.Was) > 0 {
-		b.WriteString("  " + historyLeft + "was: " + joinList(v.Was) + historyRight)
+		b.WriteString("  [was: " + joinList(v.Was) + "]")
 	}
 	if v.Closed && v.Retired {
-		b.WriteString("  " + historyLeft + "retired" + historyRight)
+		b.WriteString("  [retired]")
 	}
 	return b.String()
 }
@@ -192,7 +187,7 @@ func printTree(args []string, name string) {
 	}
 	roots = append(roots, homeless...)
 	if len(roots) == 0 {
-		fmt.Fprintf(w, "The store's tree has no values yet: %s holds none. A topic's home is a value of the tree; the user adds the first ones to that file.\n", c.L.Tree.Path)
+		fmt.Fprintf(w, "The store's tree has no values yet: %s holds none. A topic's home is a value of the tree; the user adds the first ones to that file.\n", escapeDisplayWithTabs(c.L.Tree.Path))
 	}
 
 	var printSiblings func(nodes []*TreeNode, pad string, openDepth int)
@@ -200,12 +195,12 @@ func printTree(args []string, name string) {
 		rows := make([][]string, len(nodes))
 		for i, n := range nodes {
 			v := c.nodeOf(n)
-			marks := nodeMarks(v, n.Closed || pad == "", "[", "]")
+			marks := nodeMarks(v, n.Closed || pad == "")
 			text := v.Description + marks
 			if v.Description == "" {
 				text = strings.TrimPrefix(text, "  ")
 			}
-			rows[i] = []string{n.Name, text}
+			rows[i] = []string{escapeDisplayWithTabs(n.Name), escapeDisplayWithTabs(text)}
 		}
 		for i, line := range columns(rows) {
 			fmt.Fprintln(w, l.mainLine(pad+line))
@@ -388,10 +383,13 @@ func cmdLog(args []string) {
 		rows = rows[older:]
 	}
 	if len(rows) == 0 {
-		say("No notes, progress, fixes or page check-ins for %s.", node.Name)
+		say("No notes, progress, fixes or page check-ins for %s.", escapeDisplayWithTabs(node.Name))
 	}
 	fields := make([][]string, len(rows))
 	for i, row := range rows {
+		for j, field := range row.main {
+			row.main[j] = escapeDisplayWithTabs(field)
+		}
 		fields[i] = row.main
 	}
 	l := layoutOf(std.out)
@@ -399,22 +397,21 @@ func cmdLog(args []string) {
 		fmt.Fprintln(std.out, l.mainLine(line))
 		for _, detail := range rows[i].details {
 			for line := range strings.SplitSeq(detail, "\n") {
-				fmt.Fprintln(std.out, strings.TrimRight("    "+line, " "))
+				fmt.Fprintln(std.out, escapeDisplayWithTabs(strings.TrimRight("    "+line, " ")))
 			}
 		}
 	}
 	if older > 0 {
-		say("%d older not shown: topictree log %s --all", older, node.Name)
+		say("%d older not shown: topictree log %s --all", older, escapeDisplayWithTabs(node.Name))
 	}
 	st.pagesNote(std.out)
 }
 
-// shownText is a record's text as a list prints it: no control character but
-// the line break.
+// shownText escapes the content of each line and preserves line breaks.
 func shownText(t string) string {
 	lines := strings.Split(t, "\n")
 	for i, l := range lines {
-		lines[i] = strings.TrimRight(plainLine(l), " \t")
+		lines[i] = escapeDisplayWithTabs(strings.TrimRight(l, " \t"))
 	}
 	return strings.Join(lines, "\n")
 }

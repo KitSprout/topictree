@@ -1,0 +1,13 @@
+#### stdout
+home  The house.  [area]
+
+Decisions in force: none
+
+Open tasks (1)
+  2026-11-22  Test the pump  [owner: owner]  [review 2026-12-01, due]  20261122-090016-nas-0010
+      [ ] Check the gauge  20261122-090016-nas-0010#^gauge
+
+Pages to review: none
+#### stderr
+#### say
+#### exit 0

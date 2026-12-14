@@ -1,5 +1,5 @@
 #### stdout
-power  The UPS and the wiring.  [area]  (was: electric)
+power  The UPS and the wiring.  [area]  [was: electric]
 
 Decisions in force: none
 

@@ -15,11 +15,13 @@ type nowText struct {
 }
 
 func (o *nowText) line(s string) {
+	s = escapeDisplayWithTabs(s)
 	o.plainBytes += len(s) + 1
 	fmt.Fprintln(o.w, s)
 }
 
 func (o *nowText) heading(s string) {
+	s = escapeDisplayWithTabs(s)
 	o.plainBytes += len(s) + 1
 	fmt.Fprintln(o.w, o.layout.heading(s))
 }
@@ -84,7 +86,11 @@ func (o *nowText) items(items []nowTextItem, withTopic bool) {
 		}
 		rest = append(rest, item.marks...)
 		rest = append(rest, handle)
-		fields = append(fields, append(fixed, strings.Join(rest, "  ")))
+		row := append(fixed, strings.Join(rest, "  "))
+		for i, field := range row {
+			row[i] = escapeDisplayWithTabs(field)
+		}
+		fields = append(fields, row)
 	}
 	for i, line := range columns(fields) {
 		item := items[i]
@@ -99,7 +105,9 @@ func (o *nowText) items(items []nowTextItem, withTopic bool) {
 			o.line(detail + title)
 		}
 		for _, s := range item.details {
-			o.line(indent(s, detail))
+			for line := range strings.SplitSeq(s, "\n") {
+				o.line(detail + line)
+			}
 		}
 		if r.BlockedBy != "" {
 			blocker := "blocked by " + r.BlockedBy
@@ -265,7 +273,7 @@ func renderNowListText(w io.Writer, v nowList) {
 			count = 0
 			shown := false
 			for i, s := range g.Subs {
-				items := nowTaskItems(nil, s.Rows, 0, true, false)
+				items := nowTaskItems(nil, s.Rows, 0, true, true)
 				topics[i] = slices.DeleteFunc(items, func(item nowTextItem) bool {
 					return item.row.BoxesOnly && o.movedBoxes[item.row.Path] != nil
 				})
@@ -337,7 +345,7 @@ func renderNowTopicText(w io.Writer, v nowTopic, budget int, say func(format str
 		o.plainBytes += len(line)
 		fmt.Fprint(w, line)
 	}
-	topic := strings.TrimRight(v.Node.Name+"  "+nowSingleLine(v.Node.Description), " ") + nodeMarksText(v.Node, true)
+	topic := escapeDisplayWithTabs(strings.TrimRight(v.Node.Name+"  "+nowSingleLine(v.Node.Description), " ") + nodeMarks(v.Node, true))
 	o.plainBytes += len(topic) + 1
 	fmt.Fprintln(w, o.layout.heading(o.layout.mainLine(topic)))
 	for _, x := range v.Conflicts {
@@ -364,46 +372,58 @@ func renderNowTopicText(w io.Writer, v nowTopic, budget int, say func(format str
 	o.line("")
 	open := nowTaskItems(nil, v.Records, 0, false, true)
 	open = nowTaskItems(open, v.Pages, 0, false, true)
+	reviewDates := make(map[string]string, len(v.Reviews))
+	for _, p := range v.Reviews {
+		reviewDates[p.Row.Path] = p.Date
+	}
 	for i, item := range open {
 		r := item.row
 		if !r.FirstOpen && !r.Closed && r.Task && r.State != "" {
 			open[i].marks = append(open[i].marks, "["+r.State+"]")
 		}
+		if date, ok := reviewDates[r.Path]; r.Page && ok {
+			open[i].marks = append(open[i].marks, "[review "+date+", due]")
+			delete(reviewDates, r.Path)
+		}
 	}
 	o.section("Open tasks", nowTaskCount(open), len(open) == 0)
 	o.items(open, false)
 	o.line("")
-	o.section("Pages to review", len(v.Reviews), len(v.Reviews) == 0)
-	reviews := make([]nowTextItem, 0, len(v.Reviews))
+	reviews := make([]nowTextItem, 0, len(reviewDates))
 	for _, p := range v.Reviews {
+		if _, shown := reviewDates[p.Row.Path]; !shown {
+			continue
+		}
 		item := nowTaskItem(p.Row, 0, false, true)
 		item.marks = append(item.marks, "["+reviewDueText(p.Date, p.DaysDue)+"]")
 		reviews = append(reviews, item)
 	}
+	o.section("Pages to review", len(reviews), len(reviews) == 0)
 	o.items(reviews, false)
 	pv := v.Page
+	pageAbs := escapeDisplayWithTabs(pv.Abs)
 	switch pv.Kind {
 	case "none":
 		return
 	case "not_plain":
-		say("\nnote: %v, so the page is not shown; tell the user.", pv.Err)
+		say("\nnote: %s, so the page is not shown; tell the user.", escapeDisplayWithTabs(fmt.Sprint(pv.Err)))
 		return
 	case "missing":
 		if pv.Template {
 			o.line("")
-			say("Page none yet: write %s in the shape topictree help checkin shows, then run topictree checkin %s --why '<one line>'.", pv.Abs, shellWords([]string{pv.Path}))
+			say("Page none yet: write %s in the shape topictree help checkin shows, then run topictree checkin %s --why '<one line>'.", pageAbs, escapeDisplayWithTabs(shellWords([]string{pv.Path})))
 		}
 		return
 	}
 	pg, marked, old := nowPageText(pv)
-	head := fmt.Sprintf("\nPage %s (not checked in yet; the decisions above override it)\n", pv.Abs)
+	head := fmt.Sprintf("\nPage %s (not checked in yet; the decisions above override it)\n", pageAbs)
 	if pv.CheckedIn != "" {
 		edit := ""
 		if pv.Dirty {
 			edit = ", shown with an edit that is not checked in"
 		}
 		head = fmt.Sprintf("\nPage %s (checked in %s%s; since then %d %s and %d %s; the decisions above override it)\n",
-			pv.Abs, pv.CheckedIn, edit, pv.NewerDecisions, nowPlural(pv.NewerDecisions, "decision"), pv.NewerNotes, nowPlural(pv.NewerNotes, "note"))
+			pageAbs, pv.CheckedIn, edit, pv.NewerDecisions, nowPlural(pv.NewerDecisions, "decision"), pv.NewerNotes, nowPlural(pv.NewerNotes, "note"))
 	}
 	fits := o.plainBytes+len(head)+len(pg) <= budget
 	out := pg
@@ -446,7 +466,7 @@ func renderNowTopicText(w io.Writer, v nowTopic, budget int, say func(format str
 	}
 	fmt.Fprint(w, head+"\n")
 	if !fits {
-		say("(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)", pv.Abs)
+		say("(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)", pageAbs)
 	}
 	fmt.Fprint(w, out)
 }
@@ -481,6 +501,9 @@ func nowPageText(pv nowPage) (page string, marked, old int) {
 			lines[i] += fmt.Sprintf("  [old: as of %s, %d days]", m.Date, m.Days)
 			old++
 		}
+	}
+	for i, line := range lines {
+		lines[i] = escapeDisplayWithTabs(line)
 	}
 	return strings.Join(lines, "\n"), marked, old
 }

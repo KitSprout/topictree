@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -563,7 +562,7 @@ func itemLine(it *Item, first, number string) []string {
 	if it.Part == "record" {
 		first, _, _ = strings.Cut(it.Text, "\n")
 	}
-	first = strings.TrimSpace(plainLine(first))
+	first = strings.TrimSpace(first)
 	if r := []rune(first); len(r) > maxShown {
 		first = string(r[:maxShown]) + "..."
 	}
@@ -584,7 +583,7 @@ func itemLine(it *Item, first, number string) []string {
 		rest = append(rest, "[test]")
 	}
 	rest = append(rest, shownID(it))
-	return []string{date, kind, topic, strings.Join(rest, "  ")}
+	return []string{escapeDisplayWithTabs(date), escapeDisplayWithTabs(kind), escapeDisplayWithTabs(topic), escapeDisplayWithTabs(strings.Join(rest, "  "))}
 }
 
 // findEntryHead drops the original line's structural Markdown marker and the
@@ -622,17 +621,6 @@ func findEntryHead(line string, tmpl *lineTemplate, invalid bool) string {
 	return strings.TrimSpace(line[prefix:])
 }
 
-// plainLine gives one line of a record's text as find prints it: a control
-// character, which could steer a terminal, becomes a blank; a tab stays.
-func plainLine(l string) string {
-	return strings.Map(func(r rune) rune {
-		if r != '\t' && unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, l)
-}
-
 func (c *Catalog) printFindText(w io.Writer, items []*Item, totals *Totals, withText bool) {
 	l := layoutOf(w)
 	if len(items) == 0 {
@@ -663,10 +651,10 @@ func (c *Catalog) printFindText(w io.Writer, items []*Item, totals *Totals, with
 		it := items[i]
 		if withText && it.Text != "" {
 			for _, l := range strings.Split(it.Text, "\n") {
-				if l = strings.TrimRight(plainLine(l), " \t"); l == "" {
+				if l = strings.TrimRight(l, " \t"); l == "" {
 					fmt.Fprintln(w)
 				} else {
-					fmt.Fprintln(w, "    "+l)
+					fmt.Fprintln(w, "    "+escapeDisplayWithTabs(l))
 				}
 			}
 		}
