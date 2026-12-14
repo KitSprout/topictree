@@ -10480,12 +10480,12 @@ runAll:
     --full
     cannot share the local commands file with the store checks: %v
     all
-    == store 
-     (primary)
-    %s, %s\n
+      [primary]
+    \n
+    store %s  %s
     =
     =1
-    \n== local commands
+    local commands
 runByAgent:
     TOPICTREE_JOB
 runInScratch:

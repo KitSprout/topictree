@@ -1,7 +1,8 @@
-== store home, <run>/home-store
+
+store home  <run>/home-store
 home    the home  [area]
 garden  the garden  [area]
 
-== store personal (primary), <store>
+store personal  [primary]  <store>
 home    the home  [area]
 garden  the garden  [area]

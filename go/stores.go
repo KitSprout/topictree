@@ -724,7 +724,7 @@ func storesLine() string {
 var allReads = map[string]bool{"now": true, "log": true, "find": true, "topic": true, "settings": true, "check": true, "status": true}
 
 // runAll runs a reading command in each store of the machine, one after
-// another, each under a line naming the store, by running this program once
+// another, each under a heading, by running this program once
 // per store; the exit status is the highest of theirs.
 func runAll(cmd string, rest []string) int {
 	if !allReads[cmd] || (cmd == "topic" && (len(rest) == 0 || rest[0] != "list")) {
@@ -755,16 +755,14 @@ func runAll(cmd string, rest []string) int {
 		}
 	}
 	facts.store = "all"
+	l := layoutOf(std.out)
 	code := 0
-	for i, s := range stores {
-		if i > 0 {
-			fmt.Fprintln(std.out)
-		}
-		head := "== store " + s.name
+	for _, s := range stores {
+		label := s.name
 		if s.name == prim {
-			head += " (primary)"
+			label += "  [primary]"
 		}
-		fmt.Fprintf(std.out, "%s, %s\n", head, s.dir)
+		fmt.Fprintln(std.out, "\n"+l.heading(fmt.Sprintf("store %s  %s", label, s.dir)))
 		args := append(append([]string{cmd}, rest...), storeOpt, s.name)
 		c := exec.Command(self, args...)
 		c.Env = internalEnv(append(os.Environ(), storeDirEnv+"="+s.dir))
@@ -784,7 +782,7 @@ func runAll(cmd string, rest []string) int {
 		}
 	}
 	if len(localProblems) > 0 {
-		fmt.Fprintln(std.out, "\n== local commands")
+		fmt.Fprintln(std.out, "\n"+l.heading("local commands"))
 		var lines []string
 		for _, p := range localProblems {
 			lines = append(lines, escapeDisplay(p.String()))

@@ -1,1 +1,1 @@
---store all runs a reading command in each store of the machine, one after another, each under a line naming the store.
+--store all runs a reading command in each store of the machine, one after another, under a heading with the store name and folder.
