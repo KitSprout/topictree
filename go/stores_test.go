@@ -83,6 +83,34 @@ func TestRegistryUnnamedIsMain(t *testing.T) {
 	}
 }
 
+func TestTopicListHas(t *testing.T) {
+	const out = "storage  Pools and spare drives.  [area]\n" +
+		"  nas-backup  Weekly snapshots.  [was: old-backup]\n" +
+		"  disks       See boiler for maintenance.  [category]\n" +
+		"media    The old library.  [area]  [retired]\n" +
+		"spares\n\nPages edited but not checked in: boiler.md\n"
+	for _, tc := range []struct {
+		name string
+		want bool
+	}{
+		{"storage", true},
+		{"nas-backup", true},
+		{"disks", true},
+		{"media", true},
+		{"spares", true},
+		{"boiler", false},
+		{"old-backup", false},
+		{"retired", false},
+		{"nas", false},
+		{"Pages", false},
+		{"", false},
+	} {
+		if got := topicListHas(out, tc.name); got != tc.want {
+			t.Errorf("topicListHas(out, %q) = %t, want %t", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestStoresAllHeadings(t *testing.T) {
 	home := isolateConfig(t)
 	primary := filepath.Join(home, "a long folder name for the primary store")

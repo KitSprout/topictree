@@ -1516,13 +1516,21 @@ func storeHolds(s storeEntry, what, value string) bool {
 		if err != nil {
 			return false
 		}
-		for _, l := range strings.Split(string(out), "\n") {
-			l = strings.TrimSpace(l)
-			for _, sep := range []string{": ", " - "} {
-				if n, _, ok := strings.Cut(l, sep); ok && n == value {
-					return true
-				}
-			}
+		return topicListHas(string(out), value)
+	}
+	return false
+}
+
+// topicListHas reads the slug at the start of each topic list row, after
+// any indentation and before the aligned description and marks.
+func topicListHas(out, name string) bool {
+	if !reSlug.MatchString(name) {
+		return false
+	}
+	for line := range strings.SplitSeq(out, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 0 && fields[0] == name {
+			return true
 		}
 	}
 	return false
