@@ -357,12 +357,12 @@ func TestOutputIsBounded(t *testing.T) {
 		a1: {"note", "topic: storage", "Esc \x1b[31mred\x1b[0m and a tab\there. " + long + "\nSecond \x07 line.\n\nFourth."},
 		a2: {"note", "topic: storage\n" + keys.String(), "Thirty keys the kind does not carry."},
 	}, map[string]string{"records/2026-11/10/20261110-090500-nas-00a6.md": "---\nid: x\n---\n" + strings.Repeat("x", maxRecordSize)})
-	line := itemLine(itemOf(c)("00a1"))
-	if strings.ContainsAny(line, "\x1b\x07") || !strings.HasSuffix(line, "…") || len([]rune(line)) > 300 || !strings.Contains(line, "Esc  [31mred [0m and a tab\there.") {
+	var b bytes.Buffer
+	c.printFindText(&b, c.Items[:1], nil, true)
+	line, _, _ := strings.Cut(b.String(), "\n")
+	if strings.ContainsAny(line, "\x1b\x07") || !strings.HasSuffix(line, "...  "+a1) || len([]rune(line)) > 300 || !strings.Contains(line, "Esc  [31mred [0m and a tab\there.") {
 		t.Errorf("line %q", line)
 	}
-	var b bytes.Buffer
-	printFindText(&b, c.Items[:1], nil, true)
 	if out := b.String(); strings.ContainsAny(out, "\x1b\x07") || !strings.Contains(out, "\n    Second   line.\n\n    Fourth.\n") {
 		t.Errorf("--text: %q", out)
 	}

@@ -130,6 +130,7 @@ done
 OUT=$($TSH "$TT" help find 2>&1 </dev/null)
 RC=$?
 [ "$RC" = 0 ] && has "  topictree find [" && has "  --part record|page|entry|checkbox (repeatable)" &&
+	has "a task's entries appear as entry rows" && has "Include the full text" && has "No items. and exits 0." &&
 	has "Examples" && ! has "  topictree add note " && has "Exit 0:" &&
 	ok "S16s help <command> prints full forms, options, examples and exit codes for that command" || no "S16s"
 OUT=$($TSH "$TT" help nosuch 2>&1 </dev/null)

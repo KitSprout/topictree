@@ -444,7 +444,7 @@ func cmdFind(args []string) {
 		printFindJSON(std.out, items, totals, s, q.text, q.whereArgs)
 		return
 	}
-	printFindText(std.out, items, totals, q.text)
+	c.printFindText(std.out, items, totals, q.text)
 }
 
 // prepareWords selects the named items or prepares the all-words matcher.
@@ -546,44 +546,72 @@ func shownID(it *Item) string {
 	return it.Path + ":" + strconv.Itoa(it.Pos)
 }
 
-// itemLine is an item's line in find's text output: its date, kind and id,
-// its state where it has one (or the mark of an invalid entry or checkbox),
-// its main topic and the first line of its text: a page's title, an entry's
-// start line.
-func itemLine(it *Item) string {
+// itemLine holds the fixed columns and the free field ending in the item's id.
+func itemLine(it *Item, first, number string) []string {
 	date := it.Date
 	if date == "" {
 		date = "(no date)"
 	}
-	line := date + " " + it.Kind + " " + shownID(it)
-	switch {
-	case it.Invalid:
-		line += " (invalid)"
-	case (it.Todo || it.Part == "checkbox") && it.State != "":
-		line += " [" + it.State + "]"
-	}
-	if len(it.ReplacedBy) > 0 {
-		line += " (replaced)"
-	}
-	if it.Test {
-		line += " (test)"
+	kind := it.Kind
+	if it.Part == "entry" {
+		kind = "entry"
 	}
 	topic := shownTopic(it)
 	if topic == "" {
 		topic = "(no topic)"
 	}
-	line += "  " + topic + ":"
-	first := it.Head
 	if it.Part == "record" {
 		first, _, _ = strings.Cut(it.Text, "\n")
 	}
-	if first = strings.TrimSpace(plainLine(first)); first != "" {
-		if r := []rune(first); len(r) > maxShown {
-			first = string(r[:maxShown]) + "…"
-		}
-		line += " " + first
+	first = strings.TrimSpace(plainLine(first))
+	if r := []rune(first); len(r) > maxShown {
+		first = string(r[:maxShown]) + "..."
 	}
-	return line
+	var rest []string
+	if title := strings.TrimSpace(number + " " + first); title != "" {
+		rest = append(rest, title)
+	}
+	switch {
+	case it.Invalid:
+		rest = append(rest, "[invalid]")
+	case (it.Todo || it.Part == "checkbox") && it.State != "":
+		rest = append(rest, "["+it.State+"]")
+	}
+	if len(it.ReplacedBy) > 0 {
+		rest = append(rest, "[replaced]")
+	}
+	if it.Test {
+		rest = append(rest, "[test]")
+	}
+	rest = append(rest, shownID(it))
+	return []string{date, kind, topic, strings.Join(rest, "  ")}
+}
+
+// findEntryHead removes the date captured by the entry's start template.
+// Other values and any date written in the entry's title are kept.
+func findEntryHead(e *entry) string {
+	line := e.first
+	if e.caps["date"] != "" {
+		holders, pattern := e.tmpl.holders, e.tmpl.full
+		if e.invalid {
+			holders, pattern = e.tmpl.leadHolders, e.tmpl.lead
+		}
+		match := pattern.FindStringSubmatchIndex(line)
+		for i := len(holders) - 1; i >= 0; i-- {
+			if holders[i] == "date" {
+				start, end := match[2*i+2], match[2*i+3]
+				left, right := line[:start], line[end:]
+				if strings.HasPrefix(right, " ") || strings.HasPrefix(right, "\t") {
+					left = strings.TrimRight(left, " \t")
+				}
+				line = left + right
+			}
+		}
+	}
+	if m := reListItem.FindStringSubmatch(line); m != nil {
+		return m[3]
+	}
+	return reHeadLine.ReplaceAllString(line, "")
 }
 
 // plainLine gives one line of a record's text as find prints it: a control
@@ -597,9 +625,36 @@ func plainLine(l string) string {
 	}, l)
 }
 
-func printFindText(w io.Writer, items []*Item, totals *Totals, withText bool) {
+func (c *Catalog) printFindText(w io.Writer, items []*Item, totals *Totals, withText bool) {
+	l := layoutOf(w)
+	if len(items) == 0 {
+		fmt.Fprintln(w, "No items.")
+	}
+	rows := make([][]string, 0, len(items))
+	entryHeads := make(map[*PageFile]map[int]string)
 	for _, it := range items {
-		fmt.Fprintln(w, itemLine(it))
+		first, number := it.Head, ""
+		if it.Part == "entry" {
+			if entryHeads[it.Page] == nil {
+				heads := make(map[int]string)
+				for _, e := range c.findEntries(it.Page, mapBody(it.Page)) {
+					heads[e.start+1] = findEntryHead(e)
+				}
+				entryHeads[it.Page] = heads
+			}
+			first = entryHeads[it.Page][it.Pos]
+		}
+		if it.Todo {
+			number = numberOf(c.S, it.Page)
+		}
+		rows = append(rows, itemLine(it, first, number))
+	}
+	for i, line := range columns(rows) {
+		if l.on {
+			line = strings.ReplaceAll(line, "\t", " ")
+		}
+		fmt.Fprintln(w, l.mainLine(line))
+		it := items[i]
 		if withText && it.Text != "" {
 			for _, l := range strings.Split(it.Text, "\n") {
 				if l = strings.TrimRight(plainLine(l), " \t"); l == "" {

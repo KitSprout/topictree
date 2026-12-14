@@ -177,6 +177,14 @@ Catalog.pointers:
     .
     rec-ref
     rec-ref-kind
+Catalog.printFindText:
+    No items.
+    entry
+    \t
+     
+    \n
+     \t
+        
 Catalog.readPage:
     rule-plain
     page-too-large
@@ -1746,12 +1754,20 @@ Totals.json:
     }
     {"count":%d,"without_topic":%d,"unknown_topic":%d,"test_left_out":%d,"groups":%s,"involved":%s,"sums":%s,"left_out":%s}
 Totals.printText:
-    counted: %d; without a main topic: %d; topic not in the tree: %d; test records left out: %d\n
-    by %s:\n
+    Totals
+    counted
+    without a main topic
+    topic not in the tree
+    test records left out
+      %s: %d\n
+    by 
+    :
       left out: 
     one item may appear under several values
     ; sums count such an item under each value
-    involved, by %s (%s):\n
+    involved, by 
+     (
+    ):
     sum of 
     : 
 aKind:
@@ -4806,6 +4822,11 @@ findClashes:
     --is-ancestor
 findCommandPathProgram:
     .
+findEntryHead:
+    date
+     
+    \t
+     \t
 findFlags:
     --all-words
     --json
@@ -5716,7 +5737,7 @@ helpTable:
     Include items of the specified parts.
     --kind
     <kind>
-    Include items of the specified store kinds.
+    Include items of the specified store kinds. With --kind task, a task's entries appear as entry rows.
     --topic
     <node>
     Match the node or its descendants via the main topic, also or detail.
@@ -5735,9 +5756,10 @@ helpTable:
     --all-words
     Require every word to match the same item, including ids and task numbers.
     --text
-    Include the full text with each result.
+    Include the full text with each result. The summary line shows at most 200 characters of text.
     --test
     Show only records marked as written for testing.
+    With no matches, text output says No items. and exits 0.
     A query of whole ids and task numbers lists the items they name and reports missing or ambiguous names on stderr.
     In a word search, every word must match the same item. A task number can also match an item that refers to the task by id.
     Date and number filters also take <, <=, > and >=.
@@ -6635,19 +6657,19 @@ itemKeysJSON:
     replaced_by
 itemLine:
     (no date)
-     
-     (invalid)
-    checkbox
-     [
-    ]
-     (replaced)
-     (test)
+    entry
     (no topic)
-      
-    :
     record
     \n
-    …
+    ...
+     
+    [invalid]
+    checkbox
+    [
+    ]
+    [replaced]
+    [test]
+      
 itemNamed:
     page
 ixCommit:
@@ -8567,10 +8589,6 @@ printFindJSON:
     }
     ],"totals":
     ,"sync_stop":
-printFindText:
-    \n
-     \t
-        
 printFolders:
      (
     )
@@ -12866,7 +12884,7 @@ Find records, pages, entries and checkboxes.
 Options
   --date <when> — Filter by day, inclusive day range (start..end), month, quarter or year.
   --part record|page|entry|checkbox (repeatable) — Include items of the specified parts.
-  --kind <kind> (repeatable) — Include items of the specified store kinds.
+  --kind <kind> (repeatable) — Include items of the specified store kinds. With --kind task, a task's entries appear as entry rows.
   --topic <node> — Match the node or its descendants via the main topic, also or detail.
   --state <state> — Match a store state or a category such as open or done.
   --where <filter> (repeatable) — Require every filter to match. Use key=value, key!=value, key:none or key:pending.
@@ -12874,8 +12892,10 @@ Options
   --sum <field> (repeatable) — Add overall and per-group totals for a declared number field.
   --all-words — Require every word to match the same item, including ids and task numbers.
   --json — Print one JSON document.
-  --text — Include the full text with each result.
+  --text — Include the full text with each result. The summary line shows at most 200 characters of text.
   --test — Show only records marked as written for testing.
+
+With no matches, text output says No items. and exits 0.
 
 A query of whole ids and task numbers lists the items they name and reports missing or ambiguous names on stderr.
 

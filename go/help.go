@@ -72,7 +72,7 @@ var helpTable = []helpEntry{
 		Options: []helpOption{
 			helpRange,
 			{Name: "--part", Value: "record|page|entry|checkbox", Repeat: true, Explain: "Include items of the specified parts."},
-			{Name: "--kind", Value: "<kind>", Repeat: true, Explain: "Include items of the specified store kinds."},
+			{Name: "--kind", Value: "<kind>", Repeat: true, Explain: "Include items of the specified store kinds. With --kind task, a task's entries appear as entry rows."},
 			{Name: "--topic", Value: "<node>", Explain: "Match the node or its descendants via the main topic, also or detail."},
 			{Name: "--state", Value: "<state>", Explain: "Match a store state or a category such as open or done."},
 			{Name: "--where", Value: "<filter>", Repeat: true, Explain: "Require every filter to match. Use key=value, key!=value, key:none or key:pending."},
@@ -80,10 +80,11 @@ var helpTable = []helpEntry{
 			{Name: "--sum", Value: "<field>", Repeat: true, Explain: "Add overall and per-group totals for a declared number field."},
 			{Name: "--all-words", Explain: "Require every word to match the same item, including ids and task numbers."},
 			{Name: "--json", Explain: "Print one JSON document."},
-			{Name: "--text", Explain: "Include the full text with each result."},
+			{Name: "--text", Explain: "Include the full text with each result. The summary line shows at most 200 characters of text."},
 			{Name: "--test", Explain: "Show only records marked as written for testing."},
 		},
 		Notes: []string{
+			"With no matches, text output says No items. and exits 0.",
 			"A query of whole ids and task numbers lists the items they name and reports missing or ambiguous names on stderr.",
 			"In a word search, every word must match the same item. A task number can also match an item that refers to the task by id.",
 			"Date and number filters also take <, <=, > and >=.",
