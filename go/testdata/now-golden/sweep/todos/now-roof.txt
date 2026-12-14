@@ -3,7 +3,6 @@ roof  The roof and the gutters.  [under house]
 
 Decisions in force (1)
   2026-11-10  Work on the house is planned a season ahead.  [from house]  20261110-093000-nas-b001
-      Work on the house is planned a season ahead.
 
 Open tasks (6)
   2026-11-10  Clean the gutters  20261110-100000-nas-c001

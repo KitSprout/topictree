@@ -2,7 +2,6 @@ network  Routers, switches, Wi-Fi and VPN.  [area]
 
 Decisions in force (1)
   2026-11-14  Back up the NAS every night to the second pool and weekly off site.  [also: nas-backup]  20261114-203000-nas-b002
-      Back up the NAS every night to the second pool and weekly off site.
 
 Open tasks (1)
   2026-11-13  Measure the signal in the office  [wifi-mesh]  20261113-090000-mac-c005

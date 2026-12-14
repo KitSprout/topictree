@@ -4,19 +4,13 @@ nas  The NAS in the office, with the old one's history.  [under home]  [was: old
 
 Decisions in force (6)
   2026-11-03  Try the new backup tool on a copy.  [test]  20261103-090008-nas-0008
-      Try the new backup tool on a copy.
   2026-11-03  Keep two copies of every share.  20261103-090009-nas-0009
-      Keep two copies of every share.
       amended by 20261104-090010-nas-000a
   2026-11-04  Keep three copies of the photos share.  20261104-090010-nas-000a
-      Keep three copies of the photos share.
       (amends 20261103-090009-nas-0009)
   2026-11-05  Never spin the disks down.  20261105-090012-nas-000c
-      Never spin the disks down.
   2026-11-05  Spin the disks down after an hour idle.  20261105-090013-nas-000d
-      Spin the disks down after an hour idle.
   (no date)   Label every disk.  20261106-090014-nas-000e
-      Label every disk.
 
 Open tasks (4)
   2026-11-07  Ask the vendor about the fan  [waiting]  20261107-090015-nas-000f

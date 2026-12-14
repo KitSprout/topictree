@@ -3,7 +3,6 @@ hardware  Boards and parts.  [group]
 
 Decisions in force (1)
   2026-11-11  Sample the IMU at 200 Hz.  [sensor]  20261111-090001-nas-0001
-      Sample the IMU at 200 Hz.
 
 Open tasks (2)
   2026-11-12  Solder the header  [sensor]  20261112-090002-nas-0002

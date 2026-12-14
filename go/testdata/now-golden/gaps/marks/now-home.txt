@@ -3,9 +3,7 @@ home  The house.  [area]
 
 Decisions in force (2)
   2026-11-14  Run the pump at 45 degrees.  [pump]  20261114-090002-nas-0002
-      Run the pump at 45 degrees.
   2026-11-20  Defrost before seven.  [pump]  20261120-090004-nas-0004
-      Defrost before seven.
 
 Open tasks (7)
   2026-11-16  Wait for the part  [pump]  [owner: partner]  [waiting]  20261116-090007-nas-0007

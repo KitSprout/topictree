@@ -359,7 +359,9 @@ func renderNowTopicText(w io.Writer, v nowTopic, budget int, say func(format str
 		if d.NewerThanPage {
 			item.marks = append(item.marks, "[newer than the page]")
 		}
-		item.details = append(item.details, shownText(d.Statement))
+		if statement := shownText(d.Statement); statement != nowSingleLine(d.Row.Title) {
+			item.details = append(item.details, statement)
+		}
 		if d.Amends != "" {
 			item.details = append(item.details, "(amends "+d.Amends+")")
 		}

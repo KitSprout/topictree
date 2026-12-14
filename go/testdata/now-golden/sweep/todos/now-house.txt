@@ -3,7 +3,6 @@ house  The house and what is in it.  [area]
 
 Decisions in force (1)
   2026-11-10  Work on the house is planned a season ahead.  20261110-093000-nas-b001
-      Work on the house is planned a season ahead.
 
 Open tasks (6)
   2026-11-10  Clean the gutters  [roof]  20261110-100000-nas-c001

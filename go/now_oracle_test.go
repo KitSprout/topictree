@@ -418,8 +418,11 @@ func (o *nowOracle) rows(rows []nowOracleRow, depth int) {
 			}
 		}
 		if r.Statement != nil {
-			for _, line := range strings.Split(shownText(*r.Statement), "\n") {
-				o.line(pad + line)
+			statement := shownText(*r.Statement)
+			if statement != title {
+				for _, line := range strings.Split(statement, "\n") {
+					o.line(pad + line)
+				}
 			}
 			if r.amendmentTarget != "" {
 				o.line(pad + "(amends " + r.amendmentTarget + ")")
