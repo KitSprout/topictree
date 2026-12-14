@@ -481,6 +481,8 @@ func TestFindEntryHead(t *testing.T) {
 	c := findStore(t)
 	for _, tc := range []struct{ start, line, want string }{
 		{"- {date} {title}", "- 2026-11-11 Moved from 2026-11-11", "Moved from 2026-11-11"},
+		{"- {date} to {date} {title}", "- 2026-11-11 to 2026-11-11 Worked on site", "to 2026-11-11 Worked on site"},
+		{"- {date} to {date} {title}", "- 2026-11-11 to 2026-11-12—missing space", "to 2026-11-12—missing space"},
 		{"### {time} {date} {title}", "### 12:30 2026-11-11 Measured the load", "12:30 Measured the load"},
 		{"### {time} {title}", "### 09:00 Morning", "09:00 Morning"},
 		{"- {date} {hour} {title}", "- 2026-11-11 0.5 Reviewed", "0.5 Reviewed"},

@@ -181,3 +181,53 @@ func TestLogTerminal(t *testing.T) {
 		}
 	}
 }
+
+func TestLogAndFindEntryWithTwoDates(t *testing.T) {
+	const taskID = "20261110-110000-nas-c001"
+	const date = "2026-11-11"
+	const entryID = taskID + "/" + date + "/1"
+	const detail = "to 2026-11-12 Worked on site."
+	dir := storeIn(t, map[string]string{
+		settingsFile: head3 + folders3 + `  'tasks/': {kind: task}
+kinds:
+  task:
+    entries:
+      - upper: '## Log'
+        start: '- {date} to {date} {title}'
+`,
+		"lists/area.md": "- site: Site work.\n",
+		"tasks/2026-11-10 Site work.md": `---
+id: ` + taskID + `
+topic: site
+---
+# Site work
+
+## Log
+- ` + date + " " + detail + "\n",
+	})
+	nowGoldenEnv(t, dir)
+
+	for _, tc := range []struct {
+		name string
+		run  func()
+		want string
+	}{
+		{"log", func() { cmdLog([]string{"site"}) },
+			date + "  entry  Site work  " + entryID + "\n    " + detail + "\n    task " + taskID + "\n"},
+		{"find", func() { cmdFind([]string{"--kind", "task", "--part", "entry", "--topic", "site"}) },
+			date + "  entry  site  " + detail + "  " + entryID + "\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, errOut := captureStd(t)
+			oldState := st
+			t.Cleanup(func() { st = oldState })
+			st = &State{copy: dir, ready: true}
+			if stop := stopsWith(tc.run); stop != "" || errOut.Len() != 0 {
+				t.Fatalf("%s stop = %q, stderr = %q", tc.name, stop, errOut)
+			}
+			if got := out.String(); got != tc.want {
+				t.Errorf("%s output:\n got %q\nwant %q", tc.name, got, tc.want)
+			}
+		})
+	}
+}

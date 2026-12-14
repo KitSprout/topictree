@@ -3226,8 +3226,6 @@ cmdLog:
     corrected by 
     , 
       
-    serial
-    value
      
     entry
     [its closing entry]

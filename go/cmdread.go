@@ -355,12 +355,7 @@ func cmdLog(args []string) {
 			main = append(main, r.ID)
 			rows = append(rows, logRow{[]string{dated(r), it.Kind, strings.Join(main, "  ")}, details})
 		case it.Part == "page" && it.Todo:
-			var number string
-			for _, fv := range it.Fields {
-				if fv != nil && fv.Field.Type == "serial" && fv.State == "value" {
-					number = fv.One
-				}
-			}
+			number := numberOf(sto.Settings, it.Page)
 			title := strings.TrimSpace(number + " " + shownText(it.Head))
 			closing := closingEntry(sto.Settings, it.Page)
 			for _, x := range it.Page.items {

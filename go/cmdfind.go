@@ -588,7 +588,7 @@ func itemLine(it *Item, first, number string) []string {
 }
 
 // findEntryHead drops the original line's structural Markdown marker and the
-// date captured by the matched template. Captured title and field text stays.
+// first date capture, which supplies the item's date.
 func findEntryHead(line string, tmpl *lineTemplate, invalid bool) string {
 	holders, pattern := tmpl.holders, tmpl.full
 	if invalid {
@@ -608,14 +608,15 @@ func findEntryHead(line string, tmpl *lineTemplate, invalid bool) string {
 	if len(match) > 2 && match[2] >= 0 && match[2] < prefix {
 		prefix = 0
 	}
-	for i := len(holders) - 1; i >= 0; i-- {
-		if holders[i] == "date" {
+	for i, name := range holders {
+		if name == "date" {
 			start, end := match[2*i+2], match[2*i+3]
 			left, right := line[:start], line[end:]
 			if strings.HasPrefix(right, " ") || strings.HasPrefix(right, "\t") {
 				left = strings.TrimRight(left, " \t")
 			}
 			line = left + right
+			break
 		}
 	}
 	return strings.TrimSpace(line[prefix:])
