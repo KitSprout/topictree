@@ -302,104 +302,106 @@ func cmdLog(args []string) {
 	sto := openReadNamed(pos[0])
 	c := sto.Cat
 	node := nodeOrDie(c, pos[0], std.out)
-	var lines []string
+	type logRow struct {
+		main    []string // date, kind, and the free field ending in the item's id
+		details []string
+	}
+	var rows []logRow
 	for _, it := range c.Items {
-		r := it.Rec
-		k := it.Kind
-		if k != "note" && k != "fix" && k != "change" {
-			continue
-		}
 		mark, ok := matched(it, node)
 		if !ok {
 			continue
 		}
-		s := "- " + r.ID + "  " + dated(r) + "  " + k
-		text := r.Body
-		switch k {
-		case "fix":
-			s += " of " + r.one["ref"]
-			text = r.summaryLine()
-		case "change":
-			s += " " + r.one["page"]
-			if r.one["op"] == "removed" {
-				s += " (removed)"
-			}
-		}
-		if mark != "" {
-			s += "  " + mark
-		}
-		if r.Test {
-			s += "  [test]"
-		}
-		if r.Session != "" {
-			s += "  [session " + r.Session + "]"
-		}
-		if r.Job != "" {
-			s += "  [job " + r.Job + "]"
-		}
-		if f := c.fixedBy[r.ID]; len(f) > 0 {
-			s += "  (corrected by " + strings.Join(f, ", ") + ")"
-		}
-		lines = append(lines, s+"\n"+indent(shownText(text), "  "))
-	}
-	// The entries of task pages stand where progress records stood, by
-	// their date.
-	type dl struct {
-		date, line string
-	}
-	var all3 []dl
-	for i, it := range c.Items {
-		_ = i
 		switch {
-		case it.Rec != nil && contains([]string{"note", "fix", "change"}, it.Kind):
-			if _, ok := matched(it, node); !ok {
-				continue
+		case it.Rec != nil && (it.Kind == "note" || it.Kind == "fix" || it.Kind == "change"):
+			r := it.Rec
+			var main []string
+			var details []string
+			if r.Body != "" {
+				details = append(details, shownText(r.Body))
 			}
-			all3 = append(all3, dl{dated(it.Rec), ""})
+			switch it.Kind {
+			case "fix":
+				details = append(details, "fixes "+r.one["ref"])
+			case "change":
+				main = append(main, r.one["page"])
+				if r.one["op"] == "removed" {
+					main = append(main, "[removed]")
+				}
+			}
+			if mark != "" {
+				main = append(main, mark)
+			}
+			if r.Test {
+				main = append(main, "[test]")
+			}
+			if r.Session != "" {
+				main = append(main, "[session "+r.Session+"]")
+			}
+			if r.Job != "" {
+				main = append(main, "[job "+r.Job+"]")
+			}
+			if fixes := c.fixedBy[r.ID]; len(fixes) > 0 {
+				details = append(details, "corrected by "+strings.Join(fixes, ", "))
+			}
+			main = append(main, r.ID)
+			rows = append(rows, logRow{[]string{dated(r), it.Kind, strings.Join(main, "  ")}, details})
 		case it.Part == "page" && it.Todo:
-			if _, ok := matched(it, node); !ok {
-				continue
+			var number string
+			for _, fv := range it.Fields {
+				if fv != nil && fv.Field.Type == "serial" && fv.State == "value" {
+					number = fv.One
+				}
 			}
+			title := strings.TrimSpace(number + " " + shownText(it.Head))
+			closing := closingEntry(sto.Settings, it.Page)
 			for _, x := range it.Page.items {
 				if x.Part != "entry" {
 					continue
 				}
-				lead := it.ID
-				for _, fv := range it.Fields {
-					if fv != nil && fv.Field.Type == "serial" && fv.State == "value" {
-						lead = fv.One
-					}
+				var main, details []string
+				if title != "" {
+					main = append(main, title)
 				}
-				s := "- " + x.ID + "  " + x.Date + "  entry of task " + lead + " " + shownText(it.Head)
-				if closingEntry(sto.Settings, it.Page) == x {
-					s += "  (its closing entry)"
+				if closing == x {
+					main = append(main, "[its closing entry]")
 				}
-				all3 = append(all3, dl{x.Date, s + "\n" + indent(shownText(x.Head), "  ")})
+				if head := shownText(findEntryHead(x.Head, x.entryStart, x.Invalid)); head != "" {
+					details = append(details, head)
+				}
+				if number == "" && it.ID != "" {
+					details = append(details, "task "+it.ID)
+				}
+				main = append(main, shownID(x))
+				rows = append(rows, logRow{[]string{datedText(x.Date), "entry", strings.Join(main, "  ")}, details})
 			}
 		}
 	}
-	// the records' lines as built above, in their order, then all by date
-	ri := 0
-	for i := range all3 {
-		if all3[i].line == "" && ri < len(lines) {
-			all3[i].line = lines[ri]
-			ri++
-		}
+	// Task entries and records share the same date order.
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].main[0] < rows[j].main[0] })
+	older := 0
+	if n := 30; !all && len(rows) > n {
+		older = len(rows) - n
+		rows = rows[older:]
 	}
-	sort.SliceStable(all3, func(i, j int) bool { return all3[i].date < all3[j].date })
-	lines = lines[:0]
-	for _, x := range all3 {
-		if x.line != "" {
-			lines = append(lines, x.line)
-		}
-	}
-	if n := 30; !all && len(lines) > n {
-		lines = append([]string{fmt.Sprintf("(%d older entries not shown; topictree log %s --all shows them)", len(lines)-n, node.Name)}, lines[len(lines)-n:]...)
-	}
-	if len(lines) == 0 {
+	if len(rows) == 0 {
 		say("No notes, progress, fixes or page check-ins for %s.", node.Name)
-	} else {
-		fmt.Fprintln(std.out, strings.Join(lines, "\n"))
+	}
+	fields := make([][]string, len(rows))
+	for i, row := range rows {
+		fields[i] = row.main
+	}
+	l := layoutOf(std.out)
+	for i, line := range columns(fields) {
+		fmt.Fprintln(std.out, l.mainLine(line))
+		for _, detail := range rows[i].details {
+			for line := range strings.SplitSeq(detail, "\n") {
+				fmt.Fprintln(std.out, strings.TrimRight("    "+line, " "))
+			}
+		}
+	}
+	if older > 0 {
+		say("%d older not shown: topictree log %s --all", older, node.Name)
 	}
 	st.pagesNote(std.out)
 }

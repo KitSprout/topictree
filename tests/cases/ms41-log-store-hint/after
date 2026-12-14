@@ -1,0 +1,4 @@
+set -e
+. "$(dirname "$0")/../../stores-lib.sh"
+sh "$TT" log --store main garden --all >"$R/all.out"
+grep -Fx '2026-11-19  note  20261119-090000-nas-0001' "$R/all.out"
