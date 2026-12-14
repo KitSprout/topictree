@@ -4058,9 +4058,6 @@ confirmedPath:
     confirmed-commands
 confirmedVar:
     TOPICTREE_CONFIRMED
-consoleNotRestored:
-    console
-    restore mode=%#x err=%s
 continuation:
     -
     - 
@@ -12734,7 +12731,7 @@ store.go: crypto/sha256 encoding/hex fmt io sort strings
 stores.go: bytes crypto/sha256 encoding/hex encoding/json errors fmt os os/exec path/filepath regexp runtime slices sort strings time topictree/internal/atomicfile topictree/internal/userconf
 sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
-term.go: fmt golang.org/x/term golang.org/x/text/width io os reflect strings sync unicode unicode/utf8
+term.go: golang.org/x/term golang.org/x/text/width io os reflect strings sync unicode unicode/utf8
 term_other.go: os
 term_windows.go: golang.org/x/sys/windows os
 totals.go: fmt io math/big sort strconv strings time

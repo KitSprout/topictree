@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"io"
 	"os"
 	"reflect"
@@ -47,13 +46,14 @@ var consoleBack = func() {}
 // layoutOf is the layout of the writer a renderer writes to: the one read for
 // it, or the plain layout for any other writer (a buffer, io.Discard, a file
 // a test made). say points at stderr under --json, so it gets stderr's. A
-// writer whose type cannot be compared has no identity to match: plain.
+// writer whose value cannot be compared (a slice, or a struct holding one,
+// even behind an interface) has no identity to match: plain.
 func layoutOf(w io.Writer) layout {
-	if w == nil || !reflect.TypeOf(w).Comparable() {
+	if w == nil || !reflect.ValueOf(w).Comparable() {
 		return layout{}
 	}
 	for _, s := range streams {
-		if s.w == w {
+		if s.w != nil && reflect.ValueOf(s.w).Comparable() && s.w == w {
 			return s.l
 		}
 	}
@@ -81,14 +81,6 @@ func readLayouts() (restore func()) {
 		streams = append(streams, stream{w, l})
 	}
 	return consoleBack
-}
-
-// consoleNotRestored notes in the debug log that the console's mode could not
-// be put back. It prints nothing of its own, so the call's output and exit
-// status stay as they are (a debug log that cannot be written says so, as for
-// any line).
-func consoleNotRestored(mode uint32, err error) {
-	debugLine("console", fmt.Sprintf("restore mode=%#x err=%s", mode, debugJSON(err.Error())))
 }
 
 // readLayout is f's layout; vt says whether its console shows escape
@@ -227,12 +219,13 @@ func cut(s string, n int) string {
 
 // wrap breaks text at its spaces into lines of at most cols cells by
 // cutCells, each line after the first starting with indent spaces (a hanging
-// indent, cut down to leave a line after the first at least two cells, the
-// room of a wide character); a word longer than a line is broken where the
-// line ends, never inside a cluster, and a character wider than the line
-// goes on a line of its own. Tabs become spaces, and the spaces at a break
-// are dropped. With no width (cols 0 or less, as off a terminal) the text is
-// left as it is.
+// indent, cut down to leave a line after the first at least two cells, and
+// further on a line whose cluster needs more). A word longer than a line is
+// broken where the line ends, never inside a cluster; a cluster wider than
+// the whole line is broken between its characters, and a character wider than
+// the line goes on a line of its own. Tabs become spaces, and the spaces at a
+// break are dropped. With no width (cols 0 or less, as off a terminal) the
+// text is left as it is.
 func wrap(text string, cols, indent int) string {
 	if cols <= 0 {
 		return text
@@ -240,7 +233,12 @@ func wrap(text string, cols, indent int) string {
 	indent = min(max(indent, 0), max(cols-2, 0))
 	next := cols - indent // the room on a line after the first
 	var lines []string
+	var taken []int                  // the cells each line takes
 	line, used, fresh := "", 0, true // fresh: the line holds nothing yet
+	flush := func() {
+		lines, taken = append(lines, line), append(taken, used)
+		line, used, fresh = "", 0, true
+	}
 	for _, w := range strings.Split(strings.ReplaceAll(text, "\t", " "), " ") {
 		room := cols
 		if len(lines) > 0 {
@@ -252,21 +250,30 @@ func wrap(text string, cols, indent int) string {
 				line, used = line+" "+w, used+1+n
 				continue
 			}
-			lines = append(lines, line)
-			line, used, fresh, room = "", 0, true, next
+			flush()
+			room = next
 		}
 		if w == "" && len(lines) > 0 {
 			continue
 		}
 		if n > room {
-			// Broken where each line ends, every character read once; one
-			// wider than the line is taken on a line of its own.
-			start := 0
+			// Broken where each line ends, every character read once; a
+			// cluster wider than the whole line is taken a character at a
+			// time, and one character wider than the line on its own line.
+			start, wide := 0, 0 // wide: the end of a cluster taken a character at a time
 			n = 0
 			for i := 0; i < len(w); {
-				end, c := cluster(w, i)
+				var end, c int
+				if i < wide {
+					r, size := utf8.DecodeRuneInString(w[i:])
+					end, c = i+size, runeCells(r, size, true)
+				} else if end, c = cluster(w, i); c > cols {
+					wide = end
+					continue
+				}
 				if c > 0 && n+c > room && i > start {
-					lines = append(lines, w[start:i])
+					line, used = w[start:i], n
+					flush()
 					start, n, room = i, 0, next
 				}
 				n, i = n+c, end
@@ -276,16 +283,23 @@ func wrap(text string, cols, indent int) string {
 		line, used, fresh = w, n, false
 	}
 	if !fresh || len(lines) == 0 {
-		lines = append(lines, line) // the last line, when it holds anything
+		lines, taken = append(lines, line), append(taken, used) // the last line, when it holds anything
 	}
-	return strings.Join(lines, "\n"+strings.Repeat(" ", indent))
+	var b strings.Builder
+	for i, l := range lines {
+		if i > 0 {
+			b.WriteString("\n" + strings.Repeat(" ", min(indent, max(cols-taken[i], 0))))
+		}
+		b.WriteString(l)
+	}
+	return b.String()
 }
 
 // columns lays out rows whose last field is free: the fields before it are
 // padded by cells to the widest in their column, two spaces apart (a row with
 // fewer as if the missing ones were empty), and the free field follows two
-// spaces after them, left as it is. A line has no trailing spaces, and a row
-// holding only its free field prints it alone.
+// spaces after them, left as it is. No line ends in spaces, and a row holding
+// only its free field prints it alone.
 func columns(rows [][]string) []string {
 	var widths []int
 	for _, r := range rows {
@@ -299,7 +313,7 @@ func columns(rows [][]string) []string {
 	var out []string
 	for _, r := range rows {
 		if len(r) <= 1 {
-			out = append(out, strings.Join(r, ""))
+			out = append(out, strings.TrimRight(strings.Join(r, ""), " "))
 			continue
 		}
 		var b strings.Builder
@@ -310,11 +324,7 @@ func columns(rows [][]string) []string {
 			}
 			b.WriteString(f + strings.Repeat(" ", w-cells(f)) + "  ")
 		}
-		line := b.String() + r[len(r)-1]
-		if r[len(r)-1] == "" {
-			line = strings.TrimRight(line, " ")
-		}
-		out = append(out, line)
+		out = append(out, strings.TrimRight(b.String()+r[len(r)-1], " "))
 	}
 	return out
 }

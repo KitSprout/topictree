@@ -172,6 +172,14 @@ func TestTermWrap(t *testing.T) {
 		{"abc ", 3, 0, "abc"},
 		{"abc ", 10, 0, "abc "},
 		{"", 5, 2, ""},
+		// A cluster wider than a line after the first but not than the whole
+		// line takes less indent; one wider than the whole line is broken
+		// between its characters.
+		{"a " + termSpacing + "\u093e", 3, 1, "a\n" + termSpacing + "\u093e"},
+		{"a " + termSpacing, 3, 2, "a\n " + termSpacing},
+		{termSpacing + "\u093e\u093e", 3, 0, termSpacing + "\u093e\n\u093e"},
+		{"x " + termSpacing + "\u093e\u093e", 3, 1, "x\n " + termSpacing + "\n \u093e\u093e"},
+		{"x " + termSpacing + "\u093e\u093e\u093e\u093e", 4, 1, "x\n " + termSpacing + "\u093e\n \u093e\u093e\u093e"},
 	} {
 		got := wrap(c.text, c.width, c.indent)
 		if got != c.want {
@@ -212,10 +220,10 @@ func TestTermColumns(t *testing.T) {
 		// The free field is left as it is, however long; an empty one leaves
 		// no trailing spaces.
 		{[][]string{{"a", "b", "x\ty  z "}, {"ccc", "d", ""}},
-			[]string{"a    b  x\ty  z ", "ccc  d"}},
+			[]string{"a    b  x\ty  z", "ccc  d"}},
 		// A row with fewer fixed fields is padded as if the rest were empty; a
 		// row holding only its free field prints it alone.
-		{[][]string{{"a", "bb", "t"}, {"c", "u"}, {"only free"}, {}},
+		{[][]string{{"a", "bb", "t"}, {"c", "u"}, {"only free  "}, {}},
 			[]string{"a  bb  t", "c      u", "only free", ""}},
 		// Invalid UTF-8 counts 1 a byte.
 		{[][]string{{"\xff\xff", "t"}, {"a", "u"}},
@@ -355,6 +363,12 @@ type sliceWriter []byte
 
 func (sliceWriter) Write(p []byte) (int, error) { return len(p), nil }
 
+// holderWriter is a writer whose type can be compared but whose value cannot
+// when its field holds a slice.
+type holderWriter struct{ v any }
+
+func (holderWriter) Write(p []byte) (int, error) { return len(p), nil }
+
 // A writer gets the layout read for it; any other writer, the plain one. say
 // under --json writes to stderr and gets stderr's layout.
 func TestTermLayoutOfWriter(t *testing.T) {
@@ -388,6 +402,17 @@ func TestTermLayoutOfWriter(t *testing.T) {
 	if got := layoutOf(sliceWriter{}); got != (layout{}) {
 		t.Errorf("a writer that cannot be compared: %+v", got)
 	}
+	// Nor is a writer whose value holds a slice behind an interface, whether
+	// it is asked about or was read.
+	streams = append(streams, stream{holderWriter{[]byte("x")}, outL}, stream{holderWriter{1}, errL})
+	for _, w := range []io.Writer{holderWriter{[]byte("x")}, holderWriter{[]byte("y")}} {
+		if got := layoutOf(w); got != (layout{}) {
+			t.Errorf("a writer holding a slice: %+v", got)
+		}
+	}
+	if got := layoutOf(holderWriter{1}); got != errL {
+		t.Errorf("a writer holding a number: %+v, want its layout", got)
+	}
 }
 
 // The console is put back once, however often its restore is called: by
@@ -416,20 +441,6 @@ func TestTermConsoleBackOnce(t *testing.T) {
 	readLayouts()() // read already: the same restore
 	if restored != 1 {
 		t.Errorf("restored %d times, want once", restored)
-	}
-}
-
-// A console mode that cannot be put back is noted in the debug log, and
-// nothing is printed.
-func TestTermConsoleNotRestoredIsLogged(t *testing.T) {
-	file := debugTo(t)
-	consoleNotRestored(0x7, errors.New("The handle is invalid."))
-	cs := kinds(readDebug(t, file), "console")
-	if len(cs) != 1 || cs[0].rest != `restore mode=0x7 err="The handle is invalid."` {
-		t.Errorf("console lines: %+v", cs)
-	}
-	if out, errOut := std.out.(*bytes.Buffer), std.err.(*bytes.Buffer); out.Len() != 0 || errOut.Len() != 0 {
-		t.Errorf("printed %q, on stderr %q", out, errOut)
 	}
 }
 
