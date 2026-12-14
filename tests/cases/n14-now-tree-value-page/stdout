@@ -1,12 +1,14 @@
-== storage: Disks, pools and backups.  [area]
+storage  Disks, pools and backups.  [area]
 
-Decisions in force (1):
-- 20261114-203000-nas-b002  2026-11-14  [nas-backup]
-  Back up the NAS every night to the second pool and weekly off site.
+Decisions in force (1)
+  2026-11-14  Back up the NAS every night to the second pool and weekly off site.  [nas-backup]  20261114-203000-nas-b002
+      Back up the NAS every night to the second pool and weekly off site.
 
-Open tasks (0):
+Open tasks: none
 
-Page <store>/pages/storage.md (not checked in yet). The decisions above override it.
+Pages to review: none
+
+Page <store>/pages/storage.md (not checked in yet; the decisions above override it)
 
 # Storage
 

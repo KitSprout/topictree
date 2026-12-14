@@ -1,9 +1,11 @@
 #### stdout
-== hardware: Boards and parts.  [group]
+hardware  Boards and parts.  [group]
 
-Decisions in force (0):
+Decisions in force: none
 
-Open tasks (0):
+Open tasks: none
+
+Pages to review: none
 #### stderr
 2 format problems in 1 file; topictree check lists them.
 #### say

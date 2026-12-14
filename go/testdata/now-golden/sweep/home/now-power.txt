@@ -1,11 +1,12 @@
 #### stdout
-== power: The UPS and the wiring.  [area]  (was: electric)
+power  The UPS and the wiring.  [area]  (was: electric)
 
-Decisions in force (0):
+Decisions in force: none
 
-Open tasks (1):
-- 20261111-100000-nas-c004  2026-11-11  page tasks/2026-11-11 Wait for the vendor's firmware for the UPS.md  [ups]  [monitoring]  recheck 2026-12-01 (due)
-  Wait for the vendor's firmware for the UPS
+Open tasks (1)
+  2026-11-11  Wait for the vendor's firmware for the UPS  [ups]  [recheck 2026-12-01, due]  [monitoring]  20261111-100000-nas-c004
+
+Pages to review: none
 #### stderr
 #### say
 #### exit 0

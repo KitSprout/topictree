@@ -1,34 +1,27 @@
 #### stdout
-== home: The house.  [area]
+home  The house.  [area]
 
-Decisions in force (2):
-- 20261114-090002-nas-0002  2026-11-14  [pump]
-  Run the pump at 45 degrees.
-- 20261120-090004-nas-0004  2026-11-20  [pump]
-  Defrost before seven.
+Decisions in force (2)
+  2026-11-14  Run the pump at 45 degrees.  [pump]  20261114-090002-nas-0002
+      Run the pump at 45 degrees.
+  2026-11-20  Defrost before seven.  [pump]  20261120-090004-nas-0004
+      Defrost before seven.
 
-Open tasks (8):
-- 20261116-090007-nas-0007  2026-11-16  page tasks/2026-11-16 Wait for the part.md  [pump]  [waiting]  owner: partner  blocked by 20261116-090006-nas-0006 (closed)
-  Wait for the part
-  - [ ] Measure the box  (20261116-090007-nas-0007#^size)
-- 20261117-090008-nas-0008  2026-11-17  page tasks/2026-11-17 Watch the defrost.md  [pump]  [monitoring]  owner: owner  recheck 2026-12-01 (due)
-  Watch the defrost
-  - 20261117-090009-nas-0009  2026-11-17  page tasks/2026-11-17 Watch the drain.md  [pump]  [monitoring]  recheck 2026-12-20
-    Watch the drain
-- 20261118-090010-nas-000a  2026-11-18  page tasks/2026-11-18 Wait for the defrost.md  [pump]  [waiting]  blocked by 20261117-090008-nas-0008
-  Wait for the defrost
-- 20261118-090011-nas-000b  2026-11-18  page tasks/2026-11-18 Repaint the casing.md  [pump]  [deferred]  owner: owner  recheck 2026-11-25 (due)
-  Repaint the casing
-- 20261119-090012-nas-000c  2026-11-19  page tasks/2026-11-19 Review the settings.md  [pump]  [review]  owner: partner
-  Review the settings
-  - 20261119-090013-nas-000d  2026-11-19  page tasks/2026-11-19 Review the timer.md  [pump]  [review]
-    Review the timer
+Open tasks (7)
+  2026-11-16  Wait for the part  [pump]  [owner: partner]  [waiting]  20261116-090007-nas-0007
+      blocked by 20261116-090006-nas-0006 (closed)
+      [ ] Measure the box  20261116-090007-nas-0007#^size
+  2026-11-17  Watch the defrost  [pump]  [owner: owner]  [recheck 2026-12-01, due]  [monitoring]  20261117-090008-nas-0008
+    2026-11-17  Watch the drain  [pump]  [recheck 2026-12-20]  [monitoring]  20261117-090009-nas-0009
+  2026-11-18  Wait for the defrost  [pump]  [waiting]  20261118-090010-nas-000a
+      blocked by 20261117-090008-nas-0008
+  2026-11-18  Repaint the casing  [pump]  [owner: owner]  [recheck 2026-11-25, due]  [deferred]  20261118-090011-nas-000b
+  2026-11-19  Review the settings  [pump]  [owner: partner]  [review]  20261119-090012-nas-000c
+    2026-11-19  Review the timer  [pump]  [review]  20261119-090013-nas-000d
 
-Pages to review (2):
-- 20261122-090015-nas-000f  2026-11-22  page devices/Pump valve.md  [pump]  next_review 2026-11-20 (due 13 days ago)
-  Pump valve
-- 20261122-090014-nas-000e  2026-11-22  page devices/Pump unit.md  [pump]  next_review 2026-12-03 (due today)
-  Pump unit
+Pages to review (2)
+  2026-11-22  devices/Pump valve.md  [pump]  [next_review 2026-11-20 (due 13 days ago)]  20261122-090015-nas-000f
+  2026-11-22  devices/Pump unit.md  [pump]  [next_review 2026-12-03 (due today)]  20261122-090014-nas-000e
 #### stderr
 #### say
 #### exit 0

@@ -5700,7 +5700,7 @@ helpTable:
     Show open tasks, or one topic's decisions, tasks and page.
     --json
     Print one JSON document.
-    Without a topic, tasks are grouped by state. With a topic, show its decisions in force and its open tasks.
+    Without a topic, tasks are grouped by state. With a topic, show its decisions in force, open tasks and page. See the guide for the text layout.
     With --json, print it as one JSON document with a version; notes go to standard error, and a refusal prints no document.
     topictree now
     topictree now garden --json
@@ -5848,8 +5848,11 @@ helpTable:
     Set a declared field on the topic page's change record.
     Mark the topic page's change record as written only for testing.
     Use for pages, topictree.yaml, list files, the commands file and the store's own files.
+    A topic page holds only how things are now. Start with # <Title> and the topic pointer on the next line (
+    <topic>
+    ). Then use ## What it is, ## Current setup, ## Rules and limits and ## Pitfalls. TopicTree adds the pointer if it is missing.
     The strictest route across the paths decides whether to commit and push, propose the change, or make a branch pr topictree/<id> for a pull request.
-    topictree checkin topics/garden.md --why 'Update the planting schedule'
+    topictree checkin pages/garden.md --why 'Update the planting schedule'
     fix <note id> [--set <key>=<value>]… [--test]
     Record a correction to a note.
     The correction. Its first line is the summary.
@@ -7672,27 +7675,6 @@ noteSilentStdin:
     topictree: note: stdin is open with nothing on it, so no text is read; pass </dev/null when there is no text, or the text through a quoted heredoc.\n
 noteStore:
     main
-nowBoxLines:
-      
-    - [ ] 
-      (
-    )
-nowLead:
-    (no id)
-    (no date)
-    - 
-      
-      page 
-     (closed)
-nowMarks:
-      [test]
-      [
-    ]
-      owner: 
-      recheck 
-     (due)
-      blocked by 
-     (closed)
 nowMatch.mark:
     (no topic)
     below
@@ -7704,6 +7686,8 @@ nowMatch.mark:
     [detail: 
     inherited
     [from 
+nowOwnerGroups:
+    , 
 nowPageLines:
      \t\n
     \n
@@ -7716,6 +7700,8 @@ nowPageText:
     old_as_of
       [old: as of %s, %d days]
     \n
+nowPlural:
+    s
 nowRowJSON:
     {"id":
     ,"text":
@@ -7741,8 +7727,29 @@ nowRowsJSON:
     [
     ,
     ]
-nowTopicText:
+nowSingleLine:
+    \n
+     
+nowTaskItem:
+    [test]
+    [closed]
+    [
+    ]
+    [owner: 
+    [recheck 
+    , due
+nowText.items:
     (no topic)
+    (no id)
+     
+      
+        
+    blocked by 
+     (closed)
+    [ ] 
+nowText.section:
+    : none
+    %s (%d)
 numberClash.text:
     closed-cancelled
     closed-done
@@ -7990,9 +7997,6 @@ pageSets:
     it takes none on this kind
     --set %s: '%s' is not a key --set takes on a %s page; %s. Nothing written.
     --set %s is given twice, and %s takes one value. Nothing written.
-pageTemplate:
-    \nNo page for %s yet. A page holds only how things are now, in this shape:\n  # <Title>\n  %s%s%s\n  ## What it is\n  ## Current setup\n  ## Rules and limits\n  ## Pitfalls\nWrite it at %s, then run %s %s%s.md --why '<one line>'.\n
-    topictree checkin
 pageText:
     \n
 pageTopic:
@@ -10072,23 +10076,23 @@ renderNowListJSON:
     ,"groups":[
     ]}
 renderNowListText:
-      
-    == %s (%d)\n
     deferred
-    deferred (%d): topictree find --state deferred lists them.\n
-    deferred (%d)\n== recheck due (%d)\n
-    == not due (%d): topictree find --state deferred lists them.\n
-    %s (%d)\n
+    deferred (%d): topictree find --state deferred
     first
+    topic
     (no topic)
-    waiting
+    topic 
     ready
     ready to resume
     owner
+    owner 
     no_owner
-    (no owner)
+    no owner
     blocked
     blocked by an open item
+    due
+    recheck due
+    not due (%d): topictree find --state deferred
     No open tasks.
 renderNowTopicJSON:
     null
@@ -10151,29 +10155,31 @@ renderNowTopicJSON:
     },"reviews":[
     ],"page":
 renderNowTopicText:
-    == 
-    : 
-    \n
-    !! %s is replaced by both %s; ask the user which one holds.\n
-     and 
-    \nDecisions in force (%d):\n
-    - 
       
-      [newer than the page]
-      [test]
-      (amends 
+     
+    !! %s is replaced by both %s; ask the user which one holds.
+     and 
+    Decisions in force
+    [newer than the page]
+    (amends 
     )
-      amended by 
+    amended by 
     , 
-    \nOpen tasks (%d):\n
-    \nPages to review (%d):\n
+    [
+    ]
+    Open tasks
+    Pages to review
     none
     not_plain
     \nnote: %v, so the page is not shown; tell the user.
     missing
-    \nPage %s (not checked in yet). The decisions above override it.\n
-    \nPage %s, checked in %s; since then %d decision(s) and %d note(s). The decisions above override it.\n
-    \nPage %s, checked in %s, shown with an edit that is not checked in; since then %d decision(s) and %d note(s). The decisions above override it.\n
+    Page none yet: write %s in the shape topictree help checkin shows, then run topictree checkin %s --why '<one line>'.
+    \nPage %s (not checked in yet; the decisions above override it)\n
+    , shown with an edit that is not checked in
+    \nPage %s (checked in %s%s; since then %d %s and %d %s; the decisions above override it)\n
+    decision
+    note
+    \n
     #
     Rules and limits
     Pitfalls
@@ -10181,11 +10187,13 @@ renderNowTopicText:
       [!! 
     ; each is marked [!! ...] below.\n
     ; %d of them are in the parts shown below, marked [!! ...]; read the others in the page.\n
-    !! %d line(s) of the page carry an "as of" date more than %d days old
+    lines carry
+    line carries
+    !! %d %s an "as of" date over %d days old
       [old: as of 
-    ; each is marked [old ...] below.
-    ; %d of them are in the parts shown below, marked [old ...]; read the others in the page.
-     Check those values where they are read before relying on them, then update the page and check it in.\n
+    , marked [old ...] below: check those values
+    ; %d of them are in the parts shown below, marked [old ...]; read the others in the page. Check those values
+     where they are read, then update the page and check it in.\n
     (The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)
 renewShortCommands:
     <command> … works in the primary store
@@ -12683,7 +12691,7 @@ copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strin
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 now.go: os path/filepath sort strings time
 nowjson.go: errors fmt io strconv strings
-nowtext.go: fmt io strings
+nowtext.go: fmt io slices strings
 findwhere.go: fmt math/big regexp slices strings
 format3.go: fmt go.yaml.in/yaml/v3 io os path/filepath regexp sort strings
 git.go: fmt strings time topictree/internal/gitrun
@@ -12831,7 +12839,7 @@ Show open tasks, or one topic's decisions, tasks and page.
 Options
   --json — Print one JSON document.
 
-Without a topic, tasks are grouped by state. With a topic, show its decisions in force and its open tasks.
+Without a topic, tasks are grouped by state. With a topic, show its decisions in force, open tasks and page. See the guide for the text layout.
 
 With --json, print it as one JSON document with a version; notes go to standard error, and a refusal prints no document.
 
@@ -13119,10 +13127,12 @@ Options
 
 Use for pages, topictree.yaml, list files, the commands file and the store's own files.
 
+A topic page holds only how things are now. Start with # <Title> and the topic pointer on the next line (> Read this page through topictree now <topic>: the decisions in force shown there override it.). Then use ## What it is, ## Current setup, ## Rules and limits and ## Pitfalls. TopicTree adds the pointer if it is missing.
+
 The strictest route across the paths decides whether to commit and push, propose the change, or make a branch pr topictree/<id> for a pull request.
 
 Examples
-  topictree checkin topics/garden.md --why 'Update the planting schedule'
+  topictree checkin pages/garden.md --why 'Update the planting schedule'
 
   topictree fix <note id> [--set <key>=<value>]… [--test]
 

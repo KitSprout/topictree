@@ -1,13 +1,15 @@
 #### stdout
-== power: the UPS and the mains  [area]
+power  the UPS and the mains  [area]
 
-Decisions in force (0):
+Decisions in force: none
 
-Open tasks (2):
-- 20261101-090000-nas-0a01  2026-11-01  page Projects/ups-replacement.md
-  UPS replacement
-  - [ ] Compare two models  (20261101-090000-nas-0a01/x/ba5a179e)
-    - [ ] Ask for a quote  (20261101-090000-nas-0a01/x/ab324fdb)
+Open tasks (0)
+  2026-11-01  Projects/ups-replacement.md  20261101-090000-nas-0a01
+      UPS replacement
+      [ ] Compare two models  20261101-090000-nas-0a01/x/ba5a179e
+        [ ] Ask for a quote  20261101-090000-nas-0a01/x/ab324fdb
+
+Pages to review: none
 #### stderr
 5 format problems in 3 files; topictree check lists them.
 #### say

@@ -1,45 +1,35 @@
 #### stdout
-== nas: The NAS in the office, with the old one's history.  [under home]  (was: old-nas)
+nas  The NAS in the office, with the old one's history.  [under home]  (was: old-nas)
 !! 20261104-090011-nas-000b is replaced by both 20261105-090012-nas-000c and 20261105-090013-nas-000d; ask the user which one holds.
 
-Decisions in force (6):
-- 20261103-090008-nas-0008  2026-11-03  [test]
-  Try the new backup tool on a copy.
-- 20261103-090009-nas-0009  2026-11-03
-  Keep two copies of every share.
-  amended by 20261104-090010-nas-000a
-- 20261104-090010-nas-000a  2026-11-04  (amends 20261103-090009-nas-0009)
-  Keep three copies of the photos share.
-- 20261105-090012-nas-000c  2026-11-05
-  Never spin the disks down.
-- 20261105-090013-nas-000d  2026-11-05
-  Spin the disks down after an hour idle.
-- 20261106-090014-nas-000e  (no date)
-  Label every disk.
+Decisions in force (6)
+  2026-11-03  Try the new backup tool on a copy.  [test]  20261103-090008-nas-0008
+      Try the new backup tool on a copy.
+  2026-11-03  Keep two copies of every share.  20261103-090009-nas-0009
+      Keep two copies of every share.
+      amended by 20261104-090010-nas-000a
+  2026-11-04  Keep three copies of the photos share.  20261104-090010-nas-000a
+      Keep three copies of the photos share.
+      (amends 20261103-090009-nas-0009)
+  2026-11-05  Never spin the disks down.  20261105-090012-nas-000c
+      Never spin the disks down.
+  2026-11-05  Spin the disks down after an hour idle.  20261105-090013-nas-000d
+      Spin the disks down after an hour idle.
+  (no date)   Label every disk.  20261106-090014-nas-000e
+      Label every disk.
 
-Open tasks (4):
-- 20261107-090015-nas-000f  2026-11-07  page tasks/2026-11-07 Ask the vendor.md  [waiting]
-  Ask the vendor about the fan
-- (no id)  (no date)  page tasks/Sort the cables.md
-  Sort the cables
-- 20261108-090016-nas-0010  2026-11-08  page tasks/2026-11-08 First of a loop.md
-  First of a loop
-  - 20261108-090017-nas-0011  2026-11-08  page tasks/2026-11-08 Second of a loop.md
-    Second of a loop
+Open tasks (4)
+  2026-11-07  Ask the vendor about the fan  [waiting]  20261107-090015-nas-000f
+  (no date)   Sort the cables  tasks/Sort the cables.md
+  2026-11-08  First of a loop  20261108-090016-nas-0010
+    2026-11-08  Second of a loop  20261108-090017-nas-0011
 
-Pages to review (1):
-- 20261110-090020-nas-0014  2026-11-10  page devices/NAS box.md  next_review 2026-12-02 (due 1 day ago)
-  NAS box
+Pages to review (1)
+  2026-11-10  devices/NAS box.md  [next_review 2026-12-02 (due 1 day ago)]  20261110-090020-nas-0014
 
-No page for nas yet. A page holds only how things are now, in this shape:
-  # <Title>
-  > Read this page through topictree now nas: the decisions in force shown there override it.
-  ## What it is
-  ## Current setup
-  ## Rules and limits
-  ## Pitfalls
-Write it at <store>/pages/nas.md, then run topictree checkin pages/nas.md --why '<one line>'.
+(say)
 #### stderr
 5 format problems in 5 files; topictree check lists them.
 #### say
+Page none yet: write <store>/pages/nas.md in the shape topictree help checkin shows, then run topictree checkin pages/nas.md --why '<one line>'.
 #### exit 0

@@ -1,12 +1,13 @@
 #### stdout
-== power: The UPS and the wiring.  [area]
+power  The UPS and the wiring.  [area]
 
-Decisions in force (0):
+Decisions in force: none
 
-Open tasks (2):
-- 20261101-090000-nas-0a01  2026-11-01  page Tasks/Replace the battery.md
-  Replace the battery
-  - [ ] Order the battery  (20261101-090000-nas-0a01/x/f2ef8416)
+Open tasks (1)
+  2026-11-01  Replace the battery  20261101-090000-nas-0a01
+      [ ] Order the battery  20261101-090000-nas-0a01/x/f2ef8416
+
+Pages to review: none
 #### stderr
 #### say
 #### exit 0

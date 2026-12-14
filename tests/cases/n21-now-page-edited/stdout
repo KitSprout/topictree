@@ -1,12 +1,14 @@
-== storage: Disks and pools.  [area]
+storage  Disks and pools.  [area]
 
-Decisions in force (1):
-- 20261121-090000-nas-0002  2026-11-21  [newer than the page]
-  Keep one pool for backups only.
+Decisions in force (1)
+  2026-11-21  Keep one pool for backups only.  [newer than the page]  20261121-090000-nas-0002
+      Keep one pool for backups only.
 
-Open tasks (0):
+Open tasks: none
 
-Page <store>/pages/storage.md, checked in 2026-11-20, shown with an edit that is not checked in; since then 1 decision(s) and 0 note(s). The decisions above override it.
+Pages to review: none
+
+Page <store>/pages/storage.md (checked in 2026-11-20, shown with an edit that is not checked in; since then 1 decision and 0 notes; the decisions above override it)
 
 # Storage
 > Read this page through topictree now storage: the decisions in force shown there override it.

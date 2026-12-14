@@ -1,0 +1,6 @@
+set -e
+. "$(dirname "$0")/../../stores-lib.sh"
+TT_TEST_NOW=2026-11-10T01:30:00Z sh "$TT" now --store main > "$R/early.out"
+grep -Fx 'deferred (4): topictree find --store main --state deferred' "$R/early.out"
+TT_TEST_NOW=2026-11-16T01:30:00Z sh "$TT" now --store main > "$R/due.out"
+grep -Fx 'not due (2): topictree find --store main --state deferred' "$R/due.out"

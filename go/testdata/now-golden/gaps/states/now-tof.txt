@@ -1,11 +1,13 @@
 #### stdout
-== tof: Time-of-flight sensors.  [part]
+tof  Time-of-flight sensors.  [part]
 
-Decisions in force (1):
-- 20261111-090001-nas-0001  2026-11-11  [from sensor]
-  Sample the IMU at 200 Hz.
+Decisions in force (1)
+  2026-11-11  Sample the IMU at 200 Hz.  [from sensor]  20261111-090001-nas-0001
+      Sample the IMU at 200 Hz.
 
-Open tasks (0):
+Open tasks: none
+
+Pages to review: none
 #### stderr
 #### say
 #### exit 0

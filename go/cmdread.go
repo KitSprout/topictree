@@ -491,13 +491,6 @@ func budget() int {
 	return 25000
 }
 
-// pageTemplate offers the shape of a topic's page, to be written at abs, the
-// absolute path of folder<topic>.md.
-func pageTemplate(topic, folder, abs string) string {
-	return fmt.Sprintf("\nNo page for %s yet. A page holds only how things are now, in this shape:\n  # <Title>\n  %s%s%s\n  ## What it is\n  ## Current setup\n  ## Rules and limits\n  ## Pitfalls\nWrite it at %s, then run %s %s%s.md --why '<one line>'.\n",
-		topic, pointerHead, topic, pointerTail, abs, "topictree checkin", folder, topic)
-}
-
 func section(page, heading string) string {
 	var out []string
 	in := false

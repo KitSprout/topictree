@@ -55,6 +55,13 @@ func TestNowNestedEqualsBefore(t *testing.T) {
 							t.Fatal("the generated topic is missing the ordered amendments")
 						}
 					}
+					var document []byte
+					if len(mode.args) == 0 {
+						document = nowGoldenJSON(t, dir)
+					} else {
+						document = nowGoldenTopicJSON(t, dir, mode.args[0])
+					}
+					checkNowOracle(t, got, document)
 					text := nowGoldenPart(dir, got.stdout) + "#### say\n" + nowGoldenPart(dir, got.say)
 					checkNowCompressedGolden(t, filepath.Join(goldens, store.name+"-"+mode.name+".txt.gz"), []byte(text))
 				})
@@ -169,7 +176,13 @@ func TestNowNestedLinear(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > 3*time.Second {
 		t.Errorf("rendering %d tasks in one waiting group took %v, want under 3s", len(items), elapsed)
 	}
-	if n := strings.Count(out.String(), "- "); n != len(items) {
+	n := 0
+	for line := range strings.Lines(out.String()) {
+		if strings.Contains(line, "  Task  20261120-090000-0-") {
+			n++
+		}
+	}
+	if n != len(items) {
 		t.Errorf("rendered %d tasks, want %d", n, len(items))
 	}
 }

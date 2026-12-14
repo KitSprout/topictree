@@ -84,7 +84,11 @@ func TestNowGoldenSweep(t *testing.T) {
 				got := nowGoldenRun(t, dir, c.args)
 				checkNowGoldenFile(t, filepath.Join(want, c.file), got)
 			}
-			checkNowGoldenJSON(t, filepath.Join(want, nowGoldenJSONFile), nowGoldenJSON(t, dir))
+			document := nowGoldenJSON(t, dir)
+			checkNowGoldenJSON(t, filepath.Join(want, nowGoldenJSONFile), document)
+			t.Run("oracle/now", func(t *testing.T) {
+				checkNowOracle(t, nowGoldenCapture(t, dir, nil), document)
+			})
 			docs := nowGoldenTopicJSONs(t, dir, want, calls)
 			// The second pass: the topics with a page, under a small budget.
 			t.Setenv("TT_BUDGET", nowGoldenBudget)
@@ -384,7 +388,11 @@ func nowGoldenTopicJSONs(t *testing.T, dir, want string, calls []nowGoldenCall) 
 			continue
 		}
 		file := strings.TrimSuffix(c.file, ".txt") + ".json"
-		checkNowGoldenDoc(t, filepath.Join(want, file), nowGoldenTopicJSON(t, dir, c.args[0]), checkNowTopicJSONKeys)
+		document := nowGoldenTopicJSON(t, dir, c.args[0])
+		checkNowGoldenDoc(t, filepath.Join(want, file), document, checkNowTopicJSONKeys)
+		t.Run("oracle/"+c.args[0], func(t *testing.T) {
+			checkNowOracle(t, nowGoldenCapture(t, dir, c.args), document)
+		})
 		out = append(out, nowGoldenCall{file: file})
 	}
 	return out
@@ -511,7 +519,11 @@ func TestNowGoldenGaps(t *testing.T) {
 			for _, c := range calls {
 				checkNowGoldenFile(t, filepath.Join(want, c.file), nowGoldenRun(t, dir, c.args))
 			}
-			checkNowGoldenJSON(t, filepath.Join(want, nowGoldenJSONFile), nowGoldenJSON(t, dir))
+			document := nowGoldenJSON(t, dir)
+			checkNowGoldenJSON(t, filepath.Join(want, nowGoldenJSONFile), document)
+			t.Run("oracle/now", func(t *testing.T) {
+				checkNowOracle(t, nowGoldenCapture(t, dir, nil), document)
+			})
 			calls = append(append(calls, nowGoldenCall{file: nowGoldenJSONFile}), nowGoldenTopicJSONs(t, dir, want, calls)...)
 			var cut []nowGoldenCall
 			if fx.budget != "" {

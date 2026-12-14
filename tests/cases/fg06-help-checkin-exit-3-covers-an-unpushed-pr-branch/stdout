@@ -13,9 +13,11 @@ Options
 
 Use for pages, topictree.yaml, list files, the commands file and the store's own files.
 
+A topic page holds only how things are now. Start with # <Title> and the topic pointer on the next line (> Read this page through topictree now <topic>: the decisions in force shown there override it.). Then use ## What it is, ## Current setup, ## Rules and limits and ## Pitfalls. TopicTree adds the pointer if it is missing.
+
 The strictest route across the paths decides whether to commit and push, propose the change, or make a branch pr topictree/<id> for a pull request.
 
 Examples
-  topictree checkin topics/garden.md --why 'Update the planting schedule'
+  topictree checkin pages/garden.md --why 'Update the planting schedule'
 
 Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.

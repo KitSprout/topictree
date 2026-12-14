@@ -56,7 +56,7 @@ var helpTable = []helpEntry{
 		Forms: []string{"now [<topic>] [--json]"}, Group: helpRead,
 		Summary: "Show open tasks, or one topic's decisions, tasks and page.",
 		Options: []helpOption{{Name: "--json", Explain: "Print one JSON document."}},
-		Notes: []string{"Without a topic, tasks are grouped by state. With a topic, show its decisions in force and its open tasks.",
+		Notes: []string{"Without a topic, tasks are grouped by state. With a topic, show its decisions in force, open tasks and page. See the guide for the text layout.",
 			"With --json, print it as one JSON document with a version; notes go to standard error, and a refusal prints no document."},
 		Examples: []string{"topictree now", "topictree now garden --json"},
 	},
@@ -235,9 +235,10 @@ var helpTable = []helpEntry{
 		},
 		Notes: []string{
 			"Use for pages, topictree.yaml, list files, the commands file and the store's own files.",
+			"A topic page holds only how things are now. Start with # <Title> and the topic pointer on the next line (" + pointerHead + "<topic>" + pointerTail + "). Then use ## What it is, ## Current setup, ## Rules and limits and ## Pitfalls. TopicTree adds the pointer if it is missing.",
 			"The strictest route across the paths decides whether to commit and push, propose the change, or make a branch pr topictree/<id> for a pull request.",
 		},
-		Examples: []string{"topictree checkin topics/garden.md --why 'Update the planting schedule'"},
+		Examples: []string{"topictree checkin pages/garden.md --why 'Update the planting schedule'"},
 	},
 	{
 		Forms: []string{"fix <note id> [--set <key>=<value>]… [--test]"}, Group: helpWrite,
