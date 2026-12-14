@@ -212,7 +212,7 @@ run: [claude]       # 程式與固定放在前面的參數
 - `now <topic>` 會標出主題頁裡最舊的 `as of <yyyy>-<mm>-<dd>` 日期超過 90 天的每一行，標記為 `[old: as of <date>, <n> days]`，並在上方加一行說明有幾行；只有輸出帶這些標記，不會因為日期而拒絕或詢問。
 - **頁面的複查日期。** 資料庫為頁面宣告 `next_review` 日期欄位後，`now <topic>` 會在「Pages to review」下列出該主題中已到期的頁面，最早到期的排在前面，並標出各自已到期多久。已列在「Open tasks」下的到期頁面只在該處出現一次，並加上 `[review <date>, due]` 標記。`topictree find --where 'next_review<=today'` 會列出整個資料庫裡已到期的頁面。複查完後，用 `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` 設定下次複查日期，用 `--set next_review=` 清除。
 
-在終端機上，`now` 的標題用粗體，主行最多占用比終端機寬度少一格的空間。無法讀取寬度時使用 80 格。非空的 `NO_COLOR` 或 `TERM=dumb` 會停用粗體，仍保留寬度限制。Git Bash 的 mintty、管線與檔案使用純文字版面。
+在終端機上，`now` 的標題用粗體，主行最多占用比終端機寬度少一格的空間。無法讀取寬度時使用 80 格。非空的 `NO_COLOR` 或 `TERM=dumb` 會停用粗體，仍保留寬度限制。Git Bash 的 mintty、管線與檔案使用純文字版面。名稱或路徑中的終端機控制字元和雙向文字控制字元會以 `\u202e` 等跳脫形式顯示，因此含有跳脫路徑的指令無法照原樣複製使用。
 
 ### 自訂指令
 

@@ -212,7 +212,7 @@ The store's README describes the format and how to read and write the data by ha
 - `now <topic>` marks each line of the topic page whose oldest `as of <yyyy>-<mm>-<dd>` date is more than 90 days old, `[old: as of <date>, <n> days]`, under a header line that counts them; only the output carries the marks, and nothing is refused or asked over a date.
 - **A page's review date.** When a store declares a date field named `next_review` for pages, `now <topic>` lists the topic's due pages under "Pages to review", earliest first, and shows how long each has been due. A due page already under Open tasks appears there once, with a `[review <date>, due]` mark. `topictree find --where 'next_review<=today'` lists due pages across the store. After a review, `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` sets the next date, and `--set next_review=` clears it.
 
-On a terminal, `now` makes headings bold and cuts main lines to one cell less than the terminal width. The fallback width is 80 cells. A non-empty `NO_COLOR` or `TERM=dumb` disables bold while retaining the width limit. Git Bash's mintty gets the plain layout, as do pipes and files.
+On a terminal, `now` makes headings bold and cuts main lines to one cell less than the terminal width. The fallback width is 80 cells. A non-empty `NO_COLOR` or `TERM=dumb` disables bold while retaining the width limit. Git Bash's mintty gets the plain layout, as do pipes and files. Terminal and bidirectional control characters in names and paths are shown with escapes such as `\u202e`, so a printed command with an escaped path cannot be copied as is.
 
 ### User-defined commands
 
