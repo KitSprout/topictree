@@ -800,7 +800,7 @@ func (s *State) uncommittedStop(errOut string, err error) bool {
 // a file git does not hold where the combination would put one.
 func (s *State) uncommittedAt(p string) bool {
 	return s.stop("stopped, uncommitted change in "+p,
-		p+" holds a change that is not committed, and the combination with the remote would change that file; TopicTree changed nothing and does not overwrite it. When the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why) or move the file aside; otherwise tell the user", true)
+		p+" holds a change that is not committed, and the combination with the remote would change that file; TopicTree changed nothing and does not overwrite it. When the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why); otherwise tell the user", true)
 }
 
 // pushCheck is the check before the push: every commit from r, the

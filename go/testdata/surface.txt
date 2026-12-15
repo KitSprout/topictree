@@ -1287,7 +1287,7 @@ State.renumberCommit:
     --porcelain
     --untracked-files=all
     --
-    %s holds a change that is not committed, and topictree does not write over it: check it in or move it aside first
+    %s holds a change that is not committed, and topictree does not write over it: when the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why); otherwise tell the user
     cat-file
     -p
     :
@@ -1316,7 +1316,7 @@ State.renumberHistory:
     --porcelain
     --untracked-files=all
     --
-    %s holds a change that is not committed, and topictree does not write over it: check it in or move it aside first
+    %s holds a change that is not committed, and topictree does not write over it: when the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why); otherwise tell the user
     merge-base
     this store folder's history and the remote's share no commit
     rev-list
@@ -1589,7 +1589,7 @@ State.tt:
     topictree
 State.uncommittedAt:
     stopped, uncommitted change in 
-     holds a change that is not committed, and the combination with the remote would change that file; TopicTree changed nothing and does not overwrite it. When the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why) or move the file aside; otherwise tell the user
+     holds a change that is not committed, and the combination with the remote would change that file; TopicTree changed nothing and does not overwrite it. When the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why); otherwise tell the user
 State.uncommittedStop:
     .
     stopped, the store folder could not be updated: 
