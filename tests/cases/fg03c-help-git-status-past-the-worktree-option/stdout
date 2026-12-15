@@ -24,4 +24,4 @@ The beds move a week later.
 EOF
 )" -- lists/area.md
 
-Exit 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it).
+Exit 0 done: a read shown, a worktree commit committed on the worktree's branch and not pushed, a push or merge made; 1 refused or failed, with the reason on standard error; 3 only for a commit, push or pull in the store folder, which end as a write or a sync does: written here, push pending.

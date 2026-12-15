@@ -5680,6 +5680,9 @@ helpCommandSummary:
     \n
     Other disk differences
     %s
+helpConfirmExits:
+    Exit, for a confirmed write: 
+    . A confirmed user-defined command ends with that command's own exit status (127 when it cannot start); a confirmed upgrade ends 0 or 1. discard ends 0: the proposal is dropped and nothing is written.
 helpDay:
     --date
     <yyyy>-<mm>-<dd>
@@ -5690,11 +5693,15 @@ helpDetail:
     Give a comma-separated list of detail values.
 helpDetailsFor:
     \n
+helpExits:
+    , 
+    : 
 helpFooters:
     Exit 0 shown; 1 refused or failed, with the reason on standard error.
-    Exit 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it).
+    Exit 
+    .
     Exit 0 nothing found; 1 something found, listed above, or the call refused, with the reason on standard error.
-    Exit 0 done; 1 refused or failed, or (upgrade from an assistant's shell) kept as a proposal, with the reason on standard error; 3 only for init (written here, a push from the store folder not working yet) and setup key (the key waits to be added on GitHub).
+    Exit 0 done; 1 refused or failed, with the reason on standard error.
     Exit: chat ends with the program's exit status; when it refuses, 1.
 helpGeneral:
     help options
@@ -5712,8 +5719,8 @@ helpGeneral:
     Reading commands (now, log, find, topic list, settings, check, check changes) fetch when the last fetch is more than a minute old, or at once for a topic not held yet, and take in what is a fast-forward; they never commit, push or delete.
     With check --store all, errors in local command definitions are listed once. Errors in their cwd directories appear under the affected stores.
     The child receives the remaining arguments and its exit code passes through.
-    Exit codes: 0, 1 and 3 read as the footer of each command's help says. 2 means an unexpected internal error: TopicTree prints a stack trace and stops. 128 plus n means signal n ended the call, as a shell reports it: a write held up by Ctrl-C (130), a terminate (143) or a hangup (129) gives its lock back and exits so.
     If TopicTree cannot find or start the program, it returns 127. Invalid relative program paths and symlinks in those paths are refused with exit code 1.
+    Exit codes: 0, 1 and 3 read as the footer of each command's help says. 2 means an unexpected internal error: TopicTree prints a stack trace and stops. 128 plus n means signal n ended the call, as a shell reports it: a write interrupted by Ctrl-C (130), a terminate (143) or a hangup (129) gives its lock back and exits so.
     For assistants and jobs, tracked store files named in a repository command and programs it resolves inside the store must match HEAD.
     TOPICTREE_JOB=<name> names the job that made a write (job: in the record, Job: in the commit).
     TOPICTREE_LOCK_WAIT=<seconds> sets how long a write or sync waits for the store folder's lock (30 seconds by default).
@@ -5722,13 +5729,25 @@ helpGeneral:
     topictree status --store all
 helpGit:
     Git and branches
+helpGitExits:
+    Exit 0 done: a read shown, a worktree commit committed on the worktree's branch and not pushed, a push or merge made; 1 refused or failed, with the reason on standard error; 3 only for a commit, push or pull in the store folder, which end as a write or a sync does: written here, push pending.
+helpInitExits:
+    Exit 0 done; 1 refused or failed, with the reason on standard error; 3 written here, a push from the store folder not working yet.
 helpIntro:
     topictree %s\nUse a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.\nRun topictree help <command> for details or topictree help options.
+helpKeyExits:
+    Exit 0 done; 1 refused or failed, with the reason on standard error; 3 the key waits to be added on GitHub, or was added without write access.
 helpKind:
       A store's kinds: topictree settings, with its store folder set up (topictree init).
     %s is not valid YAML, so this store's kinds cannot be read; topictree check says what is wrong.
     no kind '%s' in this store; topictree settings lists them
     \n
+helpLead:
+    -
+    |
+    [<-
+     
+    , 
 helpNames:
     --names
     <n>,…
@@ -5742,11 +5761,11 @@ helpOverviewFor:
     \n
     For every command
     --store <name>
-    selects a store after the command word.
+    Selects a store after the command word.
     --set <key>=<value>
-    sets a declared field where supported.
+    Sets a declared field where supported.
     --test
-    marks a record as written for testing where a write takes it; find --test shows only such records.
+    Marks a record as written for testing where a write takes it; find --test shows only such records.
 helpPage:
     \n
 helpParent:
@@ -5785,6 +5804,8 @@ helpSetup:
     Set up
 helpSync:
     Sync
+helpSyncExits:
+    Exit 0 done and pushed; 1 stopped, with nothing waiting to be pushed (the reason on standard error); 3 commits wait to be pushed.
 helpTable:
     now [<topic>] [--json]
     Show open tasks, or one topic's decisions, tasks and page.
@@ -5863,7 +5884,7 @@ helpTable:
     Record what was done and why.
     The note text.
     topictree add note --topic garden <<'EOF'\nMoved the seedlings outside after the last frost.\nEOF
-    add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<label>,…'] [--set <key>=<value>]… [--test]
+    add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<kind>,…'] [--set <key>=<value>]… [--test]
     Record a decision and the words it rests on.
     The decision statement followed by ## Words, ## Premises and ## Overrides.
     --replaces
@@ -5872,8 +5893,8 @@ helpTable:
     --amends
     Amend the decision named by id.
     --allow
-    '<label>,…'
-    Allow the listed refusal labels, spelled as topictree reported them when it refused, only after the user sees the refused words and agrees.
+    '<kind>,…'
+    Allow the listed refused kinds, each spelled as the refusal named it (a built-in kind, or a store pattern's label), only after the user sees the refused words and agrees.
     topictree add decision --topic garden <<'EOF'\nPut the seedlings outside after the last frost.\n\n## Words\n「Wait until the last frost before putting the seedlings outside.」\n\n## Premises\n- Seedlings can be damaged by frost.\n\n## Overrides\nNothing.\nEOF
     add task --title '<text>' [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--series <letters>] [--set state=<s>] [--set <key>=<value>]…
     Create a task page.
@@ -6241,6 +6262,8 @@ helpTree:
     --under
     <node>
     Set the parent node in the topic tree.
+helpUpgradeExits:
+    Exit 0 done; 1 refused or failed, or, from an assistant's shell or a job, kept as a proposal, with the reason on standard error.
 helpUserCommand:
     %s %s %s%s
      [args…]
@@ -6263,6 +6286,8 @@ helpWT:
     Select a TopicTree worktree by name.
 helpWrite:
     Write
+helpWriteExits:
+    0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it)
 hiddenPath:
     /
     .
@@ -12997,9 +13022,9 @@ About
   help [<command>…]   Show the overview or detailed command help.
 
 For every command
-  --store <name>       selects a store after the command word.
-  --set <key>=<value>  sets a declared field where supported.
-  --test               marks a record as written for testing where a write takes it; find --test shows only such records.
+  --store <name>       Selects a store after the command word.
+  --set <key>=<value>  Sets a declared field where supported.
+  --test               Marks a record as written for testing where a write takes it; find --test shows only such records.
 
 == detailed help
 Usage
@@ -13136,7 +13161,7 @@ Moved the seedlings outside after the last frost.
 EOF
 
 Usage
-  topictree add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<label>,…'] [--set <key>=<value>]… [--test]
+  topictree add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<kind>,…'] [--set <key>=<value>]… [--test]
 
 Record a decision and the words it rests on.
 Stdin: The decision statement followed by ## Words, ## Premises and ## Overrides.
@@ -13147,7 +13172,7 @@ Options
   --detail <d>,…                    Give a comma-separated list of detail values.
   --replaces <id>                   Replace the decision named by id.
   --amends <id>                     Amend the decision named by id.
-  --allow '<label>,…'               Allow the listed refusal labels, spelled as topictree reported them when it refused, only after the user sees the refused words and agrees.
+  --allow '<kind>,…'                Allow the listed refused kinds, each spelled as the refusal named it (a built-in kind, or a store pattern's label), only after the user sees the refused words and agrees.
   --set <key>=<value> (repeatable)  Set a declared field. Give <key>= to clear it.
   --test                            Mark the record as written only for testing.
 
@@ -13905,9 +13930,9 @@ With check --store all, errors in local command definitions are listed once. Err
 
 The child receives the remaining arguments and its exit code passes through.
 
-Exit codes: 0, 1 and 3 read as the footer of each command's help says. 2 means an unexpected internal error: TopicTree prints a stack trace and stops. 128 plus n means signal n ended the call, as a shell reports it: a write held up by Ctrl-C (130), a terminate (143) or a hangup (129) gives its lock back and exits so.
-
 If TopicTree cannot find or start the program, it returns 127. Invalid relative program paths and symlinks in those paths are refused with exit code 1.
+
+Exit codes: 0, 1 and 3 read as the footer of each command's help says. 2 means an unexpected internal error: TopicTree prints a stack trace and stops. 128 plus n means signal n ended the call, as a shell reports it: a write interrupted by Ctrl-C (130), a terminate (143) or a hangup (129) gives its lock back and exits so.
 
 For assistants and jobs, tracked store files named in a repository command and programs it resolves inside the store must match HEAD.
 
@@ -13926,8 +13951,14 @@ Examples
 read: Exit 0 shown; 1 refused or failed, with the reason on standard error.
 write: Exit 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it).
 check: Exit 0 nothing found; 1 something found, listed above, or the call refused, with the reason on standard error.
-setup: Exit 0 done; 1 refused or failed, or (upgrade from an assistant's shell) kept as a proposal, with the reason on standard error; 3 only for init (written here, a push from the store folder not working yet) and setup key (the key waits to be added on GitHub).
+setup: Exit 0 done; 1 refused or failed, with the reason on standard error.
 chat: Exit: chat ends with the program's exit status; when it refuses, 1.
+confirm <id> '<text>': Exit, for a confirmed write: 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it). A confirmed user-defined command ends with that command's own exit status (127 when it cannot start); a confirmed upgrade ends 0 or 1. discard ends 0: the proposal is dropped and nothing is written.
+sync: Exit 0 done and pushed; 1 stopped, with nothing waiting to be pushed (the reason on standard error); 3 commits wait to be pushed.
+init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]: Exit 0 done; 1 refused or failed, with the reason on standard error; 3 written here, a push from the store folder not working yet.
+upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]: Exit 0 done; 1 refused or failed, or, from an assistant's shell or a job, kept as a proposal, with the reason on standard error.
+setup key: Exit 0 done; 1 refused or failed, with the reason on standard error; 3 the key waits to be added on GitHub, or was added without write access.
+git [-w|--worktree <worktree>] status|log|show|diff|branch|fetch|commit|push|pull|merge|help: Exit 0 done: a read shown, a worktree commit committed on the worktree's branch and not pushed, a push or merge made; 1 refused or failed, with the reason on standard error; 3 only for a commit, push or pull in the store folder, which end as a write or a sync does: written here, push pending.
 
 == problems: code, whether it stops writing commands, what is wrong, how to fix it
 alias (stops writing in topictree.yaml; listed for repair in a record)

@@ -10,4 +10,4 @@ Examples
   topictree pr list
   topictree pr create garden-edits < request.md
 
-Exit 0 done; 1 refused or failed, or (upgrade from an assistant's shell) kept as a proposal, with the reason on standard error; 3 only for init (written here, a push from the store folder not working yet) and setup key (the key waits to be added on GitHub).
+Exit 0 done; 1 refused or failed, with the reason on standard error.

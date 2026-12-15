@@ -11,6 +11,7 @@ type helpEntry struct {
 	Forms                 []string
 	Group, Summary, Stdin string
 	Exit                  string // the kind of command, which says how its exit status reads (helpFooters)
+	Footer                string // the entry's own exit footer, when its exits differ from its kind's
 	Options               []helpOption
 	Notes, Examples       []string
 }
@@ -140,14 +141,14 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree add note --topic garden <<'EOF'\nMoved the seedlings outside after the last frost.\nEOF"},
 	},
 	{
-		Forms: []string{"add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<label>,…'] [--set <key>=<value>]… [--test]"}, Group: helpWrite, Exit: exitWrite,
+		Forms: []string{"add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<kind>,…'] [--set <key>=<value>]… [--test]"}, Group: helpWrite, Exit: exitWrite,
 		Summary: "Record a decision and the words it rests on.",
 		Stdin:   "The decision statement followed by ## Words, ## Premises and ## Overrides.",
 		Options: []helpOption{
 			helpTopic, helpAlso, helpDetail,
 			{Name: "--replaces", Value: "<id>", Explain: "Replace the decision named by id."},
 			{Name: "--amends", Value: "<id>", Explain: "Amend the decision named by id."},
-			{Name: "--allow", Value: "'<label>,…'", Explain: "Allow the listed refusal labels, spelled as topictree reported them when it refused, only after the user sees the refused words and agrees."},
+			{Name: "--allow", Value: "'<kind>,…'", Explain: "Allow the listed refused kinds, each spelled as the refusal named it (a built-in kind, or a store pattern's label), only after the user sees the refused words and agrees."},
 			helpSet, helpTest,
 		},
 		Examples: []string{"topictree add decision --topic garden <<'EOF'\nPut the seedlings outside after the last frost.\n\n## Words\n「Wait until the last frost before putting the seedlings outside.」\n\n## Premises\n- Seedlings can be damaged by frost.\n\n## Overrides\nNothing.\nEOF"},
@@ -333,7 +334,7 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree batch --dry-run <<'EOF'\n{\"args\": [\"entry\", \"task-2026-04-20\"], \"text\": \"Watered the seedlings.\"}\nEOF"},
 	},
 	{
-		Forms: []string{"confirm <id> '<text>'", "discard <id>"}, Group: helpProposals, Exit: exitWrite,
+		Forms: []string{"confirm <id> '<text>'", "discard <id>"}, Group: helpProposals, Exit: exitWrite, Footer: helpConfirmExits,
 		Summary:  "Confirm or drop a proposed write or user-defined command.",
 		Notes:    []string{"Run the printed confirm command once the user agrees."},
 		Examples: []string{"topictree confirm \"$proposal_id\" \"$proposal_text\"", "topictree discard \"$proposal_id\""},
@@ -394,7 +395,7 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree scan --json < draft.md"},
 	},
 	{
-		Forms: []string{"sync"}, Group: helpSync, Exit: exitWrite,
+		Forms: []string{"sync"}, Group: helpSync, Exit: exitWrite, Footer: helpSyncExits,
 		Summary:  "Fetch, combine, check and push now.",
 		Notes:    []string{"The store's sync setting in topictree.yaml selects merge or rebase. The first line names the outcome."},
 		Examples: []string{"topictree sync"},
@@ -408,7 +409,7 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree sync off", "topictree sync on"},
 	},
 	{
-		Forms: []string{"init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]"}, Group: helpSetup, Exit: exitSetup,
+		Forms: []string{"init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]"}, Group: helpSetup, Exit: exitSetup, Footer: helpInitExits,
 		Summary: "Set up a store folder on this machine and save its path.",
 		Options: []helpOption{
 			{Name: "--dir", Value: "<folder>", Explain: "Use this absolute path for the store folder. Without it, a --remote that no saved store uses is cloned into ~/topictree/<store name> unless a store is selected (--store or TT_STORE_DIR); otherwise init works on the selected or matching saved store."},
@@ -480,7 +481,7 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree usage", "topictree usage --no-names"},
 	},
 	{
-		Forms: []string{"upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]"}, Group: helpSetup, Exit: exitSetup,
+		Forms: []string{"upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]"}, Group: helpSetup, Exit: exitSetup, Footer: helpUpgradeExits,
 		Summary: "Replace this program with the latest release, or say whether one is out.",
 		Options: []helpOption{
 			{Name: "--check", Explain: "Only say whether a newer release is out. Nothing is downloaded or written."},
@@ -508,7 +509,7 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree setup claude --check", "topictree setup claude --skills"},
 	},
 	{
-		Forms: []string{"setup key"}, Group: helpSetup, Exit: exitSetup,
+		Forms: []string{"setup key"}, Group: helpSetup, Exit: exitSetup, Footer: helpKeyExits,
 		Summary:  "Set up the store folder's GitHub key.",
 		Examples: []string{"topictree setup key"},
 	},
@@ -543,7 +544,7 @@ var helpTable = []helpEntry{
 		Forms: []string{
 			"git [-w|--worktree <worktree>] status|log|show|diff|branch|fetch|commit|push|pull|merge|help", "git worktree list",
 			"git [-w|--worktree <worktree>] commit [-m|--message '<summary>'] [-- <paths>]",
-		}, Group: helpGit, Exit: exitWrite,
+		}, Group: helpGit, Exit: exitWrite, Footer: helpGitExits,
 		Summary: "Run supported Git commands in a store or worktree.",
 		Stdin:   "In the store folder without -m, the check-in reason. A worktree commit reads no stdin and refuses text put there (on Windows, text on a pipe is not seen).",
 		Options: []helpOption{
@@ -607,11 +608,25 @@ var helpExitOrder = []string{exitRead, exitWrite, exitCheck, exitSetup, exitChat
 // helpFooters are the exit lines, one per kind of command.
 var helpFooters = map[string]string{
 	exitRead:  `Exit 0 shown; 1 refused or failed, with the reason on standard error.`,
-	exitWrite: `Exit 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it).`,
+	exitWrite: `Exit ` + helpWriteExits + `.`,
 	exitCheck: `Exit 0 nothing found; 1 something found, listed above, or the call refused, with the reason on standard error.`,
-	exitSetup: `Exit 0 done; 1 refused or failed, or (upgrade from an assistant's shell) kept as a proposal, with the reason on standard error; 3 only for init (written here, a push from the store folder not working yet) and setup key (the key waits to be added on GitHub).`,
+	exitSetup: `Exit 0 done; 1 refused or failed, with the reason on standard error.`,
 	exitChat:  `Exit: chat ends with the program's exit status; when it refuses, 1.`,
 }
+
+// helpWriteExits is what a write's exits 0, 1 and 3 mean; confirm and git
+// build their own footers on it.
+const helpWriteExits = `0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it)`
+
+// The footers of the entries whose exits differ from their kind's.
+const (
+	helpGitExits     = `Exit 0 done: a read shown, a worktree commit committed on the worktree's branch and not pushed, a push or merge made; 1 refused or failed, with the reason on standard error; 3 only for a commit, push or pull in the store folder, which end as a write or a sync does: written here, push pending.`
+	helpConfirmExits = `Exit, for a confirmed write: ` + helpWriteExits + `. A confirmed user-defined command ends with that command's own exit status (127 when it cannot start); a confirmed upgrade ends 0 or 1. discard ends 0: the proposal is dropped and nothing is written.`
+	helpSyncExits    = `Exit 0 done and pushed; 1 stopped, with nothing waiting to be pushed (the reason on standard error); 3 commits wait to be pushed.`
+	helpInitExits    = `Exit 0 done; 1 refused or failed, with the reason on standard error; 3 written here, a push from the store folder not working yet.`
+	helpKeyExits     = `Exit 0 done; 1 refused or failed, with the reason on standard error; 3 the key waits to be added on GitHub, or was added without write access.`
+	helpUpgradeExits = `Exit 0 done; 1 refused or failed, or, from an assistant's shell or a job, kept as a proposal, with the reason on standard error.`
+)
 
 const helpOptionsWord = "options"
 
@@ -629,8 +644,8 @@ var helpGeneral = helpEntry{
 		"Reading commands (now, log, find, topic list, settings, check, check changes) fetch when the last fetch is more than a minute old, or at once for a topic not held yet, and take in what is a fast-forward; they never commit, push or delete.",
 		"With check --store all, errors in local command definitions are listed once. Errors in their cwd directories appear under the affected stores.",
 		"The child receives the remaining arguments and its exit code passes through.",
-		"Exit codes: 0, 1 and 3 read as the footer of each command's help says. 2 means an unexpected internal error: TopicTree prints a stack trace and stops. 128 plus n means signal n ended the call, as a shell reports it: a write held up by Ctrl-C (130), a terminate (143) or a hangup (129) gives its lock back and exits so.",
 		"If TopicTree cannot find or start the program, it returns 127. Invalid relative program paths and symlinks in those paths are refused with exit code 1.",
+		"Exit codes: 0, 1 and 3 read as the footer of each command's help says. 2 means an unexpected internal error: TopicTree prints a stack trace and stops. 128 plus n means signal n ended the call, as a shell reports it: a write interrupted by Ctrl-C (130), a terminate (143) or a hangup (129) gives its lock back and exits so.",
 		"For assistants and jobs, tracked store files named in a repository command and programs it resolves inside the store must match HEAD.",
 		"TOPICTREE_JOB=<name> names the job that made a write (job: in the record, Job: in the commit).",
 		"TOPICTREE_LOCK_WAIT=<seconds> sets how long a write or sync waits for the store folder's lock (30 seconds by default).",
@@ -770,9 +785,9 @@ func helpOverviewFor(l layout) string {
 	flush()
 	group = "For every command"
 	rows = [][]string{
-		{"--store <name>", "selects a store after the command word."},
-		{"--set <key>=<value>", "sets a declared field where supported."},
-		{"--test", "marks a record as written for testing where a write takes it; find --test shows only such records."},
+		{"--store <name>", "Selects a store after the command word."},
+		{"--set <key>=<value>", "Sets a declared field where supported."},
+		{"--test", "Marks a record as written for testing where a write takes it; find --test shows only such records."},
 	}
 	flush()
 	return out.String()
@@ -847,15 +862,71 @@ func helpDetailsFor(l layout, entries []helpEntry) string {
 // helpDetails is helpDetailsFor as a pipe, a file or an assistant gets it.
 func helpDetails(entries []helpEntry) string { return helpDetailsFor(layout{}, entries) }
 
-// helpExits are the exit footers of the entries' kinds: each distinct footer
-// once, in the order read, write, check, setup, chat. An entry of no kind
-// (help options) adds none.
-func helpExits(l layout, entries []helpEntry) []string {
-	var lines []string
-	for _, kind := range helpExitOrder {
-		if slices.ContainsFunc(entries, func(e helpEntry) bool { return e.Exit == kind }) {
-			lines = append(lines, wrap(helpFooters[kind], helpWidth(l), 0))
+// helpLead is what an entry is called in a footer's lead-in: its forms up to
+// their first argument or option (a flag straight after the command word
+// stays: check -w).
+func helpLead(e helpEntry) string {
+	var names []string
+	for _, form := range e.Forms {
+		var kept []string
+		for i, word := range strings.Fields(form) {
+			if strings.HasPrefix(word, "-") && i == 1 {
+				kept = append(kept, strings.Split(word, "|")[0])
+				break
+			}
+			if strings.ContainsAny(word[:1], "[<-") {
+				break
+			}
+			kept = append(kept, word)
 		}
+		if name := strings.Join(kept, " "); !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+// helpExits are the exit footers of the entries: for each kind in the order
+// read, write, check, setup, chat, the footer the entries of that kind share,
+// then the own footer of each entry of the kind that has one; each distinct
+// footer once. An entry of no kind (help options) adds none. When a page
+// prints more than one footer, each leads with the commands it belongs to.
+func helpExits(l layout, entries []helpEntry) []string {
+	type footer struct {
+		text  string
+		leads []string
+	}
+	var feet []*footer
+	add := func(text, lead string) {
+		for _, f := range feet {
+			if f.text == text {
+				if !slices.Contains(f.leads, lead) {
+					f.leads = append(f.leads, lead)
+				}
+				return
+			}
+		}
+		feet = append(feet, &footer{text, []string{lead}})
+	}
+	for _, kind := range helpExitOrder {
+		for _, e := range entries {
+			if e.Exit == kind && e.Footer == "" {
+				add(helpFooters[kind], helpLead(e))
+			}
+		}
+		for _, e := range entries {
+			if e.Exit == kind && e.Footer != "" {
+				add(e.Footer, helpLead(e))
+			}
+		}
+	}
+	var lines []string
+	for _, f := range feet {
+		text := f.text
+		if len(feet) > 1 {
+			text = strings.Join(f.leads, ", ") + ": " + text
+		}
+		lines = append(lines, wrap(text, helpWidth(l), 0))
 	}
 	return lines
 }

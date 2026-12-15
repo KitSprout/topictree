@@ -285,6 +285,11 @@ func surface(t *testing.T) string {
 	for _, kind := range helpExitOrder {
 		b.WriteString(kind + ": " + helpFooters[kind] + "\n")
 	}
+	for _, entry := range helpTable {
+		if entry.Footer != "" {
+			b.WriteString(entry.Forms[0] + ": " + entry.Footer + "\n")
+		}
+	}
 
 	section("problems: code, whether it stops writing commands, what is wrong, how to fix it")
 	var codes []string

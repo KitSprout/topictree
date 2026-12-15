@@ -19,5 +19,5 @@ Examples
   topictree sync off
   topictree sync on
 
-Exit 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it).
-Exit 0 done; 1 refused or failed, or (upgrade from an assistant's shell) kept as a proposal, with the reason on standard error; 3 only for init (written here, a push from the store folder not working yet) and setup key (the key waits to be added on GitHub).
+sync: Exit 0 done and pushed; 1 stopped, with nothing waiting to be pushed (the reason on standard error); 3 commits wait to be pushed.
+sync off, sync on: Exit 0 done; 1 refused or failed, with the reason on standard error.

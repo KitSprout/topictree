@@ -316,3 +316,53 @@ paths:
 		}
 	}
 }
+
+// help add <kind> measures its columns and wraps by cells: a CJK folder name
+// in the about text is two cells a character, and a name longer than 8 cells
+// sets the second column's start, which every continuation line hangs under.
+func TestHelpAddKindCJKTextAlignsByCells(t *testing.T) {
+	dir := storeIn(t, map[string]string{
+		settingsFile: head + `format: 3
+kinds:
+  journal-notes:
+    path: "{title}.md"
+    entries:
+      - start: "- {time} {title}"
+paths:
+  'Logs/日記日記日記日記日記日記/': {kind: journal-notes}
+  'tasks/': {kind: task}
+`,
+		"lists/owner.md": "- lead: The lead.\n",
+	})
+	s := loadSettings()
+	ls, ps := loadLists(s)
+	sto := &Store{Root: dir, Settings: s, Lists: ls, Problems: append(s.Problems, ps...)}
+	const name = "journal-notes"
+	var plain string
+	for _, l := range []layout{{}, {on: true, width: 40}, {on: true, width: 80}} {
+		var b strings.Builder
+		if !printKindHelp(&b, l, sto, name) {
+			t.Fatalf("no %s kind (problems %v)", name, sto.Problems)
+		}
+		if plain == "" {
+			plain = b.String()
+		} else if !slices.Equal(strings.Fields(b.String()), strings.Fields(plain)) {
+			t.Errorf("layout %+v: the words differ from the plain block's", l)
+		}
+		lines := strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")[1:]
+		stacked := l.on && l.width < 60 // a narrow terminal stacks the about text under the name
+		if len(lines) < 2 || (!stacked && !strings.HasPrefix(lines[0], "  "+name+"  ")) || !strings.Contains(b.String(), "日記") {
+			t.Fatalf("layout %+v: unexpected rows:\n%s", l, b.String())
+		}
+		for _, line := range lines[1:] {
+			if lead := len(line) - len(strings.TrimLeft(line, " ")); !stacked && lead != 2+len(name)+2 {
+				t.Errorf("layout %+v: a continuation line is indented %d, want %d: %q", l, lead, 2+len(name)+2, line)
+			}
+		}
+		for _, line := range lines {
+			if l.on && cutCells(line) > min(l.width, 100) {
+				t.Errorf("layout %+v: a line over its width in cells: %q", l, line)
+			}
+		}
+	}
+}

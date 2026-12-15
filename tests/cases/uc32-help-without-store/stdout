@@ -60,9 +60,9 @@ About
   help [<command>…]   Show the overview or detailed command help.
 
 For every command
-  --store <name>       selects a store after the command word.
-  --set <key>=<value>  sets a declared field where supported.
-  --test               marks a record as written for testing where a write takes it; find --test shows only such records.
+  --store <name>       Selects a store after the command word.
+  --set <key>=<value>  Sets a declared field where supported.
+  --test               Marks a record as written for testing where a write takes it; find --test shows only such records.
 
 Commands of this store
   No store selected. No user-defined commands to list.

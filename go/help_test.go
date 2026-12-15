@@ -150,7 +150,7 @@ topic list
 settings
 find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--all-words] [--json] [--text] [--test]
 add note --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]
-add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<label>,…'] [--set <key>=<value>]… [--test]
+add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<kind>,…'] [--set <key>=<value>]… [--test]
 add task --title '<text>' [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--series <letters>] [--set state=<s>] [--set <key>=<value>]…
 add <kind> [--title '<text>'] [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--series <letters>] [--set <key>=<value>]…
 entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close]
@@ -323,6 +323,11 @@ func TestHelpOverviewForm(t *testing.T) {
 		for _, row := range rows[name] {
 			if !strings.HasPrefix(row, "  ") || strings.HasPrefix(row, "   ") || strings.HasSuffix(row, " ") {
 				t.Errorf("%s: bad row %q", name, row)
+			}
+			if i := strings.Index(row[2:], "  "); i >= 0 {
+				if about := strings.TrimLeft(row[2+i:], " "); about != "" && about[0] >= 'a' && about[0] <= 'z' {
+					t.Errorf("%s: the about text of %q starts in lower case", name, row)
+				}
 			}
 			if c := aboutColumn(row); col < 0 {
 				col = c
@@ -652,46 +657,121 @@ func TestHelpWriteFooterKeepsTheSkillsMeanings(t *testing.T) {
 	if strings.Contains(f, "setup key") {
 		t.Errorf("the write footer holds setup key's clause: %s", f)
 	}
-	if !strings.Contains(helpFooters[exitSetup], "setup key (the key waits to be added on GitHub)") {
-		t.Errorf("the setup footer lost setup key's clause: %s", helpFooters[exitSetup])
+	if f := helpFooters[exitSetup]; f != "Exit 0 done; 1 refused or failed, with the reason on standard error." {
+		t.Errorf("the setup footer is %q: it carries no command's own clause", f)
+	}
+	if strings.Contains(helpFooters[exitSetup], "init") || strings.Contains(helpFooters[exitSetup], "upgrade") {
+		t.Errorf("the setup footer names a command: %s", helpFooters[exitSetup])
 	}
 }
 
-// A page holds the footer of each kind its entries have, once each, after the
-// entries, in the order read, write, check, setup, chat.
+// An entry whose exits differ from its kind's carries its own footer, and
+// each one says what is true of the code: the clauses are pinned here.
+func TestHelpOwnFooters(t *testing.T) {
+	want := map[string][]string{
+		"git": {"Exit 0 done: a read shown, a worktree commit committed on the worktree's branch and not pushed, a push or merge made",
+			"3 only for a commit, push or pull in the store folder, which end as a write or a sync does: written here, push pending"},
+		"confirm": {helpWriteExits, "A confirmed user-defined command ends with that command's own exit status (127 when it cannot start)",
+			"a confirmed upgrade ends 0 or 1", "discard ends 0: the proposal is dropped and nothing is written"},
+		"sync":      {"0 done and pushed", "1 stopped, with nothing waiting to be pushed (the reason on standard error)", "3 commits wait to be pushed"},
+		"init":      {"3 written here, a push from the store folder not working yet"},
+		"setup key": {"3 the key waits to be added on GitHub"},
+		"upgrade":   {"from an assistant's shell or a job, kept as a proposal"},
+	}
+	own := map[string]bool{}
+	for _, entry := range helpTable {
+		if entry.Footer == "" {
+			continue
+		}
+		key := entry.Forms[0]
+		for k := range want {
+			if strings.HasPrefix(key, k+" ") || key == k {
+				key = k
+			}
+		}
+		own[key] = true
+		clauses, ok := want[key]
+		if !ok {
+			t.Errorf("%s has an own footer that no test pins", entry.Forms[0])
+		}
+		for _, c := range clauses {
+			if !strings.Contains(entry.Footer, c) {
+				t.Errorf("the footer of %s lacks %q: %s", key, c, entry.Footer)
+			}
+		}
+		if !strings.HasPrefix(entry.Footer, "Exit") {
+			t.Errorf("the footer of %s does not begin with Exit: %s", key, entry.Footer)
+		}
+		if page := helpPage(layout{}, []helpEntry{entry}, nil); !strings.HasSuffix(page, "\n"+entry.Footer+"\n") {
+			t.Errorf("help %s does not end with its own footer, whole and without a lead-in:\n%s", key, page)
+		}
+	}
+	for k := range want {
+		if !own[k] {
+			t.Errorf("%s has no own footer", k)
+		}
+	}
+	// the kinds of the pages that used to print a foreign clause carry none
+	for _, word := range []string{"worktree", "pr", "deinit", "backup", "identity"} {
+		if out := helpPage(layout{}, helpEntries([]string{word}), nil); !strings.HasSuffix(out, "\n"+helpFooters[exitSetup]+"\n") {
+			t.Errorf("help %s does not end with the plain setup footer:\n%s", word, out)
+		}
+	}
+}
+
+// A page holds each distinct footer of its entries once, after the entries,
+// in the order read, write, check, setup, chat (an own footer after the
+// kind's shared one), and, when it holds several, each leads with the
+// commands it belongs to.
 func TestHelpFootersOncePerKindInOrder(t *testing.T) {
 	for _, c := range []struct {
 		words []string
-		kinds []string
+		lines []string // the footer lines, in order
 	}{
-		{[]string{"find"}, []string{exitRead}},
-		{[]string{"entry"}, []string{exitWrite}},
-		{[]string{"check"}, []string{exitRead, exitCheck}}, // check, then check changes
-		{[]string{"scan"}, []string{exitCheck}},
-		{[]string{"deinit"}, []string{exitSetup}},
-		{[]string{"now"}, []string{exitRead}},
-		{[]string{"check", "changes"}, []string{exitRead}},
-		{[]string{"sync"}, []string{exitWrite, exitSetup}}, // sync, then sync off and sync on
-		{[]string{"chat"}, []string{exitChat}},
-		{[]string{"update"}, []string{exitWrite}},
+		{[]string{"find"}, []string{helpFooters[exitRead]}},
+		{[]string{"entry"}, []string{helpFooters[exitWrite]}},
+		{[]string{"check"}, []string{ // check changes is a read; the rest of check are checks
+			"check changes: " + helpFooters[exitRead],
+			"check, check -w, check file, check --staged: " + helpFooters[exitCheck]}},
+		{[]string{"scan"}, []string{helpFooters[exitCheck]}},
+		{[]string{"deinit"}, []string{helpFooters[exitSetup]}},
+		{[]string{"now"}, []string{helpFooters[exitRead]}},
+		{[]string{"check", "changes"}, []string{helpFooters[exitRead]}},
+		{[]string{"sync"}, []string{"sync: " + helpSyncExits, "sync off, sync on: " + helpFooters[exitSetup]}},
+		{[]string{"chat"}, []string{helpFooters[exitChat]}},
+		{[]string{"update"}, []string{helpFooters[exitWrite]}},
+		{[]string{"git"}, []string{helpGitExits}},
+		{[]string{"confirm"}, []string{helpConfirmExits}},
+		{[]string{"init"}, []string{helpInitExits}},
+		{[]string{"upgrade"}, []string{helpUpgradeExits}},
+		{[]string{"setup", "key"}, []string{helpKeyExits}},
+		{[]string{"setup"}, []string{"setup claude: " + helpFooters[exitSetup], "setup key: " + helpKeyExits}},
+		{[]string{"worktree"}, []string{helpFooters[exitSetup]}},
+		{[]string{"pr"}, []string{helpFooters[exitSetup]}},
+		{[]string{"topic"}, []string{"topic list: " + helpFooters[exitRead], "topic add, topic update, topic rename|merge: " + helpFooters[exitWrite]}},
 	} {
 		out := helpPage(layout{}, helpEntries(c.words), nil)
-		pos := -1
-		for _, kind := range helpExitOrder {
-			n := strings.Count(out, helpFooters[kind])
-			if want := slices.Contains(c.kinds, kind); want != (n == 1) || n > 1 {
-				t.Errorf("help %v prints the %s footer %d times, want %v", c.words, kind, n, want)
+		pos := 0
+		for _, line := range c.lines {
+			if n := strings.Count(out, "\n"+line+"\n"); n != 1 {
+				t.Errorf("help %v prints %q %d times, want once:\n%s", c.words, line, n, out)
+				continue
 			}
-			if n == 1 {
-				at := strings.Index(out, helpFooters[kind])
-				if at < pos {
-					t.Errorf("help %v: the %s footer is out of order", c.words, kind)
-				}
-				pos = at
+			at := strings.Index(out, "\n"+line+"\n")
+			if at < pos {
+				t.Errorf("help %v: %q is out of order", c.words, line)
 			}
+			pos = at
 		}
-		if lastEntry := strings.LastIndex(out, "Examples\n"); pos >= 0 && lastEntry > pos {
+		if lastEntry := strings.LastIndex(out, "Examples\n"); pos > 0 && lastEntry > pos {
 			t.Errorf("help %v: a footer comes before the last entry's examples", c.words)
+		}
+		// nothing else on the page reads as a footer
+		if n := strings.Count(out, "Exit"); n != len(c.lines) {
+			t.Errorf("help %v has %d lines naming Exit, want %d:\n%s", c.words, n, len(c.lines), out)
+		}
+		if len(c.lines) == 1 && !strings.HasSuffix(out, "\n"+c.lines[0]+"\n") {
+			t.Errorf("help %v: a page with one footer ends with a lead-in or something else:\n%s", c.words, out)
 		}
 	}
 	if out := helpPage(layout{}, []helpEntry{helpGeneral}, nil); strings.Contains(out, "Exit 0") {
@@ -740,10 +820,13 @@ func TestHelpEntryHeadings(t *testing.T) {
 // when bold is on; off a terminal nothing is wrapped or styled.
 func TestHelpEntryLayouts(t *testing.T) {
 	strip := func(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "\x1b[1m", ""), "\x1b[0m", "") }
-	for _, words := range [][]string{{"find"}, {"init"}, {"update"}, {"usage"}, {"chat"}, {"check"}} {
+	for _, words := range [][]string{{"find"}, {"init"}, {"update"}, {"usage"}, {"chat"}, {"check"}, {"git"}, {"sync"}, {"confirm"}} {
 		entries := helpEntries(words)
 		plain := helpPage(layout{}, entries, nil)
 		for _, width := range []int{40, 80, 120} {
+			if words[0] == "git" && width < 60 {
+				continue // git's subcommand list is one word of 58 cells, which wrap cuts on a 40-cell terminal
+			}
 			for _, bold := range []bool{false, true} {
 				name := fmt.Sprintf("%s/width_%d/bold_%t", strings.Join(words, "_"), width, bold)
 				t.Run(name, func(t *testing.T) {
@@ -751,12 +834,16 @@ func TestHelpEntryLayouts(t *testing.T) {
 					if !bold && strings.Contains(got, "\x1b") {
 						t.Errorf("escapes with bold off:\n%q", got)
 					}
+					section := ""
 					for _, line := range strings.Split(strip(got), "\n") {
-						if strings.HasPrefix(line, "  topictree ") && !strings.HasPrefix(line, "  topictree "+words[0]) {
-							continue // an example, never wrapped
+						switch line {
+						case "Usage", "Options", "Examples":
+							section = line
 						}
-						if cutCells(line) > min(width, 100) && !isHelpExampleLine(line) {
-							t.Errorf("line over %d cells: %q", min(width, 100), line)
+						// an example's first line is never wrapped; the Usage lines,
+						// the first of a wrapped form included, are
+						if cutCells(line) > min(width, 100) && !(section == "Examples" && strings.HasPrefix(line, "  topictree ")) {
+							t.Errorf("line over %d cells in %s: %q", min(width, 100), section, line)
 						}
 						if strings.HasSuffix(line, " ") {
 							t.Errorf("line ends in a space: %q", line)
@@ -791,10 +878,19 @@ func TestHelpEntryLayouts(t *testing.T) {
 	}
 }
 
-// isHelpExampleLine says whether a line of a page is one of its examples or a
-// heredoc line: those are never wrapped.
-func isHelpExampleLine(line string) bool {
-	return strings.HasPrefix(line, "  topictree ") && strings.Contains(line, " ")
+// help options names exit 2 and 128+n once, after the two sentences about a
+// user-defined command's child and its exit 127, which stay together.
+func TestHelpOptionsExitNoteOrder(t *testing.T) {
+	notes := helpGeneral.Notes
+	child := slices.IndexFunc(notes, func(n string) bool { return strings.HasPrefix(n, "The child receives") })
+	missing := slices.IndexFunc(notes, func(n string) bool { return strings.HasPrefix(n, "If TopicTree cannot find or start the program") })
+	codes := slices.IndexFunc(notes, func(n string) bool { return strings.HasPrefix(n, "Exit codes:") })
+	if child < 0 || missing != child+1 || codes != missing+1 {
+		t.Errorf("the notes are out of order: child %d, 127 %d, exit codes %d", child, missing, codes)
+	}
+	if strings.Contains(notes[codes], "held up") || !strings.Contains(notes[codes], "a write interrupted by Ctrl-C (130)") {
+		t.Errorf("the exit note does not say interrupted: %s", notes[codes])
+	}
 }
 
 // help options names exit 2 and 128+n once.
@@ -826,18 +922,18 @@ func TestHelpNamesTheAssistantVariables(t *testing.T) {
 	}
 }
 
-// The wording fixes: --allow takes labels, the decision example ends
+// The wording fixes: --allow takes kinds, the decision example ends
 // "Nothing.", batch names the forms it takes, the overview's --test sentence
 // tells find --test apart, sync's last sentence ends in the command.
 func TestHelpWordingFixes(t *testing.T) {
 	details := helpDetails(helpTable)
-	for _, want := range []string{"--allow '<label>,…'", "refusal labels", "## Overrides\nNothing.\nEOF",
+	for _, want := range []string{"--allow '<kind>,…'", "a built-in kind, or a store pattern's label", "## Overrides\nNothing.\nEOF",
 		"Accepts " + batchHeld + ".", "To push them, run topictree sync."} {
 		if !strings.Contains(details, want) {
 			t.Errorf("the help lacks %q", want)
 		}
 	}
-	for _, not := range []string{"refusal kinds", "- None.", "Accepts add, entry, update, checkbox, fix, refile, topic and anchor", "Run topictree sync to push."} {
+	for _, not := range []string{"refusal kinds", "refusal labels", "--allow '<label>", "- None.", "Accepts add, entry, update, checkbox, fix, refile, topic and anchor", "Run topictree sync to push."} {
 		if strings.Contains(details, not) {
 			t.Errorf("the help still holds %q", not)
 		}
@@ -859,5 +955,26 @@ func TestHelpWordFirstLineIsCommandsFirstLine(t *testing.T) {
 		if first(h) != first(c) || !strings.Contains(first(h), "disk differences relative to HEAD") || strings.Contains(first(h), "(") {
 			t.Errorf("layout %+v: help deploy opens %q, commands deploy %q", l, first(h), first(c))
 		}
+	}
+}
+
+// A footer's lead-in names the commands it belongs to: forms up to their first
+// argument or option, a flag straight after the command word kept.
+func TestHelpFooterLead(t *testing.T) {
+	for form, want := range map[string]string{
+		"check [--full]":                              "check",
+		"check -w|--worktree <worktree>":              "check -w",
+		"check file <repository path> <file on disk>": "check file",
+		"check --staged [-w|--worktree <worktree>]":   "check --staged",
+		"check changes [--date <when>] [--json]":      "check changes",
+		"add note --topic <t>":                        "add note",
+		"sync off":                                    "sync off",
+	} {
+		if got := helpLead(helpEntry{Forms: []string{form}}); got != want {
+			t.Errorf("the lead of %q is %q, want %q", form, got, want)
+		}
+	}
+	if got := helpLead(helpEntry{Forms: []string{"sync off", "sync on"}}); got != "sync off, sync on" {
+		t.Errorf("the lead of sync off and sync on is %q", got)
 	}
 }
