@@ -517,6 +517,8 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 
 紀錄打開但還沒有記下任何呼叫時，它會這樣說明。
 
+指令或資料庫名稱含有全形字元時，摘要表格的數字仍會靠右對齊。
+
 **轉寄它：`topictree usage --no-names`。** 摘要裡有你的資料庫名稱、使用者定義的指令和助手的 session。加上 `--no-names`，它們改以 `store-1`、`command-1`、`session-1` 等顯示，依在紀錄中第一次出現的順序編號，同一個名稱永遠是同一個標籤，所以這段文字可以轉給別人。內建的指令字、`unknown` 和 `all` 照原樣保留。它也不會印出紀錄所在的資料夾；還沒有記下任何呼叫時，也不印設定檔的路徑（改寫成 `<the config file>`）。
 
 **清除它：`topictree usage --clear`。** 它會移除 `logs/` 裡的 `usage.log`、`topictree-debug.log`、它們的 `.1` 檔和鎖檔，並列出移除了哪些；不接受其他選項。`TOPICTREE_DEBUG=<file>` 指到的檔案絕不會移除。確實執行了的清除不寫自己的使用紀錄行；被拒絕的清除則和其他拒絕一樣寫一行。在助手的 shell 和排程工作（job）裡會被拒絕（結束碼 1）：助手可以不經詢問就執行 `topictree`，卻不能執行 `rm`，所以這個拒絕讓清除仍然受助手自己「移除檔案」的權限提示把關。這並不能阻止的事：助手可以讀兩份紀錄，也可以用它被允許執行的一般 shell 指令改動或移除它們，就像它能處理你的其他任何檔案一樣。

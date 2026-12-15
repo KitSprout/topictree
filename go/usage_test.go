@@ -109,6 +109,21 @@ func TestUsageSummaryNumbers(t *testing.T) {
 	}
 }
 
+func TestUsageSummaryColumnCells(t *testing.T) {
+	const combining = "cafe\u0301"
+	s := summarise([][]byte{
+		ul("", combining, "user", "", "", 0, 5, "", false, 0),
+		ul("", "資料整理", "user", "", "", 0, 25, "", false, 2),
+	}, false)
+	want := "Commands\n" +
+		"  command   calls  median ms  slowest ms  avg git\n" +
+		"  " + combining + "          1          5           5      0.0\n" +
+		"  資料整理      1         25          25      2.0\n"
+	if got := s.text(); !strings.Contains(got, want) {
+		t.Errorf("command columns should align in terminal cells:\n%s\nwant table:\n%s", got, want)
+	}
+}
+
 func TestUsageSummarySessions(t *testing.T) {
 	var lines [][]byte
 	at := func(i int) string { return time.Date(2026, 12, 1, 9, i, 0, 0, time.UTC).Format(time.RFC3339) }

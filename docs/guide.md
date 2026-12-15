@@ -517,6 +517,8 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 
 While the log is on and no call has been recorded yet, it says so.
 
+Numbers in the summary tables stay right-aligned when command or store names contain wide characters.
+
 **Forwarding it: `topictree usage --no-names`.** The summary names your stores, your user-defined commands and the assistant sessions. With `--no-names` it shows them as `store-1`, `command-1` and `session-1` and so on, numbered by first appearance in the log and the same name always the same label, so the text can be sent to someone else. Built-in command words, `unknown` and `all` are kept. It never prints the log's folder, nor the config file's path when no call is recorded yet (it writes `<the config file>` there).
 
 **Clearing it: `topictree usage --clear`.** It removes `usage.log`, `topictree-debug.log`, their `.1` files and their lock files in `logs/`, and names what it removed; it takes no other option. A file that `TOPICTREE_DEBUG=<file>` names is never removed. A clear that was carried out writes no usage line of its own; a refused one writes its line like any refusal. It is refused (exit 1) in an assistant's shell and in a job: an assistant may run `topictree` without a prompt but not `rm`, so the refusal keeps clearing behind the assistant's own permission prompt for removing files. What this does not prevent: an assistant can read both logs, and with the plain shell commands it is allowed to run it can change or remove them, as it can any other file of yours.
