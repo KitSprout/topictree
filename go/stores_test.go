@@ -299,9 +299,11 @@ func TestInitRenewsAStaleShortCommand(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	lines := shortCmdLines("nas")
-	if len(lines) != 1 || !strings.Contains(lines[0], "renews") {
-		t.Errorf("status lines: %q", lines)
+	var report statusReport
+	shortCmdLines(&report, "nas")
+	lines := report.lines[statusWaiting]
+	if len(lines) != 1 || lines[0].group != "set up" || !strings.Contains(lines[0].text, "renews") {
+		t.Errorf("status lines: %+v", lines)
 	}
 	resetStoreChoice(t)
 	var p initPlan
@@ -596,15 +598,14 @@ func TestStaleStatusShadowed(t *testing.T) {
 	}
 	tt := otherProgramOnPath(t, "tt")
 	ttm := otherProgramOnPath(t, "ttm")
-	lines := shortCmdLines("nas")
-	if len(lines) != 2 {
-		t.Fatalf("status lines: %q", lines)
+	var report statusReport
+	shortCmdLines(&report, "nas")
+	info, waiting := report.lines[statusInforming], report.lines[statusWaiting]
+	if len(info) != 1 || !strings.Contains(info[0].text, "is a topictree of another version, and "+tt+" on the PATH is another program, so init does not renew it; topictree works without it") {
+		t.Errorf("tt informing line: %+v", info)
 	}
-	if !strings.Contains(lines[0], "is a topictree of another version, and "+tt+" on the PATH is another program, so init does not renew it; topictree works without it") {
-		t.Errorf("tt line: %q", lines[0])
-	}
-	if !strings.Contains(lines[1], "is a topictree of another version, and "+ttm+" on the PATH is another program, so init does not renew it; choose another with topictree init --store main --cmd <word>") {
-		t.Errorf("ttm line: %q", lines[1])
+	if len(waiting) != 1 || waiting[0].group != "set up" || !strings.Contains(waiting[0].text, "is a topictree of another version, and "+ttm+" on the PATH is another program, so init does not renew it; choose another with topictree init --store main --cmd <word>") {
+		t.Errorf("ttm setup line: %+v", waiting)
 	}
 }
 

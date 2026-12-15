@@ -32,18 +32,29 @@ type asideInfo struct {
 func (s *State) asideDir() string { return s.tt("aside") }
 
 func (s *State) asides() []*asideInfo {
+	as, _ := s.readAsides()
+	return as
+}
+
+func (s *State) readAsides() ([]*asideInfo, error) {
 	if s.gitDir == "" {
-		return nil
+		return nil, nil
 	}
-	ents, _ := os.ReadDir(s.asideDir())
+	ents, err := os.ReadDir(s.asideDir())
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
 	var out []*asideInfo
 	for _, e := range ents {
-		n, err := strconv.Atoi(e.Name())
-		if err != nil || !e.IsDir() {
+		n, parseErr := strconv.Atoi(e.Name())
+		if parseErr != nil || !e.IsDir() {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(s.asideDir(), e.Name(), "info"))
-		if err != nil {
+		b, readErr := os.ReadFile(filepath.Join(s.asideDir(), e.Name(), "info"))
+		if readErr != nil {
+			if err == nil {
+				err = readErr
+			}
 			continue
 		}
 		a := &asideInfo{n: n}
@@ -61,7 +72,7 @@ func (s *State) asides() []*asideInfo {
 		out = append(out, a)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].n < out[j].n })
-	return out
+	return out, err
 }
 
 func (s *State) saveAside(a *asideInfo) error {
@@ -87,7 +98,11 @@ func (s *State) dropAside(n int) {
 
 // asideNote lists what is set aside, as status shows it.
 func (s *State) asideNote(report *statusReport) {
-	as := s.asides()
+	const label = "set aside by topictree resolve"
+	as, err := s.readAsides()
+	if err != nil {
+		report.statusLine(statusWaiting, "redo", label+": unknown")
+	}
 	if len(as) == 0 {
 		return
 	}
@@ -95,7 +110,7 @@ func (s *State) asideNote(report *statusReport) {
 	for _, a := range as {
 		rows = append(rows, []string{strconv.Itoa(a.n), escapeDisplay(strings.Join(a.paths, ", ")), statusMade(a.made)})
 	}
-	report.statusLine("set aside by topictree resolve: %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)\n%s", len(as), statusRows(rows))
+	report.statusHeading("redo", statusRows(rows), label+": %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)", len(as))
 }
 
 // asideRedone runs after a write committed these paths: where one of them has

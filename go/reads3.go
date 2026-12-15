@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -36,12 +37,16 @@ func isAncestor(a, b string) bool { return gitOK("merge-base", "--is-ancestor", 
 
 // countRange is how many commits b holds that a does not.
 func countRange(a, b string) int {
+	n, _ := readRangeCount(a, b)
+	return n
+}
+
+func readRangeCount(a, b string) (int, error) {
 	n, err := git("rev-list", "--count", a+".."+b)
 	if err != nil {
-		return 0
+		return 0, err
 	}
-	v, _ := strconv.Atoi(strings.TrimSpace(n))
-	return v
+	return strconv.Atoi(strings.TrimSpace(n))
 }
 
 // lastRemote is the remote as this store folder last saw it: the commit its
@@ -51,14 +56,32 @@ func countRange(a, b string) int {
 // no branch there; origin/<branch> only where no
 // fetch has kept one yet.
 func (s *State) lastRemote() string {
-	if exists(s.tt("remote-missing")) {
-		return ""
-	}
-	if f, _ := git("rev-parse", "-q", "--verify", s.fetchRef()); f != "" {
-		return f
-	}
-	r, _ := git("rev-parse", "-q", "--verify", s.remoteRef())
+	r, _ := s.readLastRemote()
 	return r
+}
+
+func (s *State) readLastRemote() (string, error) {
+	_, err := os.Stat(s.tt("remote-missing"))
+	if err == nil {
+		return "", nil
+	}
+	if os.IsNotExist(err) {
+		err = nil
+	}
+	f, fetchErr := optionalRef(s.fetchRef())
+	if f != "" {
+		return f, errors.Join(err, fetchErr)
+	}
+	r, remoteErr := optionalRef(s.remoteRef())
+	return r, errors.Join(err, fetchErr, remoteErr)
+}
+
+func optionalRef(ref string) (string, error) {
+	out, stderr, err := gitCmd(0, nil, "rev-parse", "-q", "--verify", ref)
+	if gitExited(err, 1) && stderr == "" {
+		err = nil
+	}
+	return strings.TrimRight(out, "\n"), err
 }
 
 // sawRemote keeps what a fetch that began at start, or a push, found the
@@ -176,30 +199,48 @@ type seen3 struct {
 }
 
 func (s *State) seen3() seen3 {
-	head, _ := git("rev-parse", "HEAD")
-	return seen3At(s.lastRemote(), head)
+	v, _ := s.readSeen3()
+	return v
+}
+
+func (s *State) readSeen3() (seen3, error) {
+	head, headErr := optionalRef("HEAD")
+	remote, remoteErr := s.readLastRemote()
+	v, err := readSeen3At(remote, head)
+	return v, errors.Join(headErr, remoteErr, err)
 }
 
 // seen3At is seen3 for two given commits: what a read validates is what it
 // places.
 func seen3At(r, head string) seen3 {
+	v, _ := readSeen3At(r, head)
+	return v
+}
+
+func readSeen3At(r, head string) (seen3, error) {
 	var v seen3
 	if r == "" || head == "" {
-		return v
+		return v, nil
 	}
 	v.remote, v.head = r, head
-	if v.n = countRange(head, r); v.n == 0 {
-		return v
+	var err error
+	if v.n, err = readRangeCount(head, r); v.n == 0 || err != nil {
+		return v, err
 	}
-	if t, err := treeSource(r); err == nil {
+	t, settingsErr := treeSource(r)
+	if settingsErr == nil {
 		if f := settingsAt(t).NewerFormat; f != "" {
 			v.newer = f
-			return v
+			return v, nil
+		}
+		// The settings loader treats a missing or unreadable file as defaults.
+		if t.files[settingsFile] != nil {
+			_, settingsErr = t.bytes(settingsFile)
 		}
 	}
-	v.own = countRange(r, head)
+	v.own, err = readRangeCount(r, head)
 	v.waiting = v.own > 0
-	return v
+	return v, errors.Join(settingsErr, err)
 }
 
 // seenSince is when a read first saw that state, kept beside the HEAD it saw
@@ -241,9 +282,16 @@ func (s *State) fetchStamp() string {
 // the refs (a newer remote format, the remote's commits not taken in), and the
 // derived state beside it.
 func (s *State) stopView3() (syncStop, bool, seen3) {
-	v := s.seen3()
-	if x, ok := s.readStop(); ok {
-		return x, true, v
+	x, ok, v, _ := s.readStopView3()
+	return x, ok, v
+}
+
+func (s *State) readStopView3() (syncStop, bool, seen3, error) {
+	v, seenErr := s.readSeen3()
+	kept, ok, stopErr := s.readSavedStop()
+	err := errors.Join(seenErr, stopErr)
+	if ok {
+		return kept, true, v, err
 	}
 	since := func(what string) string {
 		if t := s.seenSince(what, v); t != "" {
@@ -253,11 +301,11 @@ func (s *State) stopView3() (syncStop, bool, seen3) {
 	}
 	switch {
 	case v.newer != "":
-		return syncStop{since: since("newer"), state: "behind", reason: "newer format", outcome: "stopped, " + newerRemote(v.newer) + "; update topictree"}, true, v
+		return syncStop{since: since("newer"), state: "behind", reason: "newer format", outcome: "stopped, " + newerRemote(v.newer) + "; update topictree"}, true, v, err
 	case v.waiting:
-		return syncStop{since: since("waiting"), state: "behind", reason: "waiting", outcome: waitingOutcome(v.n)}, true, v
+		return syncStop{since: since("waiting"), state: "behind", reason: "waiting", outcome: waitingOutcome(v.n)}, true, v, err
 	}
-	return syncStop{}, false, v
+	return syncStop{}, false, v, err
 }
 
 // notes3 is what every format-3 read says of the store folder's state, fetching or
@@ -507,9 +555,8 @@ func statusJSONFrom(workingSource func() source) {
 		auto = "off"
 	}
 	since := "null"
-	if b, err := os.ReadFile(st.tt("last-fetch")); err == nil {
-		t, _ := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
-		since = strconv.FormatInt(time.Now().Unix()-t, 10)
+	if age, err := st.fetchAge(); err == nil {
+		since = strconv.FormatInt(age, 10)
 	}
 	pending, _ := strconv.Atoi(pendingCount(st.remoteRef()))
 	// HEAD's format first, whatever a draft in the folder says.
@@ -533,7 +580,7 @@ func statusJSONFrom(workingSource func() source) {
 func statusJSONDetails() {
 	c := chooseStore()
 	others, _ := otherStores(c)
-	edited, _ := st.statusFiles()
+	edited, _, _ := st.statusFiles()
 	ps := st.proposals()
 	bs := st.prBranches()
 	confirm, _ := confirmFor(c)

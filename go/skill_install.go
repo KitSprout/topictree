@@ -803,19 +803,27 @@ func printPermissionEntries(entries []string) {
 	}
 }
 
-// skillStatus compares source and installed hashes without rendering any skill.
+// skillStatus supplies the JSON notices in their original order.
 func skillStatus(copy string) []string {
+	var lines []string
+	collectSkillStatus(copy, func(_ statusKind, notices ...string) {
+		lines = append(lines, notices...)
+	})
+	return lines
+}
+
+// collectSkillStatus compares source and installed hashes without rendering any skill.
+func collectSkillStatus(copy string, add func(statusKind, ...string)) {
 	d := claudeDir()
 	hasClaude := d != "" && isDir(d)
 	stores := skillStores(copy)
-	var lines []string
 	var plan skillLayout
 	var err error
 	if hasClaude {
 		plan, err = planSkills(stores)
 		if root, rootErr := skillPath(d, "skills", true); rootErr == nil {
 			if state := inspectInstalledSkill(root, sharedSkill); state.pinned {
-				lines = append(lines, protectedSkillMessages(root, sharedSkill, state, plan.stores)...)
+				add(protectedSkillStatusKind(state), protectedSkillMessages(root, sharedSkill, state, plan.stores)...)
 			}
 		}
 	} else {
@@ -833,15 +841,30 @@ func skillStatus(copy string) []string {
 			t, err := s.readTemplate(name)
 			if err == nil && (t.version == "" || versionLess(version, t.version)) {
 				if notice := t.notice(s.templateOpt(len(stores) > 1)); notice != "" {
-					lines = append(lines, notice)
+					add(templateStatusKind(t), notice)
 				}
 			}
 		}
 	}
 	if hasClaude && (err != nil || skillsDiffer(d, plan)) {
-		lines = append(lines, "Claude Code: skills differ from the store files or this binary; run topictree setup claude.")
+		add(statusWaiting, "Claude Code: skills differ from the store files or this binary; run topictree setup claude.")
 	}
-	return lines
+}
+
+// Protected skills that were pinned or put there by someone else need setup.
+func protectedSkillStatusKind(s installedSkill) statusKind {
+	if s.pinned || !s.ours {
+		return statusWaiting
+	}
+	return statusInforming
+}
+
+// An absent marker or missing base needs a rebase. A newer base only informs.
+func templateStatusKind(t templateCopy) statusKind {
+	if t.version != "" && versionLess(version, t.version) {
+		return statusInforming
+	}
+	return statusWaiting
 }
 
 // removeStoreSkills runs under Claude Code's setup lock, which also protects

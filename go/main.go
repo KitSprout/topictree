@@ -364,25 +364,25 @@ func setPointer(content, slug string) (string, bool) {
 // repairList prints the count of the store's problems and the first of them:
 // what each sync and status show of what check lists.
 func (sto *Store) repairList() {
-	if note := sto.repairNote(); note != "" {
-		say("%s", note)
+	title, details := sto.repairNote()
+	if title != "" {
+		say("%s\n%s", title, strings.Join(details, "\n"))
 	}
 }
 
-func (sto *Store) repairNote() string {
+func (sto *Store) repairNote() (title string, details []string) {
 	// What bare check finds: the store's problems and, in the store folder, a missing
 	// hook line.
 	ps := append(append([]Problem{}, sto.Problems...), st.hookProblems()...)
 	n, files, _ := counts(ps)
 	if n == 0 {
-		return ""
+		return "", nil
 	}
-	var note strings.Builder
-	fmt.Fprintf(&note, storeCmds("repair list: %s in %s; topictree check lists them. The first:"), countOf(n, "problem"), countOf(files, "file"))
+	title = fmt.Sprintf(storeCmds("repair list: %s in %s; topictree check lists them. The first:"), countOf(n, "problem"), countOf(files, "file"))
 	for _, p := range ps[:min(len(ps), 3)] {
-		fmt.Fprintf(&note, "\n  %s", p)
+		details = append(details, fmt.Sprintf("  %s", p))
 	}
-	return note.String()
+	return title, details
 }
 
 type statusKind int
@@ -396,116 +396,47 @@ const (
 
 const nothingWaits = "Nothing waits: nothing to confirm, push, merge, take in, update, check in, tell the user of, resume, redo, repair or set up."
 
-type statusClass struct {
-	kind  statusKind
-	group string // for waiting lines, the words covering the line in nothingWaits
-}
-
-// Classify the status headings and whole lines in one place. Details beneath
-// a heading are collected with it. The case guard uses the same classifier.
-var statusClasses = []struct {
-	prefix string
-	statusClass
-}{
-	{"topictree ", statusClass{statusAlways, ""}},
-	{"store: ", statusClass{statusAlways, ""}},
-	{"upgrade proposal waiting:", statusClass{statusWaiting, "confirm"}},
-	{"proposals waiting for the user's confirmation:", statusClass{statusWaiting, "confirm"}},
-	{"commits not pushed:", statusClass{statusWaiting, "push"}},
-	{"pushes held back since ", statusClass{statusWaiting, "push"}},
-	{"branches with commits on no remote branch,", statusClass{statusWaiting, "push"}},
-	{"pull-request branches waiting for the user's merge:", statusClass{statusWaiting, "merge"}},
-	{"merge-request branches waiting for the user's merge:", statusClass{statusWaiting, "merge"}},
-	{"behind the remote", statusClass{statusWaiting, "take in"}},
-	{"the remote's data is in format ", statusClass{statusWaiting, "update"}},
-	{"files not checked in:", statusClass{statusWaiting, "check in"}},
-	{"Pages edited but not checked in:", statusClass{statusWaiting, "check in"}},
-	{"staged changes topictree did not make:", statusClass{statusWaiting, "check in"}},
-	{"files changed in the store folder where the route is refused:", statusClass{statusWaiting, "tell the user of"}},
-	{"an interrupted write waits ", statusClass{statusWaiting, "resume"}},
-	{"an interrupted sync waits ", statusClass{statusWaiting, "resume"}},
-	{"files committed but not yet written in the store folder:", statusClass{statusWaiting, "resume"}},
-	{"set aside by topictree resolve:", statusClass{statusWaiting, "redo"}},
-	{"record files not written by topictree ", statusClass{statusWaiting, "repair"}},
-	{"git's index lock (", statusClass{statusWaiting, "repair"}},
-	{"leaks that arrived and are still in the files:", statusClass{statusWaiting, "repair"}},
-	{"the store cannot be used:", statusClass{statusWaiting, "repair"}},
-	{"repair list:", statusClass{statusWaiting, "repair"}},
-	{"the store folder's hooks run topictree ", statusClass{statusWaiting, "set up"}},
-	{"credential: the folder's key ", statusClass{statusWaiting, "set up"}},
-	{"Claude Code: left ", statusClass{statusWaiting, "set up"}},
-	{"Claude Code: skills differ ", statusClass{statusWaiting, "set up"}},
-	{"repository commands:", statusClass{statusSide, ""}},
-	{"usage log:", statusClass{statusSide, ""}},
-	{"remote: none", statusClass{statusSide, ""}},
-	{"automatic sync: off ", statusClass{statusSide, ""}},
-	{"last fetch:", statusClass{statusSide, ""}},
-	{"worktrees:", statusClass{statusSide, ""}},
-	{"credential: the folder's key, ", statusClass{statusSide, ""}},
-	{"Claude Code: kept the skill ", statusClass{statusInforming, ""}},
-}
-
-func classifyStatus(line string) (statusClass, bool) {
-	// A newer format can be the reason for the main stop or a notice beside
-	// a kept stop. The latter has its own heading in statusClasses.
-	if strings.HasPrefix(line, "behind the remote since ") && strings.Contains(line, ": stopped, the remote's data is in format ") {
-		return statusClass{statusWaiting, "update"}, true
-	}
-	// Match fixed headings first. A filename in a waiting line can contain
-	// the words of an informing template notice.
-	for _, entry := range statusClasses {
-		if strings.HasPrefix(line, entry.prefix) {
-			return entry.statusClass, true
-		}
-	}
-	if rest, ok := strings.CutPrefix(line, "store "); ok {
-		if name, _, found := strings.Cut(rest, "'s topictree.yaml now "); found && storeNameOK(name) {
-			return statusClass{statusWaiting, "set up"}, true
-		}
-	}
-	if word, text, ok := strings.Cut(strings.TrimPrefix(line, "short command "), ": "); ok && strings.HasPrefix(line, "short command ") && reCmdWord.MatchString(word) {
-		if strings.HasSuffix(text, "; topictree works without it") || strings.HasPrefix(text, word+" runs ") {
-			return statusClass{statusInforming, ""}, true
-		}
-		return statusClass{statusWaiting, "set up"}, true
-	}
-	// Template notices start with a variable path from the store's settings.
-	switch {
-	case strings.HasSuffix(line, " is newer than this topictree; upgrade to see the diff."):
-		return statusClass{statusInforming, ""}, true
-	case strings.HasSuffix(line, " adds them.") && strings.Contains(line, ": no template marker: base unknown, no update notices; "),
-		strings.HasSuffix(line, " restores the base.") && strings.Contains(line, " is missing: base unknown, no update notices; "):
-		return statusClass{statusWaiting, "set up"}, true
-	}
-	return statusClass{}, false
+type statusEntry struct {
+	group   string // for waiting lines, the words covering the line in nothingWaits
+	text    string
+	heading bool
+	details []string
 }
 
 type statusReport struct {
-	lines [statusInforming + 1][]string
+	lines [statusInforming + 1][]statusEntry
 }
 
-func (r *statusReport) statusLine(format string, args ...any) {
-	block := fmt.Sprintf(storeCmds(format), args...)
-	if block == "" {
-		return
+func (r *statusReport) statusLine(kind statusKind, group, format string, args ...any) {
+	if text := fmt.Sprintf(storeCmds(format), args...); text != "" {
+		r.lines[kind] = append(r.lines[kind], statusEntry{group: group, text: escapeDisplayWithTabs(text)})
 	}
-	head, _, _ := strings.Cut(block, "\n")
-	class, ok := classifyStatus(head)
-	if !ok {
-		panic("unclassified status line: " + head)
-	}
-	r.lines[class.kind] = append(r.lines[class.kind], block)
+}
+
+func (r *statusReport) statusHeading(group string, details []string, format string, args ...any) {
+	r.statusLine(statusWaiting, group, format, args...)
+	lines := r.lines[statusWaiting]
+	entry := &lines[len(lines)-1]
+	entry.heading, entry.details = true, details
 }
 
 func (r *statusReport) print(w io.Writer) {
-	for kind, blocks := range r.lines {
+	l := layoutOf(w)
+	for kind, entries := range r.lines {
 		// Before a store is selected, an upgrade can wait even when setup
 		// stops. In that case there is no store verdict to print.
-		if statusKind(kind) == statusWaiting && len(blocks) == 0 && len(r.lines[statusAlways]) > 0 {
+		if statusKind(kind) == statusWaiting && len(entries) == 0 && len(r.lines[statusAlways]) > 0 {
 			fmt.Fprintln(w, nothingWaits)
 		}
-		for _, block := range blocks {
-			fmt.Fprintln(w, block)
+		for _, e := range entries {
+			text := e.text
+			if e.heading {
+				text = l.heading(text)
+			}
+			fmt.Fprintln(w, text)
+			for _, detail := range e.details {
+				fmt.Fprintln(w, escapeDisplayWithTabs(detail))
+			}
 		}
 	}
 }
@@ -514,11 +445,15 @@ func statusMade(made string) string {
 	if t, err := time.Parse("2006-01-02T15:04:05", made); err == nil {
 		return "made " + t.Format("2006-01-02T15:04")
 	}
-	return "made " + escapeDisplay(made)
+	return "made unknown"
 }
 
-func statusRows(rows [][]string) string {
-	return "  " + strings.Join(columns(rows), "\n  ")
+func statusRows(rows [][]string) []string {
+	lines := columns(rows)
+	for i := range lines {
+		lines[i] = "  " + lines[i]
+	}
+	return lines
 }
 
 func cmdStatus(args []string) {
@@ -543,144 +478,209 @@ func cmdStatus(args []string) {
 	var report statusReport
 	defer report.print(std.say)
 	// The machine's proposal is also shown if store setup stops.
-	report.statusLine("%s", upgradeWaitingNote())
+	upgradeWaitingNote(&report)
 	st.setup()
 	host := st.host
 	if host == "" {
 		host = "not set"
 	}
 	_, from := storeDirValue()
-	report.statusLine("topictree %s (source %s); store folder: %s (from %s); host: %s; branch: %s", version, short(srcsum, 12), st.copy, from, host, st.branch)
-	if l := storesLine(); l != "" {
-		report.statusLine("%s", l)
-	}
-	_, confirmLine := confirmFor(chooseStore())
-	if confirmLine != confirmOnLine {
-		report.statusLine("%s", confirmLine)
-	}
-	_, usageLine := usageSwitch()
-	if usageLine != "usage log: off" {
-		report.statusLine("%s", usageLine)
-	}
-	report.statusLine("%s", renameLine(st.host))
-	for _, l := range shortCmdLines(st.host) {
-		report.statusLine("%s", l)
-	}
-	var notice string
-	for _, line := range skillStatus(st.copy) {
-		if strings.HasPrefix(line, "  ") {
-			notice += "\n" + line
-		} else {
-			report.statusLine("%s", notice)
-			notice = line
+	report.statusLine(statusAlways, "", "topictree %s (source %s); store folder: %s (from %s); host: %s; branch: %s", version, short(srcsum, 12), st.copy, from, host, st.branch)
+	report.statusLine(statusAlways, "", "%s", storesLine())
+	if _, err := userconf.LoadStrict(); err != nil {
+		report.statusLine(statusSide, "", "repository commands: unknown")
+		report.statusLine(statusSide, "", "usage log: unknown")
+	} else {
+		_, confirmLine := confirmFor(chooseStore())
+		if confirmLine != confirmOnLine {
+			report.statusLine(statusSide, "", "%s", confirmLine)
+		}
+		_, usageLine := usageSwitch()
+		if usageLine != "usage log: off" {
+			report.statusLine(statusSide, "", "%s", usageLine)
 		}
 	}
-	report.statusLine("%s", notice)
+	report.statusLine(statusWaiting, "set up", "%s", renameLine(st.host))
+	shortCmdLines(&report, st.host)
+	collectSkillStatus(st.copy, func(kind statusKind, lines ...string) {
+		group := ""
+		if kind == statusWaiting {
+			group = "set up"
+		}
+		for _, line := range lines {
+			report.statusLine(kind, group, "%s", line)
+		}
+	})
 	if b, err := os.ReadFile(st.tt("binary-version")); err == nil {
 		if f := strings.Fields(string(b)); len(f) > 0 && f[0] != version {
-			report.statusLine("the store folder's hooks run topictree %s, not this call's %s (a session started before an update or after a rollback keeps the newer one); topictree init installs this call's version", f[0], version)
+			report.statusLine(statusWaiting, "set up", "the store folder's hooks run topictree %s, not this call's %s (a session started before an update or after a rollback keeps the newer one); topictree init installs this call's version", f[0], version)
+		}
+	} else if !os.IsNotExist(err) {
+		report.statusLine(statusWaiting, "set up", "the store folder's hooks run topictree: unknown")
+	}
+	st.remoteStatus(&report)
+	st.recoveryStatus(&report)
+	if f, err := readForeignRecords(); err != nil {
+		report.statusLine(statusWaiting, "repair", "record files not written by topictree: unknown")
+	} else if len(f) > 0 {
+		for i := range f {
+			f[i] = "  " + f[i]
+		}
+		report.statusHeading("repair", f, "record files not written by topictree (never committed by it):")
+	}
+	edited, refusedAt, err := st.statusFiles()
+	if err != nil {
+		report.statusLine(statusWaiting, "check in", "files not checked in: unknown")
+	} else {
+		if len(edited) > 0 {
+			report.statusLine(statusWaiting, "check in", "files not checked in: %s (yours: topictree checkin <path>…; another's: tell the user)", strings.Join(edited, ", "))
+		}
+		if len(refusedAt) > 0 {
+			report.statusLine(statusWaiting, "tell the user of", "files changed in the store folder where the route is refused: %s (only the user changes them; tell the user)", strings.Join(refusedAt, ", "))
 		}
 	}
-	remote := hasRemote()
-	if !remote {
-		report.statusLine("remote: none")
+	if staged, err := git("diff", "--cached", "--name-only", "-z"); err != nil {
+		report.statusLine(statusWaiting, "check in", "staged changes: unknown")
+	} else if staged != "" {
+		report.statusLine(statusWaiting, "check in", "staged changes topictree did not make: %s", strings.ReplaceAll(strings.TrimSuffix(staged, "\x00"), "\x00", ", "))
 	}
-	if st.autoSyncOff() {
-		report.statusLine("automatic sync: off (writes stay in this store folder; topictree sync pushes them)")
+	lock := filepath.Join(st.gitDir, "index.lock")
+	if _, err := os.Stat(lock); err == nil {
+		report.statusLine(statusWaiting, "repair", "git's index lock (%s) is present: another git command is running, or one was killed; while it stays, every write fails. Tell the user.", lock)
+	} else if !os.IsNotExist(err) {
+		report.statusLine(statusWaiting, "repair", "git's index lock: unknown")
 	}
-	if remote {
-		b, err := os.ReadFile(st.tt("last-fetch"))
-		stamp, parseErr := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
-		switch age := time.Now().Unix() - stamp; {
+	st.leaksNote(&report)
+	st.proposalsNote(&report)
+	branches, branchesErr := st.readPRBranches()
+	st.prNote(&report, branches, branchesErr)
+	worktrees, worktreesErr := st.readWorktrees()
+	st.keptBranchesNote(&report, worktrees, worktreesErr, branches, branchesErr)
+	st.asideNote(&report)
+	sto := loadStore(workSource())
+	if why := sto.unusable(); why != "" {
+		report.statusLine(statusWaiting, "repair", "the store cannot be used: %s", why)
+	}
+	if title, details := sto.repairNote(); title != "" {
+		report.statusHeading("repair", details, "%s", title)
+	}
+	if worktreesErr != nil {
+		report.statusLine(statusSide, "", "worktrees: unknown")
+	} else if n := len(worktrees); n > 0 {
+		report.statusLine(statusSide, "", "worktrees: %d (topictree worktree list)", n)
+	}
+	switch credential, err := st.readStatusCredential(); {
+	case err != nil:
+		report.statusLine(statusSide, "", "credential: unknown")
+	case credential == "in_use":
+		report.statusLine(statusSide, "", "credential: the folder's key, %s", st.keyFile())
+	case credential == "not_in_use":
+		report.statusLine(statusWaiting, "set up", "credential: the folder's key %s exists but is not in use yet (topictree setup key)", st.keyFile())
+	}
+	if note, err := st.readPagesNote(); err != nil {
+		report.statusLine(statusWaiting, "check in", "Pages edited but not checked in: unknown")
+	} else {
+		report.statusLine(statusWaiting, "check in", "%s", note)
+	}
+}
+
+func (s *State) remoteStatus(report *statusReport) {
+	_, _, remoteErr := gitCmd(0, nil, "remote", "get-url", "origin")
+	switch {
+	case gitExited(remoteErr, 2):
+		report.statusLine(statusSide, "", "remote: none")
+	case remoteErr != nil:
+		report.statusLine(statusWaiting, "push", "remote: unknown")
+	}
+	if off, err := s.readAutoSync(); err != nil && !os.IsNotExist(err) {
+		report.statusLine(statusSide, "", "automatic sync: unknown")
+	} else if off {
+		report.statusLine(statusSide, "", "automatic sync: off (writes stay in this store folder; topictree sync pushes them)")
+	}
+	if remoteErr == nil {
+		age, err := s.fetchAge()
+		switch {
 		case os.IsNotExist(err):
-			report.statusLine("last fetch: never")
-		case err != nil || parseErr != nil:
-			report.statusLine("last fetch: unknown")
+			report.statusLine(statusSide, "", "last fetch: never")
+		case err != nil:
+			report.statusLine(statusSide, "", "last fetch: unknown")
 		case age > int64((24*time.Hour)/time.Second):
-			report.statusLine("last fetch: %d s ago", age)
+			report.statusLine(statusSide, "", "last fetch: %d s ago", age)
 		}
-		switch n := pendingCount(st.remoteRef()); n {
+		switch n := pendingCount(s.remoteRef()); n {
 		case "0":
 		case "?":
-			report.statusLine("commits not pushed: unknown")
+			report.statusLine(statusWaiting, "push", "commits not pushed: unknown")
 		default:
-			report.statusLine("commits not pushed: %s", n)
+			report.statusLine(statusWaiting, "push", "commits not pushed: %s", n)
 		}
 	}
-	x, ok, seen := st.stopView3() // the kept stop, else the state derived from the refs
-	if ok {
-		// Why the store folder's last attempt to take in the remote, or to push, stopped.
-		if x.state == "held back" {
-			report.statusLine("pushes held back since %s: %s", x.since, x.outcome)
-		} else {
-			report.statusLine("behind the remote since %s: %s", x.since, x.outcome)
-		}
-		if seen.newer != "" && x.reason != "newer format" {
-			report.statusLine("%s: nothing of it is taken in until topictree is updated", newerRemote(seen.newer))
-		} else if seen.waiting && x.reason != "waiting" {
-			report.statusLine("behind the remote: %s", waitingOutcome(seen.n)) // beside a kept stop
-		}
+	s.stopStatus(report)
+}
+
+func (s *State) fetchAge() (int64, error) {
+	b, err := os.ReadFile(s.tt("last-fetch"))
+	if err != nil {
+		return 0, err
 	}
-	if j, ok := st.readJournal(); ok {
-		report.statusLine("an interrupted write waits to be repaired by the next write: %s", j.record)
+	stamp, err := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
+	return time.Now().Unix() - stamp, err
+}
+
+func (s *State) stopStatus(report *statusReport) {
+	x, ok, seen, err := s.readStopView3()
+	if err != nil {
+		report.statusLine(statusWaiting, "take in", "behind the remote: unknown")
 	}
-	if exists(st.tt("placing")) {
-		report.statusLine("an interrupted sync waits to be finished by the next write or topictree sync")
+	if !ok {
+		return
 	}
-	if b, err := os.ReadFile(st.tt("unplaced")); err == nil {
+	switch {
+	case x.state == "held back":
+		report.statusLine(statusWaiting, "push", "pushes held back since %s: %s", x.since, x.outcome)
+	case x.reason == "newer format":
+		report.statusLine(statusWaiting, "update", "behind the remote since %s: %s", x.since, x.outcome)
+	default:
+		report.statusLine(statusWaiting, "take in", "behind the remote since %s: %s", x.since, x.outcome)
+	}
+	if seen.newer != "" && x.reason != "newer format" {
+		report.statusLine(statusWaiting, "update", "%s: nothing of it is taken in until topictree is updated", newerRemote(seen.newer))
+	} else if seen.waiting && x.reason != "waiting" {
+		report.statusLine(statusWaiting, "take in", "behind the remote: %s", waitingOutcome(seen.n))
+	}
+}
+
+func (s *State) recoveryStatus(report *statusReport) {
+	if j, ok, err := s.readStatusJournal(); err != nil && !os.IsNotExist(err) {
+		report.statusLine(statusWaiting, "resume", "an interrupted write waits to be repaired by the next write: unknown")
+	} else if ok {
+		report.statusLine(statusWaiting, "resume", "an interrupted write waits to be repaired by the next write: %s", j.record)
+	}
+	if _, err := os.Stat(s.tt("placing")); err == nil {
+		report.statusLine(statusWaiting, "resume", "an interrupted sync waits to be finished by the next write or topictree sync")
+	} else if !os.IsNotExist(err) {
+		report.statusLine(statusWaiting, "resume", "an interrupted sync: unknown")
+	}
+	if b, err := os.ReadFile(s.tt("unplaced")); err == nil {
 		var ps []string
 		for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
 			if p, _, _ := strings.Cut(l, "\t"); p != "" {
 				ps = append(ps, p)
 			}
 		}
-		report.statusLine("files committed but not yet written in the store folder: %s (the next write tries again; while they wait, each reads as changed: do not check it in)", strings.Join(ps, ", "))
+		report.statusLine(statusWaiting, "resume", "files committed but not yet written in the store folder: %s (the next write tries again; while they wait, each reads as changed: do not check it in)", strings.Join(ps, ", "))
+	} else if !os.IsNotExist(err) {
+		report.statusLine(statusWaiting, "resume", "files committed but not yet written in the store folder: unknown")
 	}
-	if f := foreignRecords(); len(f) > 0 {
-		report.statusLine("record files not written by topictree (never committed by it):\n  %s", strings.Join(f, "\n  "))
-	}
-	edited, refusedAt := st.statusFiles()
-	if len(edited) > 0 {
-		report.statusLine("files not checked in: %s (yours: topictree checkin <path>…; another's: tell the user)", strings.Join(edited, ", "))
-	}
-	if len(refusedAt) > 0 {
-		report.statusLine("files changed in the store folder where the route is refused: %s (only the user changes them; tell the user)", strings.Join(refusedAt, ", "))
-	}
-	if staged, _ := git("diff", "--cached", "--name-only"); staged != "" {
-		report.statusLine("staged changes topictree did not make: %s", strings.Join(strings.Fields(staged), ", "))
-	}
-	if exists(filepath.Join(st.gitDir, "index.lock")) {
-		report.statusLine("git's index lock (%s) is present: another git command is running, or one was killed; while it stays, every write fails. Tell the user.", filepath.Join(st.gitDir, "index.lock"))
-	}
-	st.leaksNote(&report)
-	st.proposalsNote(&report)
-	st.prNote(&report)
-	st.keptBranchesNote(&report)
-	st.asideNote(&report)
-	sto := loadStore(workSource())
-	if why := sto.unusable(); why != "" {
-		report.statusLine("the store cannot be used: %s", why)
-	}
-	report.statusLine("%s", sto.repairNote())
-	if n := len(st.worktrees()); n > 0 {
-		report.statusLine("worktrees: %d (topictree worktree list)", n)
-	}
-	switch st.statusCredential() {
-	case "in_use":
-		report.statusLine("credential: the folder's key, %s", st.keyFile())
-	case "not_in_use":
-		report.statusLine("credential: the folder's key %s exists but is not in use yet (topictree setup key)", st.keyFile())
-	}
-	report.statusLine("%s", st.pagesNoteLine())
 }
 
 // statusFiles reports the working-tree changes that can be checked in and
 // the paths whose route is refused, using the routes committed at HEAD.
-func (s *State) statusFiles() (edited, refused []string) {
+func (s *State) statusFiles() (edited, refused []string, err error) {
 	records, _ := s.storeFolders()
-	out, _ := git("-c", "core.fsmonitor=false", "status", "--porcelain", "--no-renames", "--untracked-files=all", "-z")
-	if out == "" {
-		return nil, nil
+	out, err := git("-c", "core.fsmonitor=false", "status", "--porcelain", "--no-renames", "--untracked-files=all", "-z")
+	if err != nil || out == "" {
+		return nil, nil, err
 	}
 	set := headSettings()
 	for _, e := range strings.Split(out, "\x00") {
@@ -699,18 +699,36 @@ func (s *State) statusFiles() (edited, refused []string) {
 		}
 		edited = append(edited, p)
 	}
-	return edited, refused
+	return edited, refused, nil
 }
 
 // statusCredential reports whether Git uses the store folder's own key.
 func (s *State) statusCredential() string {
-	if !exists(s.keyFile()) {
-		return ""
+	credential, _ := s.readStatusCredential()
+	return credential
+}
+
+func (s *State) readStatusCredential() (string, error) {
+	fi, err := os.Stat(s.keyFile())
+	if os.IsNotExist(err) {
+		return "", nil
 	}
-	if c, _ := git("config", "--local", "--get", "core.sshCommand"); c == s.sshCommand() {
-		return "in_use"
+	if err != nil {
+		return "", err
 	}
-	return "not_in_use"
+	c, _, err := gitCmd(0, nil, "config", "--local", "--get", "core.sshCommand")
+	// Preserve the JSON value when the key path exists but cannot be used.
+	credential := "not_in_use"
+	if strings.TrimRight(c, "\n") == s.sshCommand() {
+		credential = "in_use"
+	}
+	if !fi.Mode().IsRegular() {
+		return credential, fmt.Errorf("the store key is not a regular file")
+	}
+	if gitExited(err, 1) {
+		err = nil // no core.sshCommand is configured
+	}
+	return credential, err
 }
 
 // renameLine is what status says when the shown store is saved under a name

@@ -113,9 +113,14 @@ func gitVersionOK() bool {
 
 // worktrees lists the store folder's linked worktrees from git worktree list.
 func (s *State) worktrees() []wtree {
+	list, _ := s.readWorktrees()
+	return list
+}
+
+func (s *State) readWorktrees() ([]wtree, error) {
 	out, err := git("worktree", "list", "--porcelain")
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var list []wtree
 	var cur *wtree
@@ -143,7 +148,7 @@ func (s *State) worktrees() []wtree {
 		}
 	}
 	flush()
-	return list
+	return list, nil
 }
 
 func (s *State) wtName(path string) string {
@@ -491,25 +496,35 @@ func worktreeRemove(name string, force bool) {
 // the leave steps never lose it. The configured
 // branch (commits not pushed) and the pull-request branches (their own lines)
 // are told apart.
-func (s *State) keptBranchesNote(report *statusReport) {
+func (s *State) keptBranchesNote(report *statusReport, worktrees []wtree, worktreesErr error, prs []*prBranchInfo, prsErr error) {
+	const label = "branches with commits on no remote branch, in no worktree"
 	out, err := git("for-each-ref", "--format=%(refname:short)", "refs/heads/")
-	if err != nil || out == "" {
+	if err != nil {
+		report.statusLine(statusWaiting, "push", label+": unknown")
 		return
 	}
 	held := map[string]bool{s.branch: true}
-	for _, w := range s.worktrees() {
+	for _, w := range worktrees {
 		held[w.branch] = true
 	}
-	for _, p := range s.prBranches() {
+	for _, p := range prs {
 		held[prPrefix+p.id] = true
 	}
 	var lines []string
+	unknown := false
 	for _, b := range strings.Split(out, "\n") {
 		if b == "" || held[b] {
 			continue
 		}
 		n, err := git("rev-list", "--count", "refs/heads/"+b, "--not", "--remotes")
-		if err != nil || n == "0" {
+		switch {
+		case err != nil:
+			unknown = true
+			continue
+		case n == "0":
+			continue
+		case worktreesErr != nil || prsErr != nil && strings.HasPrefix(b, prPrefix):
+			unknown = true
 			continue
 		}
 		word := "commits"
@@ -518,8 +533,10 @@ func (s *State) keptBranchesNote(report *statusReport) {
 		}
 		lines = append(lines, fmt.Sprintf("  %s (%s %s)", b, n, word))
 	}
-	if len(lines) == 0 {
-		return
+	if unknown {
+		report.statusLine(statusWaiting, "push", label+": unknown")
 	}
-	report.statusLine("branches with commits on no remote branch, in no worktree: %d (deleting the store folder loses them; tell the user, who pushes, merges or deletes each)\n%s", len(lines), strings.Join(lines, "\n"))
+	if len(lines) > 0 {
+		report.statusHeading("push", lines, label+": %d (deleting the store folder loses them; tell the user, who pushes, merges or deletes each)", len(lines))
+	}
 }

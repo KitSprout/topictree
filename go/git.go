@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -29,6 +31,12 @@ func git(args ...string) (string, error) {
 		return strings.TrimRight(out, "\n"), fmt.Errorf("git %s: %s", args[0], gitrun.FirstLine(errOut, err))
 	}
 	return strings.TrimRight(out, "\n"), nil
+}
+
+// gitExited checks an exit code where a Git query uses one for an absent value.
+func gitExited(err error, code int) bool {
+	var exit *exec.ExitError
+	return errors.As(err, &exit) && exit.ExitCode() == code
 }
 
 // gitNet runs a git command that talks to the remote, with the time limit.

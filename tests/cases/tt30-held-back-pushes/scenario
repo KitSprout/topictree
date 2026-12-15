@@ -96,4 +96,4 @@ t H30 sync
 r2=$RC
 t H30 status
 [ "$r1" = 1 ] && printf '%s\n' "$s1" | grep -q -F "behind the remote since " && printf '%s\n' "$s1" | grep -q -F ": stopped, the remote cannot be reached" &&
-	[ "$r2" = 0 ] && ! has "behind the remote" && ok "S30k an unreachable remote leaves the store folder behind until it is reached again" || no "S30k ($r1 $r2)"
+	[ "$r2" = 0 ] && [ "$RC" = 0 ] && ! has "behind the remote" && ok "S30k an unreachable remote leaves the store folder behind until it is reached again" || no "S30k ($r1 $r2)"

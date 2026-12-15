@@ -193,29 +193,48 @@ func upgradeProposalProblem(p *upgradeProposal) error {
 // or the file is not one: a link, a file with a second name, a folder that is
 // a link, or a version, checksum or flag that does not read.
 func loadUpgradeProposal(id string) *upgradeProposal {
+	p, _ := readUpgradeProposal(id)
+	return p
+}
+
+func readUpgradeProposal(id string) (*upgradeProposal, error) {
 	dir := upgradeProposalDir()
-	if dir == "" || !reUpgradeID.MatchString(id) || ownFolder(dir) != nil {
-		return nil
+	if dir == "" || !reUpgradeID.MatchString(id) {
+		return nil, nil
+	}
+	if err := ownFolder(dir); err != nil {
+		return nil, err
 	}
 	path := filepath.Join(dir, id)
 	named, err := os.Lstat(path)
-	if err != nil || !named.Mode().IsRegular() || filelock.HardLinked(path, named) {
-		return nil
+	if err != nil {
+		return nil, err
+	}
+	if !named.Mode().IsRegular() || filelock.HardLinked(path, named) {
+		return nil, fmt.Errorf("cannot read upgrade proposal %s as an independent regular file", id)
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	defer f.Close()
 	if opened, err := f.Stat(); err != nil || !os.SameFile(named, opened) {
-		return nil // the name was changed between the look and the open
+		return nil, fmt.Errorf("cannot verify upgrade proposal %s after opening it", id)
 	}
 	// read whole or not at all: a file cut short could read as another
 	// proposal ("to 0.14.10" as 0.14.1)
 	data, err := io.ReadAll(io.LimitReader(f, maxUpgradeProposal+1))
-	if err != nil || len(data) > maxUpgradeProposal {
-		return nil
+	if err != nil {
+		return nil, err
 	}
+	if len(data) > maxUpgradeProposal {
+		return nil, fmt.Errorf("upgrade proposal %s exceeds the read limit", id)
+	}
+	return parseUpgradeProposal(id, data)
+}
+
+func parseUpgradeProposal(id string, data []byte) (*upgradeProposal, error) {
+	invalid := fmt.Errorf("cannot read upgrade proposal %s", id)
 	p := &upgradeProposal{ID: id}
 	flags := map[string]*bool{"explicit": &p.Explicit, "backup": &p.Backup, "force": &p.Force}
 	seen := map[string]bool{}
@@ -225,7 +244,7 @@ func loadUpgradeProposal(id string) *upgradeProposal {
 		}
 		k, v, _ := strings.Cut(l, " ")
 		if seen[k] {
-			return nil
+			return nil, invalid
 		}
 		seen[k] = true
 		switch k {
@@ -247,34 +266,49 @@ func loadUpgradeProposal(id string) *upgradeProposal {
 				*flags[k] = true
 			case "no":
 			default:
-				return nil
+				return nil, invalid
 			}
 		default:
-			return nil // a key no proposal holds
+			return nil, invalid // a key no proposal holds
 		}
 	}
 	if upgradeProposalProblem(p) != nil {
-		return nil
+		return nil, invalid
 	}
-	return p
+	return p, nil
 }
 
 // waitingUpgrade is the upgrade proposal waiting on this machine, nil when
 // none does. Should two have been kept at once, the newer one.
 func waitingUpgrade() *upgradeProposal {
+	p, _ := readWaitingUpgrade()
+	return p
+}
+
+func readWaitingUpgrade() (*upgradeProposal, error) {
 	dir := upgradeProposalDir()
 	if dir == "" {
-		return nil
+		return nil, nil
 	}
-	ents, _ := os.ReadDir(dir)
+	if err := ownFolder(dir); err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	ents, err := os.ReadDir(dir)
 	var ps []*upgradeProposal
 	for _, e := range ents {
-		if p := loadUpgradeProposal(e.Name()); p != nil {
+		p, readErr := readUpgradeProposal(e.Name())
+		if p != nil {
 			ps = append(ps, p)
+		}
+		if err == nil && readErr != nil && !os.IsNotExist(readErr) {
+			err = readErr
 		}
 	}
 	if len(ps) == 0 {
-		return nil
+		return nil, err
 	}
 	sort.Slice(ps, func(i, j int) bool {
 		if ps[i].Made != ps[j].Made {
@@ -282,7 +316,7 @@ func waitingUpgrade() *upgradeProposal {
 		}
 		return ps[i].ID < ps[j].ID
 	})
-	return ps[0]
+	return ps[0], err
 }
 
 // text is the proposal's confirmation text. A downgrade always makes a
@@ -400,12 +434,13 @@ func upgradeProposalStatus(id string) {
 	say("To drop it: topictree discard %s", p.ID)
 }
 
-// upgradeWaitingNote is status's line for the upgrade proposal waiting, ""
-// when none does.
-func upgradeWaitingNote() string {
-	p := waitingUpgrade()
-	if p == nil {
-		return ""
+// upgradeWaitingNote shows the upgrade proposal before a store is selected.
+func upgradeWaitingNote(report *statusReport) {
+	p, err := readWaitingUpgrade()
+	if err != nil {
+		report.statusLine(statusWaiting, "confirm", "upgrade proposal waiting: unknown")
 	}
-	return fmt.Sprintf("upgrade proposal waiting: %s (%s, %s); topictree status %s shows it", p.ID, p.text(), p.madeLine(true), p.ID)
+	if p != nil {
+		report.statusLine(statusWaiting, "confirm", "upgrade proposal waiting: %s (%s, %s); topictree status %s shows it", p.ID, p.text(), p.madeLine(true), p.ID)
+	}
 }

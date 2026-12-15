@@ -475,18 +475,14 @@ State.alertLeak:
 State.asideDir:
     aside
 State.asideNote:
+    set aside by topictree resolve
+    redo
+    : unknown
     , 
-    set aside by topictree resolve: %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)\n%s
+    : %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)
 State.asideRedone:
     note: a version of %s is set aside as %d (topictree status lists it). Once everything of it is redone, drop it: topictree resolve --drop %d.
     , 
-State.asides:
-    info
-    \n
-     
-    made
-    path
-    commit
 State.autoRenumber:
     rev-parse
     HEAD
@@ -496,9 +492,6 @@ State.autoRenumber:
     -p
     :
     note: %s was taken on the remote just before the push; the task is %s instead.
-State.autoSyncOff:
-    sync
-    off
 State.basePath:
     base-
     /
@@ -636,6 +629,8 @@ State.editTree:
     write-tree
 State.equalCommandProposal:
     cannot read pending command proposals: %v
+State.fetchAge:
+    last-fetch
 State.fetchRef:
     refs/topictree/fetch/
 State.fetchStamp:
@@ -781,22 +776,19 @@ State.land:
     topictree batch: 
      commits
     batch: the store folder's branch moved meanwhile (another writer committed), so no write of the batch is written; run the batch again.
-State.lastRemote:
-    remote-missing
-    rev-parse
-    -q
-    --verify
 State.lastSeen:
     remote-seen
 State.leaksNote:
     alerts
+    repair
+    leaks that arrived and are still in the files: unknown
     \n
     \t
     HEAD
     ,
     \x00
       %s line %d: %s, brought by commit %s
-    leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)\n%s
+    leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)
 State.leaveBlockers:
     0
      commit(s) not pushed
@@ -824,17 +816,6 @@ State.leaveBlockers:
     refs/heads/
     \n
     branch 
-State.loadProposal:
-    \n
-     
-    made
-    job
-    session
-    store
-    base
-    path
-    arg
-    text
 State.lock:
     lock
 State.lockOrDie:
@@ -881,23 +862,6 @@ State.notes3:
     commit on the remote
     stopped, conflict in 
     topictree resolve
-State.pagesEdited:
-    -C
-    -c
-    core.fsmonitor=false
-    status
-    --porcelain
-    --no-renames
-    --untracked-files=all
-    -z
-    --
-    /
-    \x00
-    .md
-State.pagesNoteLine:
-    .md
-    Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).
-     
 State.pickOnto:
     rev-parse
     ^
@@ -995,21 +959,19 @@ State.prBranch:
     Open the pull request, for the user to merge: topictree pr create %s <<'EOF' (its title, a blank line, its description) EOF
     The store's host setting is gitlab and this store folder's remote is on github.com, so topictree pr cannot open the merge request (topictree pr list says what to change): it is opened by hand for that branch.
     This store folder's remote is not on github.com and the store's host setting is not gitlab, so topictree pr cannot open the pull request: it is opened by hand for that branch (a store on GitLab writes host: gitlab in topictree.yaml, and topictree pr then opens it).
-State.prBranches:
-    \n
-     
-    made
-    pushed
-    yes
-    path
 State.prDir:
     pr
 State.prNote:
+    pull-request branches waiting for the user's merge
+    merge
+    %s: unknown
     pushed
     NOT pushed yet; topictree sync pushes it
     , 
     ; 
-    pull-request branches waiting for the user's merge: %d (topictree pr drop <branch> forgets one whose pull request was merged another way or closed)\n%s
+    : %d (
+    topictree pr drop <branch> forgets one whose pull request was merged another way or closed
+    )
 State.prPushWaiting3:
     rev-parse
     -q
@@ -1043,13 +1005,13 @@ State.proposalDir:
 State.proposalID:
     \x00
     p
-State.proposals:
-    command
-    topictree
 State.proposalsNote:
+    proposals waiting for the user's confirmation
+    confirm
+    : unknown
     , by the job 
     , 
-    proposals waiting for the user's confirmation: %d (topictree status <id> shows one, with the command that confirms it)\n%s
+    : %d (topictree status <id> shows one, with the command that confirms it)
 State.pushCheck:
     ..
 State.pushOut:
@@ -1111,15 +1073,47 @@ State.putInPlace:
     HEAD
     stopped, the store folder's branch moved meanwhile
     the store folder's branch moved while TopicTree combined it with the remote (another writer committed); the combination was not put in place. Run the command again
-State.readJournal:
-    journal
+State.readAsides:
+    info
+    \n
      
-    record
-    page
-    op
-    cmd
-    confirmed
-State.readStop:
+    made
+    path
+    commit
+State.readAutoSync:
+    sync
+    off
+State.readLastRemote:
+    remote-missing
+State.readPRBranches:
+    \n
+     
+    made
+    pushed
+    yes
+    path
+State.readPagesEdited:
+    -C
+    -c
+    core.fsmonitor=false
+    status
+    --porcelain
+    --no-renames
+    --untracked-files=all
+    -z
+    --
+    /
+    \x00
+    .md
+State.readPagesNote:
+    .md
+    Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).
+     
+State.readProposals:
+    command
+    topictree
+    cannot read proposal %s
+State.readSavedStop:
     sync-stop
     \n
     :
@@ -1128,9 +1122,35 @@ State.readStop:
     reason
     commit
     outcome
+State.readSeen3:
+    HEAD
+State.readStatusCredential:
+    config
+    --local
+    --get
+    core.sshCommand
+    not_in_use
+    \n
+    in_use
+    the store key is not a regular file
+State.readStatusJournal:
+    journal
+     
+    record
+    page
+    op
+    cmd
+    confirmed
 State.readStop3:
     held back
     conflict
+State.readStopView3:
+    newer
+    behind
+    newer format
+    stopped, 
+    ; update topictree
+    waiting
 State.reapply:
     rev-list
     --reverse
@@ -1187,6 +1207,19 @@ State.recover:
     --cached
     --ignore-unmatch
     note: committed %s, left by an interrupted call
+State.recoveryStatus:
+    resume
+    an interrupted write waits to be repaired by the next write: unknown
+    an interrupted write waits to be repaired by the next write: %s
+    placing
+    an interrupted sync waits to be finished by the next write or topictree sync
+    an interrupted sync: unknown
+    unplaced
+    \n
+    \t
+    files committed but not yet written in the store folder: %s (the next write tries again; while they wait, each reads as changed: do not check it in)
+    , 
+    files committed but not yet written in the store folder: unknown
 State.refresh3:
     fetch
     -q
@@ -1229,6 +1262,22 @@ State.remoteNeverHeld:
     origin
 State.remoteRef:
     refs/remotes/origin/
+State.remoteStatus:
+    remote
+    get-url
+    origin
+    remote: none
+    push
+    remote: unknown
+    automatic sync: unknown
+    automatic sync: off (writes stay in this store folder; topictree sync pushes them)
+    last fetch: never
+    last fetch: unknown
+    last fetch: %d s ago
+    0
+    ?
+    commits not pushed: unknown
+    commits not pushed: %s
 State.renumberCommit:
     rev-parse
     HEAD
@@ -1398,9 +1447,6 @@ State.sawRemote:
     \n
     update-ref
     -d
-State.seen3:
-    rev-parse
-    HEAD
 State.seenSince:
     read-seen
 State.settled:
@@ -1435,13 +1481,6 @@ State.stale3:
     last-fetch
 State.stamp:
     2006-01-02T15:04:05
-State.statusCredential:
-    config
-    --local
-    --get
-    core.sshCommand
-    in_use
-    not_in_use
 State.statusFiles:
     -c
     core.fsmonitor=false
@@ -1453,13 +1492,18 @@ State.statusFiles:
     \x00
     excluded
     refused
-State.stopView3:
-    newer
-    behind
+State.stopStatus:
+    take in
+    behind the remote: unknown
+    held back
+    push
+    pushes held back since %s: %s
     newer format
-    stopped, 
-    ; update topictree
+    update
+    behind the remote since %s: %s
+    %s: nothing of it is taken in until topictree is updated
     waiting
+    behind the remote: %s
 State.storeFolders:
     format
     paths
@@ -1745,12 +1789,13 @@ Store.problemLines:
     file
     topictree check
 Store.repairList:
-    %s
+    %s\n%s
+    \n
 Store.repairNote:
     repair list: %s in %s; topictree check lists them. The first:
     problem
     file
-    \n  %s
+      %s
 Store.replacedTopic:
     refile
     ref
@@ -2758,22 +2803,6 @@ claimCommand:
     %s
     repository
     cannot record command confirmation: %v
-classifyStatus:
-    behind the remote since 
-    : stopped, the remote's data is in format 
-    update
-    store 
-    's topictree.yaml now 
-    set up
-    short command 
-    : 
-    ; topictree works without it
-     runs 
-     is newer than this topictree; upgrade to see the diff.
-     adds them.
-    : no template marker: base unknown, no update notices; 
-     restores the base.
-     is missing: base unknown, no update notices; 
 claudeConfigFolder:
     Claude Code's config folder cannot be named (no CLAUDE_CONFIG_DIR, and no home folder). %s
     Claude Code's config folder %s does not exist (CLAUDE_CONFIG_DIR, else ~/.claude): start Claude Code once with it, then run %s again. %s
@@ -3489,54 +3518,45 @@ cmdStatus:
     --json
     usage: topictree status [--json] | topictree status <proposal id>
     windows
-    %s
     not set
     topictree %s (source %s); store folder: %s (from %s); host: %s; branch: %s
+    %s
+    repository commands: unknown
+    usage log: unknown
     usage log: off
-      
-    \n
+    set up
     binary-version
     the store folder's hooks run topictree %s, not this call's %s (a session started before an update or after a rollback keeps the newer one); topictree init installs this call's version
-    remote: none
-    automatic sync: off (writes stay in this store folder; topictree sync pushes them)
-    last-fetch
-    last fetch: never
-    last fetch: unknown
-    last fetch: %d s ago
-    0
-    ?
-    commits not pushed: unknown
-    commits not pushed: %s
-    held back
-    pushes held back since %s: %s
-    behind the remote since %s: %s
-    newer format
-    %s: nothing of it is taken in until topictree is updated
-    waiting
-    behind the remote: %s
-    an interrupted write waits to be repaired by the next write: %s
-    placing
-    an interrupted sync waits to be finished by the next write or topictree sync
-    unplaced
-    \t
-    files committed but not yet written in the store folder: %s (the next write tries again; while they wait, each reads as changed: do not check it in)
-    , 
-    record files not written by topictree (never committed by it):\n  %s
-    \n  
+    the store folder's hooks run topictree: unknown
+    repair
+    record files not written by topictree: unknown
+      
+    record files not written by topictree (never committed by it):
+    check in
+    files not checked in: unknown
     files not checked in: %s (yours: topictree checkin <path>…; another's: tell the user)
+    , 
+    tell the user of
     files changed in the store folder where the route is refused: %s (only the user changes them; tell the user)
     diff
     --cached
     --name-only
+    -z
+    staged changes: unknown
     staged changes topictree did not make: %s
+    \x00
     index.lock
     git's index lock (%s) is present: another git command is running, or one was killed; while it stays, every write fails. Tell the user.
+    git's index lock: unknown
     the store cannot be used: %s
+    worktrees: unknown
     worktrees: %d (topictree worktree list)
+    credential: unknown
     in_use
     credential: the folder's key, %s
     not_in_use
     credential: the folder's key %s exists but is not in use yet (topictree setup key)
+    Pages edited but not checked in: unknown
 cmdSync:
     off
     on
@@ -3728,6 +3748,9 @@ cmdValue:
      
     : 
     Added value %s to %s
+collectSkillStatus:
+    skills
+    Claude Code: skills differ from the store files or this binary; run topictree setup claude.
 columns:
      
       
@@ -4114,10 +4137,6 @@ copyPath:
 countOf:
     1 
     %d %ss
-countRange:
-    rev-list
-    --count
-    ..
 countedCommandBlobs:
     local
     -C
@@ -5126,15 +5145,6 @@ folderPhrase:
 folderWritable:
     .
     .new-probe-*
-foreignRecords:
-    ls-files
-    --others
-    --exclude-standard
-    -z
-    --
-    /
-    \x00
-    .md
 formStarts:
     [
     ]
@@ -7043,20 +7053,6 @@ loadSettings:
     settings-missing
 loadStore:
     \x00
-loadUpgradeProposal:
-    explicit
-    backup
-    force
-    \n
-     
-    made
-    from
-    to
-    sha256
-    session
-    job
-    yes
-    no
 loader.choice:
     one of them
     value
@@ -7884,6 +7880,11 @@ openTopic:
     '%s' is a value of the tree's list, %s, not an open topic: its line changes by an edit of that file checked in with topictree checkin %s, which the user confirms, or in a worktree (topictree worktree add <name>), which the user's merge of the pull request confirms, or by the user's own edit. Nothing written.
 optionNames:
     |
+optionalRef:
+    rev-parse
+    -q
+    --verify
+    \n
 optionalText:
     \n
 orWords:
@@ -8160,6 +8161,17 @@ parseInit:
     topictree init does not take %s; usage: %s
 parseNameStatusZ:
     \x00
+parseProposal:
+    \n
+     
+    made
+    job
+    session
+    store
+    base
+    path
+    arg
+    text
 parseRawZ:
     \x00
     \n
@@ -8169,6 +8181,21 @@ parseRepositoryCommands:
 parseScanCache:
     \n
     \t
+parseUpgradeProposal:
+    cannot read upgrade proposal %s
+    explicit
+    backup
+    force
+    \n
+     
+    made
+    from
+    to
+    sha256
+    session
+    job
+    yes
+    no
 parseVersion:
     .
 parseWrite:
@@ -9759,6 +9786,15 @@ readEOLFields:
 readFinishToken:
     the system names no user config folder
     %s is not a plain file
+readForeignRecords:
+    ls-files
+    --others
+    --exclude-standard
+    -z
+    --
+    /
+    \x00
+    .md
 readKept:
     %s is a folder: name the files to check in. Nothing written.
     %v. Nothing written.
@@ -9830,6 +9866,10 @@ readPlainLimited:
     \r
     CRLF line endings
     text that is not in NFC
+readRangeCount:
+    rev-list
+    --count
+    ..
 readRecordFile:
     file
     rec-too-large
@@ -9869,6 +9909,10 @@ readText:
     pass the %s on stdin through a quoted heredoc: topictree ... <<'EOF' (text) EOF. Nothing written.
     \n
     the %s is empty. Nothing written.
+readUpgradeProposal:
+    cannot read upgrade proposal %s as an independent regular file
+    cannot verify upgrade proposal %s after opening it
+    upgrade proposal %s exceeds the read limit
 readable:
     %s is not read (%s), so nothing is added to it. Nothing written.
 realDate:
@@ -10817,6 +10861,9 @@ shortCmdLines:
      --host 
      (or 
      --cmd <word> gives the store another)
+    set up
+    short command %s: unknown
+    %s
     short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; topictree works without it
     short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; choose another with %s --cmd <word>
     short command %s: missing from %s; %s makes it again
@@ -10947,9 +10994,6 @@ skillSources:
     .sources
 skillSourcesText:
       
-skillStatus:
-    skills
-    Claude Code: skills differ from the store files or this binary; run topictree setup claude.
 skillStore.addToLayout:
     .md
     templates
@@ -11162,54 +11206,6 @@ stateRule:
     an outside party, a result or an event → monitoring; the user said not now → deferred; otherwise → todo.
 stateRuleDeferred:
     Dropped for a stated time ("not this year") is deferred, not dropped.
-statusClasses:
-    topictree 
-    store: 
-    upgrade proposal waiting:
-    confirm
-    proposals waiting for the user's confirmation:
-    commits not pushed:
-    push
-    pushes held back since 
-    branches with commits on no remote branch,
-    pull-request branches waiting for the user's merge:
-    merge
-    merge-request branches waiting for the user's merge:
-    behind the remote
-    take in
-    the remote's data is in format 
-    update
-    files not checked in:
-    check in
-    Pages edited but not checked in:
-    staged changes topictree did not make:
-    files changed in the store folder where the route is refused:
-    tell the user of
-    an interrupted write waits 
-    resume
-    an interrupted sync waits 
-    files committed but not yet written in the store folder:
-    set aside by topictree resolve:
-    redo
-    record files not written by topictree 
-    repair
-    git's index lock (
-    leaks that arrived and are still in the files:
-    the store cannot be used:
-    repair list:
-    the store folder's hooks run topictree 
-    set up
-    credential: the folder's key 
-    Claude Code: left 
-    Claude Code: skills differ 
-    repository commands:
-    usage log:
-    remote: none
-    automatic sync: off 
-    last fetch:
-    worktrees:
-    credential: the folder's key, 
-    Claude Code: kept the skill 
 statusJSONDetails:
     json:"store_folder"
     json:"store_folder_from"
@@ -11231,19 +11227,15 @@ statusJSONFrom:
     on
     off
     null
-    last-fetch
     {"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s
     ,"skill_notices":%s
 statusMade:
     2006-01-02T15:04:05
     made 
     2006-01-02T15:04
-statusReport.statusLine:
-    \n
-    unclassified status line: 
+    made unknown
 statusRows:
       
-    \n  
 stopKind:
     stopped by the check before the push
     held back
@@ -12031,6 +12023,8 @@ upgradeVersion:
     topictree %s is newer than the latest release, %s; nothing to upgrade.
     topictree %s is the latest; nothing to upgrade.
 upgradeWaitingNote:
+    confirm
+    upgrade proposal waiting: unknown
     upgrade proposal waiting: %s (%s, %s); topictree status %s shows it
 usableSettings:
     log
@@ -12733,7 +12727,7 @@ zoneNamed:
 State.keptBranchesNote:
     0
     1
-State.worktrees:
+State.readWorktrees:
     worktree
     branch
 State.wtGitDirs:
@@ -12819,7 +12813,7 @@ nowjson.go: errors fmt io strconv strings
 nowtext.go: fmt io slices strings
 findwhere.go: fmt math/big regexp slices strings
 format3.go: fmt go.yaml.in/yaml/v3 io os path/filepath regexp sort strings
-git.go: fmt strings time topictree/internal/gitrun
+git.go: errors fmt os/exec strings time topictree/internal/gitrun
 gitcmd.go: fmt os os/exec regexp sort strings time topictree/internal/atomicfile topictree/internal/gitrun
 index.go: crypto/sha1 encoding/binary encoding/hex fmt hash/fnv os path/filepath sort strconv strings topictree/internal/atomicfile
 indexfacts.go: fmt sort strconv strings
@@ -12845,7 +12839,7 @@ routes.go: fmt os sort strings
 rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
 scoped.go: path/filepath sort strconv strings time
 gone2.go: 
-reads3.go: encoding/json fmt os path/filepath strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
+reads3.go: encoding/json errors fmt os path/filepath strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 refuse.go: go.yaml.in/yaml/v3 regexp sort strings
 resolve.go: fmt os path/filepath sort strconv strings time topictree/internal/atomicfile
 scancache.go: crypto/sha1 encoding/hex os path/filepath sort strconv strings

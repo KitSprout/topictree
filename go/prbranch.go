@@ -53,17 +53,28 @@ func (s *State) savePR(p *prBranchInfo) error {
 
 // prBranches lists the pr writes' branches this store folder keeps, oldest first.
 func (s *State) prBranches() []*prBranchInfo {
+	bs, _ := s.readPRBranches()
+	return bs
+}
+
+func (s *State) readPRBranches() ([]*prBranchInfo, error) {
 	if s.gitDir == "" {
-		return nil
+		return nil, nil
 	}
-	ents, _ := os.ReadDir(s.prDir())
+	ents, err := os.ReadDir(s.prDir())
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
 	var out []*prBranchInfo
 	for _, e := range ents {
 		if !reID.MatchString(e.Name()) {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(s.prDir(), e.Name()))
-		if err != nil {
+		b, readErr := os.ReadFile(filepath.Join(s.prDir(), e.Name()))
+		if readErr != nil {
+			if err == nil {
+				err = readErr
+			}
 			continue
 		}
 		p := &prBranchInfo{id: e.Name()}
@@ -86,12 +97,18 @@ func (s *State) prBranches() []*prBranchInfo {
 		}
 		return out[i].id < out[j].id
 	})
-	return out
+	return out, err
 }
 
 // prNote lists the branches waiting, as status shows them.
-func (s *State) prNote(report *statusReport) {
-	bs := s.prBranches()
+func (s *State) prNote(report *statusReport, bs []*prBranchInfo, err error) {
+	if len(bs) == 0 && err == nil {
+		return
+	}
+	label := hw("pull-request branches waiting for the user's merge")
+	if err != nil {
+		report.statusLine(statusWaiting, "merge", "%s: unknown", label)
+	}
 	if len(bs) == 0 {
 		return
 	}
@@ -103,7 +120,7 @@ func (s *State) prNote(report *statusReport) {
 		}
 		rows = append(rows, []string{prPrefix + p.id, escapeDisplay(strings.Join(p.paths, ", ")), statusMade(p.made) + "; " + pushed})
 	}
-	report.statusLine(hw("pull-request branches waiting for the user's merge: %d (topictree pr drop <branch> forgets one whose pull request was merged another way or closed)\n%s"), len(bs), statusRows(rows))
+	report.statusHeading("merge", statusRows(rows), label+": %d ("+hw("topictree pr drop <branch> forgets one whose pull request was merged another way or closed")+")", len(bs))
 }
 
 // pushPR pushes a pr write's branch; it says why it could not.
