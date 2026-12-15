@@ -29,6 +29,17 @@ jobs:
         with:
           go-version: '1.27.5'
           cache-dependency-path: go/go.sum
+      # go/vendor is part of the source the binaries are built from: it must be
+      # what the modules in go.mod and go.sum hold. The modules are downloaded
+      # (the runner has the network), checked against go.sum, vendored again
+      # into a scratch folder and compared; any difference fails the job.
+      - name: Check go/vendor against the modules
+        run: |
+          go mod download
+          go mod verify
+          go mod vendor -o "$RUNNER_TEMP/vendor-check"
+          diff -r vendor "$RUNNER_TEMP/vendor-check"
+        working-directory: go
       - run: go vet ./...
         working-directory: go
       - run: go test -race -timeout 30m ./...
