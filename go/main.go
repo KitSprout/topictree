@@ -478,34 +478,12 @@ func cmdStatus(args []string) {
 	if f := foreignRecords(); len(f) > 0 {
 		say("record files not written by topictree (never committed by it):\n  %s", strings.Join(f, "\n  "))
 	}
-	records, _ := st.storeFolders()
-	if out, _ := git("-c", "core.fsmonitor=false", "status", "--porcelain", "--no-renames", "--untracked-files=all", "-z"); out != "" {
-		var edited, refusedAt []string
-		set := headSettings()
-		for _, e := range strings.Split(out, "\x00") {
-			if len(e) <= 3 || e[1] == ' ' || inFolder(e[3:], records) {
-				continue
-			}
-			p := e[3:]
-			// A path the store excludes or whose route is refused takes no
-			// check-in: it is not offered one.
-			if routable(set) && settingsTrouble(set) == "" {
-				switch route, kind := set.pathRoute(p, false); {
-				case kind == "excluded":
-					continue
-				case route == "refused":
-					refusedAt = append(refusedAt, p)
-					continue
-				}
-			}
-			edited = append(edited, p)
-		}
-		if len(edited) > 0 {
-			say("files changed in the store folder and not checked in: %s (topictree checkin <path>… checks in an edit of yours; one that is not yours is left, and the user told)", strings.Join(edited, ", "))
-		}
-		if len(refusedAt) > 0 {
-			say("files changed in the store folder where the route is refused: %s (only the user changes them; tell the user)", strings.Join(refusedAt, ", "))
-		}
+	edited, refusedAt := st.statusFiles()
+	if len(edited) > 0 {
+		say("files changed in the store folder and not checked in: %s (topictree checkin <path>… checks in an edit of yours; one that is not yours is left, and the user told)", strings.Join(edited, ", "))
+	}
+	if len(refusedAt) > 0 {
+		say("files changed in the store folder where the route is refused: %s (only the user changes them; tell the user)", strings.Join(refusedAt, ", "))
 	}
 	if staged, _ := git("diff", "--cached", "--name-only"); staged != "" {
 		say("staged changes topictree did not make: %s", strings.Join(strings.Fields(staged), ", "))
@@ -526,14 +504,52 @@ func cmdStatus(args []string) {
 	if n := len(st.worktrees()); n > 0 {
 		say("worktrees: %d (topictree worktree list)", n)
 	}
-	if exists(st.keyFile()) {
-		if c, _ := git("config", "--local", "--get", "core.sshCommand"); c == st.sshCommand() {
-			say("credential: the folder's key, %s", st.keyFile())
-		} else {
-			say("credential: the folder's key %s exists but is not in use yet (topictree setup key)", st.keyFile())
-		}
+	switch st.statusCredential() {
+	case "in_use":
+		say("credential: the folder's key, %s", st.keyFile())
+	case "not_in_use":
+		say("credential: the folder's key %s exists but is not in use yet (topictree setup key)", st.keyFile())
 	}
 	st.pagesNote(std.out)
+}
+
+// statusFiles reports the working-tree changes that can be checked in and
+// the paths whose route is refused, using the routes committed at HEAD.
+func (s *State) statusFiles() (edited, refused []string) {
+	records, _ := s.storeFolders()
+	out, _ := git("-c", "core.fsmonitor=false", "status", "--porcelain", "--no-renames", "--untracked-files=all", "-z")
+	if out == "" {
+		return nil, nil
+	}
+	set := headSettings()
+	for _, e := range strings.Split(out, "\x00") {
+		if len(e) <= 3 || e[1] == ' ' || inFolder(e[3:], records) {
+			continue
+		}
+		p := e[3:]
+		if routable(set) && settingsTrouble(set) == "" {
+			switch route, kind := set.pathRoute(p, false); {
+			case kind == "excluded":
+				continue
+			case route == "refused":
+				refused = append(refused, p)
+				continue
+			}
+		}
+		edited = append(edited, p)
+	}
+	return edited, refused
+}
+
+// statusCredential reports whether Git uses the store folder's own key.
+func (s *State) statusCredential() string {
+	if !exists(s.keyFile()) {
+		return ""
+	}
+	if c, _ := git("config", "--local", "--get", "core.sshCommand"); c == s.sshCommand() {
+		return "in_use"
+	}
+	return "not_in_use"
 }
 
 // renameLine is what status says when the shown store is saved under a name

@@ -494,8 +494,8 @@ func unknownName3() string {
 	return ""
 }
 
-// statusJSON is topictree status --json: the store folder's sync
-// state as one document, version 1, which later versions only add keys to.
+// statusJSON is topictree status --json: the store folder's state as one
+// document, version 1, which later versions only add keys to.
 func statusJSON() {
 	statusJSONFrom(workSource)
 }
@@ -527,7 +527,71 @@ func statusJSONFrom(workingSource func() source) {
 		b, _ := json.Marshal(notices)
 		fmt.Fprintf(std.out, `,"skill_notices":%s`, b)
 	}
-	fmt.Fprintln(std.out, "}")
+	statusJSONDetails()
+}
+
+func statusJSONDetails() {
+	c := chooseStore()
+	others, _ := otherStores(c)
+	edited, _ := st.statusFiles()
+	ps := st.proposals()
+	bs := st.prBranches()
+	confirm, _ := confirmFor(c)
+	logUsage, _ := usageSwitch()
+	details := struct {
+		StoreFolder       string   `json:"store_folder"`
+		StoreFolderFrom   string   `json:"store_folder_from"`
+		Host              *string  `json:"host"`
+		StoreName         string   `json:"store_name"`
+		OtherStores       []string `json:"other_stores"`
+		Remote            bool     `json:"remote"`
+		ConfirmCommands   string   `json:"confirm_commands"`
+		UsageLog          string   `json:"usage_log"`
+		FilesNotCheckedIn []string `json:"files_not_checked_in"`
+		Proposals         []string `json:"proposals"`
+		PRBranches        []string `json:"pr_branches"`
+		Worktrees         int      `json:"worktrees"`
+		Credential        *string  `json:"credential"`
+	}{
+		StoreFolder:       st.copy,
+		StoreFolderFrom:   c.from,
+		StoreName:         c.name,
+		OtherStores:       make([]string, len(others)),
+		Remote:            hasRemote(),
+		ConfirmCommands:   "on",
+		UsageLog:          "off",
+		FilesNotCheckedIn: edited,
+		Proposals:         make([]string, len(ps)),
+		PRBranches:        make([]string, len(bs)),
+		Worktrees:         len(st.worktrees()),
+	}
+	if st.host != "" {
+		details.Host = &st.host
+	}
+	if credential := st.statusCredential(); credential != "" {
+		details.Credential = &credential
+	}
+	if !confirm {
+		details.ConfirmCommands = "off"
+	}
+	if logUsage {
+		details.UsageLog = "on"
+	}
+	if edited == nil {
+		details.FilesNotCheckedIn = []string{}
+	}
+	for i, s := range others {
+		details.OtherStores[i] = s.name
+	}
+	for i, p := range ps {
+		details.Proposals[i] = p.id
+	}
+	for i, b := range bs {
+		details.PRBranches[i] = prPrefix + b.id
+	}
+	b, _ := json.Marshal(details)
+	// Append the fields in struct order, reusing the closing brace.
+	fmt.Fprintf(std.out, ",%s\n", b[1:])
 }
 
 // openReadNamed is openRead for a read that names a topic: a name the store

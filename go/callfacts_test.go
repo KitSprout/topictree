@@ -799,8 +799,8 @@ func TestStatusUsageLine(t *testing.T) {
 		}
 	}
 	m.setLog("")
-	if out, _, _ := m.run("", nil, "status", "--json"); strings.Contains(out, "usage") {
-		t.Errorf("status --json holds the usage switch: %s", out)
+	if out, _, _ := m.run("", nil, "status", "--json"); !strings.Contains(out, `"usage_log":"off"`) {
+		t.Errorf("status --json lacks usage_log set to off: %s", out)
 	}
 }
 

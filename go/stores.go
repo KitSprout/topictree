@@ -704,19 +704,22 @@ func storesLine() string {
 	if !c.multi {
 		return ""
 	}
-	stores, primary := registry()
-	prim := effectivePrimary(stores, primary)
-	var others []storeEntry
-	for _, s := range stores {
-		if filepath.Clean(s.dir) != filepath.Clean(c.dir) {
-			others = append(others, s)
-		}
-	}
+	others, prim := otherStores(c)
 	this := c.name
 	if c.primary {
 		this += " (primary)"
 	}
 	return fmt.Sprintf("store: %s; the other stores on this machine: %s (a command names one with --store <name> after its word)", this, storeList(others, prim))
+}
+
+func otherStores(c chosenStore) (others []storeEntry, primary string) {
+	stores, primary := registry()
+	for _, s := range stores {
+		if filepath.Clean(s.dir) != filepath.Clean(c.dir) {
+			others = append(others, s)
+		}
+	}
+	return others, effectivePrimary(stores, primary)
 }
 
 // allReads are the reading commands --store all runs in each store; topic

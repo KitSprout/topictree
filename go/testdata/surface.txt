@@ -1439,6 +1439,24 @@ State.stale3:
     last-fetch
 State.stamp:
     2006-01-02T15:04:05
+State.statusCredential:
+    config
+    --local
+    --get
+    core.sshCommand
+    in_use
+    not_in_use
+State.statusFiles:
+    -c
+    core.fsmonitor=false
+    status
+    --porcelain
+    --no-renames
+    --untracked-files=all
+    -z
+    \x00
+    excluded
+    refused
 State.stopView3:
     newer
     behind
@@ -3487,16 +3505,6 @@ cmdStatus:
     , 
     record files not written by topictree (never committed by it):\n  %s
     \n  
-    -c
-    core.fsmonitor=false
-    status
-    --porcelain
-    --no-renames
-    --untracked-files=all
-    -z
-    \x00
-    excluded
-    refused
     files changed in the store folder and not checked in: %s (topictree checkin <path>… checks in an edit of yours; one that is not yours is left, and the user told)
     files changed in the store folder where the route is refused: %s (only the user changes them; tell the user)
     diff
@@ -3507,11 +3515,9 @@ cmdStatus:
     git's index lock (%s) is present: another git command is running, or one was killed; while it stays, every write fails. Tell the user.
     the store cannot be used: %s
     worktrees: %d (topictree worktree list)
-    config
-    --local
-    --get
-    core.sshCommand
+    in_use
     credential: the folder's key, %s
+    not_in_use
     credential: the folder's key %s exists but is not in use yet (topictree setup key)
 cmdSync:
     off
@@ -11136,6 +11142,23 @@ stateRule:
     an outside party, a result or an event → monitoring; the user said not now → deferred; otherwise → todo.
 stateRuleDeferred:
     Dropped for a stated time ("not this year") is deferred, not dropped.
+statusJSONDetails:
+    json:"store_folder"
+    json:"store_folder_from"
+    json:"host"
+    json:"store_name"
+    json:"other_stores"
+    json:"remote"
+    json:"confirm_commands"
+    json:"usage_log"
+    json:"files_not_checked_in"
+    json:"proposals"
+    json:"pr_branches"
+    json:"worktrees"
+    json:"credential"
+    on
+    off
+    ,%s\n
 statusJSONFrom:
     on
     off
@@ -11143,7 +11166,6 @@ statusJSONFrom:
     last-fetch
     {"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s
     ,"skill_notices":%s
-    }
 stopKind:
     stopped by the check before the push
     held back
