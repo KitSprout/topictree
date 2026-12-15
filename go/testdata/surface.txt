@@ -6782,7 +6782,7 @@ ixCommit:
     the commit it was kept at is gone
      or a list file changed
     it cannot be read
-    topictree: the store's index was built from every file (%s).\n
+    the store's index was built from every file (%s)
 ixKey:
     \x1f
     \x1e

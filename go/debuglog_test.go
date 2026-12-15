@@ -618,3 +618,33 @@ func TestDebugNotInSummary(t *testing.T) {
 		t.Errorf("the summary changed with a debug file there:\n%s\n%s", before.text(), after.text())
 	}
 }
+
+// The line that says the store's index was built from every file goes to the
+// debug log when it is on, and stderr holds nothing either way.
+func TestDebugIndexRebuiltNotice(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	const notice = "the store's index was built from every file"
+	for _, on := range []bool{false, true} {
+		if err := os.RemoveAll(filepath.Join(dir, ".git", "topictree", "index")); err != nil {
+			t.Fatal(err)
+		}
+		var more []string
+		if on {
+			more = []string{"TOPICTREE_DEBUG=1"}
+		}
+		_, errOut, code := m.run("", more, "check", "--full")
+		if code != 0 || errOut != "" {
+			t.Errorf("debug %v: check --full gave %d, stderr %q; want 0 and nothing", on, code, errOut)
+		}
+		found := false
+		for _, e := range readDebug(t, m.debugFile()) {
+			if strings.Contains(e.rest, notice) {
+				found = e.kind == "index"
+			}
+		}
+		if found != on {
+			t.Errorf("debug %v: the notice in the debug log is %v", on, found)
+		}
+	}
+}
