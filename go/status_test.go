@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -43,6 +44,8 @@ func TestStatusClassifierThroughCommand(t *testing.T) {
 func TestStatusUserText(t *testing.T) {
 	m := newUsageMachine(t)
 	dir := m.store("work", nil)
+	isolateConfig(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(m.root, "absent"))
 	path := filepath.Join(m.root, "bin") + string(os.PathListSeparator) + os.Getenv("PATH")
 	env := []string{"TT_STORE_DIR=" + dir, "CLAUDE_CONFIG_DIR=" + filepath.Join(m.root, "absent"), "PATH=" + path}
 	m.git("-C", dir, "remote", "remove", "origin")
@@ -64,7 +67,11 @@ func TestStatusUserText(t *testing.T) {
 			putUsageFile(t, filepath.Join(dir, folder, "topics.md"), "# Policy\n")
 			m.git("-C", dir, "add", "-f", settingsFile, folder)
 			m.git("-C", dir, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "--no-verify", "-qm", "policy")
-			checkWaiting(folder + "/topics.md: no template marker")
+			notice := folder + "/topics.md: no template marker"
+			checkWaiting(notice)
+			if folder == "behind the remote policy" {
+				checkStatusSkillGroup(t, dir, notice)
+			}
 		})
 	}
 	t.Run("staged file", func(t *testing.T) {
@@ -90,6 +97,18 @@ func TestStatusUserText(t *testing.T) {
 		checkWaiting("not to this topictree; remove the link")
 		checkWaiting(`topictree works without it\nprogram`)
 	})
+}
+
+func checkStatusSkillGroup(t *testing.T, dir, prefix string) {
+	t.Helper()
+	var report statusReport
+	report.skillNotices(dir)
+	for _, entry := range report.lines[statusWaiting] {
+		if strings.HasPrefix(entry.text, prefix) && entry.group == "set up" {
+			return
+		}
+	}
+	t.Errorf("want %q waiting in set up, got %+v", prefix, report.lines)
 }
 
 func TestStatusReadFailures(t *testing.T) {
@@ -174,6 +193,32 @@ func TestStatusReadFailures(t *testing.T) {
 			}
 		})
 	}
+	t.Run("skill template", func(t *testing.T) {
+		replaceSource(t, filepath.Join(dir, "skills", "topics.md"), false)
+		check(t, nil, "skills/topics.md", true)
+		isolateConfig(t)
+		t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(m.root, "absent"))
+		checkStatusSkillGroup(t, dir, "skills/topics.md: unknown")
+		out, errOut, code := m.run("", env, "status", "--json")
+		if code != 0 || strings.Contains(out, "\"skill_notices\"") {
+			t.Errorf("status --json exit %d, want the original skill notices:\n%s%s", code, out, errOut)
+		}
+	})
+	failGit := func(t *testing.T, pattern, beforeExit string) []string {
+		t.Helper()
+		skipOnWindows(t, "the injected Git failure uses a shell wrapper")
+		git, err := exec.LookPath("git")
+		if err != nil {
+			t.Fatal(err)
+		}
+		wrapper := t.TempDir()
+		wrapperGit := filepath.Join(wrapper, "git")
+		putUsageFile(t, wrapperGit, fmt.Sprintf("#!/bin/sh\ncase \"$*\" in *' '%s) %secho 'injected failure' >&2; exit 128;; esac\nexec %s \"$@\"\n", pattern, beforeExit, shQuote(git)))
+		if err := os.Chmod(wrapperGit, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return []string{"PATH=" + wrapper + string(os.PathListSeparator) + path}
+	}
 	for _, tc := range []struct {
 		label, pattern string
 		waiting        bool
@@ -187,20 +232,21 @@ func TestStatusReadFailures(t *testing.T) {
 		{"behind the remote", "rev-parse\\ -q\\ --verify\\ refs/topictree/fetch/*", true},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
-			skipOnWindows(t, "the injected Git failure uses a shell wrapper")
-			git, err := exec.LookPath("git")
-			if err != nil {
-				t.Fatal(err)
-			}
-			wrapper := t.TempDir()
-			wrapperGit := filepath.Join(wrapper, "git")
-			putUsageFile(t, wrapperGit, fmt.Sprintf("#!/bin/sh\ncase \"$*\" in *' '%s) echo 'injected failure' >&2; exit 128;; esac\nexec %s \"$@\"\n", tc.pattern, shQuote(git)))
-			if err := os.Chmod(wrapperGit, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			check(t, []string{"PATH=" + wrapper + string(os.PathListSeparator) + path}, tc.label, tc.waiting)
+			check(t, failGit(t, tc.pattern, ""), tc.label, tc.waiting)
 		})
 	}
+	t.Run("partial porcelain", func(t *testing.T) {
+		const file = "Guides/howto.md"
+		extra := failGit(t, "-c\\ core.fsmonitor=false\\ status\\ *", "printf ' M "+file+"\\000'; ")
+		check(t, extra, "files not checked in", true)
+		out, errOut, code := m.run("", append(append([]string(nil), env...), extra...), "status", "--json")
+		var result struct {
+			Files []string `json:"files_not_checked_in"`
+		}
+		if err := json.Unmarshal([]byte(out), &result); code != 0 || err != nil || len(result.Files) != 1 || result.Files[0] != file {
+			t.Errorf("status --json exit %d, want the usable row for %s:\n%s%s", code, file, out, errOut)
+		}
+	})
 	t.Run("unstatable key", func(t *testing.T) {
 		skipOnWindows(t, "a symlink loop makes the key stat fail")
 		keyDir := dir + ".key"
@@ -226,6 +272,41 @@ func TestStatusReadFailures(t *testing.T) {
 			t.Errorf("status --json exit %d, want null fetch age:\n%s%s", code, out, errOut)
 		}
 	})
+}
+
+func TestStatusPartialLeaks(t *testing.T) {
+	const settings = head3 + folders3 + "  'pages/': {kind: page}\nrefuse:\n  personal_data: true\n"
+	const leak = "Ask vendor.person@example.com about the firmware."
+	m := newUsageMachine(t)
+	dir := statusJSONStore(t, settings, nil)
+	m.git("init", "-q", "-b", "main", dir)
+	head := treesRead["HEAD"]
+	var alerts strings.Builder
+	for _, path := range []string{"pages/before.md", "pages/unread.md", "pages/after.md"} {
+		head.add(path, "100644", strings.Repeat("1", 40))
+		if path != "pages/unread.md" {
+			blob := head.files[path]
+			blob.data, blob.read = []byte(leak+"\n"), true
+		}
+		fmt.Fprintf(&alerts, "2026-11-27T09:30:00Z\tabcdef0\t%s\tpersonal\t%s\tnotice\n", path, lineHash(leak))
+	}
+	putUsageFile(t, st.tt("alerts"), alerts.String())
+	var report statusReport
+	report.statusLine(statusAlways, "", "topictree")
+	st.leaksNote(&report)
+	waiting := report.lines[statusWaiting]
+	if len(waiting) != 1 || !waiting[0].heading || waiting[0].group != "repair" {
+		t.Errorf("want one waiting repair heading, got %+v", waiting)
+	}
+	var out strings.Builder
+	report.print(&out)
+	const want = "topictree\nleaks that arrived and are still in the files: unknown\n" +
+		"  pages/before.md line 1: a personal, brought by commit abcdef0\n" +
+		"  pages/unread.md: unknown\n" +
+		"  pages/after.md line 1: a personal, brought by commit abcdef0\n"
+	if out.String() != want {
+		t.Errorf("status = %q, want %q", out.String(), want)
+	}
 }
 
 func TestStatusLayout(t *testing.T) {
@@ -361,8 +442,25 @@ func TestStatusBlessedCases(t *testing.T) {
 		`^(record files not written by |git's index lock|leaks that arrived|the store cannot be used:|repair list:)`,
 		`^(store [^ ]+'s topictree.yaml now |the store folder's hooks run |credential: the folder's key .* not in use yet)`,
 		`^Claude Code: (?:left |skills differ )|: no template marker: base unknown,| is missing: base unknown,`,
-		`^short command [^ ]+: (?:unknown$|.*(?:choose another|makes it again|add .* to PATH|remove the link|move it away|renews it))`,
+		`^short command [^ ]+: unknown$`,
+		`^short command [^ ]+: (?:missing from .+, and .+ on the PATH is another program, so init does not make it|.+ is a topictree of another version, and .+ on the PATH is another program, so init does not renew it); choose another with topictree init --(?:dir|store) .+ --cmd <word>$`,
+		`^short command [^ ]+: (?:missing from .+; |.+, not to this topictree; remove the link, then |.+ is another file, not topictree; move it away, then )topictree init --dir .+ makes it again(?: \(or .+ gives the store another\))?$`,
+		`^short command [^ ]+: made in .+, which is not on the PATH; add .+ to PATH or use topictree$`,
+		`^short command [^ ]+: .+ is a topictree of another version; topictree init --dir .+ renews it$`,
 	}, "|"))
+	for _, tc := range []struct {
+		line string
+		want bool
+	}{
+		{"short command tt: tt runs /bin/choose another/tt from the PATH, another program, not the link in /links", false},
+		{"short command tt: missing from /links, and /bin/choose another/tt on the PATH is another program, so init does not make it; topictree works without it", false},
+		{"short command ttp: missing from /links, and /bin/ttp on the PATH is another program, so init does not make it; choose another with topictree init --dir /store --host nas --cmd <word>", true},
+		{"short command ttp: /links/ttp is a topictree of another version, and /bin/ttp on the PATH is another program, so init does not renew it; choose another with topictree init --store work --cmd <word>", true},
+	} {
+		if waiting.MatchString(tc.line) != tc.want {
+			t.Errorf("waiting for %q, want %t", tc.line, tc.want)
+		}
+	}
 	root := filepath.Join("..", "tests", "cases")
 	dirs, err := os.ReadDir(root)
 	if err != nil {

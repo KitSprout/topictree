@@ -786,6 +786,7 @@ State.leaksNote:
     \t
     HEAD
     ,
+      %s: unknown
     \x00
       %s line %d: %s, brought by commit %s
     leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)
@@ -3750,6 +3751,7 @@ cmdValue:
     Added value %s to %s
 collectSkillStatus:
     skills
+    : unknown
     Claude Code: skills differ from the store files or this binary; run topictree setup claude.
 columns:
      
@@ -9860,6 +9862,8 @@ readLookups.users:
     value
     page
     owner
+readMetadataDir:
+    %s is not a directory
 readPlainLimited:
     ﻿
     a byte order mark
@@ -11234,6 +11238,9 @@ statusMade:
     made 
     2006-01-02T15:04
     made unknown
+statusReport.skillNotices:
+    set up
+    %s
 statusRows:
       
 stopKind:

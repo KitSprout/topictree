@@ -61,10 +61,7 @@ func (s *State) readPRBranches() ([]*prBranchInfo, error) {
 	if s.gitDir == "" {
 		return nil, nil
 	}
-	ents, err := os.ReadDir(s.prDir())
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
+	ents, err := readMetadataDir(s.prDir())
 	var out []*prBranchInfo
 	for _, e := range ents {
 		if !reID.MatchString(e.Name()) {

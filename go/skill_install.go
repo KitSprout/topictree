@@ -806,14 +806,14 @@ func printPermissionEntries(entries []string) {
 // skillStatus supplies the JSON notices in their original order.
 func skillStatus(copy string) []string {
 	var lines []string
-	collectSkillStatus(copy, func(_ statusKind, notices ...string) {
+	collectSkillStatus(copy, false, func(_ statusKind, notices ...string) {
 		lines = append(lines, notices...)
 	})
 	return lines
 }
 
 // collectSkillStatus compares source and installed hashes without rendering any skill.
-func collectSkillStatus(copy string, add func(statusKind, ...string)) {
+func collectSkillStatus(copy string, includeUnread bool, add func(statusKind, ...string)) {
 	d := claudeDir()
 	hasClaude := d != "" && isDir(d)
 	stores := skillStores(copy)
@@ -839,7 +839,11 @@ func collectSkillStatus(copy string, add func(statusKind, ...string)) {
 		}
 		for _, name := range templates {
 			t, err := s.readTemplate(name)
-			if err == nil && (t.version == "" || versionLess(version, t.version)) {
+			if err != nil {
+				if includeUnread {
+					add(statusWaiting, t.path+": unknown")
+				}
+			} else if t.version == "" || versionLess(version, t.version) {
 				if notice := t.notice(s.templateOpt(len(stores) > 1)); notice != "" {
 					add(templateStatusKind(t), notice)
 				}

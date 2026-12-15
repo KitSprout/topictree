@@ -40,10 +40,7 @@ func (s *State) readAsides() ([]*asideInfo, error) {
 	if s.gitDir == "" {
 		return nil, nil
 	}
-	ents, err := os.ReadDir(s.asideDir())
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
+	ents, err := readMetadataDir(s.asideDir())
 	var out []*asideInfo
 	for _, e := range ents {
 		n, parseErr := strconv.Atoi(e.Name())

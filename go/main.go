@@ -456,6 +456,18 @@ func statusRows(rows [][]string) []string {
 	return lines
 }
 
+func (r *statusReport) skillNotices(copy string) {
+	collectSkillStatus(copy, true, func(kind statusKind, lines ...string) {
+		group := ""
+		if kind == statusWaiting {
+			group = "set up"
+		}
+		for _, line := range lines {
+			r.statusLine(kind, group, "%s", line)
+		}
+	})
+}
+
 func cmdStatus(args []string) {
 	switch {
 	case len(args) == 1 && args[0] == "--json":
@@ -502,15 +514,7 @@ func cmdStatus(args []string) {
 	}
 	report.statusLine(statusWaiting, "set up", "%s", renameLine(st.host))
 	shortCmdLines(&report, st.host)
-	collectSkillStatus(st.copy, func(kind statusKind, lines ...string) {
-		group := ""
-		if kind == statusWaiting {
-			group = "set up"
-		}
-		for _, line := range lines {
-			report.statusLine(kind, group, "%s", line)
-		}
-	})
+	report.skillNotices(st.copy)
 	if b, err := os.ReadFile(st.tt("binary-version")); err == nil {
 		if f := strings.Fields(string(b)); len(f) > 0 && f[0] != version {
 			report.statusLine(statusWaiting, "set up", "the store folder's hooks run topictree %s, not this call's %s (a session started before an update or after a rollback keeps the newer one); topictree init installs this call's version", f[0], version)
@@ -676,10 +680,11 @@ func (s *State) recoveryStatus(report *statusReport) {
 
 // statusFiles reports the working-tree changes that can be checked in and
 // the paths whose route is refused, using the routes committed at HEAD.
+// It preserves rows Git returned alongside an error for status --json.
 func (s *State) statusFiles() (edited, refused []string, err error) {
 	records, _ := s.storeFolders()
 	out, err := git("-c", "core.fsmonitor=false", "status", "--porcelain", "--no-renames", "--untracked-files=all", "-z")
-	if err != nil || out == "" {
+	if out == "" {
 		return nil, nil, err
 	}
 	set := headSettings()
@@ -699,7 +704,7 @@ func (s *State) statusFiles() (edited, refused []string, err error) {
 		}
 		edited = append(edited, p)
 	}
-	return edited, refused, nil
+	return edited, refused, err
 }
 
 // statusCredential reports whether Git uses the store folder's own key.

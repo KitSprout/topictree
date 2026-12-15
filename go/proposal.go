@@ -200,10 +200,7 @@ func (s *State) readProposals() ([]proposalSummary, error) {
 	if s.gitDir == "" {
 		return nil, nil
 	}
-	ents, err := os.ReadDir(s.proposalDir())
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
+	ents, err := readMetadataDir(s.proposalDir())
 	var out []proposalSummary
 	for _, e := range ents {
 		id := e.Name()

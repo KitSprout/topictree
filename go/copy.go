@@ -104,6 +104,21 @@ func (s *State) cleanup() {
 
 func (s *State) tt(name string) string { return filepath.Join(s.gitDir, "topictree", name) }
 
+// readMetadataDir treats an absent metadata folder as empty. Check the file
+// type first because a Windows directory scan can report a file as absent.
+func readMetadataDir(path string) ([]os.DirEntry, error) {
+	info, err := os.Stat(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	case !info.IsDir():
+		return nil, fmt.Errorf("%s is not a directory", path)
+	}
+	return os.ReadDir(path)
+}
+
 func (s *State) remoteRef() string { return "refs/remotes/origin/" + s.branch }
 
 // pagesNote: every call lists pages edited but not checked in.
@@ -606,6 +621,7 @@ func (s *State) leaksNote(report *statusReport) {
 		return
 	}
 	var lines []string
+	unread := false
 	seen := map[string]bool{}
 	for _, l := range strings.Split(string(b), "\n") {
 		f := strings.Split(l, "\t")
@@ -614,18 +630,20 @@ func (s *State) leaksNote(report *statusReport) {
 		}
 		n, _, err := readStandingLeak("HEAD", f[2], strings.Split(f[4], ","))
 		if err != nil {
-			report.statusLine(statusWaiting, "repair", "leaks that arrived and are still in the files: unknown")
-			return
+			unread = true
+			lines = append(lines, fmt.Sprintf("  %s: unknown", f[2]))
+			continue
 		}
 		if key := f[2] + "\x00" + f[4]; n > 0 && !seen[key] {
 			seen[key] = true
 			lines = append(lines, fmt.Sprintf("  %s line %d: %s, brought by commit %s", f[2], n, aKind(f[3]), short(f[1], 7)))
 		}
 	}
-	if len(lines) == 0 {
-		return
+	if unread {
+		report.statusHeading("repair", lines, "leaks that arrived and are still in the files: unknown")
+	} else if len(lines) > 0 {
+		report.statusHeading("repair", lines, "leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)", len(lines))
 	}
-	report.statusHeading("repair", lines, "leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)", len(lines))
 }
 
 // plainFile: a path in the store folder (relative to it) is absent or a plain file,
