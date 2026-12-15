@@ -97,17 +97,29 @@ func quoteWarnings(name, content string) []string {
 // printProblems prints problems as check does: the lines, the count, and the
 // line about writing commands. It returns how many there are.
 func printProblems(w io.Writer, lines []string, ps []Problem, missing []string) int {
+	n, files, stops := counts(ps)
+	// A declared list whose file is missing counts as empty; nothing stops. The
+	// note follows the verdict, or comes before the problem lines, so the count
+	// stays last.
+	note := ""
+	if len(missing) > 0 {
+		note = fmt.Sprintf("note: missing list files, each read as an empty list: %s.", joinList(missing))
+	}
+	if n == 0 {
+		for _, l := range lines {
+			fmt.Fprintln(w, l)
+		}
+		fmt.Fprintln(w, "No problems.")
+		if note != "" {
+			fmt.Fprintln(w, note)
+		}
+		return 0
+	}
+	if note != "" {
+		fmt.Fprintln(w, note)
+	}
 	for _, l := range lines {
 		fmt.Fprintln(w, l)
-	}
-	if len(missing) > 0 {
-		// A declared list whose file is missing counts as empty; nothing stops.
-		fmt.Fprintf(w, "Missing list files, each read as an empty list: %s.\n", joinList(missing))
-	}
-	n, files, stops := counts(ps)
-	if n == 0 {
-		fmt.Fprintln(w, "No problems.")
-		return 0
 	}
 	inFiles := n
 	for _, p := range ps {
@@ -115,16 +127,19 @@ func printProblems(w io.Writer, lines []string, ps []Problem, missing []string) 
 			inFiles--
 		}
 	}
+	var count string
 	switch {
 	case files == 0:
-		fmt.Fprintf(w, "%s.\n", countOf(n, "problem"))
+		count = countOf(n, "problem")
 	case inFiles == n:
-		fmt.Fprintf(w, "%s in %s.\n", countOf(n, "problem"), countOf(files, "file"))
+		count = fmt.Sprintf("%s in %s", countOf(n, "problem"), countOf(files, "file"))
 	default:
-		fmt.Fprintf(w, "%s for the store and %s in %s.\n", countOf(n-inFiles, "problem"), countOf(inFiles, "problem"), countOf(files, "file"))
+		count = fmt.Sprintf("%s for the store and %s in %s", countOf(n-inFiles, "problem"), countOf(inFiles, "problem"), countOf(files, "file"))
 	}
-	if l := stopLine(stops); l != "" {
-		fmt.Fprintln(w, l)
+	if stops > 0 {
+		fmt.Fprintf(w, "%s; writing commands stop until %s is fixed.\n", count, settingsFile)
+	} else {
+		fmt.Fprintf(w, "%s.\n", count)
 	}
 	return n
 }

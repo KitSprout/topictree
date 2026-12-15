@@ -144,3 +144,29 @@ func runCheckTest(t *testing.T, args ...string) (int, string) {
 	}
 	return code, string(b)
 }
+
+func TestPrintProblemsClosing(t *testing.T) {
+	one := Problem{Path: "a.md", Line: 1, Msg: "m"}
+	stop := Problem{Path: "topictree.yaml", Line: 1, Msg: "s", Stops: true}
+	for _, tc := range []struct {
+		name    string
+		lines   []string
+		ps      []Problem
+		missing []string
+		want    string
+		n       int
+	}{
+		{"clean", nil, nil, nil, "No problems.\n", 0},
+		{"clean with a missing list", nil, nil, []string{"lists/a.md"}, "No problems.\nnote: missing list files, each read as an empty list: lists/a.md.\n", 0},
+		{"problem before the count, note before the problem lines", []string{"L"}, []Problem{one}, []string{"lists/a.md"}, "note: missing list files, each read as an empty list: lists/a.md.\nL\n1 problem in 1 file.\n", 1},
+		{"settings stop writing: one closing line", []string{"L"}, []Problem{stop, one}, nil, "L\n2 problems in 2 files; writing commands stop until topictree.yaml is fixed.\n", 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var b strings.Builder
+			n := printProblems(&b, tc.lines, tc.ps, tc.missing)
+			if n != tc.n || b.String() != tc.want {
+				t.Fatalf("got %d, %q; want %d, %q", n, b.String(), tc.n, tc.want)
+			}
+		})
+	}
+}

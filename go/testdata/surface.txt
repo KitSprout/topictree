@@ -8866,13 +8866,14 @@ printKinds:
 printPermissionEntries:
       %s
 printProblems:
-    Missing list files, each read as an empty list: %s.\n
+    note: missing list files, each read as an empty list: %s.
     No problems.
-    %s.\n
     problem
-    %s in %s.\n
+    %s in %s
     file
-    %s for the store and %s in %s.\n
+    %s for the store and %s in %s
+    %s; writing commands stop until %s is fixed.\n
+    %s.\n
 printRows:
     (none)
       

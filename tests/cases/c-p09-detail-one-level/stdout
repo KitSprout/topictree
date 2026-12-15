@@ -1,4 +1,3 @@
+note: missing list files, each read as an empty list: lists/area.md, lists/owner.md.
 topictree.yaml:4: detail is on, but the tree has one level, so no topic could sit above the detail level. Fix: add a level to tree.levels, or turn detail off; until then detail is off.
-Missing list files, each read as an empty list: lists/area.md, lists/owner.md.
-1 problem in 1 file.
-topictree.yaml has 1 problem that stops writing commands until it is fixed.
+1 problem in 1 file; writing commands stop until topictree.yaml is fixed.

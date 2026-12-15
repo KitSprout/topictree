@@ -1,4 +1,3 @@
+note: missing list files, each read as an empty list: lists/owner.md.
 topictree.yaml:7: kinds.memo.kind_value: the store has no kind_key, so no value is read. Fix: add kind_key: with the frontmatter key that holds a page's kind, or remove kind_value.
-Missing list files, each read as an empty list: lists/owner.md.
-1 problem in 1 file.
-topictree.yaml has 1 problem that stops writing commands until it is fixed.
+1 problem in 1 file; writing commands stop until topictree.yaml is fixed.
