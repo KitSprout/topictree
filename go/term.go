@@ -105,12 +105,16 @@ func terminalLayout(cols int, err error, vt bool) layout {
 	return layout{on: true, width: cols, bold: vt && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"}
 }
 
-// mainLine fits a main line to the terminal: cut at its width less one, so
-// the line never reaches the last column, and at least one cell, so a
-// one-column terminal still cuts. Off a terminal the line is left as it is.
 func (l layout) mainLine(s string) string {
+	line, _ := l.fitMainLine(s)
+	return line
+}
+
+// fitMainLine fits a main line and reports whether it was cut. On a terminal
+// it has one less cell than the terminal's width, with a minimum of one.
+func (l layout) fitMainLine(s string) (line string, truncated bool) {
 	if !l.on {
-		return s
+		return s, false
 	}
 	return cut(s, max(l.width-1, 1))
 }
@@ -198,23 +202,22 @@ func fit(s string, n int) (head, rest string) {
 	return s, ""
 }
 
-// cut fits a line in n cells by cutCells, ending it in "..." when it is cut;
-// a tab becomes one space. A main line is cut at the terminal's width less
-// one. With no width (n 0 or less, as off a terminal) the line is left as it
-// is.
-func cut(s string, n int) string {
+// cut fits a line in n cells by cutCells and reports whether it had to cut it.
+// A cut line ends in "..." when there is room. A tab becomes one space.
+// With no width (n 0 or less, as off a terminal) the line is left as it is.
+func cut(s string, n int) (line string, truncated bool) {
 	if n <= 0 {
-		return s
+		return s, false
 	}
 	s = strings.ReplaceAll(s, "\t", " ")
 	if cutCells(s) <= n {
-		return s
+		return s, false
 	}
 	if n < 3 {
-		return strings.Repeat(".", n)
+		return strings.Repeat(".", n), true
 	}
 	head, _ := fit(s, n-3)
-	return strings.TrimRight(head, "\u200d") + "..." // a joiner joins nothing before the dots
+	return strings.TrimRight(head, "\u200d") + "...", true // a joiner joins nothing before the dots
 }
 
 // wrap breaks text at its spaces into lines of at most cols cells by

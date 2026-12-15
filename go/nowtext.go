@@ -35,10 +35,11 @@ func (o *nowText) section(name string, count int, empty bool) {
 }
 
 type nowTextItem struct {
-	row     nowRow
-	depth   int
-	marks   []string
-	details []string
+	row            nowRow
+	depth          int
+	marks          []string
+	details        []string
+	statementOnCut string
 }
 
 func (o *nowText) items(items []nowTextItem, withTopic bool) {
@@ -97,8 +98,13 @@ func (o *nowText) items(items []nowTextItem, withTopic bool) {
 		pad := strings.Repeat("  ", item.depth+1)
 		main := pad + line
 		o.plainBytes += len(main) + 1
-		fmt.Fprintln(o.w, o.layout.mainLine(main))
+		fitted, truncated := o.layout.fitMainLine(main)
+		fmt.Fprintln(o.w, fitted)
 		detail := pad + "    "
+		if truncated && item.statementOnCut != "" {
+			// The page budget counts plain output.
+			fmt.Fprintln(o.w, escapeDisplayWithTabs(detail+item.statementOnCut))
+		}
 		r := item.row
 		title := nowSingleLine(r.Title)
 		if r.Page && title != "" && !r.Task && !strings.Contains(r.Path, title) {
@@ -361,6 +367,8 @@ func renderNowTopicText(w io.Writer, v nowTopic, budget int, say func(format str
 		}
 		if statement := shownText(d.Statement); statement != nowSingleLine(d.Row.Title) {
 			item.details = append(item.details, statement)
+		} else {
+			item.statementOnCut = statement
 		}
 		if d.Amends != "" {
 			item.details = append(item.details, "(amends "+d.Amends+")")

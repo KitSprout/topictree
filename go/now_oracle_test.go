@@ -608,25 +608,35 @@ func TestNowTerminalList(t *testing.T) {
 		Task: true, Own: true, BlockedBy: strings.Repeat("b", 90),
 	}
 	view := nowList{Groups: []nowGroup{{State: "monitoring", Role: "monitoring", Count: 1, Rows: []nowRow{row}}}}
-	checkNowTerminal(t, "monitoring (1)", "  2026-11-20", "      blocked by "+row.BlockedBy, func(w io.Writer) {
+	checkNowTerminal(t, "monitoring (1)", "  2026-11-20", "      blocked by "+row.BlockedBy, false, func(w io.Writer) {
 		renderNowListText(w, view)
 	})
 }
 
 func TestNowTerminalTopic(t *testing.T) {
-	row := nowRow{ID: "20261120-090000-nas-0a01", Date: "2026-11-20", Title: strings.Repeat("門e\u0301 ", 42)}
-	statement := strings.Repeat("Rules apply. ", 12) + "End."
-	view := nowTopic{
-		Node:      nowNode{Name: "home", Description: "The house.", Closed: true},
-		Decisions: []nowDecision{{Row: row, Statement: statement}},
-		Page:      nowPage{Kind: "none"},
+	row := nowRow{ID: "20261120-090000-nas-0a01", Date: "2026-11-20", Title: strings.Repeat("門e\u0301 ", 42) + "off\tsite."}
+	for _, tc := range []struct {
+		name              string
+		statement         string
+		detailOnlyWhenCut bool
+	}{
+		{"distinct statement", strings.Repeat("Rules apply. ", 12) + "End.", false},
+		{"statement equals title", row.Title, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			view := nowTopic{
+				Node:      nowNode{Name: "home", Description: "The house.", Closed: true},
+				Decisions: []nowDecision{{Row: row, Statement: tc.statement}},
+				Page:      nowPage{Kind: "none"},
+			}
+			checkNowTerminal(t, "Decisions in force (1)", "  2026-11-20", "      "+tc.statement, tc.detailOnlyWhenCut, func(w io.Writer) {
+				renderNowTopicText(w, view, 25000, func(string, ...any) {})
+			})
+		})
 	}
-	checkNowTerminal(t, "Decisions in force (1)", "  2026-11-20", "      "+statement, func(w io.Writer) {
-		renderNowTopicText(w, view, 25000, func(string, ...any) {})
-	})
 }
 
-func checkNowTerminal(t *testing.T, heading, rowPrefix, detail string, render func(io.Writer)) {
+func checkNowTerminal(t *testing.T, heading, rowPrefix, detail string, detailOnlyWhenCut bool, render func(io.Writer)) {
 	t.Helper()
 	old := streams
 	t.Cleanup(func() { streams = old })
@@ -642,23 +652,29 @@ func checkNowTerminal(t *testing.T, heading, rowPrefix, detail string, render fu
 	if !strings.HasSuffix(main, "20261120-090000-nas-0a01") || strings.Contains(plain.String(), "\x1b") {
 		t.Fatalf("plain layout lost the full main line or added styling: %q", plain.String())
 	}
-	for _, width := range []int{40, 80} {
+	detailLine := "\n" + detail + "\n"
+	if wantDetail := !detailOnlyWhenCut; strings.Contains(plain.String(), detailLine) != wantDetail {
+		t.Errorf("plain layout detail present, want %t: %q", wantDetail, plain.String())
+	}
+	fittingWidth := cutCells(main) + 1
+	for _, width := range []int{40, 80, fittingWidth} {
 		for _, bold := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%d/bold=%t", width, bold), func(t *testing.T) {
 				var out bytes.Buffer
 				streams = []stream{{w: &out, l: layout{on: true, width: width, bold: bold}}}
 				render(&out)
 				got := out.String()
-				wantMain := cut(main, width-1)
-				if !strings.HasSuffix(wantMain, "...") || !strings.Contains(got, "\n"+wantMain+"\n") {
-					t.Errorf("main line was not cut to width %d: %q", width, got)
+				wantMain, _ := cut(main, width-1)
+				rowCut := width < fittingWidth
+				if strings.HasSuffix(wantMain, "...") != rowCut || !strings.Contains(got, "\n"+wantMain+"\n") {
+					t.Errorf("main line at width %d, want %q: %q", width, wantMain, got)
 				}
 				plainHeading, styledHeading := heading+"\n", "\x1b[1m"+heading+"\x1b[0m\n"
 				if (bold && !strings.Contains(got, styledHeading)) || (!bold && (!strings.Contains(got, plainHeading) || strings.Contains(got, "\x1b"))) {
 					t.Errorf("heading with bold=%t: %q", bold, got)
 				}
-				if !strings.Contains(got, "\n"+detail+"\n") {
-					t.Errorf("detail was cut or styled: %q", got)
+				if wantDetail := !detailOnlyWhenCut || rowCut; strings.Contains(got, detailLine) != wantDetail {
+					t.Errorf("full detail at width %d present, want %t: %q", width, wantDetail, got)
 				}
 			})
 		}

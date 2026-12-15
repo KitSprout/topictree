@@ -108,9 +108,12 @@ func TestTermCut(t *testing.T) {
 		{"ab" + termSpacing + "xyz", 5, "ab..."},
 		{termSpacing + termSpacing + "xyz", 6, termSpacing + "..."},
 	} {
-		got := cut(c.s, c.n)
+		got, truncated := cut(c.s, c.n)
 		if got != c.want {
 			t.Errorf("cut(%q, %d) = %q, want %q", c.s, c.n, got, c.want)
+		}
+		if wantTruncated := c.n > 0 && cutCells(c.s) > c.n; truncated != wantTruncated {
+			t.Errorf("cut(%q, %d) truncated = %t, want %t", c.s, c.n, truncated, wantTruncated)
 		}
 		if c.n > 0 && cutCells(got) > c.n {
 			t.Errorf("cut(%q, %d) = %q takes %d cells", c.s, c.n, got, cutCells(got))
