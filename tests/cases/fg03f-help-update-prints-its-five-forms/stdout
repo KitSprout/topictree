@@ -1,17 +1,14 @@
-topictree 0.13.0
-Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
-Run topictree help <command> for details or topictree help options.
-
+Usage
   topictree update <task> --set state=<s> [--set owner=|recheck=|blocked_by=<value>] [--set <key>=<value>]… [--section '<heading>'] [--date <yyyy>-<mm>-<dd>] [--time <hh>:<mm>]
 
 Change a task's state and add an entry recording it.
 Stdin: The text of the state-change entry.
 
 Options
-  --set state=<s> or <key>=<value> (repeatable) — Set the new state once. Set or clear owner, recheck or blocked_by, or supply declared entry fields.
-  --section '<heading>' — Choose the section by heading when the page has several eligible sections.
-  --date <yyyy>-<mm>-<dd> — Use this date in the store's time zone.
-  --time <hh>:<mm> — Use this time in the store's time zone for the entry.
+  --set state=<s> or <key>=<value> (repeatable)  Set the new state once. Set or clear owner, recheck or blocked_by, or supply declared entry fields.
+  --section '<heading>'                          Choose the section by heading when the page has several eligible sections.
+  --date <yyyy>-<mm>-<dd>                        Use this date in the store's time zone.
+  --time <hh>:<mm>                               Use this time in the store's time zone for the entry.
 
 Asking a closed task for the state it already has reports "Already" and writes nothing.
 
@@ -20,52 +17,56 @@ Examples
 The seedlings are in their new pots.
 EOF
 
+Usage
   topictree update <checkbox id> --set state=<s>
 
 Close, drop or reopen a checkbox.
 
 Options
-  --set state=<s> — Use the store's first done, dropped or open state.
+  --set state=<s>  Use the store's first done, dropped or open state.
 
 Examples
   topictree update "$checkbox_id" --set state=done
 
+Usage
   topictree update <entry id> --set <field>=<value> [--was <old value> | --was-pending]
 
 Change a field in an entry line.
 
 Options
-  --set <field>=<value> — Set one field in the entry line.
-  --was <old value> — Require the field to have this value before changing it.
-  --was-pending — Require the field to be pending before changing it.
+  --set <field>=<value>  Set one field in the entry line.
+  --was <old value>      Require the field to have this value before changing it.
+  --was-pending          Require the field to be pending before changing it.
 
 An unstable id requires --was or --was-pending.
 
 Examples
   topictree update "$entry_id" --set count=3 --was 2
 
+Usage
   topictree update <id> [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--set <key>=<value>]…
 
 Change a page's fields.
 
 Options
-  --topic <t> — Name the main topic. Use topic list to see the tree.
-  --also <t>,… — Give a comma-separated list of other topics.
-  --detail <d>,… — Give a comma-separated list of detail values.
-  --parent <task> — Set the parent task.
-  --set <key>=<value> (repeatable) — Set a declared field. Give <key>= to clear it.
+  --topic <t>                       Name the main topic. Use topic list to see the tree.
+  --also <t>,…                      Give a comma-separated list of other topics.
+  --detail <d>,…                    Give a comma-separated list of detail values.
+  --parent <task>                   Set the parent task.
+  --set <key>=<value> (repeatable)  Set a declared field. Give <key>= to clear it.
 
 Examples
   topictree update "$task_id" --set owner=
 
+Usage
   topictree update <task> --renumber
 
 Assign a new number after another machine took the task's number.
 
 Options
-  --renumber — Replace the conflicting number. Give this option alone.
+  --renumber  Replace the conflicting number. Give this option alone.
 
 Examples
   topictree update "$task_id" --renumber
 
-Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.
+Exit 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it).

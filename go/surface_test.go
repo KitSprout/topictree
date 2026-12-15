@@ -281,7 +281,10 @@ func surface(t *testing.T) string {
 	b.WriteString(helpDetails(helpTable))
 	section("general help")
 	b.WriteString(helpDetails([]helpEntry{helpGeneral}))
-	b.WriteString("\n" + helpExit + "\n")
+	section("exit footers")
+	for _, kind := range helpExitOrder {
+		b.WriteString(kind + ": " + helpFooters[kind] + "\n")
+	}
 
 	section("problems: code, whether it stops writing commands, what is wrong, how to fix it")
 	var codes []string

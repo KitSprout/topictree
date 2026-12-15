@@ -150,7 +150,7 @@ topic list
 settings
 find [<words>…] [--date <when>] [--part record|page|entry|checkbox]… [--kind <kind>]… [--topic <node>] [--state <state>] [--where <filter>]… [--by <key>]… [--sum <field>]… [--all-words] [--json] [--text] [--test]
 add note --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]
-add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<kind>,…'] [--set <key>=<value>]… [--test]
+add decision --topic <t> [--also <t>,…] [--detail <d>,…] [--replaces <id> | --amends <id>] [--allow '<label>,…'] [--set <key>=<value>]… [--test]
 add task --title '<text>' [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--series <letters>] [--set state=<s>] [--set <key>=<value>]…
 add <kind> [--title '<text>'] [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--series <letters>] [--set <key>=<value>]…
 entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close]
@@ -186,7 +186,7 @@ version [--source]
 commands [<word>]
 help [<command>…]
 init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]
-deinit
+deinit [--store <name>]
 backup [--dir <folder>]
 setup claude [--check | --skills]
 setup key
@@ -391,7 +391,7 @@ func TestHelpOverviewUserCommands(t *testing.T) {
 	commandListStore(t, contents, contents)
 	got := captureCommandOutput(t, "help")
 	tail := got[strings.Index(got, "Commands of this store\n"):]
-	want := "Commands of this store\nRepository commands from disk (disk differences relative to HEAD)\n  deploy  中文 说明\n  up      Short\n"
+	want := "Commands of this store\nRepository commands from disk, disk differences relative to HEAD\n  deploy  中文 说明\n  up      Short\n"
 	if tail != want {
 		t.Errorf("user commands in the overview:\n%q\nwant:\n%q", tail, want)
 	}
@@ -574,6 +574,290 @@ func TestDocsNameKnownCommands(t *testing.T) {
 					t.Errorf("%s names topictree %s, which is no command: %s", d, m[1], strings.TrimSpace(c))
 				}
 			}
+		}
+	}
+}
+
+// helpFooterStarts are how the exit footer of each kind of command begins.
+var helpFooterStarts = map[string]string{
+	exitRead:  "Exit 0 shown; 1 refused",
+	exitWrite: "Exit 0 done and pushed",
+	exitCheck: "Exit 0 nothing found; 1 something found",
+	exitSetup: "Exit 0 done; 1 refused or failed",
+	exitChat:  "Exit: chat ends with the program's exit status",
+}
+
+// Each entry of the help table has a kind, and its kind is what the command's
+// exit status is: reads end 0 or 1, check and scan 1 when they find something,
+// the setup commands 0 or 1 (init and setup key also 3).
+func TestHelpEveryEntryHasItsKind(t *testing.T) {
+	want := map[string]string{
+		"now": exitRead, "log": exitRead, "find": exitRead, "topic list": exitRead, "settings": exitRead,
+		"rules": exitRead, "status": exitRead, "commands": exitRead, "version": exitRead, "help": exitRead,
+		"check changes": exitRead,
+		"add note":      exitWrite, "add decision": exitWrite, "add task": exitWrite, "add <kind>": exitWrite,
+		"entry": exitWrite, "update": exitWrite, "checkbox": exitWrite, "checkin": exitWrite, "fix": exitWrite,
+		"refile": exitWrite, "topic add": exitWrite, "topic update": exitWrite, "topic rename|merge": exitWrite,
+		"value add": exitWrite, "anchor": exitWrite, "repair": exitWrite, "batch": exitWrite,
+		"confirm": exitWrite, "resolve": exitWrite, "sync": exitWrite, "git": exitWrite,
+		"check": exitCheck, "scan": exitCheck,
+		"sync off": exitSetup, "init": exitSetup, "deinit": exitSetup, "backup": exitSetup, "usage": exitSetup,
+		"upgrade": exitSetup, "setup claude": exitSetup, "setup key": exitSetup, "skill": exitSetup,
+		"identity": exitSetup, "worktree": exitSetup, "pr": exitSetup,
+		"chat": exitChat,
+	}
+	seen := map[string]bool{}
+	for _, entry := range helpTable {
+		if !slices.Contains(helpExitOrder, entry.Exit) {
+			t.Errorf("%s has the kind %q", entry.Forms[0], entry.Exit)
+		}
+		form := strings.Fields(entry.Forms[0])
+		for n := len(form); n > 0; n-- {
+			key := strings.Join(form[:n], " ")
+			if kind, ok := want[key]; ok {
+				seen[key] = true
+				if entry.Exit != kind {
+					t.Errorf("%s is of the kind %q, want %q", entry.Forms[0], entry.Exit, kind)
+				}
+				break
+			}
+			if n == 1 {
+				t.Errorf("no expected kind for %s", entry.Forms[0])
+			}
+		}
+	}
+	for key := range want {
+		if !seen[key] {
+			t.Errorf("no entry for %s", key)
+		}
+	}
+	for _, kind := range helpExitOrder {
+		if !strings.HasPrefix(helpFooters[kind], helpFooterStarts[kind]) {
+			t.Errorf("the %s footer is %q", kind, helpFooters[kind])
+		}
+	}
+}
+
+// The footers keep the meanings the skill reads: 0 done and pushed (also
+// "Already"), 1 nothing written on the store's branch, 3 written here or on a
+// pull-request branch with a push pending.
+func TestHelpWriteFooterKeepsTheSkillsMeanings(t *testing.T) {
+	f := helpFooters[exitWrite]
+	for _, phrase := range []string{`Exit 0 done and pushed`, `"Already: …"`, `1 nothing written on the store's branch`,
+		`3 written here or on a pull-request branch, push pending`, `topictree sync`} {
+		if !strings.Contains(f, phrase) {
+			t.Errorf("the write footer lacks %q: %s", phrase, f)
+		}
+	}
+	if strings.Contains(f, "setup key") {
+		t.Errorf("the write footer holds setup key's clause: %s", f)
+	}
+	if !strings.Contains(helpFooters[exitSetup], "setup key (the key waits to be added on GitHub)") {
+		t.Errorf("the setup footer lost setup key's clause: %s", helpFooters[exitSetup])
+	}
+}
+
+// A page holds the footer of each kind its entries have, once each, after the
+// entries, in the order read, write, check, setup, chat.
+func TestHelpFootersOncePerKindInOrder(t *testing.T) {
+	for _, c := range []struct {
+		words []string
+		kinds []string
+	}{
+		{[]string{"find"}, []string{exitRead}},
+		{[]string{"entry"}, []string{exitWrite}},
+		{[]string{"check"}, []string{exitRead, exitCheck}}, // check, then check changes
+		{[]string{"scan"}, []string{exitCheck}},
+		{[]string{"deinit"}, []string{exitSetup}},
+		{[]string{"now"}, []string{exitRead}},
+		{[]string{"check", "changes"}, []string{exitRead}},
+		{[]string{"sync"}, []string{exitWrite, exitSetup}}, // sync, then sync off and sync on
+		{[]string{"chat"}, []string{exitChat}},
+		{[]string{"update"}, []string{exitWrite}},
+	} {
+		out := helpPage(layout{}, helpEntries(c.words), nil)
+		pos := -1
+		for _, kind := range helpExitOrder {
+			n := strings.Count(out, helpFooters[kind])
+			if want := slices.Contains(c.kinds, kind); want != (n == 1) || n > 1 {
+				t.Errorf("help %v prints the %s footer %d times, want %v", c.words, kind, n, want)
+			}
+			if n == 1 {
+				at := strings.Index(out, helpFooters[kind])
+				if at < pos {
+					t.Errorf("help %v: the %s footer is out of order", c.words, kind)
+				}
+				pos = at
+			}
+		}
+		if lastEntry := strings.LastIndex(out, "Examples\n"); pos >= 0 && lastEntry > pos {
+			t.Errorf("help %v: a footer comes before the last entry's examples", c.words)
+		}
+	}
+	if out := helpPage(layout{}, []helpEntry{helpGeneral}, nil); strings.Contains(out, "Exit 0") {
+		t.Errorf("help options holds a kind's footer:\n%s", out)
+	}
+}
+
+// Per-command help: Usage, Options and Examples headings, none of the
+// overview's three intro lines, the stdin line where the command reads stdin.
+func TestHelpEntryHeadings(t *testing.T) {
+	out := helpPage(layout{}, helpEntries([]string{"add", "note"}), nil)
+	for _, want := range []string{"Usage\n  topictree add note ", "\nStdin: The note text.\n", "\nOptions\n  --topic <t>  ", "\nExamples\n  topictree add note "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("help add note lacks %q:\n%s", want, out)
+		}
+	}
+	if !strings.HasPrefix(out, "Usage\n") {
+		t.Errorf("help add note does not begin with the Usage heading:\n%s", out)
+	}
+	for _, not := range []string{"Use a quoted heredoc", "Run topictree help <command> for details", "topictree " + version + "\n", "—"} {
+		if strings.Contains(out, not) {
+			t.Errorf("help add note holds %q:\n%s", not, out)
+		}
+	}
+	// no stdin line where the command reads none; no Options heading without options
+	if out := helpDetails(helpEntries([]string{"topic", "list"})); strings.Contains(out, "Stdin") || strings.Contains(out, "Options") {
+		t.Errorf("help topic list:\n%s", out)
+	}
+	// the option rows are in two columns by cells
+	var col int
+	for _, line := range strings.Split(helpDetails(helpEntries([]string{"find"})), "\n") {
+		if !strings.HasPrefix(line, "  --") {
+			continue
+		}
+		c := aboutColumn(line)
+		if col == 0 {
+			col = c
+		}
+		if c != col {
+			t.Errorf("help find: the explanation starts at cell %d in %q, want %d", c, line, col)
+		}
+	}
+}
+
+// On a terminal the prose wraps at min(width, 100); headings are bold only
+// when bold is on; off a terminal nothing is wrapped or styled.
+func TestHelpEntryLayouts(t *testing.T) {
+	strip := func(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "\x1b[1m", ""), "\x1b[0m", "") }
+	for _, words := range [][]string{{"find"}, {"init"}, {"update"}, {"usage"}, {"chat"}, {"check"}} {
+		entries := helpEntries(words)
+		plain := helpPage(layout{}, entries, nil)
+		for _, width := range []int{40, 80, 120} {
+			for _, bold := range []bool{false, true} {
+				name := fmt.Sprintf("%s/width_%d/bold_%t", strings.Join(words, "_"), width, bold)
+				t.Run(name, func(t *testing.T) {
+					got := helpPage(layout{on: true, width: width, bold: bold}, entries, nil)
+					if !bold && strings.Contains(got, "\x1b") {
+						t.Errorf("escapes with bold off:\n%q", got)
+					}
+					for _, line := range strings.Split(strip(got), "\n") {
+						if strings.HasPrefix(line, "  topictree ") && !strings.HasPrefix(line, "  topictree "+words[0]) {
+							continue // an example, never wrapped
+						}
+						if cutCells(line) > min(width, 100) && !isHelpExampleLine(line) {
+							t.Errorf("line over %d cells: %q", min(width, 100), line)
+						}
+						if strings.HasSuffix(line, " ") {
+							t.Errorf("line ends in a space: %q", line)
+						}
+					}
+					if a, b := strings.Fields(strip(got)), strings.Fields(plain); !slices.Equal(a, b) {
+						t.Errorf("the words differ from the plain page's")
+					}
+					for _, name := range []string{"Usage", "Examples"} {
+						styled := "\n" + name + "\n"
+						if bold {
+							styled = "\n\x1b[1m" + name + "\x1b[0m\n"
+						}
+						if !strings.Contains("\n"+got, styled) {
+							t.Errorf("heading %q is not on a line of its own: %q", name, got)
+						}
+					}
+				})
+			}
+		}
+	}
+	// A footer is a prose line: whole in plain output, wrapped on a terminal.
+	for _, kind := range helpExitOrder {
+		if !strings.Contains(helpExits(layout{}, []helpEntry{{Exit: kind}})[0], helpFooters[kind]) {
+			t.Errorf("the plain %s footer is not whole", kind)
+		}
+		for _, line := range strings.Split(helpExits(layout{on: true, width: 40}, []helpEntry{{Exit: kind}})[0], "\n") {
+			if cutCells(line) > 40 {
+				t.Errorf("the %s footer has a line over 40 cells: %q", kind, line)
+			}
+		}
+	}
+}
+
+// isHelpExampleLine says whether a line of a page is one of its examples or a
+// heredoc line: those are never wrapped.
+func isHelpExampleLine(line string) bool {
+	return strings.HasPrefix(line, "  topictree ") && strings.Contains(line, " ")
+}
+
+// help options names exit 2 and 128+n once.
+func TestHelpOptionsNamesTheOtherExits(t *testing.T) {
+	out := helpDetails([]helpEntry{helpGeneral})
+	for _, want := range []string{"2 means", "128 plus n", "130", "143"} {
+		if strings.Count(out, want) != 1 {
+			t.Errorf("help options names %q %d times:\n%s", want, strings.Count(out, want), out)
+		}
+	}
+}
+
+// chat and usage --clear name the variables the code reads.
+func TestHelpNamesTheAssistantVariables(t *testing.T) {
+	for _, v := range chatAssistantVars {
+		for _, word := range []string{"chat", "usage"} {
+			if out := helpDetails(helpEntries([]string{word})); !strings.Contains(out, v) {
+				t.Errorf("help %s does not name %s", word, v)
+			}
+		}
+	}
+	if out := helpDetails(helpEntries([]string{"usage"})); !strings.Contains(out, "TOPICTREE_BY=agent") {
+		t.Errorf("help usage does not name TOPICTREE_BY=agent, which assistantShell also reads")
+	}
+	for _, old := range []string{"Refused in an assistant's shell"} {
+		if strings.Contains(helpDetails(helpTable), old) {
+			t.Errorf("the help still says %q", old)
+		}
+	}
+}
+
+// The wording fixes: --allow takes labels, the decision example ends
+// "Nothing.", batch names the forms it takes, the overview's --test sentence
+// tells find --test apart, sync's last sentence ends in the command.
+func TestHelpWordingFixes(t *testing.T) {
+	details := helpDetails(helpTable)
+	for _, want := range []string{"--allow '<label>,…'", "refusal labels", "## Overrides\nNothing.\nEOF",
+		"Accepts " + batchHeld + ".", "To push them, run topictree sync."} {
+		if !strings.Contains(details, want) {
+			t.Errorf("the help lacks %q", want)
+		}
+	}
+	for _, not := range []string{"refusal kinds", "- None.", "Accepts add, entry, update, checkbox, fix, refile, topic and anchor", "Run topictree sync to push."} {
+		if strings.Contains(details, not) {
+			t.Errorf("the help still holds %q", not)
+		}
+	}
+	if !strings.Contains(helpOverview(), "find --test shows only such records.") {
+		t.Errorf("the overview's --test sentence does not name find --test")
+	}
+}
+
+// help <word> for a user-defined command opens as commands <word> does, the
+// heading bold on a terminal that styles.
+func TestHelpWordFirstLineIsCommandsFirstLine(t *testing.T) {
+	contents := commandEntry("deploy", "Ship it")
+	commandListStore(t, contents, contents)
+	for _, l := range []layout{{}, {on: true, width: 80}, {on: true, width: 80, bold: true}} {
+		h := captureCommandLayout(t, l, "help", "deploy")
+		c := captureCommandLayout(t, l, "commands", "deploy")
+		first := func(s string) string { return strings.SplitN(s, "\n", 2)[0] }
+		if first(h) != first(c) || !strings.Contains(first(h), "disk differences relative to HEAD") || strings.Contains(first(h), "(") {
+			t.Errorf("layout %+v: help deploy opens %q, commands deploy %q", l, first(h), first(c))
 		}
 	}
 }

@@ -241,8 +241,9 @@ func help(words []string) {
 		helpCommandSummary()
 		return
 	}
+	l := layoutOf(std.say)
 	if len(words) == 1 && words[0] == helpOptionsWord {
-		say("%s\n%s", helpDetails([]helpEntry{helpGeneral}), helpExit)
+		say("%s", strings.TrimSuffix(helpPage(l, []helpEntry{helpGeneral}, nil), "\n"))
 		return
 	}
 	var kind string
@@ -259,15 +260,11 @@ func help(words []string) {
 		}
 		die("no command '%s' in topictree help; topictree help lists them all", escapeDisplay(strings.Join(words, " ")))
 	}
-	details := helpDetails(matches)
+	var after []string
 	if kind != "" {
-		details += "\n" + strings.Join(helpKind(kind), "\n") + "\n"
+		after = helpKind(kind, l)
 	}
-	exit := helpExit
-	if len(matches) == 1 && strings.HasPrefix(matches[0].Forms[0], "chat ") {
-		exit = helpChatExit // chat ends as its program does
-	}
-	say("%s\n%s", details, exit)
+	say("%s", strings.TrimSuffix(helpPage(l, matches, after), "\n"))
 }
 
 // formStarts says whether a help form starts with the words.
@@ -301,7 +298,7 @@ func formStarts(form string, words []string) bool {
 // helpKind is what help add <kind> prints after the entry: the kind as the
 // store declares it, read from the store folder as it stands (help fetches
 // nothing), or, with no store folder set, where a store's kinds are listed.
-func helpKind(name string) []string {
+func helpKind(name string, l layout) []string {
 	if c, _ := storeDirValue(); c == "" {
 		return []string{"  A store's kinds: topictree settings, with its store folder set up (topictree init)."}
 	}
@@ -313,7 +310,7 @@ func helpKind(name string) []string {
 		die("%s is not valid YAML, so this store's kinds cannot be read; topictree check says what is wrong.", settingsFile)
 	}
 	var b strings.Builder
-	if !printKindHelp(&b, sto, name) {
+	if !printKindHelp(&b, l, sto, name) {
 		die("no kind '%s' in this store; topictree settings lists them", name)
 	}
 	return strings.Split(strings.TrimRight(b.String(), "\n"), "\n")

@@ -1,18 +1,15 @@
-topictree 0.13.0
-Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
-Run topictree help <command> for details or topictree help options.
-
+Usage
   topictree entry <page id> [--section '<heading>'] [--time <hh>:<mm>] [--date <yyyy>-<mm>-<dd>] [--set <key>=<value>]… [--after-close]
 
 Add an entry to a page.
 Stdin: For a section with {title}, the first line is the title. Otherwise, supply optional body text.
 
 Options
-  --section '<heading>' — Choose the section by heading when the page has several eligible sections.
-  --time <hh>:<mm> — Use this time in the store's time zone for the entry.
-  --date <yyyy>-<mm>-<dd> — Use this date in the store's time zone.
-  --set <key>=<value> (repeatable) — Set a declared field. Give <key>= to clear it.
-  --after-close — Append a late entry to a closed task, marked (after close).
+  --section '<heading>'             Choose the section by heading when the page has several eligible sections.
+  --time <hh>:<mm>                  Use this time in the store's time zone for the entry.
+  --date <yyyy>-<mm>-<dd>           Use this date in the store's time zone.
+  --set <key>=<value> (repeatable)  Set a declared field. Give <key>= to clear it.
+  --after-close                     Append a late entry to a closed task, marked (after close).
 
 A task entry leaves its state unchanged. A duplicate task entry reports "Already" and writes nothing.
 
@@ -21,4 +18,4 @@ Examples
 Watered the seedlings.
 EOF
 
-Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.
+Exit 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it).

@@ -1,16 +1,13 @@
-topictree 0.13.0
-Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
-Run topictree help <command> for details or topictree help options.
-
+Usage
   topictree git [-w|--worktree <worktree>] status|log|show|diff|branch|fetch|commit|push|pull|merge|help | git worktree list | git [-w|--worktree <worktree>] commit [-m|--message '<summary>'] [-- <paths>]
 
 Run supported Git commands in a store or worktree.
 Stdin: In the store folder without -m, the check-in reason. A worktree commit reads no stdin and refuses text put there (on Windows, text on a pipe is not seen).
 
 Options
-  -w|--worktree <worktree> — Select a TopicTree worktree by name.
-  -m|--message '<summary>' — In a worktree, give the commit message: the summary, then a blank line and the body. Several -m join as paragraphs. In the store folder, the check-in reason, once.
-  -- <paths> — End the commit options and name the paths to commit.
+  -w|--worktree <worktree>  Select a TopicTree worktree by name.
+  -m|--message '<summary>'  In a worktree, give the commit message: the summary, then a blank line and the body. Several -m join as paragraphs. In the store folder, the check-in reason, once.
+  -- <paths>                End the commit options and name the paths to commit.
 
 In the store folder, push and pull run a sync. Merge works in a worktree.
 
@@ -27,4 +24,4 @@ The beds move a week later.
 EOF
 )" -- lists/area.md
 
-Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.
+Exit 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it).

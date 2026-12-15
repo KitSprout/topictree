@@ -136,7 +136,7 @@ func TestHelpUserCommand(t *testing.T) {
     - {run: publish --dry-run blog}
 ` + commandEntry("inspect", "Inspect pages")
 	commandListStore(t, contents, contents)
-	want := `Repository commands from disk (disk differences relative to HEAD)
+	want := `Repository commands from disk, disk differences relative to HEAD
 Usage: topictree publish [--dry-run] <target>
 
 Build the pages
@@ -157,8 +157,8 @@ Ask: true
 OS: all
 `
 	wantCommandOutput(t, want, "help", "publish")
-	wantCommandOutput(t, strings.Replace(want, " (disk differences relative to HEAD)", ", disk differences relative to HEAD", 1), "commands", "publish")
-	wantCommandOutput(t, `Repository commands from disk (disk differences relative to HEAD)
+	wantCommandOutput(t, want, "commands", "publish")
+	wantCommandOutput(t, `Repository commands from disk, disk differences relative to HEAD
 Usage: topictree inspect [args…]
 
 Inspect pages

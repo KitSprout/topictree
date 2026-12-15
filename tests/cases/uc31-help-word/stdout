@@ -1,4 +1,4 @@
-Repository commands from disk (disk differences relative to HEAD)
+Repository commands from disk, disk differences relative to HEAD
 Usage: topictree publish [--dry-run] <target>
 
 Build the HTML pages.

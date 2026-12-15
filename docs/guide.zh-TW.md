@@ -178,7 +178,7 @@ run: [claude]       # 程式與固定放在前面的參數
 
 ## 指令
 
-`topictree help` 依類別列出內建指令，最後附上所選資料庫的自訂指令摘要。`topictree help <command>` 說明完整寫法、標準輸入、選項和範例。`topictree help options` 說明通用選項、結束碼和環境變數。`topictree help add <kind>` 列出資料庫所宣告的某一個種類及其適用寫法。`topictree settings` 印出資料庫的種類、欄位和狀態。
+`topictree help` 依類別列出內建指令，最後附上所選資料庫的自訂指令摘要。`topictree help <command>` 在 Usage 下列出完整寫法，並說明標準輸入、Options 和 Examples，最後附上該指令所屬類型（讀取、寫入、`check` 與 `scan`、設定、`chat`）的結束碼說明；一頁顯示好幾種類型時，每種只印一次。`topictree help options` 說明通用選項、結束碼和環境變數。`topictree help add <kind>` 列出資料庫所宣告的某一個種類及其適用寫法。`topictree settings` 印出資料庫的種類、欄位和狀態。
 
 | 類別 | 指令 |
 |---|---|
@@ -197,7 +197,7 @@ run: [claude]       # 程式與固定放在前面的參數
 
 - 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`。否則遇到一直開著的 pipe 會一直等待；stdin 是開著但沒有內容的 socket 時（例如某些助手的 shell），約一秒後會在沒有文字的情況下繼續，並說明這件事。
 - `--set <key>=<value>` 設定資料庫宣告的欄位，`<key>=` 則清空它；狀態一律寫成 `--set state=<s>`，不論資料庫把它的狀態欄位叫什麼。
-- 結束碼：0 完成並已 push（印出「Already: …」、沒有東西需要寫入時也是 0）；1 被拒絕，或保留為提案、或放在 pull request 分支上，設定的分支上什麼都沒寫入；3 已寫入這個資料庫資料夾、尚未 push（下一次寫入或 `topictree sync` 會 push；讀取不會），或 pull request 分支已 commit、尚未 push（由 `topictree sync` push）；對 `setup key` 而言，表示金鑰還在等著加到 GitHub 上。
+- 結束碼：0 完成並已 push（印出「Already: …」、沒有東西需要寫入時也是 0）；1 被拒絕，或保留為提案、或放在 pull request 分支上，設定的分支上什麼都沒寫入；3 已寫入這個資料庫資料夾、尚未 push（下一次寫入或 `topictree sync` 會 push；讀取不會），或 pull request 分支已 commit、尚未 push（由 `topictree sync` push）；對 `setup key` 而言，表示金鑰還在等著加到 GitHub 上。讀取指令（`now`、`find`、`status` 等）顯示完成時為 0，被拒絕時為 1；`check` 和 `scan` 找到東西時為 1；設定類指令為 0 或 1，`init` 在新資料庫資料夾還不能 push 時另有 3。2 表示內部錯誤（TopicTree 印出堆疊追蹤後停止）；128 加 n 表示訊號 n 結束了這次呼叫，與 shell 回報的方式相同（Ctrl-C 後為 130），被訊號中斷的寫入會先交還它的鎖。
 - 拒絕時會指出哪裡有問題，以及正確的寫法。寫入的指令拒絕的是它自己的變更會帶進來的東西，而不是資料庫原本就有的內容。
 - 決定、筆記、修正或重新歸檔，如果與過去 24 小時內（依資料庫的當地時間）在同一個主題上寫入的同種類、同文字的紀錄重複（修正或重新歸檔：針對同一筆紀錄），會以 `already recorded as <id>` 拒絕（exit 1），這樣重複的呼叫不會寫入兩次。用同樣的字描述的新事件，要在文字裡寫出區別它的地方，例如時間或不同之處。
 - `topic list` 會列出每個節點的名稱、說明和方括號標記。同一上層的節點會將名稱對齊。封閉樹的值會標出層級，例如 `[area]`，舊名稱放在 `[was: …]` 裡。在終端機上，列可能會依視窗寬度截短。

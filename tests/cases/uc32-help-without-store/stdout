@@ -40,7 +40,7 @@ Sync
 
 Set up
   init --host <name> [options]        Set up a store folder on this machine and save its path.
-  deinit                              Remove a store's setup from this machine.
+  deinit [--store <name>]             Remove a store's setup from this machine.
   chat [<arguments>…]                 Start your assistant program in the folder this machine's chat.yaml names.
   backup [--dir <folder>]             Back up TopicTree files; the default place keeps three.
   usage [--no-names] | usage --clear  Summarise the usage log, or remove the log files.
@@ -62,7 +62,7 @@ About
 For every command
   --store <name>       selects a store after the command word.
   --set <key>=<value>  sets a declared field where supported.
-  --test               marks a record as written for testing where supported.
+  --test               marks a record as written for testing where a write takes it; find --test shows only such records.
 
 Commands of this store
   No store selected. No user-defined commands to list.

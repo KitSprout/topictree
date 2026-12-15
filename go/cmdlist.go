@@ -66,8 +66,10 @@ func commandDiscovery() (commandSet, string, error) {
 	return set, version, nil
 }
 
-func writeListedVersion(b *strings.Builder, version string) {
-	fmt.Fprintf(b, "Repository commands from %s (disk differences relative to HEAD)\n", version)
+// writeListedVersion is the heading over a listing of repository commands, the
+// same for commands, help and help <word>.
+func writeListedVersion(b *strings.Builder, l layout, version string) {
+	fmt.Fprintln(b, l.heading(fmt.Sprintf("Repository commands from %s, disk differences relative to HEAD", version)))
 }
 
 func (set commandSet) diskMark(word string) string {
@@ -165,7 +167,7 @@ func cmdCommands(args []string) {
 	}
 	var b strings.Builder
 	l := layoutOf(std.say)
-	fmt.Fprintln(&b, l.heading(fmt.Sprintf("Repository commands from %s, disk differences relative to HEAD", version)))
+	writeListedVersion(&b, l, version)
 	if len(args) == 1 {
 		word := args[0]
 		if !set.commandDetails(&b, word) {
@@ -225,7 +227,7 @@ func helpCommandSummary() {
 		return
 	}
 	var b strings.Builder
-	writeListedVersion(&b, version)
+	writeListedVersion(&b, l, version)
 	if len(set.Cmds) == 0 {
 		b.WriteString("  No user-defined commands are available.\n")
 	}
@@ -259,7 +261,7 @@ func showUserCommandHelp(word string) bool {
 	set.unreadableDiagnostics(&b)
 	if b.Len() != 0 {
 		var heading strings.Builder
-		writeListedVersion(&heading, version)
+		writeListedVersion(&heading, layoutOf(std.say), version)
 		say("%s%s", heading.String(), strings.TrimSuffix(b.String(), "\n"))
 	}
 	if !found && set.Refused[word] != "" {

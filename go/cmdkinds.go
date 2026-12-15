@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"unicode/utf8"
 )
 
 // The record kinds: name, keys, then the command forms. %[1]s is ", detail"
@@ -34,11 +33,6 @@ var stateRule = []string{
 }
 
 const stateRuleDeferred = `Dropped for a stated time ("not this year") is deferred, not dropped.`
-
-// pad preserves the existing help add <kind> layout.
-func pad(name string, width int) string {
-	return name + strings.Repeat(" ", width-utf8.RuneCountInString(name))
-}
 
 func quoteAll(xs []string) string {
 	var out []string
@@ -441,7 +435,7 @@ func settingsColumns(rows [][]string) []string {
 // declares it: its lines from settings, the fields allowed on it and, for the
 // task kind, its forms and states. It says false for a kind the store does
 // not declare.
-func printKindHelp(w io.Writer, st *Store, name string) bool {
+func printKindHelp(w io.Writer, l layout, st *Store, name string) bool {
 	s := st.Settings
 	var k *PageKind
 	for _, x := range s.Kinds {
@@ -453,11 +447,9 @@ func printKindHelp(w io.Writer, st *Store, name string) bool {
 		return false
 	}
 	fmt.Fprintf(w, "This store's kind %s (topictree settings prints every kind):\n", k.Name)
-	col := max(8, utf8.RuneCountInString(k.Name)) + 2
-	for _, row := range kindRows(st, k) {
-		fmt.Fprintf(w, "  %s%s\n", pad(row[0], col), row[1])
-	}
-	more := func(t string) { fmt.Fprintf(w, "  %s%s\n", pad("", col), t) }
+	rows := kindRows(st, k)
+	rows[0][0] += strings.Repeat(" ", max(0, 8-cells(rows[0][0]))) // the name column is at least 8 cells
+	more := func(t string) { rows = append(rows, []string{"", t}) }
 	var fields []string
 	for _, f := range s.Fields {
 		if f.Kinds == nil || contains(f.Kinds, k.Name) {
@@ -480,7 +472,7 @@ func printKindHelp(w io.Writer, st *Store, name string) bool {
 				groups = append(groups, c+": "+strings.Join(vs, ", "))
 			}
 		}
-		more("states (state field " + s.TodoState + "): " + strings.Join(groups, " · "))
+		more("states (state field " + s.TodoState + "): " + strings.Join(groups, "; "))
 		more("a state: topictree update <task> --set state=<s>, its text on stdin; an entry without a state change: topictree entry <task>; on a closed task: topictree entry <task> --after-close")
 	} else if len(k.Entries) > 0 {
 		more("an entry: topictree entry <page id>, its text on stdin; a field: topictree update <page id> --set <key>=<value>")
@@ -495,6 +487,9 @@ func printKindHelp(w io.Writer, st *Store, name string) bool {
 			}
 		}
 		more("a checkbox: topictree checkbox <page id>, its one line on stdin; its state: topictree update <checkbox id> --set state=" + orWords(states))
+	}
+	for _, line := range helpRows(l, rows) {
+		fmt.Fprintln(w, line)
 	}
 	return true
 }

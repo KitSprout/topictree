@@ -1,15 +1,12 @@
-topictree 0.13.0
-Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
-Run topictree help <command> for details or topictree help options.
-
+Usage
   topictree checkin <path>… [--why '<one line>'] [--set <key>=<value>]… [--test]
 
 Check in files edited by hand in the store folder.
 
 Options
-  --why '<one line>' — Give the reason for the edit. Required for a topic page.
-  --set <key>=<value> (repeatable) — Set a declared field on the topic page's change record.
-  --test — Mark the topic page's change record as written only for testing.
+  --why '<one line>'                Give the reason for the edit. Required for a topic page.
+  --set <key>=<value> (repeatable)  Set a declared field on the topic page's change record.
+  --test                            Mark the topic page's change record as written only for testing.
 
 Use for pages, topictree.yaml, list files, the commands file and the store's own files.
 
@@ -20,4 +17,4 @@ The strictest route across the paths decides whether to commit and push, propose
 Examples
   topictree checkin pages/garden.md --why 'Update the planting schedule'
 
-Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.
+Exit 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it).

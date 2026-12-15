@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -251,4 +252,67 @@ func TestKindsZoneNotKnown(t *testing.T) {
 	var b strings.Builder
 	printKinds(&b, st)
 	wantLines(t, b.String(), "Store /x: format 3, time zone not known (this machine's; topictree.yaml names none), prose en")
+}
+
+// help add <kind> pads its name column by cells (at least 8) and joins the
+// state groups as settings does: ", " inside a group, "; " between groups.
+func TestHelpAddKindColumnsAndStates(t *testing.T) {
+	dir := storeIn(t, map[string]string{
+		settingsFile: head + `format: 3
+kinds:
+  log:
+    path: "{title}.md"
+    entries:
+      - start: "- {time} {title}"
+  todo-list: {path: "T/{title}.md", checkboxes: ["## Steps"]}
+paths:
+  'Logs/': {kind: log}
+  'tasks/': {kind: task}
+`,
+		"lists/owner.md": "- lead: The lead.\n",
+	})
+	s := loadSettings()
+	ls, ps := loadLists(s)
+	sto := &Store{Root: dir, Settings: s, Lists: ls, Problems: append(s.Problems, ps...)}
+	var b strings.Builder
+	if !printKindHelp(&b, layout{}, sto, "log") {
+		t.Fatal("no log kind")
+	}
+	out := b.String()
+	wantLines(t, out, `  log       folder Logs/, new pages {title}.md; topic optional; id frontmatter`)
+	for _, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n")[1:] {
+		if strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "  log ") && !strings.HasPrefix(line, "            ") && line != "" {
+			t.Errorf("a continuation line is not under the second column: %q", line)
+		}
+	}
+	// the task kind's states, as settings prints them
+	b.Reset()
+	if sto.Settings.TodoKind == "" {
+		t.Fatal("no task kind in this store")
+	}
+	if !printKindHelp(&b, layout{}, sto, "task") {
+		t.Fatal("no task kind")
+	}
+	plainTask := b.String()
+	if strings.Contains(b.String(), " · ") {
+		t.Errorf("state groups are joined with a dot:\n%s", b.String())
+	}
+	if !strings.Contains(b.String(), "; closed-done: ") || !strings.Contains(b.String(), "open: todo, waiting") {
+		t.Errorf("state groups are not as settings joins them:\n%s", b.String())
+	}
+	// on a terminal the long lines wrap by cells, hanging under the second column
+	for _, width := range []int{40, 80, 120} {
+		b.Reset()
+		if !printKindHelp(&b, layout{on: true, width: width}, sto, "task") {
+			t.Fatal("no task kind")
+		}
+		for _, line := range strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")[1:] {
+			if cutCells(line) > min(width, 100) || strings.HasSuffix(line, " ") || strings.TrimSpace(line) == "" {
+				t.Errorf("width %d: a bad line %q", width, line)
+			}
+		}
+		if got := strings.Fields(b.String()); !slices.Equal(got, strings.Fields(plainTask)) {
+			t.Errorf("width %d: the words differ from the plain block's", width)
+		}
+	}
 }
