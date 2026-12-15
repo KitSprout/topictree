@@ -398,6 +398,7 @@ func worktreeList() {
 		return
 	}
 	target := st.target()
+	rows := make([]worktreeRow, 0, len(list))
 	for _, w := range list {
 		state := []string{}
 		if !exists(w.path) {
@@ -434,7 +435,31 @@ func worktreeList() {
 				state = append(state, "not pushed")
 			}
 		}
-		say("%s  %s  %s  (%s)", w.name, w.branch, w.path, strings.Join(state, ", "))
+		rows = append(rows, worktreeRow{w.name, strings.Join(state, ", "), w.branch, w.path})
+	}
+	printWorktreeRows(rows)
+}
+
+type worktreeRow struct {
+	name, state, branch, path string
+}
+
+func printWorktreeRows(rows []worktreeRow) {
+	table := make([][]string, 0, len(rows))
+	for _, row := range rows {
+		mark := ""
+		if row.state != "" {
+			mark = "[" + row.state + "]"
+		}
+		table = append(table, []string{escapeDisplay(row.name), mark, escapeDisplay(row.branch), escapeDisplay(row.path)})
+	}
+	l := layoutOf(std.say)
+	say("%s", l.heading(fmt.Sprintf("Worktrees (%d)", len(rows))))
+	for i, line := range columns(table) {
+		// columns trims trailing spaces, which can be part of the path.
+		path := rows[i].path
+		line += path[len(strings.TrimRight(path, " ")):]
+		say("%s", l.mainLine(line))
 	}
 }
 

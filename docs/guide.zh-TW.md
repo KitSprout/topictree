@@ -334,6 +334,8 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 `topictree git` 在資料庫資料夾或 worktree 裡執行一小組 git 指令（`status`、`log`、`show`、`diff`、`branch`、`worktree list`、`fetch`、`commit`、`push`、`pull`、`merge`），參數依每個指令的清單重新組成；其他任何指令都會被拒絕。
 
+`topictree worktree list` 顯示連結的 worktree 數量，每個 worktree 各佔一行，依序顯示名稱、方括號裡的狀態、分支和路徑。處於 detached HEAD 的 worktree 將分支欄留空。如果資料列超過終端機寬度，將輸出重新導向檔案即可保留完整路徑。沒有連結的 worktree 時，指令只印一行，並附上新增 worktree 的指令。
+
 ## 路由、提案與確認
 
 資料庫的設定為資料夾指定路由（`paths` 某一項裡的 `route`、`default_route`），也為刪除、改名和搬移指定路由（`operations`）：

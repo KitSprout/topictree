@@ -334,6 +334,8 @@ Store a note's original date in a declared date field, such as `original_date` w
 
 `topictree git` runs a short list of git commands in the store folder or a worktree (`status`, `log`, `show`, `diff`, `branch`, `worktree list`, `fetch`, `commit`, `push`, `pull`, `merge`), with its arguments rebuilt from a list per command; anything else is refused.
 
+`topictree worktree list` shows the count of linked worktrees and one row per worktree, with the name, state in brackets, branch and path in that order. A detached worktree has a blank branch. Redirect the output to a file to keep the full paths when the rows are too wide for the terminal. With no linked worktrees, the command prints a single line with the command to add one.
+
 ## Routes, proposals and confirmations
 
 A store's settings give folders a route (`route` in a `paths` entry, `default_route`), and deletes, renames and moves one (`operations`):
