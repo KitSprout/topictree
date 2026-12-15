@@ -391,7 +391,7 @@ func TestHelpOptionsWord(t *testing.T) {
 		t.Error("help options printed the store's command")
 	}
 	listing := captureCommandOutput(t, "commands", "options")
-	if !strings.Contains(listing, "options — the word is a built-in command") {
+	if !strings.Contains(listing, "\n  options\n    the word is a built-in command\n") {
 		t.Errorf("commands options did not report the collision:\n%s", listing)
 	}
 }

@@ -3039,15 +3039,17 @@ cmdCommands:
     usage: topictree commands [<word>]
     %s
     No store selected. No user-defined commands to list.
-      %s — %s
-      %s — unavailable in the active version
+    Repository commands from %s, disk differences relative to HEAD
+      
+        %s
+        unavailable in the active version\n
     No user-defined command %q.
       No user-defined commands are available.\n
-    Refused commands\n
-        %s
-    Problems\n
-      %s
     \n
+    Refused commands (%d)
+    Other disk differences (%d)
+    Problems (%d)
+      %s
 cmdConfirm:
     topictree confirm takes a proposal's id and its text: run the command exactly as topictree printed it (topictree status <id> prints it again). Nothing written.
     confirm
@@ -3838,17 +3840,19 @@ commandProvenance:
     agent
 commandRelativePath:
     /
-commandRow:
-      %s (%s %s, ask: %t, os: %s) — %s
 commandSet.commandDetails:
     %s
     Unavailable: %s
-commandSet.markedWord:
-     [disk: 
+commandSet.commandRows:
+    [ask]
+    [os: 
     ]
-commandSet.otherDiskDifferences:
-    Other disk differences\n
-      %s
+     
+commandSet.diskMark:
+    [disk: 
+    ]
+commandSet.markedWord:
+     
 commandSet.unreadableDiagnostics:
     commands-unreadable
     command-local-in-store
@@ -5668,6 +5672,7 @@ helpCommandSummary:
       No store selected. No user-defined commands to list.
       No user-defined commands are available.\n
       %s — %s
+    Other disk differences\n
     %s
     \n
 helpDay:

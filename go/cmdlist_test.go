@@ -35,12 +35,20 @@ func wantCommandOutput(t *testing.T, want, word string, args ...string) {
 
 func captureCommandOutput(t *testing.T, word string, args ...string) string {
 	t.Helper()
+	return captureCommandLayout(t, layout{}, word, args...)
+}
+
+func captureCommandLayout(t *testing.T, l layout, word string, args ...string) string {
+	t.Helper()
 	var out bytes.Buffer
 	previous := std
+	previousStreams := streams
 	previousCall, previousDir, previousEnv, previousRules := call, startDir, callerEnv, rulesCall
 	std.out, std.say = &out, &out
+	streams = []stream{{w: &out, l: l}}
 	defer func() {
 		std = previous
+		streams = previousStreams
 		call, startDir, callerEnv, rulesCall = previousCall, previousDir, previousEnv, previousRules
 	}()
 	if code := run(append([]string{word}, args...)); code != 0 {
@@ -57,19 +65,61 @@ func TestCommandsListing(t *testing.T) {
 	contents := commandEntry("publish", "Build the pages") + "  ask: true\n" +
 		commandEntry("platform", "Platform tool") + "  os: [" + other + "]\n" +
 		commandEntry("commands", "Reserved")
-	commandListStore(t, contents, contents)
+	commandListStore(t, contents, strings.Replace(contents, "Build the pages", "Build the site", 1))
 	local := localCommandsFile()
 	writeCommandTestFile(t, local, commandEntry("inspect", "Inspect the pages"))
-	wantCommandOutput(t, fmt.Sprintf(`Repository commands from disk (disk differences relative to HEAD)
-  inspect (local %s, ask: false, os: all) — Inspect the pages
-  publish (repository commands.yaml, ask: true, os: all) — Build the pages
-Refused commands
-  commands — the word is a built-in command
-  platform (repository commands.yaml, ask: false, os: %s) — Platform tool
+	wantCommandOutput(t, fmt.Sprintf(`Repository commands from disk, disk differences relative to HEAD
+  inspect  Inspect the pages  %-21s  %s
+  publish  Build the pages    [ask] [disk: changed]  commands.yaml
+
+Refused commands (2)
+  commands
+    the word is a built-in command
+  platform  Platform tool  [os: %s]  commands.yaml
     the command is not offered on %s
-Problems
+
+Problems (1)
   commands.yaml:9: command 'commands' is a built-in name. Fix: choose another command word.
-`, local, other, runtime.GOOS), "commands")
+`, "", local, other, runtime.GOOS), "commands")
+}
+
+func TestCommandsWideAbout(t *testing.T) {
+	contents := commandEntry("first", "中文") + "  ask: true\n" +
+		commandEntry("other", "Read") + "  ask: true\n"
+	commandListStore(t, contents, contents)
+	wantCommandOutput(t, `Repository commands from disk, disk differences relative to HEAD
+  first  中文  [ask]  commands.yaml
+  other  Read  [ask]  commands.yaml
+`, "commands")
+}
+
+func TestCommandsTerminalLayout(t *testing.T) {
+	about := strings.Repeat("中文 ", 16) + "pages"
+	contents := commandEntry("publish", about) + "  ask: true\n" + commandEntry("commands", "Reserved")
+	commandListStore(t, contents, contents)
+	const heading = "Repository commands from disk, disk differences relative to HEAD"
+	const diagnostic = "  commands.yaml:5: command 'commands' is a built-in name. Fix: choose another command word."
+	for _, width := range []int{40, 80} {
+		for _, bold := range []bool{false, true} {
+			t.Run(fmt.Sprintf("width_%d/bold_%t", width, bold), func(t *testing.T) {
+				got := captureCommandLayout(t, layout{on: true, width: width, bold: bold}, "commands")
+				style := func(s string) string {
+					if bold {
+						return "\x1b[1m" + s + "\x1b[0m"
+					}
+					return s
+				}
+				row, _ := cut("  publish  "+about+"  [ask]  commands.yaml", width-1)
+				want := strings.Join([]string{
+					style(heading), row, "", style("Refused commands (1)"), "  commands",
+					"    the word is a built-in command", "", style("Problems (1)"), diagnostic, "",
+				}, "\n")
+				if got != want {
+					t.Errorf("commands output:\n%q\nwant:\n%q", got, want)
+				}
+			})
+		}
+	}
 }
 
 func TestHelpUserCommand(t *testing.T) {
@@ -107,7 +157,7 @@ Ask: true
 OS: all
 `
 	wantCommandOutput(t, want, "help", "publish")
-	wantCommandOutput(t, want, "commands", "publish")
+	wantCommandOutput(t, strings.Replace(want, " (disk differences relative to HEAD)", ", disk differences relative to HEAD", 1), "commands", "publish")
 	wantCommandOutput(t, `Repository commands from disk (disk differences relative to HEAD)
 Usage: topictree inspect [args…]
 
@@ -229,14 +279,14 @@ func TestHelpWithBrokenCommandsFile(t *testing.T) {
 	}
 }
 
-func TestListingShowsActiveVersion(t *testing.T) {
+func TestCommandsListingShowsActiveVersion(t *testing.T) {
 	head := commandEntry("publish", "From HEAD") + commandEntry("retired", "Still in HEAD")
 	disk := commandEntry("publish", "From disk") + commandEntry("draft", "New on disk")
 	for _, tc := range []struct {
-		version, about, live, absent, otherMark string
+		version, about, live, liveMark, absent, otherMark string
 	}{
-		{"HEAD", "From HEAD", "retired", "draft", "new"},
-		{"disk", "From disk", "draft", "retired", "removed"},
+		{"HEAD", "From HEAD", "retired", "removed", "draft", "new"},
+		{"disk", "From disk", "draft", "new", "retired", "removed"},
 	} {
 		t.Run(tc.version, func(t *testing.T) {
 			commandListStore(t, disk, head)
@@ -245,11 +295,21 @@ func TestListingShowsActiveVersion(t *testing.T) {
 			}
 			list := captureCommandOutput(t, "commands")
 			for _, want := range []string{
-				"Repository commands from " + tc.version, "publish [disk: changed] (repository", tc.about,
-				tc.live + " [disk:", "Other disk differences\n  " + tc.absent + " [disk: " + tc.otherMark + "]",
+				"Repository commands from " + tc.version,
+				"Other disk differences (1)\n  " + tc.absent + " [disk: " + tc.otherMark + "]",
 			} {
 				if !strings.Contains(list, want) {
 					t.Errorf("list %q lacks %q", list, want)
+				}
+			}
+			for _, want := range []struct{ prefix, suffix string }{
+				{"  publish  " + tc.about, "[disk: changed]  commands.yaml"},
+				{"  " + tc.live + "  ", "[disk: " + tc.liveMark + "]"},
+			} {
+				_, rest, found := strings.Cut(list, "\n"+want.prefix)
+				line, _, _ := strings.Cut(rest, "\n")
+				if !found || !strings.Contains(line, want.suffix) {
+					t.Errorf("list %q has no row starting with %q and containing %q", list, want.prefix, want.suffix)
 				}
 			}
 			for _, args := range [][]string{{"help", "publish"}, {"commands", "publish"}, {"help"}} {
