@@ -558,7 +558,7 @@ func cmdStatus(args []string) {
 	st.proposalsNote(&report)
 	branches, branchesErr := st.readPRBranches()
 	st.prNote(&report, branches, branchesErr)
-	worktrees, worktreesErr := st.readWorktrees()
+	worktrees, worktreesErr := st.readWorktrees(true)
 	st.keptBranchesNote(&report, worktrees, worktreesErr, branches, branchesErr)
 	st.asideNote(&report)
 	sto := loadStore(workSource())
@@ -573,7 +573,7 @@ func cmdStatus(args []string) {
 	} else if n := len(worktrees); n > 0 {
 		report.statusLine(statusSide, "", "worktrees: %d (topictree worktree list)", n)
 	}
-	switch credential, err := st.readStatusCredential(); {
+	switch credential, err := st.readTextStatusCredential(); {
 	case err != nil:
 		report.statusLine(statusSide, "", "credential: unknown")
 	case credential == "in_use":
@@ -714,7 +714,7 @@ func (s *State) statusCredential() string {
 }
 
 func (s *State) readStatusCredential() (string, error) {
-	fi, err := s.statKeyFile()
+	fi, err := os.Stat(s.keyFile())
 	if os.IsNotExist(err) {
 		return "", nil
 	}

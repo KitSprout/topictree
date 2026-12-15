@@ -37,15 +37,27 @@ func (w wtree) gitDirArgs() []string {
 		"-c", "core.hooksPath=" + filepath.ToSlash(filepath.Join(st.gitDir, "hooks"))}
 }
 
+var readWorktreeDir = os.ReadDir
+
 // wtGitDirs maps each linked worktree's folder to its git folder, read from the
 // folder's own records (<git folder>/worktrees/<id>/gitdir names <worktree>/.git;
 // with git's worktree.useRelativePaths, git 2.48 and later, the path is
 // relative to that record's own folder).
-func (s *State) wtGitDirs() (map[string]string, error) {
+func (s *State) wtGitDirs(forStatus bool) (map[string]string, error) {
 	m := map[string]string{}
-	ents, err := readMetadataDir(filepath.Join(s.gitDir, "worktrees"))
+	dir := filepath.Join(s.gitDir, "worktrees")
+	ents, err := readWorktreeDir(dir)
+	if err != nil {
+		// Discard partial scans. For text status, only an absent path is quiet.
+		if forStatus && len(ents) == 0 && os.IsNotExist(err) {
+			if _, pathErr := os.Lstat(dir); os.IsNotExist(pathErr) {
+				return m, nil
+			}
+		}
+		return m, err
+	}
 	for _, e := range ents {
-		gd := filepath.Join(s.gitDir, "worktrees", e.Name())
+		gd := filepath.Join(dir, e.Name())
 		b, err := os.ReadFile(filepath.Join(gd, "gitdir"))
 		if err != nil {
 			continue
@@ -59,7 +71,7 @@ func (s *State) wtGitDirs() (map[string]string, error) {
 		}
 		m[filepath.Clean(filepath.Dir(p))] = gd
 	}
-	return m, err
+	return m, nil
 }
 
 // gitdirFor finds a worktree's git folder in those records, by its path as
@@ -110,18 +122,18 @@ func gitVersionOK() bool {
 
 // worktrees lists the store folder's linked worktrees from git worktree list.
 func (s *State) worktrees() []wtree {
-	list, _ := s.readWorktrees()
+	list, _ := s.readWorktrees(false)
 	return list
 }
 
-func (s *State) readWorktrees() ([]wtree, error) {
+func (s *State) readWorktrees(forStatus bool) ([]wtree, error) {
 	out, err := git("worktree", "list", "--porcelain")
 	if err != nil {
 		return nil, err
 	}
 	var list []wtree
 	var cur *wtree
-	dirs, dirsErr := s.wtGitDirs()
+	dirs, dirsErr := s.wtGitDirs(forStatus)
 	flush := func() {
 		// a batch's scratch worktree is the batch's own, never listed
 		if cur != nil && filepath.Clean(cur.path) != filepath.Clean(s.copy) && !within(cur.path, s.batchDir()) {
@@ -367,7 +379,7 @@ func worktreeAdd(name string) {
 	if _, err := git("worktree", "add", "-q", "--no-track", "-b", branch, path, from); err != nil {
 		die("git could not make the worktree: %v", err)
 	}
-	dirs, _ := st.wtGitDirs()
+	dirs, _ := st.wtGitDirs(false)
 	w := wtree{path: path, name: name, branch: branch, linked: true, gitdir: gitdirFor(dirs, path)}
 	if w.gitdir == "" {
 		die("git made the worktree %s, but this store folder's git folder holds no record of it that topictree can read; tell the user (topictree worktree list shows it).", path)

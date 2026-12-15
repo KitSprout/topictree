@@ -366,7 +366,7 @@ func TestWtGitDirsRelative(t *testing.T) {
 		}
 	}
 	s := &State{gitDir: gd}
-	m, err := s.wtGitDirs()
+	m, err := s.wtGitDirs(false)
 	if err != nil {
 		t.Fatal(err)
 	}

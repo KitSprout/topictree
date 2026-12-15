@@ -197,7 +197,7 @@ func TestStatusReadFailures(t *testing.T) {
 		s := &State{copy: dir}
 		replaceSource(t, s.keyDir(), true)
 		check(t, nil, "credential", false)
-		if _, err := s.readStatusCredential(); err == nil || err.Error() != s.keyDir()+" is not a directory" {
+		if _, err := s.readTextStatusCredential(); err == nil || err.Error() != s.keyDir()+" is not a directory" {
 			t.Errorf("want the error to name the key folder's type, got %v", err)
 		}
 	})
@@ -323,16 +323,16 @@ func TestStatusUnreadWorktrees(t *testing.T) {
 	}
 	env := []string{"TT_STORE_DIR=" + dir, "CLAUDE_CONFIG_DIR=" + filepath.Join(m.root, "absent")}
 	worktrees := filepath.Join(dir, ".git", "worktrees")
-	read := func(want, unwanted string) {
+	read := func(t *testing.T, want, unwanted string) {
 		t.Helper()
 		out, errOut, code := m.run("", env, "status")
 		if code != 0 || !strings.Contains(out, want) || strings.Contains(out, unwanted) {
 			t.Errorf("status exit %d, want %q without %q:\n%s%s", code, want, unwanted, out, errOut)
 		}
 	}
-	read(wantNothingWaits, "worktrees:")
+	read(t, wantNothingWaits, "worktrees:")
 	putUsageFile(t, worktrees, "a file in place of the worktrees directory\n")
-	read(wantNothingWaits+"\nworktrees: unknown\n", "branches with commits on no remote branch")
+	read(t, wantNothingWaits+"\nworktrees: unknown\n", "branches with commits on no remote branch")
 	if err := os.Remove(worktrees); err != nil {
 		t.Fatal(err)
 	}
@@ -340,9 +340,120 @@ func TestStatusUnreadWorktrees(t *testing.T) {
 	m.git("-C", dir, "branch", "nas/kept")
 	m.git("-C", dir, "reset", "-q", "--hard", "HEAD^")
 	const kept = "branches with commits on no remote branch, in no worktree: "
-	read(kept+"1 ", "worktrees:")
+	read(t, kept+"1 ", "worktrees:")
+	t.Run("dangling link", func(t *testing.T) {
+		if err := os.Symlink(filepath.Join(m.root, "missing-worktrees"), worktrees); err != nil {
+			t.Skipf("cannot make a symbolic link: %v", err)
+		}
+		t.Cleanup(func() {
+			if err := os.Remove(worktrees); err != nil {
+				t.Error(err)
+			}
+		})
+		read(t, kept+"unknown\nworktrees: unknown\n", "  nas/kept")
+	})
 	putUsageFile(t, worktrees, "a file in place of the worktrees directory\n")
-	read(kept+"unknown\nworktrees: unknown\n", "  nas/kept")
+	read(t, kept+"unknown\nworktrees: unknown\n", "  nas/kept")
+}
+
+func TestWorktreePartialScan(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	path := filepath.Join(dir+".worktrees", "edit")
+	m.git("-C", dir, "worktree", "add", "-q", "-b", "nas/edit", path)
+	m.git("-C", path, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "--no-verify", "--allow-empty", "-qm", "unshared")
+	m.git("-C", dir, "branch", "nas/kept", "nas/edit")
+	oldState, oldArgs := st, wtArgs
+	t.Cleanup(func() { st, wtArgs = oldState, oldArgs })
+	st = &State{copy: dir, gitDir: filepath.Join(dir, ".git"), host: "nas", branch: "dev", ready: true}
+	wtArgs = nil
+	t.Chdir(dir)
+	isolateConfig(t)
+	t.Setenv("TT_STORE_DIR", dir)
+	out, _ := captureStd(t)
+
+	worktrees := filepath.Join(st.gitDir, "worktrees")
+	entries, err := os.ReadDir(worktrees)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("want one worktree record, got %v, %v", entries, err)
+	}
+	readDir := readWorktreeDir
+	t.Cleanup(func() { readWorktreeDir = readDir })
+	readWorktreeDir = func(path string) ([]os.DirEntry, error) {
+		if path == worktrees {
+			return entries, &os.PathError{Op: "readdir", Path: path, Err: os.ErrPermission}
+		}
+		return readDir(path)
+	}
+
+	cmdWorktree([]string{"list"})
+	if !strings.Contains(out.String(), "nas/edit") || !strings.Contains(out.String(), "no git folder in the records") {
+		t.Errorf("worktree list should list edit with no git folder in the records:\n%s", out)
+	}
+	out.Reset()
+	cmdStatus(nil)
+	for _, want := range []string{"worktrees: unknown\n", "branches with commits on no remote branch, in no worktree: unknown\n"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("status missing %q:\n%s", want, out)
+		}
+	}
+
+	defer func() {
+		r := recover()
+		e, ok := r.(exitErr)
+		if r != nil && !ok {
+			panic(r)
+		}
+		if !ok || e.code != 1 || !strings.Contains(e.msg, "worktree edit has no git folder in this store folder's records") {
+			t.Errorf("check -w should stop at the unread worktree record, got %v", r)
+		}
+	}()
+	cmdCheck([]string{"-w", "edit"})
+}
+
+func TestStatusJSONCredentialWithUnreadKeyDir(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	oldState, oldArgs := st, wtArgs
+	t.Cleanup(func() { st, wtArgs = oldState, oldArgs })
+	st = &State{copy: dir, gitDir: filepath.Join(dir, ".git"), host: "nas", branch: "dev", ready: true}
+	wtArgs = nil
+	t.Chdir(dir)
+	isolateConfig(t)
+	t.Setenv("TT_STORE_DIR", dir)
+	out, _ := captureStd(t)
+	putUsageFile(t, st.keyFile(), "test key\n")
+
+	stat := statKeyDir
+	t.Cleanup(func() { statKeyDir = stat })
+	statKeyDir = func(path string) (os.FileInfo, error) {
+		if path == st.keyDir() {
+			return nil, &os.PathError{Op: "stat", Path: path, Err: os.ErrPermission}
+		}
+		return stat(path)
+	}
+	checkJSON := func(want string) {
+		t.Helper()
+		out.Reset()
+		cmdStatus([]string{"--json"})
+		var got struct {
+			Credential string `json:"credential"`
+		}
+		if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+			t.Fatalf("status --json: %v\n%s", err, out)
+		}
+		if got.Credential != want {
+			t.Errorf("status --json credential = %q, want %q", got.Credential, want)
+		}
+	}
+	checkJSON("not_in_use")
+	m.git("-C", dir, "config", "--local", "core.sshCommand", st.sshCommand())
+	checkJSON("in_use")
+	out.Reset()
+	cmdStatus(nil)
+	if !strings.Contains(out.String(), "credential: unknown\n") {
+		t.Errorf("text status missing credential: unknown:\n%s", out)
+	}
 }
 
 func TestStatusPartialLeaks(t *testing.T) {
@@ -503,8 +614,7 @@ func TestStatusSkillNoticeKinds(t *testing.T) {
 func TestStatusBlessedCases(t *testing.T) {
 	// Call 6 waiting forms. This test reads the plain fixtures independently
 	// of how the report collects and orders its entries.
-	const pathStart = `(?:[A-Za-z]:)?[/\\]|<(?:run|store|program|user-config)>[/\\]`
-	const path = `(?:` + pathStart + `).+`
+	informingShortCmd := regexp.MustCompile(`^short command [^ ]+: [^ ]+ runs .+ from the PATH, another program, not the link in .+$`)
 	waiting := regexp.MustCompile(strings.Join([]string{
 		`^(upgrade proposal waiting:|proposals waiting for the user's confirmation:)`,
 		`^(commits not pushed:|pushes held back|branches with commits on no remote branch)`,
@@ -516,11 +626,14 @@ func TestStatusBlessedCases(t *testing.T) {
 		`^(store [^ ]+'s topictree.yaml now |the store folder's hooks run |credential: the folder's key .* not in use yet)`,
 		`^Claude Code: (?:left |skills differ )|: no template marker: base unknown,| is missing: base unknown,`,
 		`^short command [^ ]+: unknown$`,
-		`^short command [^ ]+: (?:missing from .+, and .+ on the PATH is another program, so init does not make it|` + path + ` is a topictree of another version, and .+ on the PATH is another program, so init does not renew it); choose another with topictree init --(?:dir|store) .+ --cmd <word>$`,
-		`^short command [^ ]+: (?:missing from .+; |` + path + ` is a link to .+, not to this topictree; remove the link, then |` + path + ` is another file, not topictree; move it away, then )topictree init --dir .+ makes it again(?: \(or .+ gives the store another\))?$`,
+		`^short command [^ ]+: (?:missing from .+, and .+ on the PATH is another program, so init does not make it|.+ is a topictree of another version, and .+ on the PATH is another program, so init does not renew it); choose another with topictree init --(?:dir|store) .+ --cmd <word>$`,
+		`^short command [^ ]+: (?:missing from .+; |.+ is a link to .+, not to this topictree; remove the link, then |.+ is another file, not topictree; move it away, then )topictree init --dir .+ makes it again(?: \(or .+ gives the store another\))?$`,
 		`^short command [^ ]+: made in .+, which is not on the PATH; add .+ to PATH or use topictree$`,
-		`^short command [^ ]+: ` + path + ` is a topictree of another version; topictree init --dir .+ renews it$`,
+		`^short command [^ ]+: .+ is a topictree of another version; topictree init --dir .+ renews it$`,
 	}, "|"))
+	isWaiting := func(line string) bool {
+		return !informingShortCmd.MatchString(line) && waiting.MatchString(line)
+	}
 	for _, tc := range []struct {
 		line string
 		want bool
@@ -531,8 +644,10 @@ func TestStatusBlessedCases(t *testing.T) {
 		{"short command tt: missing from /links, and /bin/choose another/tt on the PATH is another program, so init does not make it; topictree works without it", false},
 		{"short command ttp: missing from /links, and /bin/ttp on the PATH is another program, so init does not make it; choose another with topictree init --dir /store --host nas --cmd <word>", true},
 		{"short command ttp: /links/ttp is a topictree of another version, and /bin/ttp on the PATH is another program, so init does not renew it; choose another with topictree init --store work --cmd <word>", true},
+		{"short command tt: links/tt is a topictree of another version; topictree init --dir /store --host nas renews it", true},
+		{"short command ttp: links/ttp is a topictree of another version, and /bin/ttp on the PATH is another program, so init does not renew it; choose another with topictree init --store work --cmd <word>", true},
 	} {
-		if waiting.MatchString(tc.line) != tc.want {
+		if isWaiting(tc.line) != tc.want {
 			t.Errorf("waiting for %q, want %t", tc.line, tc.want)
 		}
 	}
@@ -568,7 +683,7 @@ func TestStatusBlessedCases(t *testing.T) {
 			if verdict {
 				scanned++
 				for _, line := range lines {
-					if waiting.MatchString(line) {
+					if isWaiting(line) {
 						t.Errorf("%s/%s: Nothing waits beside %q", dir.Name(), name, line)
 					}
 				}
