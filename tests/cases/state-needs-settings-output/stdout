@@ -39,7 +39,7 @@ Fields
 Tree: area (lists/area.md): no values
 
 States (task pages in tasks/, state field state)
-  open: todo, deferred, waiting, assigned, closed-done: done
+  open: todo, deferred, waiting, assigned; closed-done: done
   Needs: todo (none), deferred (recheck), waiting (none), assigned ((owner or blocked_by naming an item) and report), done (recheck)
   Owner values (lists/owner.md): ann
 

@@ -629,13 +629,19 @@ func printFolders(w io.Writer, l layout, s *Settings) {
 		}
 		route, why := s.pathRoute(p.Path, true)
 		if p.Path == settingsFile {
-			detail := "TopicTree's own settings: the user's own commit can change it."
-			if route == "ask" {
+			var detail string
+			switch route {
+			case "ask":
 				detail = "TopicTree's own settings: every change is a proposal the user confirms, or the user's own commit"
-			} else if r.Route == "" && s.Default != "" {
+			case "pr":
+				detail = "TopicTree's own settings: a change goes by a pull request, or the user's own commit"
+			default: // refused: the route is written so
+				detail = "TopicTree's own settings: TopicTree refuses every change; only the user's own commit can change it"
+			}
+			if route != "ask" && r.Route == "" && s.Default != "" {
 				route += " (default_route)"
 			}
-			rows = append(rows, []string{p.Path, "settings", "", route})
+			rows = append(rows, []string{p.Path, "", "", route})
 			details = append(details, detail)
 			continue
 		}
@@ -674,14 +680,15 @@ func printFolders(w io.Writer, l layout, s *Settings) {
 		rows = append(rows, []string{p.Path, kind, write, route})
 		details = append(details, strings.Join(notes, "; "))
 	}
-	for i, row := range settingsColumns(rows) {
-		fmt.Fprintln(w, l.mainLine("  "+row))
-		if i > 0 {
-			fmt.Fprintln(w, "    "+escapeDisplay(details[i-1]))
-		}
-	}
 	if len(s.Paths) == 0 {
 		fmt.Fprintln(w, "  none")
+	} else {
+		for i, row := range settingsColumns(rows) {
+			fmt.Fprintln(w, l.mainLine("  "+row))
+			if i > 0 {
+				fmt.Fprintln(w, "    "+escapeDisplay(details[i-1]))
+			}
+		}
 	}
 	if s.Default != "" {
 		fmt.Fprintf(w, "  any other path: route %s (default_route)\n", s.Default)

@@ -388,7 +388,7 @@ func printKinds(w io.Writer, st *Store) {
 			groups = append(groups, c+": "+strings.Join(vs, ", "))
 		}
 	}
-	line("  " + strings.Join(groups, ", "))
+	line("  " + strings.Join(groups, "; "))
 	if has["todo"] && has["waiting"] && has["monitoring"] && has["deferred"] {
 		for _, rule := range stateRule {
 			prose(rule)

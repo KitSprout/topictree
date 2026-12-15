@@ -86,8 +86,56 @@ paths:
 `})
 	wantLines(t, out, "skills: policies", "skill: own", "reminders: {topic_page: false}",
 		"Refusals (from its settings):", "  keys and passwords let through; personal data let through.",
-		"  topictree.yaml  settings         pr",
-		"    TopicTree's own settings: the user's own commit can change it.")
+		"  topictree.yaml               pr",
+		"    TopicTree's own settings: a change goes by a pull request, or the user's own commit")
+}
+
+// The settings file's row says, for each route it can show, how a change goes.
+func TestSettingsFileRowRoutes(t *testing.T) {
+	for _, c := range []struct{ name, paths, route, detail string }{
+		{"no route", "  'a/': {kind: page}\n  topictree.yaml: {write: edit}\n", "ask", "TopicTree's own settings: every change is a proposal the user confirms, or the user's own commit"},
+		{"main becomes ask", "  topictree.yaml: {route: main}\n", "ask", "TopicTree's own settings: every change is a proposal the user confirms, or the user's own commit"},
+		{"ask", "  topictree.yaml: {route: ask}\n", "ask", "TopicTree's own settings: every change is a proposal the user confirms, or the user's own commit"},
+		{"pr", "  topictree.yaml: {route: pr}\n", "pr", "TopicTree's own settings: a change goes by a pull request, or the user's own commit"},
+		{"default pr", "default_route: pr\npaths:\n  topictree.yaml: {write: edit}\n", "pr (default_route)", "TopicTree's own settings: a change goes by a pull request, or the user's own commit"},
+		{"refused", "  topictree.yaml: {route: refused}\n", "refused", "TopicTree's own settings: TopicTree refuses every change; only the user's own commit can change it"},
+		{"default refused", "default_route: refused\npaths:\n  topictree.yaml: {write: edit}\n", "refused (default_route)", "TopicTree's own settings: TopicTree refuses every change; only the user's own commit can change it"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			body := head + "format: 3\npaths:\n" + c.paths
+			if strings.HasPrefix(c.paths, "default_route") {
+				body = head + "format: 3\n" + c.paths
+			}
+			out := kindsOf(t, map[string]string{settingsFile: body})
+			if !strings.Contains(out, "\n  topictree.yaml") {
+				t.Fatalf("no row for the settings file:\n%s", out)
+			}
+			var row string
+			for _, ln := range strings.Split(out, "\n") {
+				if strings.HasPrefix(ln, "  topictree.yaml") {
+					row = ln
+				}
+			}
+			if f := strings.Fields(row); strings.Join(f[1:], " ") != c.route && !strings.HasSuffix(row, c.route) {
+				t.Errorf("the row is %q, want the route %q", row, c.route)
+			}
+			if strings.Contains(row, "settings") {
+				t.Errorf("the row names an invented kind: %q", row)
+			}
+			wantLines(t, out, "    "+c.detail)
+		})
+	}
+}
+
+// With no folder entries the Folders block has no header row.
+func TestSettingsEmptyFolders(t *testing.T) {
+	out := kindsOf(t, map[string]string{settingsFile: head + "format: 3\n"})
+	if strings.Contains(out, "folder  kind") {
+		t.Errorf("a header row stands over no rows:\n%s", out)
+	}
+	if !strings.Contains(out, "\nFolders\n  none\n") {
+		t.Errorf("the empty Folders block does not read none:\n%s", out)
+	}
 }
 
 func TestSettingsTerminalLayout(t *testing.T) {
@@ -169,7 +217,7 @@ paths:
 		`  a-very-long-field-name  date, required`,
 		`  room                    list, required, pending "?": no values (lists/room.md)`,
 		`Tree: area (lists/area.md is missing): no values`,
-		`  open: open-now, monitoring, closed-done: done`,
+		`  open: open-now, monitoring; closed-done: done`,
 		`  Needs: open-now (none), monitoring (recheck), done (none)`,
 		`  Owner values (lists/owner.md): lead, old-lead (retired)`,
 	)

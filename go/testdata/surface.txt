@@ -8691,11 +8691,12 @@ printFolders:
     not applied: it has a problem (topictree check), so nothing under it is read
     not read: it lies under 
     , which has a problem (topictree check)
-    TopicTree's own settings: the user's own commit can change it.
     ask
     TopicTree's own settings: every change is a proposal the user confirms, or the user's own commit
+    pr
+    TopicTree's own settings: a change goes by a pull request, or the user's own commit
+    TopicTree's own settings: TopicTree refuses every change; only the user's own commit can change it
      (default_route)
-    settings
     excluded
     topictree never reads it
     no kind
@@ -8708,9 +8709,9 @@ printFolders:
     list
     a list file's change is a proposal the user confirms
     ; 
+      none
       
         
-      none
       any other path: route %s (default_route)\n
       delete: %s; rename: %s; move: %s\n
     delete

@@ -48,7 +48,7 @@ Tree: group > domain > detail (lists/group.md); the last level holds the detail 
     tool
 
 States (task pages in Tasks/, state field status)
-  open: todo, waiting, deferred, monitoring, closed-done: done, closed-cancelled: dropped
+  open: todo, waiting, deferred, monitoring; closed-done: done; closed-cancelled: dropped
   Which state: someone on the owner list must answer or decide, or another item must finish -> waiting;
   an outside party, a result or an event -> monitoring; the user said not now -> deferred; otherwise -> todo.
   Dropped for a stated time ("not this year") is deferred, not dropped.
@@ -56,15 +56,15 @@ States (task pages in Tasks/, state field status)
   Owner values (lists/owner.md): owner, lead
 
 Folders
-  folder          kind      write     route
-  records/        record    add-only  main
+  folder          kind    write     route
+  records/        record  add-only  main
     records
-  pages/          page      edit      main
+  pages/          page    edit      main
     topic pages
-  Tasks/          task      edit      main
+  Tasks/          task    edit      main
     task pages
-  topictree.yaml  settings            pr
-    TopicTree's own settings: the user's own commit can change it.
-  lists/          list      edit      pr
+  topictree.yaml                    pr
+    TopicTree's own settings: a change goes by a pull request, or the user's own commit
+  lists/          list    edit      pr
     list files
   delete: ask; rename: ask; move: ask

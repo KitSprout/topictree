@@ -36,7 +36,7 @@ Fields: none
 Tree: area (lists/area.md is missing): no values
 
 States (task pages in tasks/, state field state)
-  open: todo, review, waiting, closed-done: done, shipped
+  open: todo, review, waiting; closed-done: done, shipped
   Needs: todo (none), review (none), waiting (owner or blocked_by naming an item), done (none), shipped (none)
   Owner values (lists/owner.md is missing): no values
 

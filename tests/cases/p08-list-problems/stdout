@@ -42,7 +42,7 @@ Tree: area > system (lists/area.md)
     ups
 
 States (task pages in tasks/, state field state)
-  open: todo, waiting, deferred, monitoring, closed-done: done, closed-cancelled: dropped
+  open: todo, waiting, deferred, monitoring; closed-done: done; closed-cancelled: dropped
   Which state: someone on the owner list must answer or decide, or another item must finish -> waiting;
   an outside party, a result or an event -> monitoring; the user said not now -> deferred; otherwise -> todo.
   Dropped for a stated time ("not this year") is deferred, not dropped.
