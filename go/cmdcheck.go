@@ -94,8 +94,9 @@ func quoteWarnings(name, content string) []string {
 	return out
 }
 
-// printProblems prints problems as check does: the lines, the count, and the
-// line about writing commands. It returns how many there are.
+// printProblems prints problems as check does: the lines, a note about missing
+// list files, and one closing line with the count (and, when the settings stop
+// writing, the clause that says so). It returns how many there are.
 func printProblems(w io.Writer, lines []string, ps []Problem, missing []string) int {
 	n, files, stops := counts(ps)
 	// A declared list whose file is missing counts as empty; nothing stops. The
@@ -739,16 +740,16 @@ func changesList(args []string) {
 	say("%s.", countOf(len(list), "change"))
 	// One line per kind present, none for a kind that is absent.
 	if records {
-		say("fix record: put an unintended change back with topictree repair <path>, the earlier content on stdin.")
+		say("fix record: an assistant puts an unintended change back with topictree repair <path>, the earlier content on stdin.")
 	}
 	if bodies {
-		say("fix body: check the earlier text in with topictree checkin <path>, which the user confirms, in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.")
+		say("fix body: an assistant checks the earlier text in with topictree checkin <path>, which the user confirms, or in a worktree (topictree worktree add <name>), for a pull request the user merges; or the user puts it back by their own edit.")
 	}
 	if addOnly {
-		say("fix add-only: put the file back by the user's own edit.")
+		say("fix add-only: only the user's own edit puts the file back; an assistant tells the user.")
 	}
 	if tasks {
-		say("fix task: give it its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin.")
+		say("fix task: an assistant gives the task its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin.")
 	}
 }
 

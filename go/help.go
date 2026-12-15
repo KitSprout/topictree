@@ -148,7 +148,7 @@ var helpTable = []helpEntry{
 			helpTopic, helpAlso, helpDetail,
 			{Name: "--replaces", Value: "<id>", Explain: "Replace the decision named by id."},
 			{Name: "--amends", Value: "<id>", Explain: "Amend the decision named by id."},
-			{Name: "--allow", Value: "'<kind>,…'", Explain: "Allow the listed refused kinds, each spelled as the refusal named it (a built-in kind, or a store pattern's label), only after the user sees the refused words and agrees."},
+			{Name: "--allow", Value: "'<kind>,…'", Explain: "Allow the listed refused kinds, each the kind the refusal named, without its article (a built-in kind, or a store pattern's label), only after the user sees the refused words and agrees."},
 			helpSet, helpTest,
 		},
 		Examples: []string{"topictree add decision --topic garden <<'EOF'\nPut the seedlings outside after the last frost.\n\n## Words\n「Wait until the last frost before putting the seedlings outside.」\n\n## Premises\n- Seedlings can be damaged by frost.\n\n## Overrides\nNothing.\nEOF"},

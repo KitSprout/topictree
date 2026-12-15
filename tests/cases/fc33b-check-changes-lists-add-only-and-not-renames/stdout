@@ -1,3 +1,3 @@
 2026-11-27 commit <commit> by owner@example.com: reports/2026-w47.md: a file of an add-only folder changed (+1 -0 lines)
 1 change.
-fix add-only: put the file back by the user's own edit.
+fix add-only: only the user's own edit puts the file back; an assistant tells the user.

@@ -542,6 +542,7 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 - `env`：每個名稱以 `TT_` 或 `TOPICTREE_` 開頭、有設定的變數，寫成 `NAME=value`，排序後成為 JSON 陣列。
 - `git`：每次執行 git，它的引數（JSON 陣列）、`ms=` 花的時間和 `exit=` git 自己的結束碼；失敗時加上 `stderr=`，即 git 在標準錯誤印出的第一行（`topictree git` 的輸出直接到你的終端機，這裡是空的）。
 - `phase`：呼叫的某個階段和它花的時間：`setup`（找到並檢查資料庫資料夾）、`index`（只在重建資料庫的索引檔時）、`scan`（寫入時以拒收規則檢查文字）、`check`（`topictree check`）和 `push`。
+- `index`：自成一種的行，和名為 `index` 的 `phase` 行不同：它說明資料庫的索引是從每個檔案重建的，並在括號裡寫出原因（例如 `none was kept` 或 `it cannot be read`），每次呼叫一次。`phase` 的 `index` 行只記重建花了多久。
 - `end`：結束碼、與使用紀錄相同的 `kind`，以及呼叫結束時的訊息。
 
 一次呼叫啟動的執行都會繼承這個變數，寫到同一個檔案，各自有自己的 pid 和 call id：git 執行的 hook、`batch` 的每筆寫入、`--store all` 的各次執行，以及使用者定義的指令發出的 `topictree` 呼叫。TopicTree 自己的執行會寫除錯行，但不寫使用紀錄行。

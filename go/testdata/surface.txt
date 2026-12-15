@@ -2632,10 +2632,10 @@ changesList:
     record
     %s.
     change
-    fix record: put an unintended change back with topictree repair <path>, the earlier content on stdin.
-    fix body: check the earlier text in with topictree checkin <path>, which the user confirms, in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
-    fix add-only: put the file back by the user's own edit.
-    fix task: give it its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin.
+    fix record: an assistant puts an unintended change back with topictree repair <path>, the earlier content on stdin.
+    fix body: an assistant checks the earlier text in with topictree checkin <path>, which the user confirms, or in a worktree (topictree worktree add <name>), for a pull request the user merges; or the user puts it back by their own edit.
+    fix add-only: only the user's own edit puts the file back; an assistant tells the user.
+    fix task: an assistant gives the task its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin.
 chatAssistantVars:
     CODEX_THREAD_ID
 chatCannotStart:
@@ -5894,7 +5894,7 @@ helpTable:
     Amend the decision named by id.
     --allow
     '<kind>,…'
-    Allow the listed refused kinds, each spelled as the refusal named it (a built-in kind, or a store pattern's label), only after the user sees the refused words and agrees.
+    Allow the listed refused kinds, each the kind the refusal named, without its article (a built-in kind, or a store pattern's label), only after the user sees the refused words and agrees.
     topictree add decision --topic garden <<'EOF'\nPut the seedlings outside after the last frost.\n\n## Words\n「Wait until the last frost before putting the seedlings outside.」\n\n## Premises\n- Seedlings can be damaged by frost.\n\n## Overrides\nNothing.\nEOF
     add task --title '<text>' [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--parent <task>] [--series <letters>] [--set state=<s>] [--set <key>=<value>]…
     Create a task page.
@@ -13173,7 +13173,7 @@ Options
   --detail <d>,…                    Give a comma-separated list of detail values.
   --replaces <id>                   Replace the decision named by id.
   --amends <id>                     Amend the decision named by id.
-  --allow '<kind>,…'                Allow the listed refused kinds, each spelled as the refusal named it (a built-in kind, or a store pattern's label), only after the user sees the refused words and agrees.
+  --allow '<kind>,…'                Allow the listed refused kinds, each the kind the refusal named, without its article (a built-in kind, or a store pattern's label), only after the user sees the refused words and agrees.
   --set <key>=<value> (repeatable)  Set a declared field. Give <key>= to clear it.
   --test                            Mark the record as written only for testing.
 

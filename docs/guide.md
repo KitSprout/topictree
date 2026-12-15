@@ -542,6 +542,7 @@ Each line is `<time with milliseconds> <pid> <call id> <kind> <rest>`; the call 
 - `env`: every set variable whose name starts with `TT_` or `TOPICTREE_`, as `NAME=value`, sorted, as a JSON array.
 - `git`: each git run, its arguments as a JSON array, `ms=` how long it took and `exit=` git's own exit status; when it failed, `stderr=` the first line git printed on standard error (empty for `topictree git`, whose output goes to your terminal).
 - `phase`: a part of the call and how long it took: `setup` (finding and checking the store folder), `index` (only when the store's index file is built again), `scan` (a write's check of its text against the refusal patterns), `check` (`topictree check`) and `push`.
+- `index`: a line of its own kind, apart from the `phase` named `index`: it says the store's index was built from every file and gives the reason in parentheses (for example `none was kept` or `it cannot be read`), once per call. The `phase` line with `index` gives only how long the build took.
 - `end`: the exit status, the `kind` as in the usage log, and the message the call ended with.
 
 The runs a call starts inherit the variable and write to the same file, each with its own pid and call id: the hooks git runs, each write of a `batch`, the runs for `--store all`, and the `topictree` calls a user-defined command makes. TopicTree's own runs write debug lines but no usage line.

@@ -648,3 +648,58 @@ func TestDebugIndexRebuiltNotice(t *testing.T) {
 		}
 	}
 }
+
+// Each reason the store's index is built again appears in the debug log's
+// index line, in the situation that causes it; the cases that once held the
+// line on stderr (fb19c, ff07b, im01) now have it empty.
+func TestDebugIndexRebuiltReasons(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	manifest := filepath.Join(dir, ".git", "topictree", "index", "manifest")
+	for _, tc := range []struct {
+		name   string
+		set    func()
+		reason string
+	}{
+		{"settings changed", func() {
+			if _, _, code := m.run("", nil, "check", "--full"); code != 0 {
+				t.Fatal("check --full did not keep an index")
+			}
+			putUsageFile(t, filepath.Join(dir, "topictree.yaml"), "format: 3\nowners: [owner@example.com]\nname: work2\npaths:\n  'Guides/': {route: ask}\n  'records/': {kind: record}\n  'lists/': {kind: list}\n")
+			m.git("-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--no-verify", "-am", "settings")
+		}, "topictree.yaml or a list file changed"},
+		{"none kept", func() {
+			if err := os.RemoveAll(filepath.Join(dir, ".git", "topictree", "index")); err != nil {
+				t.Fatal(err)
+			}
+		}, "none was kept"},
+		{"cannot be read", func() {
+			if _, _, code := m.run("", nil, "check", "--full"); code != 0 {
+				t.Fatal("check --full did not keep an index")
+			}
+			b, err := os.ReadFile(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(manifest, []byte(strings.Replace(string(b), "pieces 64\n", "pieces 4294967296\n", 1)), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}, "it cannot be read"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.set()
+			if err := os.Remove(m.debugFile()); err != nil && !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+			_, errOut, code := m.run("", []string{"TOPICTREE_DEBUG=1"}, "check", "--full")
+			if code != 0 || errOut != "" {
+				t.Fatalf("check --full gave %d, stderr %q; want 0 and nothing", code, errOut)
+			}
+			lines := kinds(readDebug(t, m.debugFile()), "index")
+			want := "the store's index was built from every file (" + tc.reason + ")"
+			if len(lines) != 1 || lines[0].rest != want {
+				t.Errorf("index lines %+v; want one line %q", lines, want)
+			}
+		})
+	}
+}
