@@ -213,7 +213,8 @@ func cmdCommands(args []string) {
 }
 
 func helpCommandSummary() {
-	say("\nCommands of this store")
+	l := layoutOf(std.say)
+	say("\n%s", l.heading("Commands of this store"))
 	set, version, err := commandDiscovery()
 	if err != nil {
 		say("  %s", escapeDisplay(err.Error()))
@@ -228,11 +229,15 @@ func helpCommandSummary() {
 	if len(set.Cmds) == 0 {
 		b.WriteString("  No user-defined commands are available.\n")
 	}
+	var rows [][]string
 	for _, word := range slices.Sorted(maps.Keys(set.Cmds)) {
-		displayCommandLine(&b, "  %s — %s", set.markedWord(word), set.Cmds[word].About)
+		rows = append(rows, []string{escapeDisplay(set.markedWord(word)), escapeDisplay(set.Cmds[word].About)})
+	}
+	for _, line := range helpRows(l, rows) {
+		b.WriteString(line + "\n")
 	}
 	if words := set.otherDiskWords(true); len(words) != 0 {
-		b.WriteString("Other disk differences\n")
+		b.WriteString(l.heading("Other disk differences") + "\n")
 		for _, word := range words {
 			displayCommandLine(&b, "  %s", set.markedWord(word))
 		}

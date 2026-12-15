@@ -237,7 +237,7 @@ func short(s string, n int) string {
 // help prints the overview or the detailed entries selected by the help words.
 func help(words []string) {
 	if len(words) == 0 {
-		say("%s", strings.TrimSuffix(helpOverview(), "\n"))
+		say("%s", strings.TrimSuffix(helpOverviewFor(layoutOf(std.say)), "\n"))
 		helpCommandSummary()
 		return
 	}

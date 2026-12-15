@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -276,17 +277,150 @@ pr create <worktree or topictree/<id>> | pr list | pr view <number> | pr drop to
 	}
 }
 
+// overviewGroups splits the plain overview into its groups: heading, rows.
+func overviewGroups(t *testing.T, overview string) (intro []string, names []string, rows map[string][]string) {
+	t.Helper()
+	rows = map[string][]string{}
+	blocks := strings.Split(strings.TrimSuffix(overview, "\n"), "\n\n")
+	intro = strings.Split(blocks[0], "\n")
+	for _, block := range blocks[1:] {
+		lines := strings.Split(block, "\n")
+		names = append(names, lines[0])
+		rows[lines[0]] = lines[1:]
+	}
+	return intro, names, rows
+}
+
+// aboutColumn is the cell at which a plain overview row's about text starts:
+// after the form, two or more spaces from it.
+func aboutColumn(row string) int {
+	i := strings.Index(row[2:], "  ")
+	if i < 0 {
+		return -1
+	}
+	j := i + 2
+	for row[j] == ' ' {
+		j++
+	}
+	return cells(row[:j])
+}
+
+func TestHelpOverviewForm(t *testing.T) {
+	overview := helpOverview()
+	if strings.Contains(overview, "—") {
+		t.Errorf("the overview holds a dash:\n%s", overview)
+	}
+	intro, names, rows := overviewGroups(t, overview)
+	if len(intro) != 3 || !strings.HasPrefix(intro[0], "topictree ") {
+		t.Errorf("the overview's intro is %q, want three lines", intro)
+	}
+	want := []string{"Read", "Write", "Proposals and conflicts", "Checks", "Sync", "Set up", "Git and branches", "About", "For every command"}
+	if !slices.Equal(names, want) {
+		t.Fatalf("the overview's groups are %q, want %q", names, want)
+	}
+	for _, name := range names {
+		col := -1
+		for _, row := range rows[name] {
+			if !strings.HasPrefix(row, "  ") || strings.HasPrefix(row, "   ") || strings.HasSuffix(row, " ") {
+				t.Errorf("%s: bad row %q", name, row)
+			}
+			if c := aboutColumn(row); col < 0 {
+				col = c
+			} else if c != col {
+				t.Errorf("%s: about text starts at cell %d in %q, want %d", name, c, row, col)
+			}
+		}
+	}
+}
+
 func TestHelpOverviewWidth(t *testing.T) {
-	for _, line := range strings.Split(helpOverview(), "\n") {
-		if len([]rune(line)) > 100 {
-			t.Errorf("overview line over 100 columns: %q", line)
+	plain := helpOverview()
+	strip := func(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "\x1b[1m", ""), "\x1b[0m", "") }
+	for _, width := range []int{40, 80, 120} {
+		for _, bold := range []bool{false, true} {
+			t.Run(fmt.Sprintf("width_%d/bold_%t", width, bold), func(t *testing.T) {
+				got := helpOverviewFor(layout{on: true, width: width, bold: bold})
+				if !bold && strings.Contains(got, "\x1b") {
+					t.Errorf("escapes with bold off:\n%q", got)
+				}
+				for _, line := range strings.Split(strip(got), "\n") {
+					if cutCells(line) > min(width, 100) {
+						t.Errorf("line over %d cells: %q", min(width, 100), line)
+					}
+					if strings.HasSuffix(line, " ") {
+						t.Errorf("line ends in a space: %q", line)
+					}
+				}
+				if a, b := strings.Fields(strip(got)), strings.Fields(plain); !slices.Equal(a, b) {
+					t.Errorf("the words differ from the plain overview's")
+				}
+				for _, name := range []string{"Read", "For every command"} {
+					styled := "\n" + name + "\n"
+					if bold {
+						styled = "\n\x1b[1m" + name + "\x1b[0m\n"
+					}
+					if !strings.Contains(got, styled) {
+						t.Errorf("heading %q is not on a line of its own: %q", name, got)
+					}
+				}
+			})
 		}
-		form, _, hasSummary := strings.Cut(line, "  — ")
-		if hasSummary {
-			form += "  — "
+	}
+	// A line that does not fit hangs its about text under the about column.
+	_, _, rows := overviewGroups(t, plain)
+	var chat string
+	for _, row := range rows["Set up"] {
+		if strings.HasPrefix(row, "  chat ") {
+			chat = row
 		}
-		if len([]rune(form)) > 80 {
-			t.Errorf("overview wraps before the summary: %q", line)
+	}
+	got := strings.Split(helpOverviewFor(layout{on: true, width: 80}), "\n")
+	i := slices.IndexFunc(got, func(l string) bool { return strings.HasPrefix(l, "  chat ") })
+	if i < 0 || len(got[i+1]) == 0 || got[i+1][0] != ' ' || aboutColumn(got[i]) != aboutColumn(chat) ||
+		strings.TrimLeft(got[i+1], " ") == "" || cells(got[i+1])-cells(strings.TrimLeft(got[i+1], " ")) != aboutColumn(chat) {
+		t.Errorf("the long chat row does not hang under its about column at 80:\n%s", strings.Join(got[i:i+2], "\n"))
+	}
+	// A prose line of the plain overview stays whole.
+	if !strings.Contains(plain, chat+"\n") {
+		t.Errorf("the plain overview does not hold the whole chat row")
+	}
+}
+
+func TestHelpOverviewUserCommands(t *testing.T) {
+	contents := commandEntry("deploy", "中文 说明") + commandEntry("up", "Short")
+	commandListStore(t, contents, contents)
+	got := captureCommandOutput(t, "help")
+	tail := got[strings.Index(got, "Commands of this store\n"):]
+	want := "Commands of this store\nRepository commands from disk (disk differences relative to HEAD)\n  deploy  中文 说明\n  up      Short\n"
+	if tail != want {
+		t.Errorf("user commands in the overview:\n%q\nwant:\n%q", tail, want)
+	}
+	// A wide about wraps by cells, hanging under the about column.
+	about := strings.Repeat("中文说明 ", 12) + "end"
+	contents = commandEntry("deploy", about) + commandEntry("up", "Short")
+	commandListStore(t, contents, contents)
+	for _, width := range []int{40, 80, 120} {
+		for _, bold := range []bool{false, true} {
+			got := captureCommandLayout(t, layout{on: true, width: width, bold: bold}, "help")
+			head := "Commands of this store"
+			if bold {
+				head = "\x1b[1m" + head + "\x1b[0m"
+			}
+			i := strings.Index(got, "\n"+head+"\n")
+			if i < 0 {
+				t.Errorf("width %d bold %t: no heading", width, bold)
+				continue
+			}
+			lines := strings.Split(strings.TrimSuffix(got[i+len(head)+2:], "\n"), "\n")[1:] // after the version line
+			for _, line := range lines {
+				if cutCells(line) > min(width, 100) {
+					t.Errorf("width %d bold %t: line over the width: %q", width, bold, line)
+				}
+			}
+			// deploy and up share a column: the about text hangs at cell 10
+			if !strings.HasPrefix(lines[0], "  deploy  中文说明") || !strings.HasPrefix(lines[1], strings.Repeat(" ", 10)+"中文说明") && width < 120 {
+				t.Errorf("width %d bold %t: the wide about does not hang under its column: %q", width, bold, lines)
+			}
 		}
 	}
 }

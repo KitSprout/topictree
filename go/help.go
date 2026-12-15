@@ -667,15 +667,73 @@ func overviewForm(entry helpEntry) (form, summary string) {
 	return form, summary
 }
 
-func helpOverview() string {
+// helpOverview is the overview as a pipe, a file or an assistant gets it.
+func helpOverview() string { return helpOverviewFor(layout{}) }
+
+// helpWidth is the width help prose wraps at on a terminal: the window's, at
+// most 100 cells. Off a terminal it is 0, no wrapping.
+func helpWidth(l layout) int {
+	if !l.on {
+		return 0
+	}
+	return min(l.width, 100)
+}
+
+// helpRows lays out a group's rows (form, about) in two columns aligned by
+// cells, each line indented two cells. On a terminal a line that is too long
+// wraps with the about text hanging under its column; where the window leaves
+// the about text less than 30 cells there, each row is its form with the about
+// text wrapped under it, indented four cells.
+func helpRows(l layout, rows [][]string) []string {
+	hang := 4
+	for _, r := range rows {
+		if len(r) > 1 {
+			hang = max(hang, cells(r[0])+4)
+		}
+	}
+	w := helpWidth(l)
+	if w > 0 && w-hang < 30 {
+		var lines []string
+		for _, r := range rows {
+			lines = append(lines, wrap("  "+r[0], w, 4))
+			if len(r) > 1 && r[1] != "" {
+				lines = append(lines, wrap("    "+r[1], w, 4))
+			}
+		}
+		return lines
+	}
+	lines := columns(rows)
+	for i, line := range lines {
+		lines[i] = wrap("  "+line, w, hang)
+	}
+	return lines
+}
+
+// helpOverviewFor is the overview in layout l: its groups under headings with
+// a blank line between, two aligned columns each, its prose wrapped on a
+// terminal.
+func helpOverviewFor(l layout) string {
 	var out strings.Builder
-	fmt.Fprintf(&out, helpIntro+"\n\n", version)
+	for line := range strings.SplitSeq(fmt.Sprintf(helpIntro, version), "\n") {
+		out.WriteString(wrap(line, helpWidth(l), 0) + "\n")
+	}
 	group := ""
 	shown := map[string]bool{}
+	var rows [][]string
+	flush := func() {
+		if group == "" {
+			return
+		}
+		out.WriteString("\n" + l.heading(group) + "\n")
+		for _, line := range helpRows(l, rows) {
+			out.WriteString(line + "\n")
+		}
+		rows = nil
+	}
 	for _, entry := range helpTable {
 		if entry.Group != group {
+			flush()
 			group = entry.Group
-			fmt.Fprintln(&out, group)
 			clear(shown)
 		}
 		form, summary := overviewForm(entry)
@@ -683,14 +741,16 @@ func helpOverview() string {
 			continue
 		}
 		shown[form] = true
-		fmt.Fprintf(&out, "  %s  — %s\n", form, summary)
+		rows = append(rows, []string{form, summary})
 	}
-	out.WriteString(`
-For every command
-  --store <name> selects a store after the command word.
-  --set <key>=<value> sets a declared field where supported.
-  --test marks a record as written for testing where supported.
-`)
+	flush()
+	group = "For every command"
+	rows = [][]string{
+		{"--store <name>", "selects a store after the command word."},
+		{"--set <key>=<value>", "sets a declared field where supported."},
+		{"--test", "marks a record as written for testing where supported."},
+	}
+	flush()
 	return out.String()
 }
 
