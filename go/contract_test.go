@@ -93,7 +93,7 @@ var skillMarkers = []skillMarker{
 		skill: "core/folder.md", phrase: "`topictree settings` lists the store's folders under \"Folders\""},
 	{id: "status-store-path", re: `^topictree \S+ [^\n]*; store folder: \S`, stream: "stdout", codes: []int{0},
 		skill: "core/SKILL.md", phrase: "this machine's clone is the store folder (`topictree status` prints its path)"},
-	{id: "now-order", re: `^Decisions in force \(\d+\):$(?s:.*)^Open tasks \(\d+\):$(?s:.*)^Page \S`, stream: "stdout", codes: []int{0},
+	{id: "now-order", re: `^Decisions in force(?:: none| \(\d+\))$(?s:.*)^Open tasks(?:: none| \(\d+\))$(?s:.*)^Page \S`, stream: "stdout", codes: []int{0},
 		skill: "core/SKILL.md", phrase: "the decisions in force (they override the page), the open tasks, then the page"},
 	{id: "check-fix", re: `^\S+:\d+: .*\. Fix: \S`, stream: "stdout",
 		skill: "core/stops.md", phrase: "`topictree check` lists each problem with its fix"},

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -79,6 +80,80 @@ func TestRegistryUnnamedIsMain(t *testing.T) {
 	}
 	if storeName("") != "main" || storeName("work") != "work" {
 		t.Errorf("storeName: %q %q", storeName(""), storeName("work"))
+	}
+}
+
+func TestTopicListHas(t *testing.T) {
+	const out = "storage  Pools and spare drives.  [area]\n" +
+		"  nas-backup  Weekly snapshots.  [was: old-backup]\n" +
+		"  disks       See boiler for maintenance.  [category]\n" +
+		"media    The old library.  [area]  [retired]\n" +
+		"spares\n\nPages edited but not checked in: boiler.md\n"
+	for _, tc := range []struct {
+		name string
+		want bool
+	}{
+		{"storage", true},
+		{"nas-backup", true},
+		{"disks", true},
+		{"media", true},
+		{"spares", true},
+		{"boiler", false},
+		{"old-backup", false},
+		{"retired", false},
+		{"nas", false},
+		{"Pages", false},
+		{"", false},
+	} {
+		if got := topicListHas(out, tc.name); got != tc.want {
+			t.Errorf("topicListHas(out, %q) = %t, want %t", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestStoresAllHeadings(t *testing.T) {
+	home := isolateConfig(t)
+	primary := filepath.Join(home, "a long folder name for the primary store")
+	secondary := filepath.Join(home, "secondary store")
+	writeConfig(t, fmt.Sprintf("primary = main\n\n[store \"main\"]\nfolder = %s\n\n[store \"work\"]\nfolder = %s\n", primary, secondary))
+	putUsageFile(t, localCommandsFile(), "draft:\n  about: Missing an action.\n")
+	t.Setenv(testProgramVar, "1")
+
+	// Capture the parent's headings and local diagnosis. The nonexistent
+	// store folders make the children refuse before they read a store.
+	discard, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer discard.Close()
+	oldOut, oldErr := os.Stdout, os.Stderr
+	oldStreams, oldFacts := streams, facts
+	defer func() {
+		os.Stdout, os.Stderr = oldOut, oldErr
+		streams, facts = oldStreams, oldFacts
+	}()
+	os.Stdout, os.Stderr = discard, discard
+
+	for _, width := range []int{40, 80} {
+		for _, bold := range []bool{false, true} {
+			t.Run(fmt.Sprintf("width_%d/bold_%t", width, bold), func(t *testing.T) {
+				out, _ := captureStd(t)
+				streams = []stream{{w: out, l: layout{on: true, width: width, bold: bold}}}
+				if code := runAll("check", nil); code != 1 {
+					t.Fatalf("runAll returned %d, want 1", code)
+				}
+				var want strings.Builder
+				for _, heading := range []string{"store main  [primary]  " + primary, "store work  " + secondary, "local commands"} {
+					if bold {
+						heading = "\x1b[1m" + heading + "\x1b[0m"
+					}
+					fmt.Fprint(&want, "\n", heading, "\n")
+				}
+				if got := out.String(); !strings.HasPrefix(got, want.String()) || !strings.HasSuffix(got, "1 problem in 1 file.\n") {
+					t.Errorf("got %q, want headings %q followed by one local problem", got, want.String())
+				}
+			})
+		}
 	}
 }
 

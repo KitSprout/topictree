@@ -1,16 +1,10 @@
-== porch: The porch by the door.  [under home]
+porch  The porch by the door.  [under home]
 
-Decisions in force (1):
-- 20261121-090000-nas-0002  2026-11-21  [from home]
-  Service the boiler every autumn.
+Decisions in force (1)
+  2026-11-21  Service the boiler every autumn.  [from home]  20261121-090000-nas-0002
 
-Open tasks (0):
+Open tasks: none
 
-No page for porch yet. A page holds only how things are now, in this shape:
-  # <Title>
-  > Read this page through topictree now porch: the decisions in force shown there override it.
-  ## What it is
-  ## Current setup
-  ## Rules and limits
-  ## Pitfalls
-Write it at <store>/topics/porch.md, then run topictree checkin topics/porch.md --why '<one line>'.
+Pages to review: none
+
+Page none yet: write <store>/topics/porch.md in the shape topictree help checkin shows, then run topictree checkin topics/porch.md --why '<one line>'.

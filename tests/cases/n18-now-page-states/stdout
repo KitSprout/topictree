@@ -1,10 +1,9 @@
 waiting (1)
-== ready to resume (1)
-- 20261102-090000-nas-0002  2026-11-02  page Tasks/paint-hall.md  house  blocked by 20261101-090000-nas-0001 (closed)
-  Paint the hall
+ready to resume (1)
+  2026-11-02  house  Paint the hall  20261102-090000-nas-0002
+      blocked by 20261101-090000-nas-0001 (closed)
 
 monitoring (1)
-- 20261103-090000-nas-0003  2026-11-03  page Tasks/watch-damp.md  house  recheck 2026-11-15 (due)
-  Watch the damp patch
+  2026-11-03  house  Watch the damp patch  [recheck 2026-11-15, due]  20261103-090000-nas-0003
 
-deferred (1): topictree find --state deferred lists them.
+deferred (1): topictree find --state deferred

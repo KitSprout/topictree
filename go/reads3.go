@@ -127,7 +127,7 @@ func waitingNote(n, own int) string {
 	if n != 1 {
 		c, it = strconv.Itoa(n)+" commits on the remote are", "them"
 	}
-	return fmt.Sprintf("note: %s not taken in, because this store folder's own commits (%d) wait to be pushed; topictree sync, or the next write, takes %s in.", c, own, it)
+	return fmt.Sprintf("note: %s not taken in, because this store folder's own commits (%d) wait to be pushed; %s, or the next write, takes %s in.", c, own, storeCmds("topictree sync"), it)
 }
 
 // newerRemote is what a read, a write and sync say when the fetched commit's
@@ -287,18 +287,18 @@ func (s *State) notes3() {
 		once("note: an interrupted write left files to put in place; the next write puts them.")
 	}
 	if exists(s.tt("unplaced")) {
-		once("note: files committed but not yet written in the store folder wait; the next write tries again (topictree status names them).")
+		once("note: files committed but not yet written in the store folder wait; the next write tries again (%s names them).", storeCmds("topictree status"))
 	}
 	if exists(s.tt("placing")) {
-		once("note: an interrupted combination with the remote waits; the next write or topictree sync finishes it.")
+		once("note: an interrupted combination with the remote waits; the next write or %s finishes it.", storeCmds("topictree sync"))
 	}
 	v := s.seen3()
 	switch {
 	case v.newer != "":
 		once("note: %s; nothing of it is taken in until topictree is updated. Tell the user.", newerRemote(v.newer))
 	case kept && x.reason == "conflict" && v.n > 0:
-		once("note: %s not taken in: this store folder's last sync stopped on a conflict in %s; topictree resolve sets aside what conflicts and takes the remote in.",
-			countOf(v.n, "commit on the remote"), strings.TrimPrefix(x.outcome, "stopped, conflict in "))
+		once("note: %s not taken in: this store folder's last sync stopped on a conflict in %s; %s sets aside what conflicts and takes the remote in.",
+			countOf(v.n, "commit on the remote"), strings.TrimPrefix(x.outcome, "stopped, conflict in "), storeCmds("topictree resolve"))
 	case v.waiting:
 		once("%s", waitingNote(v.n, v.own))
 	}
@@ -489,7 +489,7 @@ func refetchFor3() bool {
 func unknownName3() string {
 	st.setup()
 	if hasRemote() && st.autoSyncOff() {
-		return " Automatic sync is off for this store folder, so the remote was not asked; topictree sync takes in what it holds."
+		return " Automatic sync is off for this store folder, so the remote was not asked; " + storeCmds("topictree sync") + " takes in what it holds."
 	}
 	return ""
 }

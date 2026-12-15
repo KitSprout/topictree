@@ -170,8 +170,13 @@ func TestHelpUserCommandStore(t *testing.T) {
 }
 
 func TestEscapeDisplay(t *testing.T) {
-	if got, want := escapeDisplay("\x1b[31m\u009b31m\u202e\u2066\n\xff中文"), `\x1b[31m\u009b31m\u202e\u2066\n\xff中文`; got != want {
+	const raw = "\x1b[31m\u009b31m\u202e\u2066\n\xff中文\ttext"
+	const escaped = `\x1b[31m\u009b31m\u202e\u2066\n\xff中文`
+	if got, want := escapeDisplay(raw), escaped+`\ttext`; got != want {
 		t.Errorf("escapeDisplay = %q, want %q", got, want)
+	}
+	if got, want := escapeDisplayWithTabs(raw), escaped+"\ttext"; got != want {
+		t.Errorf("escapeDisplayWithTabs = %q, want %q", got, want)
 	}
 	contents := `probe:
   about: "\e[31m \x9b31m \u202e \u2066 中文"

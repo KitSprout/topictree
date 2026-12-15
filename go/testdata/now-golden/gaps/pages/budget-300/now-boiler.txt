@@ -1,15 +1,17 @@
 #### stdout
-== boiler: The boiler.  [under home]
+boiler  The boiler.  [under home]
 
-Decisions in force (0):
+Decisions in force: none
 
-Open tasks (0):
+Open tasks: none
 
-Page <store>/pages/boiler.md (not checked in yet). The decisions above override it.
+Pages to review: none
+
+Page <store>/pages/boiler.md (not checked in yet; the decisions above override it)
 !! 1 line(s) of the page cite a decision that was replaced or is no longer in force, or an id that is not a record; 0 of them are in the parts shown below, marked [!! ...]; read the others in the page.
-!! 3 line(s) of the page carry an "as of" date more than 90 days old; 1 of them are in the parts shown below, marked [old ...]; read the others in the page. Check those values where they are read before relying on them, then update the page and check it in.
+!! 3 lines carry an "as of" date over 90 days old; 1 of them are in the parts shown below, marked [old ...]; read the others in the page. Check those values where they are read, then update the page and check it in.
 
-(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/pages/boiler.md.)
+(say)
 # Boiler
 ## What it is
 ## Current setup
@@ -24,4 +26,6 @@ Page <store>/pages/boiler.md (not checked in yet). The decisions above override 
 
 #### stderr
 5 format problems in 5 files; topictree check lists them.
+#### say
+(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/pages/boiler.md.)
 #### exit 0

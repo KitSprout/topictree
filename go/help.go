@@ -56,7 +56,7 @@ var helpTable = []helpEntry{
 		Forms: []string{"now [<topic>] [--json]"}, Group: helpRead,
 		Summary: "Show open tasks, or one topic's decisions, tasks and page.",
 		Options: []helpOption{{Name: "--json", Explain: "Print one JSON document."}},
-		Notes: []string{"Without a topic, tasks are grouped by state. With a topic, show its decisions in force and its open tasks.",
+		Notes: []string{"Without a topic, tasks are grouped by state. With a topic, show its decisions in force, open tasks and page. See the guide for the text layout.",
 			"With --json, print it as one JSON document with a version; notes go to standard error, and a refusal prints no document."},
 		Examples: []string{"topictree now", "topictree now garden --json"},
 	},
@@ -72,7 +72,7 @@ var helpTable = []helpEntry{
 		Options: []helpOption{
 			helpRange,
 			{Name: "--part", Value: "record|page|entry|checkbox", Repeat: true, Explain: "Include items of the specified parts."},
-			{Name: "--kind", Value: "<kind>", Repeat: true, Explain: "Include items of the specified store kinds."},
+			{Name: "--kind", Value: "<kind>", Repeat: true, Explain: "Include items of the specified store kinds. With --kind task, a task's entries appear as entry rows."},
 			{Name: "--topic", Value: "<node>", Explain: "Match the node or its descendants via the main topic, also or detail."},
 			{Name: "--state", Value: "<state>", Explain: "Match a store state or a category such as open or done."},
 			{Name: "--where", Value: "<filter>", Repeat: true, Explain: "Require every filter to match. Use key=value, key!=value, key:none or key:pending."},
@@ -80,10 +80,11 @@ var helpTable = []helpEntry{
 			{Name: "--sum", Value: "<field>", Repeat: true, Explain: "Add overall and per-group totals for a declared number field."},
 			{Name: "--all-words", Explain: "Require every word to match the same item, including ids and task numbers."},
 			{Name: "--json", Explain: "Print one JSON document."},
-			{Name: "--text", Explain: "Include the full text with each result."},
+			{Name: "--text", Explain: "Include the full text with each result. The summary line shows at most 200 characters of text."},
 			{Name: "--test", Explain: "Show only records marked as written for testing."},
 		},
 		Notes: []string{
+			"With no matches, text output says No items. and exits 0.",
 			"A query of whole ids and task numbers lists the items they name and reports missing or ambiguous names on stderr.",
 			"In a word search, every word must match the same item. A task number can also match an item that refers to the task by id.",
 			"Date and number filters also take <, <=, > and >=.",
@@ -235,9 +236,10 @@ var helpTable = []helpEntry{
 		},
 		Notes: []string{
 			"Use for pages, topictree.yaml, list files, the commands file and the store's own files.",
+			"A topic page holds only how things are now. Start with # <Title> and the topic pointer on the next line (" + pointerHead + "<topic>" + pointerTail + "). Then use ## What it is, ## Current setup, ## Rules and limits and ## Pitfalls. TopicTree adds the pointer if it is missing.",
 			"The strictest route across the paths decides whether to commit and push, propose the change, or make a branch pr topictree/<id> for a pull request.",
 		},
-		Examples: []string{"topictree checkin topics/garden.md --why 'Update the planting schedule'"},
+		Examples: []string{"topictree checkin pages/garden.md --why 'Update the planting schedule'"},
 	},
 	{
 		Forms: []string{"fix <note id> [--set <key>=<value>]… [--test]"}, Group: helpWrite,

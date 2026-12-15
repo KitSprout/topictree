@@ -56,6 +56,10 @@ func run(args []string) (code int) {
 	clearing := false  // a usage --clear carried out writes no line: the files it removed are not made again
 	usage.read = false // the switch is read once per call, here
 	setGitObserver()
+	// The terminal's layouts are read once per process, here; the console's
+	// mode is put back when the call ends, however it ends (this deferred call
+	// runs after the recovery below).
+	defer readLayouts()()
 	defer func() {
 		var stopped *exitErr
 		msg := ""

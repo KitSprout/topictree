@@ -50,7 +50,7 @@ func aliasLine(closed bool, a nowAlias) string {
 	if a.Kind == "merged" {
 		how = "merged into"
 	}
-	return fmt.Sprintf("%s %s was %s %s; showing %s.\n", what, a.From, how, a.To, a.To)
+	return fmt.Sprintf("%s %s was %s %s; showing %s.\n", what, escapeDisplayWithTabs(a.From), how, escapeDisplayWithTabs(a.To), escapeDisplayWithTabs(a.To))
 }
 
 // earlierNames lists the names an open topic had before, in order.
@@ -63,12 +63,6 @@ func (c *Catalog) earlierNames(n *TreeNode) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// nodeMarks is what follows a node's name and description: an open topic's
-// home, also and names, a closed value's level, and the names it had before.
-func (c *Catalog) nodeMarks(n *TreeNode, withHome bool) string {
-	return nodeMarksText(c.nodeOf(n), withHome)
 }
 
 // nodeOf copies what a node's heading shows of it.
@@ -100,39 +94,37 @@ func (c *Catalog) nodeOf(n *TreeNode) nowNode {
 	return v
 }
 
-// nodeMarksText writes a node's marks, its home with withHome.
-func nodeMarksText(v nowNode, withHome bool) string {
+// nodeMarks formats a node's marks. withHome shows the level of a closed
+// value or the home of an open topic.
+func nodeMarks(v nowNode, withHome bool) string {
 	var b strings.Builder
 	if v.Closed {
 		if withHome && v.Level != "" {
 			b.WriteString("  [" + v.Level + "]")
 		}
-		if len(v.Was) > 0 {
-			b.WriteString("  (was: " + joinList(v.Was) + ")")
+	} else {
+		if withHome {
+			switch {
+			case !v.NoHome:
+				b.WriteString("  [under " + v.Under + "]")
+			case v.UnderRaw != "":
+				b.WriteString("  [no home: '" + v.UnderRaw + "' is not in the tree]")
+			default:
+				b.WriteString("  [no home]")
+			}
 		}
-		if v.Retired {
-			b.WriteString("  (retired)")
+		if len(v.Also) > 0 {
+			b.WriteString("  [also: " + joinList(v.Also) + "]")
 		}
-		return b.String()
-	}
-	if withHome {
-		switch {
-		case !v.NoHome:
-			b.WriteString("  [under " + v.Under + "]")
-		case v.UnderRaw != "":
-			b.WriteString("  [no home: '" + v.UnderRaw + "' is not in the tree]")
-		default:
-			b.WriteString("  [no home]")
+		if len(v.Names) > 0 {
+			b.WriteString("  [names: " + joinList(v.Names) + "]")
 		}
-	}
-	if len(v.Also) > 0 {
-		b.WriteString("  [also: " + joinList(v.Also) + "]")
-	}
-	if len(v.Names) > 0 {
-		b.WriteString("  [names: " + joinList(v.Names) + "]")
 	}
 	if len(v.Was) > 0 {
-		b.WriteString("  (was: " + joinList(v.Was) + ")")
+		b.WriteString("  [was: " + joinList(v.Was) + "]")
+	}
+	if v.Closed && v.Retired {
+		b.WriteString("  [retired]")
 	}
 	return b.String()
 }
@@ -166,7 +158,8 @@ func printTree(args []string, name string) {
 	sto := openRead()
 	c := sto.Cat
 	w := std.out
-	children := map[*TreeNode][]*TreeNode{} // a node -> the open topics that hang under it
+	l := layoutOf(w)
+	children := map[*TreeNode][]*TreeNode{}
 	var homeless []*TreeNode
 	for _, t := range c.topics {
 		if t.merged || t.Last == nil {
@@ -178,39 +171,49 @@ func printTree(args []string, name string) {
 			homeless = append(homeless, t.Node)
 		}
 	}
-	var open func(n *TreeNode, pad string, depth int)
-	open = func(n *TreeNode, pad string, depth int) {
-		fmt.Fprintf(w, "%s%s - %s%s\n", pad, n.Name, c.described(n), c.nodeMarks(n, false))
-		if depth > 50 {
-			return
-		}
-		for _, k := range children[n] {
-			open(k, pad+"  ", depth+1)
-		}
-	}
-	var closed func(v *ListValue, pad string)
-	closed = func(v *ListValue, pad string) {
+	// Keep the tree's list order, with open topics first under a value and
+	// homeless topics last at the root.
+	var roots []*TreeNode
+	for _, v := range c.L.Tree.Values {
 		n := c.nodes[v.Name]
 		if n == nil {
-			return
+			continue
 		}
-		fmt.Fprintf(w, "%s%s: %s%s\n", pad, v.Name, v.Def, c.nodeMarks(n, false))
-		for _, k := range children[n] {
-			open(k, pad+"  ", 0)
-		}
-		for _, k := range v.Children {
-			closed(k, pad+"  ")
+		if p := n.Parent; p != nil {
+			children[p] = append(children[p], n)
+		} else {
+			roots = append(roots, n)
 		}
 	}
-	if len(c.L.Tree.Top) == 0 && len(homeless) == 0 {
-		fmt.Fprintf(w, "The store's tree has no values yet: %s holds none. A topic's home is a value of the tree; the user adds the first ones to that file.\n", c.L.Tree.Path)
+	roots = append(roots, homeless...)
+	if len(roots) == 0 {
+		fmt.Fprintf(w, "The store's tree has no values yet: %s holds none. A topic's home is a value of the tree; the user adds the first ones to that file.\n", escapeDisplayWithTabs(c.L.Tree.Path))
 	}
-	for _, v := range c.L.Tree.Top {
-		closed(v, "")
+
+	var printSiblings func(nodes []*TreeNode, pad string, openDepth int)
+	printSiblings = func(nodes []*TreeNode, pad string, openDepth int) {
+		rows := make([][]string, len(nodes))
+		for i, n := range nodes {
+			v := c.nodeOf(n)
+			marks := nodeMarks(v, n.Closed || pad == "")
+			text := v.Description + marks
+			if v.Description == "" {
+				text = strings.TrimPrefix(text, "  ")
+			}
+			rows[i] = []string{escapeDisplayWithTabs(n.Name), escapeDisplayWithTabs(text)}
+		}
+		for i, line := range columns(rows) {
+			fmt.Fprintln(w, l.mainLine(pad+line))
+			n := nodes[i]
+			switch {
+			case n.Closed:
+				printSiblings(children[n], pad+"  ", 0)
+			case pad != "" && openDepth <= 50:
+				printSiblings(children[n], pad+"  ", openDepth+1)
+			}
+		}
 	}
-	for _, n := range homeless {
-		fmt.Fprintf(w, "%s - %s%s\n", n.Name, c.described(n), c.nodeMarks(n, true))
-	}
+	printSiblings(roots, "", 0)
 	st.pagesNote(std.out)
 }
 
@@ -302,114 +305,113 @@ func cmdLog(args []string) {
 	sto := openReadNamed(pos[0])
 	c := sto.Cat
 	node := nodeOrDie(c, pos[0], std.out)
-	var lines []string
+	type logRow struct {
+		main    []string // date, kind, and the free field ending in the item's id
+		details []string
+	}
+	var rows []logRow
 	for _, it := range c.Items {
-		r := it.Rec
-		k := it.Kind
-		if k != "note" && k != "fix" && k != "change" {
-			continue
-		}
 		mark, ok := matched(it, node)
 		if !ok {
 			continue
 		}
-		s := "- " + r.ID + "  " + dated(r) + "  " + k
-		text := r.Body
-		switch k {
-		case "fix":
-			s += " of " + r.one["ref"]
-			text = r.summaryLine()
-		case "change":
-			s += " " + r.one["page"]
-			if r.one["op"] == "removed" {
-				s += " (removed)"
-			}
-		}
-		if mark != "" {
-			s += "  " + mark
-		}
-		if r.Test {
-			s += "  [test]"
-		}
-		if r.Session != "" {
-			s += "  [session " + r.Session + "]"
-		}
-		if r.Job != "" {
-			s += "  [job " + r.Job + "]"
-		}
-		if f := c.fixedBy[r.ID]; len(f) > 0 {
-			s += "  (corrected by " + strings.Join(f, ", ") + ")"
-		}
-		lines = append(lines, s+"\n"+indent(shownText(text), "  "))
-	}
-	// The entries of task pages stand where progress records stood, by
-	// their date.
-	type dl struct {
-		date, line string
-	}
-	var all3 []dl
-	for i, it := range c.Items {
-		_ = i
 		switch {
-		case it.Rec != nil && contains([]string{"note", "fix", "change"}, it.Kind):
-			if _, ok := matched(it, node); !ok {
-				continue
+		case it.Rec != nil && (it.Kind == "note" || it.Kind == "fix" || it.Kind == "change"):
+			r := it.Rec
+			var main []string
+			var details []string
+			if r.Body != "" {
+				details = append(details, shownText(r.Body))
 			}
-			all3 = append(all3, dl{dated(it.Rec), ""})
+			switch it.Kind {
+			case "fix":
+				details = append(details, "fixes "+r.one["ref"])
+			case "change":
+				main = append(main, r.one["page"])
+				if r.one["op"] == "removed" {
+					main = append(main, "[removed]")
+				}
+			}
+			if mark != "" {
+				main = append(main, mark)
+			}
+			if r.Test {
+				main = append(main, "[test]")
+			}
+			if r.Session != "" {
+				main = append(main, "[session "+r.Session+"]")
+			}
+			if r.Job != "" {
+				main = append(main, "[job "+r.Job+"]")
+			}
+			if fixes := c.fixedBy[r.ID]; len(fixes) > 0 {
+				details = append(details, "corrected by "+strings.Join(fixes, ", "))
+			}
+			main = append(main, r.ID)
+			rows = append(rows, logRow{[]string{dated(r), it.Kind, strings.Join(main, "  ")}, details})
 		case it.Part == "page" && it.Todo:
-			if _, ok := matched(it, node); !ok {
-				continue
-			}
+			number := numberOf(sto.Settings, it.Page)
+			title := strings.TrimSpace(number + " " + shownText(it.Head))
+			closing := closingEntry(sto.Settings, it.Page)
 			for _, x := range it.Page.items {
 				if x.Part != "entry" {
 					continue
 				}
-				lead := it.ID
-				for _, fv := range it.Fields {
-					if fv != nil && fv.Field.Type == "serial" && fv.State == "value" {
-						lead = fv.One
-					}
+				var main, details []string
+				if title != "" {
+					main = append(main, title)
 				}
-				s := "- " + x.ID + "  " + x.Date + "  entry of task " + lead + " " + shownText(it.Head)
-				if closingEntry(sto.Settings, it.Page) == x {
-					s += "  (its closing entry)"
+				if closing == x {
+					main = append(main, "[its closing entry]")
 				}
-				all3 = append(all3, dl{x.Date, s + "\n" + indent(shownText(x.Head), "  ")})
+				if head := shownText(findEntryHead(x.Head, x.entryStart, x.Invalid)); head != "" {
+					details = append(details, head)
+				}
+				if number == "" && it.ID != "" {
+					details = append(details, "task "+it.ID)
+				}
+				main = append(main, shownID(x))
+				rows = append(rows, logRow{[]string{datedText(x.Date), "entry", strings.Join(main, "  ")}, details})
 			}
 		}
 	}
-	// the records' lines as built above, in their order, then all by date
-	ri := 0
-	for i := range all3 {
-		if all3[i].line == "" && ri < len(lines) {
-			all3[i].line = lines[ri]
-			ri++
+	// Task entries and records share the same date order.
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].main[0] < rows[j].main[0] })
+	older := 0
+	if n := 30; !all && len(rows) > n {
+		older = len(rows) - n
+		rows = rows[older:]
+	}
+	if len(rows) == 0 {
+		say("No notes, progress, fixes or page check-ins for %s.", escapeDisplayWithTabs(node.Name))
+	}
+	fields := make([][]string, len(rows))
+	for i, row := range rows {
+		for j, field := range row.main {
+			row.main[j] = escapeDisplayWithTabs(field)
+		}
+		fields[i] = row.main
+	}
+	l := layoutOf(std.out)
+	for i, line := range columns(fields) {
+		fmt.Fprintln(std.out, l.mainLine(line))
+		for _, detail := range rows[i].details {
+			for line := range strings.SplitSeq(detail, "\n") {
+				fmt.Fprintln(std.out, escapeDisplayWithTabs(strings.TrimRight("    "+line, " ")))
+			}
 		}
 	}
-	sort.SliceStable(all3, func(i, j int) bool { return all3[i].date < all3[j].date })
-	lines = lines[:0]
-	for _, x := range all3 {
-		if x.line != "" {
-			lines = append(lines, x.line)
-		}
-	}
-	if n := 30; !all && len(lines) > n {
-		lines = append([]string{fmt.Sprintf("(%d older entries not shown; topictree log %s --all shows them)", len(lines)-n, node.Name)}, lines[len(lines)-n:]...)
-	}
-	if len(lines) == 0 {
-		say("No notes, progress, fixes or page check-ins for %s.", node.Name)
-	} else {
-		fmt.Fprintln(std.out, strings.Join(lines, "\n"))
+	if older > 0 {
+		say("%d older not shown: topictree log %s --all", older, escapeDisplayWithTabs(node.Name))
 	}
 	st.pagesNote(std.out)
 }
 
-// shownText is a record's text as a list prints it: no control character but
-// the line break.
+// shownText escapes the content of each line and preserves line breaks.
 func shownText(t string) string {
 	lines := strings.Split(t, "\n")
 	for i, l := range lines {
-		lines[i] = strings.TrimRight(plainLine(l), " \t")
+		lines[i] = escapeDisplayWithTabs(strings.TrimRight(l, " \t"))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -489,13 +491,6 @@ func budget() int {
 		return n
 	}
 	return 25000
-}
-
-// pageTemplate offers the shape of a topic's page, to be written at abs, the
-// absolute path of folder<topic>.md.
-func pageTemplate(topic, folder, abs string) string {
-	return fmt.Sprintf("\nNo page for %s yet. A page holds only how things are now, in this shape:\n  # <Title>\n  %s%s%s\n  ## What it is\n  ## Current setup\n  ## Rules and limits\n  ## Pitfalls\nWrite it at %s, then run %s %s%s.md --why '<one line>'.\n",
-		topic, pointerHead, topic, pointerTail, abs, "topictree checkin", folder, topic)
 }
 
 func section(page, heading string) string {

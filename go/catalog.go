@@ -89,6 +89,8 @@ type Item struct {
 	Text        string
 	Test        bool     // written only for testing; a topic, when every one of its records is
 	ReplacedBy  []string // a decision: the decisions that put it out of force
+
+	entryStart *lineTemplate // the template that matched an entry's start line
 }
 
 // Catalog is a store's records, read together.

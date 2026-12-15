@@ -1,17 +1,14 @@
 #### stdout
-== wifi: Wi-Fi coverage at home.  [under network]
+wifi  Wi-Fi coverage at home.  [under network]
 
-Decisions in force (0):
+Decisions in force: none
 
-Open tasks (0):
+Open tasks: none
 
-No page for wifi yet. A page holds only how things are now, in this shape:
-  # <Title>
-  > Read this page through topictree now wifi: the decisions in force shown there override it.
-  ## What it is
-  ## Current setup
-  ## Rules and limits
-  ## Pitfalls
-Write it at <store>/pages/wifi.md, then run topictree checkin pages/wifi.md --why '<one line>'.
+Pages to review: none
+
+(say)
 #### stderr
+#### say
+Page none yet: write <store>/pages/wifi.md in the shape topictree help checkin shows, then run topictree checkin pages/wifi.md --why '<one line>'.
 #### exit 0

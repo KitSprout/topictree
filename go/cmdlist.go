@@ -14,11 +14,21 @@ import (
 // escapeDisplay keeps printable text and makes terminal and bidirectional
 // controls visible. The caller supplies line breaks for the output layout.
 func escapeDisplay(s string) string {
+	return escapeDisplayText(s, false)
+}
+
+// escapeDisplayWithTabs preserves tabs in store text that displays them.
+func escapeDisplayWithTabs(s string) string {
+	return escapeDisplayText(s, true)
+}
+
+func escapeDisplayText(s string, keepTabs bool) string {
 	var b strings.Builder
 	for len(s) > 0 {
 		r, size := utf8.DecodeRuneInString(s)
 		part := s[:size]
-		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || r == '\u2028' || r == '\u2029' || (r == utf8.RuneError && size == 1) {
+		control := unicode.IsControl(r) && (!keepTabs || r != '\t')
+		if control || unicode.Is(unicode.Bidi_Control, r) || r == '\u2028' || r == '\u2029' || (r == utf8.RuneError && size == 1) {
 			quoted := strconv.Quote(part)
 			part = quoted[1 : len(quoted)-1]
 		}

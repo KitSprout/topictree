@@ -1,15 +1,19 @@
 #### stdout
-== ups: The UPS and its shutdown rules.  [under power]
+ups  The UPS and its shutdown rules.  [under power]
 
-Decisions in force (0):
+Decisions in force: none
 
-Open tasks (0):
+Open tasks: none
 
-Page <store>/pages/ups.md (not checked in yet). The decisions above override it.
+Pages to review: none
 
-(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/pages/ups.md.)
+Page <store>/pages/ups.md (not checked in yet; the decisions above override it)
+
+(say)
 # UPS
 ## What it is
 
 #### stderr
+#### say
+(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/pages/ups.md.)
 #### exit 0

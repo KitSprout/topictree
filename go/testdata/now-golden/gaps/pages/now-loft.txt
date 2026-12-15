@@ -1,22 +1,17 @@
 #### stdout
-== loft: The loft, not yet placed.  [no home]
+loft  The loft, not yet placed.  [no home]
 
-Decisions in force (0):
+Decisions in force: none
 
-Open tasks (2):
-- 20261109-090018-nas-0012  2026-11-09  page tasks/2026-11-09 Paint the loft.md  [deferred]  recheck 2026-11-30 (due)
-  Paint the loft
-- 20261109-090019-nas-0013  2026-11-09  page tasks/2026-11-09 Insulate the loft.md  [deferred]  recheck 2026-11-20 (due)
-  Insulate the loft
+Open tasks (2)
+  2026-11-09  Paint the loft  [recheck 2026-11-30, due]  [deferred]  20261109-090018-nas-0012
+  2026-11-09  Insulate the loft  [recheck 2026-11-20, due]  [deferred]  20261109-090019-nas-0013
 
-No page for loft yet. A page holds only how things are now, in this shape:
-  # <Title>
-  > Read this page through topictree now loft: the decisions in force shown there override it.
-  ## What it is
-  ## Current setup
-  ## Rules and limits
-  ## Pitfalls
-Write it at <store>/pages/loft.md, then run topictree checkin pages/loft.md --why '<one line>'.
+Pages to review: none
+
+(say)
 #### stderr
 5 format problems in 5 files; topictree check lists them.
+#### say
+Page none yet: write <store>/pages/loft.md in the shape topictree help checkin shows, then run topictree checkin pages/loft.md --why '<one line>'.
 #### exit 0

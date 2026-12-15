@@ -1,7 +1,7 @@
-hardware: Boards and parts.
-  sensor: Sensor boards.
-    imu: Inertial sensors.
-    tof: Time-of-flight sensors.
-  power: Power boards.
-software: Firmware and tools.
-  tool: Desktop tools.
+hardware  Boards and parts.  [group]
+  sensor  Sensor boards.  [domain]
+    imu  Inertial sensors.  [part]
+    tof  Time-of-flight sensors.  [part]
+  power   Power boards.  [domain]
+software  Firmware and tools.  [group]
+  tool  Desktop tools.  [domain]

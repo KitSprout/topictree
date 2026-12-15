@@ -1,21 +1,22 @@
 #### stdout
-== home: the home  [area]
+home  the home  [area]
 
-Decisions in force (1):
-- 20261121-090000-nas-0002  2026-11-21
-  Service the boiler every autumn.
+Decisions in force (1)
+  2026-11-21  Service the boiler every autumn.  20261121-090000-nas-0002
 
-Open tasks (2):
-- 20261101-080000-nas-0004  2026-11-01  page devices/nas.md
-  nas
-  - [ ] Add a disk  (20261101-080000-nas-0004/x/1fce9834)
-- 20261121-100000-nas-0003  2026-11-21  page tasks/2026-11-21 Replace the filter.md
-  Replace the filter
+Open tasks (1)
+  2026-11-01  devices/nas.md  20261101-080000-nas-0004
+      [ ] Add a disk  20261101-080000-nas-0004/x/1fce9834
+  2026-11-21  Replace the filter  20261121-100000-nas-0003
 
-Page <store>/topics/home.md (not checked in yet). The decisions above override it.
+Pages to review: none
 
-(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/topics/home.md.)
+Page <store>/topics/home.md (not checked in yet; the decisions above override it)
+
+(say)
 # Home
 
 #### stderr
+#### say
+(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/topics/home.md.)
 #### exit 0

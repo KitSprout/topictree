@@ -41,14 +41,15 @@ STALE=99999
 t A topic list
 STALE=
 must [ "$RC" = 0 ]
-must has "  lan - Home network: router, switches, Wi-Fi and the NAS.  (was: network)"
+must [ -n "$(printf '%s\n' "$OUT" | grep -E '^  lan {2,}Home network: router, switches, Wi-Fi and the NAS\.  \[was: network\]$')" ]
 
 echo "== S19 switching a copy from the development branch to main"
 t A sync
 t A init --host aa --branch main
 [ "$RC" = 0 ] && [ "$(g A symbolic-ref --short HEAD)" = main ] && ok "S19a init --branch main switches the store folder" || no "S19a ($RC)"
 t A topic list
-[ "$RC" = 0 ] && has "home: " && ! has "network" && ok "S19b the store folder now reads main: the tree's values, and none of dev's topics" || no "S19b"
+[ "$RC" = 0 ] && printf '%s\n' "$OUT" | grep -Eq '^home {2,}The house and its systems\.  \[area\]$' &&
+	! has "network" && ok "S19b the store folder now reads main: the tree's values, and none of dev's topics" || no "S19b"
 git -C "$W/remote.git" update-ref refs/heads/dev "$(g seed rev-parse main)"
 t A init --host aa --branch dev
 [ "$RC" = 1 ] && has "rewritten" && [ "$(g A symbolic-ref --short HEAD)" = main ] && ok "S19c switching back to a rewritten branch is refused before anything changes" || no "S19c ($RC)"

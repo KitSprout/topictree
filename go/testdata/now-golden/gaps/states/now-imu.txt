@@ -1,10 +1,12 @@
 #### stdout
-== imu: Inertial sensors.  [part]
+imu  Inertial sensors.  [part]
 
-Decisions in force (1):
-- 20261111-090001-nas-0001  2026-11-11  [detail: sensor]
-  Sample the IMU at 200 Hz.
+Decisions in force (1)
+  2026-11-11  Sample the IMU at 200 Hz.  [detail: sensor]  20261111-090001-nas-0001
 
-Open tasks (0):
+Open tasks: none
+
+Pages to review: none
 #### stderr
+#### say
 #### exit 0

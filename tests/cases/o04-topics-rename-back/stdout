@@ -1,7 +1,7 @@
-storage: Disks, pools and backups.
-  nas-backup - Nightly backups of the NAS.  [also: network]  [names: NAS backup]
-network: Routers, switches, Wi-Fi and VPN.
-  wifi - Wi-Fi mesh coverage at home.  (was: wifi-mesh)
-power: The UPS and the wiring.  (was: electric)
-  ups - The UPS and its shutdown rules.
-media: The old music and video library.  (retired)
+storage  Disks, pools and backups.  [area]
+  nas-backup  Nightly backups of the NAS.  [also: network]  [names: NAS backup]
+network  Routers, switches, Wi-Fi and VPN.  [area]
+  wifi  Wi-Fi mesh coverage at home.  [was: wifi-mesh]
+power    The UPS and the wiring.  [area]  [was: electric]
+  ups  The UPS and its shutdown rules.
+media    The old music and video library.  [area]  [retired]

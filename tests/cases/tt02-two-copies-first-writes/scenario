@@ -78,7 +78,9 @@ tw "Robot vacuum in the living room." A topic add vacuum --under home --also off
 tw "Bad also." A topic add printer --under home --also nosuch
 [ "$RC" = 1 ] && has "also: 'nosuch' is not in the store's tree" && ok "S5e an also: value the tree does not have is refused" || no "S5e"
 t A topic list
-has "home: The house and its systems." && has "  vacuum - Robot vacuum in the living room.  [also: office]" && ok "S5f topic list prints the tree: closed values, open topics under their homes" || no "S5f"
+printf '%s\n' "$OUT" | grep -Eq '^home {2,}The house and its systems\.  \[area\]$' &&
+	printf '%s\n' "$OUT" | grep -Eq '^  vacuum {2,}Robot vacuum in the living room\.  \[also: office\]$' &&
+	ok "S5f topic list prints the tree: closed values, open topics under their homes" || no "S5f"
 tw "No home." A topic add printer
 [ "$RC" = 1 ] && has "needs --under" && ok "S5f2 topic add without --under is refused" || no "S5f2"
 tw "Tags are gone." A topic add printer --under home --tags network
@@ -88,7 +90,8 @@ tw "Same text twice." A add note --topic network
 [ "$RC" = 1 ] && has "already recorded" && ok "S5g duplicate note refused" || no "S5g"
 tw "Home network: router, switches, Wi-Fi and the NAS." A topic update network
 t A topic list
-[ "$RC" = 0 ] && has "network - Home network: router, switches, Wi-Fi and the NAS." && ok "S5h topic update changes the description" || no "S5h"
+[ "$RC" = 0 ] && printf '%s\n' "$OUT" | grep -Eq '^  network {2,}Home network: router, switches, Wi-Fi and the NAS\.$' &&
+	ok "S5h topic update changes the description" || no "S5h"
 
 echo "== S6 tasks: progress, close, dropped, sub-items, the duplicate guard compares the entry and the state"
 tw "Ready by Friday." A add task --title "Move the printer to a reserved address" --topic network
@@ -124,9 +127,9 @@ T5=$(idtask)
 tw "Not needed any more." A update "$T5" --set state=dropped
 [ "$RC" = 0 ] && ok "S6f a task dropped" || no "S6f"
 t A now network
-has "deferred" && ! has "$T2" && ! has "$T5" && printf '%s\n' "$OUT" | grep -q "^  - $T4" && ok "S6g now: state shown, closed and dropped tasks gone, sub-item nested" || no "S6g"
+has "deferred" && ! has "$T2" && ! has "$T5" && printf '%s\n' "$OUT" | grep -q "^    [^ ].*  $T4$" && ok "S6g now: state shown, closed and dropped tasks gone, sub-item nested" || no "S6g"
 t B now
-has "== network" && has "$T4" && has "deferred (1)" && ! has "$T2" && ok "S6h now without a topic lists every open task by state (seen from B)" || no "S6h"
+printf '%s\n' "$OUT" | grep -Eq '^topic network \([0-9]+\)$' && has "$T4" && has "deferred (1)" && ! has "$T2" && ok "S6h now without a topic lists every open task by state (seen from B)" || no "S6h"
 
 echo "== S7 decisions in force: replaces, amends, conflicts"
 tw "$(DEC "Servers keep static addresses set on each device." "改成各自設定")" A add decision --topic network --replaces "$D1"
@@ -177,7 +180,7 @@ DN=$(idof)
 tw "A note after the page." A add note --topic network
 has "Reminder: pages/network.md exists" && ok "S8e a record on a paged topic reminds to edit the page" || no "S8e"
 t B now network
-has "$W/B/pages/network.md, checked in" && has "since then 1 decision(s) and 1 note(s)" && has "[newer than the page]" && has "## Current setup" && ok "S8f now shows the page by its full path, its date, newer records counted and marked" || no "S8f"
+has "$W/B/pages/network.md (checked in" && has "since then 1 decision and 1 note" && has "[newer than the page]" && has "## Current setup" && ok "S8f now shows the page by its full path, its date, newer records counted and marked" || no "S8f"
 t A checkin pages/network.md --why "No change."
 [ "$RC" = 1 ] && has "no change to check in" && ok "S8g a check-in without changes refused" || no "S8g"
 printf 'no title\n' >"$W/A/pages/vacuum.md"
@@ -209,7 +212,7 @@ t A checkin pages/vacuum.md --why "The page is no longer needed."
 confirm A
 [ "$RC" = 0 ] && ! onremote pages/vacuum.md && ok "S8m page removal committed with a change record" || no "S8m"
 t A now vacuum
-has "No page for vacuum yet" && ok "S8n a topic without a page gets the template" || no "S8n"
+has "Page none yet: write $W/A/pages/vacuum.md" && has "topictree help checkin" && ok "S8n a topic without a page gets its path and check-in help" || no "S8n"
 cp "$W/A/README.md" "$W/readme.before"
 t A checkin ../README.md --why "Path trick."
 [ "$RC" = 1 ] && cmp -s "$W/A/README.md" "$W/readme.before" && ok "S8o done with a path outside the store folder refused, nothing touched" || no "S8o"
@@ -222,9 +225,10 @@ tw "Written under the earlier name." A add note --topic network
 f=$(relof)
 [ "$RC" = 0 ] && has "'network' is an earlier name of lan" && grep -q -x "topic: lan" "$W/A/$f" && ok "S9c a write under an earlier name is filed under the current one, and says so" || no "S9c"
 t B now network
-has "renamed to lan" && has "$DN" && has "pages/lan.md, checked in" && ok "S9d now on the old name shows the new topic, its records and the page's check-in" || no "S9d"
+has "renamed to lan" && has "$DN" && has "pages/lan.md (checked in" && ok "S9d now on the old name shows the new topic, its records and the page's check-in" || no "S9d"
 t A topic list
-has "  lan - Home network: router, switches, Wi-Fi and the NAS.  (was: network)" && ok "S9e topic list shows the topic under its new name, with the earlier one" || no "S9e"
+printf '%s\n' "$OUT" | grep -Eq '^  lan {2,}Home network: router, switches, Wi-Fi and the NAS\.  \[was: network\]$' &&
+	ok "S9e topic list shows the topic under its new name, with the earlier one" || no "S9e"
 tw "Still waiting for the router." A entry "$T1"
 PR=$(printf '%s\n' "$OUT" | sed -n 's/^Added entry \([^ ]*\) to .*/\1/p' | head -n 1)
 t A log lan --all

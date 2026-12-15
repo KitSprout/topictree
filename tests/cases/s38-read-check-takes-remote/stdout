@@ -1,15 +1,19 @@
 note: 1 commit on the remote is not taken in, because this store folder's own commits (1) wait to be pushed; topictree sync, or the next write, takes it in.
-- 20261110-110000-nas-c001/2026-11-11/1  2026-11-11  entry of task 20261110-110000-nas-c001 Choose the pool for the nightly backup
-  - 2026-11-11 Asked which pool the backup should use.
-- 20261111-120000-nas-d001  2026-11-11  note  (corrected by 20261112-140000-nas-d004)
-  Set the backup job to stop when the UPS is on battery.
-- 20261110-110000-nas-c001/2026-11-12/1  2026-11-12  entry of task 20261110-110000-nas-c001 Choose the pool for the nightly backup  (its closing entry)
-  - 2026-11-12 The second pool it is.
-- 20261112-140000-nas-d004  2026-11-12  fix of 20261111-120000-nas-d001
-  The job pauses, it does not stop.
-- 20261113-150000-nas-e001  2026-11-13  change pages/nas-backup.md
-  Wrote the restore steps.
-- 20261115-090000-nas-d005  2026-11-15  note  [test]
-  A test note.
-- 20261116-090000-nas-0001  2026-11-16  note
-  A note written by hand.
+2026-11-11  entry   Choose the pool for the nightly backup  20261110-110000-nas-c001/2026-11-11/1
+    Asked which pool the backup should use.
+    task 20261110-110000-nas-c001
+2026-11-11  note    20261111-120000-nas-d001
+    Set the backup job to stop when the UPS is on battery.
+    corrected by 20261112-140000-nas-d004
+2026-11-12  entry   Choose the pool for the nightly backup  [its closing entry]  20261110-110000-nas-c001/2026-11-12/1
+    The second pool it is.
+    task 20261110-110000-nas-c001
+2026-11-12  fix     20261112-140000-nas-d004
+    The job pauses, it does not stop.
+    fixes 20261111-120000-nas-d001
+2026-11-13  change  pages/nas-backup.md  20261113-150000-nas-e001
+    Wrote the restore steps.
+2026-11-15  note    [test]  20261115-090000-nas-d005
+    A test note.
+2026-11-16  note    20261116-090000-nas-0001
+    A note written by hand.

@@ -1,17 +1,14 @@
 #### stdout
-== nas-backup: Nightly backups of the NAS.  [under storage]
+nas-backup  Nightly backups of the NAS.  [under storage]
 
-Decisions in force (0):
+Decisions in force: none
 
-Open tasks (0):
+Open tasks: none
 
-No page for nas-backup yet. A page holds only how things are now, in this shape:
-  # <Title>
-  > Read this page through topictree now nas-backup: the decisions in force shown there override it.
-  ## What it is
-  ## Current setup
-  ## Rules and limits
-  ## Pitfalls
-Write it at <store>/pages/nas-backup.md, then run topictree checkin pages/nas-backup.md --why '<one line>'.
+Pages to review: none
+
+(say)
 #### stderr
+#### say
+Page none yet: write <store>/pages/nas-backup.md in the shape topictree help checkin shows, then run topictree checkin pages/nas-backup.md --why '<one line>'.
 #### exit 0

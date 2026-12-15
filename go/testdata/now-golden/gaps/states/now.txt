@@ -1,12 +1,11 @@
 #### stdout
 doing (1)
-== sensor (1)
-- 20261112-090002-nas-0002  2026-11-12  page tasks/2026-11-12 Solder the header.md
-  Solder the header
+topic sensor (1)
+  2026-11-12  Solder the header  20261112-090002-nas-0002
 
 waiting (1)
-== owner (1)
-- 20261112-090003-nas-0003  2026-11-12  page tasks/2026-11-12 Wait for the boards.md  sensor
-  Wait for the boards
+owner owner (1)
+  2026-11-12  sensor  Wait for the boards  20261112-090003-nas-0003
 #### stderr
+#### say
 #### exit 0

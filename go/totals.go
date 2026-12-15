@@ -388,21 +388,22 @@ func leftOut(pending, invalid int) string {
 // printRows prints a table's rows in columns: the value, the count, and the
 // share where the row has one.
 func printRows(w io.Writer, rows []totalsRow, shares bool) {
+	l := layoutOf(w)
 	wide, digits, marks := 0, 0, 0
 	name := func(r totalsRow) string {
 		if r.None {
 			return "(none)"
 		}
 		if r.Title != "" {
-			return r.Value + "  " + r.Title
+			return escapeDisplayWithTabs(r.Value + "  " + r.Title)
 		}
 		if r.Path != "" {
-			return r.Value + "  " + r.Path
+			return escapeDisplayWithTabs(r.Value + "  " + r.Path)
 		}
-		return r.Value
+		return escapeDisplayWithTabs(r.Value)
 	}
 	for _, r := range rows {
-		if n := len([]rune(name(r))); n > wide {
+		if n := cells(name(r)); n > wide {
 			wide = n
 		}
 		if n := len(strconv.Itoa(r.Count)); n > digits {
@@ -413,7 +414,7 @@ func printRows(w io.Writer, rows []totalsRow, shares bool) {
 		}
 	}
 	for _, r := range rows {
-		line := fmt.Sprintf("  %s%s  %*d", name(r), strings.Repeat(" ", wide-len([]rune(name(r)))), digits, r.Count)
+		line := fmt.Sprintf("  %s%s  %*d", name(r), strings.Repeat(" ", wide-cells(name(r))), digits, r.Count)
 		if shares && !r.None {
 			line += fmt.Sprintf("  %*s", marks, percent(r.Share)+"%")
 		}
@@ -421,20 +422,33 @@ func printRows(w io.Writer, rows []totalsRow, shares bool) {
 			if i == 0 && shares && r.None {
 				line += strings.Repeat(" ", marks+2)
 			}
-			line += "  " + s.Field + " " + s.text()
+			line += "  " + escapeDisplayWithTabs(s.Field) + " " + s.text()
 		}
-		fmt.Fprintln(w, line)
+		fmt.Fprintln(w, l.mainLine(line))
 	}
 }
 
-// printText prints the totals after find's lines, one block per key.
+// printText prints the totals, one block per key.
 func (t *Totals) printText(w io.Writer) {
-	fmt.Fprintf(w, "counted: %d; without a main topic: %d; topic not in the tree: %d; test records left out: %d\n",
-		t.Count, t.WithoutTopic, t.UnknownTopic, t.TestLeftOut)
+	l := layoutOf(w)
+	fmt.Fprintln(w, l.heading("Totals"))
+	for _, total := range []struct {
+		label string
+		count int
+	}{
+		{"counted", t.Count},
+		{"without a main topic", t.WithoutTopic},
+		{"topic not in the tree", t.UnknownTopic},
+		{"test records left out", t.TestLeftOut},
+	} {
+		if total.count > 0 {
+			fmt.Fprintf(w, "  %s: %d\n", total.label, total.count)
+		}
+	}
 	for _, tb := range t.Tables {
 		out := leftOut(tb.Pending, tb.Invalid)
 		if tb.Shares {
-			fmt.Fprintf(w, "by %s:\n", tb.Key)
+			fmt.Fprintln(w, l.heading("by "+escapeDisplayWithTabs(tb.Key)+":"))
 			printRows(w, tb.Rows, true)
 			if out != "" {
 				fmt.Fprintln(w, "  left out: "+out)
@@ -445,7 +459,7 @@ func (t *Totals) printText(w io.Writer) {
 			if len(t.Sums) > 0 {
 				note += "; sums count such an item under each value"
 			}
-			fmt.Fprintf(w, "involved, by %s (%s):\n", tb.Key, note)
+			fmt.Fprintln(w, l.heading("involved, by "+escapeDisplayWithTabs(tb.Key)+" ("+note+"):"))
 			printRows(w, tb.InvolvedRows, false)
 			if out != "" && !tb.Shares {
 				fmt.Fprintln(w, "  left out: "+out)

@@ -3,288 +3,439 @@ package main
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 )
 
-// renderNowListText prints the view of now without a topic as text: each
-// state's group after a blank line, the first by main topic, waiting by
-// owner, deferred folded to a count but what is due; "No open tasks." when
-// there is no group. It reads nothing but the view.
+type nowText struct {
+	w          io.Writer
+	layout     layout
+	plainBytes int
+	movedBoxes map[string][]nowBox
+}
+
+func (o *nowText) line(s string) {
+	s = escapeDisplayWithTabs(s)
+	o.plainBytes += len(s) + 1
+	fmt.Fprintln(o.w, s)
+}
+
+func (o *nowText) heading(s string) {
+	s = escapeDisplayWithTabs(s)
+	o.plainBytes += len(s) + 1
+	fmt.Fprintln(o.w, o.layout.heading(s))
+}
+
+func (o *nowText) section(name string, count int, empty bool) {
+	if empty {
+		o.heading(name + ": none")
+	} else {
+		o.heading(fmt.Sprintf("%s (%d)", name, count))
+	}
+}
+
+type nowTextItem struct {
+	row            nowRow
+	depth          int
+	marks          []string
+	details        []string
+	statementOnCut string
+}
+
+func (o *nowText) items(items []nowTextItem, withTopic bool) {
+	numberColumn := len(items) > 0
+	for _, item := range items {
+		numberColumn = numberColumn && item.row.HasSerial
+	}
+	fields := make([][]string, 0, len(items))
+	for _, item := range items {
+		r := item.row
+		var fixed, rest []string
+		if numberColumn {
+			fixed = append(fixed, r.Serial)
+		} else if r.HasSerial {
+			rest = append(rest, r.Serial)
+		}
+		fixed = append(fixed, datedText(r.Date))
+		if withTopic {
+			topic := r.Topic
+			if topic == "" {
+				topic = "(no topic)"
+			}
+			fixed = append(fixed, topic)
+		}
+		title := nowSingleLine(r.Title)
+		handle := r.ID
+		if r.Page && !r.Task {
+			title = r.Path
+		}
+		if handle == "" {
+			handle = r.Path
+			if title == handle {
+				title = ""
+			}
+		}
+		if handle == "" {
+			handle = "(no id)"
+		}
+		// A serial in a mixed section leads the title field.
+		switch {
+		case title != "" && len(rest) != 0:
+			rest[0] += " " + title
+		case title != "":
+			rest = append(rest, title)
+		}
+		rest = append(rest, item.marks...)
+		rest = append(rest, handle)
+		row := append(fixed, strings.Join(rest, "  "))
+		for i, field := range row {
+			row[i] = escapeDisplayWithTabs(field)
+		}
+		fields = append(fields, row)
+	}
+	for i, line := range columns(fields) {
+		item := items[i]
+		pad := strings.Repeat("  ", item.depth+1)
+		main := pad + line
+		o.plainBytes += len(main) + 1
+		fitted, truncated := o.layout.fitMainLine(main)
+		fmt.Fprintln(o.w, fitted)
+		detail := pad + "    "
+		if truncated && item.statementOnCut != "" {
+			// The page budget counts plain output.
+			fmt.Fprintln(o.w, escapeDisplayWithTabs(detail+item.statementOnCut))
+		}
+		r := item.row
+		title := nowSingleLine(r.Title)
+		if r.Page && title != "" && !r.Task && !strings.Contains(r.Path, title) {
+			o.line(detail + title)
+		}
+		for _, s := range item.details {
+			for line := range strings.SplitSeq(s, "\n") {
+				o.line(detail + line)
+			}
+		}
+		if r.BlockedBy != "" {
+			blocker := "blocked by " + r.BlockedBy
+			if r.BlockedClosed {
+				blocker += " (closed)"
+			}
+			o.line(detail + blocker)
+		}
+		boxes := r.Boxes
+		if r.Own && r.Page && len(boxes) == 0 {
+			boxes = o.movedBoxes[r.Path]
+		}
+		for _, box := range boxes {
+			line := "[ ] " + nowSingleLine(box.Text)
+			if box.ID != "" {
+				line += "  " + box.ID
+			}
+			o.line(detail + strings.Repeat("  ", box.Depth) + line)
+		}
+	}
+}
+
+func nowSingleLine(s string) string {
+	return strings.TrimSpace(strings.ReplaceAll(shownText(s), "\n", " "))
+}
+
+func nowTaskItem(r nowRow, depth int, state, owner bool) nowTextItem {
+	item := nowTextItem{row: r, depth: depth}
+	if mark := r.Match.mark(); mark != "" {
+		item.marks = append(item.marks, mark)
+	}
+	if r.Test {
+		item.marks = append(item.marks, "[test]")
+	}
+	if r.Closed {
+		item.marks = append(item.marks, "[closed]")
+	} else if state && !r.FirstOpen && r.State != "" {
+		item.marks = append(item.marks, "["+r.State+"]")
+	}
+	if owner && len(r.Owners) != 0 {
+		item.marks = append(item.marks, "[owner: "+joinList(r.Owners)+"]")
+	}
+	if r.Recheck != "" {
+		recheck := "[recheck " + r.Recheck
+		if r.RecheckDue {
+			recheck += ", due"
+		}
+		item.marks = append(item.marks, recheck+"]")
+	}
+	return item
+}
+
+func nowTaskItems(items []nowTextItem, rows []nowRow, depth int, state, owner bool) []nowTextItem {
+	for _, r := range rows {
+		items = append(items, nowTaskItem(r, depth, state && !r.Own, owner))
+		items = nowTaskItems(items, r.Children, depth+1, state, owner)
+	}
+	return items
+}
+
+func nowTaskCount(items []nowTextItem) int {
+	count := 0
+	for _, item := range items {
+		if item.row.Own {
+			count++
+		}
+	}
+	return count
+}
+
+// nowOwnerGroups gives every task to the first of its owners in the view's
+// owner order. Tasks with the same set of owners share a heading and remain
+// nested when their parent has that same set.
+func nowOwnerGroups(subs []nowSub) ([]string, map[string][]nowTextItem) {
+	order := map[string]int{}
+	for i, sub := range subs {
+		order[sub.Name] = i
+	}
+	var names []string
+	groups := map[string][]nowTextItem{}
+	var put func([]nowRow, int, string, int)
+	put = func(rows []nowRow, owner int, parent string, parentDepth int) {
+		for _, r := range rows {
+			owners := slices.Clone(r.Owners)
+			slices.Sort(owners)
+			owners = slices.Compact(owners)
+			name := strings.Join(owners, ", ")
+			depth := 0
+			if name == parent {
+				depth = parentDepth + 1
+			}
+			first := owner
+			for _, name := range owners {
+				first = min(first, order[name])
+			}
+			if first == owner {
+				if groups[name] == nil {
+					names = append(names, name)
+				}
+				groups[name] = append(groups[name], nowTaskItem(r, depth, false, false))
+			}
+			put(r.Children, owner, name, depth)
+		}
+	}
+	for i, sub := range subs {
+		put(sub.Rows, i, "", -1)
+	}
+	return names, groups
+}
+
+// nowMovedBoxes finds checkbox-only task pages that have a main row in
+// another state group. A folded deferred task has no such row.
+func nowMovedBoxes(groups []nowGroup) map[string][]nowBox {
+	if len(groups) < 2 || groups[0].Role != "first" {
+		return nil
+	}
+	pending := map[string][]nowBox{}
+	for _, sub := range groups[0].Subs {
+		for _, r := range sub.Rows {
+			if r.BoxesOnly && r.Task {
+				pending[r.Path] = r.Boxes
+			}
+		}
+	}
+	if len(pending) == 0 {
+		return nil
+	}
+	moved := map[string][]nowBox{}
+	var visit func([]nowRow)
+	visit = func(rows []nowRow) {
+		for _, r := range rows {
+			if r.Page && r.Own {
+				if boxes, ok := pending[r.Path]; ok {
+					moved[r.Path] = boxes
+					delete(pending, r.Path)
+				}
+			}
+			visit(r.Children)
+		}
+	}
+	for _, g := range groups[1:] {
+		visit(g.Rows)
+		for _, s := range g.Subs {
+			visit(s.Rows)
+		}
+	}
+	return moved
+}
+
+// renderNowListText prints the list of open tasks from its view.
 func renderNowListText(w io.Writer, v nowList) {
-	// line prints a row of a group other than the first, with the rows
-	// under it, two spaces further in for each level.
-	var line func(r nowRow, depth int, topic bool, withOwner bool)
-	line = func(r nowRow, depth int, topic bool, withOwner bool) {
-		pad := strings.Repeat("  ", depth)
-		l := pad + nowLead(r)
-		if topic {
-			l += "  " + nowTopicText(r)
-		}
-		fmt.Fprintln(w, l+nowMarks(r, false, withOwner))
-		fmt.Fprintln(w, indent(shownText(r.Title), pad+"  "))
-		for _, ch := range r.Children {
-			line(ch, depth+1, topic, withOwner)
-		}
+	o := nowText{w: w, layout: layoutOf(w), movedBoxes: nowMovedBoxes(v.Groups)}
+	group := func(name string, items []nowTextItem, topic bool) {
+		o.section(name, nowTaskCount(items), false)
+		o.items(items, topic)
 	}
-	group := func(title string, sg nowSub) {
-		fmt.Fprintf(w, "== %s (%d)\n", title, sg.Count)
-		for _, r := range sg.Rows {
-			line(r, 0, true, false)
-		}
-	}
-	// put prints a row of the first group: its state when it is not a todo
-	// of the group itself, its open checkboxes, then the rows under it.
-	var put func(r nowRow, pad string)
-	put = func(r nowRow, pad string) {
-		if r.Own {
-			fmt.Fprintln(w, pad+nowLead(r)+nowMarks(r, false, false))
-		} else {
-			fmt.Fprintln(w, pad+nowLead(r)+nowMarks(r, r.Task && !r.Closed, false))
-		}
-		fmt.Fprintln(w, indent(shownText(r.Title), pad+"  "))
-		nowBoxLines(w, r.Boxes, pad+"  ")
-		for _, ch := range r.Children {
-			put(ch, pad+"  ")
-		}
-	}
-	for i, g := range v.Groups {
-		if i > 0 {
-			fmt.Fprintln(w)
-		}
-		if g.Role == "deferred" {
-			if len(g.Subs) == 0 {
-				fmt.Fprintf(w, "deferred (%d): topictree find --state deferred lists them.\n", g.Count)
+	shownGroup := false
+	for _, g := range v.Groups {
+		count := g.Count
+		var topics [][]nowTextItem
+		if g.Role == "first" {
+			topics = make([][]nowTextItem, len(g.Subs))
+			count = 0
+			shown := false
+			for i, s := range g.Subs {
+				items := nowTaskItems(nil, s.Rows, 0, true, true)
+				topics[i] = slices.DeleteFunc(items, func(item nowTextItem) bool {
+					return item.row.BoxesOnly && o.movedBoxes[item.row.Path] != nil
+				})
+				count += nowTaskCount(topics[i])
+				shown = shown || len(topics[i]) > 0
+			}
+			if !shown {
 				continue
 			}
-			fmt.Fprintf(w, "deferred (%d)\n== recheck due (%d)\n", g.Count, g.Subs[0].Count)
-			for _, r := range g.Subs[0].Rows {
-				line(r, 0, true, true)
-			}
-			if g.NotDue > 0 {
-				fmt.Fprintf(w, "== not due (%d): topictree find --state deferred lists them.\n", g.NotDue)
-			}
+		}
+		if shownGroup {
+			o.line("")
+		}
+		shownGroup = true
+		if g.Role == "deferred" && len(g.Subs) == 0 {
+			say("deferred (%d): topictree find --state deferred", g.Count)
 			continue
 		}
-		fmt.Fprintf(w, "%s (%d)\n", g.State, g.Count)
-		switch g.Role {
-		case "first":
-			for _, sg := range g.Subs {
-				t := sg.Name
-				if t == "" {
-					t = "(no topic)"
+		o.section(g.State, count, false)
+		for i, sub := range g.Subs {
+			switch sub.Kind {
+			case "topic":
+				if len(topics[i]) == 0 {
+					continue
 				}
-				fmt.Fprintf(w, "== %s (%d)\n", t, sg.Count)
-				for _, r := range sg.Rows {
-					put(r, "")
+				name := sub.Name
+				if name == "" {
+					name = "(no topic)"
 				}
-			}
-		case "waiting":
-			for _, sg := range g.Subs {
-				switch sg.Kind {
-				case "ready":
-					group("ready to resume", sg)
-				case "owner":
-					group(sg.Name, sg)
-				case "no_owner":
-					group("(no owner)", sg)
-				case "blocked":
-					group("blocked by an open item", sg)
+				group("topic "+name, topics[i], false)
+			case "ready":
+				group("ready to resume", nowTaskItems(nil, sub.Rows, 0, false, false), true)
+			case "owner":
+				if i == 0 || g.Subs[i-1].Kind != "owner" {
+					end := i
+					for end < len(g.Subs) && g.Subs[end].Kind == "owner" {
+						end++
+					}
+					names, groups := nowOwnerGroups(g.Subs[i:end])
+					for _, name := range names {
+						group("owner "+name, groups[name], true)
+					}
 				}
+			case "no_owner":
+				group("no owner", nowTaskItems(nil, sub.Rows, 0, false, false), true)
+			case "blocked":
+				group("blocked by an open item", nowTaskItems(nil, sub.Rows, 0, false, false), true)
+			case "due":
+				group("recheck due", nowTaskItems(nil, sub.Rows, 0, false, true), true)
 			}
-		default:
-			for _, r := range g.Rows {
-				line(r, 0, true, true)
-			}
+		}
+		o.items(nowTaskItems(nil, g.Rows, 0, false, true), true)
+		if g.NotDue > 0 {
+			say("not due (%d): topictree find --state deferred", g.NotDue)
 		}
 	}
 	if len(v.Groups) == 0 {
-		fmt.Fprintln(w, "No open tasks.")
+		o.line("No open tasks.")
 	}
 }
 
-// nowLead is the start of a row's line: its id and day, and for a page the
-// word page and its path, marked when the page is closed.
-func nowLead(r nowRow) string {
-	id := r.ID
-	if id == "" {
-		id = "(no id)"
-	}
-	date := r.Date
-	if date == "" {
-		date = "(no date)"
-	}
-	l := "- " + id + "  " + date
-	if r.HasSerial {
-		// format 3: a task's number leads its line
-		l = "- " + r.Serial + "  " + id + "  " + date
-	}
-	if r.Page {
-		l += "  page " + r.Path
-		if r.Closed {
-			l += " (closed)"
-		}
-	}
-	return l
-}
-
-// nowTopicText is the topic a row's line carries.
-func nowTopicText(r nowRow) string {
-	if r.Topic != "" {
-		return r.Topic
-	}
-	return "(no topic)"
-}
-
-// nowMarks is what follows a row's id and day: its test mark, its state when
-// asked for, its owners when asked for, its recheck with (due) from that day
-// on, and what it is blocked by, with (closed) when that is a todo that is
-// closed.
-func nowMarks(r nowRow, withState, withOwner bool) string {
-	var b strings.Builder
-	if r.Test {
-		b.WriteString("  [test]")
-	}
-	if withState && !r.FirstOpen {
-		b.WriteString("  [" + r.State + "]")
-	}
-	if withOwner && len(r.Owners) > 0 {
-		b.WriteString("  owner: " + joinList(r.Owners))
-	}
-	if r.Recheck != "" {
-		b.WriteString("  recheck " + r.Recheck)
-		if r.RecheckDue {
-			b.WriteString(" (due)")
-		}
-	}
-	if r.BlockedBy != "" {
-		b.WriteString("  blocked by " + r.BlockedBy)
-		if r.BlockedClosed {
-			b.WriteString(" (closed)")
-		}
-	}
-	return b.String()
-}
-
-// nowBoxLines prints a page's open checkboxes under it, each nested under the
-// open checkboxes it sits in.
-func nowBoxLines(w io.Writer, boxes []nowBox, pad string) {
-	for _, x := range boxes {
-		l := pad + strings.Repeat("  ", x.Depth) + "- [ ] " + shownText(x.Text)
-		if x.ID != "" {
-			l += "  (" + x.ID + ")"
-		}
-		fmt.Fprintln(w, l)
-	}
-}
-
-// renderNowTopicText prints the view of now <topic> as text: the earlier
-// name that led here, the heading, the decisions replaced by more than one,
-// the decisions in force, the open tasks, the pages to review, then the page
-// block. It owns the budget: the page is shown whole when the text before
-// it, the page's head line and the page together take no more than budget
-// bytes, else cut to its headings, Rules and limits and Pitfalls. The two
-// notes of the page block go through say, as every other note does. It reads
-// nothing but the view.
+// renderNowTopicText prints the topic, its decisions, tasks, due reviews and
+// page. The page's byte budget counts the plain lines before the page, its
+// header and its text.
 func renderNowTopicText(w io.Writer, v nowTopic, budget int, say func(format string, a ...any)) {
-	var b strings.Builder
+	o := nowText{w: w, layout: layoutOf(w)}
 	if v.Alias.Kind != "" {
-		b.WriteString(aliasLine(v.Node.Closed, v.Alias))
+		line := aliasLine(v.Node.Closed, v.Alias)
+		o.plainBytes += len(line)
+		fmt.Fprint(w, line)
 	}
-	b.WriteString("== " + v.Node.Name + ": " + v.Node.Description + nodeMarksText(v.Node, true) + "\n")
+	topic := escapeDisplayWithTabs(strings.TrimRight(v.Node.Name+"  "+nowSingleLine(v.Node.Description), " ") + nodeMarks(v.Node, true))
+	o.plainBytes += len(topic) + 1
+	fmt.Fprintln(w, o.layout.heading(o.layout.mainLine(topic)))
 	for _, x := range v.Conflicts {
-		fmt.Fprintf(&b, "!! %s is replaced by both %s; ask the user which one holds.\n", x.ID, strings.Join(x.ReplacedBy, " and "))
+		o.line(fmt.Sprintf("!! %s is replaced by both %s; ask the user which one holds.", x.ID, strings.Join(x.ReplacedBy, " and ")))
 	}
-	fmt.Fprintf(&b, "\nDecisions in force (%d):\n", len(v.Decisions))
+	o.line("")
+	o.section("Decisions in force", len(v.Decisions), len(v.Decisions) == 0)
+	decisions := make([]nowTextItem, 0, len(v.Decisions))
 	for _, d := range v.Decisions {
-		l := "- " + d.Row.ID + "  " + datedText(d.Row.Date)
-		if mark := d.Row.Match.mark(); mark != "" {
-			l += "  " + mark
-		}
+		item := nowTaskItem(d.Row, 0, false, false)
 		if d.NewerThanPage {
-			l += "  [newer than the page]"
+			item.marks = append(item.marks, "[newer than the page]")
 		}
-		if d.Row.Test {
-			l += "  [test]"
+		if statement := shownText(d.Statement); statement != nowSingleLine(d.Row.Title) {
+			item.details = append(item.details, statement)
+		} else {
+			item.statementOnCut = statement
 		}
 		if d.Amends != "" {
-			l += "  (amends " + d.Amends + ")"
+			item.details = append(item.details, "(amends "+d.Amends+")")
 		}
-		b.WriteString(l + "\n" + indent(shownText(d.Statement), "  ") + "\n")
 		if len(d.AmendedBy) > 0 {
-			b.WriteString("  amended by " + strings.Join(d.AmendedBy, ", ") + "\n")
+			item.details = append(item.details, "amended by "+strings.Join(d.AmendedBy, ", "))
+		}
+		decisions = append(decisions, item)
+	}
+	o.items(decisions, false)
+	o.line("")
+	open := nowTaskItems(nil, v.Records, 0, false, true)
+	open = nowTaskItems(open, v.Pages, 0, false, true)
+	reviewDates := make(map[string]string, len(v.Reviews))
+	for _, p := range v.Reviews {
+		reviewDates[p.Row.Path] = p.Date
+	}
+	for i, item := range open {
+		r := item.row
+		if !r.FirstOpen && !r.Closed && r.Task && r.State != "" {
+			open[i].marks = append(open[i].marks, "["+r.State+"]")
+		}
+		if date, ok := reviewDates[r.Path]; r.Page && ok {
+			open[i].marks = append(open[i].marks, "[review "+date+", due]")
+			delete(reviewDates, r.Path)
 		}
 	}
-	fmt.Fprintf(&b, "\nOpen tasks (%d):\n", v.OpenCount)
-	var record func(r nowRow, pad string)
-	record = func(r nowRow, pad string) {
-		l := pad + "- " + r.ID + "  " + datedText(r.Date)
-		if mark := r.Match.mark(); mark != "" {
-			l += "  " + mark
+	o.section("Open tasks", nowTaskCount(open), len(open) == 0)
+	o.items(open, false)
+	o.line("")
+	reviews := make([]nowTextItem, 0, len(reviewDates))
+	for _, p := range v.Reviews {
+		if _, shown := reviewDates[p.Row.Path]; !shown {
+			continue
 		}
-		b.WriteString(l + nowMarks(r, true, true) + "\n" + indent(shownText(r.Title), pad+"  ") + "\n")
-		for _, k := range r.Children {
-			record(k, pad+"  ")
-		}
+		item := nowTaskItem(p.Row, 0, false, true)
+		item.marks = append(item.marks, "["+reviewDueText(p.Date, p.DaysDue)+"]")
+		reviews = append(reviews, item)
 	}
-	for _, r := range v.Records {
-		record(r, "")
-	}
-	var page func(r nowRow, pad string)
-	page = func(r nowRow, pad string) {
-		l := pad + nowLead(r)
-		if mark := r.Match.mark(); mark != "" {
-			l += "  " + mark
-		}
-		if r.Task {
-			l += nowMarks(r, !r.Closed, true)
-		}
-		b.WriteString(l + "\n" + indent(shownText(r.Title), pad+"  ") + "\n")
-		nowBoxLines(&b, r.Boxes, pad+"  ")
-		for _, k := range r.Children {
-			page(k, pad+"  ")
-		}
-	}
-	for _, r := range v.Pages {
-		page(r, "")
-	}
-	if len(v.Reviews) > 0 {
-		fmt.Fprintf(&b, "\nPages to review (%d):\n", len(v.Reviews))
-		for _, p := range v.Reviews {
-			l := nowLead(p.Row)
-			if mark := p.Row.Match.mark(); mark != "" {
-				l += "  " + mark
-			}
-			b.WriteString(l + "  " + reviewDueText(p.Date, p.DaysDue) + "\n" + indent(shownText(p.Row.Title), "  ") + "\n")
-		}
-	}
-	text := b.String()
+	o.section("Pages to review", len(reviews), len(reviews) == 0)
+	o.items(reviews, false)
 	pv := v.Page
+	pageAbs := escapeDisplayWithTabs(pv.Abs)
 	switch pv.Kind {
 	case "none":
-		fmt.Fprint(w, text)
 		return
 	case "not_plain":
-		fmt.Fprint(w, text)
-		say("\nnote: %v, so the page is not shown; tell the user.", pv.Err)
+		say("\nnote: %s, so the page is not shown; tell the user.", escapeDisplayWithTabs(fmt.Sprint(pv.Err)))
 		return
 	case "missing":
-		fmt.Fprint(w, text)
 		if pv.Template {
-			fmt.Fprint(w, pageTemplate(v.Node.Name, pv.Folder, pv.Abs))
+			o.line("")
+			say("Page none yet: write %s in the shape topictree help checkin shows, then run topictree checkin %s --why '<one line>'.", pageAbs, escapeDisplayWithTabs(shellWords([]string{pv.Path})))
 		}
 		return
 	}
 	pg, marked, old := nowPageText(pv)
-	var head string
-	if pv.CheckedIn == "" {
-		head = fmt.Sprintf("\nPage %s (not checked in yet). The decisions above override it.\n", pv.Abs)
-	} else {
-		head = fmt.Sprintf("\nPage %s, checked in %s; since then %d decision(s) and %d note(s). The decisions above override it.\n", pv.Abs, pv.CheckedIn, pv.NewerDecisions, pv.NewerNotes)
+	head := fmt.Sprintf("\nPage %s (not checked in yet; the decisions above override it)\n", pageAbs)
+	if pv.CheckedIn != "" {
+		edit := ""
 		if pv.Dirty {
-			head = fmt.Sprintf("\nPage %s, checked in %s, shown with an edit that is not checked in; since then %d decision(s) and %d note(s). The decisions above override it.\n", pv.Abs, pv.CheckedIn, pv.NewerDecisions, pv.NewerNotes)
+			edit = ", shown with an edit that is not checked in"
 		}
+		head = fmt.Sprintf("\nPage %s (checked in %s%s; since then %d %s and %d %s; the decisions above override it)\n",
+			pageAbs, pv.CheckedIn, edit, pv.NewerDecisions, nowPlural(pv.NewerDecisions, "decision"), pv.NewerNotes, nowPlural(pv.NewerNotes, "note"))
 	}
-	fits := len(text)+len(head)+len(pg) <= budget
+	fits := o.plainBytes+len(head)+len(pg) <= budget
 	out := pg
 	if !fits {
 		// Over the budget: the headings, then Rules and limits and Pitfalls.
@@ -311,20 +462,30 @@ func renderNowTopicText(w io.Writer, v nowTopic, budget int, say func(format str
 		}
 	}
 	if old > 0 {
-		head += fmt.Sprintf("!! %d line(s) of the page carry an \"as of\" date more than %d days old", old, oldAsOfDays)
-		if n := strings.Count(out, "  [old: as of "); n == old {
-			head += "; each is marked [old ...] below."
-		} else {
-			head += fmt.Sprintf("; %d of them are in the parts shown below, marked [old ...]; read the others in the page.", n)
+		wording := "lines carry"
+		if old == 1 {
+			wording = "line carries"
 		}
-		head += " Check those values where they are read before relying on them, then update the page and check it in.\n"
+		head += fmt.Sprintf("!! %d %s an \"as of\" date over %d days old", old, wording, oldAsOfDays)
+		if n := strings.Count(out, "  [old: as of "); n == old {
+			head += ", marked [old ...] below: check those values"
+		} else {
+			head += fmt.Sprintf("; %d of them are in the parts shown below, marked [old ...]; read the others in the page. Check those values", n)
+		}
+		head += " where they are read, then update the page and check it in.\n"
 	}
-	head += "\n"
-	fmt.Fprint(w, text+head)
+	fmt.Fprint(w, head+"\n")
 	if !fits {
-		say("(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)", pv.Abs)
+		say("(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)", pageAbs)
 	}
 	fmt.Fprint(w, out)
+}
+
+func nowPlural(n int, noun string) string {
+	if n == 1 {
+		return noun
+	}
+	return noun + "s"
 }
 
 // nowPageText is a shown page's text with its marked lines marked: a line
@@ -350,6 +511,9 @@ func nowPageText(pv nowPage) (page string, marked, old int) {
 			lines[i] += fmt.Sprintf("  [old: as of %s, %d days]", m.Date, m.Days)
 			old++
 		}
+	}
+	for i, line := range lines {
+		lines[i] = escapeDisplayWithTabs(line)
 	}
 	return strings.Join(lines, "\n"), marked, old
 }

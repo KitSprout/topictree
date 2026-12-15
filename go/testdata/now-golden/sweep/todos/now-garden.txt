@@ -1,16 +1,16 @@
 #### stdout
-== garden: Everything outside.  [area]
+garden  Everything outside.  [area]
 
-Decisions in force (0):
+Decisions in force: none
 
-Open tasks (4):
-- 20261110-120000-nas-c003  2026-11-10  page tasks/2026-11-10 Agree on the fence colour.md  [fence]  [waiting]  owner: partner
-  Agree on the fence colour
-- 20261111-100000-nas-c005  2026-11-11  page tasks/2026-11-11 Paint the fence.md  [fence]  [waiting]  blocked by 20261111-110000-nas-c006 (closed)
-  Paint the fence
-- 20261112-100000-nas-c011  2026-11-12  page tasks/2026-11-12 Watch whether the new post settles.md  [fence]  [monitoring]  recheck 2026-12-05
-  Watch whether the new post settles
-- 20261113-100000-nas-c009  2026-11-13  page tasks/2026-11-13 Plant a hedge along the fence.md  [fence]  [deferred]
-  Plant a hedge along the fence
+Open tasks (4)
+  2026-11-10  Agree on the fence colour  [fence]  [owner: partner]  [waiting]  20261110-120000-nas-c003
+  2026-11-11  Paint the fence  [fence]  [waiting]  20261111-100000-nas-c005
+      blocked by 20261111-110000-nas-c006 (closed)
+  2026-11-12  Watch whether the new post settles  [fence]  [recheck 2026-12-05]  [monitoring]  20261112-100000-nas-c011
+  2026-11-13  Plant a hedge along the fence  [fence]  [deferred]  20261113-100000-nas-c009
+
+Pages to review: none
 #### stderr
+#### say
 #### exit 0

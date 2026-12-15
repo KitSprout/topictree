@@ -15,13 +15,15 @@ import (
 // The now goldens pin every byte now prints, both forms, before its code is
 // restructured: the sweep over the example stores under tests/stores, and the
 // gap fixtures for the rare parts no example store produces. Each golden is
-// one plain text file per call: the call's standard output, its standard
-// error and its exit code (nowGoldenText). The store folder's absolute path
-// is written <store>, and the separators after it on its line /, so that the
-// same file holds in any temporary folder and on Windows; nothing else is
-// rewritten. A golden is written only with the switch:
+// one plain text file per call: the call's standard output, standard error,
+// say output and exit code (nowGoldenText). A reserved line "(say)" in stdout
+// stands for the next line in the say section, including a blank say line.
+// The capture rejects plain stdout with a line equal to the marker. The
+// store folder's absolute path is written <store>, and the separators after
+// it on its line /, so that the same file holds in any temporary folder and
+// on Windows. A golden is written only with the switch:
 //
-//	TT_UPDATE_NOW_GOLDEN=1 go test -run TestNowGolden
+//	TT_UPDATE_NOW_GOLDEN=1 go test -run 'TestNowGolden|TestNowNestedEqualsBefore'
 //
 // and a missing one fails the test.
 const (
@@ -32,7 +34,8 @@ const (
 	// nowGoldenBudget is TT_BUDGET for the second pass over the example
 	// stores' pages: below the bytes of any topic with a page, so the page is
 	// cut to its headings, Rules and limits and Pitfalls.
-	nowGoldenBudget = "200"
+	nowGoldenBudget    = "200"
+	nowGoldenSayMarker = "(say)"
 )
 
 func nowGoldenDir(t *testing.T) string {
@@ -81,14 +84,17 @@ func TestNowGoldenSweep(t *testing.T) {
 				got := nowGoldenRun(t, dir, c.args)
 				checkNowGoldenFile(t, filepath.Join(want, c.file), got)
 			}
-			checkNowGoldenJSON(t, filepath.Join(want, nowGoldenJSONFile), nowGoldenJSON(t, dir))
+			document := nowGoldenJSON(t, dir)
+			checkNowGoldenJSON(t, filepath.Join(want, nowGoldenJSONFile), document)
+			t.Run("oracle/now", func(t *testing.T) {
+				checkNowOracle(t, nowGoldenCapture(t, dir, nil), document)
+			})
 			docs := nowGoldenTopicJSONs(t, dir, want, calls)
 			// The second pass: the topics with a page, under a small budget.
 			t.Setenv("TT_BUDGET", nowGoldenBudget)
 			for _, c := range calls {
 				if c.page {
-					got := nowGoldenRun(t, dir, c.args)
-					checkNowGoldenFile(t, filepath.Join(want, "budget-"+nowGoldenBudget, c.file), got)
+					checkNowGoldenBudget(t, dir, filepath.Join(want, "budget-"+nowGoldenBudget, c.file), c.args[0])
 				}
 			}
 			nowGoldenStale(t, want, append(append(calls, nowGoldenCall{file: nowGoldenJSONFile}), docs...))
@@ -192,23 +198,112 @@ func nowGoldenStale(t *testing.T, want string, calls []nowGoldenCall) {
 	})
 }
 
-// nowGoldenRun runs now in process against the store folder dir, as
-// nowStdout does, and returns the golden text of the call: standard output,
-// standard error and exit code. A refusal is written as run writes it.
+// nowGoldenRun runs now in process against the store folder dir and returns
+// the golden text of the call. A refusal is written as run writes it.
 func nowGoldenRun(t *testing.T, dir string, args []string) []byte {
 	t.Helper()
-	out, errOut, code := nowGoldenCapture(t, dir, args)
-	return nowGoldenText(dir, out, errOut, code)
+	return nowGoldenText(dir, nowGoldenCapture(t, dir, args))
 }
 
-// nowGoldenCapture runs now as nowGoldenRun does and returns its standard
-// output and standard error as written, and its exit code.
-func nowGoldenCapture(t *testing.T, dir string, args []string) (string, string, int) {
+func checkNowGoldenBudget(t *testing.T, dir, path, topic string) {
+	t.Helper()
+	got := nowGoldenCapture(t, dir, []string{topic})
+	checkNowOracle(t, got, nowGoldenTopicJSON(t, dir, topic))
+	checkNowGoldenFile(t, path, nowGoldenText(dir, got))
+}
+
+func TestNowGoldenAssignedReview(t *testing.T) {
+	want := filepath.Join(nowGoldenDir(t), "assigned-review")
+	const id = "20261122-090016-nas-0010"
+	dir := storeIn(t, map[string]string{
+		settingsFile: head3 + folders3 + "  'tasks/': {kind: task}\n" +
+			"fields:\n  next_review: {type: date, kinds: [task]}\n" +
+			"kinds:\n  task:\n    checkboxes: [\"## Steps\"]\n",
+		"lists/area.md":                     "- home: The house.\n",
+		"lists/owner.md":                    "- owner: The owner.\n",
+		"tasks/2026-11-22 Test the pump.md": "---\nid: " + id + "\ntopic: home\nowner: owner\nnext_review: 2026-12-01\n---\n# Test the pump\n\n## Steps\n- [ ] Check the gauge ^gauge\n\n## Log\n",
+	})
+	nowGoldenEnv(t, dir)
+	list := nowGoldenCapture(t, dir, nil)
+	if !strings.Contains(list.stdout, "Test the pump  [owner: owner]  "+id) {
+		t.Errorf("owner mark missing from the first group:\n%s", list.stdout)
+	}
+	got := nowGoldenCapture(t, dir, []string{"home"})
+	if !strings.Contains(got.stdout, "[review 2026-12-01, due]  "+id) {
+		t.Errorf("due review mark missing from the open task:\n%s", got.stdout)
+	}
+	checkNowOracle(t, got, nowGoldenTopicJSON(t, dir, "home"))
+	checkNowGoldenFile(t, filepath.Join(want, "now.txt"), nowGoldenText(dir, list))
+	checkNowGoldenFile(t, filepath.Join(want, "now-home.txt"), nowGoldenText(dir, got))
+}
+
+type nowGoldenOutput struct {
+	stdout, stderr, say string
+	code                int
+	stdoutBytes         int // bytes the command would have written with say on stdout
+}
+
+type nowGoldenSayWriter struct {
+	t      *testing.T
+	stdout *bytes.Buffer
+	text   bytes.Buffer
+}
+
+// Write leaves a marker at the start of each say line.
+func (w *nowGoldenSayWriter) Write(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+	if out := w.stdout.Bytes(); len(out) > 0 && out[len(out)-1] != '\n' {
+		w.t.Fatal("say output must start on a new stdout line")
+	}
+	lines := nowGoldenLineCount(p)
+	if text := w.text.Bytes(); len(text) > 0 && text[len(text)-1] != '\n' {
+		// The previous write already marked the line this write continues.
+		lines--
+	}
+	w.stdout.WriteString(strings.Repeat(nowGoldenSayMarker+"\n", lines))
+	return w.text.Write(p)
+}
+
+func nowGoldenLineCount(text []byte) int {
+	lines := 0
+	for range bytes.Lines(text) {
+		lines++
+	}
+	return lines
+}
+
+func (w *nowGoldenSayWriter) capture(stderr string, code int) nowGoldenOutput {
+	w.t.Helper()
+	stdout, sayText := w.stdout.String(), w.text.String()
+	sayLines := nowGoldenLineCount(w.text.Bytes())
+	markers := 0
+	for line := range strings.Lines(stdout) {
+		if strings.TrimSuffix(line, "\n") == nowGoldenSayMarker {
+			markers++
+		}
+	}
+	if markers != sayLines {
+		w.t.Fatalf("plain stdout contains the reserved %q marker", nowGoldenSayMarker)
+	}
+	return nowGoldenOutput{
+		stdout:      stdout,
+		stderr:      stderr,
+		say:         sayText,
+		code:        code,
+		stdoutBytes: len(stdout) - sayLines*(len(nowGoldenSayMarker)+1) + len(sayText),
+	}
+}
+
+// nowGoldenCapture runs now and keeps say output apart from plain stdout.
+func nowGoldenCapture(t *testing.T, dir string, args []string) nowGoldenOutput {
 	t.Helper()
 	var out, errOut bytes.Buffer
+	sayOut := nowGoldenSayWriter{t: t, stdout: &out}
 	oldState, oldStd := st, std
 	defer func() { st, std = oldState, oldStd }()
-	st, std = &State{copy: dir, ready: true}, output{out: &out, err: &errOut, say: &out}
+	st, std = &State{copy: dir, ready: true}, output{out: &out, err: &errOut, say: &sayOut}
 	code := func() (code int) {
 		defer func() {
 			if r := recover(); r != nil {
@@ -225,24 +320,55 @@ func nowGoldenCapture(t *testing.T, dir string, args []string) (string, string, 
 		cmdNow(args)
 		return 0
 	}()
-	return out.String(), errOut.String(), code
+	return sayOut.capture(errOut.String(), code)
 }
 
 // nowGoldenText is the golden of one call. Each part follows a line of its
 // own name; a part that does not end in a line break is followed by the
 // line "(no line break at the end)".
-func nowGoldenText(dir, out, errOut string, code int) []byte {
+func nowGoldenText(dir string, got nowGoldenOutput) []byte {
 	var b strings.Builder
-	for _, part := range []struct{ name, text string }{{"stdout", out}, {"stderr", errOut}} {
+	for _, part := range []struct{ name, text string }{{"stdout", got.stdout}, {"stderr", got.stderr}, {"say", got.say}} {
 		b.WriteString("#### " + part.name + "\n")
-		text := nowGoldenPaths(dir, part.text)
-		b.WriteString(text)
-		if text != "" && !strings.HasSuffix(text, "\n") {
-			b.WriteString("\n(no line break at the end)\n")
-		}
+		b.WriteString(nowGoldenPart(dir, part.text))
 	}
-	b.WriteString("#### exit " + strconv.Itoa(code) + "\n")
+	b.WriteString("#### exit " + strconv.Itoa(got.code) + "\n")
 	return []byte(b.String())
+}
+
+func TestNowGoldenUnterminatedSay(t *testing.T) {
+	stdout := bytes.NewBufferString("before\n")
+	sayOut := nowGoldenSayWriter{t: t, stdout: stdout}
+	if _, err := sayOut.Write([]byte("complete\nfinal fragment")); err != nil {
+		t.Fatal(err)
+	}
+	got := sayOut.capture("", 0)
+	want := `#### stdout
+before
+(say)
+(say)
+#### stderr
+#### say
+complete
+final fragment
+(no line break at the end)
+#### exit 0
+`
+	if text := string(nowGoldenText(t.TempDir(), got)); text != want {
+		t.Fatalf("golden text = %q, want %q", text, want)
+	}
+	if wantBytes := len("before\ncomplete\nfinal fragment"); got.stdoutBytes != wantBytes {
+		t.Fatalf("stdoutBytes = %d, want %d", got.stdoutBytes, wantBytes)
+	}
+}
+
+// nowGoldenPart applies the same spelling to each output section.
+func nowGoldenPart(dir, text string) string {
+	text = nowGoldenPaths(dir, text)
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		text += "\n(no line break at the end)\n"
+	}
+	return text
 }
 
 // nowGoldenPaths writes the store folder dir as <store>, and every \ after it
@@ -293,7 +419,11 @@ func nowGoldenTopicJSONs(t *testing.T, dir, want string, calls []nowGoldenCall) 
 			continue
 		}
 		file := strings.TrimSuffix(c.file, ".txt") + ".json"
-		checkNowGoldenDoc(t, filepath.Join(want, file), nowGoldenTopicJSON(t, dir, c.args[0]), checkNowTopicJSONKeys)
+		document := nowGoldenTopicJSON(t, dir, c.args[0])
+		checkNowGoldenDoc(t, filepath.Join(want, file), document, checkNowTopicJSONKeys)
+		t.Run("oracle/"+c.args[0], func(t *testing.T) {
+			checkNowOracle(t, nowGoldenCapture(t, dir, c.args), document)
+		})
 		out = append(out, nowGoldenCall{file: file})
 	}
 	return out
@@ -420,14 +550,29 @@ func TestNowGoldenGaps(t *testing.T) {
 			for _, c := range calls {
 				checkNowGoldenFile(t, filepath.Join(want, c.file), nowGoldenRun(t, dir, c.args))
 			}
-			checkNowGoldenJSON(t, filepath.Join(want, nowGoldenJSONFile), nowGoldenJSON(t, dir))
+			document := nowGoldenJSON(t, dir)
+			checkNowGoldenJSON(t, filepath.Join(want, nowGoldenJSONFile), document)
+			t.Run("oracle/now", func(t *testing.T) {
+				checkNowOracle(t, nowGoldenCapture(t, dir, nil), document)
+			})
 			calls = append(append(calls, nowGoldenCall{file: nowGoldenJSONFile}), nowGoldenTopicJSONs(t, dir, want, calls)...)
+			if fx.name == "pages" {
+				const file = "now-mixed-deferred.txt"
+				t.Run("mixed-deferred", func(t *testing.T) {
+					// One loft task is due on this date and the other is still folded.
+					t.Setenv("TT_TEST_NOW", "2026-11-25T01:30:00Z")
+					got := nowGoldenCapture(t, dir, nil)
+					checkNowOracle(t, got, nowGoldenJSON(t, dir))
+					checkNowGoldenFile(t, filepath.Join(want, file), nowGoldenText(dir, got))
+				})
+				calls = append(calls, nowGoldenCall{file: file})
+			}
 			var cut []nowGoldenCall
 			if fx.budget != "" {
 				t.Setenv("TT_BUDGET", fx.budget)
 				for _, n := range fx.cut {
 					c := nowGoldenCall{args: []string{n}, file: "budget-" + fx.budget + "/now-" + n + ".txt"}
-					checkNowGoldenFile(t, filepath.Join(want, filepath.FromSlash(c.file)), nowGoldenRun(t, dir, c.args))
+					checkNowGoldenBudget(t, dir, filepath.Join(want, filepath.FromSlash(c.file)), n)
 					cut = append(cut, c)
 				}
 			}
@@ -450,13 +595,12 @@ func TestNowGoldenGaps(t *testing.T) {
 func nowGoldenEdge(t *testing.T, dir, want, name string) []nowGoldenCall {
 	t.Helper()
 	t.Setenv("TT_BUDGET", "")
-	whole, _, _ := nowGoldenCapture(t, dir, []string{name})
+	whole := nowGoldenCapture(t, dir, []string{name})
 	var calls []nowGoldenCall
 	for i, edge := range []string{"edge-fits", "edge-cut"} {
-		t.Setenv("TT_BUDGET", strconv.Itoa(len(whole)-1-i))
+		t.Setenv("TT_BUDGET", strconv.Itoa(whole.stdoutBytes-1-i))
 		c := nowGoldenCall{args: []string{name}, file: edge + "/now-" + name + ".txt"}
-		got := nowGoldenRun(t, dir, c.args)
-		checkNowGoldenFile(t, filepath.Join(want, filepath.FromSlash(c.file)), got)
+		checkNowGoldenBudget(t, dir, filepath.Join(want, filepath.FromSlash(c.file)), name)
 		calls = append(calls, nowGoldenCall{file: filepath.FromSlash(c.file)})
 	}
 	t.Setenv("TT_BUDGET", "")

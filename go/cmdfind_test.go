@@ -3,10 +3,119 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
+
+// TestFindOracle compares normal command output with the ordered JSON results.
+func TestFindOracle(t *testing.T) {
+	root := filepath.Join("..", "tests", "stores")
+	stores, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stores) == 0 {
+		t.Fatal("no example stores")
+	}
+	for _, store := range stores {
+		if !store.IsDir() {
+			continue
+		}
+		t.Run(store.Name(), func(t *testing.T) {
+			dir := t.TempDir()
+			if err := copyTree(filepath.Join(root, store.Name()), dir); err != nil {
+				t.Fatal(err)
+			}
+			t.Chdir(dir)
+			nowGoldenEnv(t, dir)
+			var document struct {
+				Items []struct{ ID, Part, Path string }
+			}
+			if err := json.Unmarshal([]byte(findOracleRun(t, dir, "--json")), &document); err != nil {
+				t.Fatal(err)
+			}
+			plain := findOracleRun(t, dir)
+			if len(document.Items) == 0 {
+				if plain != "No items.\n" {
+					t.Fatalf("empty result: got %q, want %q", plain, "No items.\n")
+				}
+				return
+			}
+			lines := strings.Split(strings.TrimSuffix(plain, "\n"), "\n")
+			if len(lines) != len(document.Items) {
+				t.Fatalf("got %d text rows for %d JSON items", len(lines), len(document.Items))
+			}
+			for i, item := range document.Items {
+				line := lines[i]
+				handle := item.ID
+				if handle == "" {
+					handle = item.Path
+					if item.Part == "entry" || item.Part == "checkbox" {
+						_, pos, ok := strings.Cut(line, "  "+handle+":")
+						if n, err := strconv.Atoi(pos); ok && err == nil && n > 0 {
+							handle += ":" + pos
+						}
+					}
+				}
+				if handle == "" || !strings.HasSuffix(line, "  "+handle) {
+					t.Fatalf("row %d must end in %q, got %q", i+1, handle, line)
+				}
+			}
+		})
+	}
+}
+
+func TestFindIDLessRows(t *testing.T) {
+	dir := storeIn(t, map[string]string{
+		settingsFile: head3 + folders3 + `  'Projects/': {kind: project}
+kinds:
+  project:
+    path: '{title}.md'
+    entries:
+      - upper: '## Log'
+        start: '{date} {title}'
+    checkboxes: ['## Todo']
+`,
+		"Projects/Filter.md": `# Filter
+
+## Log
+2026-11-11 1. Replace filter
+
+## Todo
+- [ ] Order spares
+`,
+	})
+	nowGoldenEnv(t, dir)
+	want := `Totals
+  counted: 2
+  without a main topic: 2
+by kind:
+  project  2  100.0%
+
+2026-11-11  entry    (no topic)  1. Replace filter  Projects/Filter.md:4
+(no date)   project  (no topic)  Order spares  [todo]  Projects/Filter.md:7
+`
+	if got := findOracleRun(t, dir, "--part", "entry", "--part", "checkbox", "--by", "kind"); got != want {
+		t.Errorf("find rows:\n got\n%swant\n%s", got, want)
+	}
+}
+
+func findOracleRun(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	var out, errOut, sayOut bytes.Buffer
+	oldState, oldStd := st, std
+	defer func() { st, std = oldState, oldStd }()
+	st, std = &State{copy: dir, ready: true}, output{out: &out, err: &errOut, say: &sayOut}
+	if stop := stopsWith(func() { cmdFind(args) }); stop != "" {
+		t.Fatalf("find %v stopped: %s (%s)", args, stop, errOut.String())
+	}
+	return out.String()
+}
 
 // stopsWith runs f and gives the message it stops with; "" when it does not stop.
 func stopsWith(f func()) (msg string) {
@@ -350,24 +459,84 @@ func TestFindItemIDs(t *testing.T) {
 
 func TestFindLines(t *testing.T) {
 	c := findStore(t)
-	var got []string
-	for _, it := range c.Items {
-		got = append(got, itemLine(it))
+	var got bytes.Buffer
+	c.printFindText(&got, c.Items, nil, false)
+	want := `2026-11-10  note   sensor      Ported the IMU driver.  20261110-090000-nas-00a1
+2026-11-10  note   sensor      Compared both sensors.  20261110-090100-nas-00a2
+2026-11-10  note   power       Measured the standby current.  20261110-090200-nas-00a3
+2026-11-10  note   tool        Fixed the viewer.  20261110-090300-nas-00a4
+2026-11-10  note   orbit       A test note under a topic the tree does not have.  [test]  20261110-090400-nas-00a5
+2026-11-11  task   tool        Review the export  [done]  20261111-090000-nas-00b1
+2026-11-11  entry  tool        Reviewed.  20261111-090000-nas-00b1/2026-11-11/1
+2026-11-11  task   tool        A task in a state the store does not have  [started]  20261111-090200-nas-00b3
+2026-11-11  topic  viewer      The log viewer.  20261111-090300-nas-00b4
+2026-11-11  note   (no topic)  A note without a topic.  20261111-090400-nas-00b5
+`
+	if got.String() != want {
+		t.Errorf("lines:\n got\n%s\nwant\n%s", got.String(), want)
 	}
-	want := []string{
-		"2026-11-10 note 20261110-090000-nas-00a1  sensor: Ported the IMU driver.",
-		"2026-11-10 note 20261110-090100-nas-00a2  sensor: Compared both sensors.",
-		"2026-11-10 note 20261110-090200-nas-00a3  power: Measured the standby current.",
-		"2026-11-10 note 20261110-090300-nas-00a4  tool: Fixed the viewer.",
-		"2026-11-10 note 20261110-090400-nas-00a5 (test)  orbit: A test note under a topic the tree does not have.",
-		"2026-11-11 task 20261111-090000-nas-00b1 [done]  tool: Review the export",
-		"2026-11-11 task 20261111-090000-nas-00b1/2026-11-11/1  tool: - 2026-11-11 Reviewed.",
-		"2026-11-11 task 20261111-090200-nas-00b3 [started]  tool: A task in a state the store does not have",
-		"2026-11-11 topic 20261111-090300-nas-00b4  viewer: The log viewer.",
-		"2026-11-11 note 20261111-090400-nas-00b5  (no topic): A note without a topic.",
+}
+
+func TestFindEntryHead(t *testing.T) {
+	c := findStore(t)
+	for _, tc := range []struct{ start, line, want string }{
+		{"- {date} {title}", "- 2026-11-11 Moved from 2026-11-11", "Moved from 2026-11-11"},
+		{"- {date} to {date} {title}", "- 2026-11-11 to 2026-11-11 Worked on site", "to 2026-11-11 Worked on site"},
+		{"- {date} to {date} {title}", "- 2026-11-11 to 2026-11-12—missing space", "to 2026-11-12—missing space"},
+		{"### {time} {date} {title}", "### 12:30 2026-11-11 Measured the load", "12:30 Measured the load"},
+		{"### {time} {title}", "### 09:00 Morning", "09:00 Morning"},
+		{"- {date} {hour} {title}", "- 2026-11-11 0.5 Reviewed", "0.5 Reviewed"},
+		{"### {date} {title}", "### 2026-11-11—missing space", "—missing space"},
+		{"{date} {title}", "2026-11-11 1. Replace filter", "1. Replace filter"},
+		{"{date} {title}", "2026-11-11 - Replace filter", "- Replace filter"},
+		{"{date} {title}", "2026-11-11 # Replace filter", "# Replace filter"},
+		{"{title} {date}", "1. Replace filter 2026-11-11", "1. Replace filter"},
+		{"1. {date} {title}", "1. 2026-11-11 2. Replace filter", "2. Replace filter"},
+	} {
+		tmpl := c.template(tc.start)
+		_, ok := tmpl.matchLine(tc.line)
+		if !ok {
+			if _, near := tmpl.startsLike(tc.line); !near {
+				t.Fatalf("%q does not match %q", tc.line, tc.start)
+			}
+		}
+		if got := findEntryHead(tc.line, tmpl, !ok); got != tc.want {
+			t.Errorf("%q: got %q, want %q", tc.line, got, tc.want)
+		}
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("lines:\n got %s\nwant %s", strings.Join(got, "\n     "), strings.Join(want, "\n     "))
+}
+
+func TestFindTerminal(t *testing.T) {
+	const sample = "修e\u0301—"
+	const prefix = "2026-11-10  note  (no topic)  "
+	const id = "20261110-090000-nas-00a1"
+	detail := strings.Repeat(sample, 30)
+	items := []*Item{{Date: "2026-11-10", Part: "record", Kind: "note", ID: id, Text: detail}}
+	totals := &Totals{Count: 1}
+	c := &Catalog{}
+	var plain bytes.Buffer
+	c.printFindText(&plain, items, totals, true)
+	if want := "Totals\n  counted: 1\n\n" + prefix + detail + "  " + id + "\n    " + detail + "\n"; plain.String() != want {
+		t.Fatalf("plain find: got %q, want %q", plain.String(), want)
+	}
+	old := streams
+	t.Cleanup(func() { streams = old })
+	for _, tc := range []struct{ width, repeats int }{{40, 1}, {80, 9}} {
+		for _, bold := range []bool{false, true} {
+			t.Run(fmt.Sprintf("width_%d/bold_%t", tc.width, bold), func(t *testing.T) {
+				var out bytes.Buffer
+				streams = []stream{{w: &out, l: layout{on: true, width: tc.width, bold: bold}}}
+				c.printFindText(&out, items, totals, true)
+				heading := "Totals"
+				if bold {
+					heading = "\x1b[1mTotals\x1b[0m"
+				}
+				want := heading + "\n  counted: 1\n\n" + prefix + strings.Repeat(sample, tc.repeats) + "...\n    " + detail + "\n"
+				if out.String() != want {
+					t.Errorf("terminal find: got %q, want %q", out.String(), want)
+				}
+			})
+		}
 	}
 }
 
@@ -468,7 +637,10 @@ func TestFindTotalsText(t *testing.T) {
 	q.check(c.S)
 	var b bytes.Buffer
 	q.totals(c.Items).printText(&b)
-	want := `counted: 8; without a main topic: 1; topic not in the tree: 0; test records left out: 1
+	want := `Totals
+  counted: 8
+  without a main topic: 1
+  test records left out: 1
 by group:
   software  4  57.1%  hour 0 (left out: 1 invalid)
   hardware  3  42.9%  hour 0.75 (left out: 1 pending)

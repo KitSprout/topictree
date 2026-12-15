@@ -177,6 +177,11 @@ Catalog.pointers:
     .
     rec-ref
     rec-ref-kind
+Catalog.printFindText:
+    No items.
+    \n
+     \t
+        
 Catalog.readPage:
     rule-plain
     page-too-large
@@ -867,14 +872,17 @@ State.notes3:
     files
     note: an interrupted write left files to put in place; the next write puts them.
     unplaced
-    note: files committed but not yet written in the store folder wait; the next write tries again (topictree status names them).
+    note: files committed but not yet written in the store folder wait; the next write tries again (%s names them).
+    topictree status
     placing
-    note: an interrupted combination with the remote waits; the next write or topictree sync finishes it.
+    note: an interrupted combination with the remote waits; the next write or %s finishes it.
+    topictree sync
     note: %s; nothing of it is taken in until topictree is updated. Tell the user.
     conflict
-    note: %s not taken in: this store folder's last sync stopped on a conflict in %s; topictree resolve sets aside what conflicts and takes the remote in.
+    note: %s not taken in: this store folder's last sync stopped on a conflict in %s; %s sets aside what conflicts and takes the remote in.
     commit on the remote
     stopped, conflict in 
+    topictree resolve
 State.pagesEdited:
     -C
     -c
@@ -1351,9 +1359,15 @@ State.restoreRemoteRef:
     -d
 State.rewrittenMsg:
     The remote branch '%s' was rewritten (its history no longer contains what this store folder last saw), probably to take something out of the history. topictree stops so that the old history is not merged back.\n
-    First: %s for the user's confirmation in this store folder and nowhere else, and the reset below loses them. Note each (topictree status lists them, topictree status <id> shows one), to propose it again afterwards.\n
-    Reset this store folder (ask the user first): 1) list what this store folder holds and the remote lacks: the files its unpushed commits changed (git -C %s log --name-status %s..HEAD) and the files changed and not committed (git -C %s status --short); 2) list its worktrees (topictree worktree list) and note any work there that is not on the remote, then the user removes them (git -C %s worktree remove <path>: topictree's own commands stop on the rewritten remote; a branch made before the rewrite is not pushed again); 3) move the store folder aside; 4) run topictree init into the now empty folder: topictree init --host %s --remote <url> --branch %s; 5) write again whatever of the listed work the new store folder lacks: a record or a task by its command, any other file by hand and topictree checkin, copying it from the moved-aside folder. topictree init refuses to reuse a store folder whose remote was rewritten. The moved-aside folder is the backup until the user says it can go.\n
+    First: %s for the user's confirmation in this store folder and nowhere else, and the reset below loses them. Note each (%s lists them, %s shows one), to propose it again afterwards.\n
+    topictree status
+    topictree status <id>
+    Reset this store folder (ask the user first): 1) list what this store folder holds and the remote lacks: the files its unpushed commits changed (git -C %s log --name-status %s..HEAD) and the files changed and not committed (git -C %s status --short); 2) list its worktrees (%s) and note any work there that is not on the remote, then the user removes them (git -C %s worktree remove <path>: topictree's own commands stop on the rewritten remote; a branch made before the rewrite is not pushed again); 3) move the store folder aside; 4) run %s into the now empty folder: %s; 5) write again whatever of the listed work the new store folder lacks: a record or a task by its command, any other file by hand and %s, copying it from the moved-aside folder. %s refuses to reuse a store folder whose remote was rewritten. The moved-aside folder is the backup until the user says it can go.\n
     <last seen remote commit>
+    topictree worktree list
+    topictree init
+    topictree init --host %s --remote <url> --branch %s
+    topictree checkin
 State.rulesGate:
     rules-seen
     this store
@@ -1712,9 +1726,10 @@ Store.pageAlone:
     page-parent
     page
 Store.problemLines:
-    %s in %s; topictree check lists them.\n
+    %s in %s; %s lists them.\n
     format problem
     file
+    topictree check
 Store.repairList:
     repair list: %s in %s; topictree check lists them. The first:
     problem
@@ -1746,12 +1761,20 @@ Totals.json:
     }
     {"count":%d,"without_topic":%d,"unknown_topic":%d,"test_left_out":%d,"groups":%s,"involved":%s,"sums":%s,"left_out":%s}
 Totals.printText:
-    counted: %d; without a main topic: %d; topic not in the tree: %d; test records left out: %d\n
-    by %s:\n
+    Totals
+    counted
+    without a main topic
+    topic not in the tree
+    test records left out
+      %s: %d\n
+    by 
+    :
       left out: 
     one item may appear under several values
     ; sums count such an item under each value
-    involved, by %s (%s):\n
+    involved, by 
+     (
+    ):
     sum of 
     : 
 aKind:
@@ -3200,30 +3223,27 @@ cmdLog:
     note
     fix
     change
-    - 
-      
-     of 
+    fixes 
     ref
-     
     page
     removed
     op
-     (removed)
-      [test]
-      [session 
+    [removed]
+    [test]
+    [session 
     ]
-      [job 
-      (corrected by 
+    [job 
+    corrected by 
     , 
-    )
-    \n
+      
+     
     entry
-    serial
-    value
-      entry of task 
-      (its closing entry)
-    (%d older entries not shown; topictree log %s --all shows them)
+    [its closing entry]
+    task 
     No notes, progress, fixes or page check-ins for %s.
+    \n
+        
+    %d older not shown: topictree log %s --all
 cmdNow:
     --json
     -
@@ -3684,6 +3704,9 @@ cmdValue:
      
     : 
     Added value %s to %s
+columns:
+     
+      
 commandBool:
     !!bool
     %s must be true or false
@@ -4124,6 +4147,12 @@ crlfOnCommit:
     core.autocrlf
     true
     input
+cut:
+    \t
+     
+    .
+    ‍
+    ...
 cutComment:
      \t
      
@@ -4797,6 +4826,11 @@ findClashes:
     --is-ancestor
 findCommandPathProgram:
     .
+findEntryHead:
+    date
+     
+    \t
+     \t
 findFlags:
     --all-words
     --json
@@ -5691,7 +5725,7 @@ helpTable:
     Show open tasks, or one topic's decisions, tasks and page.
     --json
     Print one JSON document.
-    Without a topic, tasks are grouped by state. With a topic, show its decisions in force and its open tasks.
+    Without a topic, tasks are grouped by state. With a topic, show its decisions in force, open tasks and page. See the guide for the text layout.
     With --json, print it as one JSON document with a version; notes go to standard error, and a refusal prints no document.
     topictree now
     topictree now garden --json
@@ -5707,7 +5741,7 @@ helpTable:
     Include items of the specified parts.
     --kind
     <kind>
-    Include items of the specified store kinds.
+    Include items of the specified store kinds. With --kind task, a task's entries appear as entry rows.
     --topic
     <node>
     Match the node or its descendants via the main topic, also or detail.
@@ -5726,9 +5760,10 @@ helpTable:
     --all-words
     Require every word to match the same item, including ids and task numbers.
     --text
-    Include the full text with each result.
+    Include the full text with each result. The summary line shows at most 200 characters of text.
     --test
     Show only records marked as written for testing.
+    With no matches, text output says No items. and exits 0.
     A query of whole ids and task numbers lists the items they name and reports missing or ambiguous names on stderr.
     In a word search, every word must match the same item. A task number can also match an item that refers to the task by id.
     Date and number filters also take <, <=, > and >=.
@@ -5839,8 +5874,11 @@ helpTable:
     Set a declared field on the topic page's change record.
     Mark the topic page's change record as written only for testing.
     Use for pages, topictree.yaml, list files, the commands file and the store's own files.
+    A topic page holds only how things are now. Start with # <Title> and the topic pointer on the next line (
+    <topic>
+    ). Then use ## What it is, ## Current setup, ## Rules and limits and ## Pitfalls. TopicTree adds the pointer if it is missing.
     The strictest route across the paths decides whether to commit and push, propose the change, or make a branch pr topictree/<id> for a pull request.
-    topictree checkin topics/garden.md --why 'Update the planting schedule'
+    topictree checkin pages/garden.md --why 'Update the planting schedule'
     fix <note id> [--set <key>=<value>]… [--test]
     Record a correction to a note.
     The correction. Its first line is the summary.
@@ -6623,19 +6661,19 @@ itemKeysJSON:
     replaced_by
 itemLine:
     (no date)
-     
-     (invalid)
-    checkbox
-     [
-    ]
-     (replaced)
-     (test)
+    entry
     (no topic)
-      
-    :
     record
     \n
-    …
+    ...
+     
+    [invalid]
+    checkbox
+    [
+    ]
+    [replaced]
+    [test]
+      
 itemNamed:
     page
 ixCommit:
@@ -6837,6 +6875,9 @@ launch.programBase:
 launchSetsPath:
     =
     PATH
+layout.heading:
+    \x1b[1m
+    \x1b[0m
 leakHistory:
     The history keeps the line: taking it out there is the user's decision.
 leakLine:
@@ -7601,18 +7642,17 @@ noTrailers:
     false
 noUpgradeProposal:
     no upgrade proposal %s waits on this machine; topictree status lists the one that does. Nothing written.
-nodeMarksText:
+nodeMarks:
       [
     ]
-      (was: 
-    )
-      (retired)
       [under 
       [no home: '
     ' is not in the tree]
       [no home]
       [also: 
       [names: 
+      [was: 
+      [retired]
 nodeNamed:
     '%s' is not in the store's tree; topictree topic list prints the tree.%s
     renamed
@@ -7660,27 +7700,6 @@ noteSilentStdin:
     topictree: note: stdin is open with nothing on it, so no text is read; pass </dev/null when there is no text, or the text through a quoted heredoc.\n
 noteStore:
     main
-nowBoxLines:
-      
-    - [ ] 
-      (
-    )
-nowLead:
-    (no id)
-    (no date)
-    - 
-      
-      page 
-     (closed)
-nowMarks:
-      [test]
-      [
-    ]
-      owner: 
-      recheck 
-     (due)
-      blocked by 
-     (closed)
 nowMatch.mark:
     (no topic)
     below
@@ -7692,6 +7711,10 @@ nowMatch.mark:
     [detail: 
     inherited
     [from 
+nowMovedBoxes:
+    first
+nowOwnerGroups:
+    , 
 nowPageLines:
      \t\n
     \n
@@ -7704,6 +7727,8 @@ nowPageText:
     old_as_of
       [old: as of %s, %d days]
     \n
+nowPlural:
+    s
 nowRowJSON:
     {"id":
     ,"text":
@@ -7729,8 +7754,30 @@ nowRowsJSON:
     [
     ,
     ]
-nowTopicText:
+nowSingleLine:
+    \n
+     
+nowTaskItem:
+    [test]
+    [closed]
+    [
+    ]
+    [owner: 
+    [recheck 
+    , due
+nowText.items:
     (no topic)
+    (no id)
+     
+      
+        
+    \n
+    blocked by 
+     (closed)
+    [ ] 
+nowText.section:
+    : none
+    %s (%d)
 numberClash.text:
     closed-cancelled
     closed-done
@@ -7978,9 +8025,6 @@ pageSets:
     it takes none on this kind
     --set %s: '%s' is not a key --set takes on a %s page; %s. Nothing written.
     --set %s is given twice, and %s takes one value. Nothing written.
-pageTemplate:
-    \nNo page for %s yet. A page holds only how things are now, in this shape:\n  # <Title>\n  %s%s%s\n  ## What it is\n  ## Current setup\n  ## Rules and limits\n  ## Pitfalls\nWrite it at %s, then run %s %s%s.md --why '<one line>'.\n
-    topictree checkin
 pageText:
     \n
 pageTopic:
@@ -8549,10 +8593,6 @@ printFindJSON:
     }
     ],"totals":
     ,"sync_stop":
-printFindText:
-    \n
-     \t
-        
 printFolders:
      (
     )
@@ -8728,11 +8768,8 @@ printTemplateDiff:
     %s
 printTree:
     %s takes no argument; topictree now <topic> shows one topic.
-    %s%s - %s%s\n
-      
-    %s%s: %s%s\n
     The store's tree has no values yet: %s holds none. A topic's home is a value of the tree; the user adds the first ones to that file.\n
-    %s - %s%s\n
+      
 priorSkillsChecked:
     /
     it holds no object
@@ -10060,23 +10097,23 @@ renderNowListJSON:
     ,"groups":[
     ]}
 renderNowListText:
-      
-    == %s (%d)\n
-    deferred
-    deferred (%d): topictree find --state deferred lists them.\n
-    deferred (%d)\n== recheck due (%d)\n
-    == not due (%d): topictree find --state deferred lists them.\n
-    %s (%d)\n
     first
+    deferred
+    deferred (%d): topictree find --state deferred
+    topic
     (no topic)
-    waiting
+    topic 
     ready
     ready to resume
     owner
+    owner 
     no_owner
-    (no owner)
+    no owner
     blocked
     blocked by an open item
+    due
+    recheck due
+    not due (%d): topictree find --state deferred
     No open tasks.
 renderNowTopicJSON:
     null
@@ -10139,29 +10176,33 @@ renderNowTopicJSON:
     },"reviews":[
     ],"page":
 renderNowTopicText:
-    == 
-    : 
-    \n
-    !! %s is replaced by both %s; ask the user which one holds.\n
-     and 
-    \nDecisions in force (%d):\n
-    - 
       
-      [newer than the page]
-      [test]
-      (amends 
+     
+    !! %s is replaced by both %s; ask the user which one holds.
+     and 
+    Decisions in force
+    [newer than the page]
+    (amends 
     )
-      amended by 
+    amended by 
     , 
-    \nOpen tasks (%d):\n
-    \nPages to review (%d):\n
+    [
+    ]
+    [review 
+    , due]
+    Open tasks
+    Pages to review
     none
     not_plain
-    \nnote: %v, so the page is not shown; tell the user.
+    \nnote: %s, so the page is not shown; tell the user.
     missing
-    \nPage %s (not checked in yet). The decisions above override it.\n
-    \nPage %s, checked in %s; since then %d decision(s) and %d note(s). The decisions above override it.\n
-    \nPage %s, checked in %s, shown with an edit that is not checked in; since then %d decision(s) and %d note(s). The decisions above override it.\n
+    Page none yet: write %s in the shape topictree help checkin shows, then run topictree checkin %s --why '<one line>'.
+    \nPage %s (not checked in yet; the decisions above override it)\n
+    , shown with an edit that is not checked in
+    \nPage %s (checked in %s%s; since then %d %s and %d %s; the decisions above override it)\n
+    decision
+    note
+    \n
     #
     Rules and limits
     Pitfalls
@@ -10169,11 +10210,13 @@ renderNowTopicText:
       [!! 
     ; each is marked [!! ...] below.\n
     ; %d of them are in the parts shown below, marked [!! ...]; read the others in the page.\n
-    !! %d line(s) of the page carry an "as of" date more than %d days old
+    lines carry
+    line carries
+    !! %d %s an "as of" date over %d days old
       [old: as of 
-    ; each is marked [old ...] below.
-    ; %d of them are in the parts shown below, marked [old ...]; read the others in the page.
-     Check those values where they are read before relying on them, then update the page and check it in.\n
+    , marked [old ...] below: check those values
+    ; %d of them are in the parts shown below, marked [old ...]; read the others in the page. Check those values
+     where they are read, then update the page and check it in.\n
     (The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)
 renewShortCommands:
     <command> … works in the primary store
@@ -10442,12 +10485,12 @@ runAll:
     --full
     cannot share the local commands file with the store checks: %v
     all
-    == store 
-     (primary)
-    %s, %s\n
+      [primary]
+    \n
+    store %s  %s
     =
     =1
-    \n== local commands
+    local commands
 runByAgent:
     TOPICTREE_JOB
 runInScratch:
@@ -11228,9 +11271,6 @@ storeHolds:
     list
     =
     TT_STALE=315360000
-    \n
-    : 
-     - 
 storeHost:
     github
 storeList:
@@ -11430,6 +11470,10 @@ templates:
     notes-tasks
     topics
     topic-pages
+terminalLayout:
+    NO_COLOR
+    dumb
+    TERM
 textKey:
     (text)
 textOnStdin:
@@ -11487,6 +11531,8 @@ topicKeys:
     also
     names
     related
+topicListHas:
+    \n
 topicOps:
     rename
     merge
@@ -11612,7 +11658,9 @@ unchangeable:
 unescapeLink:
     \\
 unknownName3:
-     Automatic sync is off for this store folder, so the remote was not asked; topictree sync takes in what it holds.
+     Automatic sync is off for this store folder, so the remote was not asked; 
+    topictree sync
+     takes in what it holds.
 unreadFolders3:
     /
     rec-not-plain
@@ -12205,7 +12253,8 @@ waitingNote:
     it
      commits on the remote are
     them
-    note: %s not taken in, because this store folder's own commits (%d) wait to be pushed; topictree sync, or the next write, takes %s in.
+    note: %s not taken in, because this store folder's own commits (%d) wait to be pushed; %s, or the next write, takes %s in.
+    topictree sync
 waitingOutcome:
     it
     them
@@ -12482,6 +12531,10 @@ worktreePush:
     Pushed %s (%s commit(s) beyond %s). Next: topictree pr create %s.
 worktreeWay:
     make the change in a worktree (topictree worktree add <name>), where the user's merge of the pull request confirms it
+wrap:
+    \t
+     
+    \n
 writeFinishToken:
     the system names no user config folder
     \n
@@ -12626,7 +12679,7 @@ check.go: bufio crypto/sha256 encoding/hex fmt go.yaml.in/yaml/v3 io os os/exec 
 cmdcheck.go: bytes encoding/json errors fmt io os os/exec path/filepath slices sort strconv strings time
 cmdconfirmed.go: fmt maps os path/filepath slices strings topictree/internal/atomicfile
 confirmswitch.go: fmt path/filepath topictree/internal/userconf
-cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io regexp strconv strings time unicode
+cmdfind.go: bytes encoding/json fmt golang.org/x/text/unicode/norm io regexp strconv strings time
 cmdkinds.go: fmt io strings unicode/utf8
 cmdlist.go: fmt maps path/filepath slices strconv strings unicode unicode/utf8
 cmdproposal.go: bytes crypto/rand crypto/sha256 encoding/gob encoding/hex encoding/json errors fmt maps os path/filepath reflect regexp runtime slices strconv strings
@@ -12663,7 +12716,7 @@ copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strin
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 now.go: os path/filepath sort strings time
 nowjson.go: errors fmt io strconv strings
-nowtext.go: fmt io strings
+nowtext.go: fmt io slices strings
 findwhere.go: fmt math/big regexp slices strings
 format3.go: fmt go.yaml.in/yaml/v3 io os path/filepath regexp sort strings
 git.go: fmt strings time topictree/internal/gitrun
@@ -12711,6 +12764,9 @@ store.go: crypto/sha256 encoding/hex fmt io sort strings
 stores.go: bytes crypto/sha256 encoding/hex encoding/json errors fmt os os/exec path/filepath regexp runtime slices sort strings time topictree/internal/atomicfile topictree/internal/userconf
 sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
+term.go: golang.org/x/term golang.org/x/text/width io os reflect strings sync unicode unicode/utf8
+term_other.go: os
+term_windows.go: golang.org/x/sys/windows os
 totals.go: fmt io math/big sort strconv strings time
 treecheck.go: fmt regexp sort strings topictree/internal/gitrun
 write.go: fmt golang.org/x/text/unicode/norm os path/filepath sort strings time
@@ -12808,7 +12864,7 @@ Show open tasks, or one topic's decisions, tasks and page.
 Options
   --json — Print one JSON document.
 
-Without a topic, tasks are grouped by state. With a topic, show its decisions in force and its open tasks.
+Without a topic, tasks are grouped by state. With a topic, show its decisions in force, open tasks and page. See the guide for the text layout.
 
 With --json, print it as one JSON document with a version; notes go to standard error, and a refusal prints no document.
 
@@ -12833,7 +12889,7 @@ Find records, pages, entries and checkboxes.
 Options
   --date <when> — Filter by day, inclusive day range (start..end), month, quarter or year.
   --part record|page|entry|checkbox (repeatable) — Include items of the specified parts.
-  --kind <kind> (repeatable) — Include items of the specified store kinds.
+  --kind <kind> (repeatable) — Include items of the specified store kinds. With --kind task, a task's entries appear as entry rows.
   --topic <node> — Match the node or its descendants via the main topic, also or detail.
   --state <state> — Match a store state or a category such as open or done.
   --where <filter> (repeatable) — Require every filter to match. Use key=value, key!=value, key:none or key:pending.
@@ -12841,8 +12897,10 @@ Options
   --sum <field> (repeatable) — Add overall and per-group totals for a declared number field.
   --all-words — Require every word to match the same item, including ids and task numbers.
   --json — Print one JSON document.
-  --text — Include the full text with each result.
+  --text — Include the full text with each result. The summary line shows at most 200 characters of text.
   --test — Show only records marked as written for testing.
+
+With no matches, text output says No items. and exits 0.
 
 A query of whole ids and task numbers lists the items they name and reports missing or ambiguous names on stderr.
 
@@ -13096,10 +13154,12 @@ Options
 
 Use for pages, topictree.yaml, list files, the commands file and the store's own files.
 
+A topic page holds only how things are now. Start with # <Title> and the topic pointer on the next line (> Read this page through topictree now <topic>: the decisions in force shown there override it.). Then use ## What it is, ## Current setup, ## Rules and limits and ## Pitfalls. TopicTree adds the pointer if it is missing.
+
 The strictest route across the paths decides whether to commit and push, propose the change, or make a branch pr topictree/<id> for a pull request.
 
 Examples
-  topictree checkin topics/garden.md --why 'Update the planting schedule'
+  topictree checkin pages/garden.md --why 'Update the planting schedule'
 
   topictree fix <note id> [--set <key>=<value>]… [--test]
 

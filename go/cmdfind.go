@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -444,7 +443,7 @@ func cmdFind(args []string) {
 		printFindJSON(std.out, items, totals, s, q.text, q.whereArgs)
 		return
 	}
-	printFindText(std.out, items, totals, q.text)
+	c.printFindText(std.out, items, totals, q.text)
 }
 
 // prepareWords selects the named items or prepares the all-words matcher.
@@ -546,73 +545,119 @@ func shownID(it *Item) string {
 	return it.Path + ":" + strconv.Itoa(it.Pos)
 }
 
-// itemLine is an item's line in find's text output: its date, kind and id,
-// its state where it has one (or the mark of an invalid entry or checkbox),
-// its main topic and the first line of its text: a page's title, an entry's
-// start line.
-func itemLine(it *Item) string {
+// itemLine holds the fixed columns and the free field ending in the item's id.
+func itemLine(it *Item, first, number string) []string {
 	date := it.Date
 	if date == "" {
 		date = "(no date)"
 	}
-	line := date + " " + it.Kind + " " + shownID(it)
-	switch {
-	case it.Invalid:
-		line += " (invalid)"
-	case (it.Todo || it.Part == "checkbox") && it.State != "":
-		line += " [" + it.State + "]"
-	}
-	if len(it.ReplacedBy) > 0 {
-		line += " (replaced)"
-	}
-	if it.Test {
-		line += " (test)"
+	kind := it.Kind
+	if it.Part == "entry" {
+		kind = "entry"
 	}
 	topic := shownTopic(it)
 	if topic == "" {
 		topic = "(no topic)"
 	}
-	line += "  " + topic + ":"
-	first := it.Head
 	if it.Part == "record" {
 		first, _, _ = strings.Cut(it.Text, "\n")
 	}
-	if first = strings.TrimSpace(plainLine(first)); first != "" {
-		if r := []rune(first); len(r) > maxShown {
-			first = string(r[:maxShown]) + "…"
-		}
-		line += " " + first
+	first = strings.TrimSpace(first)
+	if r := []rune(first); len(r) > maxShown {
+		first = string(r[:maxShown]) + "..."
 	}
-	return line
+	var rest []string
+	if title := strings.TrimSpace(number + " " + first); title != "" {
+		rest = append(rest, title)
+	}
+	switch {
+	case it.Invalid:
+		rest = append(rest, "[invalid]")
+	case (it.Todo || it.Part == "checkbox") && it.State != "":
+		rest = append(rest, "["+it.State+"]")
+	}
+	if len(it.ReplacedBy) > 0 {
+		rest = append(rest, "[replaced]")
+	}
+	if it.Test {
+		rest = append(rest, "[test]")
+	}
+	rest = append(rest, shownID(it))
+	return []string{escapeDisplayWithTabs(date), escapeDisplayWithTabs(kind), escapeDisplayWithTabs(topic), escapeDisplayWithTabs(strings.Join(rest, "  "))}
 }
 
-// plainLine gives one line of a record's text as find prints it: a control
-// character, which could steer a terminal, becomes a blank; a tab stays.
-func plainLine(l string) string {
-	return strings.Map(func(r rune) rune {
-		if r != '\t' && unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, l)
-}
-
-func printFindText(w io.Writer, items []*Item, totals *Totals, withText bool) {
-	for _, it := range items {
-		fmt.Fprintln(w, itemLine(it))
-		if withText && it.Text != "" {
-			for _, l := range strings.Split(it.Text, "\n") {
-				if l = strings.TrimRight(plainLine(l), " \t"); l == "" {
-					fmt.Fprintln(w)
-				} else {
-					fmt.Fprintln(w, "    "+l)
-				}
+// findEntryHead drops the original line's structural Markdown marker and the
+// first date capture, which supplies the item's date.
+func findEntryHead(line string, tmpl *lineTemplate, invalid bool) string {
+	holders, pattern := tmpl.holders, tmpl.full
+	if invalid {
+		holders, pattern = tmpl.leadHolders, tmpl.lead
+	}
+	match := pattern.FindStringSubmatchIndex(line)
+	if match == nil {
+		return line
+	}
+	prefix := 0
+	if m := reListItem.FindStringSubmatchIndex(line); m != nil {
+		prefix = m[5] // end of the list marker
+	} else if m := reHeadLine.FindStringSubmatchIndex(line); m != nil {
+		prefix = m[3] // end of the heading marker
+	}
+	// A marker inside a placeholder is content, including in title-first templates.
+	if len(match) > 2 && match[2] >= 0 && match[2] < prefix {
+		prefix = 0
+	}
+	for i, name := range holders {
+		if name == "date" {
+			start, end := match[2*i+2], match[2*i+3]
+			left, right := line[:start], line[end:]
+			if strings.HasPrefix(right, " ") || strings.HasPrefix(right, "\t") {
+				left = strings.TrimRight(left, " \t")
 			}
+			line = left + right
+			break
+		}
+	}
+	return strings.TrimSpace(line[prefix:])
+}
+
+func (c *Catalog) printFindText(w io.Writer, items []*Item, totals *Totals, withText bool) {
+	l := layoutOf(w)
+	if len(items) == 0 {
+		fmt.Fprintln(w, "No items.")
+		if totals != nil {
+			fmt.Fprintln(w)
 		}
 	}
 	if totals != nil {
-		fmt.Fprintln(w)
 		totals.printText(w)
+		if len(items) > 0 {
+			fmt.Fprintln(w)
+		}
+	}
+	rows := make([][]string, 0, len(items))
+	for _, it := range items {
+		first, number := it.Head, ""
+		if it.entryStart != nil {
+			first = findEntryHead(first, it.entryStart, it.Invalid)
+		}
+		if it.Todo {
+			number = numberOf(c.S, it.Page)
+		}
+		rows = append(rows, itemLine(it, first, number))
+	}
+	for i, line := range columns(rows) {
+		fmt.Fprintln(w, l.mainLine(line))
+		it := items[i]
+		if withText && it.Text != "" {
+			for _, l := range strings.Split(it.Text, "\n") {
+				if l = strings.TrimRight(l, " \t"); l == "" {
+					fmt.Fprintln(w)
+				} else {
+					fmt.Fprintln(w, "    "+escapeDisplayWithTabs(l))
+				}
+			}
+		}
 	}
 }
 
