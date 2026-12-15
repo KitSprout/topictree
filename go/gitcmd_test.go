@@ -366,7 +366,10 @@ func TestWtGitDirsRelative(t *testing.T) {
 		}
 	}
 	s := &State{gitDir: gd}
-	m := s.wtGitDirs()
+	m, err := s.wtGitDirs()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range []string{"x", "y"} {
 		if got := m[filepath.Join(dir, "W.worktrees", name)]; got != filepath.Join(gd, "worktrees", name) {
 			t.Errorf("worktree %s: record %q, want %q (map %v)", name, got, filepath.Join(gd, "worktrees", name), m)

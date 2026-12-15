@@ -32,24 +32,29 @@ type asideInfo struct {
 func (s *State) asideDir() string { return s.tt("aside") }
 
 func (s *State) asides() []*asideInfo {
-	as, _ := s.readAsides()
+	as, _, _ := s.readAsides()
 	return as
 }
 
-func (s *State) readAsides() ([]*asideInfo, error) {
+func (s *State) readAsides() ([]*asideInfo, []string, error) {
 	if s.gitDir == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	ents, err := readMetadataDir(s.asideDir())
 	var out []*asideInfo
+	var unread []string
 	for _, e := range ents {
 		n, parseErr := strconv.Atoi(e.Name())
-		if parseErr != nil || !e.IsDir() {
+		if parseErr != nil {
+			continue
+		}
+		if !e.IsDir() {
+			unread = append(unread, e.Name())
 			continue
 		}
 		b, readErr := os.ReadFile(filepath.Join(s.asideDir(), e.Name(), "info"))
 		if readErr != nil {
-			if err == nil {
+			if err == nil && !os.IsNotExist(readErr) {
 				err = readErr
 			}
 			continue
@@ -69,7 +74,7 @@ func (s *State) readAsides() ([]*asideInfo, error) {
 		out = append(out, a)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].n < out[j].n })
-	return out, err
+	return out, unread, err
 }
 
 func (s *State) saveAside(a *asideInfo) error {
@@ -96,18 +101,22 @@ func (s *State) dropAside(n int) {
 // asideNote lists what is set aside, as status shows it.
 func (s *State) asideNote(report *statusReport) {
 	const label = "set aside by topictree resolve"
-	as, err := s.readAsides()
-	if err != nil {
+	as, unread, err := s.readAsides()
+	if err != nil && len(unread) == 0 {
 		report.statusLine(statusWaiting, "redo", label+": unknown")
 	}
-	if len(as) == 0 {
-		return
-	}
-	rows := make([][]string, 0, len(as))
+	rows := make([][]string, 0, len(as)+len(unread))
 	for _, a := range as {
 		rows = append(rows, []string{strconv.Itoa(a.n), escapeDisplay(strings.Join(a.paths, ", ")), statusMade(a.made)})
 	}
-	report.statusHeading("redo", statusRows(rows), label+": %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)", len(as))
+	for _, name := range unread {
+		rows = append(rows, []string{name + ": unknown"})
+	}
+	if len(unread) > 0 {
+		report.statusHeading("redo", statusRows(rows), label+": unknown")
+	} else if len(rows) > 0 {
+		report.statusHeading("redo", statusRows(rows), label+": %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)", len(as))
+	}
 }
 
 // asideRedone runs after a write committed these paths: where one of them has

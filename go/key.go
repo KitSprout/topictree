@@ -61,6 +61,19 @@ func (s *State) keyDir() string { return s.copy + ".key" }
 
 func (s *State) keyFile() string { return filepath.Join(s.keyDir(), "id_ed25519") }
 
+func (s *State) statKeyFile() (os.FileInfo, error) {
+	dir := s.keyDir()
+	info, err := os.Stat(dir)
+	if err != nil {
+		return nil, err
+	}
+	// Windows can report a nested path as absent when its parent is a file.
+	if !info.IsDir() {
+		return nil, fmt.Errorf("%s is not a directory", dir)
+	}
+	return os.Stat(s.keyFile())
+}
+
 // shQuote quotes a path for the shell that git runs core.sshCommand with.
 func shQuote(p string) string {
 	return "'" + strings.ReplaceAll(filepath.ToSlash(p), "'", `'\''`) + "'"

@@ -714,7 +714,7 @@ func (s *State) statusCredential() string {
 }
 
 func (s *State) readStatusCredential() (string, error) {
-	fi, err := os.Stat(s.keyFile())
+	fi, err := s.statKeyFile()
 	if os.IsNotExist(err) {
 		return "", nil
 	}

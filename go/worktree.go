@@ -41,12 +41,9 @@ func (w wtree) gitDirArgs() []string {
 // folder's own records (<git folder>/worktrees/<id>/gitdir names <worktree>/.git;
 // with git's worktree.useRelativePaths, git 2.48 and later, the path is
 // relative to that record's own folder).
-func (s *State) wtGitDirs() map[string]string {
+func (s *State) wtGitDirs() (map[string]string, error) {
 	m := map[string]string{}
-	ents, err := os.ReadDir(filepath.Join(s.gitDir, "worktrees"))
-	if err != nil {
-		return m
-	}
+	ents, err := readMetadataDir(filepath.Join(s.gitDir, "worktrees"))
 	for _, e := range ents {
 		gd := filepath.Join(s.gitDir, "worktrees", e.Name())
 		b, err := os.ReadFile(filepath.Join(gd, "gitdir"))
@@ -62,7 +59,7 @@ func (s *State) wtGitDirs() map[string]string {
 		}
 		m[filepath.Clean(filepath.Dir(p))] = gd
 	}
-	return m
+	return m, err
 }
 
 // gitdirFor finds a worktree's git folder in those records, by its path as
@@ -124,7 +121,7 @@ func (s *State) readWorktrees() ([]wtree, error) {
 	}
 	var list []wtree
 	var cur *wtree
-	dirs := s.wtGitDirs()
+	dirs, dirsErr := s.wtGitDirs()
 	flush := func() {
 		// a batch's scratch worktree is the batch's own, never listed
 		if cur != nil && filepath.Clean(cur.path) != filepath.Clean(s.copy) && !within(cur.path, s.batchDir()) {
@@ -148,7 +145,7 @@ func (s *State) readWorktrees() ([]wtree, error) {
 		}
 	}
 	flush()
-	return list, nil
+	return list, dirsErr
 }
 
 func (s *State) wtName(path string) string {
@@ -370,7 +367,8 @@ func worktreeAdd(name string) {
 	if _, err := git("worktree", "add", "-q", "--no-track", "-b", branch, path, from); err != nil {
 		die("git could not make the worktree: %v", err)
 	}
-	w := wtree{path: path, name: name, branch: branch, linked: true, gitdir: gitdirFor(st.wtGitDirs(), path)}
+	dirs, _ := st.wtGitDirs()
+	w := wtree{path: path, name: name, branch: branch, linked: true, gitdir: gitdirFor(dirs, path)}
 	if w.gitdir == "" {
 		die("git made the worktree %s, but this store folder's git folder holds no record of it that topictree can read; tell the user (topictree worktree list shows it).", path)
 	}

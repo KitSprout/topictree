@@ -193,6 +193,47 @@ func TestStatusReadFailures(t *testing.T) {
 			}
 		})
 	}
+	t.Run("key folder", func(t *testing.T) {
+		s := &State{copy: dir}
+		replaceSource(t, s.keyDir(), true)
+		check(t, nil, "credential", false)
+		if _, err := s.readStatusCredential(); err == nil || err.Error() != s.keyDir()+" is not a directory" {
+			t.Errorf("want the error to name the key folder's type, got %v", err)
+		}
+	})
+	t.Run("numbered set-aside file", func(t *testing.T) {
+		s := &State{gitDir: filepath.Dir(meta)}
+		putUsageFile(t, filepath.Join(s.asideDir(), "1", "info"), "path first.md\n")
+		replaceSource(t, filepath.Join(s.asideDir(), "2"), true)
+		putUsageFile(t, filepath.Join(s.asideDir(), "3", "info"), "path third.md\n")
+		putUsageFile(t, filepath.Join(s.asideDir(), "not-a-number"), "ignored\n")
+		if err := os.Mkdir(filepath.Join(s.asideDir(), "4"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			for _, name := range []string{"4", "3", "1", "not-a-number"} {
+				if err := os.RemoveAll(filepath.Join(s.asideDir(), name)); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+		check(t, nil, "set aside by topictree resolve", true)
+		var report statusReport
+		s.asideNote(&report)
+		waiting := report.lines[statusWaiting]
+		if len(waiting) != 1 || !waiting[0].heading || waiting[0].group != "redo" {
+			t.Fatalf("want one waiting redo heading, got %+v", waiting)
+		}
+		details := strings.Join(waiting[0].details, "\n")
+		for _, row := range []string{"first.md", "third.md", "  2: unknown"} {
+			if !strings.Contains(details, row) {
+				t.Errorf("want %q in set-aside rows:\n%s", row, details)
+			}
+		}
+		if len(waiting[0].details) != 3 {
+			t.Errorf("want three set-aside rows:\n%s", details)
+		}
+	})
 	t.Run("skill template", func(t *testing.T) {
 		replaceSource(t, filepath.Join(dir, "skills", "topics.md"), false)
 		check(t, nil, "skills/topics.md", true)
@@ -272,6 +313,36 @@ func TestStatusReadFailures(t *testing.T) {
 			t.Errorf("status --json exit %d, want null fetch age:\n%s%s", code, out, errOut)
 		}
 	})
+}
+
+func TestStatusUnreadWorktrees(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	if err := os.Remove(filepath.Join(m.configDir(), "config")); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"TT_STORE_DIR=" + dir, "CLAUDE_CONFIG_DIR=" + filepath.Join(m.root, "absent")}
+	worktrees := filepath.Join(dir, ".git", "worktrees")
+	read := func(want, unwanted string) {
+		t.Helper()
+		out, errOut, code := m.run("", env, "status")
+		if code != 0 || !strings.Contains(out, want) || strings.Contains(out, unwanted) {
+			t.Errorf("status exit %d, want %q without %q:\n%s%s", code, want, unwanted, out, errOut)
+		}
+	}
+	read(wantNothingWaits, "worktrees:")
+	putUsageFile(t, worktrees, "a file in place of the worktrees directory\n")
+	read(wantNothingWaits+"\nworktrees: unknown\n", "branches with commits on no remote branch")
+	if err := os.Remove(worktrees); err != nil {
+		t.Fatal(err)
+	}
+	m.git("-C", dir, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "--no-verify", "--allow-empty", "-qm", "unshared")
+	m.git("-C", dir, "branch", "nas/kept")
+	m.git("-C", dir, "reset", "-q", "--hard", "HEAD^")
+	const kept = "branches with commits on no remote branch, in no worktree: "
+	read(kept+"1 ", "worktrees:")
+	putUsageFile(t, worktrees, "a file in place of the worktrees directory\n")
+	read(kept+"unknown\nworktrees: unknown\n", "  nas/kept")
 }
 
 func TestStatusPartialLeaks(t *testing.T) {
@@ -432,6 +503,8 @@ func TestStatusSkillNoticeKinds(t *testing.T) {
 func TestStatusBlessedCases(t *testing.T) {
 	// Call 6 waiting forms. This test reads the plain fixtures independently
 	// of how the report collects and orders its entries.
+	const pathStart = `(?:[A-Za-z]:)?[/\\]|<(?:run|store|program|user-config)>[/\\]`
+	const path = `(?:` + pathStart + `).+`
 	waiting := regexp.MustCompile(strings.Join([]string{
 		`^(upgrade proposal waiting:|proposals waiting for the user's confirmation:)`,
 		`^(commits not pushed:|pushes held back|branches with commits on no remote branch)`,
@@ -443,16 +516,18 @@ func TestStatusBlessedCases(t *testing.T) {
 		`^(store [^ ]+'s topictree.yaml now |the store folder's hooks run |credential: the folder's key .* not in use yet)`,
 		`^Claude Code: (?:left |skills differ )|: no template marker: base unknown,| is missing: base unknown,`,
 		`^short command [^ ]+: unknown$`,
-		`^short command [^ ]+: (?:missing from .+, and .+ on the PATH is another program, so init does not make it|.+ is a topictree of another version, and .+ on the PATH is another program, so init does not renew it); choose another with topictree init --(?:dir|store) .+ --cmd <word>$`,
-		`^short command [^ ]+: (?:missing from .+; |.+, not to this topictree; remove the link, then |.+ is another file, not topictree; move it away, then )topictree init --dir .+ makes it again(?: \(or .+ gives the store another\))?$`,
+		`^short command [^ ]+: (?:missing from .+, and .+ on the PATH is another program, so init does not make it|` + path + ` is a topictree of another version, and .+ on the PATH is another program, so init does not renew it); choose another with topictree init --(?:dir|store) .+ --cmd <word>$`,
+		`^short command [^ ]+: (?:missing from .+; |` + path + ` is a link to .+, not to this topictree; remove the link, then |` + path + ` is another file, not topictree; move it away, then )topictree init --dir .+ makes it again(?: \(or .+ gives the store another\))?$`,
 		`^short command [^ ]+: made in .+, which is not on the PATH; add .+ to PATH or use topictree$`,
-		`^short command [^ ]+: .+ is a topictree of another version; topictree init --dir .+ renews it$`,
+		`^short command [^ ]+: ` + path + ` is a topictree of another version; topictree init --dir .+ renews it$`,
 	}, "|"))
 	for _, tc := range []struct {
 		line string
 		want bool
 	}{
 		{"short command tt: tt runs /bin/choose another/tt from the PATH, another program, not the link in /links", false},
+		{"short command tt: tt runs /bin/tt from the PATH, another program, not the link in /links; choose another with topictree init --dir /store --cmd <word>", false},
+		{"short command tt: tt runs /bin/tt from the PATH, another program, not the link in /links/tt is a topictree of another version, and /bin/tt on the PATH is another program, so init does not renew it; choose another with topictree init --store work --cmd <word>", false},
 		{"short command tt: missing from /links, and /bin/choose another/tt on the PATH is another program, so init does not make it; topictree works without it", false},
 		{"short command ttp: missing from /links, and /bin/ttp on the PATH is another program, so init does not make it; choose another with topictree init --dir /store --host nas --cmd <word>", true},
 		{"short command ttp: /links/ttp is a topictree of another version, and /bin/ttp on the PATH is another program, so init does not renew it; choose another with topictree init --store work --cmd <word>", true},
