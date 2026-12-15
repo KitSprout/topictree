@@ -736,20 +736,20 @@ func changesList(args []string) {
 		bodies = bodies || hc.kind == "archive" || hc.kind == "append"
 		addOnly = addOnly || hc.kind == "add-only"
 	}
-	how := ""
+	say("%s.", countOf(len(list), "change"))
+	// One line per kind present, none for a kind that is absent.
 	if records {
-		how += " An unintended change of a record is put back with topictree repair <path>, the earlier content on stdin."
+		say("fix record: put an unintended change back with topictree repair <path>, the earlier content on stdin.")
 	}
 	if bodies {
-		how += " A body is put back by checking the earlier text in with topictree checkin <path>, which the user confirms, in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit."
+		say("fix body: check the earlier text in with topictree checkin <path>, which the user confirms, in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.")
 	}
 	if addOnly {
-		how += " A file of an add-only folder is put back by the user's own edit."
+		say("fix add-only: put the file back by the user's own edit.")
 	}
 	if tasks {
-		how += " A task closed without an entry gets its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin."
+		say("fix task: give it its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin.")
 	}
-	say("%s.%s", countOf(len(list), "change"), how)
 }
 
 // cmdScan is topictree scan [--json]: each place where a text on stdin meets

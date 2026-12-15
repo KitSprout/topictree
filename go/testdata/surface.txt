@@ -2630,12 +2630,12 @@ changesList:
     %s commit %s by %s: %s: %s
     ; put back since
     record
-     An unintended change of a record is put back with topictree repair <path>, the earlier content on stdin.
-     A body is put back by checking the earlier text in with topictree checkin <path>, which the user confirms, in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
-     A file of an add-only folder is put back by the user's own edit.
-     A task closed without an entry gets its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin.
-    %s.%s
+    %s.
     change
+    fix record: put an unintended change back with topictree repair <path>, the earlier content on stdin.
+    fix body: check the earlier text in with topictree checkin <path>, which the user confirms, in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit.
+    fix add-only: put the file back by the user's own edit.
+    fix task: give it its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin.
 chatAssistantVars:
     CODEX_THREAD_ID
 chatCannotStart:
