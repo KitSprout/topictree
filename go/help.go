@@ -104,8 +104,11 @@ var helpTable = []helpEntry{
 	},
 	{
 		Forms: []string{"settings"}, Group: helpRead, Exit: exitRead,
-		Summary:  "Show the store's kinds, fields, tree, states and paths.",
-		Notes:    []string{"For each folder, show its kind, write mode, route and the paths entry that declares it."},
+		Summary: "Show the store's kinds, fields, tree, states and paths.",
+		Notes: []string{
+			"For each folder, show its kind, write mode, route and the paths entry that declares it.",
+			"About this store comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.",
+		},
 		Examples: []string{"topictree settings"},
 	},
 	{
@@ -120,6 +123,7 @@ var helpTable = []helpEntry{
 		Options: []helpOption{{Name: "--json", Explain: "Print the store folder's status as JSON."}},
 		Notes: []string{
 			"Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, and a short command that is missing, another file, a link elsewhere or another program on the PATH.",
+			"A line that only states the normal value is left out; when nothing waits, status prints Nothing waits: and the kinds of work that could wait; --json holds the facts left out of the text.",
 		},
 		Examples: []string{"topictree status", "topictree status --json"},
 	},
@@ -621,7 +625,7 @@ const helpWriteExits = `0 done and pushed (also "Already: …", when nothing nee
 // The footers of the entries whose exits differ from their kind's.
 const (
 	helpGitExits     = `Exit 0 done: a read shown, a worktree commit committed on the worktree's branch and not pushed, a push or merge made; 1 refused or failed, with the reason on standard error; 3 only for a commit, push or pull in the store folder, which end as a write or a sync does: written here, push pending.`
-	helpConfirmExits = `Exit, for a confirmed write: ` + helpWriteExits + `. A confirmed user-defined command ends with that command's own exit status (127 when it cannot start); a confirmed upgrade ends 0 or 1. discard ends 0: the proposal is dropped and nothing is written.`
+	helpConfirmExits = `Exit, for a confirmed write: ` + helpWriteExits + `. A confirmed user-defined command ends with that command's own exit status (127 when it cannot start), but a user-defined command's proposal refused before it runs (its entry, launch or files changed since it was proposed) ends 1; a confirmed upgrade ends 0 or 1. discard ends 0: the proposal is dropped and nothing is written.`
 	helpSyncExits    = `Exit 0 done and pushed; 1 stopped, with nothing waiting to be pushed (the reason on standard error); 3 commits wait to be pushed.`
 	helpInitExits    = `Exit 0 done; 1 refused or failed, with the reason on standard error; 3 written here, a push from the store folder not working yet.`
 	helpKeyExits     = `Exit 0 done; 1 refused or failed, with the reason on standard error; 3 the key waits to be added on GitHub, or was added without write access.`

@@ -3,6 +3,9 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -104,7 +107,7 @@ func checkStatusSkillGroup(t *testing.T, dir, prefix string) {
 	var report statusReport
 	report.skillNotices(dir)
 	for _, entry := range report.lines[statusWaiting] {
-		if strings.HasPrefix(entry.text, prefix) && entry.group == "set up" {
+		if strings.HasPrefix(entry.text, prefix) && entry.group == groupSetUp {
 			return
 		}
 	}
@@ -221,7 +224,7 @@ func TestStatusReadFailures(t *testing.T) {
 		var report statusReport
 		s.asideNote(&report)
 		waiting := report.lines[statusWaiting]
-		if len(waiting) != 1 || !waiting[0].heading || waiting[0].group != "redo" {
+		if len(waiting) != 1 || !waiting[0].heading || waiting[0].group != groupRedo {
 			t.Fatalf("want one waiting redo heading, got %+v", waiting)
 		}
 		details := strings.Join(waiting[0].details, "\n")
@@ -474,10 +477,10 @@ func TestStatusPartialLeaks(t *testing.T) {
 	}
 	putUsageFile(t, st.tt("alerts"), alerts.String())
 	var report statusReport
-	report.statusLine(statusAlways, "", "topictree")
+	report.statusLine(statusAlways, noGroup, "topictree")
 	st.leaksNote(&report)
 	waiting := report.lines[statusWaiting]
-	if len(waiting) != 1 || !waiting[0].heading || waiting[0].group != "repair" {
+	if len(waiting) != 1 || !waiting[0].heading || waiting[0].group != groupRepair {
 		t.Errorf("want one waiting repair heading, got %+v", waiting)
 	}
 	var out strings.Builder
@@ -556,34 +559,37 @@ func TestStatusKinds(t *testing.T) {
 		waiting = "commits not pushed: unknown"
 	)
 	var report statusReport
-	report.statusLine(statusInforming, "", "%s", info)
-	report.statusLine(statusSide, "", "%s", side)
-	report.statusLine(statusAlways, "", "%s", header)
+	report.statusLine(statusInforming, noGroup, "%s", info)
+	report.statusLine(statusSide, noGroup, "%s", side)
+	report.statusLine(statusAlways, noGroup, "%s", header)
 	var out strings.Builder
 	report.print(&out)
 	if want := header + "\n" + wantNothingWaits + "\n" + side + "\n" + info + "\n"; out.String() != want {
 		t.Errorf("status = %q, want %q", out.String(), want)
 	}
 	out.Reset()
-	report.statusLine(statusWaiting, "push", "%s", waiting)
+	report.statusLine(statusWaiting, groupPush, "%s", waiting)
 	report.print(&out)
 	if want := header + "\n" + waiting + "\n" + side + "\n" + info + "\n"; out.String() != want {
 		t.Errorf("status = %q, want %q", out.String(), want)
 	}
 
-	for _, tc := range []struct{ text, group string }{
-		{"stopped, conflict in pages/x: stopped, the remote's data is in format 9", "take in"},
-		{"stopped, the remote's data is in format 9; update topictree", "update"},
-		{"stopped by the check before the push", "push"},
+	for _, tc := range []struct {
+		text  string
+		group statusGroup
+	}{
+		{"stopped, conflict in pages/x: stopped, the remote's data is in format 9", groupTakeIn},
+		{"stopped, the remote's data is in format 9; update topictree", groupUpdate},
+		{"stopped by the check before the push", groupPush},
 	} {
-		t.Run(tc.group, func(t *testing.T) {
+		t.Run(tc.group.word, func(t *testing.T) {
 			m := newUsageMachine(t)
 			dir := statusJSONStore(t, head3+folders3, nil)
 			m.git("init", "-q", "-b", "main", dir)
 			state, reason := stopKind(tc.text)
 			putUsageFile(t, st.tt("sync-stop"), "since: today\nstate: "+state+"\nreason: "+reason+"\noutcome: "+tc.text+"\n")
 			var r statusReport
-			r.statusLine(statusAlways, "", "%s", header)
+			r.statusLine(statusAlways, noGroup, "%s", header)
 			st.stopStatus(&r)
 			lines := r.lines[statusWaiting]
 			if len(lines) != 1 || lines[0].group != tc.group || !strings.Contains(lines[0].text, tc.text) {
@@ -595,6 +601,63 @@ func TestStatusKinds(t *testing.T) {
 				t.Errorf("status claims nothing waits:\n%s", out.String())
 			}
 		})
+	}
+}
+
+// Every group a waiting status line or heading can carry is one of
+// waitingGroups, and each is a word or phrase of the Nothing waits sentence,
+// which is built from that list.
+func TestStatusWaitingGroupsInVerdict(t *testing.T) {
+	if nothingWaits != wantNothingWaits {
+		t.Fatalf("nothingWaits = %q, want %q", nothingWaits, wantNothingWaits)
+	}
+	seen := map[string]bool{}
+	for _, g := range waitingGroups {
+		if g.word == "" || seen[g.word] {
+			t.Errorf("group %q is empty or listed twice", g.word)
+		}
+		seen[g.word] = true
+		if !strings.Contains(nothingWaits, " "+g.word) {
+			t.Errorf("group %q is not in %q", g.word, nothingWaits)
+		}
+	}
+	// No call site can name a group outside the list: a string literal does not
+	// convert to statusGroup, and the only literals of that type are the list's.
+	fset := token.NewFileSet()
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	literals := 0
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, f, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			if c, ok := n.(*ast.CompositeLit); ok {
+				if id, ok := c.Type.(*ast.Ident); ok && id.Name == "statusGroup" {
+					literals++
+				}
+			}
+			return true
+		})
+	}
+	if literals != len(waitingGroups) {
+		t.Errorf("%d statusGroup literals in the program, want the %d of waitingGroups", literals, len(waitingGroups))
+	}
+}
+
+// A waiting line is kept even with no group, so that a mistake in a call
+// site can never turn into a Nothing waits verdict or a failed status.
+func TestStatusWaitingLineWithoutGroupStillWaits(t *testing.T) {
+	var r statusReport
+	r.statusLine(statusWaiting, noGroup, "x")
+	if len(r.lines[statusWaiting]) != 1 {
+		t.Errorf("a waiting line without a group was dropped: %v", r.lines[statusWaiting])
 	}
 }
 

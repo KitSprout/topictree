@@ -438,9 +438,9 @@ func upgradeProposalStatus(id string) {
 func upgradeWaitingNote(report *statusReport) {
 	p, err := readWaitingUpgrade()
 	if err != nil {
-		report.statusLine(statusWaiting, "confirm", "upgrade proposal waiting: unknown")
+		report.statusLine(statusWaiting, groupConfirm, "upgrade proposal waiting: unknown")
 	}
 	if p != nil {
-		report.statusLine(statusWaiting, "confirm", "upgrade proposal waiting: %s (%s, %s); topictree status %s shows it", p.ID, p.text(), p.madeLine(true), p.ID)
+		report.statusLine(statusWaiting, groupConfirm, "upgrade proposal waiting: %s (%s, %s); topictree status %s shows it", p.ID, p.text(), p.madeLine(true), p.ID)
 	}
 }

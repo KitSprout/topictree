@@ -104,7 +104,7 @@ func (s *State) prNote(report *statusReport, bs []*prBranchInfo, err error) {
 	}
 	label := hw("pull-request branches waiting for the user's merge")
 	if err != nil {
-		report.statusLine(statusWaiting, "merge", "%s: unknown", label)
+		report.statusLine(statusWaiting, groupMerge, "%s: unknown", label)
 	}
 	if len(bs) == 0 {
 		return
@@ -117,7 +117,7 @@ func (s *State) prNote(report *statusReport, bs []*prBranchInfo, err error) {
 		}
 		rows = append(rows, []string{prPrefix + p.id, escapeDisplay(strings.Join(p.paths, ", ")), statusMade(p.made) + "; " + pushed})
 	}
-	report.statusHeading("merge", statusRows(rows), label+": %d ("+hw("topictree pr drop <branch> forgets one whose pull request was merged another way or closed")+")", len(bs))
+	report.statusHeading(groupMerge, statusRows(rows), label+": %d ("+hw("topictree pr drop <branch> forgets one whose pull request was merged another way or closed")+")", len(bs))
 }
 
 // pushPR pushes a pr write's branch; it says why it could not.

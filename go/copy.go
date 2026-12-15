@@ -616,7 +616,7 @@ func (s *State) leaksNote(report *statusReport) {
 	b, err := os.ReadFile(s.tt("alerts"))
 	if err != nil {
 		if !os.IsNotExist(err) {
-			report.statusLine(statusWaiting, "repair", "leaks that arrived and are still in the files: unknown")
+			report.statusLine(statusWaiting, groupRepair, "leaks that arrived and are still in the files: unknown")
 		}
 		return
 	}
@@ -640,9 +640,9 @@ func (s *State) leaksNote(report *statusReport) {
 		}
 	}
 	if unread {
-		report.statusHeading("repair", lines, "leaks that arrived and are still in the files: unknown")
+		report.statusHeading(groupRepair, lines, "leaks that arrived and are still in the files: unknown")
 	} else if len(lines) > 0 {
-		report.statusHeading("repair", lines, "leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)", len(lines))
+		report.statusHeading(groupRepair, lines, "leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)", len(lines))
 	}
 }
 

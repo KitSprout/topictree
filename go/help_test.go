@@ -671,7 +671,7 @@ func TestHelpOwnFooters(t *testing.T) {
 	want := map[string][]string{
 		"git": {"Exit 0 done: a read shown, a worktree commit committed on the worktree's branch and not pushed, a push or merge made",
 			"3 only for a commit, push or pull in the store folder, which end as a write or a sync does: written here, push pending"},
-		"confirm": {helpWriteExits, "A confirmed user-defined command ends with that command's own exit status (127 when it cannot start)",
+		"confirm": {helpWriteExits, "A confirmed user-defined command ends with that command's own exit status (127 when it cannot start), but a user-defined command's proposal refused before it runs (its entry, launch or files changed since it was proposed) ends 1",
 			"a confirmed upgrade ends 0 or 1", "discard ends 0: the proposal is dropped and nothing is written"},
 		"sync":      {"0 done and pushed", "1 stopped, with nothing waiting to be pushed (the reason on standard error)", "3 commits wait to be pushed"},
 		"init":      {"3 written here, a push from the store folder not working yet"},

@@ -740,16 +740,16 @@ func changesList(args []string) {
 	say("%s.", countOf(len(list), "change"))
 	// One line per kind present, none for a kind that is absent.
 	if records {
-		say("fix record: an assistant puts an unintended change back with topictree repair <path>, the earlier content on stdin.")
+		say("fix record: topictree repair <path>, the earlier content on stdin, puts an unintended change back.")
 	}
 	if bodies {
-		say("fix body: an assistant checks the earlier text in with topictree checkin <path>, which the user confirms, or in a worktree (topictree worktree add <name>), for a pull request the user merges; or the user puts it back by their own edit.")
+		say("fix body: topictree checkin <path>, which the user confirms, or a worktree (topictree worktree add <name>), for a pull request the user merges, checks the earlier text in; the user's own edit also puts it back.")
 	}
 	if addOnly {
-		say("fix add-only: only the user's own edit puts the file back; an assistant tells the user.")
+		say("fix add-only: only the user's own edit puts the file back; an assistant tells the user rather than editing it.")
 	}
 	if tasks {
-		say("fix task: an assistant gives the task its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin.")
+		say("fix task: topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin, gives the task its closing entry.")
 	}
 }
 

@@ -137,7 +137,8 @@ func TestHelpUserCommand(t *testing.T) {
 ` + commandEntry("inspect", "Inspect pages")
 	commandListStore(t, contents, contents)
 	want := `Repository commands from disk, disk differences relative to HEAD
-Usage: topictree publish [--dry-run] <target>
+Usage
+  topictree publish [--dry-run] <target>
 
 Build the pages
 
@@ -145,28 +146,57 @@ Build the pages
   Read the targets file first.
 
 Arguments
-  target (required) — destination
-  --dry-run — preview
+  target (required)  destination
+  --dry-run          preview
 
 Examples
-  topictree publish blog — publish the blog
+  topictree publish blog  publish the blog
   topictree publish --dry-run blog
 
 File: repository commands.yaml
 Ask: true
-OS: all
 `
 	wantCommandOutput(t, want, "help", "publish")
 	wantCommandOutput(t, want, "commands", "publish")
 	wantCommandOutput(t, `Repository commands from disk, disk differences relative to HEAD
-Usage: topictree inspect [args…]
+Usage
+  topictree inspect [args…]
 
 Inspect pages
 
 File: repository commands.yaml
-Ask: false
-OS: all
 `, "help", "inspect")
+
+	// On a terminal: headings bold, prose wrapped at the window's width (at
+	// most 100), rows in columns by cells, examples whole.
+	for _, width := range []int{40, 80} {
+		for _, bold := range []bool{false, true} {
+			t.Run(fmt.Sprintf("width_%d/bold_%t", width, bold), func(t *testing.T) {
+				got := captureCommandLayout(t, layout{on: true, width: width, bold: bold}, "help", "publish")
+				for _, h := range []string{"Usage", "Arguments", "Examples"} {
+					styled := h
+					if bold {
+						styled = "\x1b[1m" + h + "\x1b[0m"
+					}
+					if !strings.Contains(got, "\n"+styled+"\n") && !strings.HasPrefix(got, styled+"\n") {
+						t.Errorf("no %q heading (bold %t) in:\n%s", h, bold, got)
+					}
+				}
+				if strings.Contains(got, "—") || strings.Contains(got, "OS:") || strings.Contains(got, "Ask: false") {
+					t.Errorf("dash or default line in:\n%s", got)
+				}
+				for _, line := range strings.Split(got, "\n") {
+					plain := strings.NewReplacer("\x1b[1m", "", "\x1b[0m", "").Replace(line)
+					if cells(plain) > width && !strings.HasPrefix(plain, "  topictree ") && !strings.HasPrefix(plain, "Repository commands from ") {
+						t.Errorf("line of %d cells at width %d: %q", cells(plain), width, plain)
+					}
+				}
+				if !strings.Contains(got, "  topictree publish blog") || !strings.Contains(got, "  topictree publish --dry-run blog\n") {
+					t.Errorf("examples not whole in:\n%s", got)
+				}
+			})
+		}
+	}
 }
 
 func TestHelpUserCommandStore(t *testing.T) {
@@ -207,7 +237,7 @@ func TestHelpUserCommandStore(t *testing.T) {
 					chosenCache, printStore = nil, ""
 					got := captureCommandOutput(t, word, append([]string{tc.entry}, options...)...)
 					invocation := "topictree " + tc.entry + " --store " + wantStore
-					if !strings.Contains(got, "Usage: "+invocation+tc.tail+"\n") {
+					if !strings.Contains(got, "Usage\n  "+invocation+tc.tail+"\n") {
 						t.Errorf("%s %s has no qualified usage:\n%s", word, tc.entry, got)
 					}
 					if tc.entry == "publish" && !strings.Contains(got, "  "+invocation+" -- blog\n") {
@@ -245,7 +275,7 @@ func TestEscapeDisplay(t *testing.T) {
 	}{
 		{"commands", nil, []string{`\x1b[31m \u009b31m \u202e \u2066 中文`, `bad\u202e`}},
 		{"help", []string{"probe"}, []string{`\x1b[31m \u009b31m \u202e \u2066 中文`, "  first\n" + `  second \t \r \a \u200f`,
-			`probe \u202d[args]`, `item\u2067 — target\x1b`, `probe \u2069 — label\u061c`}},
+			`probe \u202d[args]`, `item\u2067  target\x1b`, `probe \u2069  label\u061c`}},
 	} {
 		got := captureCommandOutput(t, call.word, call.args...)
 		if strings.ContainsAny(got, "\x1b\u009b\u202d\u202e\u2066\u2067\u2069\u200f\u061c\t\r\a") {

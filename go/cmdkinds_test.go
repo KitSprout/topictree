@@ -117,7 +117,7 @@ func TestSettingsFileRowRoutes(t *testing.T) {
 					row = ln
 				}
 			}
-			if f := strings.Fields(row); strings.Join(f[1:], " ") != c.route && !strings.HasSuffix(row, c.route) {
+			if f := strings.Fields(row); strings.Join(f[1:], " ") != c.route {
 				t.Errorf("the row is %q, want the route %q", row, c.route)
 			}
 			if strings.Contains(row, "settings") {

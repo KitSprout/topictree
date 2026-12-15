@@ -2,5 +2,5 @@
 2026-11-15 commit <commit> by other@example.invalid: records/2026-11/11/20261111-090000-nas-d001.md: a record changed by hand (+1 -1 lines)
 2026-11-15 commit <commit> by owner@example.com: records/2026-11/10/20261110-090200-nas-a003.md: a record removed by hand (+0 -9 lines)
 3 changes.
-fix record: an assistant puts an unintended change back with topictree repair <path>, the earlier content on stdin.
-fix body: an assistant checks the earlier text in with topictree checkin <path>, which the user confirms, or in a worktree (topictree worktree add <name>), for a pull request the user merges; or the user puts it back by their own edit.
+fix record: topictree repair <path>, the earlier content on stdin, puts an unintended change back.
+fix body: topictree checkin <path>, which the user confirms, or a worktree (topictree worktree add <name>), for a pull request the user merges, checks the earlier text in; the user's own edit also puts it back.

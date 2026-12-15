@@ -876,7 +876,7 @@ func (s *State) proposalsNote(report *statusReport) {
 	const label = "proposals waiting for the user's confirmation"
 	ps, err := s.readProposals()
 	if err != nil {
-		report.statusLine(statusWaiting, "confirm", label+": unknown")
+		report.statusLine(statusWaiting, groupConfirm, label+": unknown")
 	}
 	if len(ps) == 0 {
 		return
@@ -892,7 +892,7 @@ func (s *State) proposalsNote(report *statusReport) {
 		}
 		rows = append(rows, []string{p.id, escapeDisplay(strings.Join(once(p.paths), ", ")), escapeDisplay(shellWords(p.args)), made})
 	}
-	report.statusHeading("confirm", statusRows(rows), label+": %d (topictree status <id> shows one, with the command that confirms it)", len(ps))
+	report.statusHeading(groupConfirm, statusRows(rows), label+": %d (topictree status <id> shows one, with the command that confirms it)", len(ps))
 }
 
 // normalizedNote says, beside a changed file's name, that the write also

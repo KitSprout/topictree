@@ -476,7 +476,6 @@ State.asideDir:
     aside
 State.asideNote:
     set aside by topictree resolve
-    redo
     : unknown
     , 
     : %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)
@@ -780,7 +779,6 @@ State.lastSeen:
     remote-seen
 State.leaksNote:
     alerts
-    repair
     leaks that arrived and are still in the files: unknown
     \n
     \t
@@ -964,7 +962,6 @@ State.prDir:
     pr
 State.prNote:
     pull-request branches waiting for the user's merge
-    merge
     %s: unknown
     pushed
     NOT pushed yet; topictree sync pushes it
@@ -1008,7 +1005,6 @@ State.proposalID:
     p
 State.proposalsNote:
     proposals waiting for the user's confirmation
-    confirm
     : unknown
     , by the job 
     , 
@@ -1209,7 +1205,6 @@ State.recover:
     --ignore-unmatch
     note: committed %s, left by an interrupted call
 State.recoveryStatus:
-    resume
     an interrupted write waits to be repaired by the next write: unknown
     an interrupted write waits to be repaired by the next write: %s
     placing
@@ -1268,7 +1263,6 @@ State.remoteStatus:
     get-url
     origin
     remote: none
-    push
     remote: unknown
     automatic sync: unknown
     automatic sync: off (writes stay in this store folder; topictree sync pushes them)
@@ -1494,13 +1488,10 @@ State.statusFiles:
     excluded
     refused
 State.stopStatus:
-    take in
     behind the remote: unknown
     held back
-    push
     pushes held back since %s: %s
     newer format
-    update
     behind the remote since %s: %s
     %s: nothing of it is taken in until topictree is updated
     waiting
@@ -2632,10 +2623,10 @@ changesList:
     record
     %s.
     change
-    fix record: an assistant puts an unintended change back with topictree repair <path>, the earlier content on stdin.
-    fix body: an assistant checks the earlier text in with topictree checkin <path>, which the user confirms, or in a worktree (topictree worktree add <name>), for a pull request the user merges; or the user puts it back by their own edit.
-    fix add-only: only the user's own edit puts the file back; an assistant tells the user.
-    fix task: an assistant gives the task its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin.
+    fix record: topictree repair <path>, the earlier content on stdin, puts an unintended change back.
+    fix body: topictree checkin <path>, which the user confirms, or a worktree (topictree worktree add <name>), for a pull request the user merges, checks the earlier text in; the user's own edit also puts it back.
+    fix add-only: only the user's own edit puts the file back; an assistant tells the user rather than editing it.
+    fix task: topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin, gives the task its closing entry.
 chatAssistantVars:
     CODEX_THREAD_ID
 chatCannotStart:
@@ -3526,19 +3517,15 @@ cmdStatus:
     repository commands: unknown
     usage log: unknown
     usage log: off
-    set up
     binary-version
     the store folder's hooks run topictree %s, not this call's %s (a session started before an update or after a rollback keeps the newer one); topictree init installs this call's version
     the store folder's hooks run topictree: unknown
-    repair
     record files not written by topictree: unknown
       
     record files not written by topictree (never committed by it):
-    check in
     files not checked in: unknown
     files not checked in: %s (yours: topictree checkin <path>…; another's: tell the user)
     , 
-    tell the user of
     files changed in the store folder where the route is refused: %s (only the user changes them; tell the user)
     diff
     --cached
@@ -5467,6 +5454,28 @@ glabDropped:
 gone2TopKeys:
     lists
     todo
+groupCheckIn:
+    check in
+groupConfirm:
+    confirm
+groupMerge:
+    merge
+groupPush:
+    push
+groupRedo:
+    redo
+groupRepair:
+    repair
+groupResume:
+    resume
+groupSetUp:
+    set up
+groupTakeIn:
+    take in
+groupTellUser:
+    tell the user of
+groupUpdate:
+    update
 handBreak:
     decision
     also
@@ -5682,7 +5691,7 @@ helpCommandSummary:
     %s
 helpConfirmExits:
     Exit, for a confirmed write: 
-    . A confirmed user-defined command ends with that command's own exit status (127 when it cannot start); a confirmed upgrade ends 0 or 1. discard ends 0: the proposal is dropped and nothing is written.
+    . A confirmed user-defined command ends with that command's own exit status (127 when it cannot start), but a user-defined command's proposal refused before it runs (its entry, launch or files changed since it was proposed) ends 1; a confirmed upgrade ends 0 or 1. discard ends 0: the proposal is dropped and nothing is written.
 helpDay:
     --date
     <yyyy>-<mm>-<dd>
@@ -5861,6 +5870,7 @@ helpTable:
     settings
     Show the store's kinds, fields, tree, states and paths.
     For each folder, show its kind, write mode, route and the paths entry that declares it.
+    About this store comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.
     topictree settings
     rules
     Show the store's rules for assistants and its about lines.
@@ -5871,6 +5881,7 @@ helpTable:
     Show the store folder's state or one proposal.
     Print the store folder's status as JSON.
     Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, and a short command that is missing, another file, a link elsewhere or another program on the PATH.
+    A line that only states the normal value is left out; when nothing waits, status prints Nothing waits: and the kinds of work that could wait; --json holds the facts left out of the text.
     topictree status
     topictree status --json
     commands [<word>]
@@ -6267,19 +6278,17 @@ helpUpgradeExits:
 helpUserCommand:
     %s %s %s%s
      [args…]
-    Usage: topictree %s
-    %s
     \n
-      %s
-    \nArguments\n
-     (required)
-      %s — %s
-    \nExamples\n
+    Usage
       topictree 
-     — 
+      
+    Arguments
+     (required)
+    Examples
+    topictree 
     File: %s %s
-    Ask: %t\n
-    OS: %s
+    Ask: true\n
+    OS: 
 helpWT:
     -w|--worktree
     <worktree>
@@ -7808,8 +7817,11 @@ noteSilentStdin:
     topictree: note: stdin is open with nothing on it, so no text is read; pass </dev/null when there is no text, or the text through a quoted heredoc.\n
 noteStore:
     main
-nothingWaits:
-    Nothing waits: nothing to confirm, push, merge, take in, update, check in, tell the user of, resume, redo, repair or set up.
+nothingWaitsSentence:
+    Nothing waits: nothing to 
+    , 
+     or 
+    .
 nowMatch.mark:
     (no topic)
     below
@@ -10933,7 +10945,6 @@ shortCmdLines:
      --host 
      (or 
      --cmd <word> gives the store another)
-    set up
     short command %s: unknown
     %s
     short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; topictree works without it
@@ -11307,7 +11318,6 @@ statusMade:
     2006-01-02T15:04
     made unknown
 statusReport.skillNotices:
-    set up
     %s
 statusRows:
       
@@ -12098,7 +12108,6 @@ upgradeVersion:
     topictree %s is newer than the latest release, %s; nothing to upgrade.
     topictree %s is the latest; nothing to upgrade.
 upgradeWaitingNote:
-    confirm
     upgrade proposal waiting: unknown
     upgrade proposal waiting: %s (%s, %s); topictree status %s shows it
 usableSettings:
@@ -13101,6 +13110,8 @@ Show the store's kinds, fields, tree, states and paths.
 
 For each folder, show its kind, write mode, route and the paths entry that declares it.
 
+About this store comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.
+
 Examples
   topictree settings
 
@@ -13123,6 +13134,8 @@ Options
   --json  Print the store folder's status as JSON.
 
 Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, and a short command that is missing, another file, a link elsewhere or another program on the PATH.
+
+A line that only states the normal value is left out; when nothing waits, status prints Nothing waits: and the kinds of work that could wait; --json holds the facts left out of the text.
 
 Examples
   topictree status
@@ -13954,7 +13967,7 @@ write: Exit 0 done and pushed (also "Already: …", when nothing needed writing)
 check: Exit 0 nothing found; 1 something found, listed above, or the call refused, with the reason on standard error.
 setup: Exit 0 done; 1 refused or failed, with the reason on standard error.
 chat: Exit: chat ends with the program's exit status; when it refuses, 1.
-confirm <id> '<text>': Exit, for a confirmed write: 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it). A confirmed user-defined command ends with that command's own exit status (127 when it cannot start); a confirmed upgrade ends 0 or 1. discard ends 0: the proposal is dropped and nothing is written.
+confirm <id> '<text>': Exit, for a confirmed write: 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it). A confirmed user-defined command ends with that command's own exit status (127 when it cannot start), but a user-defined command's proposal refused before it runs (its entry, launch or files changed since it was proposed) ends 1; a confirmed upgrade ends 0 or 1. discard ends 0: the proposal is dropped and nothing is written.
 sync: Exit 0 done and pushed; 1 stopped, with nothing waiting to be pushed (the reason on standard error); 3 commits wait to be pushed.
 init [--dir <folder>] --host <name> [--remote <url>] [--branch <name>] [--name <store name>] [--owner <e-mail>]… [--timezone <zone>] [--primary] [--cmd <word>]: Exit 0 done; 1 refused or failed, with the reason on standard error; 3 written here, a push from the store folder not working yet.
 upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]: Exit 0 done; 1 refused or failed, or, from an assistant's shell or a job, kept as a proposal, with the reason on standard error.

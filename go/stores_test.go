@@ -302,7 +302,7 @@ func TestInitRenewsAStaleShortCommand(t *testing.T) {
 	var report statusReport
 	shortCmdLines(&report, "nas")
 	lines := report.lines[statusWaiting]
-	if len(lines) != 1 || lines[0].group != "set up" || !strings.Contains(lines[0].text, "renews") {
+	if len(lines) != 1 || lines[0].group != groupSetUp || !strings.Contains(lines[0].text, "renews") {
 		t.Errorf("status lines: %+v", lines)
 	}
 	resetStoreChoice(t)
@@ -604,7 +604,7 @@ func TestStaleStatusShadowed(t *testing.T) {
 	if len(info) != 1 || !strings.Contains(info[0].text, "is a topictree of another version, and "+tt+" on the PATH is another program, so init does not renew it; topictree works without it") {
 		t.Errorf("tt informing line: %+v", info)
 	}
-	if len(waiting) != 1 || waiting[0].group != "set up" || !strings.Contains(waiting[0].text, "is a topictree of another version, and "+ttm+" on the PATH is another program, so init does not renew it; choose another with topictree init --store main --cmd <word>") {
+	if len(waiting) != 1 || waiting[0].group != groupSetUp || !strings.Contains(waiting[0].text, "is a topictree of another version, and "+ttm+" on the PATH is another program, so init does not renew it; choose another with topictree init --store main --cmd <word>") {
 		t.Errorf("ttm setup line: %+v", waiting)
 	}
 }

@@ -535,7 +535,7 @@ func (s *State) keptBranchesNote(report *statusReport, worktrees []wtree, worktr
 	const label = "branches with commits on no remote branch, in no worktree"
 	out, err := git("for-each-ref", "--format=%(refname:short)", "refs/heads/")
 	if err != nil {
-		report.statusLine(statusWaiting, "push", label+": unknown")
+		report.statusLine(statusWaiting, groupPush, label+": unknown")
 		return
 	}
 	held := map[string]bool{s.branch: true}
@@ -569,9 +569,9 @@ func (s *State) keptBranchesNote(report *statusReport, worktrees []wtree, worktr
 		lines = append(lines, fmt.Sprintf("  %s (%s %s)", b, n, word))
 	}
 	if unknown {
-		report.statusLine(statusWaiting, "push", label+": unknown")
+		report.statusLine(statusWaiting, groupPush, label+": unknown")
 	}
 	if len(lines) > 0 {
-		report.statusHeading("push", lines, label+": %d (deleting the store folder loses them; tell the user, who pushes, merges or deletes each)", len(lines))
+		report.statusHeading(groupPush, lines, label+": %d (deleting the store folder loses them; tell the user, who pushes, merges or deletes each)", len(lines))
 	}
 }

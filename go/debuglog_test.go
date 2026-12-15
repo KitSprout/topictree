@@ -685,6 +685,35 @@ func TestDebugIndexRebuiltReasons(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, "it cannot be read"},
+		{"commit gone", func() {
+			if _, _, code := m.run("", nil, "check", "--full"); code != 0 {
+				t.Fatal("check --full did not keep an index")
+			}
+			b, err := os.ReadFile(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gone := regexp.MustCompile(`(?m)^commit [0-9a-f]+$`).ReplaceAllString(string(b), "commit "+strings.Repeat("0", 40))
+			if gone == string(b) {
+				t.Fatal("the manifest names no commit")
+			}
+			if err := os.WriteFile(manifest, []byte(gone), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}, "the commit it was kept at is gone"},
+		{"another format", func() {
+			if _, _, code := m.run("", nil, "check", "--full"); code != 0 {
+				t.Fatal("check --full did not keep an index")
+			}
+			b, err := os.ReadFile(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, rest, _ := strings.Cut(string(b), "\n")
+			if err := os.WriteFile(manifest, []byte("an older format\n"+rest), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}, "it was kept in another format"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.set()

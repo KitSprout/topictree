@@ -103,7 +103,7 @@ func (s *State) asideNote(report *statusReport) {
 	const label = "set aside by topictree resolve"
 	as, unread, err := s.readAsides()
 	if err != nil && len(unread) == 0 {
-		report.statusLine(statusWaiting, "redo", label+": unknown")
+		report.statusLine(statusWaiting, groupRedo, label+": unknown")
 	}
 	rows := make([][]string, 0, len(as)+len(unread))
 	for _, a := range as {
@@ -113,9 +113,9 @@ func (s *State) asideNote(report *statusReport) {
 		rows = append(rows, []string{name + ": unknown"})
 	}
 	if len(unread) > 0 {
-		report.statusHeading("redo", statusRows(rows), label+": unknown")
+		report.statusHeading(groupRedo, statusRows(rows), label+": unknown")
 	} else if len(rows) > 0 {
-		report.statusHeading("redo", statusRows(rows), label+": %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)", len(as))
+		report.statusHeading(groupRedo, statusRows(rows), label+": %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)", len(as))
 	}
 }
 

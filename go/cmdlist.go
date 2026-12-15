@@ -286,42 +286,65 @@ func helpUserCommand(c *userCommand) string {
 	if usage == "" {
 		usage = c.Word + " [args…]"
 	}
-	displayCommandLine(&b, "Usage: topictree %s", invocation(usage))
+	l := layoutOf(std.say)
+	w := helpWidth(l)
+	// prose escapes a line, then wraps it on a terminal; hang is the indent of
+	// the lines after the first.
+	prose := func(text string, hang int) {
+		b.WriteString(wrap(escapeDisplay(text), w, hang) + "\n")
+	}
+	b.WriteString(l.heading("Usage") + "\n")
+	prose("  topictree "+invocation(usage), 4)
 	b.WriteByte('\n')
-	displayCommandLine(&b, "%s", c.About)
+	prose(c.About, 0)
 	if c.Help != "" {
 		b.WriteByte('\n')
 		for line := range strings.SplitSeq(strings.TrimSuffix(c.Help, "\n"), "\n") {
 			if line == "" {
 				b.WriteByte('\n')
 			} else {
-				displayCommandLine(&b, "  %s", line)
+				prose("  "+line, 2)
 			}
 		}
 	}
 	if len(c.Args) != 0 {
-		b.WriteString("\nArguments\n")
+		b.WriteString("\n" + l.heading("Arguments") + "\n")
+		var rows [][]string
 		for _, arg := range c.Args {
 			name := arg.Name
 			if arg.Required {
 				name += " (required)"
 			}
-			displayCommandLine(&b, "  %s — %s", name, arg.About)
+			rows = append(rows, []string{escapeDisplay(name), escapeDisplay(arg.About)})
+		}
+		for _, line := range helpRows(l, rows) {
+			b.WriteString(line + "\n")
 		}
 	}
 	if len(c.Examples) != 0 {
-		b.WriteString("\nExamples\n")
+		b.WriteString("\n" + l.heading("Examples") + "\n")
+		var rows [][]string
 		for _, example := range c.Examples {
-			line := "  topictree " + invocation(example.Run)
+			row := []string{escapeDisplay("topictree " + invocation(example.Run))}
 			if example.About != "" {
-				line += " — " + example.About
+				row = append(row, escapeDisplay(example.About))
 			}
-			displayCommandLine(&b, "%s", line)
+			rows = append(rows, row)
+		}
+		// Never wrapped: a command line broken in two cannot be run.
+		for _, line := range columns(rows) {
+			b.WriteString("  " + line + "\n")
 		}
 	}
 	b.WriteByte('\n')
-	displayCommandLine(&b, "File: %s %s", c.Source, c.File)
-	fmt.Fprintf(&b, "Ask: %t\n", c.Ask)
-	displayCommandLine(&b, "OS: %s", commandOS(c))
+	prose(fmt.Sprintf("File: %s %s", c.Source, c.File), 0)
+	// The defaults (no confirmation asked, every OS) are left out, as commands
+	// leaves them out.
+	if c.Ask {
+		b.WriteString("Ask: true\n")
+	}
+	if len(c.OS) != 0 {
+		prose("OS: "+commandOS(c), 0)
+	}
 	return b.String()
 }

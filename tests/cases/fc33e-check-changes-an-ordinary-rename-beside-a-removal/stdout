@@ -1,3 +1,3 @@
 2026-11-27 commit <commit> by owner@example.com: archive/retired.md: a frozen body removed (+0 -3 lines)
 1 change.
-fix body: an assistant checks the earlier text in with topictree checkin <path>, which the user confirms, or in a worktree (topictree worktree add <name>), for a pull request the user merges; or the user puts it back by their own edit.
+fix body: topictree checkin <path>, which the user confirms, or a worktree (topictree worktree add <name>), for a pull request the user merges, checks the earlier text in; the user's own edit also puts it back.

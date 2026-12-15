@@ -1191,46 +1191,46 @@ func shortCmdLines(report *statusReport, host string) {
 		fi, err := os.Lstat(f)
 		switch {
 		case err != nil && !os.IsNotExist(err):
-			report.statusLine(statusWaiting, "set up", "short command %s: unknown", w)
+			report.statusLine(statusWaiting, groupSetUp, "short command %s: unknown", w)
 		case os.IsNotExist(err):
 			p, err := exec.LookPath(w)
 			switch {
 			case err == nil && isOurs(p): // the word works from elsewhere on the PATH
 			case err == nil && w == primaryCmd:
-				report.statusLine(statusInforming, "", "%s", fmt.Sprintf("short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; topictree works without it", w, filepath.Dir(f), p))
+				report.statusLine(statusInforming, noGroup, "%s", fmt.Sprintf("short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; topictree works without it", w, filepath.Dir(f), p))
 			case err == nil:
-				report.statusLine(statusWaiting, "set up", "%s", fmt.Sprintf("short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; choose another with %s --cmd <word>", w, filepath.Dir(f), p, rerun))
+				report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; choose another with %s --cmd <word>", w, filepath.Dir(f), p, rerun))
 			default:
-				report.statusLine(statusWaiting, "set up", "%s", fmt.Sprintf("short command %s: missing from %s; %s makes it again", w, filepath.Dir(f), rerun))
+				report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("short command %s: missing from %s; %s makes it again", w, filepath.Dir(f), rerun))
 			}
 		case isOurs(f):
 			p, err := exec.LookPath(w)
 			switch {
 			case errors.Is(err, exec.ErrNotFound):
 				d := filepath.Dir(f)
-				report.statusLine(statusWaiting, "set up", "%s", fmt.Sprintf("short command %s: made in %s, which is not on the PATH; add %s to PATH or use topictree", w, d, d))
+				report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("short command %s: made in %s, which is not on the PATH; add %s to PATH or use topictree", w, d, d))
 			case (err == nil || errors.Is(err, exec.ErrDot)) && !isOurs(p):
-				report.statusLine(statusInforming, "", "%s", fmt.Sprintf("short command %s: %s runs %s from the PATH, another program, not the link in %s", w, w, p, filepath.Dir(f)))
+				report.statusLine(statusInforming, noGroup, "%s", fmt.Sprintf("short command %s: %s runs %s from the PATH, another program, not the link in %s", w, w, p, filepath.Dir(f)))
 			}
 		case fi.Mode()&os.ModeSymlink != 0:
 			to, err := os.Readlink(f)
 			if err != nil {
-				report.statusLine(statusWaiting, "set up", "short command %s: unknown", w)
+				report.statusLine(statusWaiting, groupSetUp, "short command %s: unknown", w)
 				continue
 			}
-			report.statusLine(statusWaiting, "set up", "%s", fmt.Sprintf("short command %s: %s is a link to %s, not to this topictree; remove the link, then %s makes it again%s", w, f, to, rerun, other))
+			report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("short command %s: %s is a link to %s, not to this topictree; remove the link, then %s makes it again%s", w, f, to, rerun, other))
 		case staleOurs(f) && shadowedOnPath(w, f) != "":
 			tail := "choose another with topictree init --store " + c.name + " --cmd <word>"
-			kind, group := statusWaiting, "set up"
+			kind, group := statusWaiting, groupSetUp
 			if w == primaryCmd {
-				kind, group = statusInforming, ""
+				kind, group = statusInforming, noGroup
 				tail = "topictree works without it"
 			}
 			report.statusLine(kind, group, "%s", fmt.Sprintf("short command %s: %s is a topictree of another version, and %s on the PATH is another program, so init does not renew it; %s", w, f, shadowedOnPath(w, f), tail))
 		case staleOurs(f):
-			report.statusLine(statusWaiting, "set up", "%s", fmt.Sprintf("short command %s: %s is a topictree of another version; %s renews it", w, f, rerun))
+			report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("short command %s: %s is a topictree of another version; %s renews it", w, f, rerun))
 		default:
-			report.statusLine(statusWaiting, "set up", "%s", fmt.Sprintf("short command %s: %s is another file, not topictree; move it away, then %s makes it again%s", w, f, rerun, other))
+			report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("short command %s: %s is another file, not topictree; move it away, then %s makes it again%s", w, f, rerun, other))
 		}
 	}
 }
