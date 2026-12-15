@@ -1,11 +1,9 @@
 Store <store>: format 3, time zone Asia/Taipei, prose en
+
 Rules for assistants (every store):
-  - A decision's ## Words section holds the user's own words exactly as typed, each passage in quote marks, and nothing without the user's own words is recorded as their decision.
-  - A pull request, merge request, issue or comment you write in a store's repository ends with one line, 🤖 Written by an AI assistant (Name). or 🤖 Written with an AI assistant (Name)., with Name replaced by the assistant product's own name, such as Claude Code.
-  - In a store folder, records change only through topictree's commands (unless the records folder is write: edit), other files, list files among them, are checked in with topictree checkin, and topictree git is the only git you run there.
-skills: skills
-skill: shared
-reminders: {topic_page: true}
+  A decision's ## Words section holds the user's own words exactly as typed, each passage in quote marks, and nothing without the user's own words is recorded as their decision.
+  A pull request, merge request, issue or comment you write in a store's repository ends with one line, 🤖 Written by an AI assistant (Name). or 🤖 Written with an AI assistant (Name)., with Name replaced by the assistant product's own name, such as Claude Code.
+  In a store folder, records change only through topictree's commands (unless the records folder is write: edit), other files, list files among them, are checked in with topictree checkin, and topictree git is the only git you run there.
 
 Record kinds (built in)
   decision  topic, also; replaces or amends; allow
@@ -26,29 +24,48 @@ Record kinds (built in)
   Text goes on stdin through a quoted heredoc; the first line of a fix or refile text is its summary.
   --set <key>=<value> sets the fields allowed on the kind; --set <key>= clears a key (written clear: [<key>]).
   --allow only after the user saw the refused part of their words and said yes. --test marks a record written only for testing.
-Page kinds (topictree add <kind>, entry <page id>, checkbox <page id>, update <id> [--topic <t>] [--set <key>=<value>]…, update <checkbox id> --set state=<s>; a hand edit is checked in with topictree checkin <path>)
-  good      folder Good/, new pages {date} {title}.md; topic optional; id date (good-<yyyy>-<mm>-<dd>)
+
+Page kinds
+  (topictree add <kind>, entry <page id>, checkbox <page id>, update <id> [--topic <t>] [--set <key>=<value>]…, update <checkbox id> --set state=<s>; a hand edit is checked in with topictree checkin <path>)
+  good  folder Good/, new pages {date} {title}.md; topic optional; id date (good-<yyyy>-<mm>-<dd>)
+
 Fields
-  created   text
-  tags2     list, many: no values (lists/tags2.md is missing)
+  created  text
+  tags2    list, many: no values (lists/tags2.md is missing)
+
 Tree: area (lists/area.md is missing): no values
-States (the task kind is left out, so Tasks/ holds no task pages until topictree.yaml is corrected: topictree check says why)
-  open: todo, waiting, deferred, monitoring · closed-done: done · closed-cancelled: dropped
-  Which state: someone on the owner list must answer or decide, or another item must finish → waiting;
-  an outside party, a result or an event → monitoring; the user said not now → deferred; otherwise → todo.
+
+States
+  (the task kind is left out, so Tasks/ holds no task pages until topictree.yaml is corrected: topictree check says why)
+  open: todo, waiting, deferred, monitoring, closed-done: done, closed-cancelled: dropped
+  Which state: someone on the owner list must answer or decide, or another item must finish -> waiting;
+  an outside party, a result or an event -> monitoring; the user said not now -> deferred; otherwise -> todo.
   Dropped for a stated time ("not this year") is deferred, not dropped.
-  Needs: todo (none) · waiting (owner or blocked_by naming an item) · deferred (none) · monitoring (recheck) · done (none) · dropped (none)
+  Needs: todo (none), waiting (owner or blocked_by naming an item), deferred (none), monitoring (recheck), done (none), dropped (none)
   Owner values (lists/owner.md is missing): no values
-Folders (from paths; each rule names the entry it comes from when that is another)
-  records/  kind record: records; write add-only (the kind's default); route main (no route written)
-  pages/    kind page: topic pages; write edit (the kind's default); route main (no route written)
-  lists/    kind list: list files; write edit (the kind's default); route ask: a list file's change is a proposal the user confirms
-  Notes/    kind note: its pages; write edit (the kind's default); route main (no route written)
-  Reports/  kind Report: its pages; write edit (the kind's default); route main (no route written)
-  Places/   kind where: its pages; write edit (the kind's default); route main (no route written)
-  Daily/    kind daily: its pages; write edit (the kind's default); route main (no route written)
-  Ideas/    kind idea: its pages; write edit (the kind's default); route main (no route written)
-  Logs/     kind log: its pages; write edit (the kind's default); route main (no route written)
-  Tasks/    kind task: task pages; write edit (the kind's default); route main (no route written)
-  Good/     kind good: its pages; write edit (the kind's default); route main (no route written)
+
+Folders
+  folder    kind    write     route
+  records/  record  add-only  main
+    records
+  pages/    page    edit      main
+    topic pages
+  lists/    list    edit      ask
+    list files; a list file's change is a proposal the user confirms
+  Notes/    note    edit      main
+    its pages
+  Reports/  Report  edit      main
+    its pages
+  Places/   where   edit      main
+    its pages
+  Daily/    daily   edit      main
+    its pages
+  Ideas/    idea    edit      main
+    its pages
+  Logs/     log     edit      main
+    its pages
+  Tasks/    task    edit      main
+    task pages
+  Good/     good    edit      main
+    its pages
   delete: ask; rename: ask; move: ask

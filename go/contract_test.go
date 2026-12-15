@@ -83,8 +83,8 @@ var skillMarkers = []skillMarker{
 	// Reads and settings.
 	{id: "find-json-path", re: `"path":"[^"]+"`, stream: "stdout", codes: []int{0},
 		skill: "core/SKILL.md", phrase: "`topictree find <id>… --json` gives each item's `path`"},
-	{id: "settings-language", re: `\AStore [^\n]*, prose \S+`, stream: "stdout", codes: []int{0},
-		skill: "core/SKILL.md", phrase: "Write prose in the store's language (the first line of `topictree settings`)"},
+	{id: "settings-language", re: `^Store [^\n]*, prose \S+`, stream: "stdout", codes: []int{0},
+		skill: "core/SKILL.md", phrase: "the `Store …` line of `topictree settings`"},
 	{id: "settings-about", re: `^About this store\b`, stream: "stdout", codes: []int{0},
 		skill: "core/SKILL.md", phrase: `is what ` + "`topictree settings`" + ` prints under "About this store"`},
 	{id: "settings-refusals", re: `^Refusals\b`, stream: "stdout", codes: []int{0},

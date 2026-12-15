@@ -140,7 +140,7 @@ Extra skills are subfolders with their own `SKILL.md`. A single store installs t
 
 **Upgrading a hand-edited personal skill.** A hand-pinned old installation can have a bare `VERSION` or one naming a newer binary. When setup or status reports that skill, use `topictree skill copy` for each shipped template you changed and bring your changes into those copies. Bring other policy files into the store's skills folder with `when:` lines, or use `skill: own` for a whole replacement. If your store already has the migrated policy, you can skip copying it again. Move the folder named in the message aside and run `topictree setup claude` again. Setup also reports folders it cannot replace because they were installed separately. When it replaces a managed skill, it preserves and lists local files that are outside the `.sources` inventory. If a new skill file would overwrite one, move the local file aside before running setup again.
 
-Set `reminders: {topic_page: false}` in `topictree.yaml` to turn off the topic-page reminder after writing a record. The default is on. `topictree settings` shows the skill folder, skill mode and reminder setting.
+Set `reminders: {topic_page: false}` in `topictree.yaml` to turn off the topic-page reminder after writing a record. `topictree settings` shows these settings when they differ from `skills: skills`, `skill: shared` and `reminders: {topic_page: true}`.
 
 ### Starting a session
 
@@ -171,6 +171,7 @@ Every argument after `chat` goes to the program unchanged: `topictree chat -c` i
   - `excluded`: never read or written by TopicTree.
   A store adds page kinds of its own under `kinds` (a day page, a device page, a project page), each in its folder, with its entry and checkbox sections.
 - **Write modes**, per folder: `edit` (any change); `append` (text added at the end of a file's body is written, any other change becomes a proposal the user confirms); `add-only` (new files only); `frozen` (a hand change of a file's body becomes a proposal, TopicTree's own writes into the body are refused, its frontmatter may change). The records folder is add-only unless its entry sets `write: edit`: then a record may be changed by hand and checked in, while its `id`, `time`, `kind`, `host` and pointers stay and a decision's `## Words` changes only by the user's own commit.
+- The **Folders** table in `topictree settings` shows each folder's effective kind, write mode and route. It names inherited rules and `default_route` where they apply. The default write mode is `add-only` for the record kind and `edit` for other kinds. With no folder route or `default_route`, the usual route is `main`. List-file changes take `ask` or a stricter route. An excluded path with no route is refused.
 - Anything no entry covers (a README, documents) is the store's own: TopicTree does not check its content, and takes it only by path, for the routes below.
 
 The store's README describes the format and how to read and write the data by hand. TopicTree's leak alerts point to the Procedures section of that README. It links to instructions for maintenance with git, including how to remove leaked data from history or reset after a branch rewrite.

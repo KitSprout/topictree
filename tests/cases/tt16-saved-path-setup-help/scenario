@@ -110,8 +110,21 @@ rm -rf "$W/claude16b/skills"
 OUT=$(CLAUDE_CONFIG_DIR="$W/claude16b" $TSH "$TT" setup claude 2>&1 </dev/null)
 RC=$?
 [ "$RC" = 1 ] && has "is not a JSON object" && [ "$(cat "$W/claude16b/settings.json")" = "[1]" ] && ok "S16l a settings.json that is not an object is refused and left as it is" || no "S16l ($RC)"
+must cp "$W/S16/topictree.yaml" "$W/s16-settings-original"
+must_add "$W/S16/topictree.yaml" printf 'about:\n  - The house and its systems.\n'
 OUT=$(TT_STALE=999999 $TSH "$TT" settings 2>&1 </dev/null)
-[ "$(printf '%s\n' "$OUT" | grep -A1 '^Store ' | sed -n 2p)" = "Rules for assistants (every store):" ] && [ "$(printf '%s\n' "$OUT" | grep -c '^  - ')" -ge 3 ] && has "exactly as typed" && has "Written by an AI assistant" && has "skills: skills" && has "skill: shared" && has "reminders: {topic_page: true}" && ok "S16m settings prints the rules every store shares, after its first line" || no "S16m"
+RC=$?
+must mv "$W/s16-settings-original" "$W/S16/topictree.yaml"
+[ "$RC" = 0 ] && printf '%s\n' "$OUT" | awk '
+	/^Store .*prose / && !store {store = 1; next}
+	store && !about && NF {if ($0 != "About this store (from its settings):") exit 1; about = 1; next}
+	about && !rules && /^Rules for assistants \(every store\):$/ {rules = 1; next}
+	rules && !NF {exit}
+	rules && /^  / {count++}
+	END {if (!about || count != 3) exit 1}
+' && has "The house and its systems." && has "exactly as typed" && has "Written by an AI assistant" &&
+	! has "skills: skills" && ! has "skill: shared" && ! has "reminders: {topic_page: true}" &&
+	ok "S16m settings prints the store's about first, then its shared rules, and omits the default values" || no "S16m ($RC)"
 rm -f "$CF"
 OUT=$(env -u TT_STORE_DIR TOPICTREE_COPY="$W/A" TT_STALE=0 $TSH "$TT" status 2>&1 </dev/null)
 RC=$?

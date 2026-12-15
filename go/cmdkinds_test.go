@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -8,12 +9,118 @@ import (
 // kindsOf prints kinds for a store made of these files.
 func kindsOf(t *testing.T, files map[string]string) string {
 	t.Helper()
+	return settingsWithLayout(t, files, layout{})
+}
+
+func settingsWithLayout(t *testing.T, files map[string]string, l layout) string {
+	t.Helper()
 	dir := storeIn(t, files)
 	s := loadSettings()
 	ls, ps := loadLists(s)
 	var b strings.Builder
+	oldStreams := streams
+	streams = []stream{{w: &b, l: l}}
+	t.Cleanup(func() { streams = oldStreams })
 	printKinds(&b, &Store{Root: dir, Settings: s, Lists: ls, Problems: append(s.Problems, ps...)})
 	return b.String()
+}
+
+func TestSettingsSectionsAndDefaults(t *testing.T) {
+	out := kindsOf(t, map[string]string{settingsFile: head + `format: 3
+about:
+  - A place for shared work.
+paths:
+  '記録/': {kind: record}
+  'notes/': {kind: asset, write: append, route: ask}
+`})
+	sections := strings.Split(strings.TrimRight(out, "\n"), "\n\n")
+	if len(sections) != 9 {
+		t.Errorf("got %d sections, want 9", len(sections))
+	}
+	for i, prefix := range []string{"Store ", "About this store", "Rules for assistants", "Record kinds", "Page kinds", "Fields", "Tree", "States", "Folders"} {
+		if i >= len(sections) || !strings.HasPrefix(sections[i], prefix) {
+			t.Errorf("section %d should start with %q", i+1, prefix)
+		}
+	}
+	for _, omitted := range []string{"skills: skills", "skill: shared", "reminders: {topic_page: true}", "(the kind's default)", "(no route written)", " · ", " → "} {
+		if strings.Contains(out, omitted) {
+			t.Errorf("settings still prints %q", omitted)
+		}
+	}
+	for _, rule := range assistantRules() {
+		wantLines(t, out, "  "+rule)
+	}
+	wantLines(t, out, "  Which state: someone on the owner list must answer or decide, or another item must finish -> waiting;")
+	if _, folders, ok := strings.Cut(out, "\nFolders\n"); ok {
+		var rows []string
+		for _, row := range strings.Split(folders, "\n") {
+			if !strings.HasPrefix(row, "    ") {
+				rows = append(rows, row)
+			}
+		}
+		for i, fields := range [][]string{{"folder", "kind", "write", "route"}, {"記録/", "record", "add-only", "main"}, {"notes/", "asset", "append", "ask"}} {
+			if i >= len(rows) {
+				t.Fatalf("missing folder row %d", i)
+			}
+			for j, field := range fields {
+				start := strings.Index(rows[i], field)
+				header := strings.Index(rows[0], []string{"folder", "kind", "write", "route"}[j])
+				if start < 0 || header < 0 || cells(rows[i][:start]) != cells(rows[0][:header]) {
+					t.Errorf("column %d misaligned in row %q under %q", j+1, rows[i], rows[0])
+				}
+			}
+		}
+	} else {
+		t.Error("missing Folders heading on its own line")
+	}
+}
+
+func TestSettingsNonDefaults(t *testing.T) {
+	out := kindsOf(t, map[string]string{settingsFile: head + `format: 3
+skills: policies
+skill: own
+reminders: {topic_page: false}
+refuse: {secrets: false}
+paths:
+  topictree.yaml: {route: pr}
+`})
+	wantLines(t, out, "skills: policies", "skill: own", "reminders: {topic_page: false}",
+		"Refusals (from its settings):", "  keys and passwords let through; personal data let through.",
+		"  topictree.yaml  settings         pr",
+		"    TopicTree's own settings: the user's own commit can change it.")
+}
+
+func TestSettingsTerminalLayout(t *testing.T) {
+	for _, width := range []int{40, 80, 120} {
+		for _, bold := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%d/bold=%t", width, bold), func(t *testing.T) {
+				about := strings.Repeat("shared work ", 11) + "ends here."
+				folder := strings.Repeat("資料", 24) + "/"
+				out := settingsWithLayout(t, map[string]string{settingsFile: head + "format: 3\nabout:\n  - " + about + "\npaths:\n  '" + folder + "': {kind: record}\n"}, layout{on: true, width: width, bold: bold})
+				for _, heading := range []string{"About this store (from its settings):", "Rules for assistants (every store):", "Folders"} {
+					if bold {
+						heading = "\x1b[1m" + heading + "\x1b[0m"
+					}
+					if !strings.Contains(out, "\n\n"+heading+"\n") {
+						t.Errorf("missing heading %q", heading)
+					}
+				}
+				if !bold && strings.Contains(out, "\x1b") {
+					t.Error("escape in output with bold off")
+				}
+				for _, text := range []string{about, assistantRules()[0], stateRule[0]} {
+					wrapped := wrap("  "+text, min(width, 100), 4)
+					if !strings.Contains(out, "\n"+wrapped+"\n") {
+						t.Errorf("missing wrapped prose %q", wrapped)
+					}
+				}
+				cutFolder, _ := cut("  "+folder, width-1)
+				if width < 100 && !strings.Contains(out, "\n"+cutFolder+"\n") {
+					t.Error("long folder row not cut at width minus one")
+				}
+			})
+		}
+	}
 }
 
 func wantLines(t *testing.T, out string, lines ...string) {
@@ -54,16 +161,16 @@ paths:
 		"lists/owner.md": "- lead: The lead.\n- old-lead: Before. (retired)\n",
 	})
 	wantLines(t, out,
-		`  log       folder Logs/, new pages {title}.md; topic optional; id frontmatter; date field a-very-long-field-name`,
-		`            template: _meta/log.md`,
-		`            entries up to "## Old": ### {date} {title}`,
-		`            entries in the whole body: - {time} {title}`,
-		`            checkboxes under: "## Steps", "## Later"`,
+		`  log  folder Logs/, new pages {title}.md; topic optional; id frontmatter; date field a-very-long-field-name`,
+		`       template: _meta/log.md`,
+		`       entries up to "## Old": ### {date} {title}`,
+		`       entries in the whole body: - {time} {title}`,
+		`       checkboxes under: "## Steps", "## Later"`,
 		`  a-very-long-field-name  date, required`,
 		`  room                    list, required, pending "?": no values (lists/room.md)`,
 		`Tree: area (lists/area.md is missing): no values`,
-		`  open: open-now, monitoring · closed-done: done`,
-		`  Needs: open-now (none) · monitoring (recheck) · done (none)`,
+		`  open: open-now, monitoring, closed-done: done`,
+		`  Needs: open-now (none), monitoring (recheck), done (none)`,
 		`  Owner values (lists/owner.md): lead, old-lead (retired)`,
 	)
 	for _, not := range []string{"Which state:", "Dropped for a stated time", "waiting needs"} {

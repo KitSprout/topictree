@@ -140,7 +140,7 @@ sh install.sh --from ./release
 
 **升級手動修改過的個人 skill。** 手動固定的舊 skill 的 `VERSION` 可能只寫了版本號，或寫的是較新的執行檔版本。如果 setup 或 status 提示有這種 skill，對每個改過的內建範本執行 `topictree skill copy`，把改動移到副本裡。將其他政策檔移入資料庫的 skill 資料夾並加上 `when:` 行，也可以用 `skill: own` 安裝完整的自訂 skill。如果資料庫已有移過去的政策，便可略過複製。將訊息指出的舊資料夾移到一旁，再執行 `topictree setup claude`。若有其他方式安裝、setup 無法替換的資料夾，也會列出。替換受管理的 skill 時，setup 會保留並列出 `.sources` 清單未記錄的本機檔案。如果新檔案會覆蓋其中之一，請先將該本機檔案移到一旁，再執行 setup。
 
-在 `topictree.yaml` 設定 `reminders: {topic_page: false}`，即可關閉寫入紀錄後的主題頁提醒。預設開啟。`topictree settings` 會顯示 skill 資料夾、skill 模式與提醒設定。
+在 `topictree.yaml` 設定 `reminders: {topic_page: false}`，即可關閉寫入紀錄後的主題頁提醒。`topictree settings` 會顯示與 `skills: skills`、`skill: shared` 和 `reminders: {topic_page: true}` 這些預設值不同的設定。
 
 ### 開啟對話
 
@@ -171,6 +171,7 @@ run: [claude]       # 程式與固定放在前面的參數
   - `excluded`：TopicTree 從不讀取也從不寫入。
   資料庫可以在 `kinds` 底下加入自己的頁面種類（每日頁、裝置頁、專案頁），各放在自己的資料夾，並有各自的條目段落和核取方塊段落。
 - **寫入模式**，每個資料夾各自設定：`edit`（任何變更）；`append`（加在檔案內文末尾的文字會寫入，其他任何變更都會變成由使用者確認的提案）；`add-only`（只能新增檔案）；`frozen`（手動修改檔案內文會變成提案，TopicTree 自己寫進內文的內容會被拒絕，frontmatter 可以變）。紀錄資料夾預設只能新增，除非它那一項設了 `write: edit`：這時紀錄可以手動修改並 check in，但它的 `id`、`time`、`kind`、`host` 和指向維持不變，而決定的 `## Words` 只能由使用者自己的 commit 修改。
+- `topictree settings` 的 **Folders** 表格列出各資料夾實際採用的種類、寫入模式和路由，並標明沿用的上層規則或 `default_route`。`record` 種類的預設寫入模式是 `add-only`，其他種類則是 `edit`。沒有設定資料夾路由或 `default_route` 時，通常採用 `main`。清單檔的變更採用 `ask` 或更嚴格的路由。未設定路由的排除路徑會拒絕寫入。
 - 沒有任何一項涵蓋到的東西（README、文件）都屬於資料庫自己：TopicTree 不檢查它們的內容，只依路徑接受，套用下面的路由。
 
 資料庫的 README 完整說明格式和手動讀寫資料的方法。TopicTree 的外洩警示會指向這份 README 的 Procedures 一節。那一節連結到使用 git 維護的程序，包括如何從歷史中移除外洩資料，以及如何在分支改寫後重設資料庫資料夾。
