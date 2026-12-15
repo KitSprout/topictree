@@ -1,0 +1,4 @@
+set -eu
+cfg="$(dirname "$1")/home/Library/Application Support/topictree"
+mkdir -p "$cfg"
+printf '[log]\nusage = maybe\n' >"$cfg/config"

@@ -843,22 +843,23 @@ func proposalStatus(id string) {
 }
 
 // proposalsNote lists the proposals waiting, as status shows them.
-func (s *State) proposalsNote() {
+func (s *State) proposalsNote(report *statusReport) {
 	ps := s.proposals()
 	if len(ps) == 0 {
 		return
 	}
-	say("proposals waiting for the user's confirmation: %d (topictree status <id> shows one, with the command that confirms it)", len(ps))
+	rows := make([][]string, 0, len(ps))
 	for _, p := range ps {
-		l := fmt.Sprintf("made %s, %s", p.made, s.ago(p.made))
+		made := statusMade(p.made)
 		if p.job != "" {
-			l += ", by the job " + p.job
+			made += ", by the job " + escapeDisplay(p.job)
 		}
 		if p.reason != "" {
-			l += ", " + p.reason
+			made += ", " + escapeDisplay(p.reason)
 		}
-		say("  %s  %s  %s  (%s)", p.id, strings.Join(once(p.paths), ", "), shellWords(p.args), l)
+		rows = append(rows, []string{p.id, escapeDisplay(strings.Join(once(p.paths), ", ")), escapeDisplay(shellWords(p.args)), made})
 	}
+	report.statusLine("proposals waiting for the user's confirmation: %d (topictree status <id> shows one, with the command that confirms it)\n%s", len(ps), statusRows(rows))
 }
 
 // normalizedNote says, beside a changed file's name, that the write also

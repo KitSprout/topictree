@@ -74,7 +74,7 @@ var skillMarkers = []skillMarker{
 	{id: "tell-the-user", re: `(?:^|[.:;] )[Tt]ell the user\b`, stream: "stdout",
 		skill: "core/stops.md", phrase: "anything else topictree says to tell the user"},
 	{id: "repair-count", re: `\d+ (format )?problems? in \d+ files?; topictree check lists them`, stream: "stdout",
-		skill: "core/stops.md", phrase: "(`status` and each sync print its count when the store has problems)"},
+		skill: "core/stops.md", phrase: "appears in `status` and each sync when the store has problems"},
 	{id: "not-set-up", re: `^topictree: the store folder's path is not set: run topictree init `, stream: "stderr", codes: []int{1},
 		skill: "core/stops.md", phrase: "it names what is missing and writes nothing"},
 	{id: "refused-kind", re: `^topictree: line \d+ of the text looks like an? [^;]+;`, stream: "stderr", codes: []int{1},
@@ -100,7 +100,7 @@ var skillMarkers = []skillMarker{
 	{id: "hand-close", re: `: task \S+ closed without an entry \(`, stream: "stdout", codes: []int{0},
 		skill: "core/stops.md", phrase: "**A task closed by hand without its closing entry** (`topictree check changes` lists it)"},
 	{id: "pages-edited", re: `^Pages edited but not checked in: \S`, stream: "stdout", codes: []int{0},
-		skill: "core/folder.md", phrase: "and `topictree now` an edited topic page"},
+		skill: "core/folder.md", phrase: "and `topictree now` names an edited topic page"},
 }
 
 // goPromise is a promise of the skill that no case can pin (its output
@@ -496,7 +496,7 @@ func TestRunExitCodes(t *testing.T) {
 		}
 	}
 	o, e, code := m.run("", nil, "status")
-	check("a read", 0, o, e, code, `(?m)^commits not pushed: 0$`, `\A\z`)
+	check("a read", 0, o, e, code, `\Atopictree \S+ [^\n]*; store folder: \S`, `\A\z`)
 	o, e, code = m.run("A note.\n", nil, "add", "note", "--topic", "nosuch")
 	check("a refused write", 1, o, e, code, `\A\z`, `(?s)\Atopictree: .*Nothing written\.\n\z`)
 	o, e, code = m.run("", nil, "rules", "--store", "nosuch")

@@ -108,14 +108,21 @@ func (s *State) remoteRef() string { return "refs/remotes/origin/" + s.branch }
 
 // pagesNote: every call lists pages edited but not checked in.
 func (s *State) pagesNote(w io.Writer) {
+	if note := s.pagesNoteLine(); note != "" {
+		fmt.Fprintln(w, note)
+	}
+}
+
+func (s *State) pagesNoteLine() string {
 	paths, pages := s.pagesEdited()
 	var names []string
 	for _, p := range paths {
 		names = append(names, strings.TrimSuffix(strings.TrimPrefix(p, pages), ".md"))
 	}
-	if len(names) > 0 {
-		fmt.Fprintf(w, storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).\n"), escapeDisplayWithTabs(strings.Join(names, " ")), escapeDisplayWithTabs(pages))
+	if len(names) == 0 {
+		return ""
 	}
+	return fmt.Sprintf(storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told)."), escapeDisplayWithTabs(strings.Join(names, " ")), escapeDisplayWithTabs(pages))
 }
 
 // pagesEdited gives the pages edited but not checked in, as paths from the
@@ -564,7 +571,7 @@ func (s *State) alertLeak(l leak, rev string) {
 // leaksNote is what status shows of the leaks that arrived: only those whose
 // line the files still hold at the store folder's head. The store folder's log of
 // alerts stays as it is.
-func (s *State) leaksNote() {
+func (s *State) leaksNote(report *statusReport) {
 	b, err := os.ReadFile(s.tt("alerts"))
 	if err != nil {
 		return
@@ -585,10 +592,7 @@ func (s *State) leaksNote() {
 	if len(lines) == 0 {
 		return
 	}
-	say("leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)", len(lines))
-	for _, l := range lines {
-		say("%s", l)
-	}
+	report.statusLine("leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)\n%s", len(lines), strings.Join(lines, "\n"))
 }
 
 // plainFile: a path in the store folder (relative to it) is absent or a plain file,

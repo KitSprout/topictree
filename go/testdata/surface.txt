@@ -475,9 +475,8 @@ State.alertLeak:
 State.asideDir:
     aside
 State.asideNote:
-    set aside by topictree resolve: %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)
-      %d  %s  (made %s, %s)
     , 
+    set aside by topictree resolve: %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)\n%s
 State.asideRedone:
     note: a version of %s is set aside as %d (topictree status lists it). Once everything of it is redone, drop it: topictree resolve --drop %d.
     , 
@@ -797,8 +796,7 @@ State.leaksNote:
     ,
     \x00
       %s line %d: %s, brought by commit %s
-    leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)
-    %s
+    leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)\n%s
 State.leaveBlockers:
     0
      commit(s) not pushed
@@ -896,9 +894,9 @@ State.pagesEdited:
     /
     \x00
     .md
-State.pagesNote:
+State.pagesNoteLine:
     .md
-    Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).\n
+    Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).
      
 State.pickOnto:
     rev-parse
@@ -1007,11 +1005,11 @@ State.prBranches:
 State.prDir:
     pr
 State.prNote:
-    pull-request branches waiting for the user's merge: %d (topictree pr drop <branch> forgets one whose pull request was merged another way or closed)
     pushed
     NOT pushed yet; topictree sync pushes it
-      %s%s  %s  (made %s, %s; %s)
     , 
+    ; 
+    pull-request branches waiting for the user's merge: %d (topictree pr drop <branch> forgets one whose pull request was merged another way or closed)\n%s
 State.prPushWaiting3:
     rev-parse
     -q
@@ -1049,11 +1047,9 @@ State.proposals:
     command
     topictree
 State.proposalsNote:
-    proposals waiting for the user's confirmation: %d (topictree status <id> shows one, with the command that confirms it)
-    made %s, %s
     , by the job 
     , 
-      %s  %s  %s  (%s)
+    proposals waiting for the user's confirmation: %d (topictree status <id> shows one, with the command that confirms it)\n%s
 State.pushCheck:
     ..
 State.pushOut:
@@ -1749,10 +1745,12 @@ Store.problemLines:
     file
     topictree check
 Store.repairList:
+    %s
+Store.repairNote:
     repair list: %s in %s; topictree check lists them. The first:
     problem
     file
-      %s
+    \n  %s
 Store.replacedTopic:
     refile
     ref
@@ -2760,6 +2758,22 @@ claimCommand:
     %s
     repository
     cannot record command confirmation: %v
+classifyStatus:
+    behind the remote since 
+    : stopped, the remote's data is in format 
+    update
+    store 
+    's topictree.yaml now 
+    set up
+    short command 
+    : 
+    ; topictree works without it
+     runs 
+     is newer than this topictree; upgrade to see the diff.
+     adds them.
+    : no template marker: base unknown, no update notices; 
+     restores the base.
+     is missing: base unknown, no update notices; 
 claudeConfigFolder:
     Claude Code's config folder cannot be named (no CLAUDE_CONFIG_DIR, and no home folder). %s
     Claude Code's config folder %s does not exist (CLAUDE_CONFIG_DIR, else ~/.claude): start Claude Code once with it, then run %s again. %s
@@ -3478,15 +3492,20 @@ cmdStatus:
     %s
     not set
     topictree %s (source %s); store folder: %s (from %s); host: %s; branch: %s
+    usage log: off
+      
+    \n
     binary-version
     the store folder's hooks run topictree %s, not this call's %s (a session started before an update or after a rollback keeps the newer one); topictree init installs this call's version
-    remote: origin is set
     remote: none
     automatic sync: off (writes stay in this store folder; topictree sync pushes them)
-    automatic sync: on
     last-fetch
-    last fetch: %d s ago
     last fetch: never
+    last fetch: unknown
+    last fetch: %d s ago
+    0
+    ?
+    commits not pushed: unknown
     commits not pushed: %s
     held back
     pushes held back since %s: %s
@@ -3499,13 +3518,12 @@ cmdStatus:
     placing
     an interrupted sync waits to be finished by the next write or topictree sync
     unplaced
-    \n
     \t
     files committed but not yet written in the store folder: %s (the next write tries again; while they wait, each reads as changed: do not check it in)
     , 
     record files not written by topictree (never committed by it):\n  %s
     \n  
-    files changed in the store folder and not checked in: %s (topictree checkin <path>… checks in an edit of yours; one that is not yours is left, and the user told)
+    files not checked in: %s (yours: topictree checkin <path>…; another's: tell the user)
     files changed in the store folder where the route is refused: %s (only the user changes them; tell the user)
     diff
     --cached
@@ -7706,6 +7724,8 @@ noteSilentStdin:
     topictree: note: stdin is open with nothing on it, so no text is read; pass </dev/null when there is no text, or the text through a quoted heredoc.\n
 noteStore:
     main
+nothingWaits:
+    Nothing waits: nothing to confirm, push, merge, take in, update, check in, tell the user of, resume, redo, repair or set up.
 nowMatch.mark:
     (no topic)
     below
@@ -11142,6 +11162,54 @@ stateRule:
     an outside party, a result or an event → monitoring; the user said not now → deferred; otherwise → todo.
 stateRuleDeferred:
     Dropped for a stated time ("not this year") is deferred, not dropped.
+statusClasses:
+    topictree 
+    store: 
+    upgrade proposal waiting:
+    confirm
+    proposals waiting for the user's confirmation:
+    commits not pushed:
+    push
+    pushes held back since 
+    branches with commits on no remote branch,
+    pull-request branches waiting for the user's merge:
+    merge
+    merge-request branches waiting for the user's merge:
+    behind the remote
+    take in
+    the remote's data is in format 
+    update
+    files not checked in:
+    check in
+    Pages edited but not checked in:
+    staged changes topictree did not make:
+    files changed in the store folder where the route is refused:
+    tell the user of
+    an interrupted write waits 
+    resume
+    an interrupted sync waits 
+    files committed but not yet written in the store folder:
+    set aside by topictree resolve:
+    redo
+    record files not written by topictree 
+    repair
+    git's index lock (
+    leaks that arrived and are still in the files:
+    the store cannot be used:
+    repair list:
+    the store folder's hooks run topictree 
+    set up
+    credential: the folder's key 
+    Claude Code: left 
+    Claude Code: skills differ 
+    repository commands:
+    usage log:
+    remote: none
+    automatic sync: off 
+    last fetch:
+    worktrees:
+    credential: the folder's key, 
+    Claude Code: kept the skill 
 statusJSONDetails:
     json:"store_folder"
     json:"store_folder_from"
@@ -11166,6 +11234,16 @@ statusJSONFrom:
     last-fetch
     {"version":1,"branch":%s,"automatic_sync":%s,"seconds_since_fetch":%s,"commits_not_pushed":%d,"not_taken_in":%d,"sync_stop":%s,"store_unusable":%s
     ,"skill_notices":%s
+statusMade:
+    2006-01-02T15:04:05
+    made 
+    2006-01-02T15:04
+statusReport.statusLine:
+    \n
+    unclassified status line: 
+statusRows:
+      
+    \n  
 stopKind:
     stopped by the check before the push
     held back

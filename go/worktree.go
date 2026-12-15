@@ -491,7 +491,7 @@ func worktreeRemove(name string, force bool) {
 // the leave steps never lose it. The configured
 // branch (commits not pushed) and the pull-request branches (their own lines)
 // are told apart.
-func (s *State) keptBranchesNote() {
+func (s *State) keptBranchesNote(report *statusReport) {
 	out, err := git("for-each-ref", "--format=%(refname:short)", "refs/heads/")
 	if err != nil || out == "" {
 		return
@@ -521,8 +521,5 @@ func (s *State) keptBranchesNote() {
 	if len(lines) == 0 {
 		return
 	}
-	say("branches with commits on no remote branch, in no worktree: %d (deleting the store folder loses them; tell the user, who pushes, merges or deletes each)", len(lines))
-	for _, l := range lines {
-		say("%s", l)
-	}
+	report.statusLine("branches with commits on no remote branch, in no worktree: %d (deleting the store folder loses them; tell the user, who pushes, merges or deletes each)\n%s", len(lines), strings.Join(lines, "\n"))
 }

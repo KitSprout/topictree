@@ -270,7 +270,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 助手和 job 從同一個 HEAD 快照讀取資料庫指令定義與 `commands:` 設定。若這個資料庫資料夾還沒有該版本的確認紀錄，TopicTree 會先提出確認。版本包含完整定義（包括說明和範例），以及納入版本的資料庫檔案在 HEAD 的 blob ID。還原到確認過的版本時，原有確認仍有效。確認紀錄保存在這個資料庫資料夾的 Git 目錄裡，新 clone 或升級後都從空白開始。排程 job 在資料庫指令的版本首次確認之前會略過該指令。已確認的版本和本機指令仍依 `ask: true` 的設定逐次詢問。TopicTree 從磁碟讀取本機檔案，且要求檔案位於所有 TopicTree 資料庫資料夾之外。
 
-**對一個資料庫關閉確認。** 資料庫指令的確認預設開啟。要在這台機器上對某個資料庫關閉它，請手動把設定檔裡該資料庫區段的那一行改成 `confirm_commands = off`；沒有任何指令會設定它，而執行過 `topictree setup claude` 之後，Claude Code 的編輯工具要修改設定檔前會先詢問。之後助手和 job 呼叫這個資料庫的資料庫指令時會直接執行，不提出確認，也不記錄任何確認。不變的部分：`ask: true` 仍逐次詢問；納入版本的檔案仍必須與提交內容相同；本機指令不受影響；已在等待的提案仍可確認；以 `checkin` 簽入指令檔的修改仍需確認。沒有這一行、`on`，以及其他任何值都維持開啟確認；值為小寫，所以 `OFF` 視為開啟。空值（`confirm_commands =`）會被忽略，視同沒有這一行；要重新開啟確認，請寫上 `on`。`topictree status` 會顯示資料庫的設定：`repository commands: confirmation on`、`repository commands: confirmation off (confirm_commands = off in [store "work"] of <config path>)`，或是遇到其他值時的 `repository commands: confirmation on (confirm_commands = maybe on line 7 of <config path> is neither on nor off; read as on)`。`TT_STORE_DIR` 指定的資料夾若不是已存資料庫的資料夾，則維持開啟確認。`confirm_commands = off` 只對 `topictree init` 設定的資料庫資料夾有效。在 `init` 沒有設定過的資料夾（例如手動複製到已存路徑的儲存庫，其 git 設定裡沒有 `topictree.host`），助手或 job 執行資料庫指令時會被拒絕並指出該資料夾，`topictree status` 也同樣拒絕，直到 `topictree init` 設定好該資料夾為止。
+**對一個資料庫關閉確認。** 資料庫指令的確認預設開啟。要在這台機器上對某個資料庫關閉它，請手動把設定檔裡該資料庫區段的那一行改成 `confirm_commands = off`；沒有任何指令會設定它，而執行過 `topictree setup claude` 之後，Claude Code 的編輯工具要修改設定檔前會先詢問。之後助手和 job 呼叫這個資料庫的資料庫指令時會直接執行，不提出確認，也不記錄任何確認。不變的部分：`ask: true` 仍逐次詢問；納入版本的檔案仍必須與提交內容相同；本機指令不受影響；已在等待的提案仍可確認；以 `checkin` 簽入指令檔的修改仍需確認。沒有這一行、`on`，以及其他任何值都維持開啟確認；值為小寫，所以 `OFF` 視為開啟。空值（`confirm_commands =`）會被忽略，視同沒有這一行；要重新開啟確認，請寫上 `on`。確認關閉時，`topictree status` 會印出 `repository commands: confirmation off (confirm_commands = off in [store "work"] of <config path>)`。值無效時，確認狀態的那一行會說明問題。`topictree status --json` 的 `confirm_commands` 欄位提供實際生效的設定。`TT_STORE_DIR` 指定的資料夾若不是已存資料庫的資料夾，則維持開啟確認。`confirm_commands = off` 只對 `topictree init` 設定的資料庫資料夾有效。在 `init` 沒有設定過的資料夾（例如手動複製到已存路徑的儲存庫，其 git 設定裡沒有 `topictree.host`），助手或 job 執行資料庫指令時會被拒絕並指出該資料夾，`topictree status` 也同樣拒絕，直到 `topictree init` 設定好該資料夾為止。
 
 助手或 job 呼叫資料庫指令時，TopicTree 會將 `run` 項目或 `sh` 常值字詞所指定、由 Git 追蹤的一般檔案納入版本。`run` 引數以工作目錄和資料庫根目錄為基準檢查，`sh` 字詞則在移除 shell 引號後，以工作目錄為基準檢查。透過 `PATH` 或項目的 `env: PATH` 覆寫值等方式解析到資料庫內的執行檔，必須是由 Git 追蹤的一般檔案，也會納入版本。這些檔案的位元組必須與提交中的 blob 完全相同，且不能有已暫存或未暫存的變更。Shell 展開、`sh` 文字自己改變的工作目錄或 PATH（`cd`、`PATH=… tool`），以及僅由子行程使用的檔案（例如由腳本載入的程式庫，或定義中未指名的配方檔），都不在版本範圍內。在 PATH 上找得到的 `run` 引數視為程式，因為 `env` 之類的包裝程式會執行它的引數。
 
@@ -360,6 +360,15 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 ## 同步，以及兩台機器改了同一個檔案時
 
 自動同步開啟時，寫入的指令會在寫入前 fetch 並整合遠端，寫入後 push；讀取的指令（`now`、`log`、`find`、`topic list`、`settings`、`check`）在上次 fetch 超過一分鐘時會 fetch，並納入可以快轉的部分；它們從不 commit、push 或刪除。`topictree sync off` 讓這個資料庫資料夾的寫入只留在本機、讀取不連網路，直到執行 `topictree sync`；`topictree sync on` 把自動同步開回來，下一次寫入或 `topictree sync` 會 push 在等待的 commit；這個開關只屬於這個資料庫資料夾。`topictree sync` 會在結果之後說明這次 sync 從遠端 fetch 了幾個 commit（`pushed 1; took in 2 commits`），只有在有 push、重新套用或沒有東西可 push 的 sync fetch 到新的 commit 時才會說明；停下或被拒絕的 sync 不會回報。`topictree status` 顯示在等待的東西。
+
+**`topictree status`** 先顯示資料庫資料夾、路徑來源、主機與分支，有多個資料庫時接著列出其他資料庫。然後列出待處理的事項，沒有時印出 `Nothing waits:`。提案、pull request 分支與擱置的變更都會列出建立時間，採資料庫時區，顯示到分鐘。`files not checked in:` 列出可 check in 的路徑。遇到他人的修改或路由拒絕的檔案，請告知使用者。後面還可能有提示訊息。
+
+以下各行只在狀態和平常不同時出現。
+
+- `commits not pushed:` 顯示非零數量，有遠端但無法計算時顯示 `unknown`。沒有遠端的資料庫會印出 `remote: none`，省略尚未 push 的數量和上次 fetch 的時間。
+- 確認關閉或設定有問題時，會顯示 `repository commands:`。使用紀錄開啟或設定有問題時，會顯示 `usage log:`。
+- 寫入留在這個資料庫資料夾時，會顯示 `automatic sync: off`。有遠端時，上次成功的 fetch 超過 24 小時、從未記錄或無法讀取，才會顯示 `last fetch:`。
+- `worktrees:` 顯示非零的連結 worktree 數量。資料夾自己的金鑰正在使用或需要設定時，會顯示 `credential:`。
 
 **`topictree status --json`** 為一個資料庫印出一個 JSON 物件。`version` 是 JSON 格式版本（目前為 `1`），`branch` 是設定的 Git 分支，`automatic_sync` 是自動同步開關（`"on"` 或 `"off"`），`seconds_since_fetch` 是距上次有紀錄的成功 fetch 經過的秒數，沒有紀錄時為 `null`。`commits_not_pushed` 是本機超出遠端分支的 commit 數，無法計算時為 `0`。`not_taken_in` 是資料庫尚未納入的遠端 commit 數。沒有同步阻礙時，`sync_stop` 為 `null`，有阻礙時則是物件，含 `state`（狀態）、`reason`（原因）、`outcome`（說明）、`commit`（相關 commit ID 或 `null`）、`since`（首次看到阻礙時的本機日期與時間）、`not_taken_in`（尚未納入的遠端 commit 數）與 `newer_format`（字串形式的遠端格式版本或 `null`）。`store_unusable` 是資料庫無法使用的原因，或為 `null`。`skill_notices` 在有技能設定訊息時出現，列出這些訊息。`store_folder` 是選定資料夾的絕對路徑，`store_folder_from` 說明選用該資料夾的依據。`host` 是資料夾的主機名稱或 `null`，`store_name` 是儲存的資料庫名稱，未命名時為空字串，`other_stores` 列出這台機器上儲存的其他資料庫名稱。Git 能取得 `origin` 的 URL 時，`remote` 為 `true`。`confirm_commands` 與 `usage_log` 分別是 repo 指令確認與使用記錄的實際開關（`"on"` 或 `"off"`）。`files_not_checked_in` 列出可 check in 的工作目錄變更，路徑相對於資料庫資料夾，`proposals` 列出等待確認的提案 ID，`pr_branches` 列出資料庫保留的 pull request 分支全名。`worktrees` 是 TopicTree 列出的連結 worktree 數量。資料夾沒有自己的金鑰時，`credential` 為 `null`，Git 已設定使用該金鑰時為 `"in_use"`，有金鑰但尚未這樣設定時為 `"not_in_use"`。執行 `topictree check` 可查看修復清單。
 
@@ -473,7 +482,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 使用紀錄預設關閉，要由你手動打開：在 TopicTree 設定檔的 `[log]` 下加上 `usage = on`。沒有任何指令會寫這一行。沒有這個段落、沒有這個鍵、`off` 或其他任何值，都是關閉。這個開關在每次呼叫開始時讀一次。
 
-`topictree status` 會說明目前是哪一種：`usage log: off`、`usage log: on (<紀錄檔>)`，或在值既不是 on 也不是 off 時，列出那個值和設定檔的關閉行。關閉期間，`topictree init` 和不帶選項的 `topictree setup claude` 最後會多印一行，以 `usage log: off.` 開頭，並說明要在這台機器上保留紀錄，就在設定檔（行內會寫出它的路徑）的 `[log]` 下加上 `usage = on`。紀錄打開時、`setup claude --check` 或 `--skills`，以及升級或回退收尾時做的設定，都不會印這一行。
+使用紀錄開啟時，`topictree status` 會印出 `usage log: on (<紀錄檔>)`。值無效時，使用紀錄狀態的那一行會列出該值和設定檔。`topictree status --json` 的 `usage_log` 欄位提供實際生效的設定。關閉期間，`topictree init` 和不帶選項的 `topictree setup claude` 最後會多印一行，以 `usage log: off.` 開頭，並說明要在這台機器上保留紀錄，就在設定檔（行內會寫出它的路徑）的 `[log]` 下加上 `usage = on`。紀錄打開時、`setup claude --check` 或 `--skills`，以及升級或回退收尾時做的設定，都不會印這一行。
 
 打開時，你或助手的每次呼叫都會在設定檔旁的 `logs/usage.log` 加一行。資料夾只有你本人可用（0700），檔案也是（0600）。檔案到 1 MiB 時改名為 `usage.log.1`（取代較舊的那份），再開始新的檔案。這份紀錄不會傳送到任何地方：TopicTree 沒有為它寫任何網路程式。
 

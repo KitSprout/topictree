@@ -90,19 +90,20 @@ func (s *State) prBranches() []*prBranchInfo {
 }
 
 // prNote lists the branches waiting, as status shows them.
-func (s *State) prNote() {
+func (s *State) prNote(report *statusReport) {
 	bs := s.prBranches()
 	if len(bs) == 0 {
 		return
 	}
-	sayH("pull-request branches waiting for the user's merge: %d (topictree pr drop <branch> forgets one whose pull request was merged another way or closed)", len(bs))
+	rows := make([][]string, 0, len(bs))
 	for _, p := range bs {
 		pushed := "pushed"
 		if !p.pushed {
-			pushed = "NOT pushed yet; topictree sync pushes it"
+			pushed = storeCmds("NOT pushed yet; topictree sync pushes it")
 		}
-		say("  %s%s  %s  (made %s, %s; %s)", prPrefix, p.id, strings.Join(p.paths, ", "), p.made, s.ago(p.made), pushed)
+		rows = append(rows, []string{prPrefix + p.id, escapeDisplay(strings.Join(p.paths, ", ")), statusMade(p.made) + "; " + pushed})
 	}
+	report.statusLine(hw("pull-request branches waiting for the user's merge: %d (topictree pr drop <branch> forgets one whose pull request was merged another way or closed)\n%s"), len(bs), statusRows(rows))
 }
 
 // pushPR pushes a pr write's branch; it says why it could not.
