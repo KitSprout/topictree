@@ -1504,12 +1504,27 @@ func TestRollbackSwapFailsConfigNotPutBack(t *testing.T) {
 // so and names the backup, not that the backup holds the file.
 func TestRollbackSwapFailsConfigBackupUnreadable(t *testing.T) {
 	b, _, _ := rollbackBench(t, "0.14.1", "0.13.9")
+	before := configText(t)
 	t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "config-backup-missing")
 	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
-	backup := filepath.Join(backupParent(), "config-before-downgrade")
-	if code != 1 || !strings.Contains(out, "the config file could not be put back (") || !strings.Contains(out, "the backup could not be read: ") || !strings.Contains(out, "the backup "+backup+" could not be read") ||
+	missing := filepath.Join(backupParent(), "config-before-downgrade")
+	folders := backupFolders(backupParent())
+	if len(folders) != 1 {
+		t.Fatalf("backup folders %v, want the one the rollback made", folders)
+	}
+	folder := filepath.Join(backupParent(), folders[0])
+	copyPath := filepath.Join(folder, filepath.Base(userconf.Path()))
+	if code != 1 || !strings.Contains(out, "the config file could not be put back (the backup could not be read: ") ||
+		strings.Count(out, missing) != 2 || // said once in the error, once in the first line
+		!strings.Contains(out, "the backup folder of this rollback, "+folder+", holds the config file from before the rollback as "+copyPath+": look at "+userconf.Path()+" before copying that over it") ||
 		strings.Contains(out, "holds the file from before the rollback") || !strings.Contains(out, "may be in the 0.13 format") {
 		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	if kept, err := os.ReadFile(copyPath); err != nil || string(kept) != before {
+		t.Errorf("the copy in the backup folder is %q (%v), want the config from before the rollback %q", kept, err, before)
+	}
+	if configText(t) == before {
+		t.Error("the config file was put back although its backup is missing")
 	}
 	b.unchanged(t)
 }
