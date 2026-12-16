@@ -1074,16 +1074,18 @@ func rollbackStores(r rollbackRun) (failed bool) {
 // rollbackInitLine is the init of topictree 0.13.x that sets a store's folder
 // up again with that version, for a machine that saves stores stores. Store
 // main has no name there when it is the only store, and --dir sets it up;
-// beside another store 0.13.x refuses --dir for it, so it is named.
+// every other store is named, as rollbackDeinit does: --dir is refused for
+// store main beside another store, and for a store whose topictree.yaml now
+// names it differently.
 func rollbackInitLine(s storeEntry, stores int) string {
 	host, _ := git("-C", s.dir, "config", "--local", "--get", "topictree.host")
 	if !hostOK(host) {
 		host = "<name>"
 	}
-	if s.name == "main" && stores > 1 {
-		return "topictree init --store main --host " + host
+	if s.name == "main" && stores == 1 {
+		return "topictree init --dir " + s.dir + " --host " + host
 	}
-	return "topictree init --dir " + s.dir + " --host " + host
+	return "topictree init --store " + s.name + " --host " + host
 }
 
 // rollbackDeinit is the deinit of topictree 0.13.x that takes a saved store
@@ -1216,7 +1218,7 @@ func rollbackManualSteps(to string, state claudeHolds) string {
 	func() {
 		defer func() {
 			if recover() != nil {
-				stores = []string{"  for each store this machine saves: topictree init --dir <folder> --host <name> when it saves one store, topictree init --store <name> --host <name> when it saves several"}
+				stores = []string{"  for each store this machine saves: topictree init --store <name> --host <name>, or topictree init --dir <folder> --host <name> when store main is the only store"}
 			}
 		}()
 		saved, _ := registry()

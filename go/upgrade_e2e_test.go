@@ -556,6 +556,43 @@ func TestE2ERollbackReal013OneStore(t *testing.T) {
 	m.repairLinesRun(real013, storeEntry{name: "main", dir: main})
 }
 
+// the rollback to 0.13.x of a machine whose only store is a named one, and of
+// a named store whose topictree.yaml names it differently since it was saved:
+// 0.13.x refuses init --dir there, and accepts the line the rollback prints.
+func TestE2ERollbackReal013NamedStore(t *testing.T) {
+	real013 := os.Getenv("TT_TEST_013_BINARY")
+	if real013 == "" {
+		t.Skip("TT_TEST_013_BINARY names no 0.13.x program")
+	}
+	data, err := os.ReadFile(real013)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vout, err := exec.Command(real013, "version").Output()
+	match := reE2EVersion.FindStringSubmatch(string(vout))
+	if err != nil || match == nil {
+		t.Fatalf("%s is no 0.13.x topictree: %v %q", real013, err, vout)
+	}
+	old := match[1]
+	m := newE2E(t, "0.14.1")
+	m.rel.set(old, data)
+	m.install("0.14.1")
+	work := m.store("work")
+	if out, code := m.run(m.prog, nil, "upgrade", "--version", old); code != 0 {
+		t.Fatalf("the rollback to %s gave %d:\n%s", old, code, out)
+	}
+	s := storeEntry{name: "work", dir: work}
+	m.repairLinesRun(real013, s)
+	putTestFile(t, filepath.Join(work, "topictree.yaml"), "format: 3\nowners: [owner@example.com]\nname: renamed\n")
+	m.git("-C", work, "add", "topictree.yaml")
+	m.git("-C", work, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "--no-verify", "-m", "rename")
+	m.git("-C", work, "push", "-q", "--no-verify", "origin", "dev")
+	if out, code := m.run(m.prog, nil, "init", "--dir", work, "--host", "nas"); code == 0 {
+		t.Errorf("init --dir of a store whose topictree.yaml names another store gave 0, want a refusal:\n%s", out)
+	}
+	m.repairLinesRun(real013, s)
+}
+
 // repairLinesRun runs, with the 0.13.x program installed on the machine, the
 // init the rollback names for each of the machine's stores; each must exit 0.
 func (m *e2eMachine) repairLinesRun(real013 string, stores ...storeEntry) {

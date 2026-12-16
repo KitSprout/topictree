@@ -10514,9 +10514,9 @@ rollbackInitLine:
     topictree.host
     <name>
     main
-    topictree init --store main --host 
     topictree init --dir 
      --host 
+    topictree init --store 
 rollbackLinks:
     note: could not renew the command %s in %s (%v); topictree works without it.
     Renewed the command %s, %s to topictree %s in %s.
@@ -10524,7 +10524,7 @@ rollbackManualSteps:
     To finish the rollback, run with topictree 
     :
       
-      for each store this machine saves: topictree init --dir <folder> --host <name> when it saves one store, topictree init --store <name> --host <name> when it saves several
+      for each store this machine saves: topictree init --store <name> --host <name>, or topictree init --dir <folder> --host <name> when store main is the only store
     Should topictree 
      not run, the installer puts that release in place: 
      -s -- --version v
