@@ -259,6 +259,8 @@ func (u upgradeRun) run() int {
 			switch {
 			case errors.Is(rerr, userconf.ErrRewritten):
 				die("the program was not replaced: %v. %s; the config file was written again since, in the format this topictree reads, and is left as it is (%s holds the file from before the rollback).", err, program, oldConfig)
+			case errors.Is(rerr, userconf.ErrBackupUnread):
+				die("the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; the backup %s could not be read, so it may not hold the file from before the rollback: look at %s.", err, program, rerr, oldConfig, userconf.Path())
 			case rerr != nil:
 				die("the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s holds the file from before the rollback: look at %s before copying that over it.", err, program, rerr, oldConfig, userconf.Path())
 			}

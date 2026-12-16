@@ -1500,6 +1500,20 @@ func TestRollbackSwapFailsConfigNotPutBack(t *testing.T) {
 	}
 }
 
+// When the backup of the config file cannot be read either, the message says
+// so and names the backup, not that the backup holds the file.
+func TestRollbackSwapFailsConfigBackupUnreadable(t *testing.T) {
+	b, _, _ := rollbackBench(t, "0.14.1", "0.13.9")
+	t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "config-backup-missing")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	backup := filepath.Join(backupParent(), "config-before-downgrade")
+	if code != 1 || !strings.Contains(out, "the config file could not be put back (") || !strings.Contains(out, "the backup could not be read: ") || !strings.Contains(out, "the backup "+backup+" could not be read") ||
+		strings.Contains(out, "holds the file from before the rollback") || !strings.Contains(out, "may be in the 0.13 format") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	b.unchanged(t)
+}
+
 // A rollback removes the skill folders topictree wrote, after the swap, and
 // they are in the backup made first; a skill topictree did not write stays,
 // and one no backup holds is named and kept.

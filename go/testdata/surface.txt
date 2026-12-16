@@ -6553,6 +6553,8 @@ init:
     %w (the swap was made to fail for a test)
     config-rewritten
     config-unreadable
+    config-backup-missing
+    config-before-downgrade
 initClaude3:
     settings.json
     %s
@@ -12086,6 +12088,7 @@ upgradeRun.run:
     It is unchanged
     %s is missing now: the old program is %s; rename it back to %s (in cmd or PowerShell: move "%s" "%s"), or run the installer in Git Bash: %s
     the program was not replaced: %v. %s; the config file was written again since, in the format this topictree reads, and is left as it is (%s holds the file from before the rollback).
+    the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; the backup %s could not be read, so it may not hold the file from before the rollback: look at %s.
     the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s holds the file from before the rollback: look at %s before copying that over it.
     the program was not replaced: %v. %s; the config file is as it was (%s holds a copy).
     the program was not replaced: %v. %s.
@@ -12195,6 +12198,8 @@ userconf.Downgrade:
      comment lines
     the config file could not be written in the 0.13 format safely: %s
     config-before-downgrade
+userconf.ErrBackupUnread:
+    the backup could not be read
 userconf.ErrRewritten:
     the config file was written again since, in the sectioned format
 userconf.File.Folders:
@@ -12257,6 +12262,7 @@ userconf.Path:
     topictree
     config
 userconf.UndoDowngrade:
+    %w: %w
     .lock
 userconf.Update:
     .lock
@@ -12888,7 +12894,7 @@ internal/upgrade/hooks_upgradetest.go: os
 upgrade.go: context crypto/rand crypto/subtle encoding/hex errors fmt io io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
 upgradecheck.go: errors fmt io/fs os path/filepath strings
 usage.go: encoding/json fmt os path/filepath slices strings time topictree/internal/calllog topictree/internal/userconf unicode/utf8
-upgrade_hooks_upgradetest.go: errors fmt os topictree/internal/upgrade topictree/internal/userconf
+upgrade_hooks_upgradetest.go: errors fmt os path/filepath topictree/internal/upgrade topictree/internal/userconf
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 now.go: os path/filepath sort strings time
