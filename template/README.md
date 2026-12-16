@@ -1,5 +1,7 @@
 # TopicTree data
 
+**English** | [繁體中文](README.zh-TW.md)
+
 This repository is a TopicTree store, in format 3: the user's decisions, notes, tasks and pages, shared by every machine that keeps a copy of it. On each machine that uses it, the store folder is that machine's TopicTree folder, and `topictree` reads and writes it, checking every write before it commits and pushes it to the configured branch. This README describes the format, so that the store stays readable and writable without TopicTree.
 
 The configured branch is the branch every machine's store folder writes to. On a machine with TopicTree, `git -C <store folder> config topictree.branch` prints it.
