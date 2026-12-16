@@ -10,7 +10,7 @@ Security fixes go into the latest release only. Update with `topictree upgrade` 
 
 Please report a vulnerability privately through GitHub: on this repository's **Security** tab, choose **Report a vulnerability**. Do not open a public issue, pull request or discussion for it.
 
-Include what you found, the TopicTree version (`topictree version`), the operating system, and the steps that show it. You will get an answer in the private report. Once a fix is released, the report is published as a security advisory, crediting you if you wish.
+Include what you found, the TopicTree version (`topictree version`), the operating system, and the steps that show it. You will get an answer in the private report. TopicTree is maintained by one person, and reports are handled on a best-effort basis. A fixed vulnerability may be published as a security advisory; say in the report whether you want to be credited.
 
 ## Scope
 

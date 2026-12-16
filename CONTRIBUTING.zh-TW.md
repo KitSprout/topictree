@@ -39,13 +39,14 @@
 
 ## 發 pull request 前的檢查
 
-以 `main` 或整合分支（`feat/<name>`）為目標分支的 pull request，以及推送到 `main` 時，GitHub Actions 會在 Ubuntu 上執行 vet、啟用競態偵測的單元測試、案例測試主腳本的自我檢查和全部八組案例測試，在 Windows 上執行 vet 和所有單元測試（檢查 POSIX 專屬行為的測試會在該處跳過）。分組測試失敗時，執行資料夾會附在該次 workflow 的執行結果中。govulncheck 在同樣的時機、每週一和手動觸發時檢查 Go 模組和標準函式庫。macOS 上的測試只在合併到 `main` 後和手動觸發時執行。
+以 `main` 或整合分支（`feat/<name>`）為目標分支的 pull request，以及推送到 `main` 時，GitHub Actions 會在 Ubuntu 上執行 vet、啟用競態偵測的單元測試、再加上 `upgradetest` tag 執行一次同樣的測試（升級測試的 hook）、案例測試主腳本的自我檢查和全部八組案例測試，在 Windows 上執行 vet 和所有單元測試（檢查 POSIX 專屬行為的測試會在該處跳過）。分組測試失敗時，執行資料夾會附在該次 workflow 的執行結果中。govulncheck 在同樣的時機、每週一和手動觸發時檢查 Go 模組和標準函式庫。macOS 上的測試只在合併到 `main` 後和手動觸發時執行。
 
 在 repository 根目錄、執行 `sh go/build.sh bin` 之後：
 
 | 檢查 | 指令 |
 |---|---|
 | vet 與單元測試 | `(cd go && go vet ./... && go test -race ./...)` |
+| 升級測試，當變更涉及 `go/upgrade*.go` 或 `go/internal/upgrade` 時 | `(cd go && go vet -tags upgradetest ./... && go test -race -tags upgradetest ./...)` |
 | surface 清單是最新的 | `(cd go && go test -run TestSurface .)`（依上述說明更新之後） |
 | 案例（建置產品頁需要 Python 3） | `sh tests/cases.sh -j 4`（全部案例，開發中可依名稱執行受影響的案例） |
 | 改到 `tests/cases.sh` 或 `tests/scenario-lib.sh` 時，案例測試主腳本本身 | `sh tests/cases-selftest.sh`，也在 `TSH=dash` 和 `TSH="bash --posix"` 下執行 |
