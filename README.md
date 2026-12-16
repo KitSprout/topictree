@@ -95,7 +95,7 @@ On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil
 
 ## Quick start
 
-**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder (it is in a clone of this repository and in a Release's source archive; the installer does not put it on your machine): the store's README, which describes the format and links to its maintenance procedures, and `.gitattributes`. The one `git commit` below is yours: if `git config user.email` prints nothing on this machine, set an identity first (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`, with your own values).
+**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder (it is in a clone of this repository and in the "Source code" archive GitHub attaches to each Release; the installer does not put it on your machine): the store's README, which describes the format and links to its maintenance procedures, and `.gitattributes`. The one `git commit` below is yours: if `git config user.email` prints nothing on this machine, set an identity first (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`, with your own values).
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
@@ -117,8 +117,6 @@ topictree init --host laptop --remote git@github.com:you/notes.git --branch main
 topictree init --host desktop --remote git@github.com:you/notes.git --branch main
 ```
 
-If `init` ends with exit 3 and a warning that a push does not work without a prompt, fix the git login (on GitHub, run `topictree setup key` and then again as it says), then run `topictree sync`.
-
 Other places for the folder, several stores on one machine and every option of `init`: [Setting up a machine](docs/guide.md#setting-up-a-machine) and [Several stores on one machine](docs/guide.md#several-stores-on-one-machine).
 
 **3. Write and read.** Text goes in on stdin: in a script or an assistant's shell, give a command a heredoc or `</dev/null`.
@@ -137,8 +135,6 @@ topictree add task --title 'Check the UPS runtime again' --topic ups </dev/null
 topictree now ups      # decisions in force, open tasks and the topic's page
 topictree log ups      # the topic's notes and task entries
 ```
-
-A command that ends with exit 3 has written here but not pushed: do not repeat it; the next write or `topictree sync` pushes it.
 
 `topictree status` shows what waits. `topictree help` groups the built-in commands and summarizes the selected store's user-defined commands; `topictree help <command>` shows full forms, options and examples, and `topictree help options` general options and environment variables. The [how-to](docs/how-to.md) has recipes for the next jobs. The [guide](docs/guide.md) covers exit codes, task states, topic pages, confirmations, sync and conflicts, and the checks. The [data format](template/README.md) covers every kind of record.
 

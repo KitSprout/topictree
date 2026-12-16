@@ -97,7 +97,7 @@ install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
 
 ## 快速開始
 
-**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去（它在本 repo 的 clone 裡，也在 Release 的原始碼壓縮檔裡；安裝程式不會把它放到你的機器上）：說明格式並連結到維護程序的資料庫 README，以及 `.gitattributes`。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.email` 什麼都沒印出來，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
+**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去（它在本 repo 的 clone 裡，也在 GitHub 附在每個 Release 的「Source code」壓縮檔裡；安裝程式不會把它放到你的機器上）：說明格式並連結到維護程序的資料庫 README，以及 `.gitattributes`。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.email` 什麼都沒印出來，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
@@ -119,8 +119,6 @@ topictree init --host laptop --remote git@github.com:you/notes.git --branch main
 topictree init --host desktop --remote git@github.com:you/notes.git --branch main
 ```
 
-如果 `init` 以 exit 3 結束，並警告 push 沒有提示就無法完成，請先修好 git 登入（在 GitHub 上，執行 `topictree setup key`，再照它的說明再執行一次），然後執行 `topictree sync`。
-
 資料夾放在別處、一台機器上的多個資料庫，以及 `init` 的每個選項：見[設定一台機器](docs/guide.zh-TW.md#設定一台機器)和[一台機器上的多個資料庫](docs/guide.zh-TW.md#一台機器上的多個資料庫)。
 
 **3. 寫入和讀取。** 文字從 stdin 輸入：在腳本或助手的 shell 裡，要給指令 heredoc 或 `</dev/null`。
@@ -139,8 +137,6 @@ topictree add task --title 'Check the UPS runtime again' --topic ups </dev/null
 topictree now ups      # 目前有效的決定、未完成的任務和主題頁
 topictree log ups      # 這個主題的筆記和任務紀錄
 ```
-
-以 exit 3 結束的指令，已寫在本機但還沒 push：不要重複執行，下一次寫入或 `topictree sync` 會把它 push 出去。
 
 `topictree status` 顯示等待中的事項。`topictree help` 依類別列出內建指令，並附上所選資料庫的自訂指令摘要；`topictree help <command>` 顯示完整寫法、選項和範例，`topictree help options` 顯示通用選項和環境變數。[操作範例](docs/how-to.zh-TW.md)有接下來常見工作的步驟。[使用指南](docs/guide.zh-TW.md)涵蓋結束代碼、任務狀態、主題頁、確認、同步和衝突，以及各項檢查。[資料格式](template/README.zh-TW.md)說明每一種紀錄。
 
