@@ -102,7 +102,7 @@ You need this when a new release is out, or when the one you installed does not 
 5. Upgrade: `topictree upgrade`. It stops, naming each store, while a proposal waits or a commit is not pushed; from an assistant's shell it makes an upgrade proposal for you to confirm instead.
 6. Run `topictree version`. It names the new version; do the same on every other machine.
 7. Run `topictree check` again and follow the remaining upgrade steps in the Release's notes.
-8. To go back, run `topictree upgrade --version <X.Y.Z>` with an older version, as far as 0.13.0. It makes a backup first, and prints the line to run for any store it left on another version.
+8. To go back, run `topictree upgrade --version <X.Y.Z>` with an older version, as far as 0.13.0. It makes a backup first, and prints the line to run for any store it left on another version. Installing 0.14 again does not bring back the settings the rollback left out; they are in `backups/config-before-downgrade` in TopicTree's config folder, to copy back by hand.
 
 More: [Upgrading](guide.md#upgrading), [Backups](guide.md#backups), [Installing without network access](guide.md#installing-without-network-access).
 

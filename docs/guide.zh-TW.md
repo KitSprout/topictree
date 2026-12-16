@@ -78,7 +78,7 @@ usage = off
 
 ### 離線安裝
 
-在可以連網的機器上，從 Release 頁面下載，或執行 `gh release download --pattern 'topictree-*' --pattern SHA256SUMS --dir release`。把 `install.sh`、符合離線機器系統與架構的執行檔，以及同一個 Release 的 `SHA256SUMS` 帶過去。將執行檔與檢查碼檔放在同一個資料夾，再執行下面的指令。[Releases](https://github.com/KitSprout/topictree/releases)
+在可以連網的機器上，從 Release 頁面下載，或執行 `gh release download --pattern 'topictree-*' --pattern SHA256SUMS --dir release`。把 `install.sh`（它不是 Release 的檔案：從 `https://kitsprout.github.io/topictree/install.sh` 取得，要指定版本則用 `https://raw.githubusercontent.com/KitSprout/topictree/v<version>/install.sh`）、符合離線機器系統與架構的執行檔，以及同一個 Release 的 `SHA256SUMS` 帶過去。將執行檔與檢查碼檔放在同一個資料夾，再執行下面的指令。[Releases](https://github.com/KitSprout/topictree/releases)
 
 ```sh
 sh install.sh --from ./release
@@ -377,7 +377,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 文字版 status 無法讀取某個值時會顯示 `unknown`。若無法讀取判斷待處理事項所需的資料，就不會顯示 `Nothing waits`。無法讀取的技能範本會列出路徑並標為 `unknown`。若無法讀取洩漏警示所指的檔案，其路徑會標為 `unknown`，與已確認的洩漏項目一併列出。提案、分支或擱置檔案的紀錄時間缺漏或無效時，該列會顯示 `made unknown`。
 
-**`topictree status --json`** 為一個資料庫印出一個 JSON 物件。`version` 是 JSON 格式版本（目前為 `1`），`branch` 是設定的 Git 分支，`automatic_sync` 是自動同步開關（`"on"` 或 `"off"`），`seconds_since_fetch` 是距上次有紀錄的成功 fetch 經過的秒數，紀錄的時間缺漏、無法讀取或格式不正確時為 `null`。`commits_not_pushed` 是本機超出遠端分支的 commit 數，無法計算時為 `0`。`not_taken_in` 是資料庫尚未納入的遠端 commit 數。沒有同步阻礙時，`sync_stop` 為 `null`，有阻礙時則是物件，含 `state`（狀態）、`reason`（原因）、`outcome`（說明）、`commit`（相關 commit ID 或 `null`）、`since`（首次看到阻礙時的本機日期與時間）、`not_taken_in`（尚未納入的遠端 commit 數）與 `newer_format`（字串形式的遠端格式版本或 `null`）。`store_unusable` 是資料庫無法使用的原因，或為 `null`。`skill_notices` 在有技能設定訊息時出現，列出這些訊息。`store_folder` 是選定資料夾的絕對路徑，`store_folder_from` 說明選用該資料夾的依據。`host` 是資料夾的主機名稱或 `null`，`store_name` 是儲存的資料庫名稱，未命名時為空字串，`other_stores` 列出這台機器上儲存的其他資料庫名稱。Git 能取得 `origin` 的 URL 時，`remote` 為 `true`。`confirm_commands` 與 `usage_log` 分別是 repo 指令確認與使用記錄的實際開關（`"on"` 或 `"off"`）。`files_not_checked_in` 列出可 check in 的工作目錄變更，路徑相對於資料庫資料夾，`proposals` 列出等待確認的提案 ID，`pr_branches` 列出資料庫保留的 pull request 分支全名。`worktrees` 是 TopicTree 列出的連結 worktree 數量。資料夾沒有自己的金鑰時，`credential` 為 `null`，Git 已設定使用該金鑰時為 `"in_use"`，有金鑰但尚未這樣設定時為 `"not_in_use"`。執行 `topictree check` 可查看修復清單。
+**`topictree status --json`** 為一個資料庫印出一個 JSON 物件。`version` 是 JSON 格式版本（目前為 `1`），`branch` 是設定的 Git 分支，`automatic_sync` 是自動同步開關（`"on"` 或 `"off"`），`seconds_since_fetch` 是距上次有紀錄的成功 fetch 經過的秒數，紀錄的時間缺漏、無法讀取或格式不正確時為 `null`。`commits_not_pushed` 是本機超出遠端分支的 commit 數，無法計算時為 `0`。`not_taken_in` 是資料庫尚未納入的遠端 commit 數。沒有同步阻礙時，`sync_stop` 為 `null`，有阻礙時則是物件，含 `state`（狀態）、`reason`（原因）、`outcome`（說明）、`commit`（相關 commit ID 或 `null`）、`since`（首次看到阻礙時的本機日期與時間）、`not_taken_in`（尚未納入的遠端 commit 數）與 `newer_format`（字串形式的遠端格式版本或 `null`）。`store_unusable` 是資料庫無法使用的原因，或為 `null`。`skill_notices` 在有技能設定訊息時出現，列出這些訊息。`store_folder` 是選定資料夾的絕對路徑，`store_folder_from` 說明選用該資料夾的依據。`host` 是資料夾的主機名稱或 `null`，`store_name` 是儲存的資料庫名稱，未命名時為空字串，`other_stores` 列出這台機器上儲存的其他資料庫名稱。Git 能取得 `origin` 的 URL 時，`remote` 為 `true`。`confirm_commands` 與 `usage_log` 分別是 repo 指令確認與使用記錄的實際開關（`"on"` 或 `"off"`）。`files_not_checked_in` 列出可 check in 的工作目錄變更，路徑相對於資料庫資料夾，`proposals` 列出等待確認的提案 ID（等待中的升級提案不在其中，文字版 `status` 會顯示它），`pr_branches` 列出資料庫保留的 pull request 分支全名。`worktrees` 是 TopicTree 列出的連結 worktree 數量。資料夾沒有自己的金鑰時，`credential` 為 `null`，Git 已設定使用該金鑰時為 `"in_use"`，有金鑰但尚未這樣設定時為 `"not_in_use"`。執行 `topictree check` 可查看修復清單。
 
 資料庫的 `sync` 設定決定遠端移動後如何整合：`merge`（預設）或 `rebase`（把這個資料庫資料夾尚未 push 的 commit 重新套用到遠端的最新位置）。兩者都不改寫已 push 的 commit，也不強制任何操作。整合之後，push 之前會再檢查一次這個資料庫資料夾尚未 push 的 commit。
 
@@ -464,7 +464,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 1. 替換之前，設定檔會寫成 0.13 的格式。旁邊還有其他資料庫時，store main 以它的名稱寫入（`store.main=`），讓 0.13 能用 `--store main` 選到它，也能把它當成主要資料庫；它是機器上唯一的資料庫時，則像 0.13 當初那樣寫成沒有名稱的資料庫（`store_dir=`）。每個資料庫的 `confirm_commands`、`[log]` 的鍵和註解行在那個格式裡沒有位置，會被略過並說明（註解行說明行數）；store main 是唯一的資料庫時，它的短指令也會被略過並說明，因為 0.13 不給沒有名稱的資料庫自己的短指令：這個字仍然保留（在 Windows 上，它的檔案會和其他短指令一起更新），執行時就是 `topictree`，和 `tt` 一樣會用到 store main；原本的檔案保留為 `backups/config-before-downgrade`（之後的加上 `-2`，依此類推）。如果接著替換失敗，程式不變，設定檔會還原成原本的內容；如果這段期間另一個 TopicTree 呼叫又把設定檔寫成分段格式，就保持原樣並說明（備份保存回退之前的檔案）。設定檔無法還原時，指令會附上錯誤說明：它可能是 0.13 的格式，而備份保存回退之前的檔案；先查看設定檔，再決定是否用備份覆蓋它。在 Windows 上，如果舊程式無法放回原處，指令會如上所述說明。
 2. 替換之後，由目前這個版本把 0.13 的程式交給每個資料庫資料夾的 hook，讀回每個資料庫的版本戳記，並點名仍停在其他版本的資料庫，附上能修正它、0.13 程式接受的 `init`（`topictree init --store <name> --host <name>`；只有在機器上唯一存下的資料庫是 store main 時才用 `topictree init --dir <folder> --host <name>`，0.13 會拒絕與其他資料庫並存的 store main 用 `--dir`，也拒絕 `topictree.yaml` 所寫名稱與存下的名稱不同的資料庫用 `--dir`）；資料夾不見了的已儲存資料庫也會被點名，附上資料夾回來後要執行的那個 `init`，以及把它移除的 `deinit`；在 Windows 上更新短指令，並指出要手動刪除的舊程式（0.13 不會移除它）；最後，依移除 skill 資料夾之前 Claude Code 裡有的東西：有 TopicTree 的權限項目時，執行 0.13 程式的 `setup claude`；只有 TopicTree 的 skill 時，執行 0.13 程式的 `setup claude --skills`；兩者都沒有時，Claude Code 維持原樣，並說明用 `topictree setup claude` 可以設定。
 
-用其他方式（安裝程式）回到 0.13 之後，把 `backups/config-before-0.14.0` 還原成設定檔，再手動重做之後的變更；或重新安裝 0.14，改用 `topictree upgrade --version 0.13.<z>`。
+用其他方式（安裝程式）回到 0.13 之後，把 `backups/config-before-0.14.0` 還原成設定檔，再手動重做之後的變更；或重新安裝 0.14，改用 `topictree upgrade --version 0.13.<z>`。回退之後再安裝 0.14，不會把回退時略去的設定帶回來；它們在 TopicTree 設定資料夾的 `backups/config-before-downgrade`（之後的備份加 `-2` 等）裡，要的就手動複製回去。
 
 ## 備份
 
@@ -547,7 +547,7 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 - `git`：每次執行 git，它的引數（JSON 陣列）、`ms=` 花的時間和 `exit=` git 自己的結束碼；失敗時加上 `stderr=`，即 git 在標準錯誤印出的第一行（`topictree git` 的輸出直接到你的終端機，這裡是空的）。
 - `phase`：呼叫的某個階段和它花的時間：`setup`（找到並檢查資料庫資料夾）、`index`（只在重建資料庫的索引檔時）、`scan`（寫入紀錄或 check in 頁面時，以拒收規則檢查文字）、`check`（`topictree check`）和 `push`。
 - `index`：自成一種的行，和名為 `index` 的 `phase` 行不同：它說明資料庫的索引是從每個檔案重建的，並在括號裡寫出原因（例如 `none was kept` 或 `it cannot be read`），每次呼叫一次。`phase` 的 `index` 行只記重建花了多久。
-- `end`：結束碼、與使用紀錄相同的 `kind`，以及呼叫結束時的訊息。
+- `end`：結束碼、與使用紀錄相同的 `kind`，以及呼叫結束時的訊息（指令印出自己的停止行後自行以結束碼 1 停下時為空，例如停下的 `sync` 或提案）。
 
 一次呼叫啟動的執行都會繼承這個變數，寫到同一個檔案，各自有自己的 pid 和 call id：git 執行的 hook、`batch` 的每筆寫入、`--store all` 的各次執行，以及使用者定義的指令發出的 `topictree` 呼叫。TopicTree 自己的執行會寫除錯行，但不寫使用紀錄行。
 

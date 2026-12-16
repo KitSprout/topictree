@@ -104,7 +104,7 @@ Claude Code（或其他助手）幫你保管紀錄時做。
 5. 升級：`topictree upgrade`。有提案在等待或有 commit 尚未 push 時，它會點名每個資料庫並停止；在助手的 shell 裡，它會改為留下一個升級提案讓你確認。
 6. 執行 `topictree version`。它會寫出新的版本；其他每台機器也照同樣方式做。
 7. 再執行一次 `topictree check`，並照 Release 說明裡其餘的升級步驟做。
-8. 要回退，用較舊的版本執行 `topictree upgrade --version <X.Y.Z>`，最多回到 0.13.0。它會先做備份，並為停在另一個版本的資料庫印出要執行的那一行指令。
+8. 要回退，用較舊的版本執行 `topictree upgrade --version <X.Y.Z>`，最多回到 0.13.0。它會先做備份，並為停在另一個版本的資料庫印出要執行的那一行指令。回退之後再安裝 0.14，不會把回退時略去的設定帶回來；它們在 TopicTree 設定資料夾的 `backups/config-before-downgrade` 裡，要的就手動複製回去。
 
 更多：[升級](guide.zh-TW.md#升級)、[備份](guide.zh-TW.md#備份)、[離線安裝](guide.zh-TW.md#離線安裝)。
 
