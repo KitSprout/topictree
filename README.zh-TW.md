@@ -97,7 +97,7 @@ install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
 
 ## 快速開始
 
-**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去（它在本 repo 的 clone 裡，也在 GitHub 附在每個 Release 的「Source code」壓縮檔裡；安裝程式不會把它放到你的機器上）：說明格式並連結到維護程序的資料庫 README，以及 `.gitattributes`。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.email` 什麼都沒印出來，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
+**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去（它在本 repo 的 clone 裡，也在 GitHub 附在每個 Release 的「Source code」壓縮檔裡；安裝程式不會把它放到你的機器上）：資料庫 README 和它的繁體中文翻譯（說明格式）、它們連結的維護程序，以及 `.gitattributes`。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.email` 什麼都沒印出來，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
@@ -107,7 +107,7 @@ git -C /tmp/notes-seed commit -m 'The store format files'
 git -C /tmp/notes-seed push
 ```
 
-**2. 每台機器上的資料庫資料夾。** `init` 會 clone 那個 repo，所以機器需要一個不必提示就能 push 的 git 登入（在 GitHub 上，可以用 `topictree setup key` 給資料庫資料夾一把專屬的 deploy key）。不加 `--dir` 時，資料庫資料夾是 `~/topictree/<name>`；資料庫要放在這個專屬的資料夾裡，遠離你的專案，因為每個資料庫的金鑰和 worktree 都放在它旁邊。
+**2. 每台機器上的資料庫資料夾。** `init` 會 clone 那個 repo，所以機器需要一個能連到它的 git 登入；要不必提示就能 push，在 GitHub 上之後可以用 `topictree setup key` 給資料庫資料夾一把專屬的 deploy key。不加 `--dir` 時，資料庫資料夾是 `~/topictree/<name>`；資料庫要放在這個專屬的資料夾裡，遠離你的專案，因為每個資料庫的金鑰和 worktree 都放在它旁邊。
 
 ```
 # 第一台機器：新的資料庫還需要 --owner，也就是你自己 git commit 用的 e-mail；

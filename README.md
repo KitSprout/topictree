@@ -95,7 +95,7 @@ On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil
 
 ## Quick start
 
-**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder (it is in a clone of this repository and in the "Source code" archive GitHub attaches to each Release; the installer does not put it on your machine): the store's README, which describes the format and links to its maintenance procedures, and `.gitattributes`. The one `git commit` below is yours: if `git config user.email` prints nothing on this machine, set an identity first (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`, with your own values).
+**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder (it is in a clone of this repository and in the "Source code" archive GitHub attaches to each Release; the installer does not put it on your machine): the store's README and its translation, which describe the format, the procedures they link to, and `.gitattributes`. The one `git commit` below is yours: if `git config user.email` prints nothing on this machine, set an identity first (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`, with your own values).
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
@@ -105,7 +105,7 @@ git -C /tmp/notes-seed commit -m 'The store format files'
 git -C /tmp/notes-seed push
 ```
 
-**2. The store folder on each machine.** `init` clones the repository, so the machine needs a git login that can push to it without a prompt (on GitHub, `topictree setup key` can give the store folder a deploy key of its own). Without `--dir`, the store folder is `~/topictree/<name>`; keep stores in that folder of their own, away from your projects, because each store's key and worktrees sit beside it.
+**2. The store folder on each machine.** `init` clones the repository, so the machine needs a git login that can reach it; for pushes without a prompt, on GitHub, `topictree setup key` can afterwards give the store folder a deploy key of its own. Without `--dir`, the store folder is `~/topictree/<name>`; keep stores in that folder of their own, away from your projects, because each store's key and worktrees sit beside it.
 
 ```
 # The first machine: a new store also needs --owner, the e-mail your own git commits use;
