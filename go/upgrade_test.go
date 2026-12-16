@@ -1501,7 +1501,10 @@ func TestRollbackSwapFailsConfigNotPutBack(t *testing.T) {
 }
 
 // When the backup of the config file cannot be read either, the message says
-// so and names the backup, not that the backup holds the file.
+// so and names the unreadable backup, not that it holds the file; it also
+// names the copy of the config file from before the rollback in this
+// rollback's backup folder, by its path, and that copy holds that config. The
+// config file itself is left as the downgrade wrote it.
 func TestRollbackSwapFailsConfigBackupUnreadable(t *testing.T) {
 	b, _, _ := rollbackBench(t, "0.14.1", "0.13.9")
 	before := configText(t)
