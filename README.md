@@ -14,15 +14,16 @@
 
 </div>
 
-**TopicTree** is a command-line tool for decisions, notes and tasks kept in git, checked on every write.
+**TopicTree** is where your AI assistant keeps its records: a command-line tool that keeps decisions, notes and tasks as Markdown in a git repository of your own, shared by every machine you use.
 
-It keeps what you decide, what is still to do and what you have learned as Markdown files in a git repository of your own, sorted by topic. Every machine you use, and every assistant session on it, reads and writes them through one command, `topictree`, so a decision made on one machine today is still there, with its reasons, on another next month.
+It sorts what you decide, what is still to do and what you have learned by topic, in the shape each store sets, and checks every write before it commits it. Every machine you use, and every assistant session on it, reads and writes them through one command, `topictree`, so a decision made on one machine today is still there, with its reasons, on another next month.
 
 <p align="center">
   🌐 <a href="https://kitsprout.github.io/topictree/">Website</a> ·
   🚀 <a href="#quick-start">Quick start</a> ·
   📦 <a href="https://github.com/KitSprout/topictree/releases/latest">Download</a> ·
   📖 <a href="docs/guide.md">Guide</a> ·
+  🧭 <a href="docs/how-to.md">How-to</a> ·
   🗂️ <a href="template/README.md">Data format</a> ·
   🛠️ <a href="docs/development.md">Development</a>
 </p>
@@ -45,14 +46,20 @@ It keeps what you decide, what is still to do and what you have learned as Markd
 ## What it is not
 
 - **Not an app or a service.** There is no window, server or account of its own: one program for Linux, macOS and Windows, and the git host you already use.
-- **Not an AI tool.** It calls no model, and nothing runs between commands.
+- **Not an AI model or agent.** It calls no model, and nothing runs between commands; the assistant you already use does the writing.
 - **Not a general git client.** It works only in the folder `topictree init` set up, and changes nothing in any other repository.
+
+## Why not CLAUDE.md, or plain Markdown in git?
+
+- **CLAUDE.md and auto memory.** Claude Code loads CLAUDE.md into every session as instructions you write, so it is best kept short; auto memory is notes Claude writes for itself, kept on one machine. They suit how to work. TopicTree holds the record itself: each decision, note and task is a file of its own in a repository every machine shares, read by topic when a session needs it, and a decision keeps the words it rests on and what it overrides. The two work together: `topictree setup claude` adds a skill and permission entries and leaves your CLAUDE.md as it is.
+- **Plain Markdown in git.** A store is exactly that, and git and an editor are enough to read and edit it. TopicTree adds a shape and one command for it: records filed by date and topic, tasks with states, fields and lists the store defines, `topictree now <topic>` for a topic's decisions in force and open tasks, and every write checked, committed and pushed, with writes from several machines combined and a real conflict stopped for you. Without it, every assistant session has to be told the format and keep to it.
+- **When it is more than you need.** One machine, one project and a few notes: auto memory or a notes file in the project is enough.
 
 ## Install
 
 Each machine needs git 2.38 or later and a POSIX shell (on Windows, Git Bash from Git for Windows).
 
-Windows support is partial. The unit tests run on Windows in CI, and `topictree upgrade` is best effort there. The terminal layout, `chat`'s Ctrl-C and the renewal of short commands have not been checked by hand on a Windows machine.
+Windows support is partial. The unit tests run on Windows in CI, and `topictree upgrade` is best effort there. The terminal layout, `chat`'s Ctrl-C, the renewal of short commands and the conditions for taking a debug-log file you name (`TOPICTREE_DEBUG=<file>`) have not been checked by hand on a Windows machine.
 
 **One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or a `wget` that can be limited to HTTPS (GNU wget), and `sha256sum` or `shasum`; downloads start over HTTPS with TLS 1.2 or later; curl also keeps redirects on HTTPS (wget follows the server's redirects). After replacing the binary, it tries to update Claude Code's personal skills if a store and Claude Code are set up; without Claude Code it says so and skips this. To update later, run `topictree upgrade` (running the installer again also works); see [Upgrading](docs/guide.md#upgrading). [Installing without network access](docs/guide.md#installing-without-network-access)
 
@@ -92,7 +99,7 @@ On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
-cp -R <this repository>/template/. /tmp/notes-seed/      # the store README, its linked procedures, and .gitattributes
+cp -R <this repository>/template/. /tmp/notes-seed/      # the store README and its translation, the linked procedures, and .gitattributes
 git -C /tmp/notes-seed add -A
 git -C /tmp/notes-seed commit -m 'The store format files'
 git -C /tmp/notes-seed push
@@ -153,8 +160,10 @@ Among the entries is a prompt for edits to your local `commands.yaml` by Claude 
 ## Documentation
 
 - [Guide](docs/guide.md): setting up a machine, every command, tasks, confirmations, sync, checks, and what TopicTree guarantees.
+- [How-to](docs/how-to.md): short recipes for the common jobs: starting a store, adding a machine, working with an assistant, confirming a proposal, upgrading and recovering after a stop.
 - [Data format](template/README.md): the store's layout, its records (decisions, notes and the rest) and how to read or write a store by hand. Each store keeps a copy (Quick start, step 1).
 - [Development](docs/development.md): building, testing and releasing.
+- [Contributing](CONTRIBUTING.md): how to propose a change and the checks before a pull request.
 - [Security](SECURITY.md): which versions get fixes and how to report a vulnerability privately.
 
 ## License
