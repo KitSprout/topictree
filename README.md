@@ -88,7 +88,7 @@ On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil
 
 ## Quick start
 
-**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder. The store's README describes the format and links to maintenance instructions in its Procedures section. TopicTree's messages refer to that section.
+**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder. The store's README describes the format and links to maintenance instructions in its Procedures section. TopicTree's messages refer to that section. The one `git commit` below is yours, so git needs your name and e-mail on this machine (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`); TopicTree's own commits do not.
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
