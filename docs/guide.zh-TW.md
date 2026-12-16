@@ -103,7 +103,7 @@ sh install.sh --from ./release
 
 ## 搭配 Claude Code
 
-`topictree setup claude` 為機器上存下的所有資料庫安裝個人 skill 並加入權限項目。請先啟動 Claude Code 一次，建立它的設定資料夾（`CLAUDE_CONFIG_DIR` 或 `~/.claude`）。在終端機執行 `init` 時，它會詢問是否一併設定。助手執行 `init` 時，會印出要由使用者核准的設定指令。
+`topictree setup claude` 為機器上存下的所有資料庫安裝個人 skill 並加入權限項目。請先啟動 Claude Code 一次，建立它的設定資料夾（`CLAUDE_CONFIG_DIR` 或 `~/.claude`）。在終端機執行 `init` 時，它會詢問是否一併設定。助手執行 `init` 時，會印出要由使用者核准的設定指令。不需要安裝 plugin。助手 session 做的寫入會帶上那個 session 的標記（commit 裡的 `Session:` 一行；`log` 會顯示）。
 
 - 只有一個資料庫時，`skills/topictree/` 放共用的核心說明、該資料庫的政策，以及連到各政策檔的情境表。有多個資料庫時，核心說明放在 `skills/topictree/`，各資料庫的描述、政策與情境表分別放在 `skills/topictree-<name>/`。
 - Setup 會印出每個 skill 資料夾的完整路徑，標示新安裝的資料夾或 TopicTree 的版本變動，並逐一列出新增、修改、移除及保留的檔案。有範本或資料庫檔案作為來源時，也會一併列出。移除資料夾時會說明原因，未變更的 skill 則各列一行。
@@ -124,7 +124,7 @@ sh install.sh --from ./release
   - deny 設定資料夾裡 `upgrade-token` 的 `Read` 和 `Edit`：這是讓新程式完成升級的一次性 token；
   - deny `Edit` 程式檔（`topictree` 或 `topictree.exe`）以及短指令的連結（`tt` 和每個資料庫的短指令，不論是否已建立；那裡不是 TopicTree 的檔案，例如保留下來的字底下你自己的腳本，仍由你自由修改）：Claude Code 的編輯工具絕不修改以 TopicTree 身分執行的檔案。
 
-  Setup 會逐一印出新增的權限項目，以及設定檔的完整路徑。已存在的項目不會重複加入。修改既有檔案前，setup 會先備份到 `settings.json.topictree-backup-<date>-<time>`。要還原權限，移除印出的項目或還原備份。如果設定檔是 setup 新建的，輸出會說明如何復原。新增或搬移資料庫，或安裝程式提示權限需要更新時，請再執行 setup。
+  Setup 會逐一印出新增的權限項目，以及設定檔的完整路徑。已存在的項目不會重複加入。修改既有檔案前，setup 會先備份到 `settings.json.topictree-backup-<date>-<time>`。要還原權限，移除印出的項目或還原備份。如果設定檔是 setup 新建的，輸出會說明如何復原。新增或搬移資料庫、`status` 提示 skill 過期、安裝程式提示權限需要更新，或更新後新增了項目（Release 說明會指出是哪些更新）時，請再執行 setup。
 
 允許規則只涵蓋單獨執行的 `topictree`：前面設了變數的呼叫（`NAME=value topictree …`），或與其他指令串在一起的呼叫，在預設權限模式下都會交給使用者確認。這些規則作用於 Claude Code 自己的工具，不作用於 git 或其他程式：寫入 `proposals` 資料夾或 token 檔的 shell 指令不會被它們擋下。手動修改不能碰的地方（只能新增的紀錄資料夾裡的紀錄、隱藏檔、排除的路徑），由 `topictree checkin` 和 commit 檢查擋下；清單檔的修改會變成提案。
 
@@ -163,7 +163,7 @@ run: [claude]       # 程式與固定放在前面的參數
 - 最上層資料夾的 `topictree.yaml`：資料庫的設定（`format: 3`、擁有者、時區、內文語言、這個資料庫的用途、主題樹、欄位、頁面種類、狀態、路徑、同步模式、主機）。`topictree settings` 印出資料庫宣告的內容，以及每個資料夾的規則從哪裡來。
 - 什麼該放進資料庫、什麼不該放，由資料庫自己說明：寫在設定的 `about` 底下幾行，`topictree settings` 會最先印出。topictree 內建給助手的文字對每個資料庫都相同，不提任何資料庫的內容。
 - **依種類區分的資料夾。** `paths` 底下的每一項為一個資料夾指定種類、寫入模式和路由。內建的種類：
-  - `record`：決定、筆記、修正、重新歸檔、主題紀錄和頁面的 check-in，每筆一個檔，依日期歸檔，只能新增：後來的紀錄修正先前的紀錄；
+  - `record`：決定、筆記、修正、重新歸檔、主題紀錄和頁面的 check-in，每筆一個檔，依日期歸檔，只能新增：後來的紀錄修正先前的紀錄。決定的內文最後要有 `## Words`（使用者的原話）、`## Premises` 和 `## Overrides`（`topictree help add decision` 顯示寫法；規則見[資料格式](../template/README.zh-TW.md)）；
   - `page`：主題頁，每個主題最多一個，只記錄現在的狀況；
   - `list`：主題樹的封閉值，以及每個清單欄位的值，各一個 Markdown 檔（`owner.md` 放任務可以等待的人）；
   - `task`：任務頁，每頁有一個狀態、條目和核取方塊（見下面的「任務」）；

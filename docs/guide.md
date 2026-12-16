@@ -103,7 +103,7 @@ A machine can hold several stores, each in a store folder of its own: a personal
 
 ## With Claude Code
 
-`topictree setup claude` installs personal skills and adds permission entries for all stores saved on the machine. Start Claude Code once to create its config folder (`CLAUDE_CONFIG_DIR` or `~/.claude`). When run in a terminal, `init` offers to do the setup. An assistant's `init` prints the setup command for the user to approve.
+`topictree setup claude` installs personal skills and adds permission entries for all stores saved on the machine. Start Claude Code once to create its config folder (`CLAUDE_CONFIG_DIR` or `~/.claude`). When run in a terminal, `init` offers to do the setup. An assistant's `init` prints the setup command for the user to approve. No plugin is needed. A write made in an assistant session carries that session's mark (a `Session:` line in the commit; `log` shows it).
 
 - With one store, `skills/topictree/` holds the core instructions, that store's policy and a table of situations linked to the matching policy files. With several stores, it holds the core instructions, and each `skills/topictree-<name>/` holds that store's description, policy and table.
 - Setup prints each skill folder's full path. It shows whether the folder is new or the TopicTree version changed, lists files added, changed, removed or kept, and names the source template or store file when applicable. It gives a reason when it removes a folder and prints one line for each unchanged skill.
@@ -124,7 +124,7 @@ A machine can hold several stores, each in a store folder of its own: a personal
   - deny `Read` and `Edit` of `upgrade-token` in the config folder, the one-time token that lets the new program finish an upgrade;
   - deny `Edit` of the program file (`topictree`, or `topictree.exe`) and of the short commands' links (`tt` and each store's, made or not; a file there that is not TopicTree, such as your own script under a kept word, stays yours to edit): Claude Code's editing tools never change what runs as TopicTree.
 
-  Setup prints each permission entry it adds and the full path of the settings file. Existing entries are kept without duplication. Before changing an existing file, setup backs it up to `settings.json.topictree-backup-<date>-<time>`. To undo the permission changes, remove the printed entries or restore the backup. If setup created the file, its report tells you how to undo that. Run setup again after adding or moving a store or when the installer reports that permissions need updating.
+  Setup prints each permission entry it adds and the full path of the settings file. Existing entries are kept without duplication. Before changing an existing file, setup backs it up to `settings.json.topictree-backup-<date>-<time>`. To undo the permission changes, remove the printed entries or restore the backup. If setup created the file, its report tells you how to undo that. Run setup again after adding or moving a store, when `status` reports stale skills, when the installer reports that permissions need updating, and after an update that adds entries (the Release notes say when).
 
 The allow entry covers `topictree` run as a command of its own: a call with a variable set in front (`NAME=value topictree …`), or chained to another command, is put to the user in the default permission mode. The entries reach Claude Code's own tools, not git or other programs: a shell command that writes the `proposals` folder or the token file is not stopped by them. What a hand edit may not touch (a record in an add-only records folder, hidden files, excluded paths) is refused by `topictree checkin` and the commit check; a list file's edit becomes a proposal.
 
@@ -163,7 +163,7 @@ Every argument after `chat` goes to the program unchanged: `topictree chat -c` i
 - `topictree.yaml`, at the top folder: the store's settings (`format: 3`, its owners, time zone, prose language, what the store is for, topic tree, fields, page kinds, states, paths, sync mode, host). `topictree settings` prints what the store declares, and where each folder's rules come from.
 - What belongs in a store, and what stays out of it, is the store's own to say: a few lines under `about` in its settings, which `topictree settings` prints first. The texts for assistants built into TopicTree are the same for every store and name no store's content.
 - **Folders by kind.** Each entry under `paths` gives a folder a kind, a write mode and a route. The built-in kinds:
-  - `record`: decisions, notes, fixes, refiles, topic records and page check-ins, one file each, filed by date, add-only: a later record corrects an earlier one;
+  - `record`: decisions, notes, fixes, refiles, topic records and page check-ins, one file each, filed by date, add-only: a later record corrects an earlier one. A decision's text ends with `## Words` (the user's words as typed), `## Premises` and `## Overrides` (`topictree help add decision` shows the form; [the data format](../template/README.md) has the rule);
   - `page`: topic pages, at most one per topic, holding only how things are now;
   - `list`: the topic tree's closed values and each list field's values, one Markdown file each (`owner.md` holds the people a task can wait for);
   - `task`: task pages, each with a state, entries and checkboxes (below, "Tasks");
