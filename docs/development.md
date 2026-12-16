@@ -21,7 +21,7 @@ How the program repository is laid out, built, tested and released, and what a c
 - `docs/`: the guide for people who use TopicTree (`guide.md`) and this file.
 - `CONTRIBUTING.md`: how to propose a change.
 - `SECURITY.md`: the supported versions and how to report a vulnerability privately (English only; GitHub reads the root file).
-- Translations: `README.zh-TW.md` beside the root `README.md`, `CONTRIBUTING.zh-TW.md` beside `CONTRIBUTING.md`, `guide.zh-TW.md` beside `guide.md`, and `development.zh-TW.md` beside this file.
+- Translations: `README.zh-TW.md` beside the root `README.md`, `CONTRIBUTING.zh-TW.md` beside `CONTRIBUTING.md`, `guide.zh-TW.md` beside `guide.md`, `how-to.zh-TW.md` beside `how-to.md`, and `development.zh-TW.md` beside this file.
 
 ## Branches
 
@@ -145,6 +145,6 @@ A step for scripts lists, as links, the Breaking items that concern scripts. `##
 
 ## Conventions
 
-- **Translations.** The root `README.md`, `CONTRIBUTING.md`, `docs/guide.md` and this file each have a Traditional Chinese translation beside them (`.zh-TW.md`); where they differ, the English one is correct. A change to one is made to the other in the same pull request.
+- **Translations.** The root `README.md`, `CONTRIBUTING.md`, `docs/guide.md`, `docs/how-to.md` and this file each have a Traditional Chinese translation beside them (`.zh-TW.md`); where they differ, the English one is correct. A change to one is made to the other in the same pull request.
 - **Published documents** describe the current state only, with no history or plans; the README names no version. "TopicTree" is the product, `topictree` the command.
 - **Before each push:** the privacy check in [CONTRIBUTING.md](../CONTRIBUTING.md#privacy-and-security). The refusal patterns guard a store's data, not this repository.

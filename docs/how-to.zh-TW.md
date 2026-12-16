@@ -1,0 +1,127 @@
+# 操作範例
+
+[English](how-to.md) | **繁體中文**
+
+本頁是英文版的翻譯，兩者不一致時以英文版為準。
+
+常見工作的簡短做法：照順序要輸入什麼。每一節最後都連到[使用指南](guide.zh-TW.md)，指南說明各部分如何運作；安裝和快速開始在 [README](../README.zh-TW.md)。
+
+## 在第一台機器上建立資料庫
+
+開始使用 TopicTree 時做一次。
+
+1. 用 README [安裝](../README.zh-TW.md#安裝)一節的那一條指令，安裝 `topictree`。
+2. 在你的 git 主機上建立資料庫的 repo，並把 `template/` 的檔案 commit 進去，做法和 README [快速開始](../README.zh-TW.md#快速開始)的第 1 步一樣。
+3. 建立資料庫資料夾，給這台機器取名字，並填入你自己 git commit 用的 e-mail：`topictree init --host laptop --remote git@github.com:you/notes.git --branch main --name notes --owner you@example.com`。它會把 repo clone 到 `~/topictree/notes`，寫入資料庫的 `topictree.yaml` 並 push。
+4. 在你自己的資料夾裡（不是資料庫資料夾），加入第一個主題：`echo 'The UPS and its shutdown rules.' | topictree value add area ups`。新增頂層值會成為提案：它以 1 結束、什麼都不寫，並印出加入它的 `topictree confirm …` 指令。
+5. 你同意之後，把那個確認指令完全照印出的樣子執行：`topictree confirm <id> '<text>'`。主題就加入並 push 了。
+6. 寫第一則筆記：
+
+   ```
+   topictree add note --topic ups <<'EOF'
+   Replaced the UPS battery; the runtime test passed.
+   EOF
+   ```
+
+7. 用 `topictree now ups` 讀回來。它會列出這個主題目前有效的決定、未完成的任務和主題頁。
+
+更多：[設定一台機器](guide.zh-TW.md#設定一台機器)、[資料庫裡有什麼](guide.zh-TW.md#資料庫裡有什麼)、[指令](guide.zh-TW.md#指令)。
+
+## 加入第二台機器
+
+另一台機器要使用同一個資料庫時做。
+
+1. 在那台機器上安裝 `topictree`，並確認它的 git 登入能存取這個 repo；在 GitHub 上，資料庫資料夾建好之後，可以用 `topictree setup key` 給它一把專屬的 deploy key。
+2. 用同一個 repo 和這台機器自己的名字建立資料庫資料夾：`topictree init --host desktop --remote git@github.com:you/notes.git --branch main`。不加 `--name` 和 `--owner`，`init` 會檢查不需要提示就能 push。
+3. 看看第一台機器寫了什麼：`topictree now`。它列出未完成的任務，`topictree now ups` 則列出主題的決定和主題頁。
+4. 在這裡寫一些東西：
+
+   ```
+   topictree add note --topic ups <<'EOF'
+   The desktop reads the same store.
+   EOF
+   ```
+
+5. 在第一台機器上執行 `topictree sync`。它會納入桌機的 commit；寫入本來就會在寫入前整合遠端、寫入後 push，讀取在上次 fetch 超過一分鐘時也會 fetch，所以 `sync` 是用在你想要馬上同步的時候。
+6. 在任一台機器上執行 `topictree status`。沒有事需要你處理時，它會印出 `Nothing waits:`。
+
+更多：[設定一台機器](guide.zh-TW.md#設定一台機器)、[同步，以及兩台機器改了同一個檔案時](guide.zh-TW.md#同步以及兩台機器改了同一個檔案時)、[一台機器上的多個資料庫](guide.zh-TW.md#一台機器上的多個資料庫)。
+
+## 日常搭配助手使用
+
+Claude Code（或其他助手）幫你保管紀錄時做。
+
+1. 先啟動 Claude Code 一次，然後預覽 setup 會安裝什麼：`topictree setup claude --check`。它列出 skill 檔案和權限項目，什麼都不寫。
+2. 安裝它們：`topictree setup claude`。助手的 skill 由程式和資料庫自己的政策組成；確認變更的指令，以及改動機器設定的指令，執行前助手都會先問你。
+3. 在專案資料夾（不是資料庫資料夾）開一個新的 session；session 開始時會讀取 skill。
+4. 問有什麼在等待：「TopicTree 裡有什麼在等待？」助手會執行 `topictree status` 和 `topictree now`，要看單一主題時執行 `topictree now <topic>`。
+5. 請它用你的原話記下一個決定。它會執行像這樣的指令，紀錄會保留原話、前提和它推翻了什麼：
+
+   ```
+   topictree add decision --topic ups <<'EOF'
+   Shut the server down when the UPS has 5 minutes left.
+
+   ## Words
+   「Shut the server down when the UPS has 5 minutes left.」
+
+   ## Premises
+   - The server needs 3 minutes to shut down.
+
+   ## Overrides
+   Nothing.
+   EOF
+   ```
+
+6. 請它關閉一個任務。它會執行 `topictree update <task> --set state=done`，並在 stdin 給一行說明做了什麼；任務的狀態和它的結束條目會一起寫入。
+7. 自己動手做仍屬於你的事：確認或捨棄它提出的提案（[確認或捨棄提案](#確認或捨棄提案)），並自己執行 `topictree init`、`topictree setup claude` 和 `topictree upgrade`。
+
+更多：[搭配 Claude Code](guide.zh-TW.md#搭配-claude-code)、[任務](guide.zh-TW.md#任務)、[路由、提案與確認](guide.zh-TW.md#路由提案與確認)。
+
+## 確認或捨棄提案
+
+寫入印出 `proposed <id>` 並以 1 結束時做：提案是等你同意的變更，你同意之前什麼都不會寫。
+
+1. 列出在等待的項目：`topictree status`。每個提案都有它的 id、路徑和建立時間。
+2. 讀其中一個：`topictree status <id>`。它顯示變更現在的樣子、確認它的指令，以及捨棄它的指令。
+3. 如果你同意，把確認指令完全照印出的樣子執行：`topictree confirm <id> '<text>'`。文字就是變更本身；如果資料庫已經有新的變動，`confirm` 會給出一個較新的指令，改執行那個。
+4. 如果不同意，捨棄它：`topictree discard <id>`。什麼都不會寫。
+5. 再看一次：`topictree status`。提案不見了，沒有其他待辦事項時會出現 `Nothing waits:`。
+6. 在另一台機器上，執行 `topictree sync` 或任何讀取指令。確認過的變更會在下一次同步時到達；提案留在建立它的那個資料庫資料夾裡，絕不 push。
+
+更多：[路由、提案與確認](guide.zh-TW.md#路由提案與確認)、[手動修改](guide.zh-TW.md#手動修改)。
+
+## 升級與回退
+
+有新的 release，或你安裝的版本不合用時做。
+
+1. 在每一台會寫入資料庫的機器上，先執行 `topictree sync`。
+2. 執行 `topictree status`，並確認或捨棄每個在等待的提案（[確認或捨棄提案](#確認或捨棄提案)）；用 `topictree checkin <path>` check in 你自己手動做的修改。
+3. 執行 `topictree check`，這樣你就能分辨目前已有的問題，和新版本才會報告的問題。
+4. 問有沒有較新的 release：`topictree upgrade --check`。它不下載、也不寫入任何東西。
+5. 升級：`topictree upgrade`。有提案在等待或有 commit 尚未 push 時，它會點名每個資料庫並停止；在助手的 shell 裡，它會改為留下一個升級提案讓你確認。
+6. 執行 `topictree version`。它會寫出新的版本；其他機器也照同樣方式升級，因為還沒升級的機器可能無法納入遠端。
+7. 再執行一次 `topictree check`，並照 Release 說明裡其餘的升級步驟做。
+8. 要回退，用較舊的版本執行 `topictree upgrade --version <X.Y.Z>`，最多回到 0.13.0。它會先做備份，並為停在另一個版本的資料庫印出要執行的那一行指令。
+
+更多：[升級](guide.zh-TW.md#升級)、[備份](guide.zh-TW.md#備份)、[離線安裝](guide.zh-TW.md#離線安裝)。
+
+## 停止之後的復原
+
+`topictree sync` 或某次寫入停下來、有 commit 在等著 push 時做。助手遇到停止時，由 skill 的 `stops.md`（在 Claude Code 設定資料夾的 `skills/topictree/` 裡）告訴它怎麼做；需要把歷史清乾淨的情況，步驟在資料庫 README 的 [Procedures](../template/README.md#procedures) 一節。
+
+1. 執行 `topictree sync`，讀它的第一行：`sync: stopped, <reason>` 或 `sync: refused, <reason>`。結束碼 3 表示有 commit 在等著 push。
+2. 執行 `topictree status`。它顯示尚未 push 的 commit，以及同步落後多久。
+3. 看到 `sync: stopped, conflict in <path>`（兩台機器改了同幾行）時，執行 `topictree resolve`。它會把這台機器上起衝突的 commit 擱到一旁，納入遠端的版本，push 其餘部分，並把兩個版本都印出來。
+4. 在檔案現在的樣子上重做每一個擱在一旁的變更，並用 `topictree checkin '<path>'` check in，或重新執行那次寫入；然後用 `topictree resolve --drop <n>` 丟棄擱在一旁的內容。兩個版本對同一件事有不同的值時，由你選擇。
+5. 看到 `sync: stopped, uncommitted change in <path>` 時，把你修改的檔案 check in：`topictree checkin <path>`，主題頁要加 `--why '<one line>'`。
+6. 看到 `sync: stopped by the check before the push: <problem>` 時，執行 `topictree check`。它列出每個問題和修法，而 Procedures 一節說明怎麼把外洩的金鑰或個人資料從歷史中拿掉。
+7. 停止訊息指出遠端取走了一個編號時，執行它印出的 `topictree update <task> --renumber`；遠端是較新的格式時，訊息會要你更新 topictree（[升級與回退](#升級與回退)），連不上遠端時則要你檢查網路或 git 登入。
+8. 再執行一次 `topictree sync`。結尾會是 `sync: pushed <n>` 或 `sync: nothing to push`。
+
+更多：[同步，以及兩台機器改了同一個檔案時](guide.zh-TW.md#同步以及兩台機器改了同一個檔案時)、[檢查、警示與修復](guide.zh-TW.md#檢查警示與修復)、[手動修改](guide.zh-TW.md#手動修改)。
+
+## 指南裡還有
+
+- 自己的指令：[自訂指令](guide.zh-TW.md#自訂指令)。
+- Pull request：[路由、提案與確認](guide.zh-TW.md#路由提案與確認)說明 `pr` 路由，[手動修改](guide.zh-TW.md#手動修改)說明 worktree 和 `topictree pr create`。
+- 排程 job：[Job 與腳本](guide.zh-TW.md#job-與腳本)。

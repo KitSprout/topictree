@@ -23,6 +23,7 @@ It sorts what you decide, what is still to do and what you have learned by topic
   🚀 <a href="#quick-start">Quick start</a> ·
   📦 <a href="https://github.com/KitSprout/topictree/releases/latest">Download</a> ·
   📖 <a href="docs/guide.md">Guide</a> ·
+  🧭 <a href="docs/how-to.md">How-to</a> ·
   🗂️ <a href="template/README.md">Data format</a> ·
   🛠️ <a href="docs/development.md">Development</a>
 </p>
@@ -159,6 +160,7 @@ Among the entries is a prompt for edits to your local `commands.yaml` by Claude 
 ## Documentation
 
 - [Guide](docs/guide.md): setting up a machine, every command, tasks, confirmations, sync, checks, and what TopicTree guarantees.
+- [How-to](docs/how-to.md): short recipes for the common jobs: starting a store, adding a machine, working with an assistant, confirming a proposal, upgrading and recovering after a stop.
 - [Data format](template/README.md): the store's layout, its records (decisions, notes and the rest) and how to read or write a store by hand. Each store keeps a copy (Quick start, step 1).
 - [Development](docs/development.md): building, testing and releasing.
 - [Security](SECURITY.md): which versions get fixes and how to report a vulnerability privately.

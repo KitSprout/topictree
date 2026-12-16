@@ -25,6 +25,7 @@
   🚀 <a href="#快速開始">快速開始</a> ·
   📦 <a href="https://github.com/KitSprout/topictree/releases/latest">下載</a> ·
   📖 <a href="docs/guide.zh-TW.md">使用指南</a> ·
+  🧭 <a href="docs/how-to.zh-TW.md">操作範例</a> ·
   🗂️ <a href="template/README.md">資料格式（英文）</a> ·
   🛠️ <a href="docs/development.zh-TW.md">開發</a>
 </p>
@@ -161,6 +162,7 @@ topictree setup claude
 ## 文件
 
 - [使用指南](docs/guide.zh-TW.md)：設定機器、每個指令、任務、確認、同步、檢查，以及 TopicTree 保證什麼。
+- [操作範例](docs/how-to.zh-TW.md)：常見工作的簡短做法：建立資料庫、加入機器、搭配助手使用、確認提案、升級，以及停止之後的復原。
 - [資料格式（英文）](template/README.md)：資料庫的結構、它的紀錄（決定、筆記等）的寫法，以及如何手動讀寫資料庫。每個資料庫都會保留一份（見快速開始第 1 步）。
 - [開發](docs/development.zh-TW.md)：建置、測試與發布。
 - [安全政策（英文）](SECURITY.md)：哪些版本會收到修正，以及如何私下回報安全漏洞。

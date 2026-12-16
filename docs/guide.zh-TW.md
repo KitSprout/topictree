@@ -2,7 +2,7 @@
 
 [English](guide.md) | **繁體中文**
 
-給使用 TopicTree 的人看的完整說明：設定一台機器、資料庫裡有什麼、各個指令、任務、確認、同步、檢查、讓機器離開資料庫，以及 TopicTree 保證什麼。[README](../README.zh-TW.md) 是精簡版；建置與發布見 [development.zh-TW.md](development.zh-TW.md)。
+給使用 TopicTree 的人看的完整說明：設定一台機器、資料庫裡有什麼、各個指令、任務、確認、同步、檢查、讓機器離開資料庫，以及 TopicTree 保證什麼。[README](../README.zh-TW.md) 是精簡版；常見工作的簡短做法見[操作範例](how-to.zh-TW.md)；建置與發布見 [development.zh-TW.md](development.zh-TW.md)。
 
 ## 設定一台機器
 

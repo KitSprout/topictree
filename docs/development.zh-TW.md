@@ -21,7 +21,7 @@
 - `docs/`：給使用 TopicTree 的人看的使用指南（`guide.md`）和本文件。
 - `CONTRIBUTING.md`：如何提出變更。
 - `SECURITY.md`：支援的版本，以及如何私下回報安全漏洞（只有英文版；GitHub 讀的是根目錄的檔案）。
-- 翻譯：與根目錄 `README.md` 並列的 `README.zh-TW.md`、與 `CONTRIBUTING.md` 並列的 `CONTRIBUTING.zh-TW.md`、與 `guide.md` 並列的 `guide.zh-TW.md`，以及與本文件並列的 `development.zh-TW.md`。
+- 翻譯：與根目錄 `README.md` 並列的 `README.zh-TW.md`、與 `CONTRIBUTING.md` 並列的 `CONTRIBUTING.zh-TW.md`、與 `guide.md` 並列的 `guide.zh-TW.md`、與 `how-to.md` 並列的 `how-to.zh-TW.md`，以及與本文件並列的 `development.zh-TW.md`。
 
 ## 分支
 
@@ -145,6 +145,6 @@ Release 的說明就是它在 GitHub 上的內文，用英文撰寫。每個 Rel
 
 ## 慣例
 
-- **翻譯。** 根目錄的 `README.md`、`CONTRIBUTING.md`、`docs/guide.md` 和本文件，旁邊各有一份繁體中文翻譯（`.zh-TW.md`）；兩者不一致時以英文版為準。修改任一份時，在同一個 pull request 裡同步修改另一份。
+- **翻譯。** 根目錄的 `README.md`、`CONTRIBUTING.md`、`docs/guide.md`、`docs/how-to.md` 和本文件，旁邊各有一份繁體中文翻譯（`.zh-TW.md`）；兩者不一致時以英文版為準。修改任一份時，在同一個 pull request 裡同步修改另一份。
 - **公開文件**只描述目前的狀態，不寫歷史或計畫；README 不寫版本號。「TopicTree」是產品名，`topictree` 是指令。
 - **每次 push 前：** 做 [CONTRIBUTING.zh-TW.md](../CONTRIBUTING.zh-TW.md#隱私與安全) 裡的隱私檢查。拒收規則守護的是資料庫的資料，不是這個 repo。

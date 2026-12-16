@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](guide.zh-TW.md)
 
-The full reference for people who use TopicTree: setting up a machine, what a store holds, the commands, tasks, confirmations, sync, checks, leaving a machine and what TopicTree guarantees. The [README](../README.md) is the short version; building and releasing are in [development.md](development.md).
+The full reference for people who use TopicTree: setting up a machine, what a store holds, the commands, tasks, confirmations, sync, checks, leaving a machine and what TopicTree guarantees. The [README](../README.md) is the short version; short recipes for the common jobs are in the [how-to](how-to.md); building and releasing are in [development.md](development.md).
 
 ## Setting up a machine
 
