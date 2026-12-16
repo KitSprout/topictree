@@ -9387,7 +9387,7 @@ problemText:
     keep one of the two keys.
     rec-allow
     allow: '%[1]s' is not a kind topictree refuses.
-    name the kinds as topictree reported them when it refused the words.
+    name each kind as topictree's refusal named it, without its article.
     rec-page-name
     page: '%[1]s' is not the topic's page, a file named %[2]s.md.
     correct the page or the topic.
@@ -14382,7 +14382,7 @@ path-wildcard (stops writing)
     Fix: name the folder or the file; until then the entry is not applied.
 rec-allow (listed for repair)
     allow: '%[1]s' is not a kind topictree refuses.
-    Fix: name the kinds as topictree reported them when it refused the words.
+    Fix: name each kind as topictree's refusal named it, without its article.
 rec-also-top (listed for repair)
     also: on a topic names top-level values only, and '%[1]s' is not one.
     Fix: name a value of the tree's top level.

@@ -354,7 +354,7 @@ var problemText = map[string][2]string{
 	"rec-no-statement": {"the decision has no text above its sections.", "write the decision itself before ## Words."},
 	"rec-sections":     {"a decision's text ends with the sections ## Words, ## Premises and ## Overrides, each with text; this one lacks %[1]s.", "add them; Words holds the user's words exactly as typed."},
 	"rec-both":         {"a decision either replaces or amends another, not both.", "keep one of the two keys."},
-	"rec-allow":        {"allow: '%[1]s' is not a kind topictree refuses.", "name the kinds as topictree reported them when it refused the words."},
+	"rec-allow":        {"allow: '%[1]s' is not a kind topictree refuses.", "name each kind as topictree's refusal named it, without its article."},
 	"rec-page-name":    {"page: '%[1]s' is not the topic's page, a file named %[2]s.md.", "correct the page or the topic."},
 	"rec-op":           {"op: '%[1]s' is not %[2]s.", "%[3]s."},
 	"rec-from-op":      {"from and op go together: a rename or a merge names both.", "add the missing one, or remove the other."},
