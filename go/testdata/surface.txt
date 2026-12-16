@@ -12415,7 +12415,7 @@ valueTarget3:
     .md
     owner.md
 version:
-    0.13.0
+    0.14.0
 versionPrefix:
     topictree 
      (source 
@@ -12978,7 +12978,7 @@ operations delete=ask rename=ask move=ask; refuse secrets=true personal_data=fal
 todo kind ""; trailers ""; host ""; author "" ""; fields 0; kinds 0; paths 0
 
 == the help overview
-topictree 0.13.0
+topictree 0.14.0
 Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.
 

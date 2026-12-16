@@ -35,7 +35,7 @@ const (
 )
 
 var (
-	version = "0.13.0"
+	version = "0.14.0"
 	// srcsum is the SHA-256 of the source the binary was built from (set by build.sh).
 	srcsum = "dev"
 )

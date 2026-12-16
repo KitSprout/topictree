@@ -95,7 +95,7 @@ On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil
 
 ## Quick start
 
-**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder. The store's README describes the format and links to maintenance instructions in its Procedures section. TopicTree's messages refer to that section. The one `git commit` below is yours: if `git config user.email` prints nothing on this machine, set an identity first (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`, with your own values).
+**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder (it is in a clone of this repository and in the "Source code" archive GitHub attaches to each Release; the installer does not put it on your machine): the store's README and its translation, which describe the format, the procedures they link to, and `.gitattributes`. The one `git commit` below is yours: if `git config user.email` prints nothing on this machine, set an identity first (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`, with your own values).
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
@@ -105,9 +105,7 @@ git -C /tmp/notes-seed commit -m 'The store format files'
 git -C /tmp/notes-seed push
 ```
 
-**2. The store folder on each machine.** `init` clones the repository, so the machine needs a git login that can reach it; on GitHub, `topictree setup key` can then give the store folder a deploy key of its own. Put the folder where no assistant session starts: beside your project folders, not inside one and not the home folder itself (TopicTree warns when a session's working directory overlaps it).
-
-The clone uses `core.autocrlf=false` and `core.eol=lf` from its first checkout to preserve LF line endings. Git still honors per-path `eol` attributes.
+**2. The store folder on each machine.** `init` clones the repository, so the machine needs a git login that can reach it; for pushes without a prompt, on GitHub, `topictree setup key` can afterwards give the store folder a deploy key of its own. Without `--dir`, the store folder is `~/topictree/<name>`; keep stores in that folder of their own, away from your projects, because each store's key and worktrees sit beside it.
 
 ```
 # The first machine: a new store also needs --owner, the e-mail your own git commits use;
@@ -119,11 +117,9 @@ topictree init --host laptop --remote git@github.com:you/notes.git --branch main
 topictree init --host desktop --remote git@github.com:you/notes.git --branch main
 ```
 
-Without `--dir`, a `--remote` this machine has not saved is cloned, unless a store is selected, into `~/topictree/<name>` (`%USERPROFILE%\topictree\<name>` on Windows), named by the `name:` in the store's `topictree.yaml` (folder `main` for a store without a name); without `--remote`, with a saved store's remote, or when a store is selected (`--store` or `TT_STORE_DIR`), `init` works on the selected or matching saved store; `--dir <absolute path>` puts the store folder elsewhere. A store belongs in a parent folder of its own such as `~/topictree`: TopicTree keeps two folders beside the store folder, `<store folder>.key` (its key) and `<store folder>.worktrees` (its worktrees), and a dedicated parent keeps the three together, away from your projects and from any assistant session's working directory.
+Other places for the folder, several stores on one machine and every option of `init`: [Setting up a machine](docs/guide.md#setting-up-a-machine) and [Several stores on one machine](docs/guide.md#several-stores-on-one-machine).
 
-A machine can hold several stores (a personal and a household one, say): each names itself with `name:` in its `topictree.yaml`, `init` saves each folder by that name, `init --primary` picks the store a command that names none works in, and `--store <name>` after the command word picks another ([the guide](docs/guide.md#several-stores-on-one-machine)).
-
-**3. Write and read.** Text goes in on stdin. A command that can take text reads it when stdin is not a terminal, so in a script or an assistant's shell give it a heredoc or `</dev/null`.
+**3. Write and read.** Text goes in on stdin: in a script or an assistant's shell, give a command a heredoc or `</dev/null`.
 
 ```
 # A topic is a value of the store's topic tree, whose top level is `area`.
@@ -140,10 +136,7 @@ topictree now ups      # decisions in force, open tasks and the topic's page
 topictree log ups      # the topic's notes and task entries
 ```
 
-- **Exit codes:** 0 done and pushed; 1 refused or proposed, nothing written; 3 written here but not pushed: do not repeat it, the next write or `topictree sync` pushes it.
-- **What is waiting:** `topictree status` shows what needs attention after the store heading and prints `Nothing waits:` when the store has nothing pending. `topictree now` lists every open task.
-- **Decisions** carry the words they rest on: their text ends with `## Words`, `## Premises` and `## Overrides` (`topictree help add decision`).
-- **Help:** `topictree help` groups the built-in commands and summarizes the selected store's user-defined commands. `topictree help <command>` shows full forms, options and examples. Use `topictree help options` for general options and environment variables. Assistants and jobs propose repository command versions that have yet to be confirmed on this machine, unless that store's section of the config file says `confirm_commands = off` (for the store folder `topictree init` set up). The [guide](docs/guide.md) covers task states, topic pages, sync and conflicts, and the checks. The [data format](template/README.md) covers every kind of record.
+`topictree status` shows what waits. `topictree help` groups the built-in commands and summarizes the selected store's user-defined commands; `topictree help <command>` shows full forms, options and examples, and `topictree help options` general options and environment variables. The [how-to](docs/how-to.md) has recipes for the next jobs. The [guide](docs/guide.md) covers exit codes, task states, topic pages, confirmations, sync and conflicts, and the checks. The [data format](template/README.md) covers every kind of record.
 
 ## With Claude Code
 
@@ -153,9 +146,7 @@ After `init`, run once (in a terminal, `init` offers to do it; Claude Code's con
 topictree setup claude
 ```
 
-It installs personal skills under `~/.claude/skills/` (in `CLAUDE_CONFIG_DIR` when that is set) and adds TopicTree's permission entries to Claude Code's `settings.json`, after backing up an existing file; it prints what it added and how to undo it. Run it again after adding or moving a store, when `topictree status` reports stale skills, or when the installer reports that permissions need updating. No plugin is needed. Writes made by an assistant session are marked with that session.
-
-Among the entries is a prompt for edits to your local `commands.yaml` by Claude Code's file-editing tools. After an update that adds entries, run `topictree setup claude` again; the Release notes say when.
+It installs personal skills and adds TopicTree's permission entries to Claude Code's `settings.json`, after backing up an existing file, and prints how to undo it. Run it again after adding or moving a store, and when `topictree status`, the installer or the Release notes say so. More: [With Claude Code](docs/guide.md#with-claude-code).
 
 ## Documentation
 

@@ -40,7 +40,7 @@ These plain-text list conventions apply when you read output through a pipe or f
 ## Recording mechanics
 
 - **Decision text**: the statement (condensed, the same meaning), then `## Words` (the user's words exactly as typed, in any language, each passage in quote marks such as 「」), `## Premises` (the facts and reasons it rests on, or "None stated." when the user gave none and none are known) and `## Overrides` ("Nothing." when nothing is overridden). Only the Words section attributes words to the user. Record a decision of the user only when you have their own words.
-- Give `topictree fix <id>` the wrong statement and its correction on stdin. Use `topictree refile <id> --topic <t>` to move a decision or note to its proper topic. Both commands leave the original record intact.
+- Correct a wrong note with `topictree fix <note id>`, giving the wrong statement and its correction on stdin. A decision is never fixed: when the user changes or corrects one, record a new decision in their words with `--replaces <id>` or `--amends <id>`. Use `topictree refile <id> --topic <t>` to move a decision or note to its proper topic. `fix` and `refile` leave the original record intact.
 - Write prose in the store's language (the `Store …` line of `topictree settings`); the Words section stays as typed, and so does a line the user dictates for a file of the store ("add a line: …"), whatever the store's language.
 - Records written only for testing carry `--test`; `topictree find --test` lists them.
 

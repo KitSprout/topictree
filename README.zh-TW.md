@@ -97,7 +97,7 @@ install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
 
 ## 快速開始
 
-**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去。資料庫 README 說明格式，並在 Procedures 一節連結到維護程序。TopicTree 的訊息會指向這一節。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.email` 什麼都沒印出來，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
+**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去（它在本 repo 的 clone 裡，也在 GitHub 附在每個 Release 的「Source code」壓縮檔裡；安裝程式不會把它放到你的機器上）：資料庫 README 和它的繁體中文翻譯（說明格式）、它們連結的維護程序，以及 `.gitattributes`。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.email` 什麼都沒印出來，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
@@ -107,9 +107,7 @@ git -C /tmp/notes-seed commit -m 'The store format files'
 git -C /tmp/notes-seed push
 ```
 
-**2. 每台機器上的資料庫資料夾。** `init` 會 clone 那個 repo，所以機器需要能存取它的 git 登入；在 GitHub 上，之後可以用 `topictree setup key` 給資料庫資料夾一把專屬的 deploy key。資料夾要放在沒有助手 session 會從那裡開始的地方：放在你的專案資料夾旁邊，不要放在專案資料夾裡，也不要直接用家目錄（session 的工作目錄和它重疊時，TopicTree 會警告）。
-
-新 clone 從第一次 checkout 就使用 `core.autocrlf=false` 和 `core.eol=lf`，以保留 LF 換行。Git 仍會遵循個別路徑的 `eol` 屬性。
+**2. 每台機器上的資料庫資料夾。** `init` 會 clone 那個 repo，所以機器需要一個能連到它的 git 登入；要不必提示就能 push，在 GitHub 上之後可以用 `topictree setup key` 給資料庫資料夾一把專屬的 deploy key。不加 `--dir` 時，資料庫資料夾是 `~/topictree/<name>`；資料庫要放在這個專屬的資料夾裡，遠離你的專案，因為每個資料庫的金鑰和 worktree 都放在它旁邊。
 
 ```
 # 第一台機器：新的資料庫還需要 --owner，也就是你自己 git commit 用的 e-mail；
@@ -121,11 +119,9 @@ topictree init --host laptop --remote git@github.com:you/notes.git --branch main
 topictree init --host desktop --remote git@github.com:you/notes.git --branch main
 ```
 
-不加 `--dir` 時，這台機器還沒存過的 `--remote`，在沒有選資料庫時，會 clone 到 `~/topictree/<name>`（Windows 是 `%USERPROFILE%\topictree\<name>`），名稱取自資料庫 `topictree.yaml` 裡的 `name:`（沒有名稱的資料庫，資料夾是 `main`）；沒有 `--remote`、`--remote` 是已存資料庫的 remote，或已經選了資料庫（`--store` 或 `TT_STORE_DIR`）時，`init` 作用在所選或相符的已存資料庫上；`--dir <absolute path>` 則把資料庫資料夾放到別處。資料庫應該放在專屬的上層資料夾裡，例如 `~/topictree`：TopicTree 會在資料庫資料夾旁邊放兩個資料夾，`<store folder>.key`（它的金鑰）和 `<store folder>.worktrees`（它的 worktree），專屬的上層資料夾讓這三者放在一起，遠離你的專案，也遠離任何助手 session 的工作目錄。
+資料夾放在別處、一台機器上的多個資料庫，以及 `init` 的每個選項：見[設定一台機器](docs/guide.zh-TW.md#設定一台機器)和[一台機器上的多個資料庫](docs/guide.zh-TW.md#一台機器上的多個資料庫)。
 
-一台機器可以放好幾個資料庫（例如一個個人資料庫和一個家庭資料庫）：每個資料庫在自己的 `topictree.yaml` 裡用 `name:` 為自己取名稱，`init` 依這個名稱存下每個資料夾，`init --primary` 選出沒有指名資料庫的指令所用的資料庫，在指令名稱之後加 `--store <name>` 則選另一個（[使用指南](docs/guide.zh-TW.md#一台機器上的多個資料庫)）。
-
-**3. 寫入和讀取。** 文字從 stdin 輸入。可以接收文字的指令，在 stdin 不是終端機時會讀取輸入，所以在腳本或助手的 shell 裡，要給它 heredoc 或 `</dev/null`。
+**3. 寫入和讀取。** 文字從 stdin 輸入：在腳本或助手的 shell 裡，要給指令 heredoc 或 `</dev/null`。
 
 ```
 # 主題是資料庫主題樹裡的值，主題樹的頂層是 `area`。
@@ -142,10 +138,7 @@ topictree now ups      # 目前有效的決定、未完成的任務和主題頁
 topictree log ups      # 這個主題的筆記和任務紀錄
 ```
 
-- **結束代碼：** 0 完成並已 push；1 被拒絕或成為提案，什麼都沒寫；3 已寫在本機但還沒 push：不要重複執行，下一次寫入或 `topictree sync` 會把它 push 出去。
-- **等待中的事項：** `topictree status` 在資料庫資訊之後列出待處理的事項，沒有待辦事項時會印出 `Nothing waits:`。`topictree now` 列出所有未完成的任務。
-- **決定** 會附上它所依據的原話：內文最後要有 `## Words`、`## Premises` 和 `## Overrides`（見 `topictree help add decision`）。
-- **說明：** `topictree help` 依類別列出內建指令，並附上所選資料庫的自訂指令摘要。`topictree help <command>` 顯示完整寫法、選項和範例。用 `topictree help options` 查看通用選項和環境變數。助手和排程 job 會先提出這台機器尚未確認的資料庫指令版本，除非設定檔裡該資料庫的區段寫著 `confirm_commands = off`（只對 `topictree init` 設定的資料庫資料夾有效）。[使用指南](docs/guide.zh-TW.md)涵蓋任務狀態、主題頁、同步和衝突，以及各項檢查。[資料格式](template/README.zh-TW.md)說明每一種紀錄。
+`topictree status` 顯示等待中的事項。`topictree help` 依類別列出內建指令，並附上所選資料庫的自訂指令摘要；`topictree help <command>` 顯示完整寫法、選項和範例，`topictree help options` 顯示通用選項和環境變數。[操作範例](docs/how-to.zh-TW.md)有接下來常見工作的步驟。[使用指南](docs/guide.zh-TW.md)涵蓋結束代碼、任務狀態、主題頁、確認、同步和衝突，以及各項檢查。[資料格式](template/README.zh-TW.md)說明每一種紀錄。
 
 ## 搭配 Claude Code
 
@@ -155,9 +148,7 @@ topictree log ups      # 這個主題的筆記和任務紀錄
 topictree setup claude
 ```
 
-它會將個人 skill 安裝到 `~/.claude/skills/`（有設定 `CLAUDE_CONFIG_DIR` 時寫在那裡），並在備份既有檔案後，把 TopicTree 的權限項目加進 Claude Code 的 `settings.json`；它會印出加入了什麼，以及如何還原。新增或搬移資料庫時，或 `topictree status` 提示 skill 過期、安裝程式提示需要更新權限時，請再執行一次。不需要安裝 plugin。助手 session 做的寫入會標上那個 session。
-
-其中一個項目，是讓 Claude Code 的檔案編輯工具在修改你的本機 `commands.yaml` 前先詢問。更新後如果新增了項目，請再執行一次 `topictree setup claude`；Release 說明會指出是哪些更新。
+它會安裝個人 skill，並在備份既有檔案後，把 TopicTree 的權限項目加進 Claude Code 的 `settings.json`，也會印出如何還原。新增或搬移資料庫後，以及 `topictree status`、安裝程式或 Release 說明提示時，請再執行一次。詳見[搭配 Claude Code](docs/guide.zh-TW.md#搭配-claude-code)。
 
 ## 文件
 

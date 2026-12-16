@@ -39,13 +39,14 @@ Use the table in [What a change updates](docs/development.md#what-a-change-updat
 
 ## Checks before a pull request
 
-GitHub Actions runs vet, race-enabled unit tests, the case runner's self-checks and all eight case shards on Ubuntu for pull requests to `main` or to an integration branch (`feat/<name>`) and pushes to `main`, and on Windows vet and every unit test (tests of POSIX-only behaviour skip there). Failed case shards attach their run folders to the workflow run. govulncheck checks the Go module and the standard library on the same events, every Monday and on demand. The macOS suites run only after a merge to `main` and on demand.
+GitHub Actions runs vet, race-enabled unit tests, the same again with the `upgradetest` tag (the upgrade tests' hooks), the case runner's self-checks and all eight case shards on Ubuntu for pull requests to `main` or to an integration branch (`feat/<name>`) and pushes to `main`, and on Windows vet and every unit test (tests of POSIX-only behaviour skip there). Failed case shards attach their run folders to the workflow run. govulncheck checks the Go module and the standard library on the same events, every Monday and on demand. The macOS suites run only after a merge to `main` and on demand.
 
 Run from the repository's root, after `sh go/build.sh bin`:
 
 | Check | Command |
 |---|---|
 | vet and unit tests | `(cd go && go vet ./... && go test -race ./...)` |
+| the upgrade tests, when a change touches `go/upgrade*.go` or `go/internal/upgrade` | `(cd go && go vet -tags upgradetest ./... && go test -race -tags upgradetest ./...)` |
 | surface listing current | `(cd go && go test -run TestSurface .)` (after updating it as above) |
 | cases (requires Python 3 for the product page build) | `sh tests/cases.sh -j 4` (all cases, or run affected cases by name while working) |
 | the case runner, when `tests/cases.sh` or `tests/scenario-lib.sh` changes | `sh tests/cases-selftest.sh`, also with `TSH=dash` and `TSH="bash --posix"` |
