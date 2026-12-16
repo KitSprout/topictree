@@ -1,0 +1,9 @@
+# a PATH that reaches the launcher's own tools (sh, uname), the runner's mkdir and the shell the
+# runner picked, and no git
+d=$(dirname "$1")/nogit
+mkdir -p "$d"
+for p in sh uname mkdir ${TSH%% *}; do
+	[ -e "$d/$p" ] && continue
+	f=$(command -v "$p") || continue
+	ln -s "$f" "$d/$p" 2>/dev/null || cp "$f" "$d/$p"
+done

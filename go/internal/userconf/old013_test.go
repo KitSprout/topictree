@@ -253,6 +253,16 @@ func TestDowngradeCountsUsersCommentsOnly(t *testing.T) {
 	}
 }
 
+// UndoDowngrade says with ErrBackupUnread that the backup could not be read.
+func TestUndoDowngradeBackupUnread(t *testing.T) {
+	home(t)
+	missing := filepath.Join(t.TempDir(), "no-such-backup")
+	err := UndoDowngrade(missing)
+	if !errors.Is(err, ErrBackupUnread) || !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("UndoDowngrade gave %v, want ErrBackupUnread wrapping the read error", err)
+	}
+}
+
 // UndoDowngrade leaves a config file written again in the sectioned format
 // since the downgrade as it is, and says so with ErrRewritten.
 func TestUndoDowngradeLeavesRewrittenFile(t *testing.T) {

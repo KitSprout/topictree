@@ -13,12 +13,14 @@
 - `template/`：資料 repo 的起始檔案（母本）：`.gitattributes`、`README.md`（格式說明，以及如何手動讀寫資料庫）和資料庫 README 的 Procedures 一節所連結的維護程序。資料 repo 會保留一份副本，讓它在沒有 TopicTree 時仍然看得懂；發布的版本若改了 `template/`，就到資料 repo 開一個 pull request 更新那份副本。資料庫的 `topictree.yaml` 由 `topictree init` 寫入。
 - `.github/workflows/release.yml`：發布 Release 時，從它的標籤建置五個執行檔，把它們和 `SHA256SUMS` 附到 Release 上。
 - `.github/workflows/pages.yml` 從 Release 標籤中的 `site/` 建置英文和繁體中文產品頁，並和同一標籤的 `install.sh` 一起發布到 GitHub Pages。
+- `.github/release-notes-template.md`：每個 Release 的說明起始用的範本（見發布，Release 說明）。
 - `.github/workflows/ci.yml`：以 `main` 或整合分支（`feat/<name>`）為目標分支的 pull request，以及推送到 `main` 時，在 Ubuntu 上執行單元測試、案例測試主腳本的自我檢查和分組的案例測試，另有一個 Windows job。
 - `.github/pull_request_template.md`：新 pull request 的檢查清單。
 - `install.sh`：從 Release，或從存有 Release 檔案的本機資料夾（`--from <folder>`），一條指令安裝 `topictree` 指令（見 README 的「安裝」）。由 Pages 提供；repo 的 Pages 來源設為「GitHub Actions」（Settings → Pages）。
 - `site/` 包含靜態產品頁的英文和繁體中文內容、共用的範本、資產和字型、Python 建置腳本和它的測試（`test_build.py`）。見[產品頁的 README](../site/README.md)。
 - `docs/`：給使用 TopicTree 的人看的使用指南（`guide.md`）和本文件。
 - `CONTRIBUTING.md`：如何提出變更。
+- `SECURITY.md`：支援的版本，以及如何私下回報安全漏洞（只有英文版；GitHub 讀的是根目錄的檔案）。
 - 翻譯：與根目錄 `README.md` 並列的 `README.zh-TW.md`、與 `CONTRIBUTING.md` 並列的 `CONTRIBUTING.zh-TW.md`、與 `guide.md` 並列的 `guide.zh-TW.md`，以及與本文件並列的 `development.zh-TW.md`。
 
 ## 分支
@@ -99,9 +101,47 @@ macOS workflow（`macos.yml`）在推送到 `main` 時和手動觸發時（Actio
 1. 在發布用的分支中更新 `go/main.go` 的版本號，並用 `grep -rFn '<old version>' tests/cases` 搜尋測試資料。更新使用當前執行檔版本號的預期結果，包括範本標記和 rebase 輸出，並保留測試資料中的歷史版本號。重新產生並檢查 `go/testdata/surface.txt`、重新建置和執行測試，再由擁有者將 pull request 合併進 `main`。
 
    在發布用的 pull request 中，更新英文和繁體中文產品頁的文字，以反映這次 Release 的新增或變更，且只描述該 Release 實際提供的內容。
-2. 擁有者從 `main` 發布 GitHub Release，標籤是 `v` 加上 `go/main.go` 的版本號。Release 說明應請使用者依更新表移除淘汰的權限項目，新增或替換時重新執行 `topictree setup claude`，用 `topictree skill diff <template>` 檢查他們已複製的範本有何變更，並在 `template/` 有變時更新其副本。設定時會以已知且已儲存的基底為準回報範本變更，複製過的政策會繼續生效，直到資料庫擁有者檢查並編輯它。
-3. workflow 會檢查標籤、建置五個執行檔並檢查各自內含的原始碼校驗和。這個階段若失敗，會在上傳前停止。`gh release upload --clobber` 會先刪除要替換的資產，且沒有回復機制，因此上傳失敗可能造成資產缺漏或不一致。擁有者先將資產下載到空資料夾，確認五個預期的執行檔齊全，且都列在 `SHA256SUMS` 中，再於該處執行 `sha256sum -c SHA256SUMS`，確認後才引導使用者使用該 Release。驗證失敗時，擁有者對同一個標籤重跑資產 workflow 以替換整組資產，再重新下載並驗證。
-4. Pages workflow 簽出 Release 標籤，並以 Python 3 建置其中的 `site/`。英文版發布到 `index.html`，繁體中文版發布到 `zh-TW/index.html`，兩頁共用資產。標籤中的 `install.sh` 發布到 `https://kitsprout.github.io/topictree/install.sh`。從 Release 資產安裝執行檔後，`install.sh` 會嘗試用 `topictree setup claude --skills` 只更新 skill，需要一個資料庫和已存在的 Claude Code 設定資料夾。更新失敗時，安裝腳本會回報、保留執行檔，並以成功狀態結束。設定過程可能保留受保護的 skill，包括來自較新版本的 skill。若更新失敗，請解決回報的問題後重試 `topictree setup claude --skills`。以其他方式升級後，用 `topictree status` 檢查 skill 是否有差異，再執行同一個指令更新 skill。
+2. 打標籤之前，確認 `main` 上合併後的 commit 其 CI、govulncheck workflow 和 macOS workflow 都是綠的，且該處的 `go/main.go` 就是這個版本號。接著由擁有者從 `main` 發布 GitHub Release，標籤是 `v` 加上該版本號，並標為 pre-release。Release 說明依下方的[Release 說明](#release-說明)撰寫，其中也規定了要告訴使用者的權限項目、skill 和 `template/` 變更。設定時會以已知且已儲存的基底為準回報範本變更，複製過的政策會繼續生效，直到資料庫擁有者檢查並編輯它。
+3. 發布 Release（pre-release 也一樣）會啟動兩個 workflow。release workflow 會檢查標籤、建置五個執行檔、檢查各自內含的原始碼校驗和，並檢查 Linux 執行檔回報的是標籤的版本號。這個階段若失敗，會在上傳前停止。`gh release upload --clobber` 會先刪除要替換的資產，且沒有回復機制，因此上傳失敗可能造成資產缺漏或不一致。驗證（第 5 步）發現上傳失敗後資產缺漏或與 `SHA256SUMS` 不符時，擁有者對同一個標籤重跑 release workflow 以替換整組資產，再重新下載並驗證。標籤與 `go/main.go` 的版本號不符，或建置失敗，重跑不能解決：標籤不能移動，所以要修正原因並發布新版本。
+4. Pages workflow 簽出 Release 標籤，並以 Python 3 建置其中的 `site/`。英文版發布到 `index.html`，繁體中文版發布到 `zh-TW/index.html`，兩頁共用資產。標籤中的 `install.sh` 發布到 `https://kitsprout.github.io/topictree/install.sh`，所以在 Release 還是 pre-release 時，新的產品頁和安裝程式就已上線。手動執行時，這個 workflow 建置的是 repo 的最新 Release；新的 Release 還是 pre-release 時，那仍是前一個 Release，會把它的產品頁和安裝程式放回去。若發布時的那次 Pages 執行失敗，請重跑那次失敗的執行（它建置的是當初啟動它的標籤），不要手動啟動 workflow。從 Release 資產安裝執行檔後，`install.sh` 會嘗試用 `topictree setup claude --skills` 只更新 skill，需要一個資料庫和已存在的 Claude Code 設定資料夾。更新失敗時，安裝腳本會回報、保留執行檔，並以成功狀態結束。設定過程可能保留受保護的 skill，包括來自較新版本的 skill。若更新失敗，請解決回報的問題後重試 `topictree setup claude --skills`。以其他方式升級後，用 `topictree status` 檢查 skill 是否有差異，再執行同一個指令更新 skill。
+5. Release 還是 pre-release 時，安裝程式的預設（`releases/latest/download`）和 `topictree upgrade`（讀 `releases/latest` 的轉址）仍然提供前一個 Release，因為兩者讀的都是 repo 的最新 Release，而 GitHub 不會讓它指向 pre-release。擁有者要檢查這一點（`https://github.com/KitSprout/topictree/releases/latest` 仍是前一個 Release），再檢查新的 Release：
+   - 兩個 workflow 都成功；
+   - 資產：下載到空資料夾，五個預期的執行檔齊全且都列在 `SHA256SUMS` 中，在該處 `sha256sum -c SHA256SUMS` 通過，且其中一個執行檔的 `version` 回報新版本號；
+   - 在乾淨的容器中，用 Pages 上的安裝程式加 `--version v<new>` 安裝它；
+   - 在容器中，從標成較舊版本的建置執行 `topictree upgrade --version <new>`：用標籤的原始碼，`cd go && go build -mod=vendor -ldflags "-X main.version=<older>" -o <file> .`（`go/main.go` 的 `version` 是連結器可以設定的字串變數；`build.sh` 不會設它，而較舊的 Release 可能沒有 `upgrade` 可以當起點）。
+6. 接著由擁有者編輯該 Release，取消 pre-release 標記並標為最新（這不會再次啟動任何 workflow），然後檢查：從標成較舊版本的建置執行 `topictree upgrade --check`，以及不加 `--version` 的安裝程式，現在都提供這個版本；兩種語言的產品頁都能載入且連結可用；README 和 repo 的 About 都連到產品頁。
+
+### Release 說明
+
+Release 的說明就是它在 GitHub 上的內文，用英文撰寫。每個 Release 都從 `.github/release-notes-template.md` 開始：各節依範本的順序，空的節省略，除非範本標明它一律要有。
+
+**版本號。** 1.0.0 之前，若 Release 在「Breaking changes」或「Removed」下有任何項目，就提高中間的數字（0.14.0 到 0.15.0）；其他 Release 提高最後的數字（0.14.0 到 0.14.1）。只提高最後數字的 Release 沒有「Breaking changes」或「Removed」節。
+
+**Breaking changes。** 以前能用的東西停止運作或改變做法，而使用者不採取行動就無法恢復，就是 breaking。對腳本來說，只有它讀取下列內容時才算：
+- `--json` 文件：移除、改名或改變意義的鍵，或新的 `version`（新增鍵不算 breaking）；
+- 結束碼；
+- 指南稱為固定的字句，以及 skill 所依賴的標記（`go/contract_test.go`）；
+- 使用者自訂指令再也不能使用的指令名稱、選項或字詞；
+- 使用者自己寫的檔案格式：設定檔、資料庫的檔案、`commands.yaml`、`chat.yaml`。
+
+以前接受、現在拒絕的輸入算 breaking。升級後使用者必須做的事也算：執行 `topictree setup claude`、移除權限項目、重新確認指令、修正 `check` 現在會回報的頁面。文字輸出的其他變更不算 breaking：放在「Changed」，腳本應讀 `--json`。
+
+**項目。** 一個項目是一條現在式的 bullet，用使用者的詞彙。開頭是放在反引號裡的指令、選項或領域，結尾是發布它的 pull request，寫成 `(#20)`（有的話）。「Added」和「Changed」的項目最多三行，並連結 Release 標籤上 `docs/guide.md`（對貢獻者則是本文件）的相關章節；指南還沒描述的變更是文件的缺口，發布前補上。「Breaking changes」、「Removed」、「Fixed」和「Security」的項目可以到約五行，因為指南只描述目前的狀態：它要說明以前是什麼、現在是什麼、該怎麼做。更長的遷移步驟放進「Upgrading」下的編號步驟，項目指向那些步驟。
+
+**一項變更，一個項目。** 新功能的項目放在「Added」；它造成破壞的每個後果各自是「Breaking changes」下的一個項目，並指名該功能。同一句話不在兩節重複。「Highlights」和「Upgrading」不是項目節：它們指向項目，不重述。
+
+**Upgrading。** 一律要有。`### Before` 排第一，指名哪些 Release 的升級步驟也適用於從更舊版本升級的人，並以「Upgrade every machine that writes to the store.」結尾。`### Claude Code and templates` 一律要有，且每次都要說明：
+- 新增了哪些權限項目，以及 `topictree setup claude` 會加入它們；移除或替換了哪些，並指名要清理的 `settings.json` 清單和項目；或沒有變更；
+- skill 有沒有變更，以及對有複製範本的資料庫，用 `topictree skill diff <template>` 檢查它們；
+- `template/` 有沒有變更、變了什麼，以及要把它複製到每個資料 repo。
+
+給腳本的步驟以連結列出與腳本有關的 Breaking 項目。`### Going back` 說明如何回到前一個版本，以及 `topictree upgrade --version` 能回到的最舊版本。
+
+**內容。** 只描述這個 Release 提供的內容，照它提供的樣子描述：在同一個週期內做了又再改的變更只描述一次。不提內部的東西：不寫計畫名稱、步驟名稱或審查名稱。已知限制說明這個 Release 不做什麼，不提計畫。平台說明直接說明哪些沒有驗證。「Security」涵蓋所保護的東西的變更，不論方向。連到本 repo 檔案的連結用 Release 的標籤（`blob/vX.Y.Z/`），不用 `main`。
+
+**檢查。** 發布前，由沒有撰寫說明的人對照 Release 的 commit 上的程式檢查說明；說明提到的每個指令、選項、輸出和步驟都必須在那裡成立。
+
+**發布之後。** 從 Release 標為最新的那一刻起，內文不重寫（還是 pre-release 時，內文仍可更正）。若某個 Release 不該使用，或日後發現問題，就在最上方加一則通知：以日期開頭的引用區塊，說明該改用什麼。
 
 ## 慣例
 

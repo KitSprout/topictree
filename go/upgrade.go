@@ -259,6 +259,12 @@ func (u upgradeRun) run() int {
 			switch {
 			case errors.Is(rerr, userconf.ErrRewritten):
 				die("the program was not replaced: %v. %s; the config file was written again since, in the format this topictree reads, and is left as it is (%s holds the file from before the rollback).", err, program, oldConfig)
+			case errors.Is(rerr, userconf.ErrBackupUnread):
+				copyOf := "the rollback made no backup folder, so no copy of the config file from before the rollback is known"
+				if backupDir != "" {
+					copyOf = fmt.Sprintf("the backup folder of this rollback, %s, holds the config file from before the rollback as %s", backupDir, filepath.Join(backupDir, filepath.Base(userconf.Path())))
+				}
+				die("the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s: look at %s before copying that over it.", err, program, rerr, copyOf, userconf.Path())
 			case rerr != nil:
 				die("the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s holds the file from before the rollback: look at %s before copying that over it.", err, program, rerr, oldConfig, userconf.Path())
 			}
@@ -1041,7 +1047,7 @@ func rollbackStores(r rollbackRun) (failed bool) {
 	var done []storeEntry
 	for _, s := range stores {
 		if _, err := os.Stat(s.dir); errors.Is(err, fs.ErrNotExist) {
-			say("Store %s: its folder %s is missing, so nothing there was given topictree %s; the config file still names it. Once the folder is back, %s does it; if the store is gone for good, take it off with topictree %s.", s.name, s.dir, r.to, rollbackInitLine(s), rollbackDeinit(s, len(stores)))
+			say("Store %s: its folder %s is missing, so nothing there was given topictree %s; the config file still names it. Once the folder is back, %s does it; if the store is gone for good, take it off with topictree %s.", s.name, s.dir, r.to, rollbackInitLine(s, len(stores)), rollbackDeinit(s, len(stores)))
 			continue
 		}
 		if !isStoreFolder(s.dir) {
@@ -1049,7 +1055,7 @@ func rollbackStores(r rollbackRun) (failed bool) {
 			continue
 		}
 		if err := refreshBinaryAt(s.dir, r.data, stamp); err != nil {
-			say("Store %s: could not give its hooks topictree %s (%v); %s does it.", s.name, r.to, err, rollbackInitLine(s))
+			say("Store %s: could not give its hooks topictree %s (%v); %s does it.", s.name, r.to, err, rollbackInitLine(s, len(stores)))
 			failed = true
 			continue
 		}
@@ -1062,7 +1068,7 @@ func rollbackStores(r rollbackRun) (failed bool) {
 			if len(f) > 0 {
 				now = "topictree " + f[0]
 			}
-			say("Store %s: its hooks run %s, not topictree %s (a call that was running wrote it back); %s gives them topictree %s.", s.name, now, r.to, rollbackInitLine(s), r.to)
+			say("Store %s: its hooks run %s, not topictree %s (a call that was running wrote it back); %s gives them topictree %s.", s.name, now, r.to, rollbackInitLine(s, len(stores)), r.to)
 			failed = true
 			continue
 		}
@@ -1072,13 +1078,20 @@ func rollbackStores(r rollbackRun) (failed bool) {
 }
 
 // rollbackInitLine is the init of topictree 0.13.x that sets a store's folder
-// up again with that version.
-func rollbackInitLine(s storeEntry) string {
+// up again with that version, for a machine that saves stores stores. Store
+// main has no name there when it is the only store, and --dir sets it up;
+// every other store is named, as rollbackDeinit does: --dir is refused for
+// store main beside another store, and for a store whose topictree.yaml now
+// names it differently.
+func rollbackInitLine(s storeEntry, stores int) string {
 	host, _ := git("-C", s.dir, "config", "--local", "--get", "topictree.host")
 	if !hostOK(host) {
 		host = "<name>"
 	}
-	return "topictree init --dir " + s.dir + " --host " + host
+	if s.name == "main" && stores == 1 {
+		return "topictree init --dir " + s.dir + " --host " + host
+	}
+	return "topictree init --store " + s.name + " --host " + host
 }
 
 // rollbackDeinit is the deinit of topictree 0.13.x that takes a saved store
@@ -1211,13 +1224,13 @@ func rollbackManualSteps(to string, state claudeHolds) string {
 	func() {
 		defer func() {
 			if recover() != nil {
-				stores = []string{"  topictree init --dir <folder> --host <name>, for each store this machine saves"}
+				stores = []string{"  for each store this machine saves: topictree init --store <name> --host <name>, or topictree init --dir <folder> --host <name> when store main is the only store"}
 			}
 		}()
 		saved, _ := registry()
 		for _, s := range saved {
 			if isStoreFolder(s.dir) {
-				stores = append(stores, "  "+rollbackInitLine(s))
+				stores = append(stores, "  "+rollbackInitLine(s, len(saved)))
 			}
 		}
 	}()

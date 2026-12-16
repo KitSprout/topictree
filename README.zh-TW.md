@@ -54,6 +54,8 @@
 
 每台機器需要 git 2.38 或更新版本，以及 POSIX shell（Windows 上用 Git for Windows 的 Git Bash）。
 
+Windows 只有部分支援。單元測試在 CI 的 Windows 上執行，`topictree upgrade` 在 Windows 上盡力而為。終端機版面、`chat` 的 Ctrl-C 和短指令的更新，還沒有在 Windows 機器上手動檢查過。
+
 **一條指令。** 下載這個系統用的程式和 Release 的 `SHA256SUMS`，校驗檔案後放進 `~/.local/bin`（`--dir <資料夾>` 指定其他資料夾，`--version <標籤>` 指定其他 Release）。需要 `curl` 或可限定只用 HTTPS 的 `wget`（GNU wget），以及 `sha256sum` 或 `shasum`；下載一律從 HTTPS 與 TLS 1.2 以上開始；curl 的轉址也只走 HTTPS（wget 會依伺服器的轉址走）；替換執行檔後，如果已設定資料庫和 Claude Code，會嘗試更新個人 skill；沒有 Claude Code 時會說明並略過這一步。之後要更新時，執行 `topictree upgrade`（再執行一次安裝程式也可以）；請看[升級](docs/guide.zh-TW.md#升級)。[離線安裝](docs/guide.zh-TW.md#離線安裝)
 
 ```
@@ -88,7 +90,7 @@ install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
 
 ## 快速開始
 
-**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去。資料庫 README 說明格式，並在 Procedures 一節連結到維護程序。TopicTree 的訊息會指向這一節。
+**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去。資料庫 README 說明格式，並在 Procedures 一節連結到維護程序。TopicTree 的訊息會指向這一節。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.email` 什麼都沒印出來，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
@@ -148,13 +150,14 @@ topictree setup claude
 
 它會將個人 skill 安裝到 `~/.claude/skills/`（有設定 `CLAUDE_CONFIG_DIR` 時寫在那裡），並在備份既有檔案後，把 TopicTree 的權限項目加進 Claude Code 的 `settings.json`；它會印出加入了什麼，以及如何還原。新增或搬移資料庫時，或 `topictree status` 提示 skill 過期、安裝程式提示需要更新權限時，請再執行一次。不需要安裝 plugin。助手 session 做的寫入會標上那個 session。
 
-設定也會加入一條詢問規則，讓 Claude Code 的檔案編輯工具在修改你的本機 `commands.yaml` 前先詢問。若已設定過，再執行 `topictree setup claude` 就能加入這條規則。
+其中一個項目，是讓 Claude Code 的檔案編輯工具在修改你的本機 `commands.yaml` 前先詢問。更新後如果新增了項目，請再執行一次 `topictree setup claude`；Release 說明會指出是哪些更新。
 
 ## 文件
 
 - [使用指南](docs/guide.zh-TW.md)：設定機器、每個指令、任務、確認、同步、檢查，以及 TopicTree 保證什麼。
 - [資料格式（英文）](template/README.md)：資料庫的結構、它的紀錄（決定、筆記等）的寫法，以及如何手動讀寫資料庫。每個資料庫都會保留一份（見快速開始第 1 步）。
 - [開發](docs/development.zh-TW.md)：建置、測試與發布。
+- [安全政策（英文）](SECURITY.md)：哪些版本會收到修正，以及如何私下回報安全漏洞。
 
 ## 授權
 

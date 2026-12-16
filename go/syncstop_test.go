@@ -6,20 +6,15 @@ import (
 	"testing"
 )
 
-// The kept sync stop: each outcome's state and reason word.
-func TestStopKind(t *testing.T) {
-	for _, c := range []struct{ outcome, state, reason string }{
-		{"stopped by the check before the push: x", "held back", "check"},
-		{"stopped, the push failed: x", "held back", "push failed"},
-		{"stopped, conflict in a.md", "behind", "conflict"},
-		{"stopped, uncommitted change in a.md", "behind", "uncommitted"},
-		{"stopped, the remote cannot be reached: x", "behind", "unreachable"},
-		{"stopped, the remote branch was rewritten", "behind", "rewritten"},
-		{"stopped, diverged in the safe form: x", "behind", "diverged"},
-		{"stopped, the store folder's branch moved meanwhile", "behind", "other"},
+// The kept sync stop: each reason's state.
+func TestStopState(t *testing.T) {
+	for r, want := range map[stopReason]string{
+		reasonCheck: "held back", reasonPushFailed: "held back",
+		reasonConflict: "behind", reasonUncommitted: "behind", reasonUnreachable: "behind",
+		reasonRewritten: "behind", reasonDiverged: "behind", reasonNewerFormat: "behind", reasonOther: "behind",
 	} {
-		if s, r := stopKind(c.outcome); s != c.state || r != c.reason {
-			t.Errorf("%q: %s, %s; want %s, %s", c.outcome, s, r, c.state, c.reason)
+		if got := stopState[r]; got != want {
+			t.Errorf("%q: %q; want %q", r, got, want)
 		}
 	}
 }
@@ -65,5 +60,21 @@ func TestSyncStopFile(t *testing.T) {
 	st.clearStop(true)
 	if _, ok := st.readStop(); ok {
 		t.Error("a copy that took the remote in is still behind")
+	}
+}
+
+// A stop's reason is given where the stop is made: an outcome that carries
+// text of its own (git's, a path) never changes it.
+func TestStopReasonFromProducer(t *testing.T) {
+	old := *st
+	defer func() { *st = old }()
+	st.gitDir = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(st.gitDir, "topictree"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	st.stop(reasonOther, "stopped, the combination failed: x not taken in, because this store folder's own commits wait", "x", true)
+	got, ok := st.readStop()
+	if !ok || got.reason != "other" || got.state != "behind" {
+		t.Errorf("state %q, reason %q (kept %v); want behind, other", got.state, got.reason, ok)
 	}
 }

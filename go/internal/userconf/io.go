@@ -23,6 +23,10 @@ var writeHook func(path string, data []byte, mode os.FileMode) error
 // again since the downgrade, in the sectioned format: it is left as it is.
 var ErrRewritten = errors.New("the config file was written again since, in the sectioned format")
 
+// ErrBackupUnread is UndoDowngrade's failure when the backup it should put
+// back could not be read; the read error is wrapped with it.
+var ErrBackupUnread = errors.New("the backup could not be read")
+
 // Dir is the config file's folder, the folder of everything TopicTree keeps
 // on this machine; "" when the system names no config folder.
 func Dir() string {
@@ -324,7 +328,7 @@ func UndoDowngrade(backup string) error {
 	}
 	kept, err := os.ReadFile(backup)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrBackupUnread, err)
 	}
 	unlock, err := filelock.Beside(path + ".lock")
 	if err != nil {

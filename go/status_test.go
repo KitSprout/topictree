@@ -575,18 +575,19 @@ func TestStatusKinds(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		text  string
-		group statusGroup
+		text   string
+		reason stopReason
+		group  statusGroup
 	}{
-		{"stopped, conflict in pages/x: stopped, the remote's data is in format 9", groupTakeIn},
-		{"stopped, the remote's data is in format 9; update topictree", groupUpdate},
-		{"stopped by the check before the push", groupPush},
+		{"stopped, conflict in pages/x: stopped, the remote's data is in format 9", reasonConflict, groupTakeIn},
+		{"stopped, the remote's data is in format 9; update topictree", reasonNewerFormat, groupUpdate},
+		{"stopped by the check before the push", reasonCheck, groupPush},
 	} {
 		t.Run(tc.group.word, func(t *testing.T) {
 			m := newUsageMachine(t)
 			dir := statusJSONStore(t, head3+folders3, nil)
 			m.git("init", "-q", "-b", "main", dir)
-			state, reason := stopKind(tc.text)
+			state, reason := stopState[tc.reason], string(tc.reason)
 			putUsageFile(t, st.tt("sync-stop"), "since: today\nstate: "+state+"\nreason: "+reason+"\noutcome: "+tc.text+"\n")
 			var r statusReport
 			r.statusLine(statusAlways, noGroup, "%s", header)

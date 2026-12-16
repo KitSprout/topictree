@@ -52,6 +52,8 @@ It keeps what you decide, what is still to do and what you have learned as Markd
 
 Each machine needs git 2.38 or later and a POSIX shell (on Windows, Git Bash from Git for Windows).
 
+Windows support is partial. The unit tests run on Windows in CI, and `topictree upgrade` is best effort there. The terminal layout, `chat`'s Ctrl-C and the renewal of short commands have not been checked by hand on a Windows machine.
+
 **One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or a `wget` that can be limited to HTTPS (GNU wget), and `sha256sum` or `shasum`; downloads start over HTTPS with TLS 1.2 or later; curl also keeps redirects on HTTPS (wget follows the server's redirects). After replacing the binary, it tries to update Claude Code's personal skills if a store and Claude Code are set up; without Claude Code it says so and skips this. To update later, run `topictree upgrade` (running the installer again also works); see [Upgrading](docs/guide.md#upgrading). [Installing without network access](docs/guide.md#installing-without-network-access)
 
 ```
@@ -86,7 +88,7 @@ On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil
 
 ## Quick start
 
-**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder. The store's README describes the format and links to maintenance instructions in its Procedures section. TopicTree's messages refer to that section.
+**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder. The store's README describes the format and links to maintenance instructions in its Procedures section. TopicTree's messages refer to that section. The one `git commit` below is yours: if `git config user.email` prints nothing on this machine, set an identity first (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`, with your own values).
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
@@ -146,13 +148,14 @@ topictree setup claude
 
 It installs personal skills under `~/.claude/skills/` (in `CLAUDE_CONFIG_DIR` when that is set) and adds TopicTree's permission entries to Claude Code's `settings.json`, after backing up an existing file; it prints what it added and how to undo it. Run it again after adding or moving a store, when `topictree status` reports stale skills, or when the installer reports that permissions need updating. No plugin is needed. Writes made by an assistant session are marked with that session.
 
-The setup adds a prompt for edits to your local `commands.yaml` by Claude Code's file-editing tools. If you already ran setup, run `topictree setup claude` again to add the rule.
+Among the entries is a prompt for edits to your local `commands.yaml` by Claude Code's file-editing tools. After an update that adds entries, run `topictree setup claude` again; the Release notes say when.
 
 ## Documentation
 
 - [Guide](docs/guide.md): setting up a machine, every command, tasks, confirmations, sync, checks, and what TopicTree guarantees.
 - [Data format](template/README.md): the store's layout, its records (decisions, notes and the rest) and how to read or write a store by hand. Each store keeps a copy (Quick start, step 1).
 - [Development](docs/development.md): building, testing and releasing.
+- [Security](SECURITY.md): which versions get fixes and how to report a vulnerability privately.
 
 ## License
 

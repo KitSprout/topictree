@@ -96,8 +96,10 @@ func quoteWarnings(name, content string) []string {
 
 // printProblems prints problems as check does: the lines, a note about missing
 // list files, and one closing line with the count (and, when the settings stop
-// writing, the clause that says so). It returns how many there are.
-func printProblems(w io.Writer, lines []string, ps []Problem, missing []string) int {
+// writing, the clause that says so). It returns how many there are. When more
+// findings follow (check --full's), a store with no problem of its own does
+// not get the verdict line.
+func printProblems(w io.Writer, lines []string, ps []Problem, missing []string, more bool) int {
 	n, files, stops := counts(ps)
 	// A declared list whose file is missing counts as empty; nothing stops. The
 	// note follows the verdict, or comes before the problem lines, so the count
@@ -110,7 +112,9 @@ func printProblems(w io.Writer, lines []string, ps []Problem, missing []string) 
 		for _, l := range lines {
 			fmt.Fprintln(w, l)
 		}
-		fmt.Fprintln(w, "No problems.")
+		if !more {
+			fmt.Fprintln(w, "No problems.")
+		}
 		if note != "" {
 			fmt.Fprintln(w, note)
 		}
@@ -185,18 +189,26 @@ func storeCheck(full bool) {
 	if sto.Lists != nil {
 		missing = sto.Lists.missing()
 	}
-	n := printProblems(std.out, lines, ps, missing)
+	// The full report and the index comparison print to the standard output
+	// themselves; they run first, their output held back, so that the verdict
+	// line knows whether they found anything. The comparison builds the index
+	// again, once, and nothing printed before it reads the index.
+	var held bytes.Buffer
+	extra := 0
+	if full {
+		extra += fullReport(&held, sto)
+		if indexDiffers(&held, sto) {
+			extra++
+		}
+	}
+	n := printProblems(std.out, lines, ps, missing, extra > 0)
 	for _, p := range sto.Settings.Warnings {
 		fmt.Fprintln(std.out, "warning: "+p.plain())
 	}
 	assetNote(std.out, sto.Settings)
 	st.pagesNote(std.out)
-	if full {
-		n += fullReport(std.out, sto)
-		if indexDiffers(sto) {
-			n++
-		}
-	}
+	std.out.Write(held.Bytes())
+	n += extra
 	if n > 0 {
 		panic(exitErr{code: 1, msg: ""})
 	}
@@ -335,7 +347,7 @@ func fullReport(w io.Writer, sto *Store) int {
 
 // indexDiffers says, for check --full, where the store's index differs from
 // one built from every file of HEAD, and builds it again.
-func indexDiffers(sto *Store) bool {
+func indexDiffers(w io.Writer, sto *Store) bool {
 	head, err := git("rev-parse", "-q", "--verify", "HEAD^{commit}")
 	if err != nil || head == "" || !indexSettings(sto.Settings) {
 		return false
@@ -354,7 +366,7 @@ func indexDiffers(sto *Store) bool {
 		more = fmt.Sprintf(" and %d more", len(drift)-3)
 		drift = drift[:3]
 	}
-	fmt.Fprintf(std.out, "The store's index differs from a full read: %s%s. It is built again.\n", strings.Join(drift, "; "), more)
+	fmt.Fprintf(w, "The store's index differs from a full read: %s%s. It is built again.\n", strings.Join(drift, "; "), more)
 	if x, err := buildIndex(filepath.Join(commonGitDir(), "topictree", "index"), head, at.Settings, at.Lists); err == nil {
 		facts.index = true
 		ixAt[head] = x
@@ -417,7 +429,7 @@ func fileCheck(path, file string) {
 			lines = append(lines, escapeDisplay(p.String()))
 		}
 	}
-	if n := printProblems(std.out, lines, ps, nil); n > 0 {
+	if n := printProblems(std.out, lines, ps, nil, false); n > 0 {
 		panic(exitErr{code: 1, msg: ""})
 	}
 }

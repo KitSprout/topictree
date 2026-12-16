@@ -1144,7 +1144,6 @@ State.readStop3:
 State.readStopView3:
     newer
     behind
-    newer format
     stopped, 
     ; update topictree
     waiting
@@ -1170,8 +1169,6 @@ State.reapply:
 State.recordStop:
     held back
     behind
-    conflict
-    check
      
     since: 
     \nstate: 
@@ -6556,6 +6553,8 @@ init:
     %w (the swap was made to fail for a test)
     config-rewritten
     config-unreadable
+    config-backup-missing
+    config-before-downgrade
 initClaude3:
     settings.json
     %s
@@ -9388,7 +9387,7 @@ problemText:
     keep one of the two keys.
     rec-allow
     allow: '%[1]s' is not a kind topictree refuses.
-    name the kinds as topictree reported them when it refused the words.
+    name each kind as topictree's refusal named it, without its article.
     rec-page-name
     page: '%[1]s' is not the topic's page, a file named %[2]s.md.
     correct the page or the topic.
@@ -10003,6 +10002,26 @@ realDate:
     2006-01-02
 realTime:
     2006-01-02T15:04:05
+reasonCheck:
+    check
+reasonConflict:
+    conflict
+reasonDiverged:
+    diverged
+reasonNewerFormat:
+    newer format
+reasonOther:
+    other
+reasonPushFailed:
+    push failed
+reasonRewritten:
+    rewritten
+reasonUncommitted:
+    uncommitted
+reasonUnreachable:
+    unreachable
+reasonWaiting:
+    waiting
 rebuildArgs:
     topictree git does not run '%s'
     --
@@ -10496,8 +10515,10 @@ rollbackInitLine:
     --get
     topictree.host
     <name>
+    main
     topictree init --dir 
      --host 
+    topictree init --store 
 rollbackLinks:
     note: could not renew the command %s in %s (%v); topictree works without it.
     Renewed the command %s, %s to topictree %s in %s.
@@ -10505,7 +10526,7 @@ rollbackManualSteps:
     To finish the rollback, run with topictree 
     :
       
-      topictree init --dir <folder> --host <name>, for each store this machine saves
+      for each store this machine saves: topictree init --store <name> --host <name>, or topictree init --dir <folder> --host <name> when store main is the only store
     Should topictree 
      not run, the installer puts that release in place: 
      -s -- --version v
@@ -11321,31 +11342,12 @@ statusReport.skillNotices:
     %s
 statusRows:
       
-stopKind:
-    stopped by the check before the push
-    held back
-    check
-    stopped, the push failed
-    push failed
-    stopped, conflict in 
-    behind
-    conflict
-    stopped, uncommitted change in 
-    uncommitted
-    stopped, the remote cannot be reached
-    unreachable
-    stopped, the remote branch was rewritten
-    rewritten
-    stopped, diverged in the safe form
-    diverged
-    stopped, the remote's data is in format 
-    newer format
-     not taken in, because this store folder's own commits wait
-    waiting
-    other
 stopLine:
      has 1 problem that stops writing commands until it is fixed.
     %s has %d problems that stop writing commands until they are fixed.
+stopState:
+    held back
+    behind
 storeBlob:
     hash-object
     -w
@@ -12086,6 +12088,9 @@ upgradeRun.run:
     It is unchanged
     %s is missing now: the old program is %s; rename it back to %s (in cmd or PowerShell: move "%s" "%s"), or run the installer in Git Bash: %s
     the program was not replaced: %v. %s; the config file was written again since, in the format this topictree reads, and is left as it is (%s holds the file from before the rollback).
+    the rollback made no backup folder, so no copy of the config file from before the rollback is known
+    the backup folder of this rollback, %s, holds the config file from before the rollback as %s
+    the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s: look at %s before copying that over it.
     the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s holds the file from before the rollback: look at %s before copying that over it.
     the program was not replaced: %v. %s; the config file is as it was (%s holds a copy).
     the program was not replaced: %v. %s.
@@ -12195,6 +12200,8 @@ userconf.Downgrade:
      comment lines
     the config file could not be written in the 0.13 format safely: %s
     config-before-downgrade
+userconf.ErrBackupUnread:
+    the backup could not be read
 userconf.ErrRewritten:
     the config file was written again since, in the sectioned format
 userconf.File.Folders:
@@ -12257,6 +12264,7 @@ userconf.Path:
     topictree
     config
 userconf.UndoDowngrade:
+    %w: %w
     .lock
 userconf.Update:
     .lock
@@ -12888,7 +12896,7 @@ internal/upgrade/hooks_upgradetest.go: os
 upgrade.go: context crypto/rand crypto/subtle encoding/hex errors fmt io io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
 upgradecheck.go: errors fmt io/fs os path/filepath strings
 usage.go: encoding/json fmt os path/filepath slices strings time topictree/internal/calllog topictree/internal/userconf unicode/utf8
-upgrade_hooks_upgradetest.go: errors fmt os topictree/internal/upgrade topictree/internal/userconf
+upgrade_hooks_upgradetest.go: errors fmt os path/filepath topictree/internal/upgrade topictree/internal/userconf
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 now.go: os path/filepath sort strings time
@@ -14376,7 +14384,7 @@ path-wildcard (stops writing)
     Fix: name the folder or the file; until then the entry is not applied.
 rec-allow (listed for repair)
     allow: '%[1]s' is not a kind topictree refuses.
-    Fix: name the kinds as topictree reported them when it refused the words.
+    Fix: name each kind as topictree's refusal named it, without its article.
 rec-also-top (listed for repair)
     also: on a topic names top-level values only, and '%[1]s' is not one.
     Fix: name a value of the tree's top level.

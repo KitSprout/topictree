@@ -12,7 +12,7 @@ Read this when topictree prints `pr topictree/<id>`, a stop, "Already" or "alrea
 - **An ALERT** (a commit from elsewhere brought in what looks like a key, a password or personal data): tell the user, and take the line out by the step the ALERT names. Removing it from history requires the user's approval. Follow the Procedures section of the store's README.
 - **Pushes held back, a remote that was rewritten, or anything else topictree says to tell the user**: tell them, with the message; do not repair the store folder by hand. `topictree status` lists waiting items after the store information. `Nothing waits:` means there is no pending action.
 - **The repair list** appears in `status` and each sync when the store has problems. `topictree check` lists each problem with its fix. Repair what your own writes caused; report the rest.
-- If topictree cannot run on this machine (not set up, no binary for it, git missing), it names what is missing and writes nothing: tell the user what is missing, and note the unfinished item where they keep pending work.
+- If topictree cannot run on this machine (not set up, git missing), it names what is missing and writes nothing: tell the user what is missing, and note the unfinished item where they keep pending work.
 
 ## Refused words in a decision
 

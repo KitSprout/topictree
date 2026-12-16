@@ -76,4 +76,4 @@ git fetch origin
 git log --format=fuller --no-mailmap --patch --diff-merges=separate --root origin/main..HEAD
 ```
 
-A security problem in TopicTree itself (a way to bypass a refusal, a leak, a permission it grants too widely) is reported to the owner privately, not in a public issue.
+A security problem in TopicTree itself (a way to bypass a refusal, a leak, a permission it grants too widely) is reported to the owner privately, not in a public issue; [SECURITY.md](SECURITY.md) says how.

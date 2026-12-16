@@ -790,7 +790,7 @@ func runAll(cmd string, rest []string) int {
 		for _, p := range localProblems {
 			lines = append(lines, escapeDisplay(p.String()))
 		}
-		printProblems(std.out, lines, localProblems, nil)
+		printProblems(std.out, lines, localProblems, nil, false)
 		code = max(code, 1)
 	}
 	return code
