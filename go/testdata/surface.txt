@@ -10513,6 +10513,8 @@ rollbackInitLine:
     --get
     topictree.host
     <name>
+    main
+    topictree init --store main --host 
     topictree init --dir 
      --host 
 rollbackLinks:
@@ -10522,7 +10524,7 @@ rollbackManualSteps:
     To finish the rollback, run with topictree 
     :
       
-      topictree init --dir <folder> --host <name>, for each store this machine saves
+      for each store this machine saves: topictree init --dir <folder> --host <name> when it saves one store, topictree init --store <name> --host <name> when it saves several
     Should topictree 
      not run, the installer puts that release in place: 
      -s -- --version v
