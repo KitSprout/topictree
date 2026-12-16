@@ -114,7 +114,8 @@ var ixAt = map[string]*ixStore{}
 // ixBuilds counts the indexes built from every file in this process.
 var ixBuilds int
 
-// ixNoted: the line that says the index was built is printed once.
+// ixNoted: the line that says the index was built is written once, to the
+// debug log only.
 var ixNoted bool
 
 // noIndex: TT_NO_INDEX turns the kept index off; the lookups are answered
@@ -282,7 +283,7 @@ func ixCommit(c string, s *Settings, ls *Lists) *ixStore {
 		moved = true
 		if !ixNoted && st.gitDir != "" {
 			ixNoted = true
-			fmt.Fprintf(std.err, "topictree: the store's index was built from every file (%s).\n", why)
+			debugLine("index", fmt.Sprintf("the store's index was built from every file (%s)", why))
 		}
 	}
 	x.commit = c

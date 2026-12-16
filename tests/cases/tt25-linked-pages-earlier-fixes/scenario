@@ -106,7 +106,9 @@ case $(cat "$W/W25/.git/worktrees/rel/gitdir" 2>/dev/null) in
 	t W25 git -w rel commit
 	r1=$RC
 	t W25 worktree list
-	[ "$r1" = 0 ] && [ "$RC" = 0 ] && ! has "no git folder" && ok "S25d a worktree whose record is relative (git's worktree.useRelativePaths) works" || no "S25d ($r1 $RC)"
+	[ "$r1" = 0 ] && [ "$RC" = 0 ] && ! has "no git folder" &&
+		printf '%s\n' "$OUT" | grep '^rel ' | grep -q -F "$W/W25.worktrees/rel" &&
+		ok "S25d a worktree whose record is relative (git's worktree.useRelativePaths) works" || no "S25d ($r1 $RC)"
 	;;
 esac
 git config --global --unset worktree.useRelativePaths
@@ -128,7 +130,9 @@ printf 'Kept only here.\n' >"$W/W25.worktrees/det/kept.txt"
 git -C "$W/W25.worktrees/det" add kept.txt
 git -C "$W/W25.worktrees/det" -c user.name=Owner -c user.email=owner@example.invalid commit -q --no-verify -m 'A commit on a detached head'
 t W25 worktree list
-[ "$RC" = 0 ] && printf '%s\n' "$OUT" | grep -q "^det .*detached, 1 commit(s) on no branch of the remote" && ok "S25e2 worktree list counts a detached worktree's commits that no remote branch holds" || no "S25e2 ($RC)"
+[ "$RC" = 0 ] &&
+	printf '%s\n' "$OUT" | grep -E '^det +\[detached, 1 commit\(s\) on no branch of the remote\] +' | grep -q -F "$W/W25.worktrees/det" &&
+	ok "S25e2 worktree list counts a detached worktree's commits that no remote branch holds" || no "S25e2 ($RC)"
 t 'pk%t' init --host pk --remote "$W/c25.git" --branch dev
 g 'pk%t' config remote.origin.url https://github.com/o/r25.git
 g 'pk%t' config url."$W/c25.git".insteadOf https://github.com/o/r25.git

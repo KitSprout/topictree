@@ -3,5 +3,4 @@ topictree.yaml:9: kinds.slides.template: no paths entry gives the kind a folder,
 topictree.yaml:11: kind 'reference' has no folder, and without kind_key its pages cannot be found. Fix: give it a folder with a paths entry, such as '<folder>/': {kind: reference}, or add kind_key:; until then kind 'reference' is left out.
 topictree.yaml:13: kind 'daily' has no folder, and without kind_key its pages cannot be found. Fix: give it a folder with a paths entry, such as '<folder>/': {kind: daily}, or add kind_key:; until then kind 'daily' is left out.
 topictree.yaml:15: kind 'journal' has no folder, and without kind_key its pages cannot be found. Fix: give it a folder with a paths entry, such as '<folder>/': {kind: journal}, or add kind_key:; until then kind 'journal' is left out.
-5 problems in 1 file.
-topictree.yaml has 5 problems that stop writing commands until they are fixed.
+5 problems in 1 file; writing commands stop until topictree.yaml is fixed.

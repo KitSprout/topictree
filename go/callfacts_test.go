@@ -780,27 +780,45 @@ func TestStatusUsageLine(t *testing.T) {
 		lines string
 		want  string
 	}{
-		{"", "usage log: off\n"},
-		{"usage = off\n", "usage log: off\n"},
+		{"", ""},
+		{"usage = off\n", ""},
 		{"usage = on\n", "usage log: on (" + m.logFile() + ")\n"},
 		{"usage = yes\n", "usage log: off (usage = yes in [log] of " + cfg + " is neither on nor off; read as off)\n"},
 	}
-	for _, c := range cases {
-		m.setLog(c.lines)
-		out, errOut, code := m.run("", nil, "status")
-		if code != 0 {
-			t.Fatalf("[log] %q: status gave %d:\n%s%s", c.lines, code, out, errOut)
+	for _, confirmOff := range []bool{false, true} {
+		if confirmOff {
+			b, err := os.ReadFile(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := strings.ReplaceAll(string(b), "confirm_commands = on", "confirm_commands = off")
+			if s == string(b) {
+				t.Fatal("config lacks the confirmation setting")
+			}
+			putUsageFile(t, cfg, s)
 		}
-		if strings.Count(out, "usage log:") != 1 || !strings.Contains(out, "\n"+c.want) {
-			t.Errorf("[log] %q: status does not hold the line %q:\n%s", c.lines, c.want, out)
-		}
-		if i, j := strings.Index(out, "repository commands:"), strings.Index(out, "usage log:"); i < 0 || j < i {
-			t.Errorf("[log] %q: the usage line is not after the confirmation line:\n%s", c.lines, out)
+		for _, c := range cases {
+			m.setLog(c.lines)
+			out, errOut, code := m.run("", nil, "status")
+			if code != 0 {
+				t.Fatalf("[log] %q: status gave %d:\n%s%s", c.lines, code, out, errOut)
+			}
+			if c.want == "" {
+				if strings.Contains(out, "\nusage log:") {
+					t.Errorf("[log] %q: status showed the normal usage line:\n%s", c.lines, out)
+				}
+			} else if strings.Count(out, "\nusage log:") != 1 || !strings.Contains(out, "\n"+c.want) {
+				t.Errorf("[log] %q: status should hold one line %q:\n%s", c.lines, c.want, out)
+			}
+			i, j := strings.Index(out, "\nrepository commands:"), strings.Index(out, "\nusage log:")
+			if confirmOff != (i >= 0) || (i >= 0 && j >= 0 && j < i) {
+				t.Errorf("[log] %q: confirmation off = %t, confirmation must precede usage when both appear:\n%s", c.lines, confirmOff, out)
+			}
 		}
 	}
 	m.setLog("")
-	if out, _, _ := m.run("", nil, "status", "--json"); strings.Contains(out, "usage") {
-		t.Errorf("status --json holds the usage switch: %s", out)
+	if out, _, _ := m.run("", nil, "status", "--json"); !strings.Contains(out, `"usage_log":"off"`) {
+		t.Errorf("status --json lacks usage_log set to off: %s", out)
 	}
 }
 

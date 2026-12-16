@@ -56,6 +56,10 @@ func (s *State) loadCommandProposal(id string) *commandProposal {
 	if err != nil {
 		return nil
 	}
+	return parseCommandProposal(id, b)
+}
+
+func parseCommandProposal(id string, b []byte) *commandProposal {
 	var p commandProposal
 	if err := gob.NewDecoder(bytes.NewReader(b)).Decode(&p); err != nil || p.ID != id || !reCmdWord.MatchString(p.Word) {
 		return nil

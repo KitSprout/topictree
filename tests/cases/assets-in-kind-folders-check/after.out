@@ -1,2 +1,4 @@
-  devices/manuals/          kind asset: the store's own files, never read as pages; write add-only (from devices/); route ask (from devices/)
-  tasks/attachments/        kind asset: the store's own files, never read as pages; write edit; route main
+  devices/manuals/          asset     add-only (from devices/)  ask (from devices/)
+    the store's own files, never read as pages
+  tasks/attachments/        asset     edit                      main
+    the store's own files, never read as pages

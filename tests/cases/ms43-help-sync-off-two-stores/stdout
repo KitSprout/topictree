@@ -1,0 +1,23 @@
+Usage
+  topictree sync
+
+Fetch, combine, check and push now.
+
+The store's sync setting in topictree.yaml selects merge or rebase. The first line names the outcome.
+
+Examples
+  topictree sync
+
+Usage
+  topictree sync off | sync on
+
+Turn this store folder's automatic sync off or on.
+
+With sync off, writes stay in this store folder and reading commands stay off the network. To push them, run topictree sync.
+
+Examples
+  topictree sync off
+  topictree sync on
+
+sync: Exit 0 done and pushed; 1 stopped, with nothing waiting to be pushed (the reason on standard error); 3 commits wait to be pushed.
+sync off, sync on: Exit 0 done; 1 refused or failed, with the reason on standard error.

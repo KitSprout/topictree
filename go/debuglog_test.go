@@ -618,3 +618,117 @@ func TestDebugNotInSummary(t *testing.T) {
 		t.Errorf("the summary changed with a debug file there:\n%s\n%s", before.text(), after.text())
 	}
 }
+
+// The line that says the store's index was built from every file goes to the
+// debug log when it is on, and stderr holds nothing either way.
+func TestDebugIndexRebuiltNotice(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	const notice = "the store's index was built from every file"
+	for _, on := range []bool{false, true} {
+		if err := os.RemoveAll(filepath.Join(dir, ".git", "topictree", "index")); err != nil {
+			t.Fatal(err)
+		}
+		var more []string
+		if on {
+			more = []string{"TOPICTREE_DEBUG=1"}
+		}
+		_, errOut, code := m.run("", more, "check", "--full")
+		if code != 0 || errOut != "" {
+			t.Errorf("debug %v: check --full gave %d, stderr %q; want 0 and nothing", on, code, errOut)
+		}
+		found := false
+		for _, e := range readDebug(t, m.debugFile()) {
+			if strings.Contains(e.rest, notice) {
+				found = e.kind == "index"
+			}
+		}
+		if found != on {
+			t.Errorf("debug %v: the notice in the debug log is %v", on, found)
+		}
+	}
+}
+
+// Each reason the store's index is built again appears in the debug log's
+// index line, in the situation that causes it; the cases that once held the
+// line on stderr (fb19c, ff07b, im01) now have it empty.
+func TestDebugIndexRebuiltReasons(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	manifest := filepath.Join(dir, ".git", "topictree", "index", "manifest")
+	for _, tc := range []struct {
+		name   string
+		set    func()
+		reason string
+	}{
+		{"settings changed", func() {
+			if _, _, code := m.run("", nil, "check", "--full"); code != 0 {
+				t.Fatal("check --full did not keep an index")
+			}
+			putUsageFile(t, filepath.Join(dir, "topictree.yaml"), "format: 3\nowners: [owner@example.com]\nname: work2\npaths:\n  'Guides/': {route: ask}\n  'records/': {kind: record}\n  'lists/': {kind: list}\n")
+			m.git("-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--no-verify", "-am", "settings")
+		}, "topictree.yaml or a list file changed"},
+		{"none kept", func() {
+			if err := os.RemoveAll(filepath.Join(dir, ".git", "topictree", "index")); err != nil {
+				t.Fatal(err)
+			}
+		}, "none was kept"},
+		{"cannot be read", func() {
+			if _, _, code := m.run("", nil, "check", "--full"); code != 0 {
+				t.Fatal("check --full did not keep an index")
+			}
+			b, err := os.ReadFile(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(manifest, []byte(strings.Replace(string(b), "pieces 64\n", "pieces 4294967296\n", 1)), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}, "it cannot be read"},
+		{"commit gone", func() {
+			if _, _, code := m.run("", nil, "check", "--full"); code != 0 {
+				t.Fatal("check --full did not keep an index")
+			}
+			b, err := os.ReadFile(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gone := regexp.MustCompile(`(?m)^commit [0-9a-f]+$`).ReplaceAllString(string(b), "commit "+strings.Repeat("0", 40))
+			if gone == string(b) {
+				t.Fatal("the manifest names no commit")
+			}
+			if err := os.WriteFile(manifest, []byte(gone), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}, "the commit it was kept at is gone"},
+		{"another format", func() {
+			if _, _, code := m.run("", nil, "check", "--full"); code != 0 {
+				t.Fatal("check --full did not keep an index")
+			}
+			b, err := os.ReadFile(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, rest, _ := strings.Cut(string(b), "\n")
+			if err := os.WriteFile(manifest, []byte("an older format\n"+rest), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}, "it was kept in another format"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.set()
+			if err := os.Remove(m.debugFile()); err != nil && !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+			_, errOut, code := m.run("", []string{"TOPICTREE_DEBUG=1"}, "check", "--full")
+			if code != 0 || errOut != "" {
+				t.Fatalf("check --full gave %d, stderr %q; want 0 and nothing", code, errOut)
+			}
+			lines := kinds(readDebug(t, m.debugFile()), "index")
+			want := "the store's index was built from every file (" + tc.reason + ")"
+			if len(lines) != 1 || lines[0].rest != want {
+				t.Errorf("index lines %+v; want one line %q", lines, want)
+			}
+		})
+	}
+}

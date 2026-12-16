@@ -94,20 +94,33 @@ func quoteWarnings(name, content string) []string {
 	return out
 }
 
-// printProblems prints problems as check does: the lines, the count, and the
-// line about writing commands. It returns how many there are.
+// printProblems prints problems as check does: the lines, a note about missing
+// list files, and one closing line with the count (and, when the settings stop
+// writing, the clause that says so). It returns how many there are.
 func printProblems(w io.Writer, lines []string, ps []Problem, missing []string) int {
+	n, files, stops := counts(ps)
+	// A declared list whose file is missing counts as empty; nothing stops. The
+	// note follows the verdict, or comes before the problem lines, so the count
+	// stays last.
+	note := ""
+	if len(missing) > 0 {
+		note = fmt.Sprintf("note: missing list files, each read as an empty list: %s.", joinList(missing))
+	}
+	if n == 0 {
+		for _, l := range lines {
+			fmt.Fprintln(w, l)
+		}
+		fmt.Fprintln(w, "No problems.")
+		if note != "" {
+			fmt.Fprintln(w, note)
+		}
+		return 0
+	}
+	if note != "" {
+		fmt.Fprintln(w, note)
+	}
 	for _, l := range lines {
 		fmt.Fprintln(w, l)
-	}
-	if len(missing) > 0 {
-		// A declared list whose file is missing counts as empty; nothing stops.
-		fmt.Fprintf(w, "Missing list files, each read as an empty list: %s.\n", joinList(missing))
-	}
-	n, files, stops := counts(ps)
-	if n == 0 {
-		fmt.Fprintln(w, "No problems.")
-		return 0
 	}
 	inFiles := n
 	for _, p := range ps {
@@ -115,16 +128,19 @@ func printProblems(w io.Writer, lines []string, ps []Problem, missing []string) 
 			inFiles--
 		}
 	}
+	var count string
 	switch {
 	case files == 0:
-		fmt.Fprintf(w, "%s.\n", countOf(n, "problem"))
+		count = countOf(n, "problem")
 	case inFiles == n:
-		fmt.Fprintf(w, "%s in %s.\n", countOf(n, "problem"), countOf(files, "file"))
+		count = fmt.Sprintf("%s in %s", countOf(n, "problem"), countOf(files, "file"))
 	default:
-		fmt.Fprintf(w, "%s for the store and %s in %s.\n", countOf(n-inFiles, "problem"), countOf(inFiles, "problem"), countOf(files, "file"))
+		count = fmt.Sprintf("%s for the store and %s in %s", countOf(n-inFiles, "problem"), countOf(inFiles, "problem"), countOf(files, "file"))
 	}
-	if l := stopLine(stops); l != "" {
-		fmt.Fprintln(w, l)
+	if stops > 0 {
+		fmt.Fprintf(w, "%s; writing commands stop until %s is fixed.\n", count, settingsFile)
+	} else {
+		fmt.Fprintf(w, "%s.\n", count)
 	}
 	return n
 }
@@ -721,20 +737,20 @@ func changesList(args []string) {
 		bodies = bodies || hc.kind == "archive" || hc.kind == "append"
 		addOnly = addOnly || hc.kind == "add-only"
 	}
-	how := ""
+	say("%s.", countOf(len(list), "change"))
+	// One line per kind present, none for a kind that is absent.
 	if records {
-		how += " An unintended change of a record is put back with topictree repair <path>, the earlier content on stdin."
+		say("fix record: topictree repair <path>, the earlier content on stdin, puts an unintended change back.")
 	}
 	if bodies {
-		how += " A body is put back by checking the earlier text in with topictree checkin <path>, which the user confirms, in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit."
+		say("fix body: topictree checkin <path>, which the user confirms, or a worktree (topictree worktree add <name>), for a pull request the user merges, checks the earlier text in; the user's own edit also puts it back.")
 	}
 	if addOnly {
-		how += " A file of an add-only folder is put back by the user's own edit."
+		say("fix add-only: only the user's own edit puts the file back; an assistant tells the user rather than editing it.")
 	}
 	if tasks {
-		how += " A task closed without an entry gets its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin."
+		say("fix task: topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin, gives the task its closing entry.")
 	}
-	say("%s.%s", countOf(len(list), "change"), how)
 }
 
 // cmdScan is topictree scan [--json]: each place where a text on stdin meets

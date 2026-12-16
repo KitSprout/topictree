@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"unicode/utf8"
 )
 
 // The record kinds: name, keys, then the command forms. %[1]s is ", detail"
@@ -29,27 +28,11 @@ var recordKindText = [][]string{
 
 // The decision rule for the default states, printed when a store has them.
 var stateRule = []string{
-	"Which state: someone on the owner list must answer or decide, or another item must finish → waiting;",
-	"an outside party, a result or an event → monitoring; the user said not now → deferred; otherwise → todo.",
+	"Which state: someone on the owner list must answer or decide, or another item must finish -> waiting;",
+	"an outside party, a result or an event -> monitoring; the user said not now -> deferred; otherwise -> todo.",
 }
 
 const stateRuleDeferred = `Dropped for a stated time ("not this year") is deferred, not dropped.`
-
-// column gives the width of a block's first column: wide enough for every
-// name, and at least as wide as the built-in kinds' column.
-func column(names []string) int {
-	w := 8
-	for _, n := range names {
-		if c := utf8.RuneCountInString(n); c > w {
-			w = c
-		}
-	}
-	return w + 2
-}
-
-func pad(name string, width int) string {
-	return name + strings.Repeat(" ", width-utf8.RuneCountInString(name))
-}
 
 func quoteAll(xs []string) string {
 	var out []string
@@ -93,9 +76,8 @@ func listPhrase(lf *ListFile) string {
 	return valueNames(lf.Values) + " (" + fileNote(lf) + ")"
 }
 
-// printKind prints one page kind's lines: its folder, id, template, entry
-// and checkbox sections, and whether its generated writes are off.
-func printKind(w io.Writer, st *Store, k *PageKind, col int) {
+// kindRows gives a page kind's main line and its continuation lines.
+func kindRows(st *Store, k *PageKind) [][]string {
 	s := st.Settings
 	line := fmt.Sprintf("folder %s, new pages %s; topic %s; id %s", k.Folder, k.Written, k.Topic, k.ID)
 	if k.Folder == "" {
@@ -116,8 +98,8 @@ func printKind(w io.Writer, st *Store, k *PageKind, col int) {
 	if s.KindKey != "" && k.Value() != k.Name {
 		line += "; " + s.KindKey + ": " + k.Value()
 	}
-	fmt.Fprintf(w, "  %s%s\n", pad(k.Name, col), line)
-	more := func(t string) { fmt.Fprintf(w, "  %s%s\n", pad("", col), t) }
+	rows := [][]string{{k.Name, line}}
+	more := func(t string) { rows = append(rows, []string{"", t}) }
 	if k.Template != "" {
 		more("template: " + k.Template)
 	}
@@ -168,6 +150,7 @@ func printKind(w io.Writer, st *Store, k *PageKind, col int) {
 			more("writes off: " + strings.TrimPrefix(why, "the kind '"+k.Name+"' takes no generated writes: "))
 		}
 	}
+	return rows
 }
 
 // fieldText says what a field holds: its type, bounds, list values or series,
@@ -214,6 +197,16 @@ func fieldText(st *Store, f *Field) string {
 }
 
 func printKinds(w io.Writer, st *Store) {
+	l := layoutOf(w)
+	section := func(s string) { fmt.Fprintln(w, "\n"+l.heading(escapeDisplay(s))) }
+	line := func(s string) { fmt.Fprintln(w, escapeDisplay(s)) }
+	prose := func(s string) {
+		s = "  " + escapeDisplay(s)
+		if l.on {
+			s = wrap(s, min(l.width, 100), 4)
+		}
+		fmt.Fprintln(w, s)
+	}
 	s := st.Settings
 	zone := s.Zone
 	if zone == "" {
@@ -222,32 +215,44 @@ func printKinds(w io.Writer, st *Store) {
 	if s.ZoneNote != "" {
 		zone += " (this machine's; " + s.ZoneNote + ")"
 	}
-	fmt.Fprintf(w, "Store %s: format %d, time zone %s, prose %s\n", st.Root, newestFormat, zone, s.Language)
-	// The rules every store shares, built into topictree.
-	if rs := assistantRules(); len(rs) > 0 {
-		fmt.Fprintln(w, "Rules for assistants (every store):")
-		for _, r := range rs {
-			fmt.Fprintln(w, "  - "+r)
-		}
-	}
-	skill := "shared"
-	if s.OwnSkill {
-		skill = "own"
-	}
-	fmt.Fprintf(w, "skills: %s\nskill: %s\nreminders: {topic_page: %t}\n", s.Skills, skill, s.TopicPageReminder)
+	line(fmt.Sprintf("Store %s: format %d, time zone %s, prose %s", st.Root, newestFormat, zone, s.Language))
 	// What the store is for and what stays out of it, in its own words.
 	if len(s.About) > 0 {
-		fmt.Fprintln(w, "About this store (from its settings):")
-		for _, l := range s.About {
-			fmt.Fprintln(w, "  "+l)
+		section("About this store (from its settings):")
+		for _, text := range s.About {
+			prose(text)
+		}
+	}
+	// The rules every store shares, built into topictree.
+	if rs := assistantRules(); len(rs) > 0 {
+		section("Rules for assistants (every store):")
+		for _, r := range rs {
+			prose(r)
+		}
+	}
+	var preferences []string
+	if s.Skills != "skills" {
+		preferences = append(preferences, "skills: "+s.Skills)
+	}
+	if s.OwnSkill {
+		preferences = append(preferences, "skill: own")
+	}
+	if !s.TopicPageReminder {
+		preferences = append(preferences, "reminders: {topic_page: false}")
+	}
+	if len(preferences) > 0 {
+		fmt.Fprintln(w)
+		for _, p := range preferences {
+			line(p)
 		}
 	}
 	// What the store refuses beyond the default, or lets through.
 	if len(s.RefuseAllow) > 0 || len(s.RefuseAdd) > 0 || len(s.RefuseOn) > 0 || !s.Refuse["secrets"] || s.Refuse["personal_data"] {
 		onOff := map[bool]string{true: "refused", false: "let through"}
-		line := "Refusals (from its settings): keys and passwords " + onOff[s.Refuse["secrets"]] + "; personal data " + onOff[s.Refuse["personal_data"]]
+		section("Refusals (from its settings):")
+		text := "keys and passwords " + onOff[s.Refuse["secrets"]] + "; personal data " + onOff[s.Refuse["personal_data"]]
 		if len(s.RefuseAllow) > 0 {
-			line += "; let through: " + strings.Join(s.RefuseAllow, ", ")
+			text += "; let through: " + strings.Join(s.RefuseAllow, ", ")
 		}
 		var own, over, on []string
 		for _, p := range s.RefuseAdd {
@@ -267,21 +272,20 @@ func printKinds(w io.Writer, st *Store) {
 			kinds []string
 		}{{"turned on", on}, {"overridden", over}, {"its own", own}} {
 			if len(part.kinds) > 0 {
-				line += "; " + part.name + ": " + strings.Join(part.kinds, ", ")
+				text += "; " + part.name + ": " + strings.Join(part.kinds, ", ")
 			}
 		}
-		fmt.Fprintln(w, line+".")
+		prose(text + ".")
 	}
-	fmt.Fprintln(w)
 
-	fmt.Fprintln(w, "Record kinds (built in)")
+	section("Record kinds (built in)")
 	key, opt := "", ""
 	if s.Detail {
 		key, opt = ", detail", " [--detail <d>,…]"
 	}
-	col := column(recordKinds3)
+	var rows [][]string
 	for _, k := range recordKindText {
-		fmt.Fprintf(w, "  %s%s\n", pad(k[0], col), fill(k[1], []any{key, opt}))
+		rows = append(rows, []string{k[0], fill(k[1], []any{key, opt})})
 		for _, form := range k[2:] {
 			if strings.Contains(form, "checkin pages/") {
 				if s.Pages == "" {
@@ -289,80 +293,80 @@ func printKinds(w io.Writer, st *Store) {
 				}
 				form = strings.ReplaceAll(form, "checkin pages/", "checkin "+s.Pages)
 			}
-			fmt.Fprintf(w, "  %s%s\n", pad("", col), fill(form, []any{key, opt}))
+			rows = append(rows, []string{"", fill(form, []any{key, opt})})
 		}
 	}
+	printSettingsRows(w, l, rows)
 	if s.Records == "" {
-		fmt.Fprintf(w, "  This store gives no records folder, so it holds no records: a paths entry such as %s gives it one.\n", folderKindLine["record"])
+		prose(fmt.Sprintf("This store gives no records folder, so it holds no records: a paths entry such as %s gives it one.", folderKindLine["record"]))
 	}
 	for _, n := range recordKindNotes3 {
-		fmt.Fprintln(w, "  "+n)
+		prose(n)
 	}
 
 	if len(s.Kinds) == 0 {
-		fmt.Fprintln(w, "Page kinds: none")
+		section("Page kinds: none")
 	} else {
-		fmt.Fprintln(w, "Page kinds (topictree add <kind>, entry <page id>, checkbox <page id>, update <id> [--topic <t>] [--set <key>=<value>]…, update <checkbox id> --set state=<s>; a hand edit is checked in with topictree checkin <path>)")
+		section("Page kinds")
+		prose("(topictree add <kind>, entry <page id>, checkbox <page id>, update <id> [--topic <t>] [--set <key>=<value>]…, update <checkbox id> --set state=<s>; a hand edit is checked in with topictree checkin <path>)")
 		if s.TodoKind != "" {
-			fmt.Fprintf(w, "  tasks are pages of the kind %s: topictree add task --title '<text>' (the page's text on stdin); a task's state changes with topictree update <task> --set state=<s>, its text on stdin, which is written as an entry; beside a state, --set owner=, recheck= and blocked_by= go into the page; an entry on a closed task: topictree entry <task> --after-close\n", s.TodoKind)
+			prose(fmt.Sprintf("tasks are pages of the kind %s: topictree add task --title '<text>' (the page's text on stdin); a task's state changes with topictree update <task> --set state=<s>, its text on stdin, which is written as an entry; beside a state, --set owner=, recheck= and blocked_by= go into the page; an entry on a closed task: topictree entry <task> --after-close", s.TodoKind))
 		}
 		if s.KindKey != "" {
-			fmt.Fprintf(w, "  kind key: %[1]s: in a page kind's folder a page's %[1]s: must name that kind; elsewhere it names the page's kind, and a file without it is the store's own\n", s.KindKey)
+			prose(fmt.Sprintf("kind key: %[1]s: in a page kind's folder a page's %[1]s: must name that kind; elsewhere it names the page's kind, and a file without it is the store's own", s.KindKey))
 		}
-		var names []string
+		var rows [][]string
 		for _, k := range s.Kinds {
-			names = append(names, k.Name)
+			rows = append(rows, kindRows(st, k)...)
 		}
-		col := column(names)
-		for _, k := range s.Kinds {
-			printKind(w, st, k, col)
-		}
+		printSettingsRows(w, l, rows)
 	}
 
 	if len(s.Fields) == 0 {
-		fmt.Fprintln(w, "Fields: none")
+		section("Fields: none")
 	} else {
-		fmt.Fprintln(w, "Fields")
-		var names []string
+		section("Fields")
+		var rows [][]string
 		for _, f := range s.Fields {
-			names = append(names, f.Name)
+			rows = append(rows, []string{f.Name, fieldText(st, f)})
 		}
-		col := column(names)
-		for _, f := range s.Fields {
-			fmt.Fprintf(w, "  %s%s\n", pad(f.Name, col), fieldText(st, f))
-		}
+		printSettingsRows(w, l, rows)
 	}
 
 	tree := st.Lists.Tree
 	head := "Tree: " + strings.Join(s.Levels, " > ") + " (" + fileNote(tree) + ")"
 	switch {
 	case s.Lists == "":
-		fmt.Fprintf(w, "Tree: none: the store gives no lists folder (a paths entry such as %s gives it one)\n", folderKindLine["list"])
+		section("Tree: none")
+		prose(fmt.Sprintf("the store gives no lists folder (a paths entry such as %s gives it one)", folderKindLine["list"]))
 	case len(tree.Values) == 0:
-		fmt.Fprintln(w, head+": no values")
+		section(head + ": no values")
 	case len(s.Levels) == 1:
-		fmt.Fprintln(w, head+": "+valueNames(tree.Values))
+		section(head)
+		line("  " + valueNames(tree.Values))
 	default:
 		if s.Detail {
 			head += "; the last level holds the detail values"
 		}
-		fmt.Fprintln(w, head)
+		section(head)
 		for _, v := range tree.Values {
 			n := v.Name
 			if v.Retired {
 				n += " (retired)"
 			}
-			fmt.Fprintln(w, strings.Repeat("  ", v.Depth)+n)
+			line(strings.Repeat("  ", v.Depth) + n)
 		}
 	}
 
 	switch {
 	case s.TodoKind == "" && s.Tasks != "":
-		fmt.Fprintf(w, "States (the task kind is left out, so %s holds no task pages until topictree.yaml is corrected: topictree check says why)\n", s.Tasks)
+		section("States")
+		prose(fmt.Sprintf("(the task kind is left out, so %s holds no task pages until topictree.yaml is corrected: topictree check says why)", s.Tasks))
 	case s.TodoKind == "":
-		fmt.Fprintf(w, "States (no task folder, so no task pages: a paths entry such as %s gives one; checkboxes are open, done or dropped)\n", folderKindLine["task"])
+		section("States")
+		prose(fmt.Sprintf("(no task folder, so no task pages: a paths entry such as %s gives one; checkboxes are open, done or dropped)", folderKindLine["task"]))
 	default:
-		fmt.Fprintf(w, "States (task pages in %s, state field %s)\n", s.Tasks, s.TodoState)
+		section(fmt.Sprintf("States (task pages in %s, state field %s)", s.Tasks, s.TodoState))
 	}
 	var groups []string
 	has := map[string]bool{}
@@ -378,14 +382,14 @@ func printKinds(w io.Writer, st *Store) {
 			groups = append(groups, c+": "+strings.Join(vs, ", "))
 		}
 	}
-	fmt.Fprintln(w, "  "+strings.Join(groups, " · "))
+	line("  " + strings.Join(groups, "; "))
 	if has["todo"] && has["waiting"] && has["monitoring"] && has["deferred"] {
-		for _, l := range stateRule {
-			fmt.Fprintln(w, "  "+l)
+		for _, rule := range stateRule {
+			prose(rule)
 		}
 	}
 	if has["deferred"] && has["dropped"] {
-		fmt.Fprintln(w, "  "+stateRuleDeferred)
+		prose(stateRuleDeferred)
 	}
 	var needs []string
 	for _, sv := range s.States {
@@ -395,21 +399,43 @@ func printKinds(w io.Writer, st *Store) {
 		}
 		needs = append(needs, fmt.Sprintf("%s (%s)", sv.Value, what))
 	}
-	fmt.Fprintf(w, "  Needs: %s\n", strings.Join(needs, " · "))
+	line("  Needs: " + strings.Join(needs, ", "))
 	owner := st.Lists.Owner
 	values := "no values"
 	if len(owner.Values) > 0 {
 		values = valueNames(owner.Values)
 	}
-	fmt.Fprintf(w, "  Owner values (%s): %s\n", fileNote(owner), values)
-	printFolders(w, s)
+	line(fmt.Sprintf("  Owner values (%s): %s", fileNote(owner), values))
+	section("Folders")
+	printFolders(w, l, s)
+}
+
+// printSettingsRows aligns named rows and their continuations. Only named
+// rows are subject to terminal cutting.
+func printSettingsRows(w io.Writer, l layout, rows [][]string) {
+	for i, line := range settingsColumns(rows) {
+		line = "  " + line
+		if rows[i][0] != "" {
+			line = l.mainLine(line)
+		}
+		fmt.Fprintln(w, line)
+	}
+}
+
+func settingsColumns(rows [][]string) []string {
+	for _, row := range rows {
+		for i, field := range row {
+			row[i] = escapeDisplay(field)
+		}
+	}
+	return columns(rows)
 }
 
 // printKindHelp prints, for topictree help add <kind>, one kind as the store
 // declares it: its lines from settings, the fields allowed on it and, for the
 // task kind, its forms and states. It says false for a kind the store does
 // not declare.
-func printKindHelp(w io.Writer, st *Store, name string) bool {
+func printKindHelp(w io.Writer, l layout, st *Store, name string) bool {
 	s := st.Settings
 	var k *PageKind
 	for _, x := range s.Kinds {
@@ -421,9 +447,9 @@ func printKindHelp(w io.Writer, st *Store, name string) bool {
 		return false
 	}
 	fmt.Fprintf(w, "This store's kind %s (topictree settings prints every kind):\n", k.Name)
-	col := column([]string{k.Name})
-	printKind(w, st, k, col)
-	more := func(t string) { fmt.Fprintf(w, "  %s%s\n", pad("", col), t) }
+	rows := kindRows(st, k)
+	rows[0][0] += strings.Repeat(" ", max(0, 8-cells(rows[0][0]))) // the name column is at least 8 cells
+	more := func(t string) { rows = append(rows, []string{"", t}) }
 	var fields []string
 	for _, f := range s.Fields {
 		if f.Kinds == nil || contains(f.Kinds, k.Name) {
@@ -446,7 +472,7 @@ func printKindHelp(w io.Writer, st *Store, name string) bool {
 				groups = append(groups, c+": "+strings.Join(vs, ", "))
 			}
 		}
-		more("states (state field " + s.TodoState + "): " + strings.Join(groups, " · "))
+		more("states (state field " + s.TodoState + "): " + strings.Join(groups, "; "))
 		more("a state: topictree update <task> --set state=<s>, its text on stdin; an entry without a state change: topictree entry <task>; on a closed task: topictree entry <task> --after-close")
 	} else if len(k.Entries) > 0 {
 		more("an entry: topictree entry <page id>, its text on stdin; a field: topictree update <page id> --set <key>=<value>")
@@ -461,6 +487,9 @@ func printKindHelp(w io.Writer, st *Store, name string) bool {
 			}
 		}
 		more("a checkbox: topictree checkbox <page id>, its one line on stdin; its state: topictree update <checkbox id> --set state=" + orWords(states))
+	}
+	for _, line := range helpRows(l, rows) {
+		fmt.Fprintln(w, line)
 	}
 	return true
 }

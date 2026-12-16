@@ -2,12 +2,117 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestStatusJSONKeys(t *testing.T) {
+	const settings = head3 + folders3 + "  'private/': {kind: excluded}\n  'archive/': {route: refused}\n"
+	const prID = "20261127-093000-nas-abcd"
+	for _, populated := range []bool{false, true} {
+		t.Run(map[bool]string{false: "defaults", true: "populated"}[populated], func(t *testing.T) {
+			m := newUsageMachine(t)
+			for _, kv := range m.env {
+				key, value, _ := strings.Cut(kv, "=")
+				switch key {
+				case "HOME", "USERPROFILE", "XDG_CONFIG_HOME", "APPDATA", "CLAUDE_CONFIG_DIR":
+					t.Setenv(key, value)
+				}
+			}
+			dir := statusJSONStore(t, settings, map[string]string{settingsFile: settings})
+			dir, err := filepath.EvalSymlinks(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			st.copy, st.gitDir = dir, filepath.Join(dir, ".git")
+			m.git("-C", dir, "init", "-q", "-b", "main")
+			m.git("-C", dir, "add", settingsFile)
+			m.git("-C", dir, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", "settings")
+			oldChoice, oldCall, oldFacts, oldPrint, oldUsage := chosenCache, callStore, facts, printStore, usage
+			chosenCache, callStore.name, callStore.given, printStore, usage.read = nil, "", false, "", false
+			t.Cleanup(func() {
+				chosenCache, callStore, facts, printStore, usage = oldChoice, oldCall, oldFacts, oldPrint, oldUsage
+			})
+			t.Setenv(storeDirEnv, dir)
+			t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(m.root, "absent"))
+
+			type field struct {
+				key   string
+				value any
+			}
+			want := []field{
+				{"version", 1}, {"branch", "main"}, {"automatic_sync", "on"}, {"seconds_since_fetch", nil},
+				{"commits_not_pushed", 0}, {"not_taken_in", 0}, {"sync_stop", nil}, {"store_unusable", nil},
+			}
+			empty := []string{}
+			more := []field{
+				{"store_folder", dir}, {"store_folder_from", storeDirEnv}, {"host", nil}, {"store_name", ""},
+				{"other_stores", empty}, {"remote", false}, {"confirm_commands", "on"}, {"usage_log", "off"},
+				{"files_not_checked_in", empty}, {"proposals", empty}, {"pr_branches", empty}, {"worktrees", 0}, {"credential", nil},
+			}
+			if populated {
+				st.host = "nas"
+				m.git("-C", dir, "config", "topictree.host", st.host)
+				m.git("-C", dir, "remote", "add", "origin", filepath.Join(m.root, "remote.git"))
+				m.git("-C", dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+				m.git("-C", dir, "worktree", "add", "-qb", "draft", filepath.Join(m.root, "draft"))
+				m.git("-C", dir, "config", "core.sshCommand", st.sshCommand())
+				putUsageFile(t, st.keyFile(), "fixture\n")
+				putUsageFile(t, filepath.Join(dir, "draft note.md"), "# Draft\n")
+				putUsageFile(t, filepath.Join(dir, "records", "record.md"), "# Record\n")
+				putUsageFile(t, filepath.Join(dir, "private", "skip.md"), "# Excluded\n")
+				putUsageFile(t, filepath.Join(dir, "archive", "skip.md"), "# Refused\n")
+				putUsageFile(t, filepath.Join(st.proposalDir(), "p123abc"), "made 2026-11-27T09:30:00\narg \"checkin\"\n")
+				putUsageFile(t, filepath.Join(st.prDir(), prID), "made 2026-11-27T09:30:00\npushed yes\n")
+				cfg := filepath.Join(m.configDir(), "config")
+				putUsageFile(t, cfg, fmt.Sprintf("primary = work\n[store \"work\"]\nfolder = %s\nconfirm_commands = off\n[store \"other\"]\nfolder = %s\n[log]\nusage = on\n", dir, filepath.Join(m.root, "other")))
+				t.Setenv(storeDirEnv, "")
+				t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(m.root, "claude"))
+				want = append(want, field{"skill_notices", []string{"Claude Code: skills differ from the store files or this binary; run topictree setup claude."}})
+				more = []field{
+					{"store_folder", dir}, {"store_folder_from", `[store "work"] in ` + cfg + ", the primary store"}, {"host", "nas"}, {"store_name", "work"},
+					{"other_stores", []string{"other"}}, {"remote", true}, {"confirm_commands", "off"}, {"usage_log", "on"},
+					{"files_not_checked_in", []string{"draft note.md"}}, {"proposals", []string{"p123abc"}},
+					{"pr_branches", []string{"topictree/" + prID}}, {"worktrees", 1}, {"credential", "in_use"},
+				}
+			}
+			want = append(want, more...)
+			out, _ := captureStd(t)
+			check := func() {
+				t.Helper()
+				out.Reset()
+				statusJSON()
+				d := json.NewDecoder(strings.NewReader(out.String()))
+				if open, err := d.Token(); err != nil || open != json.Delim('{') {
+					t.Fatalf("invalid status JSON: %v\n%s", err, out)
+				}
+				for _, f := range want {
+					if key, err := d.Token(); err != nil || key != f.key {
+						t.Fatalf("next key = %v (%v), want %q\n%s", key, err, f.key, out)
+					}
+					var got json.RawMessage
+					expected, _ := json.Marshal(f.value)
+					if err := d.Decode(&got); err != nil || string(got) != string(expected) {
+						t.Errorf("%s = %s (%v), want %s", f.key, got, err, expected)
+					}
+				}
+				if end, err := d.Token(); err != nil || end != json.Delim('}') {
+					t.Fatalf("unexpected field %v (%v)\n%s", end, err, out)
+				}
+			}
+			check()
+			if populated {
+				m.git("-C", dir, "config", "--unset", "core.sshCommand")
+				want[len(want)-1].value = "not_in_use"
+				check()
+			}
+		})
+	}
+}
 
 func TestStatusJSONUnusableCases(t *testing.T) {
 	const (

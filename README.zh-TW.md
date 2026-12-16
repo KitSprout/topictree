@@ -134,7 +134,7 @@ topictree log ups      # 這個主題的筆記和任務紀錄
 ```
 
 - **結束代碼：** 0 完成並已 push；1 被拒絕或成為提案，什麼都沒寫；3 已寫在本機但還沒 push：不要重複執行，下一次寫入或 `topictree sync` 會把它 push 出去。
-- **等待中的事項：** `topictree status` 列出提案和還沒 push 的 commit；`topictree now` 列出所有未完成的任務。
+- **等待中的事項：** `topictree status` 在資料庫資訊之後列出待處理的事項，沒有待辦事項時會印出 `Nothing waits:`。`topictree now` 列出所有未完成的任務。
 - **決定** 會附上它所依據的原話：內文最後要有 `## Words`、`## Premises` 和 `## Overrides`（見 `topictree help add decision`）。
 - **說明：** `topictree help` 依類別列出內建指令，並附上所選資料庫的自訂指令摘要。`topictree help <command>` 顯示完整寫法、選項和範例。用 `topictree help options` 查看通用選項和環境變數。助手和排程 job 會先提出這台機器尚未確認的資料庫指令版本，除非設定檔裡該資料庫的區段寫著 `confirm_commands = off`（只對 `topictree init` 設定的資料庫資料夾有效）。[使用指南](docs/guide.zh-TW.md)涵蓋任務狀態、主題頁、同步和衝突，以及各項檢查。[資料格式（英文）](template/README.md)說明每一種紀錄。
 

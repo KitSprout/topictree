@@ -37,18 +37,27 @@ func (w wtree) gitDirArgs() []string {
 		"-c", "core.hooksPath=" + filepath.ToSlash(filepath.Join(st.gitDir, "hooks"))}
 }
 
+var readWorktreeDir = os.ReadDir
+
 // wtGitDirs maps each linked worktree's folder to its git folder, read from the
 // folder's own records (<git folder>/worktrees/<id>/gitdir names <worktree>/.git;
 // with git's worktree.useRelativePaths, git 2.48 and later, the path is
 // relative to that record's own folder).
-func (s *State) wtGitDirs() map[string]string {
+func (s *State) wtGitDirs(forStatus bool) (map[string]string, error) {
 	m := map[string]string{}
-	ents, err := os.ReadDir(filepath.Join(s.gitDir, "worktrees"))
+	dir := filepath.Join(s.gitDir, "worktrees")
+	ents, err := readWorktreeDir(dir)
 	if err != nil {
-		return m
+		// Discard partial scans. For text status, only an absent path is quiet.
+		if forStatus && len(ents) == 0 && os.IsNotExist(err) {
+			if _, pathErr := os.Lstat(dir); os.IsNotExist(pathErr) {
+				return m, nil
+			}
+		}
+		return m, err
 	}
 	for _, e := range ents {
-		gd := filepath.Join(s.gitDir, "worktrees", e.Name())
+		gd := filepath.Join(dir, e.Name())
 		b, err := os.ReadFile(filepath.Join(gd, "gitdir"))
 		if err != nil {
 			continue
@@ -62,7 +71,7 @@ func (s *State) wtGitDirs() map[string]string {
 		}
 		m[filepath.Clean(filepath.Dir(p))] = gd
 	}
-	return m
+	return m, nil
 }
 
 // gitdirFor finds a worktree's git folder in those records, by its path as
@@ -113,13 +122,18 @@ func gitVersionOK() bool {
 
 // worktrees lists the store folder's linked worktrees from git worktree list.
 func (s *State) worktrees() []wtree {
+	list, _ := s.readWorktrees(false)
+	return list
+}
+
+func (s *State) readWorktrees(forStatus bool) ([]wtree, error) {
 	out, err := git("worktree", "list", "--porcelain")
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var list []wtree
 	var cur *wtree
-	dirs := s.wtGitDirs()
+	dirs, dirsErr := s.wtGitDirs(forStatus)
 	flush := func() {
 		// a batch's scratch worktree is the batch's own, never listed
 		if cur != nil && filepath.Clean(cur.path) != filepath.Clean(s.copy) && !within(cur.path, s.batchDir()) {
@@ -143,7 +157,7 @@ func (s *State) worktrees() []wtree {
 		}
 	}
 	flush()
-	return list
+	return list, dirsErr
 }
 
 func (s *State) wtName(path string) string {
@@ -365,7 +379,8 @@ func worktreeAdd(name string) {
 	if _, err := git("worktree", "add", "-q", "--no-track", "-b", branch, path, from); err != nil {
 		die("git could not make the worktree: %v", err)
 	}
-	w := wtree{path: path, name: name, branch: branch, linked: true, gitdir: gitdirFor(st.wtGitDirs(), path)}
+	dirs, _ := st.wtGitDirs(false)
+	w := wtree{path: path, name: name, branch: branch, linked: true, gitdir: gitdirFor(dirs, path)}
 	if w.gitdir == "" {
 		die("git made the worktree %s, but this store folder's git folder holds no record of it that topictree can read; tell the user (topictree worktree list shows it).", path)
 	}
@@ -383,6 +398,7 @@ func worktreeList() {
 		return
 	}
 	target := st.target()
+	rows := make([]worktreeRow, 0, len(list))
 	for _, w := range list {
 		state := []string{}
 		if !exists(w.path) {
@@ -419,7 +435,31 @@ func worktreeList() {
 				state = append(state, "not pushed")
 			}
 		}
-		say("%s  %s  %s  (%s)", w.name, w.branch, w.path, strings.Join(state, ", "))
+		rows = append(rows, worktreeRow{w.name, strings.Join(state, ", "), w.branch, w.path})
+	}
+	printWorktreeRows(rows)
+}
+
+type worktreeRow struct {
+	name, state, branch, path string
+}
+
+func printWorktreeRows(rows []worktreeRow) {
+	table := make([][]string, 0, len(rows))
+	for _, row := range rows {
+		mark := ""
+		if row.state != "" {
+			mark = "[" + row.state + "]"
+		}
+		table = append(table, []string{escapeDisplay(row.name), mark, escapeDisplay(row.branch), escapeDisplay(row.path)})
+	}
+	l := layoutOf(std.say)
+	say("%s", l.heading(fmt.Sprintf("Worktrees (%d)", len(rows))))
+	for i, line := range columns(table) {
+		// columns trims trailing spaces, which can be part of the path.
+		path := rows[i].path
+		line += path[len(strings.TrimRight(path, " ")):]
+		say("%s", l.mainLine(line))
 	}
 }
 
@@ -491,25 +531,35 @@ func worktreeRemove(name string, force bool) {
 // the leave steps never lose it. The configured
 // branch (commits not pushed) and the pull-request branches (their own lines)
 // are told apart.
-func (s *State) keptBranchesNote() {
+func (s *State) keptBranchesNote(report *statusReport, worktrees []wtree, worktreesErr error, prs []*prBranchInfo, prsErr error) {
+	const label = "branches with commits on no remote branch, in no worktree"
 	out, err := git("for-each-ref", "--format=%(refname:short)", "refs/heads/")
-	if err != nil || out == "" {
+	if err != nil {
+		report.statusLine(statusWaiting, groupPush, label+": unknown")
 		return
 	}
 	held := map[string]bool{s.branch: true}
-	for _, w := range s.worktrees() {
+	for _, w := range worktrees {
 		held[w.branch] = true
 	}
-	for _, p := range s.prBranches() {
+	for _, p := range prs {
 		held[prPrefix+p.id] = true
 	}
 	var lines []string
+	unknown := false
 	for _, b := range strings.Split(out, "\n") {
 		if b == "" || held[b] {
 			continue
 		}
 		n, err := git("rev-list", "--count", "refs/heads/"+b, "--not", "--remotes")
-		if err != nil || n == "0" {
+		switch {
+		case err != nil:
+			unknown = true
+			continue
+		case n == "0":
+			continue
+		case worktreesErr != nil || prsErr != nil && strings.HasPrefix(b, prPrefix):
+			unknown = true
 			continue
 		}
 		word := "commits"
@@ -518,11 +568,10 @@ func (s *State) keptBranchesNote() {
 		}
 		lines = append(lines, fmt.Sprintf("  %s (%s %s)", b, n, word))
 	}
-	if len(lines) == 0 {
-		return
+	if unknown {
+		report.statusLine(statusWaiting, groupPush, label+": unknown")
 	}
-	say("branches with commits on no remote branch, in no worktree: %d (deleting the store folder loses them; tell the user, who pushes, merges or deletes each)", len(lines))
-	for _, l := range lines {
-		say("%s", l)
+	if len(lines) > 0 {
+		report.statusHeading(groupPush, lines, label+": %d (deleting the store folder loses them; tell the user, who pushes, merges or deletes each)", len(lines))
 	}
 }

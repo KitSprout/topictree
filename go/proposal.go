@@ -95,6 +95,10 @@ func (s *State) loadProposal(id string) *proposal {
 	if err != nil {
 		return nil
 	}
+	return parseProposal(id, b)
+}
+
+func parseProposal(id string, b []byte) *proposal {
 	p := &proposal{id: id}
 	for _, l := range strings.Split(string(b), "\n") {
 		k, v, _ := strings.Cut(l, " ")
@@ -188,18 +192,43 @@ type proposalSummary struct {
 
 // proposals lists the kept proposals of this store folder, oldest first.
 func (s *State) proposals() []proposalSummary {
+	ps, _ := s.readProposals()
+	return ps
+}
+
+func (s *State) readProposals() ([]proposalSummary, error) {
 	if s.gitDir == "" {
-		return nil
+		return nil, nil
 	}
-	ents, _ := os.ReadDir(s.proposalDir())
+	ents, err := readMetadataDir(s.proposalDir())
 	var out []proposalSummary
 	for _, e := range ents {
-		if p := s.loadProposal(e.Name()); p != nil {
-			out = append(out, proposalSummary{id: p.id, made: p.made, job: p.job, paths: p.paths, args: p.args})
-		} else if p := s.loadCommandProposal(e.Name()); p != nil {
+		id := e.Name()
+		record := reProposalID.MatchString(id)
+		if !record && !reCommandProposalID.MatchString(id) {
+			continue
+		}
+		path := filepath.Join(s.proposalDir(), id)
+		b, readErr := os.ReadFile(path)
+		if readErr != nil {
+			if err == nil {
+				err = readErr
+			}
+			continue
+		}
+		if record {
+			if p := parseProposal(id, b); p != nil {
+				out = append(out, proposalSummary{id: p.id, made: p.made, job: p.job, paths: p.paths, args: p.args})
+				continue
+			}
+		} else if p := parseCommandProposal(id, b); p != nil {
 			out = append(out, proposalSummary{
 				id: p.ID, made: p.Made, paths: []string{"command"}, args: []string{"topictree", p.Word}, reason: p.reasonText(),
 			})
+			continue
+		}
+		if err == nil {
+			err = fmt.Errorf("cannot read proposal %s", id)
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -208,7 +237,7 @@ func (s *State) proposals() []proposalSummary {
 		}
 		return out[i].id < out[j].id
 	})
-	return out
+	return out, err
 }
 
 // shellWords joins a command's arguments as a line shows them.
@@ -843,22 +872,27 @@ func proposalStatus(id string) {
 }
 
 // proposalsNote lists the proposals waiting, as status shows them.
-func (s *State) proposalsNote() {
-	ps := s.proposals()
+func (s *State) proposalsNote(report *statusReport) {
+	const label = "proposals waiting for the user's confirmation"
+	ps, err := s.readProposals()
+	if err != nil {
+		report.statusLine(statusWaiting, groupConfirm, label+": unknown")
+	}
 	if len(ps) == 0 {
 		return
 	}
-	say("proposals waiting for the user's confirmation: %d (topictree status <id> shows one, with the command that confirms it)", len(ps))
+	rows := make([][]string, 0, len(ps))
 	for _, p := range ps {
-		l := fmt.Sprintf("made %s, %s", p.made, s.ago(p.made))
+		made := statusMade(p.made)
 		if p.job != "" {
-			l += ", by the job " + p.job
+			made += ", by the job " + escapeDisplay(p.job)
 		}
 		if p.reason != "" {
-			l += ", " + p.reason
+			made += ", " + escapeDisplay(p.reason)
 		}
-		say("  %s  %s  %s  (%s)", p.id, strings.Join(once(p.paths), ", "), shellWords(p.args), l)
+		rows = append(rows, []string{p.id, escapeDisplay(strings.Join(once(p.paths), ", ")), escapeDisplay(shellWords(p.args)), made})
 	}
+	report.statusHeading(groupConfirm, statusRows(rows), label+": %d (topictree status <id> shows one, with the command that confirms it)", len(ps))
 }
 
 // normalizedNote says, beside a changed file's name, that the write also

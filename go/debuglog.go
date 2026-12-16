@@ -23,8 +23,8 @@ import (
 // The debug log: TOPICTREE_DEBUG=1 for one call adds what that call did to
 // logs/topictree-debug.log beside the config file; TOPICTREE_DEBUG=<absolute
 // file> adds it to a file the user names, under guards. A line is
-// <time> <pid> <call id> <kind> <rest>; the kinds are start, env, git, phase
-// and end. The file is private: it holds the call's arguments, paths, page
+// <time> <pid> <call id> <kind> <rest>; the kinds are start, env, git, phase,
+// index and end. The file is private: it holds the call's arguments, paths, page
 // names, messages and the values of TopicTree's own variables. It is never
 // summarised and never sent anywhere. The child runs of the call (git's hooks,
 // a batch's writes, a user-defined command's own topictree calls) inherit the

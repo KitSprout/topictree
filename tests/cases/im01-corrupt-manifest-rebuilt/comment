@@ -1,0 +1,1 @@
+An unreadable index manifest is built again from every file; stderr stays empty, and the reason ("it cannot be read") is in the debug log's index line (TestDebugIndexRebuiltReasons).

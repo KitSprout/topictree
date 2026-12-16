@@ -1,0 +1,1 @@
+printf '1\n' >"$1/.git/topictree/last-fetch"

@@ -1,15 +1,12 @@
-topictree 0.13.0
-Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
-Run topictree help <command> for details or topictree help options.
-
+Usage
   topictree topic rename|merge <from> <to> [--set <key>=<value>]… [--test]
 
 Rename or merge a topic, keeping its lineage.
 Stdin: Optional new one-line description.
 
 Options
-  --set <key>=<value> (repeatable) — Set a declared field. Give <key>= to clear it.
-  --test — Mark the record as written only for testing.
+  --set <key>=<value> (repeatable)  Set a declared field. Give <key>= to clear it.
+  --test                            Mark the record as written only for testing.
 
 The topic's page moves with it.
 
@@ -17,4 +14,4 @@ Examples
   topictree topic rename seedlings plant-starts </dev/null
   topictree topic merge seedlings garden </dev/null
 
-Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.
+Exit 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it).

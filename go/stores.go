@@ -704,19 +704,22 @@ func storesLine() string {
 	if !c.multi {
 		return ""
 	}
-	stores, primary := registry()
-	prim := effectivePrimary(stores, primary)
-	var others []storeEntry
-	for _, s := range stores {
-		if filepath.Clean(s.dir) != filepath.Clean(c.dir) {
-			others = append(others, s)
-		}
-	}
+	others, prim := otherStores(c)
 	this := c.name
 	if c.primary {
 		this += " (primary)"
 	}
 	return fmt.Sprintf("store: %s; the other stores on this machine: %s (a command names one with --store <name> after its word)", this, storeList(others, prim))
+}
+
+func otherStores(c chosenStore) (others []storeEntry, primary string) {
+	stores, primary := registry()
+	for _, s := range stores {
+		if filepath.Clean(s.dir) != filepath.Clean(c.dir) {
+			others = append(others, s)
+		}
+	}
+	return others, effectivePrimary(stores, primary)
 }
 
 // allReads are the reading commands --store all runs in each store; topic
@@ -1163,10 +1166,10 @@ func primaryCmdFree() bool {
 // there that is not topictree, or a link to another file, each with what
 // makes it again; and a link in place that the PATH passes over for another
 // program of the same name.
-func shortCmdLines(host string) []string {
+func shortCmdLines(report *statusReport, host string) {
 	c := chooseStore()
 	if c.dir == "" || !isSaved(c.name, c.dir) {
-		return nil
+		return
 	}
 	if host == "" || !hostOK(host) {
 		host = "<name>"
@@ -1179,7 +1182,6 @@ func shortCmdLines(host string) []string {
 	if w := storeCmdsOf()[c.name]; w != "" {
 		words = append(words, w)
 	}
-	var out []string
 	for _, w := range words {
 		f := cmdFile(w)
 		other := ""
@@ -1188,42 +1190,49 @@ func shortCmdLines(host string) []string {
 		}
 		fi, err := os.Lstat(f)
 		switch {
-		case err != nil:
+		case err != nil && !os.IsNotExist(err):
+			report.statusLine(statusWaiting, groupSetUp, "short command %s: unknown", w)
+		case os.IsNotExist(err):
 			p, err := exec.LookPath(w)
 			switch {
 			case err == nil && isOurs(p): // the word works from elsewhere on the PATH
 			case err == nil && w == primaryCmd:
-				out = append(out, fmt.Sprintf("short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; topictree works without it", w, filepath.Dir(f), p))
+				report.statusLine(statusInforming, noGroup, "%s", fmt.Sprintf("short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; topictree works without it", w, filepath.Dir(f), p))
 			case err == nil:
-				out = append(out, fmt.Sprintf("short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; choose another with %s --cmd <word>", w, filepath.Dir(f), p, rerun))
+				report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("short command %s: missing from %s, and %s on the PATH is another program, so init does not make it; choose another with %s --cmd <word>", w, filepath.Dir(f), p, rerun))
 			default:
-				out = append(out, fmt.Sprintf("short command %s: missing from %s; %s makes it again", w, filepath.Dir(f), rerun))
+				report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("short command %s: missing from %s; %s makes it again", w, filepath.Dir(f), rerun))
 			}
 		case isOurs(f):
 			p, err := exec.LookPath(w)
 			switch {
 			case errors.Is(err, exec.ErrNotFound):
 				d := filepath.Dir(f)
-				out = append(out, fmt.Sprintf("short command %s: made in %s, which is not on the PATH; add %s to PATH or use topictree", w, d, d))
+				report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("short command %s: made in %s, which is not on the PATH; add %s to PATH or use topictree", w, d, d))
 			case (err == nil || errors.Is(err, exec.ErrDot)) && !isOurs(p):
-				out = append(out, fmt.Sprintf("short command %s: %s runs %s from the PATH, another program, not the link in %s", w, w, p, filepath.Dir(f)))
+				report.statusLine(statusInforming, noGroup, "%s", fmt.Sprintf("short command %s: %s runs %s from the PATH, another program, not the link in %s", w, w, p, filepath.Dir(f)))
 			}
 		case fi.Mode()&os.ModeSymlink != 0:
-			to, _ := os.Readlink(f)
-			out = append(out, fmt.Sprintf("short command %s: %s is a link to %s, not to this topictree; remove the link, then %s makes it again%s", w, f, to, rerun, other))
+			to, err := os.Readlink(f)
+			if err != nil {
+				report.statusLine(statusWaiting, groupSetUp, "short command %s: unknown", w)
+				continue
+			}
+			report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("short command %s: %s is a link to %s, not to this topictree; remove the link, then %s makes it again%s", w, f, to, rerun, other))
 		case staleOurs(f) && shadowedOnPath(w, f) != "":
 			tail := "choose another with topictree init --store " + c.name + " --cmd <word>"
+			kind, group := statusWaiting, groupSetUp
 			if w == primaryCmd {
+				kind, group = statusInforming, noGroup
 				tail = "topictree works without it"
 			}
-			out = append(out, fmt.Sprintf("short command %s: %s is a topictree of another version, and %s on the PATH is another program, so init does not renew it; %s", w, f, shadowedOnPath(w, f), tail))
+			report.statusLine(kind, group, "%s", fmt.Sprintf("short command %s: %s is a topictree of another version, and %s on the PATH is another program, so init does not renew it; %s", w, f, shadowedOnPath(w, f), tail))
 		case staleOurs(f):
-			out = append(out, fmt.Sprintf("short command %s: %s is a topictree of another version; %s renews it", w, f, rerun))
+			report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("short command %s: %s is a topictree of another version; %s renews it", w, f, rerun))
 		default:
-			out = append(out, fmt.Sprintf("short command %s: %s is another file, not topictree; move it away, then %s makes it again%s", w, f, rerun, other))
+			report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("short command %s: %s is another file, not topictree; move it away, then %s makes it again%s", w, f, rerun, other))
 		}
 	}
-	return out
 }
 
 // makeCmd puts a short command's link in place and says so; a link that is

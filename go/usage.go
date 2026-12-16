@@ -292,14 +292,14 @@ func (s usageSummary) text() string {
 		w := make([]int, len(header))
 		for _, r := range rows {
 			for i, c := range r {
-				w[i] = max(w[i], utf8.RuneCountInString(c))
+				w[i] = max(w[i], cells(c))
 			}
 		}
 		b.WriteString("\n" + title + "\n")
 		for _, r := range rows {
 			var line strings.Builder
 			for i, c := range r {
-				pad := strings.Repeat(" ", w[i]-utf8.RuneCountInString(c))
+				pad := strings.Repeat(" ", w[i]-cells(c))
 				if i == 0 {
 					line.WriteString("  " + c + pad)
 				} else {

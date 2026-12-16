@@ -1,0 +1,3 @@
+HOME=<run>/home
+XDG_CONFIG_HOME=<run>/home/Library/Application Support
+APPDATA=<run>/home/Library/Application Support

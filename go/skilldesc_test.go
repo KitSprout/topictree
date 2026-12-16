@@ -221,7 +221,7 @@ func TestRulesInBodyOnly(t *testing.T) {
 	var b strings.Builder
 	printKinds(&b, storeOf(t, smallStore, nil))
 	for _, r := range rs {
-		if !strings.Contains(b.String(), "  - "+r+"\n") {
+		if !strings.Contains(b.String(), "\n  "+r+"\n") {
 			t.Errorf("settings lacks the rule %s", r)
 		}
 	}

@@ -104,36 +104,71 @@ func (s *State) cleanup() {
 
 func (s *State) tt(name string) string { return filepath.Join(s.gitDir, "topictree", name) }
 
+// readMetadataDir treats an absent metadata folder as empty. Check the file
+// type first because a Windows directory scan can report a file as absent.
+func readMetadataDir(path string) ([]os.DirEntry, error) {
+	info, err := os.Stat(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	case !info.IsDir():
+		return nil, fmt.Errorf("%s is not a directory", path)
+	}
+	return os.ReadDir(path)
+}
+
 func (s *State) remoteRef() string { return "refs/remotes/origin/" + s.branch }
 
 // pagesNote: every call lists pages edited but not checked in.
 func (s *State) pagesNote(w io.Writer) {
-	paths, pages := s.pagesEdited()
+	if note := s.pagesNoteLine(); note != "" {
+		fmt.Fprintln(w, note)
+	}
+}
+
+func (s *State) pagesNoteLine() string {
+	note, _ := s.readPagesNote()
+	return note
+}
+
+func (s *State) readPagesNote() (string, error) {
+	paths, pages, err := s.readPagesEdited()
+	if err != nil {
+		return "", err
+	}
 	var names []string
 	for _, p := range paths {
 		names = append(names, strings.TrimSuffix(strings.TrimPrefix(p, pages), ".md"))
 	}
-	if len(names) > 0 {
-		fmt.Fprintf(w, storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).\n"), escapeDisplayWithTabs(strings.Join(names, " ")), escapeDisplayWithTabs(pages))
+	if len(names) == 0 {
+		return "", nil
 	}
+	return fmt.Sprintf(storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told)."), escapeDisplayWithTabs(strings.Join(names, " ")), escapeDisplayWithTabs(pages)), nil
 }
 
 // pagesEdited gives the pages edited but not checked in, as paths from the
 // store folder, and the store's pages folder.
 func (s *State) pagesEdited() (paths []string, pages string) {
+	paths, pages, _ = s.readPagesEdited()
+	return paths, pages
+}
+
+func (s *State) readPagesEdited() (paths []string, pages string, err error) {
 	if s.gitDir == "" {
-		return nil, ""
+		return nil, "", nil
 	}
 	_, pages = s.storeFolders()
 	if !s.folders3 {
-		return nil, pages // settings without format: 3: unusable, refused by every command
+		return nil, pages, nil // settings without format: 3: unusable, refused by every command
 	}
 	if pages == "" {
-		return nil, pages // a format-3 store that gives no topic-pages folder
+		return nil, pages, nil // a format-3 store that gives no topic-pages folder
 	}
 	out, err := git("-C", s.copy, "-c", "core.fsmonitor=false", "status", "--porcelain", "--no-renames", "--untracked-files=all", "-z", "--", strings.TrimSuffix(pages, "/"))
 	if err != nil || out == "" {
-		return nil, pages
+		return nil, pages, err
 	}
 	for _, e := range strings.Split(out, "\x00") {
 		if len(e) < 4 {
@@ -145,7 +180,7 @@ func (s *State) pagesEdited() (paths []string, pages string) {
 		}
 		paths = append(paths, p)
 	}
-	return paths, pages
+	return paths, pages, nil
 }
 
 // storeDirEnv is the program's own switch that names the folder a call
@@ -430,9 +465,14 @@ func (s *State) writeJournal(j journal) {
 func (s *State) clearJournal() { _ = os.Remove(s.tt("journal")); s.journal = "" }
 
 func (s *State) readJournal() (journal, bool) {
+	j, ok, _ := s.readStatusJournal()
+	return j, ok
+}
+
+func (s *State) readStatusJournal() (journal, bool, error) {
 	f, err := os.Open(s.tt("journal"))
 	if err != nil {
-		return journal{}, false
+		return journal{}, false, err
 	}
 	defer f.Close()
 	var j journal
@@ -452,7 +492,7 @@ func (s *State) readJournal() (journal, bool) {
 			j.confirmed = v
 		}
 	}
-	return j, j.record != ""
+	return j, j.record != "", sc.Err()
 }
 
 func inHEAD(path string) bool { return gitOK("cat-file", "-e", "HEAD:"+path) }
@@ -476,21 +516,29 @@ const (
 // hashes kept of it: its line there, and whether it stands in a decision's
 // Words; 0 when the file no longer holds it.
 func standingLeak(rev, path string, hashes []string) (line int, words bool) {
+	line, words, _ = readStandingLeak(rev, path, hashes)
+	return line, words
+}
+
+func readStandingLeak(rev, path string, hashes []string) (line int, words bool, err error) {
 	t, err := treeSource(rev)
 	if err != nil {
-		return 0, false
+		return 0, false, err
 	}
 	b, err := t.bytes(path)
+	if os.IsNotExist(err) {
+		return 0, false, nil
+	}
 	if err != nil {
-		return 0, false
+		return 0, false, err
 	}
 	bad, _ := leakLines(path, string(b), settingsAt(t))
 	for _, f := range bad {
 		if contains(hashes, lineHash(f.text)) {
-			return f.line, f.words
+			return f.line, f.words, nil
 		}
 	}
-	return 0, false
+	return 0, false, nil
 }
 
 // alertLeak says that a commit arriving from the remote brings a line that
@@ -564,30 +612,37 @@ func (s *State) alertLeak(l leak, rev string) {
 // leaksNote is what status shows of the leaks that arrived: only those whose
 // line the files still hold at the store folder's head. The store folder's log of
 // alerts stays as it is.
-func (s *State) leaksNote() {
+func (s *State) leaksNote(report *statusReport) {
 	b, err := os.ReadFile(s.tt("alerts"))
 	if err != nil {
+		if !os.IsNotExist(err) {
+			report.statusLine(statusWaiting, groupRepair, "leaks that arrived and are still in the files: unknown")
+		}
 		return
 	}
 	var lines []string
+	unread := false
 	seen := map[string]bool{}
 	for _, l := range strings.Split(string(b), "\n") {
 		f := strings.Split(l, "\t")
 		if len(f) < 6 || f[2] == "" || f[4] == "" {
 			continue // an earlier version's line, or a commit message's: logged, not counted
 		}
-		n, _ := standingLeak("HEAD", f[2], strings.Split(f[4], ","))
+		n, _, err := readStandingLeak("HEAD", f[2], strings.Split(f[4], ","))
+		if err != nil {
+			unread = true
+			lines = append(lines, fmt.Sprintf("  %s: unknown", f[2]))
+			continue
+		}
 		if key := f[2] + "\x00" + f[4]; n > 0 && !seen[key] {
 			seen[key] = true
 			lines = append(lines, fmt.Sprintf("  %s line %d: %s, brought by commit %s", f[2], n, aKind(f[3]), short(f[1], 7)))
 		}
 	}
-	if len(lines) == 0 {
-		return
-	}
-	say("leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)", len(lines))
-	for _, l := range lines {
-		say("%s", l)
+	if unread {
+		report.statusHeading(groupRepair, lines, "leaks that arrived and are still in the files: unknown")
+	} else if len(lines) > 0 {
+		report.statusHeading(groupRepair, lines, "leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)", len(lines))
 	}
 }
 
@@ -983,18 +1038,23 @@ func (s *State) undoMove(from, to string, repair bool) {
 // foreignRecords lists record files in the working tree that no commit holds
 // and no journal names: never committed by topictree, only reported.
 func foreignRecords() []string {
+	records, _ := readForeignRecords()
+	return records
+}
+
+func readForeignRecords() ([]string, error) {
 	records, _ := st.storeFolders()
 	if records == "" {
-		return nil // a format-3 store that gives no records folder
+		return nil, nil // a format-3 store that gives no records folder
 	}
-	out, _ := git("ls-files", "--others", "--exclude-standard", "-z", "--", strings.TrimSuffix(records, "/"))
+	out, err := git("ls-files", "--others", "--exclude-standard", "-z", "--", strings.TrimSuffix(records, "/"))
 	var r []string
 	for _, p := range strings.Split(out, "\x00") {
 		if strings.HasSuffix(p, ".md") {
 			r = append(r, p)
 		}
 	}
-	return r
+	return r, err
 }
 
 func (s *State) rewrittenMsg(w io.Writer) {

@@ -1497,7 +1497,7 @@ func (s *State) renumberCommit(c *numberClash) (string, string, error) {
 	fromPath := c.oursPath
 	for _, p := range once([]string{fromPath, toPath}) {
 		if out, _ := git("status", "--porcelain", "--untracked-files=all", "--", p); strings.TrimSpace(out) != "" {
-			return "", "", fmt.Errorf("%s holds a change that is not committed, and topictree does not write over it: check it in or move it aside first", p)
+			return "", "", fmt.Errorf("%s holds a change that is not committed, and topictree does not write over it: when the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why); otherwise tell the user", p)
 		}
 	}
 	raw, _, err := gitCmd(0, nil, "cat-file", "-p", head+":"+fromPath)
@@ -1573,7 +1573,7 @@ func (s *State) renumberHistory(c *numberClash) (string, string, error) {
 	fromPath := c.oursPath
 	for _, p := range once([]string{fromPath, toPath}) {
 		if out, _ := git("status", "--porcelain", "--untracked-files=all", "--", p); strings.TrimSpace(out) != "" {
-			return "", "", fmt.Errorf("%s holds a change that is not committed, and topictree does not write over it: check it in or move it aside first", p)
+			return "", "", fmt.Errorf("%s holds a change that is not committed, and topictree does not write over it: when the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why); otherwise tell the user", p)
 		}
 	}
 	mb, err := git("merge-base", remote, head)

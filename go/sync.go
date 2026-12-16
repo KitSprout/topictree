@@ -101,13 +101,21 @@ func (s *State) recordStop() {
 
 // readStop is the kept stop, if there is one.
 func (s *State) readStop() (syncStop, bool) {
+	x, ok, _ := s.readSavedStop()
+	return x, ok
+}
+
+func (s *State) readSavedStop() (syncStop, bool, error) {
 	var x syncStop
 	if s.gitDir == "" {
-		return x, false
+		return x, false, nil
 	}
 	b, err := os.ReadFile(s.tt("sync-stop"))
+	if os.IsNotExist(err) {
+		return x, false, nil
+	}
 	if err != nil {
-		return x, false
+		return x, false, err
 	}
 	for _, l := range strings.Split(string(b), "\n") {
 		k, v, ok := strings.Cut(l, ":")
@@ -128,7 +136,7 @@ func (s *State) readStop() (syncStop, bool) {
 			x.outcome = v
 		}
 	}
-	return x, x.state != ""
+	return x, x.state != "", nil
 }
 
 // clearStop forgets the kept stop once an attempt has taken the remote in;
@@ -179,11 +187,16 @@ func syncStopJSON() string {
 // autoSyncOff: is automatic sync switched off in this store folder? The switch is the
 // machine's, kept in the store folder's git folder and never pushed.
 func (s *State) autoSyncOff() bool {
+	off, _ := s.readAutoSync()
+	return off
+}
+
+func (s *State) readAutoSync() (bool, error) {
 	if s.scratch {
-		return true // a batch's scratch worktree fetches and pushes nothing: the batch pushes once
+		return true, nil // a batch's scratch worktree fetches and pushes nothing: the batch pushes once
 	}
 	b, err := os.ReadFile(s.tt("sync"))
-	return err == nil && strings.TrimSpace(string(b)) == "off"
+	return err == nil && strings.TrimSpace(string(b)) == "off", err
 }
 
 // switchAutoSync is topictree sync off and topictree sync on.
@@ -787,7 +800,7 @@ func (s *State) uncommittedStop(errOut string, err error) bool {
 // a file git does not hold where the combination would put one.
 func (s *State) uncommittedAt(p string) bool {
 	return s.stop("stopped, uncommitted change in "+p,
-		p+" holds a change that is not committed, and the combination with the remote would change that file; TopicTree changed nothing and does not overwrite it. When the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why) or move the file aside; otherwise tell the user", true)
+		p+" holds a change that is not committed, and the combination with the remote would change that file; TopicTree changed nothing and does not overwrite it. When the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why); otherwise tell the user", true)
 }
 
 // pushCheck is the check before the push: every commit from r, the
