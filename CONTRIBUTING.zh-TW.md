@@ -76,4 +76,4 @@ git fetch origin
 git log --format=fuller --no-mailmap --patch --diff-merges=separate --root origin/main..HEAD
 ```
 
-TopicTree 本身的安全問題（繞過拒收的方法、外洩、權限給得太寬）請私下告知擁有者，不要開公開的 issue。
+TopicTree 本身的安全問題（繞過拒收的方法、外洩、權限給得太寬）請私下告知擁有者，不要開公開的 issue；做法見 [SECURITY.md](SECURITY.md)。

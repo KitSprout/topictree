@@ -155,6 +155,7 @@ Among the entries is a prompt for edits to your local `commands.yaml` by Claude 
 - [Guide](docs/guide.md): setting up a machine, every command, tasks, confirmations, sync, checks, and what TopicTree guarantees.
 - [Data format](template/README.md): the store's layout, its records (decisions, notes and the rest) and how to read or write a store by hand. Each store keeps a copy (Quick start, step 1).
 - [Development](docs/development.md): building, testing and releasing.
+- [Security](SECURITY.md): which versions get fixes and how to report a vulnerability privately.
 
 ## License
 
