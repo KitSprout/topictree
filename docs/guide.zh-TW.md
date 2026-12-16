@@ -213,7 +213,7 @@ run: [claude]       # 程式與固定放在前面的參數
 - `now <topic>` 會標出主題頁裡最舊的 `as of <yyyy>-<mm>-<dd>` 日期超過 90 天的每一行，標記為 `[old: as of <date>, <n> days]`，並在上方加一行說明有幾行；只有輸出帶這些標記，不會因為日期而拒絕或詢問。
 - **頁面的複查日期。** 資料庫為頁面宣告 `next_review` 日期欄位後，`now <topic>` 會在「Pages to review」下列出該主題中已到期的頁面，最早到期的排在前面，並標出各自已到期多久。已列在「Open tasks」下的到期頁面只在該處出現一次，並加上 `[review <date>, due]` 標記。`topictree find --where 'next_review<=today'` 會列出整個資料庫裡已到期的頁面。複查完後，用 `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` 設定下次複查日期，用 `--set next_review=` 清除。
 
-在終端機上，`now` 的標題用粗體，主行最多占用比終端機寬度少一格的空間。無法讀取寬度時使用 80 格。非空的 `NO_COLOR` 或 `TERM=dumb` 會停用粗體，仍保留寬度限制。Git Bash 的 mintty、管線與檔案使用純文字版面。名稱或路徑中的終端機控制字元和雙向文字控制字元會以 `\u202e` 等跳脫形式顯示，因此含有跳脫路徑的指令無法照原樣複製使用。
+在終端機上，讀取指令（`now`、`topic list`、`log`、`find` 等）的標題用粗體，主行最多占用比終端機寬度少一格的空間。無法讀取寬度時使用 80 格。非空的 `NO_COLOR` 或 `TERM=dumb` 會停用粗體，仍保留寬度限制。Git Bash 的 mintty、管線與檔案使用純文字版面。名稱或路徑中的終端機控制字元和雙向文字控制字元會以 `\u202e` 等跳脫形式顯示，因此含有跳脫路徑的指令無法照原樣複製使用。
 
 ### 自訂指令
 
@@ -269,7 +269,7 @@ TopicTree 將 `TOPICTREE_STORE` 設為所選資料庫的名稱（store main 為 
 
 TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGENT` 辨識助手，透過 `TOPICTREE_JOB` 辨識 job，並從巢狀呼叫繼承的資訊辨識呼叫者。使用者直接呼叫時，即使設了 `ask: true` 也會立即執行，並讀取磁碟上的資料庫指令檔與 `commands:` 設定。巢狀呼叫依最初呼叫者的身分處理，確認後才執行的指令也是如此。
 
-助手和 job 從同一個 HEAD 快照讀取資料庫指令定義與 `commands:` 設定。若這個資料庫資料夾還沒有該版本的確認紀錄，TopicTree 會先提出確認。版本包含完整定義（包括說明和範例），以及納入版本的資料庫檔案在 HEAD 的 blob ID。還原到確認過的版本時，原有確認仍有效。確認紀錄保存在這個資料庫資料夾的 Git 目錄裡，新 clone 或升級後都從空白開始。排程 job 在資料庫指令的版本首次確認之前會略過該指令。已確認的版本和本機指令仍依 `ask: true` 的設定逐次詢問。TopicTree 從磁碟讀取本機檔案，且要求檔案位於所有 TopicTree 資料庫資料夾之外。
+助手和 job 從同一個 HEAD 快照讀取資料庫指令定義與 `commands:` 設定。若這個資料庫資料夾還沒有該版本的確認紀錄，TopicTree 會先提出確認。版本包含完整定義（包括說明和範例），以及納入版本的資料庫檔案在 HEAD 的 blob ID。還原到確認過的版本時，原有確認仍有效。確認紀錄保存在這個資料庫資料夾的 Git 目錄裡，新 clone 或升級後都從空白開始。排程 job 執行版本尚未確認的資料庫指令時，會留下提案並以結束碼 1 結束。已確認的版本和本機指令仍依 `ask: true` 的設定逐次詢問。TopicTree 從磁碟讀取本機檔案，且要求檔案位於所有 TopicTree 資料庫資料夾之外。
 
 **對一個資料庫關閉確認。** 資料庫指令的確認預設開啟。要在這台機器上對某個資料庫關閉它，請手動把設定檔裡該資料庫區段的那一行改成 `confirm_commands = off`；沒有任何指令會設定它，而執行過 `topictree setup claude` 之後，Claude Code 的編輯工具要修改設定檔前會先詢問。之後助手和 job 呼叫這個資料庫的資料庫指令時會直接執行，不提出確認，也不記錄任何確認。不變的部分：`ask: true` 仍逐次詢問；納入版本的檔案仍必須與提交內容相同；本機指令不受影響；已在等待的提案仍可確認；以 `checkin` 簽入指令檔的修改仍需確認。沒有這一行、`on`，以及其他任何值都維持開啟確認；值為小寫，所以 `OFF` 視為開啟。空值（`confirm_commands =`）會被忽略，視同沒有這一行；要重新開啟確認，請寫上 `on`。確認關閉時，`topictree status` 會印出 `repository commands: confirmation off (confirm_commands = off in [store "work"] of <config path>)`。值無效時，確認狀態的那一行會說明問題。`topictree status --json` 的 `confirm_commands` 欄位提供實際生效的設定。`TT_STORE_DIR` 指定的資料夾若不是已存資料庫的資料夾，則維持開啟確認。`confirm_commands = off` 只對 `topictree init` 設定的資料庫資料夾有效。在 `init` 沒有設定過的資料夾（例如手動複製到已存路徑的儲存庫，其 git 設定裡沒有 `topictree.host`），助手或 job 執行資料庫指令時會被拒絕並指出該資料夾，`topictree status` 也同樣拒絕，直到 `topictree init` 設定好該資料夾為止。
 
@@ -434,7 +434,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 `topictree upgrade` 會安裝最新的 release，取代你執行的程式。`topictree upgrade --check` 只說明是否有較新的 release，什麼都不寫。TopicTree 不會自己去找新版本：只有執行 `upgrade` 時才用網路。
 
-升級一台機器之前，先閱讀該版本 Release 的說明。其中的升級步驟會寫出這個版本需要你做的事：要修正的設定、要修改的腳本、要清理的權限項目、要重新確認的指令（排程 job 在你確認之前會略過資料庫指令）。
+升級一台機器之前，先閱讀該版本 Release 的說明。其中的升級步驟會寫出這個版本需要你做的事：要修正的設定、要修改的腳本、要清理的權限項目、要重新確認的指令（在你確認之前，排程 job 執行資料庫指令會留下提案並以結束碼 1 結束）。
 
 `topictree upgrade` 依序做這些事：
 
@@ -458,7 +458,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 **回到舊版。** `topictree upgrade --version <X.Y.Z>` 指定較舊的版本就是回退，最多回到 0.13.0（更舊的版本會被拒絕，並附上安裝該版本的安裝程式指令）。回退一定先做備份。先判斷 Claude Code 裡有 TopicTree 設定的哪些部分，方式和升級的步驟 6 相同。除非兩者都沒有，替換之後 TopicTree 寫在 Claude Code `skills/` 資料夾裡的 skill 資料夾會被移除（備份裡有它們），因為較舊的 `setup claude` 會保留較新版本寫的 skill；之後由裝上的版本寫入自己的 skill。是符號連結的 skill 資料夾會原樣保留並被點名，附上較舊版本保留它時該怎麼做。在 0.14 之內回退，收尾方式和升級相同；Claude Code 原本只有 TopicTree 的 skill 時，收尾的執行在 skill 移除後找不到 skill，會說明 Claude Code 尚未設定，接著回退再執行裝上版本的 `setup claude --skills`，寫入它的 skill。回退到 0.13.x 時，因為它只讀舊的 `key=value` 設定檔，也沒有收尾的執行：
 
 1. 替換之前，設定檔會寫成 0.13 的格式。旁邊還有其他資料庫時，store main 以它的名稱寫入（`store.main=`），讓 0.13 能用 `--store main` 選到它，也能把它當成主要資料庫；它是機器上唯一的資料庫時，則像 0.13 當初那樣寫成沒有名稱的資料庫（`store_dir=`）。每個資料庫的 `confirm_commands`、`[log]` 的鍵和註解行在那個格式裡沒有位置，會被略過並說明（註解行說明行數）；store main 是唯一的資料庫時，它的短指令也會被略過並說明，因為 0.13 不給沒有名稱的資料庫自己的短指令：這個字仍然保留（在 Windows 上，它的檔案會和其他短指令一起更新），執行時就是 `topictree`，和 `tt` 一樣會用到 store main；原本的檔案保留為 `backups/config-before-downgrade`（之後的加上 `-2`，依此類推）。如果接著替換失敗，程式不變，設定檔會還原成原本的內容；如果這段期間另一個 TopicTree 呼叫又把設定檔寫成分段格式，就保持原樣並說明（備份保存回退之前的檔案）。設定檔無法還原時，指令會附上錯誤說明：它可能是 0.13 的格式，而備份保存回退之前的檔案；先查看設定檔，再決定是否用備份覆蓋它。在 Windows 上，如果舊程式無法放回原處，指令會如上所述說明。
-2. 替換之後，由目前這個版本把 0.13 的程式交給每個資料庫資料夾的 hook，讀回每個資料庫的版本戳記，並點名仍停在其他版本的資料庫，附上能修正它、0.13 程式接受的 `init`（`topictree init --store <name> --host <name>`；只有在機器上唯一存下的資料庫是 store main 時才用 `topictree init --dir <folder> --host <name>`，其他情況 0.13 都拒絕 `--dir`）；資料夾不見了的已儲存資料庫也會被點名，附上資料夾回來後要執行的那個 `init`，以及把它移除的 `deinit`；在 Windows 上更新短指令，並指出要手動刪除的舊程式（0.13 不會移除它）；最後，依移除 skill 資料夾之前 Claude Code 裡有的東西：有 TopicTree 的權限項目時，執行 0.13 程式的 `setup claude`；只有 TopicTree 的 skill 時，執行 0.13 程式的 `setup claude --skills`；兩者都沒有時，Claude Code 維持原樣，並說明用 `topictree setup claude` 可以設定。
+2. 替換之後，由目前這個版本把 0.13 的程式交給每個資料庫資料夾的 hook，讀回每個資料庫的版本戳記，並點名仍停在其他版本的資料庫，附上能修正它、0.13 程式接受的 `init`（`topictree init --store <name> --host <name>`；只有在機器上唯一存下的資料庫是 store main 時才用 `topictree init --dir <folder> --host <name>`，0.13 會拒絕與其他資料庫並存的 store main 用 `--dir`，也拒絕 `topictree.yaml` 所寫名稱與存下的名稱不同的資料庫用 `--dir`）；資料夾不見了的已儲存資料庫也會被點名，附上資料夾回來後要執行的那個 `init`，以及把它移除的 `deinit`；在 Windows 上更新短指令，並指出要手動刪除的舊程式（0.13 不會移除它）；最後，依移除 skill 資料夾之前 Claude Code 裡有的東西：有 TopicTree 的權限項目時，執行 0.13 程式的 `setup claude`；只有 TopicTree 的 skill 時，執行 0.13 程式的 `setup claude --skills`；兩者都沒有時，Claude Code 維持原樣，並說明用 `topictree setup claude` 可以設定。
 
 用其他方式（安裝程式）回到 0.13 之後，把 `backups/config-before-0.14.0` 還原成設定檔，再手動重做之後的變更；或重新安裝 0.14，改用 `topictree upgrade --version 0.13.<z>`。
 
@@ -541,7 +541,7 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 - `start`：版本和這次呼叫的引數（JSON 陣列）。
 - `env`：每個名稱以 `TT_` 或 `TOPICTREE_` 開頭、有設定的變數，寫成 `NAME=value`，排序後成為 JSON 陣列。
 - `git`：每次執行 git，它的引數（JSON 陣列）、`ms=` 花的時間和 `exit=` git 自己的結束碼；失敗時加上 `stderr=`，即 git 在標準錯誤印出的第一行（`topictree git` 的輸出直接到你的終端機，這裡是空的）。
-- `phase`：呼叫的某個階段和它花的時間：`setup`（找到並檢查資料庫資料夾）、`index`（只在重建資料庫的索引檔時）、`scan`（寫入時以拒收規則檢查文字）、`check`（`topictree check`）和 `push`。
+- `phase`：呼叫的某個階段和它花的時間：`setup`（找到並檢查資料庫資料夾）、`index`（只在重建資料庫的索引檔時）、`scan`（寫入紀錄或 check in 頁面時，以拒收規則檢查文字）、`check`（`topictree check`）和 `push`。
 - `index`：自成一種的行，和名為 `index` 的 `phase` 行不同：它說明資料庫的索引是從每個檔案重建的，並在括號裡寫出原因（例如 `none was kept` 或 `it cannot be read`），每次呼叫一次。`phase` 的 `index` 行只記重建花了多久。
 - `end`：結束碼、與使用紀錄相同的 `kind`，以及呼叫結束時的訊息。
 
@@ -582,3 +582,5 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 - 電話、身分證號碼和地址的規則只依少數國家的格式；這些規則會放行模稜兩可的形式（單獨的數字只有緊鄰說明它是電話或身分證號碼的字時才算），所以什麼該擋在資料庫外，仍需要判斷。
 - 在有日光節約時間的時區，於重複的那一小時寫入的紀錄可能排序錯誤。
 - `topictree pr` 在 GitLab 上依照 glab 文件中的選項；相容於 glab 的指令需由使用者自行測試。
+- Windows 只有部分支援：單元測試在 CI 的 Windows 上執行，`topictree upgrade` 在 Windows 上盡力而為；終端機版面、`chat` 的 Ctrl-C 和短指令的更新，還沒有在 Windows 機器上手動檢查過。
+- 資料庫把 git hook 放在受版本控制的資料夾時（`core.hooksPath` 指向工作樹內，如 husky），`init` 不寫 hook 檔，而是印出 TopicTree 的 hook 呼叫行讓你手動加入。這些行會落在助手可依資料庫的 `Edit` 允許規則編輯的資料夾裡：請檢查那個資料夾的變更。
