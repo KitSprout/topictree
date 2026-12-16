@@ -9,9 +9,9 @@ Short recipes for the common jobs: what to type, in order. Each ends with links 
 You need this once, when you begin with TopicTree.
 
 1. Install `topictree` with the one command in the README's [Install](../README.md#install) section.
-2. Create the store's repository on your git host and commit the files of `template/` to it, as in the README's [Quick start](../README.md#quick-start), step 1.
-3. Make the store folder, with this machine's name and the e-mail your own git commits use: `topictree init --host laptop --remote git@github.com:you/notes.git --branch main --name notes --owner you@example.com`. It clones the repository into `~/topictree/notes`, writes the store's `topictree.yaml` and pushes it.
-4. From a folder of your own, not the store folder, add the first topic: `echo 'The UPS and its shutdown rules.' | topictree value add area ups`. A new top-level value is a proposal: it exits 1, writes nothing and prints the `topictree confirm …` command that adds it.
+2. Create the store's repository on your git host and commit the files of `template/` to it, as in the README's [Quick start](../README.md#quick-start), step 1 (set your git name and e-mail first if `git config user.email` prints nothing).
+3. Make the store folder, with this machine's name and the e-mail your own git commits use: `topictree init --host laptop --remote git@github.com:you/notes.git --branch main --name notes --owner you@example.com`. It clones the repository into `~/topictree/notes`, away from your project folders, writes the store's `topictree.yaml` and pushes it. If it ends with exit 3 and a warning that a push does not work without a prompt, set a credential git can use non-interactively in the store folder's own git configuration (on GitHub, `topictree setup key`), then run `topictree sync`.
+4. Add the first topic: `echo 'The UPS and its shutdown rules.' | topictree value add area ups`. A new top-level value is a proposal: it exits 1, writes nothing and prints the `topictree confirm …` command that adds it.
 5. Run that confirm command exactly as printed, once you agree: `topictree confirm <id> '<text>'`. The topic is added and pushed.
 6. Write the first note:
 
@@ -29,8 +29,8 @@ More: [Setting up a machine](guide.md#setting-up-a-machine), [What a store holds
 
 You need this when another machine should use the same store.
 
-1. Install `topictree` there and make sure its git login can reach the repository; on GitHub, `topictree setup key` gives the store folder a deploy key of its own, once the folder exists.
-2. Make the store folder with the same repository and this machine's own name: `topictree init --host desktop --remote git@github.com:you/notes.git --branch main`. There is no `--name` or `--owner`, and `init` checks that a push works without a prompt.
+1. Install `topictree` there and make sure its git login can reach the repository.
+2. Make the store folder with the same repository and this machine's own name: `topictree init --host desktop --remote git@github.com:you/notes.git --branch main`. There is no `--name` or `--owner`. If it ends with exit 3 and a warning that a push does not work without a prompt, give the store folder a credential of its own (on GitHub, `topictree setup key`, then run it again as it says), then run `topictree sync`.
 3. Look at what the first machine wrote: `topictree now`. It lists the open tasks, and `topictree now ups` the topic's decisions and page.
 4. Write something here:
 
@@ -40,7 +40,7 @@ You need this when another machine should use the same store.
    EOF
    ```
 
-5. On the first machine, run `topictree sync`. It takes in the commit from the desktop; a write also combines the remote before it writes and pushes after, and a read fetches when the last fetch is more than a minute old, so `sync` is for when you want it now.
+5. On the first machine, run `topictree sync`. It takes in the desktop's commit; writes and reads do this by themselves, so `sync` only makes it happen now.
 6. On either machine, run `topictree status`. It prints `Nothing waits:` when nothing needs you.
 
 More: [Setting up a machine](guide.md#setting-up-a-machine), [Sync, and when two machines change the same file](guide.md#sync-and-when-two-machines-change-the-same-file), [Several stores on one machine](guide.md#several-stores-on-one-machine).
@@ -71,7 +71,8 @@ You need this when Claude Code (or another assistant) keeps your records for you
    ```
 
 6. Ask it to close a task. It runs `topictree update <task> --set state=done` with a line saying what was done on stdin, and the task's state and its closing entry are written together.
-7. Do by hand what stays yours: confirm or discard what it proposes ([Confirm or discard a proposal](#confirm-or-discard-a-proposal)), and run `topictree init`, `topictree setup claude` and `topictree upgrade` yourself.
+7. Confirm or discard what it proposes yourself ([Confirm or discard a proposal](#confirm-or-discard-a-proposal)).
+8. Run the commands that change the machine yourself: `topictree init`, `topictree setup claude` and `topictree upgrade`.
 
 More: [With Claude Code](guide.md#with-claude-code), [Tasks](guide.md#tasks), [Routes, proposals and confirmations](guide.md#routes-proposals-and-confirmations).
 
@@ -93,11 +94,11 @@ More: [Routes, proposals and confirmations](guide.md#routes-proposals-and-confir
 You need this when a new release is out, or when the one you installed does not suit.
 
 1. On every machine that writes to the store, start with `topictree sync`.
-2. Run `topictree status`, and confirm or discard each proposal that waits ([Confirm or discard a proposal](#confirm-or-discard-a-proposal)); check in your own hand edits with `topictree checkin <path>`.
+2. Run `topictree status`, and confirm or discard each proposal that waits ([Confirm or discard a proposal](#confirm-or-discard-a-proposal)).
 3. Run `topictree check`, so that you can tell today's problems from what the new version reports.
 4. Ask whether a newer release is out: `topictree upgrade --check`. It downloads and writes nothing.
 5. Upgrade: `topictree upgrade`. It stops, naming each store, while a proposal waits or a commit is not pushed; from an assistant's shell it makes an upgrade proposal for you to confirm instead.
-6. Run `topictree version`. It names the new version; upgrade the other machines the same way, since a machine not yet upgraded may stop taking in the remote.
+6. Run `topictree version`. It names the new version; do the same on every other machine.
 7. Run `topictree check` again and follow the remaining upgrade steps in the Release's notes.
 8. To go back, run `topictree upgrade --version <X.Y.Z>` with an older version, as far as 0.13.0. It makes a backup first, and prints the line to run for any store it left on another version.
 
@@ -110,10 +111,10 @@ You need this when `topictree sync` or a write stops and commits wait to be push
 1. Run `topictree sync` and read its first line: `sync: stopped, <reason>` or `sync: refused, <reason>`. Exit 3 means commits wait to be pushed.
 2. Run `topictree status`. It shows the commits not pushed and since when the sync has been behind.
 3. After `sync: stopped, conflict in <path>` (two machines changed the same lines), run `topictree resolve`. It sets this machine's conflicting commits aside, takes the remote's version in, pushes the rest and prints both versions.
-4. Redo each set-aside change on the file as it is now and check it in with `topictree checkin '<path>'`, or run the write again; then drop what was set aside with `topictree resolve --drop <n>`. Where the two versions hold different values for the same thing, you choose.
-5. After `sync: stopped, uncommitted change in <path>`, check in the file you edited: `topictree checkin <path>`, with `--why '<one line>'` for a topic page.
-6. After `sync: stopped by the check before the push: <problem>`, run `topictree check`. It lists each problem with its fix, and the Procedures section says how to take a leaked key or personal data out of history.
-7. After a stop that names a number taken on the remote, run the `topictree update <task> --renumber` it prints; a remote in a newer format tells you to update topictree ([Upgrade, and go back](#upgrade-and-go-back)), and a remote that cannot be reached asks for the network or the git login.
+4. Redo each set-aside change on the file as it is now and check it in with `topictree checkin '<path>'` (or run the write again), then run `topictree resolve --drop <n>`. Where the two versions hold different values for the same thing, you choose.
+5. After `sync: stopped, uncommitted change in <path>`, the file holds a change that is not checked in: if it is your own edit, run `topictree checkin <path>` (with `--why '<one line>'` for a topic page); if it is not, leave the file as it is and ask whose it is.
+6. After `sync: stopped by the check before the push: <problem>`, read the problem it names; `topictree status` says it again, and since when. The pushes stay held back until the person who owns the settings or the records resolves it with a later commit, so do not add a commit to cover it.
+7. After a stop that names a number taken on the remote, run the `topictree update <task> --renumber` it prints; the other stops, such as a remote in a newer format ([Upgrade, and go back](#upgrade-and-go-back)) or one that cannot be reached, say what they need.
 8. Run `topictree sync` again. It ends with `sync: pushed <n>` or `sync: nothing to push`.
 
 More: [Sync, and when two machines change the same file](guide.md#sync-and-when-two-machines-change-the-same-file), [Checks, alerts and repair](guide.md#checks-alerts-and-repair), [Hand changes](guide.md#hand-changes).

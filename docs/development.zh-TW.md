@@ -18,7 +18,7 @@
 - `.github/pull_request_template.md`：新 pull request 的檢查清單。
 - `install.sh`：從 Release，或從存有 Release 檔案的本機資料夾（`--from <folder>`），一條指令安裝 `topictree` 指令（見 README 的「安裝」）。由 Pages 提供；repo 的 Pages 來源設為「GitHub Actions」（Settings → Pages）。
 - `site/` 包含靜態產品頁的英文和繁體中文內容、共用的範本、資產和字型、Python 建置腳本和它的測試（`test_build.py`）。見[產品頁的 README](../site/README.md)。
-- `docs/`：給使用 TopicTree 的人看的使用指南（`guide.md`）和本文件。
+- `docs/`：給使用 TopicTree 的人看的使用指南（`guide.md`）、它的簡短做法（`how-to.md`）和本文件。
 - `CONTRIBUTING.md`：如何提出變更。
 - `SECURITY.md`：支援的版本，以及如何私下回報安全漏洞（只有英文版；GitHub 讀的是根目錄的檔案）。
 - 翻譯：與根目錄 `README.md` 並列的 `README.zh-TW.md`、與 `CONTRIBUTING.md` 並列的 `CONTRIBUTING.zh-TW.md`、與 `guide.md` 並列的 `guide.zh-TW.md`、與 `how-to.md` 並列的 `how-to.zh-TW.md`，以及與本文件並列的 `development.zh-TW.md`。

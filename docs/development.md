@@ -18,7 +18,7 @@ How the program repository is laid out, built, tested and released, and what a c
 - `.github/pull_request_template.md`: the checklist a new pull request starts from.
 - `install.sh`: the one-command install of the `topictree` command from a Release, or from a local folder holding a Release's files (`--from <folder>`; the README, "Install"). Pages serves it; the repository's Pages source is "GitHub Actions" (Settings, Pages).
 - `site/` holds the English and Traditional Chinese content for the static product pages, their shared template, assets and fonts, the Python build script and its tests (`test_build.py`). See [the site README](../site/README.md).
-- `docs/`: the guide for people who use TopicTree (`guide.md`) and this file.
+- `docs/`: the guide for people who use TopicTree (`guide.md`), its short recipes (`how-to.md`) and this file.
 - `CONTRIBUTING.md`: how to propose a change.
 - `SECURITY.md`: the supported versions and how to report a vulnerability privately (English only; GitHub reads the root file).
 - Translations: `README.zh-TW.md` beside the root `README.md`, `CONTRIBUTING.zh-TW.md` beside `CONTRIBUTING.md`, `guide.zh-TW.md` beside `guide.md`, `how-to.zh-TW.md` beside `how-to.md`, and `development.zh-TW.md` beside this file.
