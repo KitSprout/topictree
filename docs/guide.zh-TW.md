@@ -8,14 +8,14 @@
 
 每台機器需要 git 2.38 以上、一個 POSIX shell（Windows 上用 Git for Windows 附的 Git Bash），以及一個能讓非互動式的 `git push` 推到資料 repo 的憑證。TopicTree 自己的 git 會捨棄那些把它導向別的 repo、設定或程式的變數（如 `GIT_DIR`、`GIT_CONFIG_GLOBAL`、`GIT_SSH_COMMAND`、`GIT_ASKPASS`、`SSH_ASKPASS`）、會削弱或洩漏其網路呼叫的變數（`GIT_SSL_NO_VERIFY`、`GIT_CURL_VERBOSE`、`GIT_TRACE` 系列），以及 Git for Windows 的 `GIT_REDIRECT` 系列變數，會從 `GIT_ALLOW_PROTOCOL` 中移除 `ext`（限制 git 的清單其餘部分保留），也從不執行 `core.fsmonitor` 程式，這樣任何 session 都無法透過 git 自己的變數把它導向別的設定或程式：憑證必須來自資料庫資料夾自己的金鑰（步驟 3）、資料庫資料夾自己的 git 設定，或使用者或系統的 git 設定檔。它照單全收 `HOME` 與 `XDG_CONFIG_HOME`（使用者 git 設定檔的所在；改動它們的 session 可以決定 git 讀哪個使用者設定檔）以及環境中的 TLS 與 proxy 設定（`GIT_SSL_CAINFO`、`SSL_CERT_FILE` 等 CA 檔，與 `HTTPS_PROXY`）。
 
-**新的資料庫。** 在還沒有 `topictree.yaml` 的 repo 裡，加上 `--owner` 執行 `init`，它會加入寫有 `format: 3` 的 `topictree.yaml`，以及四個起始的 `paths` 項目：`records/`、`pages/`（主題頁）、`lists/` 和 `tasks/`（資料夾本身要等放入第一個檔案時才會出現），並 push。在全新的空資料 repo 上，分支還沒有任何 commit，這就是分支的第一個 commit。程式 repo 的 `template/` 資料夾包含資料庫自己的 README、README 連結的程序和 `.gitattributes`。由使用者在 `init` 之前或之後 commit 這些檔案。主題樹還沒有任何值：第一次使用 `--topic` 之前，用 `topictree value add area <value>` 加入最上層的值（`area` 是新資料庫的最上層；一行定義從 stdin 傳入），由使用者確認。
+**新的資料庫。** 在還沒有 `topictree.yaml` 的 repo 裡，加上 `--owner` 執行 `init`，它會加入寫有 `format: 3` 的 `topictree.yaml`，以及四個起始的 `paths` 項目：`records/`、`pages/`（主題頁）、`lists/` 和 `tasks/`（資料夾本身要等放入第一個檔案時才會出現），並 push。在全新的空資料 repo 上，分支還沒有任何 commit，這就是分支的第一個 commit。程式 repo 的 `template/` 資料夾包含資料庫自己的 README 和它的繁體中文翻譯、README 連結的程序和 `.gitattributes`。由使用者在 `init` 之前或之後 commit 這些檔案。主題樹還沒有任何值：第一次使用 `--topic` 之前，用 `topictree value add area <value>` 加入最上層的值（`area` 是新資料庫的最上層；一行定義從 stdin 傳入），由使用者確認。
 
 **設定無法使用時。** 設定無法使用時（沒有 `format: 3`、沒有 `topictree.yaml`，或沒有 owners），仍可執行的有：`status` 和 `check`，它們會指出問題所在；`help` 和 `version`；`setup claude`；安全模式下的 `sync`，它只以快轉納入遠端，並 push 已經做好的 commit；以及修復用的 `topictree checkin topictree.yaml`，由使用者確認。`identity`、`scan`、`worktree`、`sync off` 和 `sync on`，以及只讀取的 `topictree git` 指令也可以執行。其他指令都會用一行訊息拒絕。在設定可以使用之前，hook 會拒絕助手的 commit 和它的 push；使用者自己的 commit 會通過，但附上警告。設定不是有效的 YAML 時，只有寫入的指令會停下。
 
 1. 安裝指令（見 README 的「安裝」）。
 2. 在重開機後仍會保留的儲存位置上，建立一次資料庫資料夾：
    `topictree init --host <this machine's name> --remote <data repository URL> --branch <branch>`。
-   - 不加 `--dir` 時，沒有任何已存資料庫使用的 `--remote`，在沒有選資料庫（`--store` 或 `TT_STORE_DIR`）時，會先 clone 到 `~/topictree`（Windows 是 `%USERPROFILE%\topictree`；不存在時會建立）裡的暫時資料夾，讀到資料庫的 `name:` 之後，再把資料夾改名為 `~/topictree/<name>`（沒有名稱的資料庫是 `main`）。同名的資料夾已經存在時，`init` 會停下，不覆蓋任何東西；clone 失敗或在改名之前被拒絕時，不會留下任何東西。被中斷的 `init` 留下的暫時資料夾，超過一小時後會由之後的 `init` 移除。`~/topictree` 本身是 git repo 或已存資料庫的資料夾時，`init` 拒絕這種放法。沒有 `--remote`、`--remote` 是已存資料庫的 remote，或已經選了資料庫時，`init` 和以前一樣作用在所選或相符的已存資料庫上。
+   - 不加 `--dir` 時，沒有任何已存資料庫使用的 `--remote`，在沒有選資料庫（`--store` 或 `TT_STORE_DIR`）時，會先 clone 到 `~/topictree`（Windows 是 `%USERPROFILE%\topictree`；不存在時會建立）裡的暫時資料夾，讀到資料庫的 `name:` 之後，再把資料夾改名為 `~/topictree/<name>`（沒有名稱的資料庫是 `main`）。同名的資料夾已經存在時，`init` 會停下，不覆蓋任何東西；clone 失敗或在改名之前被拒絕時，不會留下任何東西。被中斷的 `init` 留下的暫時資料夾，超過一小時後會由之後的 `init` 移除。`~/topictree` 本身是 git repo 或已存資料庫的資料夾時，`init` 拒絕這種放法。沒有 `--remote`、`--remote` 是已存資料庫的 remote，或已經選了資料庫時，`init` 作用在所選或相符的已存資料庫上。
    - `--dir <absolute path>` 把資料庫資料夾放到別處。資料庫應該放在專屬的上層資料夾裡，例如 `~/topictree`：TopicTree 會在資料庫資料夾旁邊放 `<store folder>.key`（資料庫資料夾的金鑰）和 `<store folder>.worktrees`（它的 worktree），不論資料夾叫什麼名稱，專屬的上層資料夾讓它們放在一起，遠離你的專案，也遠離任何助手 session 的工作目錄。
    - `--name <store name>` 為新的資料庫取名稱：`init` 寫入的 `topictree.yaml` 會有 `name: <store name>`。repo 已經有 `topictree.yaml` 時，除非 `--name` 和檔案裡的名稱相同，否則會被拒絕。`name:` 不是合格的資料庫名稱（小寫字母、數字和連字號，以字母開頭，最多 30 個字元，且不能是 `all`）時，包括加引號的空字串（`name: ""`）和 YAML 別名（`name: *a`），`init` 會說明這條規則並停下，而不是把它當成 store main。`--name`、`--dir` 或 `--cmd` 給了空值時會被拒絕並印出用法，不會當成沒給這個選項。
    - `init` 會把路徑存進 TopicTree 自己的設定檔 `<config folder>/topictree/config`（Linux 是 `~/.config` 或 `$XDG_CONFIG_HOME`；macOS 是 `~/Library/Application Support`；Windows 是 `%AppData%`），放在以資料庫自己的名稱（設定裡的 `name:`）命名的區段 `[store "<name>"]`；設定沒有取名稱的資料庫放在 `[store "main"]`，這樣的資料庫稱為 store main（見下方「TopicTree 的設定檔」與「一台機器上的多個資料庫」）。之後每次呼叫都從那裡讀，`topictree status` 會說明路徑從哪裡來（`from [store "main"] in <設定檔>`）。之後對另一個資料夾執行 `init` 時，會以它自己的名稱把它加在第一個旁邊；只有在存下的同名資料庫的資料夾已經不再是資料庫資料夾時，才會取代它，並說明這一點。
@@ -174,7 +174,7 @@ run: [claude]       # 程式與固定放在前面的參數
 - `topictree settings` 的 **Folders** 表格列出各資料夾實際採用的種類、寫入模式和路由，並標明沿用的上層規則或 `default_route`。`record` 種類的預設寫入模式是 `add-only`，其他種類則是 `edit`。沒有設定資料夾路由或 `default_route` 時，通常採用 `main`。清單檔的變更採用 `ask` 或更嚴格的路由。未設定路由的排除路徑會拒絕寫入。
 - 沒有任何一項涵蓋到的東西（README、文件）都屬於資料庫自己：TopicTree 不檢查它們的內容，只依路徑接受，套用下面的路由。
 
-資料庫的 README 完整說明格式和手動讀寫資料的方法。TopicTree 的外洩警示會指向這份 README 的 Procedures 一節。那一節連結到使用 git 維護的程序，包括如何從歷史中移除外洩資料，以及如何在分支改寫後重設資料庫資料夾。
+[資料庫的 README](../template/README.zh-TW.md) 完整說明格式和手動讀寫資料的方法。TopicTree 的外洩警示會指向這份 README 的 Procedures 一節。那一節連結到使用 git 維護的程序，包括如何從歷史中移除外洩資料，以及如何在分支改寫後重設資料庫資料夾。
 
 ## 指令
 
@@ -383,6 +383,8 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 **編號衝突。** 在這個資料庫資料夾無法 push 時編號的任務（`serial` 欄位的編號），它的編號可能被另一台機器的任務用掉。這時 push 前的檢查會停下，指出兩個任務和 `topictree update <task> --renumber`；這個指令給這個資料庫資料夾尚未 push 的任務下一個空著的編號；在 `sync: rebase` 的資料庫裡，它會用新編號重新做出尚未 push 的 commit。已 push 的東西都不變。之後告訴看過舊編號的人。
 
+**同步停下來時。** `topictree sync` 的第一行說出停止的原因，`topictree status` 會一直說到它結束為止。`sync: stopped, conflict in <path>` 和 `sync: stopped, uncommitted change in <path>` 讓這個資料庫資料夾落後遠端（`status` 顯示 `behind the remote since <time>`）：前者用 `topictree resolve` 處理（說明見下），後者把那個檔案的變更 check in，或留給改它的人。`sync: stopped by the check before the push: <problem>` 不一樣：遠端來的 commit 會照常納入，但這個資料庫資料夾尚未 push 的 commit 帶來了 push 前的檢查會拒絕的問題（例如某筆紀錄缺少遠端的設定現在要求的欄位）。結束碼是 3，之後的寫入照常進行並和其他 commit 一起等著，什麼都不會 push：`status` 顯示 `pushes held back since <time>`，每個讀取指令都會註明沒有東西被 push，`status --json` 的 `sync_stop` 狀態是 `held back`。TopicTree 不會改動任何一個 commit，也不會再加 commit 去掩蓋問題。後來的 push 前檢查通過時，這個擋住就結束，例如另一台機器的 commit 改了設定，或你確認了對問題所指檔案的 `topictree repair`；等待中的每個 commit 隨後會被 push 出去，最晚在下一次 `topictree sync`。
+
 兩台機器改了同一個檔案的不同部分時，就像任何 repo 一樣由 git 整合。兩邊都改了同幾行時，TopicTree 不替你選：整合因這樣的衝突停下時，這次嘗試會完全復原，這次寫入保留在這個資料庫資料夾裡（exit 3），而且在解決之前每次呼叫都會提到它。接著 `topictree resolve` 會把這個資料庫資料夾中改到衝突檔案、尚未 push 的 commit 整個擱到一旁（連同它們在其他檔案裡的變更，以及建立在它們之上的 commit），把這個資料庫資料夾的各個版本保存在資料庫資料夾的 git 資料夾裡，納入遠端的 commit，push 其餘部分，並把這個資料庫資料夾的各個版本和現在的版本並列印出。助手在新版本上重做每一個擱在一旁的變更再 check in，或重新執行它產生的寫入；全部重做完之後，用 `topictree resolve --drop <n>` 丟棄擱在一旁的內容（它本身什麼都不檢查）。兩個版本對同一件事有不同的值時，由使用者選擇。
 
 **清單檔。** 兩台機器各自在同一個清單檔加一個值時，通常加在同一個位置，也就是檔案的最後，所以整合會因衝突停下。資料庫可以改讓 git 合併這樣的新增：在資料庫自己的 `.gitattributes` 裡加一行像 `lists/*.md merge=union` 這樣的設定（換成它的清單資料夾路徑），git 就會保留兩邊的行。TopicTree 自己不寫這一行；`.gitattributes` 是隱藏檔，要在 worktree 裡或由使用者自己的 commit 修改。兩台機器改了同樣的幾行時，git 會保留兩個版本：push 前的檢查會因為某個值列了兩次而停下，直到拿掉其中一行，並再次 check in 這個清單檔。
@@ -423,7 +425,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 - `topictree batch` 一次接受多筆寫入，從 stdin 每筆一行 JSON：`{"args": ["entry", "Q5"], "text": "Bought the hinges"}`，也就是指令的參數，以及它原本會從 stdin 讀的文字（空白行會略過）。它接受 `add`、`entry`、`update`、`checkbox`、`fix`、`refile`、`topic add|update|rename|merge` 和 `anchor`。這些寫入在資料庫資料夾的一個暫用 worktree（位於它的 git 資料夾裡）中依序執行，每一筆都是它自己的指令、經過它自己的檢查，並在那裡有它自己的 commit，那裡什麼都不 push。每一筆都通過時，資料庫資料夾的分支會移到暫用 worktree 的最後一個 commit，保留每一筆寫入的 commit，接著 push 一次；結束碼和單一寫入相同。不是有效 JSON、或指定其他指令的一行，會在任何寫入執行之前拒絕整個批次；被拒絕、或需要使用者確認（提案）的寫入，會以那筆寫入自己的拒絕訊息拒絕整個批次，並指出它在哪一行；被拒絕的批次不會在資料庫資料夾裡寫入任何東西（exit 1）。批次和一般寫入一樣從資料庫資料夾開始（先納入遠端的內容），並在資料庫資料夾的鎖之下落地；若期間有其他寫入移動了分支，或它變更的檔案有尚未 commit 的修改，就會被拒絕。`--dry-run` 執行同樣的步驟，印出每一筆寫入的結果和批次變更的檔案，不在資料庫資料夾裡寫入任何東西。一個批次只寫入一個資料庫：機器上有多個資料庫時，`--store <name>` 要給 `topictree batch` 本身，某一行自己給了 `--store` 會拒絕整個批次。尚未看過該資料庫目前規則的 Claude Code session，會在任何寫入執行之前被擋下一次。
 - `TOPICTREE_LOCK_WAIT=<seconds>` 設定寫入或同步等待資料庫資料夾的鎖的時間（預設 30 秒）；逾時會印出固定的文字並以 exit 1 結束。
 - `topictree sync` 的第一行用固定的文字說明結果（`sync: nothing to push`、`sync: pushed <n>`、`sync: re-applied <k>, pushed <n>`、`sync: no remote`、`sync: refused, <reason>`、`sync: stopped, <reason>`）。只有在有 push、重新套用或沒有東西可 push 的 sync fetch 到新的 commit 時，結果的文字之後才會接上 `; took in <n> commit(s)`，push 重試時多納入的 commit 也算在內（`sync: pushed 2; took in 1 commit`）；停下或被拒絕的 sync 不會回報這一項。
-- `topictree find --json` 和 `topictree now --json` 各印出一份帶有 `version` 的文件；同一個版本內只會新增鍵。`now --json` 從 0.14.0 發行起適用這一點。
+- `topictree find --json` 和 `topictree now --json` 各印出一份帶有 `version` 的文件；同一個版本內只會新增鍵。
 - `topictree now --json` 和 `topictree now <topic> --json`（`--json` 放在主題前後都可以）印出一行的一份 JSON 文件：`"version":1`，接著是 `"form"`，`list` 或 `topic`。每個鍵都一定在，不適用時是 `null`、`false` 或 `[]`。提示（資料庫資料夾的更新、資料庫問題的數量）寫到 stderr；拒絕（例如不認得的主題）不印出文件（exit 1）；搭配 `--store all` 時 `--json` 會被拒絕：請指定一個資料庫。路徑相對於資料庫資料夾，用 `/` 分隔；預算 `TT_BUDGET` 不適用。
   - 兩種形式都有：`sync_stop`（和 `find --json` 給的一樣，或 `null`）、`pages_edited`（已修改但尚未 check in 的頁面）。
   - `list`：`groups`，按狀態排列。一個群組：`state`、`role`、`count`、`subgroups`、`items`、`not_due`。`role`：`first`（`todo`，或在 `todo` 不是資料庫的未完成狀態時，資料庫的第一個未完成狀態；依主要主題，每個未完成的核取方塊列在它的頁面下）、`waiting`（依 owner）、`monitoring`（到期的在前）、`deferred`（只列出到期的；`not_due` 是其餘的數量，在其他群組是 `null`）、`other`（其他未完成狀態）。設定沒有宣告的狀態排在最後，依名稱排序；名為 `waiting`、`monitoring` 或 `deferred` 的狀態用那個角色，連同它的子群組。一個子群組：`kind`、`name`、`count`、`items`。`kind`：`topic`（在 `first` 裡：一個主要主題，`name` 是該主題，沒有主題時是 `null`）、`ready`（waiting、沒有 owner、被已關閉的任務擋住）、`owner`（`name` 是 owner）、`no_owner`、`blocked`（等待 `blocked_by` 指名的項目）、`due`（deferred，`recheck` 日期已到）；除了 `topic` 和 `owner`，`name` 都是 `null`。`first` 和它的子群組的數字除了每個未完成的任務，也算進每個未完成的核取方塊，所以數字可能比項目多；有兩個 owner 的 waiting 任務會列在每個 owner 之下，所以子群組的數字加起來可能超過群組的數字。純文字標題計算任務數，並把同一任務的所有負責人合成一個等待群組。
@@ -455,7 +457,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 升級之後，`topictree version` 會顯示新版本；執行 `topictree check`，並完成 Release 其餘的升級步驟。寫入這個資料庫的每台機器都要升級：尚未升級的機器，可能在升級前都不再接收遠端的內容。
 
-**不用 `topictree upgrade` 時**（重新執行安裝程式，見 README 的「安裝」，或手動替換程式，0.14 以前的版本也是如此）：先做檢查會做的事。執行 `topictree sync`，再執行 `topictree status`（機器上有多個資料庫時加 `--store all`），逐一確認或捨棄等待中的提案；把資料庫資料夾裡你自己的手動修改 check in（`topictree checkin <path>`）或還原；執行 `topictree check`，這樣就容易分辨哪些是新版本才回報的問題。舊版本提出的指令提案，升級後可能因為格式過舊被拒絕：這時捨棄它，請助手或 job 重新執行該指令。替換程式之後，在使用 Claude Code 的機器上執行 `topictree setup claude`（安裝程式只更新 skill）。如果 `topictree status` 指出資料庫資料夾的 hook 執行的是另一個版本，或在 Windows 上短指令仍執行舊程式，再執行一次 `topictree init --dir <folder> --host <name>`；對已設定好的資料庫資料夾重新執行是安全的。
+**不用 `topictree upgrade` 時**（程式沒有這個指令、重新執行安裝程式（見 README 的「安裝」），或手動替換程式）：先做檢查會做的事。執行 `topictree sync`，再執行 `topictree status`（機器上有多個資料庫時加 `--store all`），逐一確認或捨棄等待中的提案；把資料庫資料夾裡你自己的手動修改 check in（`topictree checkin <path>`）或還原；執行 `topictree check`，這樣就容易分辨哪些是新版本才回報的問題。舊版本提出的指令提案，升級後可能因為格式過舊被拒絕：這時捨棄它，請助手或 job 重新執行該指令。替換程式之後，在使用 Claude Code 的機器上執行 `topictree setup claude`（安裝程式只更新 skill）。如果 `topictree status` 指出資料庫資料夾的 hook 執行的是另一個版本，或在 Windows 上短指令仍執行舊程式，再執行一次 `topictree init --dir <folder> --host <name>`；對已設定好的資料庫資料夾重新執行是安全的。
 
 **回到舊版。** `topictree upgrade --version <X.Y.Z>` 指定較舊的版本就是回退，最多回到 0.13.0（更舊的版本會被拒絕，並附上安裝該版本的安裝程式指令）。回退一定先做備份。先判斷 Claude Code 裡有 TopicTree 設定的哪些部分，方式和升級的步驟 6 相同。除非兩者都沒有，替換之後 TopicTree 寫在 Claude Code `skills/` 資料夾裡的 skill 資料夾會被移除（備份裡有它們），因為較舊的 `setup claude` 會保留較新版本寫的 skill；之後由裝上的版本寫入自己的 skill。是符號連結的 skill 資料夾會原樣保留並被點名，附上較舊版本保留它時該怎麼做。在 0.14 之內回退，收尾方式和升級相同；Claude Code 原本只有 TopicTree 的 skill 時，收尾的執行在 skill 移除後找不到 skill，會說明 Claude Code 尚未設定，接著回退再執行裝上版本的 `setup claude --skills`，寫入它的 skill。回退到 0.13.x 時，因為它只讀舊的 `key=value` 設定檔，也沒有收尾的執行：
 
@@ -585,5 +587,5 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 - 在有日光節約時間的時區，於重複的那一小時寫入的紀錄可能排序錯誤。
 - 種類範本的 frontmatter 不是有效 YAML、沒有結尾的 `---` 行，或範本不是文字檔、對頁面來說太大時，`check` 不會回報上面說的 ` #` 問題；同時也是頁面的範本，仍會有頁面的問題。
 - `topictree pr` 在 GitLab 上依照 glab 文件中的選項；相容於 glab 的指令需由使用者自行測試。
-- Windows 只有部分支援：單元測試在 CI 的 Windows 上執行，`topictree upgrade` 在 Windows 上盡力而為；終端機版面、`chat` 的 Ctrl-C、短指令的更新和除錯紀錄的路徑檢查（`TOPICTREE_DEBUG=<檔案>`），還沒有在 Windows 機器上手動檢查過。
+- Windows 只有部分支援：單元測試在 CI 的 Windows 上執行，`topictree upgrade` 在 Windows 上盡力而為；終端機版面、`chat` 的 Ctrl-C、短指令的更新，以及採用你指定的除錯紀錄檔（`TOPICTREE_DEBUG=<檔案>`）的條件，還沒有在 Windows 機器上手動檢查過。
 - 資料庫把 git hook 放在受版本控制的資料夾時（`core.hooksPath` 指向資料庫資料夾內，如 husky），`init` 不寫 hook 檔，而是印出 TopicTree 的 hook 呼叫行讓你手動加入。這些行會落在助手可依資料庫的 `Edit` 允許規則編輯的資料夾裡：請檢查那個資料夾的變更。

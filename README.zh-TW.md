@@ -26,7 +26,7 @@
   📦 <a href="https://github.com/KitSprout/topictree/releases/latest">下載</a> ·
   📖 <a href="docs/guide.zh-TW.md">使用指南</a> ·
   🧭 <a href="docs/how-to.zh-TW.md">操作範例</a> ·
-  🗂️ <a href="template/README.md">資料格式（英文）</a> ·
+  🗂️ <a href="template/README.zh-TW.md">資料格式</a> ·
   🛠️ <a href="docs/development.zh-TW.md">開發</a>
 </p>
 
@@ -38,7 +38,7 @@
 
 ## 特色
 
-- **你的檔案，你的 repo。** 筆記、決定、任務和主題頁都是一般的 Markdown，放在你自己託管的 git repo 裡；只用 git 和文字編輯器就能讀（見[資料格式（英文）](template/README.md)）。
+- **你的檔案，你的 repo。** 筆記、決定、任務和主題頁都是一般的 Markdown，放在你自己託管的 git repo 裡；只用 git 和文字編輯器就能讀（見[資料格式](template/README.zh-TW.md)）。
 - **每次寫入都會檢查。** commit 之前，TopicTree 會依資料庫的格式和規則檢查，並拒收金鑰、token 和密碼（資料庫開啟這項設定時，個人資料也會拒收）；被拒絕的寫入什麼都不會 commit。資料庫的 git hook 會讓手動做的 commit 也通過同樣的檢查。
 - **重要的變更由你確認。** 主題樹新增的頂層值、清單或設定的任何修改，以及預設情況下的刪除、改名或搬移，都會先成為提案，等你確認。
 - **一個資料庫，多台機器。** 每次寫入都會馬上 commit 和 push。兩台機器的寫入會在不改寫已 push 的 commit、也不強制 push 的前提下合併；真正的衝突會停下來等待，不會自行猜測。
@@ -53,7 +53,7 @@
 
 ## 為什麼不用 CLAUDE.md，或直接把 Markdown 放進 git？
 
-- **CLAUDE.md 和自動記憶（auto memory）。** Claude Code 每個 session 開始時都會載入 CLAUDE.md，內容是你寫給助手的指示，所以最好保持簡短；自動記憶是 Claude 自己記下的筆記，只存在一台機器上。它們適合放「怎麼做事」。TopicTree 存的是紀錄本身：每個決定、筆記和任務各是一個檔案，放在每台機器共用的 repo 裡，session 需要時才依主題讀取；決定會留下它依據的原話，以及它取代了什麼。兩者可以並用：`topictree setup claude` 只加上 skill 和權限項目，不會動你的 CLAUDE.md。
+- **CLAUDE.md 和自動記憶（auto memory）。** Claude Code 每個 session 開始時都會載入 CLAUDE.md，內容是你寫給助手的指示，所以最好保持簡短；自動記憶是 Claude 自己記下的筆記，只存在一台機器上。它們適合放「怎麼做事」。TopicTree 存的是紀錄本身：每個決定、筆記和任務各是一個檔案，放在每台機器共用的 repo 裡，session 需要時才依主題讀取；決定會留下它依據的原話，以及它推翻了什麼。兩者可以並用：`topictree setup claude` 只加上 skill 和權限項目，不會動你的 CLAUDE.md。
 - **直接把 Markdown 放進 git。** 資料庫就是這樣的 repo，只用 git 和編輯器也能讀寫。TopicTree 多的是格式和一個指令：紀錄依日期和主題歸檔，任務有狀態，欄位和清單由資料庫自己定義；`topictree now <topic>` 一次列出主題目前有效的決定和未完成的任務；每次寫入都經過檢查、commit 和 push，多台機器的寫入會合併，真正的衝突會停下來等你。少了它，每個助手 session 都得先被告知這套格式，並自己遵守。
 - **什麼時候用不到它：** 只有一台機器、一個專案和幾則筆記時，自動記憶或專案裡的一個筆記檔就夠了。
 
@@ -61,7 +61,7 @@
 
 每台機器需要 git 2.38 或更新版本，以及 POSIX shell（Windows 上用 Git for Windows 的 Git Bash）。
 
-Windows 只有部分支援。單元測試在 CI 的 Windows 上執行，`topictree upgrade` 在 Windows 上盡力而為。終端機版面、`chat` 的 Ctrl-C、短指令的更新和除錯紀錄的路徑檢查（`TOPICTREE_DEBUG=<檔案>`），還沒有在 Windows 機器上手動檢查過。
+Windows 只有部分支援。單元測試在 CI 的 Windows 上執行，`topictree upgrade` 在 Windows 上盡力而為。終端機版面、`chat` 的 Ctrl-C、短指令的更新，以及採用你指定的除錯紀錄檔（`TOPICTREE_DEBUG=<檔案>`）的條件，還沒有在 Windows 機器上手動檢查過。
 
 **一條指令。** 下載這個系統用的程式和 Release 的 `SHA256SUMS`，校驗檔案後放進 `~/.local/bin`（`--dir <資料夾>` 指定其他資料夾，`--version <標籤>` 指定其他 Release）。需要 `curl` 或可限定只用 HTTPS 的 `wget`（GNU wget），以及 `sha256sum` 或 `shasum`；下載一律從 HTTPS 與 TLS 1.2 以上開始；curl 的轉址也只走 HTTPS（wget 會依伺服器的轉址走）；替換執行檔後，如果已設定資料庫和 Claude Code，會嘗試更新個人 skill；沒有 Claude Code 時會說明並略過這一步。之後要更新時，執行 `topictree upgrade`（再執行一次安裝程式也可以）；請看[升級](docs/guide.zh-TW.md#升級)。[離線安裝](docs/guide.zh-TW.md#離線安裝)
 
@@ -101,7 +101,7 @@ install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
-cp -R <this repository>/template/. /tmp/notes-seed/      # 資料庫 README、它連結的程序和 .gitattributes
+cp -R <this repository>/template/. /tmp/notes-seed/      # 資料庫 README 和它的繁體中文翻譯、它連結的程序和 .gitattributes
 git -C /tmp/notes-seed add -A
 git -C /tmp/notes-seed commit -m 'The store format files'
 git -C /tmp/notes-seed push
@@ -145,7 +145,7 @@ topictree log ups      # 這個主題的筆記和任務紀錄
 - **結束代碼：** 0 完成並已 push；1 被拒絕或成為提案，什麼都沒寫；3 已寫在本機但還沒 push：不要重複執行，下一次寫入或 `topictree sync` 會把它 push 出去。
 - **等待中的事項：** `topictree status` 在資料庫資訊之後列出待處理的事項，沒有待辦事項時會印出 `Nothing waits:`。`topictree now` 列出所有未完成的任務。
 - **決定** 會附上它所依據的原話：內文最後要有 `## Words`、`## Premises` 和 `## Overrides`（見 `topictree help add decision`）。
-- **說明：** `topictree help` 依類別列出內建指令，並附上所選資料庫的自訂指令摘要。`topictree help <command>` 顯示完整寫法、選項和範例。用 `topictree help options` 查看通用選項和環境變數。助手和排程 job 會先提出這台機器尚未確認的資料庫指令版本，除非設定檔裡該資料庫的區段寫著 `confirm_commands = off`（只對 `topictree init` 設定的資料庫資料夾有效）。[使用指南](docs/guide.zh-TW.md)涵蓋任務狀態、主題頁、同步和衝突，以及各項檢查。[資料格式（英文）](template/README.md)說明每一種紀錄。
+- **說明：** `topictree help` 依類別列出內建指令，並附上所選資料庫的自訂指令摘要。`topictree help <command>` 顯示完整寫法、選項和範例。用 `topictree help options` 查看通用選項和環境變數。助手和排程 job 會先提出這台機器尚未確認的資料庫指令版本，除非設定檔裡該資料庫的區段寫著 `confirm_commands = off`（只對 `topictree init` 設定的資料庫資料夾有效）。[使用指南](docs/guide.zh-TW.md)涵蓋任務狀態、主題頁、同步和衝突，以及各項檢查。[資料格式](template/README.zh-TW.md)說明每一種紀錄。
 
 ## 搭配 Claude Code
 
@@ -163,8 +163,9 @@ topictree setup claude
 
 - [使用指南](docs/guide.zh-TW.md)：設定機器、每個指令、任務、確認、同步、檢查，以及 TopicTree 保證什麼。
 - [操作範例](docs/how-to.zh-TW.md)：常見工作的簡短做法：建立資料庫、加入機器、搭配助手使用、確認提案、升級，以及停止之後的復原。
-- [資料格式（英文）](template/README.md)：資料庫的結構、它的紀錄（決定、筆記等）的寫法，以及如何手動讀寫資料庫。每個資料庫都會保留一份（見快速開始第 1 步）。
+- [資料格式](template/README.zh-TW.md)：資料庫的結構、它的紀錄（決定、筆記等）的寫法，以及如何手動讀寫資料庫。每個資料庫都會保留一份（見快速開始第 1 步）。
 - [開發](docs/development.zh-TW.md)：建置、測試與發布。
+- [參與貢獻](CONTRIBUTING.zh-TW.md)：如何提出變更，以及發 pull request 前的檢查。
 - [安全政策（英文）](SECURITY.md)：哪些版本會收到修正，以及如何私下回報安全漏洞。
 
 ## 授權

@@ -15,11 +15,11 @@
 - `records/`（種類 `record`）：`records/<yyyy>-<mm>/<dd>/<id>.md`，每筆紀錄一個檔，只能新增：後來的紀錄修正先前的紀錄（見「紀錄」）。
 - `pages/`（種類 `page`）：每個主題最多一個主題頁，只記錄現在的狀況（見「主題頁」）。
 - `lists/`（種類 `list`）：主題樹的封閉值，以及每個清單欄位的值（見「主題樹與清單」）。
-- `tasks/`（種類 `task`）：每個任務一個任務頁，有它的狀態和條目；任務種類宣告了核取方塊段落的地方，還有核取方塊（見「任務頁」）。
+- `tasks/`（種類 `task`）：每個任務一個任務頁，有它的狀態和條目；任務種類宣告了核取方塊段落時，頁面上也有核取方塊（見「任務頁」）。
 
 資料庫可以加入自己的頁面種類的資料夾（每日頁、裝置頁；見「宣告種類的頁面」）、一般檔案的資料夾（種類 `asset`），以及 TopicTree 從不讀取的資料夾（種類 `excluded`）。沒有任何一項涵蓋到的東西（這份 README、`docs/`、筆記應用程式自己的資料夾）都屬於資料庫自己：TopicTree 不檢查它們的內容。
 
-時間是資料庫時區（設定裡的 `timezone`）的當地時間，不寫偏移量。
+時間是資料庫時區（設定裡的 `timezone`）的當地時間，不寫位移。
 
 ## 設定
 
@@ -28,7 +28,7 @@
 | 鍵 | 內容 | 沒寫時 |
 |---|---|---|
 | `format` | `3`：這份 README 說明的格式 | 必填：沒有 `format: 3` 的檔案不會被讀取 |
-| `owners` | 手動 commit 到資料庫的人所用的 commit e-mail 地址；沒有任何一個在 `assistant.topictree.invalid`，那是助手 commit 所用的網域 | 必填 |
+| `owners` | 手動 commit 到資料庫的人所用的 commit e-mail 地址；不可使用網域 `assistant.topictree.invalid` 的地址，那是助手 commit 所用的網域 | 必填 |
 | `timezone` | IANA 時區名稱 | 這台機器的時區；`topictree init` 會寫入 |
 | `language` | 資料庫的內文所用的語言，例如 `en` 或 `zh-Hant` | `en` |
 | `about` | 這個資料庫的用途，以及什麼不放進來：最多 20 行文字的清單，每行最多 300 個字元，`topictree settings` 最先印出它 | 什麼都不印 |
@@ -45,9 +45,9 @@
 | `states` | 任務狀態，依順序，各附類別（`open`、`closed-done`、`closed-cancelled`） | `todo`、`waiting`、`deferred`、`monitoring`（open）；`done`；`dropped` |
 | `operations` | `delete`、`rename` 和 `move` 的路由 | `ask` |
 | `default_route` | `paths` 沒有涵蓋的每個路徑的路由 | TopicTree 自己的資料夾走 `main` |
-| `refuse` | `secrets`、`personal_data`：`true` 或 `false`；`allow`：逐一放行的內建種類，名稱依 TopicTree 的回報；`add`：資料庫在這之外另外拒收的內容：它自己的規則（一個 `label` 和一個 `match`，Go 語法的正規表示式）、單獨一個內建種類的名稱（在它所屬的群組關閉時開啟它），或附上 `match`（取代那個種類的規則） | `secrets: true`、`personal_data: false`；無；無 |
+| `refuse` | `secrets`、`personal_data`：`true` 或 `false`；`allow`：逐一放行的內建種類，名稱依 TopicTree 的回報；`add`：資料庫在這之外另外拒收的內容：它自己的拒收規則（一個 `label` 和一個 `match`，Go 語法的正規表示式）、單獨一個內建種類的名稱（在它所屬的群組關閉時開啟它），或附上 `match`（取代那個種類的拒收規則） | `secrets: true`、`personal_data: false`；無；無 |
 | `sync` | `merge` 或 `rebase` | `merge` |
-| `author` | `name`、`email`：TopicTree 自己的 commit 的身分；e-mail 不在 `assistant.topictree.invalid` | `TopicTree <host> <<host>@topictree.invalid>` |
+| `author` | `name`、`email`：TopicTree 自己的 commit 的身分；e-mail 不可使用 `assistant.topictree.invalid` 網域 | `TopicTree <host> <<host>@topictree.invalid>` |
 | `trailers` | `false` 省略 TopicTree 加在 commit 訊息末尾的那幾行 | `true` |
 | `host` | `github` 或 `gitlab`：遠端所在的主機種類 | `github` |
 
@@ -115,7 +115,7 @@ about:
 每一筆紀錄都有：
 
 - `id`：`<yyyymmdd>-<hhmmss>-<host>-<4 hex digits>`，取自紀錄的當地時間；它也是檔名，資料夾也來自同一個日期；
-- `time`：同一個時間點，`YYYY-MM-DDTHH:MM:SS`，當地時間，不寫偏移量；
+- `time`：同一個時間點，`YYYY-MM-DDTHH:MM:SS`，當地時間，不寫位移；
 - `kind`：下面的種類之一；
 - `host`：寫下它的機器，名稱和 id 裡的相同（小寫字母、數字和連字號）。
 
@@ -220,7 +220,7 @@ The router's admin page is under Network, DHCP.
 `topictree` 會替你做這些事（`topictree now <topic>`、`topictree topic list`、`topictree log <topic>`、`topictree find`）。沒有它時：
 
 - **順序**：「後來」指 `time` 較晚，其次是 id 較大。
-- **主題**：一筆 `topic` 紀錄建立一個主題（`slug`、`under`）。之後有相同 `slug` 的 `topic` 紀錄更新它，每個鍵取自最後一筆寫了它的紀錄。帶有 `from: <old>` 和 `op: rename` 或 `op: merge` 的紀錄，讓 `<old>` 退場：它的紀錄算在新的主題底下。
+- **主題**：一筆 `topic` 紀錄建立一個主題（`slug`、`under`）。之後有相同 `slug` 的 `topic` 紀錄更新它，每個鍵取自最後一筆寫了它的紀錄。帶有 `from: <old>` 和 `op: rename` 或 `op: merge` 的紀錄，讓 `<old>` 停用：它的紀錄算在新的主題底下。
 - **一個主題的紀錄和任務**：`git grep -l -E '^topic: <topic>$' -- records tasks`，每個先前的名稱都重複一次，再加上後來被 `refile` 搬到那裡的紀錄；`fix` 紀錄跟著它們的 `ref` 所指名的筆記。
 - **有效的決定**：一個決定持續有效，直到另一個決定在 `replaces` 裡指名它。帶有 `amends: <id>` 的決定補充那個決定，並隨它一起失效。如果兩個決定取代同一個決定，由使用者決定哪一個有效。
 - **未完成的任務**：狀態欄位是未完成狀態的任務頁。`parent` 把一個任務放在另一個任務底下。
@@ -239,15 +239,15 @@ The router's admin page is under Network, DHCP.
 5. push 這個分支（`topictree git -w <name> push`，或 `git push -u origin <branch>`）；絕不使用 `--no-verify`，不論在 worktree 還是資料夾裡。開一個 pull request 到設定的分支，描述以「變更這個 repo」的揭露行結尾：`topictree pr create <name>`、主機自己的工具，或它的網頁。使用者審查並合併它。
 6. 合併之後，每台機器的資料庫資料夾在下一次同步時帶入這些 commit。其中的外洩會在那台機器上引發 ALERT；其他問題由 `topictree check` 列出。用另一個 pull request 和一筆修正紀錄，來修正錯誤。
 
-### 新增紀錄
+### 新增紀錄（A new record）
 
 - 時間只取一次，用資料庫的時區：`TZ=<the store's timezone> date +'%Y%m%d-%H%M%S %Y-%m-%dT%H:%M:%S'` 印出 id 的開頭，以及同一個時間點的 `time` 值。
-- 主機：資料庫資料夾所用的機器名稱（`git -C <store folder> config topictree.host`），沒有名稱的機器則用另一個小寫的名稱。
+- 主機：資料庫資料夾所用的機器名稱（`git -C <store folder> config topictree.host`），沒有資料庫資料夾的機器則用另一個小寫的名稱。
 - 四個隨機的小寫十六進位數字，例如取自 `od -An -N2 -tx1 /dev/urandom | tr -d ' \n'`。
 - 檔案：`records/<yyyy>-<mm>/<dd>/<id>.md`，標頭如上（`id`、`time`、`kind`、`host`，然後是該種類的鍵），內文放在結尾的 `---` 之後。
 - 它的 `topic` 和 `also` 指名樹的節點；`ref`、`replaces` 和 `amends` 指名種類正確的既有紀錄。
 
-### 頁面
+### 頁面（A page）
 
 - 主題頁：編輯 `pages/<topic>.md`（在主題頁資料夾裡），保持「主題頁」裡的格式，並連同一筆 `change` 紀錄（`topic`、`page: pages/<topic>.md`、說明原因的一行）一起 commit。要移除它，刪掉檔案，並連同一筆帶有 `op: removed` 的 `change` 紀錄一起 commit。
 - 任務頁或宣告種類的頁面不需要 `change` 紀錄：寫在它的種類的路徑所指的地方，附上它的種類要求的 frontmatter。任務的狀態變更連同一個說明發生了什麼的條目；結案後加入的條目以 `(after close)` 開頭。
@@ -265,22 +265,22 @@ The router's admin page is under Network, DHCP.
 
 ### commit 之前
 
-這些在機器的資料庫資料夾裡會被拒絕，不論從哪裡來，`topictree check` 都會列出：
+這些在機器的資料庫資料夾裡會被拒絕；不論它們從哪裡進來，`topictree check` 都會列出：
 
 - 在只能新增的紀錄資料夾裡，變更過的紀錄，或被移除的紀錄（標記了 `test: yes` 的紀錄可以移除）；被移除的 `topictree.yaml`；
 - 在紀錄、主題頁、清單和任務資料夾裡，不是一般檔案的檔案（符號連結、可執行檔、子模組），以及是 git 衝突標記的行；
 - 違反上面格式的紀錄或頁面：不是有效 YAML 的標頭、缺少或不認得的鍵、互相不一致的 id、時間和資料夾、不認得的主題或清單值、沒有指向任何紀錄的指標、少了三個段落的決定、資料庫沒有的狀態、資料夾的寫入模式不接受的變更；
 - 主題頁資料夾裡名稱不是主題的檔案，或那裡的子資料夾裡的檔案；
 - 資料庫的路由擋下的變更（見「變更這個 repo」）；
-- 紀錄、頁面、清單檔、設定或 commit 訊息裡，看起來像金鑰或 token、私密金鑰、密碼（在 URL 裡，或在它的標籤之後）的行，以及在資料庫設定開啟它們的地方，e-mail 地址、電話或身分證字號、街道地址，或資料庫自己加上的內容。把這樣的值拿掉；絕不要改變它的樣子（拆開、編碼、拼寫出來）來繞過規則。
-  - 規則會放行模稜兩可的樣式：一串看起來像電話或身分證字號的數字，只有緊接在說明它的字詞旁邊才算；密碼標籤後的值，只有含數字、而且後面沒有接字詞時才算。沒有任何 `paths` 項目涵蓋的資料庫自己的檔案不檢查，任何檔案的名稱也不檢查；`asset` 資料夾裡的檔案受規則約束，但 TopicTree 視為非文字的檔案除外（不以 `.md` 結尾、而且不是有效 UTF-8 或含有零位元組的檔案），任何拒收檢查都不讀它：讓金鑰和個人資料不進這樣的檔案，仍由寫入的人負責。金鑰、token、e-mail 地址和街道地址不需要上下文。`@` 之前是 `noreply` 或 `no-reply` 的 e-mail 地址會放行。
-  - 資料庫的 `refuse` 設定決定哪些種類適用。預設拒收金鑰、token 和密碼，不拒收個人資料：`personal_data: true` 開啟那一組，`secrets: false` 關閉另一組，`allow` 放行個別種類，`add` 拒收更多：資料庫自己的規則，在拒收訊息中以它們的標籤稱呼；單獨一個內建種類的名稱，會開啟那個種類；或是內建種類的名稱加一個 `match`，取代那個種類的規則。`topictree settings` 在「Refusals」下印出資料庫設定了什麼。`add` 項目放的是樣式，絕不是機密本身：`topictree.yaml` 在 repo 裡。
-  - 決定的 `allow` 只在它的 `## Words` 裡放行它所指名的種類，其他地方都不放行：規則拒收使用者自己的話時，把被拒收的部分給使用者看（指出金鑰、token 或密碼在哪裡，而不是重複它），讓他們選擇：照打的樣子保留、重打、把那一段剪掉並加上標記，或跳過這個決定。只有在他們明確同意保留之後，才寫 `allow`。commit 訊息絕不帶這樣的細節。
+- 紀錄、頁面、清單檔、設定或 commit 訊息裡，看起來像金鑰或 token、私密金鑰、密碼（在 URL 裡，或在它的標籤之後）的行，以及在資料庫設定開啟它們的地方，e-mail 地址、電話或身分證字號、街道地址，或資料庫自己加上的內容。把這樣的值拿掉；絕不要改變它的樣子（拆開、編碼、拼寫出來）來繞過拒收規則。
+  - 拒收規則會放行模稜兩可的樣式：一串看起來像電話或身分證字號的數字，只有緊接在說明它的字詞旁邊才算；密碼標籤後的值，只有含數字、而且後面沒有接字詞時才算。沒有任何 `paths` 項目涵蓋的資料庫自己的檔案不檢查，任何檔案的名稱也不檢查；`asset` 資料夾裡的檔案受拒收規則約束，但 TopicTree 視為非文字的檔案除外（不以 `.md` 結尾、而且不是有效 UTF-8 或含有零位元組的檔案），任何拒收檢查都不讀它：讓金鑰和個人資料不進這樣的檔案，仍由寫入的人負責。金鑰、token、e-mail 地址和街道地址不需要上下文。`@` 之前是 `noreply` 或 `no-reply` 的 e-mail 地址會放行。
+  - 資料庫的 `refuse` 設定決定哪些種類適用。預設拒收金鑰、token 和密碼，不拒收個人資料：`personal_data: true` 開啟那一組，`secrets: false` 關閉另一組，`allow` 放行個別種類，`add` 拒收更多：資料庫自己的拒收規則，在拒收訊息中以它們的標籤稱呼；單獨一個內建種類的名稱，會開啟那個種類；或是內建種類的名稱加一個 `match`，取代那個種類的拒收規則。`topictree settings` 在「Refusals」下印出資料庫設定了什麼。`add` 項目放的是樣式，絕不是機密本身：`topictree.yaml` 在 repo 裡。
+  - 決定的 `allow` 只在它的 `## Words` 裡放行它所指名的種類，其他地方都不放行：拒收規則拒收使用者自己的話時，把被拒收的部分給使用者看（指出金鑰、token 或密碼在哪裡，而不是重複它），讓他們選擇：照打的樣子保留、重打、把那一段剪掉並加上標記，或跳過這個決定。只有在他們明確同意保留之後，才寫 `allow`。commit 訊息絕不帶這樣的細節。
 
 沒有任何東西檢查這些；它們靠判斷：
 
 - Words 規則：決定的 `## Words` 放使用者自己照打的原話，每一段用引號括起來，複製自使用者自己的訊息，或逐字保留它的紀錄；另一個助手的改寫或摘要不是他們的話，沒有使用者自己的話，就不記錄成他們的決定。其他內文用資料庫的語言寫，除了使用者口述、要放進資料庫檔案的一行（「加一行：…」），那一行照原樣保留，不論資料庫的語言。
-- 因為規則會放行模稜兩可的樣式，沒有標籤的聯絡資料或密碼，仍然要擋在外面。不確定時，就不要寫。
+- 因為拒收規則會放行模稜兩可的樣式，沒有標籤的聯絡資料或密碼，仍然要擋在外面。不確定時，就不要寫。
 
 ## Commit 訊息（Commit messages）
 
@@ -356,4 +356,4 @@ Written-by: topictree
 
 ## 程序（Procedures）
 
-遵循這些程序：從歷史中移除外洩資料、修復 CRLF 換行的簽出、在分支改寫後重設資料庫資料夾、讓一台機器離開、或移除測試紀錄。[docs/procedures.md](docs/procedures.md)
+遵循這些程序：從歷史中移除外洩資料、修復 CRLF 換行的簽出、在分支改寫後重設資料庫資料夾、切斷一台機器的存取、或移除測試紀錄。[docs/procedures.md](docs/procedures.md)

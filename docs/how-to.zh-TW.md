@@ -12,10 +12,11 @@
 
 1. 用 README [安裝](../README.zh-TW.md#安裝)一節的那一條指令，安裝 `topictree`。
 2. 在你的 git 主機上建立資料庫的 repo，並把 `template/` 的檔案 commit 進去，做法和 README [快速開始](../README.zh-TW.md#快速開始)的第 1 步一樣（如果 `git config user.email` 什麼都沒印出來，先設定 git 的名字和 e-mail）。
-3. 建立資料庫資料夾，給這台機器取名字，並填入你自己 git commit 用的 e-mail：`topictree init --host laptop --remote git@github.com:you/notes.git --branch main --name notes --owner you@example.com`。它會把 repo clone 到 `~/topictree/notes`（遠離你的專案資料夾），寫入資料庫的 `topictree.yaml` 並 push。如果它以 3 結束，並警告不需要提示就能 push 的條件還沒成立，就在資料庫資料夾自己的 git 設定裡放一個 git 能非互動使用的憑證（在 GitHub 上用 `topictree setup key`），然後執行 `topictree sync`。
-4. 加入第一個主題：`echo 'The UPS and its shutdown rules.' | topictree value add area ups`。新增頂層值會成為提案：它以 1 結束、什麼都不寫，並印出加入它的 `topictree confirm …` 指令。
-5. 你同意之後，把那個確認指令完全照印出的樣子執行：`topictree confirm <id> '<text>'`。主題就加入並 push 了。
-6. 寫第一則筆記：
+3. 建立資料庫資料夾，給這台機器取名字，並填入你自己 git commit 用的 e-mail：`topictree init --host laptop --remote git@github.com:you/notes.git --branch main --name notes --owner you@example.com`。它會把 repo clone 到 `~/topictree/notes`（遠離你的專案資料夾），寫入資料庫的 `topictree.yaml` 並 push。
+4. 如果它以 3 結束，並警告不需要提示就能 push 的條件還沒成立，就給資料庫資料夾一個自己的憑證（在 GitHub 上用 `topictree setup key`，照它說的再執行一次），然後執行 `topictree sync`。
+5. 加入第一個主題：`echo 'The UPS and its shutdown rules.' | topictree value add area ups`。新增頂層值會成為提案：它以 1 結束、什麼都不寫，並印出加入它的 `topictree confirm …` 指令。
+6. 你同意之後，把那個確認指令完全照印出的樣子執行：`topictree confirm <id> '<text>'`。主題就加入並 push 了。
+7. 寫第一則筆記：
 
    ```
    topictree add note --topic ups <<'EOF'
@@ -23,7 +24,7 @@
    EOF
    ```
 
-7. 用 `topictree now ups` 讀回來。它會列出這個主題目前有效的決定、未完成的任務和主題頁。
+8. 用 `topictree now ups` 讀回來。它會列出這個主題目前有效的決定、未完成的任務和主題頁。
 
 更多：[設定一台機器](guide.zh-TW.md#設定一台機器)、[資料庫裡有什麼](guide.zh-TW.md#資料庫裡有什麼)、[指令](guide.zh-TW.md#指令)。
 
@@ -32,9 +33,10 @@
 另一台機器要使用同一個資料庫時做。
 
 1. 在那台機器上安裝 `topictree`，並確認它的 git 登入能存取這個 repo。
-2. 用同一個 repo 和這台機器自己的名字建立資料庫資料夾：`topictree init --host desktop --remote git@github.com:you/notes.git --branch main`。不加 `--name` 和 `--owner`。如果它以 3 結束，並警告不需要提示就能 push 的條件還沒成立，就給資料庫資料夾一個自己的憑證（在 GitHub 上用 `topictree setup key`，照它說的再執行一次），然後執行 `topictree sync`。
-3. 看看第一台機器寫了什麼：`topictree now`。它列出未完成的任務，`topictree now ups` 則列出主題的決定和主題頁。
-4. 在這裡寫一些東西：
+2. 用同一個 repo 和這台機器自己的名字建立資料庫資料夾：`topictree init --host desktop --remote git@github.com:you/notes.git --branch main`。不加 `--name` 和 `--owner`。
+3. 如果它以 3 結束，並警告不需要提示就能 push 的條件還沒成立，就給資料庫資料夾一個自己的憑證（在 GitHub 上用 `topictree setup key`，照它說的再執行一次），然後執行 `topictree sync`。
+4. 看看第一台機器寫了什麼：`topictree now`。它列出未完成的任務，`topictree now ups` 則列出主題的決定和主題頁。
+5. 在這裡寫一些東西：
 
    ```
    topictree add note --topic ups <<'EOF'
@@ -42,8 +44,8 @@
    EOF
    ```
 
-5. 在第一台機器上執行 `topictree sync`。它會納入桌機的 commit；寫入和讀取本來就會自動做這件事，所以 `sync` 只是讓它現在就發生。
-6. 在任一台機器上執行 `topictree status`。沒有事需要你處理時，它會印出 `Nothing waits:`。
+6. 在第一台機器上執行 `topictree sync`。它會納入桌機的 commit；寫入和讀取本來就會自動做這件事，所以 `sync` 只是讓它現在就發生。
+7. 在任一台機器上執行 `topictree status`。沒有事需要你處理時，它會印出 `Nothing waits:`。
 
 更多：[設定一台機器](guide.zh-TW.md#設定一台機器)、[同步，以及兩台機器改了同一個檔案時](guide.zh-TW.md#同步以及兩台機器改了同一個檔案時)、[一台機器上的多個資料庫](guide.zh-TW.md#一台機器上的多個資料庫)。
 
@@ -74,7 +76,7 @@ Claude Code（或其他助手）幫你保管紀錄時做。
 
 6. 請它關閉一個任務。它會執行 `topictree update <task> --set state=done`，並在 stdin 給一行說明做了什麼；任務的狀態和它的結束條目會一起寫入。
 7. 自己確認或捨棄它提出的提案（[確認或捨棄提案](#確認或捨棄提案)）。
-8. 自己執行會改動機器的指令：`topictree init`、`topictree setup claude` 和 `topictree upgrade`。
+8. 自己執行會改動機器的指令：`topictree init` 和 `topictree setup claude`。助手執行 `topictree upgrade` 只會留下一個提案，由你確認（[升級與回退](#升級與回退)）；你在自己的終端機執行 `topictree upgrade`，則由它直接完成升級。
 
 更多：[搭配 Claude Code](guide.zh-TW.md#搭配-claude-code)、[任務](guide.zh-TW.md#任務)、[路由、提案與確認](guide.zh-TW.md#路由提案與確認)。
 
@@ -96,7 +98,7 @@ Claude Code（或其他助手）幫你保管紀錄時做。
 有新的 release，或你安裝的版本不合用時做。
 
 1. 在每一台會寫入資料庫的機器上，先執行 `topictree sync`。
-2. 執行 `topictree status`，並確認或捨棄每個在等待的提案（[確認或捨棄提案](#確認或捨棄提案)）。
+2. 執行 `topictree status`，並確認或捨棄每個在等待的提案（[確認或捨棄提案](#確認或捨棄提案)）；把 `files not checked in:` 之後列出的、你自己的修改 check in 或還原（`topictree checkin <path>`）。
 3. 執行 `topictree check`，這樣你就能分辨目前已有的問題，和新版本才會報告的問題。
 4. 問有沒有較新的 release：`topictree upgrade --check`。它不下載、也不寫入任何東西。
 5. 升級：`topictree upgrade`。有提案在等待或有 commit 尚未 push 時，它會點名每個資料庫並停止；在助手的 shell 裡，它會改為留下一個升級提案讓你確認。
@@ -108,16 +110,16 @@ Claude Code（或其他助手）幫你保管紀錄時做。
 
 ## 停止之後的復原
 
-`topictree sync` 或某次寫入停下來、有 commit 在等著 push 時做。助手遇到停止時，由 skill 的 `stops.md`（在 Claude Code 設定資料夾的 `skills/topictree/` 裡）告訴它怎麼做；需要把歷史清乾淨的情況，步驟在資料庫 README 的 [Procedures（英文）](../template/README.md#procedures)一節。
+`topictree sync` 或某次寫入停下來、有 commit 在等著 push 時做。助手遇到停止時，由 skill 的 `stops.md`（在 Claude Code 設定資料夾的 `skills/topictree/` 裡）告訴它怎麼做。有兩種停止這裡沒有涵蓋：ALERT（別處來的 commit 帶進了看起來像金鑰、密碼或個人資料的內容），以及遠端分支被改寫。TopicTree 會印出處理的步驟，完整內容在資料庫 README 的 [程序（Procedures）](../template/README.zh-TW.md#程序procedures)一節。
 
 1. 執行 `topictree sync`，讀它的第一行：`sync: stopped, <reason>` 或 `sync: refused, <reason>`。結束碼 3 表示有 commit 在等著 push。
 2. 執行 `topictree status`。它顯示尚未 push 的 commit，以及同步落後多久。
 3. 看到 `sync: stopped, conflict in <path>`（兩台機器改了同幾行）時，執行 `topictree resolve`。它會把這台機器上起衝突的 commit 擱到一旁，納入遠端的版本，push 其餘部分，並把兩個版本都印出來。
 4. 在檔案現在的樣子上重做每一個擱在一旁的變更，並用 `topictree checkin '<path>'` check in（或重新執行那次寫入），然後執行 `topictree resolve --drop <n>`。兩個版本對同一件事有不同的值時，由你選擇。
 5. 看到 `sync: stopped, uncommitted change in <path>` 時，那個檔案有一項還沒 check in 的變更：如果是你自己的修改，執行 `topictree checkin <path>`（主題頁要加 `--why '<one line>'`）；如果不是，就不要動那個檔案，問清楚是誰改的。
-6. 看到 `sync: stopped by the check before the push: <problem>` 時，讀它指出的問題；`topictree status` 會再說一次，並說明從什麼時候開始。在擁有設定或紀錄的人用後來的 commit 解決它之前，push 都會被擋住，所以不要再加 commit 去掩蓋它。
+6. 看到 `sync: stopped by the check before the push: <problem>` 時，讀它指出的問題和修正方式；`topictree status` 會再說一次，並說明從什麼時候開始。在後來的 commit 排除這個問題之前（例如另一台機器改了設定，或你用 `topictree repair` 確認了對那個檔案的修復），push 都會被擋住，排除之後下一次 `topictree sync` 會把等待中的全部 push 出去。不要加只是掩蓋問題的 commit；助手也被告知同樣的事。
 7. 停止訊息指出遠端取走了一個編號時，執行它印出的 `topictree update <task> --renumber`；其他的停止，例如遠端是較新的格式（[升級與回退](#升級與回退)）或連不上遠端，訊息會說明需要什麼。
-8. 再執行一次 `topictree sync`。結尾會是 `sync: pushed <n>` 或 `sync: nothing to push`。
+8. 再執行一次 `topictree sync`。第一行會是 `sync: pushed <n>` 或 `sync: nothing to push`。
 
 更多：[同步，以及兩台機器改了同一個檔案時](guide.zh-TW.md#同步以及兩台機器改了同一個檔案時)、[檢查、警示與修復](guide.zh-TW.md#檢查警示與修復)、[手動修改](guide.zh-TW.md#手動修改)。
 
