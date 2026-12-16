@@ -163,12 +163,12 @@ func newerRemote(f string) string {
 // the stop of a write or sync that a read cannot end: one held back (only a
 // check that passes or a push ends that) or a conflict (resolve's
 // way in).
-func (s *State) readStop3(outcome string) {
+func (s *State) readStop3(reason stopReason, outcome string) {
 	if x, ok := s.readStop(); ok && (x.state == "held back" || x.reason == "conflict") {
 		return
 	}
 	s.outcome = outcome
-	s.recordStop()
+	s.recordStop(reason)
 }
 
 // keepLocked runs f under the store folder's lock, taken for that only (2 s),
@@ -301,9 +301,9 @@ func (s *State) readStopView3() (syncStop, bool, seen3, error) {
 	}
 	switch {
 	case v.newer != "":
-		return syncStop{since: since("newer"), state: "behind", reason: "newer format", outcome: "stopped, " + newerRemote(v.newer) + "; update topictree"}, true, v, err
+		return syncStop{since: since("newer"), state: "behind", reason: string(reasonNewerFormat), outcome: "stopped, " + newerRemote(v.newer) + "; update topictree"}, true, v, err
 	case v.waiting:
-		return syncStop{since: since("waiting"), state: "behind", reason: "waiting", outcome: waitingOutcome(v.n)}, true, v, err
+		return syncStop{since: since("waiting"), state: "behind", reason: string(reasonWaiting), outcome: waitingOutcome(v.n)}, true, v, err
 	}
 	return syncStop{}, false, v, err
 }
@@ -390,9 +390,11 @@ func (s *State) refresh3(force bool) bool {
 		if _, err := gitNet(append(args, "origin", "+refs/heads/"+s.branch+":"+s.fetchRef())...); err != nil {
 			w := "cannot reach the remote: " + err.Error()
 			out := "stopped, the remote cannot be reached: " + err.Error()
+			reason := reasonUnreachable
 			if strings.Contains(err.Error(), "couldn't find remote ref") {
 				w = "the branch '" + s.branch + "' does not exist on the remote"
 				out = "stopped, " + w
+				reason = reasonOther
 				s.keepLocked(func() {
 					if !s.staleSince(t0) {
 						s.sawRemote("", t0) // nothing there to take in
@@ -401,7 +403,7 @@ func (s *State) refresh3(force bool) bool {
 			}
 			s.keepLocked(func() {
 				if !s.staleSince(t0) { // a fetch that went through since says otherwise
-					s.readStop3(out)
+					s.readStop3(reason, out)
 				}
 			})
 			say("note: showing this store folder without the latest from the remote; %s", w)
@@ -429,7 +431,7 @@ func (s *State) refresh3(force bool) bool {
 				if !s.staleSince(t0) {
 					s.rewrittenMsg(std.say)
 					say("Showing this store folder as it is.")
-					s.readStop3("stopped, the remote branch was rewritten")
+					s.readStop3(reasonRewritten, "stopped, the remote branch was rewritten")
 				}
 			})
 		}

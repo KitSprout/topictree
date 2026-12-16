@@ -1144,7 +1144,6 @@ State.readStop3:
 State.readStopView3:
     newer
     behind
-    newer format
     stopped, 
     ; update topictree
     waiting
@@ -1170,8 +1169,6 @@ State.reapply:
 State.recordStop:
     held back
     behind
-    conflict
-    check
      
     since: 
     \nstate: 
@@ -10003,6 +10000,26 @@ realDate:
     2006-01-02
 realTime:
     2006-01-02T15:04:05
+reasonCheck:
+    check
+reasonConflict:
+    conflict
+reasonDiverged:
+    diverged
+reasonNewerFormat:
+    newer format
+reasonOther:
+    other
+reasonPushFailed:
+    push failed
+reasonRewritten:
+    rewritten
+reasonUncommitted:
+    uncommitted
+reasonUnreachable:
+    unreachable
+reasonWaiting:
+    waiting
 rebuildArgs:
     topictree git does not run '%s'
     --
@@ -11321,31 +11338,12 @@ statusReport.skillNotices:
     %s
 statusRows:
       
-stopKind:
-    stopped by the check before the push
-    held back
-    check
-    stopped, the push failed
-    push failed
-    stopped, conflict in 
-    behind
-    conflict
-    stopped, uncommitted change in 
-    uncommitted
-    stopped, the remote cannot be reached
-    unreachable
-    stopped, the remote branch was rewritten
-    rewritten
-    stopped, diverged in the safe form
-    diverged
-    stopped, the remote's data is in format 
-    newer format
-     not taken in, because this store folder's own commits wait
-    waiting
-    other
 stopLine:
      has 1 problem that stops writing commands until it is fixed.
     %s has %d problems that stop writing commands until they are fixed.
+stopState:
+    held back
+    behind
 storeBlob:
     hash-object
     -w
