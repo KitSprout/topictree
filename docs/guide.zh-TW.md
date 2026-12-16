@@ -197,7 +197,7 @@ run: [claude]       # 程式與固定放在前面的參數
 | 設定 | `init [--dir <folder>] [--name <store name>]`（不加 `--dir` 且沒有選資料庫時，還沒存過的 `--remote` 放在 `~/topictree/<name>`）、`chat`（在指定的資料夾啟動助手程式，見上方「開啟對話」）、`backup [--dir <folder>]`（見下方「備份」）、`usage [--no-names]`、`usage --clear`（見下方「使用紀錄與除錯紀錄」）、`upgrade [--check] [--version <X.Y.Z>] [--force] [--backup]`（見下方「升級」）、`setup claude [--check \| --skills]`、`setup key`、`skill list\|copy\|diff\|rebase`、`identity`、`version` |
 | 離開 | `deinit [--store <name>]`（把資料庫的設定從這台機器拿掉；資料庫資料夾裡有 remote 沒有的工作時會拒絕；見下方「讓機器離開資料庫」） |
 
-- 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`。否則遇到一直開著的 pipe 會一直等待；stdin 是開著但沒有內容的 socket 時（例如某些助手的 shell），約一秒後會在沒有文字的情況下繼續，並說明這件事。
+- 文字透過加引號的 heredoc（`<<'EOF'`）從 stdin 傳入，指令只在 stdin 不是終端機時才讀取文字；`confirm` 的文字以參數傳入，`checkin` 的理由用 `--why` 傳入。文字可省略的指令（`add task`、`add <kind>`、`topic update`）會把 stdin 讀到結束：沒有文字時給 `</dev/null`。否則遇到一直開著的 pipe 會一直等待；stdin 是開著但沒有內容的 socket 時（例如某些助手的 shell），約一秒後會在沒有文字的情況下繼續，並說明這件事。
 - `--set <key>=<value>` 設定資料庫宣告的欄位，`<key>=` 則清空它；狀態一律寫成 `--set state=<s>`，不論資料庫把它的狀態欄位叫什麼。
 - 結束碼：0 完成並已 push（印出「Already: …」、沒有東西需要寫入時也是 0）；1 被拒絕，或保留為提案、或放在 pull request 分支上，設定的分支上什麼都沒寫入；3 已寫入這個資料庫資料夾、尚未 push（下一次寫入或 `topictree sync` 會 push；讀取不會），或 pull request 分支已 commit、尚未 push（由 `topictree sync` push）；對 `setup key` 而言，表示金鑰還在等著加到 GitHub 上。讀取指令（`now`、`find`、`status` 等）顯示完成時為 0，被拒絕時為 1；`check` 和 `scan` 找到東西時為 1；設定類指令為 0 或 1，`init` 在新資料庫資料夾還不能 push 時另有 3。2 表示內部錯誤（TopicTree 印出堆疊追蹤後停止）；128 加 n 表示訊號 n 結束了這次呼叫，與 shell 回報的方式相同（Ctrl-C 後為 130），被訊號中斷的寫入會先交還它的鎖。
 - 拒絕時會指出哪裡有問題，以及正確的寫法。寫入的指令拒絕的是它自己的變更會帶進來的東西，而不是資料庫原本就有的內容。
