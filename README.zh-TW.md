@@ -16,9 +16,9 @@
 
 本頁是英文 README 的翻譯，兩者不一致時以英文版為準。
 
-**TopicTree** 是一個命令列工具，把決定、筆記和任務存在 git 裡，每次寫入都會檢查。
+**TopicTree** 是 AI 助手存放紀錄的地方：一個命令列工具，把決定、筆記和任務以 Markdown 存在你自己的 git repo 裡，你用的每台機器共用同一份。
 
-它把你做的決定、還沒做完的事和學到的東西，依主題整理成 Markdown 檔案，存放在你自己的 git repo 裡。你用的每台機器，以及機器上的每個助手 session，都透過同一個指令 `topictree` 讀寫這些檔案；所以今天在一台機器上做的決定，下個月在另一台機器上還找得到，連同當時的理由。
+它把你做的決定、還沒做完的事和學到的東西依主題整理，格式由各個資料庫自己設定，每次寫入在 commit 前都會檢查。你用的每台機器，以及機器上的每個助手 session，都透過同一個指令 `topictree` 讀寫這些檔案；所以今天在一台機器上做的決定，下個月在另一台機器上還找得到，連同當時的理由。
 
 <p align="center">
   🌐 <a href="https://kitsprout.github.io/topictree/zh-TW/">網站</a> ·
@@ -47,14 +47,20 @@
 ## 它不是什麼
 
 - **不是 app，也不是服務。** 沒有視窗、伺服器，也不用另外註冊帳號：只有一個支援 Linux、macOS 和 Windows 的程式，加上你已經在用的 git 主機。
-- **不是 AI 工具。** 它不呼叫任何模型，兩次指令之間也沒有任何東西在背景運作。
+- **不是 AI 模型，也不是 agent。** 它不呼叫任何模型，兩次指令之間也沒有任何東西在背景運作；寫入的是你已經在用的助手。
 - **不是通用的 git 用戶端。** 它只在 `topictree init` 設定過的資料夾裡運作，不會改動其他任何 repo。
+
+## 為什麼不用 CLAUDE.md，或直接把 Markdown 放進 git？
+
+- **CLAUDE.md 和自動記憶（auto memory）。** Claude Code 每個 session 開始時都會載入 CLAUDE.md，內容是你寫給助手的指示，所以最好保持簡短；自動記憶是 Claude 自己記下的筆記，只存在一台機器上。它們適合放「怎麼做事」。TopicTree 存的是紀錄本身：每個決定、筆記和任務各是一個檔案，放在每台機器共用的 repo 裡，session 需要時才依主題讀取；決定會留下它依據的原話，以及它取代了什麼。兩者可以並用：`topictree setup claude` 只加上 skill 和權限項目，不會動你的 CLAUDE.md。
+- **直接把 Markdown 放進 git。** 資料庫就是這樣的 repo，只用 git 和編輯器也能讀寫。TopicTree 多的是格式和一個指令：紀錄依日期和主題歸檔，任務有狀態，欄位和清單由資料庫自己定義；`topictree now <topic>` 一次列出主題目前有效的決定和未完成的任務；每次寫入都經過檢查、commit 和 push，多台機器的寫入會合併，真正的衝突會停下來等你。少了它，每個助手 session 都得先被告知這套格式，並自己遵守。
+- **什麼時候用不到它：** 只有一台機器、一個專案和幾則筆記時，自動記憶或專案裡的一個筆記檔就夠了。
 
 ## 安裝
 
 每台機器需要 git 2.38 或更新版本，以及 POSIX shell（Windows 上用 Git for Windows 的 Git Bash）。
 
-Windows 只有部分支援。單元測試在 CI 的 Windows 上執行，`topictree upgrade` 在 Windows 上盡力而為。終端機版面、`chat` 的 Ctrl-C 和短指令的更新，還沒有在 Windows 機器上手動檢查過。
+Windows 只有部分支援。單元測試在 CI 的 Windows 上執行，`topictree upgrade` 在 Windows 上盡力而為。終端機版面、`chat` 的 Ctrl-C、短指令的更新和除錯紀錄的路徑檢查（`TOPICTREE_DEBUG=<檔案>`），還沒有在 Windows 機器上手動檢查過。
 
 **一條指令。** 下載這個系統用的程式和 Release 的 `SHA256SUMS`，校驗檔案後放進 `~/.local/bin`（`--dir <資料夾>` 指定其他資料夾，`--version <標籤>` 指定其他 Release）。需要 `curl` 或可限定只用 HTTPS 的 `wget`（GNU wget），以及 `sha256sum` 或 `shasum`；下載一律從 HTTPS 與 TLS 1.2 以上開始；curl 的轉址也只走 HTTPS（wget 會依伺服器的轉址走）；替換執行檔後，如果已設定資料庫和 Claude Code，會嘗試更新個人 skill；沒有 Claude Code 時會說明並略過這一步。之後要更新時，執行 `topictree upgrade`（再執行一次安裝程式也可以）；請看[升級](docs/guide.zh-TW.md#升級)。[離線安裝](docs/guide.zh-TW.md#離線安裝)
 

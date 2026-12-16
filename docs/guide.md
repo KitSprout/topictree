@@ -585,5 +585,5 @@ Known limits:
 - In a time zone with daylight saving, records written in the repeated hour may be ordered wrongly.
 - `check` reports no ` #` problem (above) in a kind template whose frontmatter is not valid YAML or has no closing `---` line, or that is not a text file or is too large for a page; a template that is also a page still gets its page problems.
 - `topictree pr` on GitLab follows glab's documented options; a glab-compatible command is the user's to test.
-- Windows support is partial: the unit tests run on Windows in CI and `topictree upgrade` is best effort there; the terminal layout, `chat`'s Ctrl-C and the renewal of short commands have not been checked by hand on a Windows machine.
+- Windows support is partial: the unit tests run on Windows in CI and `topictree upgrade` is best effort there; the terminal layout, `chat`'s Ctrl-C, the renewal of short commands and the path guards of the debug log (`TOPICTREE_DEBUG=<file>`) have not been checked by hand on a Windows machine.
 - When a store keeps its git hooks in a tracked folder (`core.hooksPath` inside the work tree, as husky does), `init` writes no hook files and prints TopicTree's hook lines to add by hand. Those lines then sit in a folder that an assistant may edit under the store's `Edit` allow rule: review changes to that folder.

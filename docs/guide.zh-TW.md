@@ -585,5 +585,5 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 - 在有日光節約時間的時區，於重複的那一小時寫入的紀錄可能排序錯誤。
 - 種類範本的 frontmatter 不是有效 YAML、沒有結尾的 `---` 行，或範本不是文字檔、對頁面來說太大時，`check` 不會回報上面說的 ` #` 問題；同時也是頁面的範本，仍會有頁面的問題。
 - `topictree pr` 在 GitLab 上依照 glab 文件中的選項；相容於 glab 的指令需由使用者自行測試。
-- Windows 只有部分支援：單元測試在 CI 的 Windows 上執行，`topictree upgrade` 在 Windows 上盡力而為；終端機版面、`chat` 的 Ctrl-C 和短指令的更新，還沒有在 Windows 機器上手動檢查過。
+- Windows 只有部分支援：單元測試在 CI 的 Windows 上執行，`topictree upgrade` 在 Windows 上盡力而為；終端機版面、`chat` 的 Ctrl-C、短指令的更新和除錯紀錄的路徑檢查（`TOPICTREE_DEBUG=<檔案>`），還沒有在 Windows 機器上手動檢查過。
 - 資料庫把 git hook 放在受版本控制的資料夾時（`core.hooksPath` 指向資料庫資料夾內，如 husky），`init` 不寫 hook 檔，而是印出 TopicTree 的 hook 呼叫行讓你手動加入。這些行會落在助手可依資料庫的 `Edit` 允許規則編輯的資料夾裡：請檢查那個資料夾的變更。
