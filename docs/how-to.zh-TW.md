@@ -117,7 +117,7 @@ Claude Code（或其他助手）幫你保管紀錄時做。
 3. 看到 `sync: stopped, conflict in <path>`（兩台機器改了同幾行）時，執行 `topictree resolve`。它會把這台機器上起衝突的 commit 擱到一旁，納入遠端的版本，push 其餘部分，並把兩個版本都印出來。
 4. 在檔案現在的樣子上重做每一個擱在一旁的變更，並用 `topictree checkin '<path>'` check in（或重新執行那次寫入），然後執行 `topictree resolve --drop <n>`。兩個版本對同一件事有不同的值時，由你選擇。
 5. 看到 `sync: stopped, uncommitted change in <path>` 時，那個檔案有一項還沒 check in 的變更：如果是你自己的修改，執行 `topictree checkin <path>`（主題頁要加 `--why '<one line>'`）；如果不是，就不要動那個檔案，問清楚是誰改的。
-6. 看到 `sync: stopped by the check before the push: <problem>` 時，讀它指出的問題和修正方式；`topictree status` 會再說一次，並說明從什麼時候開始。在後來的 commit 排除這個問題之前（例如另一台機器改了設定，或你用 `topictree repair` 確認了對那個檔案的修復），push 都會被擋住，排除之後下一次 `topictree sync` 會把等待中的全部 push 出去。不要加只是掩蓋問題的 commit；助手也被告知同樣的事。
+6. 看到 `sync: stopped by the check before the push: <problem>` 時，讀它指出的問題和修正方式；`topictree status` 會再說一次，並說明從什麼時候開始。在後來的 push 前檢查通過之前，push 都會被擋住：例如另一台機器改了設定之後；或者問題出在某筆紀錄的內容時，你用 `topictree repair` 確認了對那筆紀錄的修復之後。等待中的全部隨後會被 push 出去，最晚在下一次 `topictree sync`。不要加只是掩蓋問題的 commit；助手也被告知同樣的事。
 7. 停止訊息指出遠端取走了一個編號時，執行它印出的 `topictree update <task> --renumber`；其他的停止，例如遠端是較新的格式（[升級與回退](#升級與回退)）或連不上遠端，訊息會說明需要什麼。
 8. 再執行一次 `topictree sync`。第一行會是 `sync: pushed <n>` 或 `sync: nothing to push`。
 
