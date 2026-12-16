@@ -1,4 +1,4 @@
-topictree 0.13.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
+topictree 0.14.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
 commits not pushed: 1
 record files not written by topictree (never committed by it):
   journal/draft.md
