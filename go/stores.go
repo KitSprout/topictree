@@ -1401,6 +1401,15 @@ func cmdDeinit(args []string) {
 	if word != "" && isOurs(cmdFile(word)) && os.Remove(cmdFile(word)) == nil {
 		say("Removed the command %s (%s).", word, cmdFile(word))
 	}
+	if word == "" {
+		// a store whose config names no command (an older version made its
+		// default word without saving it) has the default word's link; it goes
+		// when it is topictree's and no other saved store uses that word
+		if d := primaryCmd + c.name[:1]; !defaultWordUsed(d, c.name, stores) && isOurs(cmdFile(d)) && os.Remove(cmdFile(d)) == nil {
+			say("Removed the command %s (%s).", d, cmdFile(d))
+			word = d
+		}
+	}
 	if last && isOurs(cmdFile(primaryCmd)) && os.Remove(cmdFile(primaryCmd)) == nil {
 		say("Removed the command %s (%s).", primaryCmd, cmdFile(primaryCmd))
 	}
@@ -1417,6 +1426,31 @@ func cmdDeinit(args []string) {
 	} else {
 		say("  a pull request it made that waits on the host is merged or closed there.")
 	}
+}
+
+// defaultWordUsed says whether a saved store other than name has word as its
+// short command: the one it saved, or, with none saved, the default word made
+// from its name's first letter.
+func defaultWordUsed(word, name string, stores []storeEntry) bool {
+	saved := storeCmdsOf()
+	for n, w := range saved {
+		if n != name && w == word {
+			return true
+		}
+	}
+	for _, o := range stores {
+		if o.name == name {
+			continue
+		}
+		w, ok := saved[o.name]
+		if !ok {
+			w = primaryCmd + o.name[:1]
+		}
+		if w == word {
+			return true
+		}
+	}
+	return false
 }
 
 // deinitClaude takes the store's skill and permission entries out of Claude

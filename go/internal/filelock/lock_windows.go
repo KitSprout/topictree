@@ -11,8 +11,9 @@ import (
 
 const errSharingViolation = syscall.Errno(32)
 
-// File takes the store folder's lock: the lock file opened with no sharing, which
-// Windows releases when the process ends, however it ends.
+// File takes an exclusive lock on path, created if missing, which the system
+// releases when the process ends, however it ends (the file is opened with no
+// sharing).
 func File(path string, wait time.Duration) (func(), error) {
 	p, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
@@ -34,6 +35,12 @@ func File(path string, wait time.Duration) (func(), error) {
 		time.Sleep(200 * time.Millisecond)
 	}
 }
+
+// besideFile is File for a lock beside a file: on Windows the same open.
+func besideFile(path string, wait time.Duration) (func(), error) { return File(path, wait) }
+
+// besideGone is FileGone for a lock beside a file: on Windows the same open.
+func besideGone(path string, wait time.Duration) (func(), error) { return FileGone(path, wait) }
 
 // HardLinked says whether a file has more than one name, so that writing it
 // would change a file of another name too. Windows keeps the link count in the

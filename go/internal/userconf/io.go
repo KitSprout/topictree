@@ -226,7 +226,7 @@ func Update(fn func(f *File) error) (backup string, err error) {
 	}
 	// A failed write keeps the backup: the rename may have happened before
 	// the error (a folder sync), and a stray copy of the old bytes is harmless.
-	if err := write(target, []byte(out), 0o644); err != nil {
+	if err := write(target, []byte(out), targetMode(target)); err != nil {
 		return backup, err
 	}
 	return backup, nil
@@ -247,6 +247,16 @@ func writeTarget(path string) (string, error) {
 		return "", fmt.Errorf("the config file %s is a link to %s, which cannot be followed (%v); nothing was written", path, dest, err)
 	}
 	return t, nil
+}
+
+// targetMode is the permission bits a config write gives the file at target:
+// those it already has, so a file kept private stays private, or 0644 when
+// there is none yet.
+func targetMode(target string) os.FileMode {
+	if fi, err := os.Stat(target); err == nil {
+		return fi.Mode().Perm()
+	}
+	return 0o644
 }
 
 // Convert writes the config file in the sectioned format when it is in the
@@ -310,7 +320,7 @@ func Downgrade() (backup string, dropped []string, err error) {
 	if writeHook != nil {
 		write = writeHook
 	}
-	if err := write(target, []byte(out), 0o644); err != nil {
+	if err := write(target, []byte(out), targetMode(target)); err != nil {
 		return backup, nil, err
 	}
 	return backup, dropped, nil
@@ -350,7 +360,7 @@ func UndoDowngrade(backup string) error {
 	if writeHook != nil {
 		write = writeHook
 	}
-	return write(target, kept, 0o644)
+	return write(target, kept, targetMode(target))
 }
 
 // droppedComments counts the comment lines of text that out does not hold;

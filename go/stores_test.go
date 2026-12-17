@@ -230,6 +230,53 @@ func TestDeinitDropsSection(t *testing.T) {
 	}
 }
 
+// deinit of a store whose config names no command removes its default short
+// command's link when the link is topictree's and no other saved store uses
+// that word; a file that is not topictree's, a word another store saved, and a
+// word another store without a saved command also has by default stay.
+func TestDeinitDefaultWordLink(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		other   string // the rest of the config file, after the store main
+		foreign bool   // ttm is another program's file
+		gone    bool
+	}{
+		{"link removed", "", false, true},
+		{"not topictree's", "", true, false},
+		{"another store saved it", "\n[store \"work\"]\nfolder = /w\ncommand = ttm\n", false, false},
+		{"another store's default word", "\n[store \"meta\"]\nfolder = /m\n", false, false},
+		{"another store with its own saved word", "\n[store \"meta\"]\nfolder = /m\ncommand = ttx\n", false, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			needSymlink(t)
+			isolateConfig(t)
+			resetStoreChoice(t)
+			isolateLinks(t)
+			t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+			t.Setenv(storeDirEnv, "")
+			d := t.TempDir()
+			writeConfig(t, "[store \"main\"]\nfolder = "+filepath.Join(d, "main")+"\n"+c.other)
+			f := cmdFile("ttm")
+			if c.foreign {
+				if err := os.WriteFile(f, []byte("another program"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.Symlink(selfPath(), f); err != nil {
+				t.Fatal(err)
+			}
+			callStore.name, callStore.given = "main", true
+			out := stdoutOf(t, "", func() { cmdDeinit(nil) })
+			_, err := os.Lstat(f)
+			if gone := err != nil; gone != c.gone {
+				t.Errorf("link gone %v, want %v; said:\n%s", gone, c.gone, out)
+			}
+			if said := strings.Contains(out, "Removed the command ttm ("); said != c.gone {
+				t.Errorf("said removed %v, want %v:\n%s", said, c.gone, out)
+			}
+		})
+	}
+}
+
 // A conversion tells what the old file's reading found odd, once in the run.
 func TestConversionWarnsOnce(t *testing.T) {
 	isolateConfig(t)

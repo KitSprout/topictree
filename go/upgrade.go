@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -682,13 +683,11 @@ func cmdFinish() int {
 	return finishUpgrade()
 }
 
-// takeFinishToken takes the token standard input gives, or says why not.
+// takeFinishToken takes the token standard input gives, or says why not. The
+// token file is judged first, so that a run with no usable token never waits
+// on standard input; only then one line is read from it, whose end may be the
+// end of the input (the caller sends the token and a newline).
 func takeFinishToken() string {
-	given := ""
-	if stdinNow() == stdinReads {
-		b, _ := io.ReadAll(io.LimitReader(os.Stdin, 256))
-		given = strings.TrimSpace(string(b))
-	}
 	text, age, err := readFinishToken()
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -701,7 +700,13 @@ func takeFinishToken() string {
 	case age > finishTokenWait:
 		removeFinishToken(text)
 		return "the token left is older than ten minutes, and is removed"
-	case given == "" || subtle.ConstantTimeCompare([]byte(given), []byte(text)) != 1:
+	}
+	given := ""
+	if stdinNow() == stdinReads {
+		line, _ := bufio.NewReaderSize(io.LimitReader(os.Stdin, 256), 256).ReadString('\n')
+		given = strings.TrimSpace(line)
+	}
+	if given == "" || subtle.ConstantTimeCompare([]byte(given), []byte(text)) != 1 {
 		return "standard input does not give the token"
 	}
 	if err := os.Remove(finishTokenPath()); err != nil {

@@ -296,13 +296,17 @@ func TestUpdateWritesThroughLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := filepath.Join(elsewhere, "topictree-config")
-	os.WriteFile(target, []byte(oldCfg), 0o644)
+	os.WriteFile(target, []byte(oldCfg), 0o600)
+	os.Chmod(target, 0o600)
 	if err := os.Symlink(target, p); err != nil {
 		t.Fatal(err)
 	}
 	backup, err := Update(func(f *File) error { f.Set("log", "usage", "off"); return nil })
 	if err != nil {
 		t.Fatal(err)
+	}
+	if fi, err := os.Stat(target); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("the target's mode is %v, want 0600 kept (%v)", fi.Mode().Perm(), err)
 	}
 	if fi, err := os.Lstat(p); err != nil || fi.Mode()&os.ModeSymlink == 0 {
 		t.Fatalf("the config file is no longer a link: %v %v", fi, err)
@@ -323,6 +327,20 @@ func TestUpdateWritesThroughLink(t *testing.T) {
 	}
 	if _, err := os.Stat(p + ".lock"); err != nil {
 		t.Errorf("no lock beside the link: %v", err)
+	}
+}
+
+// A config file that does not exist yet is written with mode 0644.
+func TestUpdateNewFileMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("modes differ")
+	}
+	p := home(t)
+	if _, err := Update(func(f *File) error { f.SetPrimary("x"); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(p); err != nil || fi.Mode().Perm() != 0o644 {
+		t.Errorf("mode %v (%v), want 0644", fi.Mode().Perm(), err)
 	}
 }
 

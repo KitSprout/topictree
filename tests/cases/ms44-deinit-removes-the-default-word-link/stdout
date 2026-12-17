@@ -1,0 +1,6 @@
+Took store main out of <run>/home/Library/Application Support/topictree/config.
+Removed the command ttm (<run>/links/ttm).
+Left for the user to do by hand:
+  delete the store folder <run>/main-store, and <run>/main-store.worktrees and <run>/main-store.key where they are there;
+  on GitHub, remove the store folder's deploy key from the repository's settings, if it has one;
+  a pull request it made that waits on the host is merged or closed there.
