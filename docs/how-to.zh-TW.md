@@ -98,7 +98,7 @@ Claude Code（或其他助手）幫你保管紀錄時做。
 有新的 release，或你安裝的版本不合用時做。
 
 1. 在每一台會寫入資料庫的機器上，先執行 `topictree sync`。
-2. 執行 `topictree status`，並確認或捨棄每個在等待的提案（[確認或捨棄提案](#確認或捨棄提案)）；把 `files not checked in:` 之後列出的、你自己的修改 check in 或還原（`topictree checkin <path>`）。
+2. 執行 `topictree status`，並確認或捨棄每個在等待的提案（[確認或捨棄提案](#確認或捨棄提案)）；把 `files not checked in:` 之後列出的、你自己的修改 check in 或還原（`topictree checkin <path>`，主題頁要加 `--why '<one line>'`），並確認 check in 產生的提案。
 3. 執行 `topictree check`，這樣你就能分辨目前已有的問題，和新版本才會報告的問題。
 4. 問有沒有較新的 release：`topictree upgrade --check`。它不下載、也不寫入任何東西。
 5. 升級：`topictree upgrade`。有提案在等待或有 commit 尚未 push 時，它會點名每個資料庫並停止；在助手的 shell 裡，它會改為留下一個升級提案讓你確認。

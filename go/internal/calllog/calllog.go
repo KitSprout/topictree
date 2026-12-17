@@ -95,8 +95,8 @@ func oneLine(line []byte) []byte {
 // record is a line as written: on one line, cut, with its newline.
 func record(line []byte) []byte {
 	line = cut(oneLine(line))
-	out := make([]byte, 0, len(line)+1)
-	return append(append(out, line...), '\n')
+	// No size is computed from the line's length: append grows a fresh slice.
+	return append(append([]byte(nil), line...), '\n')
 }
 
 // plain refuses a path that exists and is not a plain file; a missing path

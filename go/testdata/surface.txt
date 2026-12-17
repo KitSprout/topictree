@@ -2148,7 +2148,7 @@ backupDirInside:
 backupNameMatcher.MatchString:
     2006-01-02-150405
 backupNamePattern:
-    ^\\d{4}-\\d{2}-\\d{2}-\\d{6}(-\\d+)?$
+    ^\\d{4}-\\d{2}-\\d{2}-\\d{6}(-([2-9]|[1-9]\\d{1,2}))?$
 backupParent:
     backups
 backupPlan:
@@ -11360,6 +11360,7 @@ storeBlockers:
     .git
     topictree
     proposals
+    proposals waiting: unknown (%v)
     proposals waiting: %d (topictree status --store %s lists them)
     -C
     config

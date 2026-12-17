@@ -96,7 +96,7 @@ More: [Routes, proposals and confirmations](guide.md#routes-proposals-and-confir
 You need this when a new release is out, or when the one you installed does not suit.
 
 1. On every machine that writes to the store, start with `topictree sync`.
-2. Run `topictree status`, and confirm or discard each proposal that waits ([Confirm or discard a proposal](#confirm-or-discard-a-proposal)); check in or undo your own edits listed after `files not checked in:` (`topictree checkin <path>`).
+2. Run `topictree status`, and confirm or discard each proposal that waits ([Confirm or discard a proposal](#confirm-or-discard-a-proposal)); check in or undo your own edits listed after `files not checked in:` (`topictree checkin <path>`, with `--why '<one line>'` for a topic page), and confirm any proposal the check-in makes.
 3. Run `topictree check`, so that you can tell today's problems from what the new version reports.
 4. Ask whether a newer release is out: `topictree upgrade --check`. It downloads and writes nothing.
 5. Upgrade: `topictree upgrade`. It stops, naming each store, while a proposal waits or a commit is not pushed; from an assistant's shell it makes an upgrade proposal for you to confirm instead.

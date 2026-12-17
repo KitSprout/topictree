@@ -710,3 +710,48 @@ func makeBackup(parent string, rotate bool) (dir string, same bool, err error) {
 	r, err := backupRun(parent, rotate)
 	return r.dir, r.same, err
 }
+
+// Folders that look like a backup's name but are not one the command makes
+// (a suffix of -0, -1, -01 or -1000) stay when the rotation runs.
+func TestBackupRotationKeepsForeignLookalikes(t *testing.T) {
+	conf, _ := backupMachine(t)
+	parent := filepath.Join(conf, "backups")
+	old := time.Now().Add(-48 * time.Hour)
+	foreign := []string{"2026-01-01-120000-0", "2026-01-01-120000-1", "2026-01-01-120000-01", "2026-01-01-120000-1000"}
+	for _, n := range foreign {
+		d := filepath.Join(parent, n)
+		os.MkdirAll(d, 0o755)
+		os.Chtimes(d, old, old)
+	}
+	for i := range 4 {
+		d := filepath.Join(parent, time.Date(2026, 12, 1+i, 9, 0, 0, 0, time.Local).Format("2006-01-02-150405"))
+		os.MkdirAll(d, 0o755)
+		os.WriteFile(filepath.Join(d, "config"), []byte("x"), 0o600)
+		mt := time.Now().Add(-time.Duration(10-i) * time.Hour)
+		os.Chtimes(d, mt, mt)
+	}
+	if _, _, err := makeBackup(parent, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range foreign {
+		if _, err := os.Lstat(filepath.Join(parent, n)); err != nil {
+			t.Errorf("%s was removed: %v", n, err)
+		}
+	}
+	if n := len(backupFolders(parent)); n != 3 {
+		t.Errorf("%d backups kept, want 3", n)
+	}
+}
+
+func TestBackupNamePatternMatchesOnlyWhatIsMade(t *testing.T) {
+	for n, want := range map[string]bool{
+		"2026-12-11-093000": true, "2026-12-11-093000-2": true, "2026-12-11-093000-9": true,
+		"2026-12-11-093000-10": true, "2026-12-11-093000-999": true,
+		"2026-12-11-093000-0": false, "2026-12-11-093000-1": false, "2026-12-11-093000-01": false,
+		"2026-12-11-093000-1000": false, "2026-12-11-093000-": false,
+	} {
+		if got := backupNamePattern.MatchString(n); got != want {
+			t.Errorf("%s: matches %v, want %v", n, got, want)
+		}
+	}
+}

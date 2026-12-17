@@ -53,7 +53,10 @@ func storeBlockers(name, dir string) []storeBlock {
 	}
 	tt := filepath.Join(dir, ".git", "topictree")
 	n := 0
-	ents, _ := os.ReadDir(filepath.Join(tt, "proposals"))
+	ents, err := os.ReadDir(filepath.Join(tt, "proposals"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		add(true, "proposals waiting: unknown (%v)", err)
+	}
 	for _, e := range ents {
 		if e.Type().IsRegular() && (reProposalID.MatchString(e.Name()) || reCommandProposalID.MatchString(e.Name())) {
 			n++

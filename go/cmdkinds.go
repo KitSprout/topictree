@@ -448,8 +448,13 @@ func printKindHelp(w io.Writer, l layout, st *Store, name string) bool {
 	}
 	fmt.Fprintf(w, "This store's kind %s (topictree settings prints every kind):\n", k.Name)
 	rows := kindRows(st, k)
+	for _, row := range rows {
+		for i, field := range row {
+			row[i] = escapeDisplay(field)
+		}
+	}
 	rows[0][0] += strings.Repeat(" ", max(0, 8-cells(rows[0][0]))) // the name column is at least 8 cells
-	more := func(t string) { rows = append(rows, []string{"", t}) }
+	more := func(t string) { rows = append(rows, []string{"", escapeDisplay(t)}) }
 	var fields []string
 	for _, f := range s.Fields {
 		if f.Kinds == nil || contains(f.Kinds, k.Name) {

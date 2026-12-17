@@ -366,3 +366,36 @@ paths:
 		}
 	}
 }
+
+// help add <kind> shows a bidirectional control in a store's text escaped, as
+// settings does.
+func TestHelpAddKindEscapesBidiControls(t *testing.T) {
+	dir := storeIn(t, map[string]string{
+		settingsFile: head + `format: 3
+kinds:
+  journal-notes:
+    path: "{title}.md"
+    template: "tpl/a` + "\u202e" + `b.md"
+    entries:
+      - start: "- {time} {title}"
+paths:
+  'Logs/a` + "\u202e" + `b/': {kind: journal-notes}
+  'tasks/': {kind: task}
+`,
+		"lists/owner.md": "- lead: The lead.\n",
+	})
+	s := loadSettings()
+	ls, ps := loadLists(s)
+	sto := &Store{Root: dir, Settings: s, Lists: ls, Problems: append(s.Problems, ps...)}
+	var b strings.Builder
+	if !printKindHelp(&b, layout{}, sto, "journal-notes") {
+		t.Fatalf("no kind (problems %v)", sto.Problems)
+	}
+	out := b.String()
+	if strings.ContainsRune(out, '\u202e') {
+		t.Errorf("a bidirectional control reaches the output raw:\n%q", out)
+	}
+	if !strings.Contains(out, `\u202e`) {
+		t.Errorf("the control is not shown escaped:\n%s", out)
+	}
+}

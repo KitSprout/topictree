@@ -59,7 +59,7 @@ jobs:
       - run: go vet -tags upgradetest ./... && go test -race -tags upgradetest -count=1 -timeout 30m ./...
         working-directory: go
       # the rollback against a real 0.13.0, built from its tag; the step fails
-      # when the test is skipped
+      # when any of the three tests fails or is skipped
       - name: Rollback to a real 0.13.0
         run: |
           git fetch --depth=1 origin tag v0.13.0
@@ -68,8 +68,11 @@ jobs:
           git archive v0.13.0 go | tar -x -C "$scratch"
           sh "$scratch/go/build.sh" "$scratch/bin"
           cd go
+          set -o pipefail
           TT_TEST_013_BINARY="$scratch/bin/topictree-$(go env GOOS)-$(go env GOARCH)" go test -tags upgradetest -count=1 -run Real013 -v . | tee "$RUNNER_TEMP/real013.log"
-          grep -q -- '--- PASS: TestE2ERollbackReal013' "$RUNNER_TEMP/real013.log"
+          for t in TestE2ERollbackReal013 TestE2ERollbackReal013OneStore TestE2ERollbackReal013NamedStore; do
+            grep -q "^--- PASS: $t " "$RUNNER_TEMP/real013.log" || { echo "$t did not pass" >&2; exit 1; }
+          done
 
   # the case runner's own checks (tests/cases-selftest.sh), on small cases
   # they make in a temporary folder

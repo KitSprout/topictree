@@ -26,9 +26,10 @@ var backupNow = func() time.Time {
 	return now.Local()
 }
 
-// backupName matches the folder names this command makes. Anything else in
-// the backups folder is not its own and is never counted or removed.
-var backupNamePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-\d{6}(-\d+)?$`)
+// backupName matches the folder names this command makes: the stamp alone, or
+// with -2 to -999 when several are made in one second. Anything else in the
+// backups folder is not its own and is never counted or removed.
+var backupNamePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}-\d{6}(-([2-9]|[1-9]\d{1,2}))?$`)
 
 type backupNameMatcher struct{}
 
