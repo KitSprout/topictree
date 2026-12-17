@@ -502,10 +502,14 @@ func TestE2ERollbackReal013(t *testing.T) {
 	if out, code := m.run(m.prog, nil, "setup", "claude"); code != 0 {
 		t.Fatalf("setup claude gave %d:\n%s", code, out)
 	}
+	blockHooks(t, work, main)
 	out, code := m.run(m.prog, nil, "upgrade", "--version", old)
-	if code != 0 {
-		t.Fatalf("the rollback to %s gave %d:\n%s", old, code, out)
+	if code != 1 {
+		t.Fatalf("the rollback to %s, which cannot give the hooks their program, gave %d, want 1:\n%s", old, code, out)
 	}
+	lines := printedInitLines(t, out, 2)
+	unblockHooks(t, work, main)
+	m.repairLinesRun(real013, lines)
 	if b, _ := os.ReadFile(m.prog); string(b) != string(data) {
 		t.Error("the program file is not the 0.13.x program")
 	}
@@ -526,7 +530,6 @@ func TestE2ERollbackReal013(t *testing.T) {
 			t.Errorf("%s's hooks run %q", d, s)
 		}
 	}
-	m.repairLinesRun(real013, storeEntry{name: "work", dir: work}, storeEntry{name: "main", dir: main})
 }
 
 // the rollback to 0.13.x of a machine with one store, store main, which the
@@ -550,10 +553,17 @@ func TestE2ERollbackReal013OneStore(t *testing.T) {
 	m.rel.set(old, data)
 	m.install("0.14.1")
 	main := m.store("main")
-	if out, code := m.run(m.prog, nil, "upgrade", "--version", old); code != 0 {
-		t.Fatalf("the rollback to %s gave %d:\n%s", old, code, out)
+	blockHooks(t, main)
+	out, code := m.run(m.prog, nil, "upgrade", "--version", old)
+	if code != 1 {
+		t.Fatalf("the rollback to %s, which cannot give the hooks their program, gave %d, want 1:\n%s", old, code, out)
 	}
-	m.repairLinesRun(real013, storeEntry{name: "main", dir: main})
+	lines := printedInitLines(t, out, 1)
+	unblockHooks(t, main)
+	m.repairLinesRun(real013, lines)
+	if st := m.stamp(main); !strings.HasPrefix(st, old+" ") {
+		t.Errorf("after the repair line, %s's hooks run %q", main, st)
+	}
 }
 
 // the rollback to 0.13.x of a machine whose only store is a named one, and of
@@ -578,33 +588,83 @@ func TestE2ERollbackReal013NamedStore(t *testing.T) {
 	m.rel.set(old, data)
 	m.install("0.14.1")
 	work := m.store("work")
-	if out, code := m.run(m.prog, nil, "upgrade", "--version", old); code != 0 {
-		t.Fatalf("the rollback to %s gave %d:\n%s", old, code, out)
+	blockHooks(t, work)
+	out, code := m.run(m.prog, nil, "upgrade", "--version", old)
+	if code != 1 {
+		t.Fatalf("the rollback to %s, which cannot give the hooks their program, gave %d, want 1:\n%s", old, code, out)
 	}
-	s := storeEntry{name: "work", dir: work}
-	m.repairLinesRun(real013, s)
+	lines := printedInitLines(t, out, 1)
+	unblockHooks(t, work)
+	m.repairLinesRun(real013, lines)
+	if st := m.stamp(work); !strings.HasPrefix(st, old+" ") {
+		t.Errorf("after the repair line, %s's hooks run %q", work, st)
+	}
 	putTestFile(t, filepath.Join(work, "topictree.yaml"), "format: 3\nowners: [owner@example.com]\nname: renamed\n")
 	m.git("-C", work, "add", "topictree.yaml")
 	m.git("-C", work, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "--no-verify", "-m", "rename")
 	m.git("-C", work, "push", "-q", "--no-verify", "origin", "dev")
-	if out, code := m.run(m.prog, nil, "init", "--dir", work, "--host", "nas"); code == 0 {
-		t.Errorf("init --dir of a store whose topictree.yaml names another store gave 0, want a refusal:\n%s", out)
+	if out, code := m.run(m.prog, nil, "init", "--dir", work, "--host", "nas"); code != 1 || !strings.Contains(out, "is saved on this machine as store work") || !strings.Contains(out, "take it off first (topictree deinit --store work)") {
+		t.Errorf("init --dir of a store whose topictree.yaml names another store gave %d, want the refusal with exit 1:\n%s", code, out)
 	}
-	m.repairLinesRun(real013, s)
+	m.repairLinesRun(real013, lines)
+}
+
+// blockHooks puts a folder where the program a store's hooks run belongs, so
+// that giving the hooks their program fails and the rollback prints the init
+// line that does it.
+func blockHooks(t *testing.T, dirs ...string) {
+	t.Helper()
+	for _, d := range dirs {
+		p := filepath.Join(d, ".git", "topictree", binaryName())
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(p, "in-the-way"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func unblockHooks(t *testing.T, dirs ...string) {
+	t.Helper()
+	for _, d := range dirs {
+		if err := os.RemoveAll(filepath.Join(d, ".git", "topictree", binaryName())); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+var reRollbackInitLine = regexp.MustCompile(`topictree init (?:--store \S+|--dir \S+) --host [A-Za-z0-9._-]+`)
+
+// printedInitLines takes from the rollback's output the init lines it names
+// for the stores whose hooks it could not refresh, one per store.
+func printedInitLines(t *testing.T, out string, want int) []string {
+	t.Helper()
+	var lines []string
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(l, "Store ") && strings.Contains(l, "could not give its hooks") {
+			if m := reRollbackInitLine.FindString(l); m != "" {
+				lines = append(lines, m)
+			}
+		}
+	}
+	if len(lines) != want {
+		t.Fatalf("the rollback printed %d init line(s), want %d:\n%s", len(lines), want, out)
+	}
+	return lines
 }
 
 // repairLinesRun runs, with the 0.13.x program installed on the machine, the
-// init the rollback names for each of the machine's stores; each must exit 0.
-func (m *e2eMachine) repairLinesRun(real013 string, stores ...storeEntry) {
+// init lines the rollback printed; each must exit 0.
+func (m *e2eMachine) repairLinesRun(real013 string, lines []string) {
 	m.t.Helper()
-	for _, s := range stores {
-		line := rollbackInitLine(s, len(stores))
+	for _, line := range lines {
 		f := strings.Fields(line)
 		if len(f) < 2 || f[0] != "topictree" {
 			m.t.Fatalf("the repair line is %q", line)
 		}
 		if out, code := m.run(m.prog, nil, f[1:]...); code != 0 {
-			m.t.Errorf("%s gave %d with %d store(s) on the machine (0.13.x binary %s):\n%s", line, code, len(stores), real013, out)
+			m.t.Errorf("%s gave %d with %d store(s) on the machine (0.13.x binary %s):\n%s", line, code, len(lines), real013, out)
 		}
 	}
 }
