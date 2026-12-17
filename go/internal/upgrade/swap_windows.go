@@ -47,7 +47,7 @@ func Swap(staged, target string) (aside string, err error) {
 		if _, err := os.Lstat(name); err == nil {
 			// left by an earlier upgrade: remove it if nothing holds it open; a
 			// file of that name that is no copy of the program is the user's
-			if !isOldProgram(name) || os.Remove(name) != nil {
+			if !IsOldProgram(name) || os.Remove(name) != nil {
 				continue
 			}
 		}

@@ -12939,7 +12939,7 @@ skill_install.go: bytes encoding/json errors fmt io/fs maps os path path/filepat
 skill_templates.go: bytes fmt os path/filepath strings topictree/internal/atomicfile
 skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
 source.go: fmt golang.org/x/text/unicode/norm os path slices sort strconv strings time topictree/internal/gitrun
-stalelink.go: bytes errors fmt io io/fs os topictree/internal/upgrade
+stalelink.go: errors fmt io/fs os topictree/internal/upgrade
 stateneeds.go: fmt strings
 stdin.go: fmt os time
 stdin_other.go: os
