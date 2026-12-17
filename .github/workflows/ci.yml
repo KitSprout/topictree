@@ -73,6 +73,23 @@ jobs:
           for t in TestE2ERollbackReal013 TestE2ERollbackReal013OneStore TestE2ERollbackReal013NamedStore; do
             grep -q "^--- PASS: $t " "$RUNNER_TEMP/real013.log" || { echo "$t did not pass" >&2; exit 1; }
           done
+      # the upgrade from a real 0.14.0 to a build of this source and back, the
+      # 0.14.0 program built from its tag; the step fails when either test
+      # fails or is skipped
+      - name: Upgrade from and back to a real 0.14.0
+        run: |
+          git fetch --depth=1 origin tag v0.14.0
+          scratch="$RUNNER_TEMP/topictree-0.14.0"
+          mkdir -p "$scratch/bin"
+          git archive v0.14.0 go | tar -x -C "$scratch"
+          sum=$(sh "$scratch/go/build.sh" --sum)
+          (cd "$scratch/go" && CGO_ENABLED=0 go build -mod=vendor -buildvcs=false -trimpath -tags upgradetest -ldflags "-X main.srcsum=$sum" -o "$scratch/bin/topictree" .)
+          cd go
+          set -o pipefail
+          TT_TEST_014_BINARY="$scratch/bin/topictree" go test -tags upgradetest -count=1 -run Real014 -v . | tee "$RUNNER_TEMP/real014.log"
+          for t in TestE2EUpgradeReal014 TestE2ERollbackToReal014; do
+            grep -q "^--- PASS: $t " "$RUNNER_TEMP/real014.log" || { echo "$t did not pass" >&2; exit 1; }
+          done
 
   # the case runner's own checks (tests/cases-selftest.sh), on small cases
   # they make in a temporary folder
