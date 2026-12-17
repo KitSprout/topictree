@@ -657,7 +657,9 @@ func unblockHooks(t *testing.T, dirs ...string) {
 	}
 }
 
-var reRollbackInitLine = regexp.MustCompile(`topictree init (?:--store \S+|--dir \S+) --host [A-Za-z0-9._-]+`)
+// reRollbackInitLine takes the whole command a "Store ..." line names, up to
+// the words that end the line.
+var reRollbackInitLine = regexp.MustCompile(`; (topictree init .+) does it\.$`)
 
 // printedInitLines takes from the rollback's output the init lines it names
 // for the stores whose hooks it could not refresh, one per store.
@@ -666,8 +668,8 @@ func printedInitLines(t *testing.T, out string, want int) []string {
 	var lines []string
 	for _, l := range strings.Split(out, "\n") {
 		if strings.HasPrefix(l, "Store ") && strings.Contains(l, "could not give its hooks") {
-			if m := reRollbackInitLine.FindString(l); m != "" {
-				lines = append(lines, m)
+			if m := reRollbackInitLine.FindStringSubmatch(l); m != nil {
+				lines = append(lines, m[1])
 			}
 		}
 	}
