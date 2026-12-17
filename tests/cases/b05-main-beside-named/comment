@@ -1,0 +1,1 @@
+init --dir of a store named work on a machine whose one store is store main saves both, and says that the machine has no primary store yet.

@@ -1,0 +1,1 @@
+A saved store work whose topictree.yaml is no longer valid YAML gives no name: init --store work refuses, naming the problem, before anything changes; it does not take the store for store main and rename its section, and the ttw link stays with no ttm made.

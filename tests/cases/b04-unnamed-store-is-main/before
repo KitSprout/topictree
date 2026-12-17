@@ -1,0 +1,10 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+mkdir -p "$XDG_CONFIG_HOME/topictree"
+printf '# TopicTree'"'"'s settings for this user on this machine (topictree init --dir writes store_dir).\nstore_dir=%s\n' "$1" >"$XDG_CONFIG_HOME/topictree/config"
+cp "$XDG_CONFIG_HOME/topictree/config" "$R/config-old"
+# the tt link a 0.13.x init made: to the binary the tests' launcher runs
+case $(uname -s) in Linux) os=linux ;; Darwin) os=darwin ;; *) os=windows ;; esac
+case $(uname -m) in x86_64 | amd64) arch=amd64 ;; *) arch=arm64 ;; esac
+ext=
+[ "$os" = windows ] && ext=.exe
+ln -s "$(cd "$(dirname "$TT")/../.." && pwd)/bin/topictree-$os-$arch$ext" "$TT_TEST_LINK_DIR/tt$ext"

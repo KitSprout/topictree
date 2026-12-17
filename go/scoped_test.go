@@ -1309,3 +1309,29 @@ func TestScopedRecordWriteIsTheWhole(t *testing.T) {
 	}
 	t.Logf("%d record writes tried, %d refused, %d repeating one; kinds %v", checked, refused, repeated, vs.tried)
 }
+
+// stateNames lists the store's states of the categories given.
+func stateNames(s *Settings, closed bool) []string {
+	var out []string
+	for _, sv := range s.States {
+		if isClosed(sv.Category) == closed {
+			out = append(out, sv.Value)
+		}
+	}
+	return out
+}
+
+// treeChanges lists the files that differ between two commits.
+func treeChanges(from, to string) ([]string, error) {
+	out, err := git("diff-tree", "-r", "-z", "--no-renames", "--name-only", from, to)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, p := range strings.Split(out, "\x00") {
+		if p != "" {
+			paths = append(paths, p)
+		}
+	}
+	return paths, nil
+}

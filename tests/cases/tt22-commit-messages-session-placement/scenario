@@ -1,0 +1,146 @@
+scenario_seed
+
+echo "== S22 commit messages by the convention; the session field; sync merges; init's rules; the placement warning; no downgrade"
+msg() { MSG=$(g "$1" log -1 --format=%B "${2:-HEAD}"); printf '%s\n' "$MSG" | sed "s/^/    [msg] /"; }
+mhas() { printf '%s\n' "$MSG" | grep -q -x -F -e "$1"; }
+git clone -q --bare -b main "$W/seed" "$W/c22.git"
+t ca init --host ca --remote "$W/c22.git" --branch main
+[ "$RC" = 0 ] && ! has "Permission rules" && ! has "Bash(topictree" && ok "S22a init prints no Claude Code rules (init --claude merges them)" || no "S22a ($RC)"
+SID=0123abcd
+tw "The study's shared printer." ca topic add printer --under office
+msg ca
+mhas "topic add printer: The study's shared printer" && mhas "Op: topic add" && mhas "Topic: printer" && mhas "Session: 0123abcd" && mhas "Written-by: topictree" && ok "S22b topic add: title, Op, Topic, Session, Written-by" || no "S22b"
+tw "$(DEC 'The printer keeps a static address.' '「固定位址」')" ca add decision --topic printer
+D1=$(idof)
+g ca config commit.cleanup strip
+tw "$(DEC 'The router reserves the printer address.' '「改用保留位址」')" ca add decision --topic printer --replaces "$D1"
+R2=$(relof)
+g ca config --unset commit.cleanup
+msg ca
+mhas "decide printer (replaces): The router reserves the printer address" && mhas "Replaces: $D1 The printer keeps a static address" && mhas "## Words" && mhas "「改用保留位址」" && mhas "Record: $R2" && mhas "Op: decide" && grep -q '^session: 0123abcd$' "$W/ca/$R2" && ok "S22c decide: the whole text with ## Words even under commit.cleanup=strip, Replaces with the old statement, Record, the session field" || no "S22c"
+tw "On the router's page." ca add task --title "Reserve an address for the printer on the router" --topic printer
+T1=$(idtask)
+tw "In its manual." ca add task --title "Find the router's reservation page" --topic printer --parent "$T1"
+T2=$(idtask)
+msg ca
+mhas "add task printer: Find the router's reservation page" && mhas "Op: add" && grep -q -x "parent: $T1" "$W/ca/tasks/"*" Find the router's reservation page.md" && ok "S22d add task with a parent" || no "S22d"
+tw "Half way there." ca update "$T1" --set state=waiting --set owner=owner
+msg ca
+mhas "$(printf '%s' "update task printer (waiting): Reserve an address for the printer on the router" | cut -c1-71)…" && mhas "Half way there." && mhas "Op: update" && ok "S22e update --set state=: the state in the title, cut at 72 characters" || no "S22e"
+tw "Looked at the router's manual." ca entry "$T1"
+msg ca
+mhas "entry task printer: Looked at the router's manual" && mhas "Op: entry" && ok "S22e2 an entry that sets no state has none in its title" || no "S22e2"
+tw "Reserved on the router." ca update "$T1" --set state=done
+msg ca
+mhas "close task printer: Reserve an address for the printer on the router" && mhas "Op: update" && ok "S22f closing a task names the task it closes" || no "S22f"
+tw "Not needed any more." ca update "$T2" --set state=dropped
+msg ca
+mhas "drop task printer: Find the router's reservation page" && mhas "Op: update" && ok "S22g a task set to dropped reads drop task" || no "S22g"
+tw "Moved the printer to the reserved address.
+The static setting kept failing after power cuts." ca add note --topic printer
+N1=$(idof)
+msg ca
+mhas "note printer: Moved the printer to the reserved address" && mhas "The static setting kept failing after power cuts." && mhas "Op: note" && ok "S22h note: the first line in the title, the whole text in the body" || no "S22h"
+tw "The reservation is on the router, not the access point." ca fix "$N1"
+msg ca
+mhas "fix printer: Moved the printer to the reserved address" && mhas "Corrects: $N1 Moved the printer to the reserved address" && mhas "Op: fix" && ok "S22i fix names the record it corrects" || no "S22i"
+tw "The study's laser printer." ca topic update printer
+msg ca
+mhas "topic update printer: The study's laser printer" && mhas "Op: topic update" && ok "S22j topic update" || no "S22j"
+mkdir -p "$W/ca/pages"
+printf '# Printer\n\n## What it is\nThe study printer.\n' >"$W/ca/pages/printer.md"
+t ca checkin pages/printer.md --why "First version."
+msg ca
+mhas "checkin pages/printer.md: First version" && mhas "Op: checkin" && mhas "Topic: printer" && [ "$(g ca show --name-only --format= HEAD | wc -l | tr -d ' ')" = 2 ] && ok "S22k checkin of a page: the why in the title; the page and its change record in one commit" || no "S22k"
+t ca topic rename printer office-printer
+msg ca
+mhas "topic rename printer -> office-printer" && mhas "Topic: printer" && mhas "Topic: office-printer" && mhas "Op: topic rename" && ok "S22l topic rename: both names in the title and as Topic lines" || no "S22l"
+rm "$W/ca/pages/office-printer.md"
+t ca checkin pages/office-printer.md --why "Folded into another page."
+confirm ca
+msg ca
+mhas "checkin pages/office-printer.md (removed): Folded into another page" && mhas "Op: checkin" && ok "S22m a removed page's commit says removed" || no "S22m"
+t ca log office-printer
+has "[session 0123abcd]" && ok "S22n topictree log shows the session" || no "S22n"
+SID=
+tw "Written outside a session." ca add note --topic office-printer
+R3=$(relof)
+msg ca
+! mhas "Session: 0123abcd" && ! printf '%s\n' "$MSG" | grep -q '^Session:' && ! grep -q '^session:' "$W/ca/$R3" && ok "S22o no session id: no session field and no Session line" || no "S22o"
+t cb init --host cb --remote "$W/c22.git" --branch main
+g cb remote set-url origin "$W/nowhere.git"
+tw "Written on cb while it was offline." cb add note --topic office-printer
+r1=$RC
+g cb remote set-url origin "$W/c22.git"
+tw "Written on ca meanwhile." ca add note --topic office-printer
+SID=0123abcd
+t cb sync
+SID=
+msg cb
+[ "$r1" = 3 ] && mhas "sync cb: merge 1 commit from origin/main" && mhas "- note office-printer: Written on ca meanwhile" && mhas "Op: sync" && mhas "Session: 0123abcd" && mhas "Written-by: topictree" && [ "$(g cb rev-parse HEAD)" = "$(git -C "$W/c22.git" rev-parse main)" ] && ok "S22p a sync that has to merge says how many commits came in, lists them, and names the session" || no "S22p ($r1 $RC)"
+DIE=after-place
+tw "An interrupted note." ca add note --topic office-printer
+DIE=
+t ca sync
+MSG=$(g ca log -1 --format=%B --grep="An interrupted note")
+mhas "note office-printer: An interrupted note" && mhas "Committed by a later topictree call; the call that wrote this record was interrupted." && mhas "Op: note" && ok "S22q a repaired write keeps its message and says a later call finished it" || no "S22q"
+tw "It belongs to the office as a whole." ca refile "$N1" --topic office --also home
+msg ca
+mhas "refile office: Moved the printer to the reserved address" && mhas "Refiles: $N1 Moved the printer to the reserved address" && mhas "Op: refile" && [ "$(printf '%s\n' "$MSG" | grep '^Topic: ' | tr '\n' ' ')" = "Topic: office Topic: home Topic: office-printer " ] && ok "S22r a refile: the topic it sets in the title, then its also: values and the topic it replaces as Topic lines" || no "S22r"
+GD=$(g cb rev-parse --absolute-git-dir)
+printf '9.9.9 0000 test\n' >"$GD/topictree/binary-version"
+printf '# a newer version wrote this shim\n' >>"$GD/hooks/pre-commit"
+t cb status
+grep -q 'a newer version wrote this shim' "$GD/hooks/pre-commit" && grep -q '^9.9.9 ' "$GD/topictree/binary-version" && ok "S22s an older call leaves a newer version's binary copy and hook shims alone" || no "S22s"
+has "the store folder's hooks run topictree 9.9.9" && ok "S22s2 topictree status says the store folder's hooks run another version" || no "S22s2"
+t cb init --host cb
+[ "$RC" = 0 ] && grep -q 'a newer version wrote this shim' "$GD/hooks/pre-commit" && grep -q "^$VER " "$GD/topictree/binary-version" && ok "S22s3 topictree init installs its own version over a newer one (a rollback on purpose), and leaves a hook file someone has added to as it is" || no "S22s3 ($RC)"
+printf '0.0.1 0000 test\n' >"$GD/topictree/binary-version"
+printf '# an older version wrote this shim\n' >>"$GD/hooks/pre-commit"
+t cb status
+grep -q 'an older version wrote this shim' "$GD/hooks/pre-commit" && grep -q "^$VER " "$GD/topictree/binary-version" && ok "S22t a call replaces an older version's binary copy and leaves the hook files as they are" || no "S22t"
+printf '# Office printer\n\n## What it is\nEdited by hand.\n' >"$W/ca/pages/office-printer.md"
+g ca add pages/office-printer.md
+g ca commit -q -m "a hand edit in the store folder"
+tw "After a hand commit." ca add note --topic office-printer
+[ "$RC" = 0 ] && [ "$(git -C "$W/c22.git" log -1 --format=%s main~1)" = "a hand edit in the store folder" ] &&
+	ok "S22u a hand commit in the store folder that passes the checks is pushed with the next write" || no "S22u ($RC)"
+# The placement warning, from the command itself in an agent's shell: the
+# working directory the call starts in, compared with the store folder.
+place22() { OUT=$(cd "$2" && CLAUDECODE=1 TT_STORE_DIR="$1" TT_STALE=999999 $TSH "$TT" topic list 2>&1 </dev/null); }
+mkdir -p "$W/place/ca.worktrees/x" "$W/place/other" "$W/ca-x"
+ln -s "$W/ca" "$W/place/link"
+place22 "$W/ca" "$W/ca/pages"
+has "WARNING (TopicTree)" && has "lies inside it" && ok "S22v an agent's call warns when its working directory lies inside the store folder" || no "S22v"
+place22 "$W/ca" "$W"
+has "WARNING (TopicTree)" && has "contains the store folder" && ok "S22w and when it contains the folder" || no "S22w"
+place22 "$W/ca" "$W/place/link"
+has "WARNING (TopicTree)" && ok "S22x a symbolic link to the folder is resolved first" || no "S22x"
+place22 "$W/ca" "$W/place/ca.worktrees/x"
+r1=$OUT
+place22 "$W/ca" "$W/ca-x"
+r2=$OUT
+OUT=$(cd "$W/ca/pages" && TT_STORE_DIR="$W/ca" TT_STALE=999999 $TSH "$TT" topic list 2>&1 </dev/null)
+case "$r1$r2$OUT" in *WARNING*) no "S22y" ;; *) ok "S22y no warning for a sibling, even one whose name starts with the folder's, nor outside an agent's shell" ;; esac
+tw "The front door keypad." cb topic add pin --under home
+tw "1234 is no longer the code; changed today." cb add note --topic pin
+r1=$RC
+msg cb
+[ "$r1" = 0 ] && mhas "note pin" && mhas "1234 is no longer the code; changed today." && ok "S22z a title that would fail the pattern check keeps only the operation and the topic, and the push goes through" || no "S22z ($r1)"
+git clone -q -b main "$W/c22.git" "$W/hand22"
+cfg hand22
+printf '# TopicTree data\n\nChanged by hand.\n' >"$W/hand22/README.md"
+g hand22 commit -q -am "pin: 1234 in a hand-made title"
+g cb config merge.log true
+g cb config merge.verifySignatures true
+g cb remote set-url origin "$W/nowhere.git"
+tw "Written on cb offline again." cb add note --topic pin
+g cb remote set-url origin "$W/c22.git"
+g hand22 push -q origin main
+t cb sync
+r1=$RC
+msg cb
+last=$(printf '%s\n' "$MSG" | sed '/^$/d' | tail -n 1)
+[ "$r1" = 0 ] && has "ALERT" && mhas "- (a title left out: it fails the pattern check)" && [ "$last" = "Written-by: topictree" ] && [ "$(g cb rev-parse HEAD)" = "$(git -C "$W/c22.git" rev-parse main)" ] && ok "S22z2 under merge.log and merge.verifySignatures, a merge leaves out an arriving title that fails the check, ends with its trailers, and pushes" || no "S22z2 ($r1)"
+g cb config --unset merge.log
+g cb config --unset merge.verifySignatures

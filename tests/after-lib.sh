@@ -63,6 +63,9 @@ tt() {
 		sh "$(dirname "$0")/../../bin/topictree" "$@"
 }
 
+# wait_for <path> (wait-for.sh, beside this file)
+. "$(dirname "$0")/../../wait-for.sh"
+
 # waiting <store folder>: how many proposals wait in the store folder.
 waiting() {
 	echo "proposals waiting: $(find "$1/.git/topictree/proposals" -type f 2>/dev/null | wc -l | tr -d ' ')"

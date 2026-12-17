@@ -1,0 +1,11 @@
+topictree: chat does not start in or around a store folder: <run>/two/talk lies inside the store folder <run>/two. Choose another dir in <run>/home/Library/Application Support/topictree/chat.yaml.
+exit: 1
+identity exit: 0
+folder = <run>/one
+folder = <run>/two
+topictree: chat does not start in or around a store folder: <run>/two/talk lies inside the store folder <run>/two. Choose another dir in <run>/home/Library/Application Support/topictree/chat.yaml.
+exit: 1
+topictree: chat does not start in or around a store folder: <run>/one/talk lies inside the store folder <run>/one. Choose another dir in <run>/home/Library/Application Support/topictree/chat.yaml.
+exit: 1
+topictree: chat does not start in or around a store folder: <run>/three/talk lies inside the store folder <run>/three. Choose another dir in <run>/home/Library/Application Support/topictree/chat.yaml.
+exit: 1

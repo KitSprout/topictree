@@ -1,0 +1,13 @@
+#!/bin/sh
+# git; appends one line with the arguments of every call to the file named by
+# TT_TEST_GIT_CALLS, then runs the real git
+self=$(cd "$(dirname "$0")" && pwd)
+real=
+IFS=:
+for d in $PATH; do
+	[ "$d" = "$self" ] && continue
+	[ -x "$d/git" ] && { real="$d/git"; break; }
+done
+unset IFS
+[ -n "${TT_TEST_GIT_CALLS:-}" ] && printf 'git %s\n' "$*" >> "$TT_TEST_GIT_CALLS"
+exec "$real" "$@"

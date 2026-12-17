@@ -29,15 +29,15 @@ func socketPair(t *testing.T) (in, other *os.File) {
 // stderr.
 func withStdin(t *testing.T, in *os.File, f func()) string {
 	t.Helper()
-	oldIn, oldErr, oldWait := os.Stdin, os.Stderr, stdinWait
+	oldIn, oldErr, oldWait := os.Stdin, std.err, stdinWait
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	os.Stdin, os.Stderr, stdinWait = in, w, 100*time.Millisecond
+	os.Stdin, std.err, stdinWait = in, w, 100*time.Millisecond
 	stdinSeen, silentNoted = nil, false
 	defer func() {
-		os.Stdin, os.Stderr, stdinWait = oldIn, oldErr, oldWait
+		os.Stdin, std.err, stdinWait = oldIn, oldErr, oldWait
 		stdinSeen = nil
 	}()
 	f()

@@ -1,0 +1,18 @@
+storage  Disks and pools.  [area]
+
+Decisions in force (1)
+  2026-11-21  Keep one pool for backups only.  [newer than the page]  20261121-090000-nas-0002
+
+Open tasks: none
+
+Pages to review: none
+
+Page <store>/pages/storage.md (checked in 2026-11-20, shown with an edit that is not checked in; since then 1 decision and 0 notes; the decisions above override it)
+
+# Storage
+> Read this page through topictree now storage: the decisions in force shown there override it.
+
+## What it is
+The disks and pools of the house.
+- The second pool sits in the bottom bay.
+Pages edited but not checked in: storage (an edit of yours is checked in with topictree checkin pages/<topic>.md --why '<one line>'; one that is not yours is left, and the user told).

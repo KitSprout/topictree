@@ -1,0 +1,12 @@
+#### stdout
+garden  The garden.  [area]
+
+Decisions in force: none
+
+Open tasks: none
+
+Pages to review: none
+#### stderr
+5 format problems in 5 files; topictree check lists them.
+#### say
+#### exit 0

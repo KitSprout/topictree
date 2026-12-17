@@ -1,0 +1,14 @@
+#### stdout
+sensor  Sensor boards.  [domain]
+
+Decisions in force (1)
+  2026-11-11  Sample the IMU at 200 Hz.  20261111-090001-nas-0001
+
+Open tasks (2)
+  2026-11-12  Solder the header  20261112-090002-nas-0002
+  2026-11-12  Wait for the boards  [owner: owner]  [waiting]  20261112-090003-nas-0003
+
+Pages to review: none
+#### stderr
+#### say
+#### exit 0

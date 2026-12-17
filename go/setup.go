@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"topictree/internal/userconf"
 )
 
 // Format 3's setup commands: topictree
@@ -33,26 +34,65 @@ func cmdSetup(args []string) {
 		} else if len(args) != 1 {
 			die("usage: %s", setupUsage)
 		}
-		stores := skillStores("")
-		copy := ""
-		if len(stores) == 0 || os.Getenv(storeDirEnv) != "" || callStore.given {
-			copy = copyPath()
-			if !isStoreFolder(copy) {
-				die("no TopicTree store folder at %s; run: topictree init --host <name> --remote <url> --branch <branch>", copy)
-			}
-			stores = skillStores(copy)
-		} else {
-			copy = stores[0].dir
-			if c := chooseStore(); c.err == "" {
-				copy = c.dir
-			}
+		setupClaude(mode)
+		if mode == "" {
+			sayUsageOff()
 		}
-		d := claudeConfigFolder("topictree setup claude", "Nothing changed.")
-		claudeSetup(d, stores, machineRules(copy), mode)
 	case len(args) == 1:
 		die("topictree setup does not take %s; usage: %s", args[0], setupUsage)
 	default:
 		die("usage: %s", setupUsage)
+	}
+}
+
+// setupClaude is topictree setup claude, with --check or --skills as mode
+// ("" for neither).
+func setupClaude(mode string) {
+	if mode == "--check" {
+		sayWouldConvert()
+	} else {
+		convertConfig()
+	}
+	stores := skillStores("")
+	copy := ""
+	if len(stores) == 0 || os.Getenv(storeDirEnv) != "" || callStore.given {
+		copy = copyPath()
+		if !isStoreFolder(copy) {
+			die("no TopicTree store folder at %s; run: topictree init --host <name> --remote <url> --branch <branch>", copy)
+		}
+		stores = skillStores(copy)
+	} else {
+		copy = stores[0].dir
+		if c := chooseStore(); c.err == "" {
+			copy = c.dir
+		}
+	}
+	d := claudeConfigFolder("topictree setup claude", "Nothing changed.")
+	claudeSetup(d, stores, machineRules(copy), mode)
+}
+
+// convertConfig brings an old-format config file to the sectioned format, as
+// setup claude and setup claude --skills do first; a failure is a note, and TopicTree
+// keeps reading the file as it is.
+func convertConfig() {
+	backup, err := userconf.Convert()
+	if err != nil {
+		say("note: could not convert %s: %v; TopicTree keeps reading it as it is.", userconf.Path(), err)
+		return
+	}
+	saidConverted(backup)
+}
+
+// sayWouldConvert is setup claude --check's word on an old-format config
+// file, which it leaves as it is: setup claude without --check converts it.
+// A file that would not convert safely is named by every run already.
+func sayWouldConvert() {
+	b, err := os.ReadFile(userconf.Path())
+	if err != nil || userconf.ConversionProblem() != "" {
+		return
+	}
+	if _, old := userconf.Parse(string(b)); old {
+		say("%s is in the format before 0.14.0; topictree setup claude without --check converts it to the sectioned format, keeping the file before in backups/.", userconf.Path())
 	}
 }
 
@@ -73,9 +113,9 @@ func claudeConfigFolder(again, nothing string) string {
 	return d
 }
 
-// nameKey is the config file's key of a Claude config folder's commit name:
-// the folder with its symbolic links resolved.
-func nameKey(d string) string { return "commit_name:" + realFolder(d) }
+// nameKey is the key of a Claude config folder's commit name in the config
+// file's [identity] section: the folder with its symbolic links resolved.
+func nameKey(d string) string { return realFolder(d) }
 
 // realFolder is a folder's path with its symbolic links resolved, or the path
 // as given when that cannot be done.
@@ -98,29 +138,29 @@ func keyable(d string) bool {
 // folder has one name. A saved path through a link is not
 // followed: a link may point elsewhere since. keys are every key that names
 // the folder, its own first; name is the first one's; none when nothing does.
-func nameOf(d string, cfg map[string]string) (keys []string, name string) {
+func nameOf(d string, f *userconf.File) (keys []string, name string) {
 	fi, err := os.Stat(d)
 	if err != nil || !fi.IsDir() {
 		return nil, ""
 	}
-	if n, ok := cfg[nameKey(d)]; ok {
+	if n := f.Get("identity", nameKey(d)); n != "" {
 		keys, name = []string{nameKey(d)}, n
 	}
 	var others []string
-	for k := range cfg {
-		if strings.HasPrefix(k, "commit_name:") && k != nameKey(d) {
+	for _, k := range f.Keys("identity") {
+		if k != nameKey(d) {
 			others = append(others, k)
 		}
 	}
 	sort.Strings(others)
 	for _, k := range others {
-		p := strings.TrimPrefix(k, "commit_name:")
+		p := k
 		if realFolder(p) != filepath.Clean(p) {
 			continue
 		}
 		if fj, err := os.Stat(p); err == nil && os.SameFile(fi, fj) {
 			if len(keys) == 0 {
-				name = cfg[k]
+				name = f.Get("identity", k)
 			}
 			keys = append(keys, k)
 		}
@@ -146,7 +186,7 @@ func sessionName() string {
 	if !keyable(realFolder(d)) {
 		return ""
 	}
-	if _, n := nameOf(d, readConfig()); reCommitName.MatchString(n) {
+	if _, n := nameOf(d, userconf.Load()); reCommitName.MatchString(n) {
 		return n
 	}
 	return ""
@@ -162,33 +202,21 @@ func cmdIdentity(args []string) {
 	}
 	switch {
 	case len(args) == 0:
-		if _, n := nameOf(d, readConfig()); n != "" {
+		if _, n := nameOf(d, userconf.Load()); n != "" {
 			say("Claude Code config folder %s: name %s (TopicTree's commits in its sessions: %s <%s@topictree.invalid>; an assistant's worktree commits: %s <%s@assistant.topictree.invalid>).", d, n, n, n, n, n)
 		} else {
 			say("Claude Code config folder %s: no name (TopicTree's commits in its sessions carry the store's author, else TopicTree <host>; an assistant's worktree commits carry assistant-<host>).", d)
 		}
 	case args[0] == "--remove":
-		var old string
-		err := withConfig(func() error {
-			cfg, err := readConfigStrict() // a file that cannot be read is no "no name"
-			if err != nil {
-				return err
-			}
-			var ks []string
-			ks, old = nameOf(d, cfg)
-			for _, k := range ks { // every spelling of the folder goes
-				if _, err := dropConfigLine(k); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
+		old, backup, err := removeIdentity(d)
 		switch {
 		case err != nil:
-			die("could not change %s: %v. Nothing changed.", configFile(), err)
+			die("could not change %s: %v. Nothing changed.%s", userconf.Path(), err, keptBackup(backup))
 		case old == "":
+			saidConverted(backup)
 			say("%s gives TopicTree no name; nothing changed.", d)
 		default:
+			saidConverted(backup)
 			say("Removed the name %s of %s; TopicTree's commits in its sessions carry the store's author, else TopicTree <host>, and an assistant's worktree commits assistant-<host>.", old, d)
 		}
 	default:
@@ -196,44 +224,65 @@ func cmdIdentity(args []string) {
 		if !reCommitName.MatchString(n) {
 			die("a commit name is 1 to 40 lowercase letters, digits and hyphens, starting with a letter (got '%s'). Nothing saved.", n)
 		}
-		var old string
-		same := false
-		err := withConfig(func() error {
-			cfg, err := readConfigStrict()
-			if err != nil {
-				return err
-			}
-			ks, o := nameOf(d, cfg)
-			old = o
-			if o == n && len(ks) == 1 && ks[0] == nameKey(d) {
-				same = true
-				return nil
-			}
-			// the name is written first, the other spellings go after, so that
-			// a failure leaves the folder named
-			if _, _, err := setConfigLine(nameKey(d), n); err != nil {
-				return err
-			}
-			for _, k := range ks {
-				if k != nameKey(d) {
-					if _, err := dropConfigLine(k); err != nil {
-						return err
-					}
-				}
-			}
-			return nil
-		})
+		old, same, backup, err := saveIdentity(d, n)
 		switch {
 		case err != nil:
-			die("could not save the name in %s: %v. Nothing saved.", configFile(), err)
+			die("could not save the name in %s: %v. Nothing saved.%s", userconf.Path(), err, keptBackup(backup))
 		case same:
+			saidConverted(backup)
 			say("%s already gives TopicTree the name %s; nothing changed.", d, n)
 			return
 		}
+		saidConverted(backup)
 		replacing := ""
 		if old != "" && old != n {
 			replacing = ", replacing " + old
 		}
-		say("Commits TopicTree makes in Claude Code sessions of %s carry the name %s (%s@topictree.invalid, and %s@assistant.topictree.invalid on an assistant's worktree commits)%s; saved in %s.", d, n, n, n, replacing, configFile())
+		say("Commits TopicTree makes in Claude Code sessions of %s carry the name %s (%s@topictree.invalid, and %s@assistant.topictree.invalid on an assistant's worktree commits)%s; saved in %s.", d, n, n, n, replacing, userconf.Path())
 	}
+}
+
+// keptBackup is the sentence a failure adds when a conversion's backup was
+// made before the write failed.
+func keptBackup(backup string) string {
+	if backup == "" {
+		return ""
+	}
+	return " The file before is kept at " + backup + "."
+}
+
+// removeIdentity drops every spelling of the folder's name from [identity];
+// old is the name that was there, "" when none.
+func removeIdentity(d string) (old, backup string, err error) {
+	backup, err = userconf.Update(func(f *userconf.File) error {
+		var ks []string
+		ks, old = nameOf(d, f)
+		for _, k := range ks {
+			f.Unset("identity", k)
+		}
+		return nil
+	})
+	return old, backup, err
+}
+
+// saveIdentity gives the folder the name n under its own key and drops the
+// other spellings; same says it already had exactly that, and nothing was
+// written.
+func saveIdentity(d, n string) (old string, same bool, backup string, err error) {
+	backup, err = userconf.Update(func(f *userconf.File) error {
+		ks, o := nameOf(d, f)
+		old = o
+		if o == n && len(ks) == 1 && ks[0] == nameKey(d) {
+			same = true
+			return nil
+		}
+		f.Set("identity", nameKey(d), n)
+		for _, k := range ks {
+			if k != nameKey(d) {
+				f.Unset("identity", k)
+			}
+		}
+		return nil
+	})
+	return old, same, backup, err
 }

@@ -1,0 +1,17 @@
+#### stdout
+loft  The loft, not yet placed.  [no home]
+
+Decisions in force: none
+
+Open tasks (2)
+  2026-11-09  Paint the loft  [recheck 2026-11-30, due]  [deferred]  20261109-090018-nas-0012
+  2026-11-09  Insulate the loft  [recheck 2026-11-20, due]  [deferred]  20261109-090019-nas-0013
+
+Pages to review: none
+
+(say)
+#### stderr
+5 format problems in 5 files; topictree check lists them.
+#### say
+Page none yet: write <store>/pages/loft.md in the shape topictree help checkin shows, then run topictree checkin pages/loft.md --why '<one line>'.
+#### exit 0

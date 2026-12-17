@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"topictree/internal/gitrun"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -775,28 +776,6 @@ func noRecords3() {
 	die("this store has no records folder, so it holds no records: give one a line in %s's paths ('records/': {kind: record}) and check it in with topictree checkin %s, which the user confirms. Nothing written.", settingsFile, settingsFile)
 }
 
-// namedPath says whether a path is one of the paths a command names, or lies
-// in a folder it names.
-func namedPath(p string, named []string) bool {
-	for _, n := range named {
-		n = strings.TrimSuffix(filepath.ToSlash(filepath.Clean(n)), "/")
-		if p == n || strings.HasPrefix(p, n+"/") {
-			return true
-		}
-	}
-	return false
-}
-
-// touchesList says whether a change touches a file of the lists folder.
-func touchesList(changes []nameStatus, s *Settings) bool {
-	for _, e := range changes {
-		if s.listPath(e.path) {
-			return true
-		}
-	}
-	return false
-}
-
 // stagedApartWorktree3 stops a worktree's commit, nothing staged or
 // committed, when a path it would stage holds a change staged by hand and a
 // newer one in the folder: staging the folder's version would drop it.
@@ -907,7 +886,7 @@ func (h *heldIndex3) prepare(paths []string, blobs map[string]string, mode func(
 			args = []string{"update-index", "--force-remove", "--", p}
 		}
 		if _, errOut, err := gitCmdEnv(0, nil, env, args...); err != nil {
-			return fmt.Errorf("git's index cannot take %s as this write commits it (%s): what is staged there stays as it is", p, firstLine(errOut, err))
+			return fmt.Errorf("git's index cannot take %s as this write commits it (%s): what is staged there stays as it is", p, gitrun.FirstLine(errOut, err))
 		}
 	}
 	return nil
@@ -993,6 +972,7 @@ func (h *heldIndex3) watch() {
 		h.mu.Lock()
 		h.drop()
 		h.mu.Unlock()
+		consoleBack() // the exit skips run()'s return, which would put the console back
 		os.Exit(exitOnSignal3(sig))
 	}()
 }

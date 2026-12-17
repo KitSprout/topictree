@@ -953,3 +953,12 @@ func TestHolders(t *testing.T) {
 		t.Errorf("an empty pair of braces is a placeholder without a name: %q", names)
 	}
 }
+
+// An alias used as the key `name` is no name and not store main: it is a bad
+// name, like an alias used as its value.
+func TestNameKeyAlias(t *testing.T) {
+	s := load(t, head3+folders3+"x: &k name\n*k: work\n")
+	if s.Name != "" || s.BadName != "*k" {
+		t.Errorf("Name %q BadName %q", s.Name, s.BadName)
+	}
+}

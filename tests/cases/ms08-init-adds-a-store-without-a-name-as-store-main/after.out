@@ -1,0 +1,9 @@
+[store "main"]
+folder = <run>/other
+command = ttm
+confirm_commands = on
+
+[store "personal"]
+folder = <store>
+command = ttp
+confirm_commands = on

@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+mkdir -p "$XDG_CONFIG_HOME/topictree"
+printf '[store "x"]\nfolder = %s\n\n[store "x"]\nfolder = %s\n' "$1" "$R/elsewhere" >"$XDG_CONFIG_HOME/topictree/config"

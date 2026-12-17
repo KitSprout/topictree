@@ -1,0 +1,12 @@
+#### stdout
+todo (1)
+topic home (1)
+  Q5  2026-11-20  Fix the door  20261120-090000-nas-0a01
+      [ ] Buy hinges  20261120-090000-nas-0a01/x/bc9b5bd1
+
+waiting (1)
+owner ann (1)
+  Q6  2026-11-22  home  Call the plumber  20261122-090000-nas-0a03
+#### stderr
+#### say
+#### exit 0

@@ -1,0 +1,1 @@
+usage log: off. To keep one on this machine, add usage = on under [log] in <run>/home/Library/Application Support/topictree/config; topictree usage shows what it holds.

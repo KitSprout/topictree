@@ -1,0 +1,16 @@
+proposal consumed
+proposed <checkin-id>
+Nothing is written yet: this change needs the user's confirmation (commands.yaml holds the store's commands).
+commands.yaml
+@@ line 4
+   sh: echo plain; touch ran; exit 3
++other:
++  about: Another command
++  sh: echo other
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm <checkin-id> 'commands.yaml
++other:
++  about: Another command
++  sh: echo other'
+If they decline: topictree discard <checkin-id>. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.
+exit 1

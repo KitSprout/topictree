@@ -1,0 +1,1 @@
+A store saved as store main whose topictree.yaml now names it home, with a hand-written [store "home"] that has no folder line: init --store main renames it and the folderless section is replaced, not refused; one [store "home"] is left, with the folder.

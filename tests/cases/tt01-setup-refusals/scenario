@@ -1,0 +1,21 @@
+scenario_seed
+
+echo "== S1 setup: no copy path, a relative path, a reserved host"
+OUT=$(env -u TT_STORE_DIR $TSH "$TT" status 2>&1 </dev/null)
+RC=$?
+show none
+[ "$RC" = 1 ] && has "topictree init --dir" && ok "S1a no store path: refused, names init --dir" || no "S1a"
+OUT=$(TT_STORE_DIR=rel/path $TSH "$TT" status 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 1 ] && has "absolute" && ok "S1b relative copy path refused" || no "S1b"
+OUT=$(env -u TT_STORE_DIR $TSH "$TT" now 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 1 ] && has "topictree init --dir" && ! has "STORE_DIR" && ok "S1c2 a read without a store path exits 1 and names how to set it" || no "S1c2"
+OUT=$(env -u TT_STORE_DIR TOPICTREE_STORE_DIR=rel/path $TSH "$TT" status 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 1 ] && ! has "TOPICTREE_STORE_DIR" && has "topictree init --dir" && ok "S1e the removed TOPICTREE_STORE_DIR is not read: with it alone, a call refuses as without any store path" || no "S1e"
+OUT=$(env -u TT_STORE_DIR TOPICTREE_COPY=rel/path $TSH "$TT" status 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 1 ] && ! has "TOPICTREE_COPY" && has "topictree init --dir" && ok "S1d the old TOPICTREE_COPY is not read: with it alone, a call refuses as without any store path" || no "S1d"
+t A init --host con --remote "$W/remote.git" --branch dev
+[ "$RC" = 1 ] && [ ! -d "$W/A" ] && ok "S1c reserved host name refused, nothing cloned" || no "S1c"

@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+remote_store work "$R/work.git"
+mkdir -p "$HOME/topictree/work"
+echo mine >"$HOME/topictree/work/notes.txt"

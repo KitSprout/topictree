@@ -134,13 +134,49 @@ func runCheckTest(t *testing.T, args ...string) (int, string) {
 		t.Fatal(err)
 	}
 	defer out.Close()
-	prev := os.Stdout
-	os.Stdout = out
-	defer func() { os.Stdout = prev }()
+	prev := std
+	std.out = out
+	defer func() { std = prev }()
 	code := run(append([]string{"check"}, args...))
 	b, err := os.ReadFile(out.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
 	return code, string(b)
+}
+
+func TestPrintProblemsClosing(t *testing.T) {
+	one := Problem{Path: "a.md", Line: 1, Msg: "m"}
+	stop := Problem{Path: "topictree.yaml", Line: 1, Msg: "s", Stops: true}
+	for _, tc := range []struct {
+		name    string
+		lines   []string
+		ps      []Problem
+		missing []string
+		want    string
+		n       int
+		more    bool
+	}{
+		{"clean", nil, nil, nil, "No problems.\n", 0, false},
+		{"clean with a missing list", nil, nil, []string{"lists/a.md"}, "No problems.\nnote: missing list files, each read as an empty list: lists/a.md.\n", 0, false},
+		{"problem before the count, note before the problem lines", []string{"L"}, []Problem{one}, []string{"lists/a.md"}, "note: missing list files, each read as an empty list: lists/a.md.\nL\n1 problem in 1 file.\n", 1, false},
+		{"settings stop writing: one closing line", []string{"L"}, []Problem{stop, one}, nil, "L\n2 problems in 2 files; writing commands stop until topictree.yaml is fixed.\n", 2, false},
+		{"bare count", []string{"L"}, []Problem{{Msg: "s"}}, nil, "L\n1 problem.\n", 1, false},
+		{"bare count with a stop", []string{"L"}, []Problem{{Msg: "s", Stops: true}}, nil, "L\n1 problem; writing commands stop until topictree.yaml is fixed.\n", 1, false},
+		{"for the store and in files", []string{"L"}, []Problem{{Msg: "s"}, one}, nil, "L\n1 problem for the store and 1 problem in 1 file.\n", 2, false},
+		{"for the store and in files with a stop", []string{"L"}, []Problem{{Msg: "s"}, stop}, nil, "L\n1 problem for the store and 1 problem in 1 file; writing commands stop until topictree.yaml is fixed.\n", 2, false},
+		{"in files, no stop", []string{"L"}, []Problem{one, one}, nil, "L\n2 problems in 1 file.\n", 2, false},
+		{"note together with a stop", []string{"L"}, []Problem{stop, one}, []string{"lists/a.md"}, "note: missing list files, each read as an empty list: lists/a.md.\nL\n2 problems in 2 files; writing commands stop until topictree.yaml is fixed.\n", 2, false},
+		{"clean, findings follow: no verdict", nil, nil, nil, "", 0, true},
+		{"clean with a missing list, findings follow: the note stays", nil, nil, []string{"lists/a.md"}, "note: missing list files, each read as an empty list: lists/a.md.\n", 0, true},
+		{"a problem, findings follow: the count stays", []string{"L"}, []Problem{one}, nil, "L\n1 problem in 1 file.\n", 1, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var b strings.Builder
+			n := printProblems(&b, tc.lines, tc.ps, tc.missing, tc.more)
+			if n != tc.n || b.String() != tc.want {
+				t.Fatalf("got %d, %q; want %d, %q", n, b.String(), tc.n, tc.want)
+			}
+		})
+	}
 }

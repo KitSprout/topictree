@@ -1,0 +1,7 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+remote_store work "$R/work.git"
+register_store "$1"
+sh "$TT" init --host nas --remote "$R/work.git" --branch main >/dev/null 2>&1
+c="$XDG_CONFIG_HOME/topictree/config"
+sed 's/^confirm_commands = on$/confirm_commands = off/' "$c" >"$c.tmp" && mv "$c.tmp" "$c"
+rm -rf "$HOME/topictree/work"

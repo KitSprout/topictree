@@ -1,3 +1,3 @@
-note: the description has no disclosure line; an assistant ends it with "🤖 Written by an AI assistant (the assistant product's name, such as Claude Code)." (or "Written with").
+note: the description has no disclosure line; an assistant ends it with one line, 🤖 Written by an AI assistant (Name). or 🤖 Written with an AI assistant (Name)., with Name replaced by the assistant product's own name, such as Claude Code.
 https://gitlab.example.com/owner/store/-/merge_requests/7
 Opened a merge request of topictree/20261116-093000-nas-0000 into dev. The user reviews and merges it; topictree never merges. After the merge, the next topictree sync brings the change in and drops this store folder's branch.

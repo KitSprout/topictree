@@ -1,0 +1,2 @@
+cp "$(dirname "$0")/commands.yaml" "$1/"
+printf 'name: home\n' >>"$1/topictree.yaml"

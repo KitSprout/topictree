@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+mkdir -p "$XDG_CONFIG_HOME/topictree"
+printf '[log]\nusage = off\nstore.x=%s\ncmd.x=ttx\n' "$1" >"$XDG_CONFIG_HOME/topictree/config"

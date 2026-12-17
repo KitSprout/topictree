@@ -1,0 +1,3 @@
+plain:
+  about: Run, then exit 3
+  sh: echo plain; touch ran; exit 3

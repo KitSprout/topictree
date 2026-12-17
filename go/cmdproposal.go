@@ -56,6 +56,10 @@ func (s *State) loadCommandProposal(id string) *commandProposal {
 	if err != nil {
 		return nil
 	}
+	return parseCommandProposal(id, b)
+}
+
+func parseCommandProposal(id string, b []byte) *commandProposal {
 	var p commandProposal
 	if err := gob.NewDecoder(bytes.NewReader(b)).Decode(&p); err != nil || p.ID != id || !reCmdWord.MatchString(p.Word) {
 		return nil
@@ -182,11 +186,24 @@ func proposeCommand(c *userCommand, l launch, args []string, v commandVersion, r
 		}
 	}
 
-	fmt.Fprintf(os.Stderr, "topictree: proposed %s\n", p.ID)
-	fmt.Fprintf(os.Stderr, "topictree: %s: %s\n", p.Word, strconv.QuoteToASCII(p.About))
-	fmt.Fprintf(os.Stderr, "topictree: %s\n", p.reasonText())
-	fmt.Fprintln(os.Stderr, text)
-	fmt.Fprintln(os.Stderr, confirmLine(p.ID, text))
+	fmt.Fprintf(std.err, "topictree: proposed %s\n", p.ID)
+	fmt.Fprintf(std.err, "topictree: %s: %s\n", p.Word, strconv.QuoteToASCII(p.About))
+	fmt.Fprintf(std.err, "topictree: %s\n", p.reasonText())
+	fmt.Fprintln(std.err, text)
+	if c.Source == "repository" { // confirming a local command records nothing
+		fmt.Fprintln(std.err, commandConfirmCovers(p.Word, c.Ask))
+	}
+	fmt.Fprintln(std.err, confirmLine(p.ID, text))
+}
+
+// commandConfirmCovers says what confirming a repository command covers, in two
+// texts: with and without ask: true in its definition. It is
+// printed outside the confirmation text, which keeps its line and byte limits.
+func commandConfirmCovers(word string, ask bool) string {
+	if ask {
+		return "topictree: confirming runs " + word + " with these arguments only; ask: true in its definition proposes every assistant or job call."
+	}
+	return "topictree: confirming approves this version of " + word + " for any arguments, not only these; to have every assistant or job call proposed, give its definition ask: true."
 }
 
 const oldCommandProposal = "command proposal %s uses an old format; ask the assistant to run it again"
@@ -256,9 +273,10 @@ func confirmCommand(id, text string) int {
 	p := claimCommand(id, text)
 	code, err := startLaunch(p.Launch, p.Depth+1, p.By, p.Session)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "topictree: command proposal %s consumed, did not start: %v\n", id, err)
+		fmt.Fprintf(std.err, "topictree: command proposal %s consumed, did not start: %v\n", id, err)
 		return 127
 	}
+	facts.userExit = true
 	return code
 }
 

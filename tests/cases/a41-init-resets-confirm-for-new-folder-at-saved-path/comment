@@ -1,0 +1,1 @@
+init --store on a saved store whose folder is gone clones it again at the saved path (no --dir): the folder held no store before the run, so its section is written fresh, confirm_commands = on, the short command kept, and the old off is said.

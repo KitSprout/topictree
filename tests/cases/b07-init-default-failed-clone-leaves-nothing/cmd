@@ -1,0 +1,7 @@
+init
+--host
+nas
+--remote
+<run>/missing.git
+--branch
+main

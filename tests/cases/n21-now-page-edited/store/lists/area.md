@@ -1,0 +1,1 @@
+- storage: Disks and pools.

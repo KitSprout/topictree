@@ -1,0 +1,4 @@
+mkdir -p "$1/notes"
+printf 'A hand note.\n' >"$1/notes/hand.md"
+git -C "$1" add notes/hand.md
+git -C "$1" -c user.name=Owner -c user.email=owner@example.com commit -q -m "notes: a hand note"

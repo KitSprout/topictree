@@ -1,8 +1,9 @@
 name: CI
 
 'on':
+  # Also pull requests into a version's integration branch (feat/<name>).
   pull_request:
-    branches: [main]
+    branches: [main, 'feat/**']
   push:
     branches: [main]
 
@@ -14,21 +15,70 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # timeout-minutes: a job that runs go test gets more than go test's own
+  # -timeout 30m, so that a hung test is reported by Go itself; the others get
+  # about three times their longest recent green run, at least 10, so that a
+  # job that hangs (a scenario's background job that never ends, which the
+  # case runner waits for) stops there.
   unit:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27.5'
           cache-dependency-path: go/go.sum
+      # go/vendor is part of the source the binaries are built from: it must be
+      # what the modules in go.mod and go.sum hold. The modules are downloaded
+      # (the runner has the network), checked against go.sum, vendored again
+      # into a scratch folder and compared; any difference fails the job.
+      - name: Check go/vendor against the modules
+        run: |
+          go mod download
+          go mod verify
+          go mod vendor -o "$RUNNER_TEMP/vendor-check"
+          diff -r vendor "$RUNNER_TEMP/vendor-check"
+        working-directory: go
       - run: go vet ./...
         working-directory: go
       - run: go test -race -timeout 30m ./...
         working-directory: go
 
-  script:
+  # the same tests once more with the upgrade tests' hooks, which release
+  # builds never hold; a job of its own so that it runs beside the plain pass
+  unit-tagged:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: go/go.sum
+      - run: go vet -tags upgradetest ./... && go test -race -tags upgradetest -count=1 -timeout 30m ./...
+        working-directory: go
+      # the rollback against a real 0.13.0, built from its tag; the step fails
+      # when any of the three tests fails or is skipped
+      - name: Rollback to a real 0.13.0
+        run: |
+          git fetch --depth=1 origin tag v0.13.0
+          scratch="$RUNNER_TEMP/topictree-0.13.0"
+          mkdir -p "$scratch"
+          git archive v0.13.0 go | tar -x -C "$scratch"
+          sh "$scratch/go/build.sh" "$scratch/bin"
+          cd go
+          set -o pipefail
+          TT_TEST_013_BINARY="$scratch/bin/topictree-$(go env GOOS)-$(go env GOARCH)" go test -tags upgradetest -count=1 -run Real013 -v . | tee "$RUNNER_TEMP/real013.log"
+          for t in TestE2ERollbackReal013 TestE2ERollbackReal013OneStore TestE2ERollbackReal013NamedStore; do
+            grep -q "^--- PASS: $t " "$RUNNER_TEMP/real013.log" || { echo "$t did not pass" >&2; exit 1; }
+          done
+
+  # the case runner's own checks (tests/cases-selftest.sh), on small cases
+  # they make in a temporary folder
+  selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -36,10 +86,11 @@ jobs:
           go-version: '1.27.5'
           cache-dependency-path: go/go.sum
       - run: sh go/build.sh bin
-      - run: sh tests/test.sh
+      - run: sh tests/cases-selftest.sh
 
   windows:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -48,11 +99,15 @@ jobs:
           cache-dependency-path: go/go.sum
       - run: go vet ./...
         working-directory: go
-      - run: go test -count=1 -timeout 5m -run '^TestChatWindowsChild$' ./...
+      - run: go test -count=1 -timeout 30m ./...
+        working-directory: go
+      # the upgrade tests with their test hooks only, not the whole suite twice
+      - run: go vet -tags upgradetest ./... && go test -tags upgradetest -count=1 -timeout 30m -run 'Upgrade|E2E|Swap|Stage|Finish|Rollback|Downgrade|UnderTag|RefreshBinaryAt' ./...
         working-directory: go
 
   cases:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -70,6 +125,8 @@ jobs:
           LC_ALL: C
           RUNBASE: ${{ runner.temp }}/topictree-cases
           SHARD: ${{ matrix.shard }}
+          # every tool the scenario cases use is here: none of their checks may skip
+          SCENARIO_NO_SKIP: '1'
         run: |
           mkdir -p "$RUNBASE"
           set --

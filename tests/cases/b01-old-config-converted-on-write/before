@@ -1,0 +1,18 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+mkdir -p "$R/claude" "$XDG_CONFIG_HOME/topictree"
+cat >"$XDG_CONFIG_HOME/topictree/config" <<END
+# TopicTree's settings for this user on this machine (topictree init --dir writes store_dir).
+# the user's own note
+store_dir=$1
+store.work=$R/work
+cmd.work=ttw
+primary=work
+commit_name:$R/other-claude=Other Name
+gh=/opt/tools/gh
+gh_config=$R/gh-config
+glab=/opt/tools/glab
+glab_config=$R/glab-config
+glab_create=--allow-write
+foo=bar
+END
+cp "$XDG_CONFIG_HOME/topictree/config" "$R/config-old"

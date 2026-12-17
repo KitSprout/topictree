@@ -1,0 +1,1 @@
+init run again on a store that saved its short command ttm, whose link is missing while another program called ttm is on the PATH, keeps the saved word: it makes no link, says so in a note, and goes on.

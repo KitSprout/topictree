@@ -1,0 +1,24 @@
+#### stdout
+waiting (2)
+owner partner (1)
+  2026-11-16  pump  Wait for the part  20261116-090007-nas-0007
+      blocked by 20261116-090006-nas-0006 (closed)
+      [ ] Measure the box  20261116-090007-nas-0007#^size
+blocked by an open item (1)
+  2026-11-18  pump  Wait for the defrost  20261118-090010-nas-000a
+      blocked by 20261117-090008-nas-0008
+
+monitoring (2)
+  2026-11-17  pump  Watch the defrost  [owner: owner]  [recheck 2026-12-01, due]  20261117-090008-nas-0008
+    2026-11-17  pump  Watch the drain  [recheck 2026-12-20]  20261117-090009-nas-0009
+
+deferred (1)
+recheck due (1)
+  2026-11-18  pump  Repaint the casing  [owner: owner]  [recheck 2026-11-25, due]  20261118-090011-nas-000b
+
+review (2)
+  2026-11-19  pump  Review the settings  [owner: partner]  20261119-090012-nas-000c
+    2026-11-19  pump  Review the timer  20261119-090013-nas-000d
+#### stderr
+#### say
+#### exit 0

@@ -1,0 +1,1 @@
+On a machine with two stores, help prints a command it names as written: help never goes through the store-option rewriting, so no --store is put into "To push them, run topictree sync." The help page ends with sync's own footer and the setup footer, each led by its commands.

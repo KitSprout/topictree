@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"topictree/internal/gitrun"
+	"topictree/internal/userconf"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -32,13 +34,18 @@ const chatExample = "dir: ~/notes\nrun: [claude]"
 // chatRemovedVars are the variables that describe the TopicTree call they
 // are set in. Inherited into the session they would make every topictree call
 // there think it runs in that call (refuse confirm as nested, work in a fixed
-// store, mark its commits as TopicTree's own and confirmed), so the program
+// store, mark its commits as TopicTree's own and confirmed, keep no usage
+// line, keep a debug log the user asked for one call only), so the program
 // does not get them; the user's own settings (TOPICTREE_LOCK_WAIT,
-// TOPICTREE_GH…, TOPICTREE_GLAB…) stay.
+// TOPICTREE_GH…, TOPICTREE_GLAB…) stay. Git's location variables
+// (gitrun.LocationEnv) are dropped as well, by chatRemoved: inherited, they
+// would point the session's git at the repository of this call instead of the
+// one its folder is in. The user's other git settings (GIT_SSH_COMMAND,
+// GIT_EDITOR) stay.
 var chatRemovedVars = []string{
 	commandDepthVar, commandByVar, "TOPICTREE_COMMAND", "TOPICTREE_COMMAND_FILE",
 	commandStoreVar, commandStoreDirVar, storeDirEnv, ownCommitVar, confirmedVar,
-	pushCheckedVar, commitCheckedVar, checkLocalCommandsEnv,
+	pushCheckedVar, commitCheckedVar, checkLocalCommandsEnv, internalVar, debugVar,
 }
 
 const chatRemovedPrefix = "TT_COMMAND_PROPOSAL_"
@@ -68,7 +75,7 @@ func cmdChat(argv0 string, args []string) int {
 
 // chatFailed prints why chat did not start and gives its exit status.
 func chatFailed(err error) int {
-	fmt.Fprintln(os.Stderr, "topictree: "+err.Error())
+	fmt.Fprintln(std.err, "topictree: "+err.Error())
 	return 1
 }
 
@@ -146,7 +153,7 @@ func chatRefusal() error {
 
 // chatConfigPath is chat.yaml's path, beside TopicTree's config file.
 func chatConfigPath() (string, error) {
-	f := configFile()
+	f := userconf.Path()
 	if f == "" {
 		return "", fmt.Errorf("the system names no user config folder (HOME, or on Windows %%AppData%%, is not set), so chat has no %s to read", chatFile)
 	}
@@ -237,7 +244,9 @@ func readChatConfig(path string) (dir string, run []string, err error) {
 	return dir, run, nil
 }
 
-// chatEnv is the environment chat passes on: env without chatRemovedVars.
+// chatEnv is the environment chat passes on: env without chatRemovedVars, the
+// chatRemovedPrefix names and git's location variables (gitrun.LocationEnv), so the
+// session's git finds its repository from its folder.
 func chatEnv(env []string) []string {
 	var out []string
 	for _, kv := range env {
@@ -256,6 +265,11 @@ func chatRemoved(name string) bool {
 			return true
 		}
 	}
+	for _, v := range gitrun.LocationEnv {
+		if chatSameName(name, v) {
+			return true
+		}
+	}
 	return len(name) >= len(chatRemovedPrefix) && chatSameName(name[:len(chatRemovedPrefix)], chatRemovedPrefix)
 }
 
@@ -268,21 +282,19 @@ func chatSameName(a, b string) bool {
 	return a == b
 }
 
-// chatStores are the store folders chat keeps away from: every store of the
-// config file, read strictly (a file that cannot be read refuses), and the
-// folders the store variables name.
+// chatStores are the store folders chat keeps away from: every folder the
+// config file names for a store (both of a store refused for two, a store_dir
+// kept beside a different store main), read strictly (a file that cannot be
+// read refuses), and the folders the store variables name.
 func chatStores(argv0 string) ([]string, error) {
 	_ = argv0 // a short command's store is one of the config file's
 	var out []string
-	if configFile() != "" {
-		ls, err := configLines()
+	if userconf.Path() != "" {
+		f, err := userconf.LoadStrict()
 		if err != nil {
-			return nil, fmt.Errorf("cannot read %s, which chat needs to keep away from this machine's store folders. Make it readable.", configFile())
+			return nil, fmt.Errorf("cannot read %s, which chat needs to keep away from this machine's store folders. Make it readable.", userconf.Path())
 		}
-		stores, _ := registryOf(ls)
-		for _, s := range stores {
-			out = append(out, s.dir)
-		}
+		out = append(out, f.Folders()...)
 	}
 	for _, v := range []string{storeDirEnv, commandStoreDirVar} {
 		if d := os.Getenv(v); d != "" {

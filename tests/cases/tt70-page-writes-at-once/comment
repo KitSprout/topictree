@@ -1,0 +1,1 @@
+Page writes at the same moment on the shared store write, in one copy and from two machines: entries, new pages, one section, one day's page, and a hand edit against another machine's checkbox; each ends with every write on the remote.

@@ -1,0 +1,1 @@
+init without --dir on an empty remote with --name: the topictree.yaml it writes gives that name, and the store folder is ~/topictree/<that name>, saved as that store.

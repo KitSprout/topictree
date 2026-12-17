@@ -1,0 +1,1 @@
+init with a remote and no --dir, run from another store's folder: the default placement clones anew at the saved path of a store whose folder is gone, so confirm_commands is written on again and said, whatever the working folder holds.

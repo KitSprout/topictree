@@ -3,13 +3,16 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"topictree/internal/atomicfile"
 )
 
 type installedSkill struct {
@@ -56,10 +59,32 @@ func (s installedSkill) legacyFiles(name string) []string {
 }
 
 func priorSkills(root string) map[string]skillSourceRecord {
+	out, _ := priorSkillsChecked(root)
+	return out
+}
+
+// priorSkillsChecked is priorSkills that also reports the first file it could
+// not read for a reason other than being absent; what it did read is returned
+// either way.
+func priorSkillsChecked(root string) (map[string]skillSourceRecord, error) {
 	out := make(map[string]skillSourceRecord)
-	if b, err := readSkillFile(root, sharedSkill+"/"+skillSources); err == nil {
+	var first error
+	note := func(err error) {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) && first == nil {
+			first = err
+		}
+	}
+	b, err := readSkillFile(root, sharedSkill+"/"+skillSources)
+	note(err)
+	if err == nil {
 		var recorded map[string]skillSourceRecord
-		if json.Unmarshal(b, &recorded) == nil {
+		jerr := json.Unmarshal(b, &recorded)
+		if jerr == nil && recorded == nil {
+			jerr = errors.New("it holds no object") // JSON null
+		}
+		if jerr != nil {
+			note(fmt.Errorf("%s is not a valid skill record: %w", filepath.Join(root, sharedSkill, skillSources), jerr))
+		} else {
 			for name, r := range recorded {
 				if skillFolderName(name) {
 					out[name] = r
@@ -67,20 +92,37 @@ func priorSkills(root string) map[string]skillSourceRecord {
 			}
 		}
 	}
+	// A link or special file at a folder's own record counts as absent, as
+	// setup treats it; only a real read error is reported.
+	plain := func(rel string) bool {
+		fi, err := os.Lstat(filepath.Join(root, filepath.FromSlash(rel)))
+		return err != nil || fi.Mode().IsRegular()
+	}
 	entries, _ := os.ReadDir(root)
 	for _, e := range entries {
 		n := e.Name()
 		if n == sharedSkill || !e.IsDir() || !skillFolderName(n) {
 			continue
 		}
-		if b, err := readSkillFile(root, n+"/"+skillSources); err == nil {
+		if !plain(n + "/" + skillSources) {
+			continue
+		}
+		b, err := readSkillFile(root, n+"/"+skillSources)
+		note(err)
+		if err == nil {
 			var r skillSourceRecord
-			if json.Unmarshal(b, &r) == nil && r.Store != "" && r.Sources != nil && inspectInstalledSkill(root, n).ours {
-				out[n] = r
+			if json.Unmarshal(b, &r) == nil && r.Store != "" && r.Sources != nil {
+				if plain(n + "/VERSION") {
+					_, verr := readSkillFile(root, n+"/VERSION")
+					note(verr)
+				}
+				if inspectInstalledSkill(root, n).ours {
+					out[n] = r
+				}
 			}
 		}
 	}
-	return out
+	return out, first
 }
 
 func sameSkill(root string, p *skillPlan, current skillSourceRecord) bool {
@@ -334,7 +376,7 @@ func updateSkills(d string, plan skillLayout, check bool) error {
 		b := skillSourcesText(next)
 		if old, err := readSkillFile(root, sharedSkill+"/"+skillSources); err != nil || string(old) != string(b) {
 			if !check {
-				if err := writeAtomic(file, b, 0o644); err != nil {
+				if err := atomicfile.Write(file, b, 0o644); err != nil {
 					return err
 				}
 			}
@@ -761,19 +803,27 @@ func printPermissionEntries(entries []string) {
 	}
 }
 
-// skillStatus compares source and installed hashes without rendering any skill.
+// skillStatus supplies the JSON notices in their original order.
 func skillStatus(copy string) []string {
+	var lines []string
+	collectSkillStatus(copy, false, func(_ statusKind, notices ...string) {
+		lines = append(lines, notices...)
+	})
+	return lines
+}
+
+// collectSkillStatus compares source and installed hashes without rendering any skill.
+func collectSkillStatus(copy string, includeUnread bool, add func(statusKind, ...string)) {
 	d := claudeDir()
 	hasClaude := d != "" && isDir(d)
 	stores := skillStores(copy)
-	var lines []string
 	var plan skillLayout
 	var err error
 	if hasClaude {
 		plan, err = planSkills(stores)
 		if root, rootErr := skillPath(d, "skills", true); rootErr == nil {
 			if state := inspectInstalledSkill(root, sharedSkill); state.pinned {
-				lines = append(lines, protectedSkillMessages(root, sharedSkill, state, plan.stores)...)
+				add(protectedSkillStatusKind(state), protectedSkillMessages(root, sharedSkill, state, plan.stores)...)
 			}
 		}
 	} else {
@@ -789,17 +839,36 @@ func skillStatus(copy string) []string {
 		}
 		for _, name := range templates {
 			t, err := s.readTemplate(name)
-			if err == nil && (t.version == "" || versionLess(version, t.version)) {
+			if err != nil {
+				if includeUnread {
+					add(statusWaiting, t.path+": unknown")
+				}
+			} else if t.version == "" || versionLess(version, t.version) {
 				if notice := t.notice(s.templateOpt(len(stores) > 1)); notice != "" {
-					lines = append(lines, notice)
+					add(templateStatusKind(t), notice)
 				}
 			}
 		}
 	}
 	if hasClaude && (err != nil || skillsDiffer(d, plan)) {
-		lines = append(lines, "Claude Code: skills differ from the store files or this binary; run topictree setup claude.")
+		add(statusWaiting, "Claude Code: skills differ from the store files or this binary; run topictree setup claude.")
 	}
-	return lines
+}
+
+// Protected skills that were pinned or put there by someone else need setup.
+func protectedSkillStatusKind(s installedSkill) statusKind {
+	if s.pinned || !s.ours {
+		return statusWaiting
+	}
+	return statusInforming
+}
+
+// An absent marker or missing base needs a rebase. A newer base only informs.
+func templateStatusKind(t templateCopy) statusKind {
+	if t.version != "" && versionLess(version, t.version) {
+		return statusInforming
+	}
+	return statusWaiting
 }
 
 // removeStoreSkills runs under Claude Code's setup lock, which also protects
@@ -847,7 +916,7 @@ func removeStoreSkills(d, store, storeName string, last bool) {
 	shared := inspectInstalledSkill(root, sharedSkill)
 	if changed && shared.exists && !shared.protected() && prior[sharedSkill].Files != nil {
 		path := filepath.Join(root, sharedSkill, skillSources)
-		if err := writeAtomic(path, skillSourcesText(prior), 0o644); err != nil {
+		if err := atomicfile.Write(path, skillSourcesText(prior), 0o644); err != nil {
 			say("Claude Code: could not update %s: %v.", path, err)
 		}
 	}

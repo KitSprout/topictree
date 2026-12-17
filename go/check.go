@@ -10,8 +10,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
+	"time"
+
+	"topictree/internal/gitrun"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -94,7 +98,7 @@ func addsSettings(before, after source) bool {
 // would check the format against cannot be used: the format waits, and the
 // rules that need no settings are checked all the same.
 func warnSettings(why string) {
-	fmt.Fprintf(os.Stderr, "%s: warning: %s The format is not checked until it is fixed (topictree check lists the problems); leaks, add-only records, plain files and conflict markers still are.\n", warnPrefix, why)
+	fmt.Fprintf(std.err, "%s: warning: %s The format is not checked until it is fixed (topictree check lists the problems); leaks, add-only records, plain files and conflict markers still are.\n", warnPrefix, why)
 }
 
 // rawOwners reads the owners a topictree.yaml names, whatever else it holds:
@@ -885,16 +889,6 @@ func formatBreakText(p Problem) string {
 	return "the change brings a format problem: " + strings.TrimSuffix(p.plain(), ".")
 }
 
-// formatBreak says which format problem the change introduces: the first
-// problem the store holds after it that it did not hold before.
-func (ch *change) formatBreak() error {
-	bad := ch.formatBreaks(nil)
-	if len(bad) == 0 {
-		return nil
-	}
-	return fmt.Errorf("%s", first(bad, "topictree check --staged lists every problem of what is staged"))
-}
-
 // first is a check's first problem, with how many more there are and where
 // they are listed.
 func first(problems []string, where string) string {
@@ -954,20 +948,26 @@ func stagedAuthor() string {
 		}
 		return mailOf(out)
 	}
+	skip := append(append([]string{}, gitrun.LocationEnv...), "GIT_EXEC_PATH")
 	var env []string
 	for _, kv := range callerEnv {
 		k, _, _ := strings.Cut(kv, "=")
-		switch k {
-		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-			"GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_PREFIX", "GIT_EXEC_PATH":
+		if slices.ContainsFunc(skip, func(n string) bool { return gitrun.SameName(k, n) }) {
 			continue
 		}
 		env = append(env, kv)
 	}
-	args := append(append([]string{}, wtArgs...), "var", "GIT_AUTHOR_IDENT")
+	args := append([]string{"-c", "core.fsmonitor=false"}, wtArgs...)
+	args = append(args, "var", "GIT_AUTHOR_IDENT")
 	cmd := exec.Command("git", args...)
-	cmd.Env = append(env, "GIT_TERMINAL_PROMPT=0", "LC_ALL=C", "LANGUAGE=C")
+	cmd.Env = internalEnv(append(env, "GIT_TERMINAL_PROMPT=0", "LC_ALL=C", "LANGUAGE=C"))
+	start := time.Now()
 	out, err := cmd.Output()
+	var errOut string
+	if ee, ok := err.(*exec.ExitError); ok {
+		errOut = string(ee.Stderr)
+	}
+	observeGit(args, start, err, errOut)
 	if err != nil {
 		return ""
 	}
@@ -1226,19 +1226,17 @@ func broughtBy(c string) (*brought, error) {
 	return b, nil
 }
 
-// commitCheck checks one commit's message and what it brings in, as an
-// object: before the store folder's push (push), or as part of a worktree's branch.
-// Whose it is is told by owners alone, since a commit carries no shell.
-// The user's commit is refused for a leak and a deleted topictree.yaml only;
-// an agent's also for a rule it breaks, a refused route, a protected section,
-// on the configured branch a pr route, and before the store folder's push a format
-// problem it introduces. A repair and a restore pass on their measurable
-// conditions. For a merge, only what comes from none of its parents is checked.
-func commitCheck(c string, push bool) error { return commitCheckIn(c, push, false) }
-
-// commitCheckIn is commitCheck; whole says that what the commits bring to
-// the remote's head is compared afterwards, so this commit's format problems
-// are not looked for on their own.
+// commitCheckIn checks one commit's message and what it brings in, as an
+// object: before the store folder's push (push), or as part of a worktree's
+// branch. Whose it is is told by owners alone, since a commit carries no
+// shell. The user's commit is refused for a leak and a deleted topictree.yaml
+// only; an agent's also for a rule it breaks, a refused route, a protected
+// section, on the configured branch a pr route, and before the store folder's
+// push a format problem it introduces. A repair and a restore pass on their
+// measurable conditions. For a merge, only what comes from none of its
+// parents is checked. whole says that what the commits bring to the remote's
+// head is compared afterwards, so this commit's format problems are not
+// looked for on their own.
 func commitCheckIn(c string, push, whole bool) error {
 	ci := commitsRead[c]
 	if ci == nil {

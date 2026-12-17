@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "form": "topic",
+  "sync_stop": null,
+  "pages_edited": [],
+  "alias": null,
+  "topic": {
+    "name": "wifi-mesh",
+    "description": "Wi-Fi mesh coverage at home.",
+    "closed": false,
+    "retired": false,
+    "level": null,
+    "under": "network",
+    "no_home": false,
+    "no_home_value": null,
+    "also": [],
+    "names": [],
+    "was": [
+      "wifi"
+    ]
+  },
+  "conflicts": [],
+  "decisions": [],
+  "open_tasks": {
+    "count": 1,
+    "records": [],
+    "pages": [
+      {
+        "item": {
+          "id": "20261113-090000-mac-c005",
+          "id_stable": true,
+          "part": "page",
+          "kind": "task",
+          "path": "tasks/2026-11-13 Measure the signal in the office.md",
+          "parent_id": null,
+          "fingerprint": null,
+          "anchor": null,
+          "time": null,
+          "date": "2026-11-13",
+          "topic": "wifi-mesh",
+          "also": [],
+          "detail": null,
+          "under": null,
+          "related": null,
+          "names": null,
+          "slug": null,
+          "from": null,
+          "op": null,
+          "state": "todo",
+          "state_category": "open",
+          "owner": [],
+          "recheck": null,
+          "blocked_by": null,
+          "ref": null,
+          "replaces": null,
+          "amends": null,
+          "allow": null,
+          "page": null,
+          "replaced_by": null,
+          "host": null,
+          "session": null,
+          "job": null,
+          "test": null,
+          "fields": {
+            "room": {
+              "state": "value",
+              "value": "office"
+            }
+          },
+          "inherited": [],
+          "problems": [],
+          "text": null,
+          "after_close": null,
+          "closing": null
+        },
+        "title": "Measure the signal in the office",
+        "serial": null,
+        "recheck_due": false,
+        "blocked_by_closed": false,
+        "boxes_only": false,
+        "open_boxes": [],
+        "children": [],
+        "match": {
+          "kind": "main",
+          "topic": "wifi-mesh"
+        }
+      }
+    ]
+  },
+  "reviews": [],
+  "page": {
+    "kind": "missing",
+    "path": "pages/wifi-mesh.md",
+    "error": null,
+    "error_path": null,
+    "template": true,
+    "checked_in": null,
+    "dirty": false,
+    "newer_decisions": null,
+    "newer_notes": null,
+    "text": null,
+    "marks": []
+  }
+}

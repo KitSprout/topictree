@@ -114,7 +114,8 @@ var ixAt = map[string]*ixStore{}
 // ixBuilds counts the indexes built from every file in this process.
 var ixBuilds int
 
-// ixNoted: the line that says the index was built is printed once.
+// ixNoted: the line that says the index was built is written once, to the
+// debug log only.
 var ixNoted bool
 
 // noIndex: TT_NO_INDEX turns the kept index off; the lookups are answered
@@ -278,10 +279,11 @@ func ixCommit(c string, s *Settings, ls *Lists) *ixStore {
 			return nil
 		}
 		ixBuilds++
+		facts.index = true
 		moved = true
 		if !ixNoted && st.gitDir != "" {
 			ixNoted = true
-			fmt.Fprintf(os.Stderr, "topictree: the store's index was built from every file (%s).\n", why)
+			debugLine("index", fmt.Sprintf("the store's index was built from every file (%s)", why))
 		}
 	}
 	x.commit = c
@@ -337,6 +339,9 @@ func moveTo(x *ixStore, changed []rawChange, s *Settings, ls *Lists) {
 
 // buildIndex reads every file of a commit for its facts.
 func buildIndex(dir, c string, s *Settings, ls *Lists) (*ixStore, error) {
+	if dir != "" { // the index file is built again; "" is a comparison in memory
+		defer debugPhase("index")()
+	}
 	t, err := treeSource(c)
 	if err != nil {
 		return nil, err

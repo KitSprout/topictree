@@ -1,0 +1,14 @@
+#### stdout
+nas-backup  Nightly backups of the NAS.  [under storage]
+
+Decisions in force: none
+
+Open tasks: none
+
+Pages to review: none
+
+(say)
+#### stderr
+#### say
+Page none yet: write <store>/pages/nas-backup.md in the shape topictree help checkin shows, then run topictree checkin pages/nas-backup.md --why '<one line>'.
+#### exit 0

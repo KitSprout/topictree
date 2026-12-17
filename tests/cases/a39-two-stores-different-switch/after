@@ -1,0 +1,9 @@
+set -eu
+. "$(dirname "$0")/../../stores-lib.sh"
+test -f "$R/work/ran"
+code=0
+PATH=/bin:/usr/bin CLAUDECODE=1 sh "$TT" plain --store home 2>"$R/home.err" || code=$?
+echo "store home: exit $code"
+test ! -e "$1/ran"
+sed -n '2,4p' "$R/home.err" | sed "s|$1|<store>|"
+config | sed "s|$1|<store>|; s|$R|<run>|"

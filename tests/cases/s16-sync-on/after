@@ -1,3 +1,7 @@
+set -eu
 TT="$(dirname "$0")/../../bin/topictree"
-TT_STORE_DIR="$1" sh "$TT" status | grep 'automatic sync'
-TT_STORE_DIR="$1" sh "$TT" sync on
+out=$(TT_STORE_DIR="$1" sh "$TT" status)
+if printf '%s\n' "$out" | grep '^automatic sync:'; then
+	exit 1
+fi
+TT_STORE_DIR="$1" sh "$TT" sync on | grep '^automatic sync is already on'

@@ -26,14 +26,15 @@ sha256() {
 }
 
 # The source the checksum covers: the module files, the patterns, the
-# assistant's texts built in (assistant/), every Go file that is not a test,
-# and the vendored modules as they are checked in.
+# assistant's texts built in (assistant/), every Go file that is not a test
+# (the internal/ packages' too), and the vendored modules as they are checked in.
 srcsum() {
 	(
 		cd "$here"
 		{
 			LC_ALL=C ls go.mod go.sum patterns.txt ./*.go | sed 's|^\./||' | grep -v '_test\.go$'
 			find assistant vendor -type f
+			find internal -type f -name '*.go' ! -name '*_test.go'
 		} | LC_ALL=C sort | while IFS= read -r f; do
 			printf '%s\n' "$f"
 			cat "$f"
@@ -53,6 +54,7 @@ odd=$(cd "$here" && {
 	find vendor ! -type d ! -type f
 	find . -maxdepth 1 \( -name '*.go' -o -name go.mod -o -name go.sum -o -name patterns.txt \) ! -type f
 	find assistant ! -type d ! -type f
+	find internal ! -type d ! -type f
 } | head -n 1)
 [ -z "$odd" ] || {
 	echo "build.sh: $odd is not a plain file; the source holds plain files only" >&2

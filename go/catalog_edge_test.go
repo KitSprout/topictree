@@ -344,9 +344,9 @@ func TestTotalsOfRefilesNumbersAndTests(t *testing.T) {
 	}
 }
 
-// What find prints of a record's text carries no control character, and the
-// line's summary is cut; a file's problems are shown up to a number, then
-// counted; a file larger than a record may be is not read.
+// Find preserves tabs and escapes other controls in record text. It cuts
+// the summary and limits how many problems it shows for a file. A file
+// larger than a record may be is not read.
 func TestOutputIsBounded(t *testing.T) {
 	long := strings.Repeat("word ", 100)
 	var keys strings.Builder
@@ -354,16 +354,17 @@ func TestOutputIsBounded(t *testing.T) {
 		keys.WriteString("extra" + string(rune('a'+i%26)) + string(rune('a'+i/26)) + ": x\n")
 	}
 	c := catalogOf(t, smallStore, map[string][3]string{
-		a1: {"note", "topic: storage", "Esc \x1b[31mred\x1b[0m and a tab\there. " + long + "\nSecond \x07 line.\n\nFourth."},
+		a1: {"note", "topic: storage", "Esc \x1b[31mred\x1b[0m and a tab\there. " + long + "\nSecond \x07\u202e line.\n\nFourth."},
 		a2: {"note", "topic: storage\n" + keys.String(), "Thirty keys the kind does not carry."},
 	}, map[string]string{"records/2026-11/10/20261110-090500-nas-00a6.md": "---\nid: x\n---\n" + strings.Repeat("x", maxRecordSize)})
-	line := itemLine(itemOf(c)("00a1"))
-	if strings.ContainsAny(line, "\x1b\x07") || !strings.HasSuffix(line, "…") || len([]rune(line)) > 300 || !strings.Contains(line, "Esc  [31mred [0m and a tab\there.") {
+	var b bytes.Buffer
+	c.printFindText(&b, c.Items[:1], nil, true)
+	line, _, _ := strings.Cut(b.String(), "\n")
+	const escaped = "Esc \\x1b[31mred\\x1b[0m and a tab\there."
+	if strings.ContainsAny(line, "\x1b\x07\u202e") || !strings.HasSuffix(line, "...  "+a1) || len([]rune(line)) > 300 || !strings.Contains(line, escaped) {
 		t.Errorf("line %q", line)
 	}
-	var b bytes.Buffer
-	printFindText(&b, c.Items[:1], nil, true)
-	if out := b.String(); strings.ContainsAny(out, "\x1b\x07") || !strings.Contains(out, "\n    Second   line.\n\n    Fourth.\n") {
+	if out := b.String(); strings.ContainsAny(out, "\x1b\x07\u202e") || !strings.Contains(out, "\n    "+escaped) || !strings.Contains(out, "\n    Second \\a\\u202e line.\n\n    Fourth.\n") {
 		t.Errorf("--text: %q", out)
 	}
 	shown := shownProblems(c.Problems)
@@ -388,6 +389,7 @@ func TestOutputIsBounded(t *testing.T) {
 // A folder that cannot be read is reported, not passed over. (Not run as
 // root, for whom every folder can be read.)
 func TestUnreadableFolder(t *testing.T) {
+	skipOnWindows(t, "a folder is made unreadable with mode 000")
 	if os.Geteuid() == 0 {
 		t.Skip("root reads every folder")
 	}

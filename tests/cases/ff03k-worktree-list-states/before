@@ -1,0 +1,4 @@
+set -e
+git -C "$1" worktree add -q --detach "$1.worktrees/desk"
+git -C "$1" worktree add -q -b nas/lamp "$1.worktrees/lamp"
+printf 'An edit.\n' >"$1.worktrees/lamp/uncommitted.txt"

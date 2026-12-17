@@ -1,0 +1,1 @@
+init on a saved store whose folder is gone, stopped once the new clone is set up (topictree.host) and before its section is saved: confirm_commands was set on before the folder was set up, so the old off is not honoured for the new folder, and init run again, now on a store folder, keeps it on.

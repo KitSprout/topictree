@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+ls -A "$HOME/topictree"
+echo "listed"
+config

@@ -1,0 +1,5 @@
+#### stdout
+No open tasks.
+#### stderr
+#### say
+#### exit 0

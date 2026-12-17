@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"topictree/internal/atomicfile"
 )
 
 func confirmedPath(storeDir string) string {
@@ -64,7 +65,7 @@ func confirmedAdd(storeDir, word string, v commandVersion) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("cannot write %s: %w", path, err)
 	}
-	if err := writeAtomic(path, []byte(data.String()), 0o600); err != nil {
+	if err := atomicfile.Write(path, []byte(data.String()), 0o600); err != nil {
 		return fmt.Errorf("cannot write %s: %w", path, err)
 	}
 	return nil

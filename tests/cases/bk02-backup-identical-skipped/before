@@ -1,0 +1,12 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+CONF="$XDG_CONFIG_HOME/topictree"
+mkdir -p "$CONF/logs" "$CLAUDE_CONFIG_DIR/skills/topictree" "$CLAUDE_CONFIG_DIR/skills/topictree-nas" "$CLAUDE_CONFIG_DIR/skills/other"
+echo "dir: ~/notes" >"$CONF/chat.yaml"
+echo "commands: {}" >"$CONF/commands.yaml"
+echo "a line" >"$CONF/logs/usage.log"
+echo "core" >"$CLAUDE_CONFIG_DIR/skills/topictree/SKILL.md"
+echo "{\"topictree\":{\"files\":{}},\"topictree-nas\":{\"files\":{}}}" >"$CLAUDE_CONFIG_DIR/skills/topictree/.sources"
+echo "store skill" >"$CLAUDE_CONFIG_DIR/skills/topictree-nas/SKILL.md"
+echo "someone else" >"$CLAUDE_CONFIG_DIR/skills/other/SKILL.md"
+sh "$TT" backup >/dev/null

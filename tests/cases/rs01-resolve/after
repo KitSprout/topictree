@@ -5,4 +5,5 @@ tail -n 1 "$1/pages/ups.md"
 tail -n 1 "$1/.git/topictree/aside/1/files/pages/ups.md"
 TT_ENV=
 tt "$1" status | grep -A 1 "^set aside"
-tt "$1" status | grep -c "^behind the remote"
+out=$(tt "$1" status) || exit $?
+printf '%s\n' "$out" | grep -c "^behind the remote" || :

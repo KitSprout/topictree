@@ -10,6 +10,9 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
+	"topictree/internal/userconf"
 )
 
 // topictree pr create | list | view: requests into the configured branch,
@@ -23,24 +26,24 @@ import (
 const cliLimit = 120 * time.Second
 
 // ghCommand finds gh and the environment to run it with. Where gh is, and its
-// config folder, come from TOPICTREE_GH and TOPICTREE_GH_CONFIG, else the keys
-// gh and gh_config in TopicTree's config file, which the user sets, else gh on
+// config folder, come from TOPICTREE_GH and TOPICTREE_GH_CONFIG, else gh and
+// gh_config in the [pr] section of TopicTree's config file, which the user sets, else gh on
 // the PATH: no topictree option chooses the program topictree runs.
 func ghCommand() (string, []string) {
-	p := cfg("TOPICTREE_GH", "gh")
+	p, from := userconf.Value("TOPICTREE_GH", "pr", "gh")
 	if p != "" {
 		if fi, err := os.Stat(p); err != nil || fi.IsDir() || !filepath.IsAbs(p) {
-			die("TOPICTREE_GH (%s) is not the absolute path of a program; the user sets it in the shell, or as gh in TopicTree's config file", p)
+			die("%s (%s) is not the absolute path of a program; the user sets TOPICTREE_GH in the shell, or [pr] gh in TopicTree's config file", from, p)
 		}
 	} else {
 		lp, err := exec.LookPath("gh")
 		if err != nil {
-			die("topictree pr needs GitHub's gh command, which is not on the PATH; the user can put it there, or set TOPICTREE_GH to its path (and TOPICTREE_GH_CONFIG to gh's config folder), or the keys gh and gh_config in TopicTree's config file")
+			die("topictree pr needs GitHub's gh command, which is not on the PATH; the user can put it there, or set TOPICTREE_GH to its path (and TOPICTREE_GH_CONFIG to gh's config folder), or [pr] gh and gh_config in TopicTree's config file (%s)", userconf.Path())
 		}
 		p = lp
 	}
-	env := append(cleanEnv(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1", "GH_PAGER=cat")
-	if c := cfg("TOPICTREE_GH_CONFIG", "gh_config"); c != "" {
+	env := append(hostToolEnv(cleanEnv()), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1", "GH_PAGER=cat")
+	if c := userconf.Get("TOPICTREE_GH_CONFIG", "pr", "gh_config"); c != "" {
 		env = append(env, "GH_CONFIG_DIR="+c)
 	}
 	return p, env
@@ -77,6 +80,12 @@ func plainURL(url string) string {
 
 var rePlainURL = regexp.MustCompile(`^(?i)(https?://)[^/@]*@`)
 
+// hostToolEnv adds to the environment of gh and glab, which run git
+// themselves, what keeps a core.fsmonitor program of the store from running.
+func hostToolEnv(base []string) []string {
+	return append(base, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.fsmonitor", "GIT_CONFIG_VALUE_0=false")
+}
+
 // glabDropped are the session's variables that are not passed on to the GitLab
 // CLI: each names another project or another remote than the store folder's own, and
 // the CLI is named no project. The variables that name a host or hold a login
@@ -86,24 +95,24 @@ var glabDropped = []string{"GITLAB_REPO=", "GITLAB_GROUP=", "GITLAB_HEAD_REPO=",
 
 // glabCommand finds glab, or the glab-compatible CLI the user set, and the
 // environment to run it with, as ghCommand does for gh: TOPICTREE_GLAB and
-// TOPICTREE_GLAB_CONFIG, else the keys glab and glab_config in TopicTree's
-// config file, else glab on the PATH.
+// TOPICTREE_GLAB_CONFIG, else glab and glab_config in the [pr] section of
+// TopicTree's config file, else glab on the PATH.
 func glabCommand() (string, []string) {
-	p := cfg("TOPICTREE_GLAB", "glab")
+	p, from := userconf.Value("TOPICTREE_GLAB", "pr", "glab")
 	if p != "" {
 		if fi, err := os.Stat(p); err != nil || fi.IsDir() || !filepath.IsAbs(p) {
-			die("TOPICTREE_GLAB (%s) is not the absolute path of a program; the user sets it in the shell, or as glab in TopicTree's config file", p)
+			die("%s (%s) is not the absolute path of a program; the user sets TOPICTREE_GLAB in the shell, or [pr] glab in TopicTree's config file", from, p)
 		}
 	} else {
 		lp, err := exec.LookPath("glab")
 		if err != nil {
-			die("topictree pr needs glab, or a glab-compatible command, in a store whose host setting is gitlab, and none is on the PATH; the user can put it there, or set TOPICTREE_GLAB to its path (and TOPICTREE_GLAB_CONFIG to its config folder), or the keys glab and glab_config in TopicTree's config file")
+			die("topictree pr needs glab, or a glab-compatible command, in a store whose host setting is gitlab, and none is on the PATH; the user can put it there, or set TOPICTREE_GLAB to its path (and TOPICTREE_GLAB_CONFIG to its config folder), or [pr] glab and glab_config in TopicTree's config file (%s)", userconf.Path())
 		}
 		p = lp
 	}
 	var env []string
 next:
-	for _, e := range cleanEnv() {
+	for _, e := range hostToolEnv(cleanEnv()) {
 		for _, d := range glabDropped {
 			if strings.HasPrefix(e, d) {
 				continue next
@@ -112,16 +121,16 @@ next:
 		env = append(env, e)
 	}
 	env = append(env, "GLAB_NO_PROMPT=1", "NO_COLOR=1", "GLAB_PAGER=cat", "GLAB_CHECK_UPDATE=false")
-	if c := cfg("TOPICTREE_GLAB_CONFIG", "glab_config"); c != "" {
+	if c := userconf.Get("TOPICTREE_GLAB_CONFIG", "pr", "glab_config"); c != "" {
 		env = append(env, "GLAB_CONFIG_DIR="+c)
 	}
 	return p, env
 }
 
 // glabCreateOptions are the extra options for the CLI's mr create that the
-// user set in TOPICTREE_GLAB_CREATE or the config file's glab_create, split at blanks and passed on as they are.
+// user set in TOPICTREE_GLAB_CREATE or the config file's [pr] glab_create, split at blanks and passed on as they are.
 func glabCreateOptions() []string {
-	return strings.Fields(cfg("TOPICTREE_GLAB_CREATE", "glab_create"))
+	return strings.Fields(userconf.Get("TOPICTREE_GLAB_CREATE", "pr", "glab_create"))
 }
 
 // hostTool is the program topictree pr runs for the store's host: gh in a
@@ -241,7 +250,7 @@ func (h *hostTool) call(both bool, args ...string) (string, error) {
 		if h.gitlab {
 			name = filepath.Base(p)
 		}
-		what := allLines(string(out)+" "+err.Error(), 400)
+		what := gitrun.AllLines(string(out)+" "+err.Error(), 400)
 		if ctx.Err() == context.DeadlineExceeded {
 			what = fmt.Sprintf("no answer within %d seconds (is its host reachable from here?)", int(cliLimit/time.Second))
 		}
@@ -367,7 +376,7 @@ func cmdPR(args []string) {
 			sayH("No open pull requests into %s.", st.branch)
 			return
 		}
-		fmt.Print(out)
+		fmt.Fprint(std.out, out)
 	case "view":
 		if len(args) != 2 || !reNumber.MatchString(args[1]) {
 			die("usage: topictree pr view <number>")
@@ -460,10 +469,10 @@ func prCreate(name string) {
 		body = hw("Merging this pull request leaves these values unlisted, where the pages hold them as before (its list files' changes):\n- ") + strings.Join(left, "\n- ") + "\n\n" + body
 	}
 	if !hasDisclosure(body) {
-		say("note: the description has no disclosure line; an assistant ends it with \"🤖 Written by an AI assistant (the assistant product's name, such as Claude Code).\" (or \"Written with\").")
+		say("note: the description has no disclosure line; an assistant ends it with one line, 🤖 Written by an AI assistant (Name). or 🤖 Written with an AI assistant (Name)., with Name replaced by the assistant product's own name, such as Claude Code.")
 	}
 	f := gitPath("topictree-pr-body")
-	if err := writeAtomic(f, []byte(body+"\n"), 0o644); err != nil {
+	if err := atomicfile.Write(f, []byte(body+"\n"), 0o644); err != nil {
 		die("cannot write the description: %v", err)
 	}
 	defer os.Remove(f)
@@ -486,7 +495,7 @@ func prView(n string) {
 	if err != nil {
 		die("%v", err)
 	}
-	fmt.Print(strings.TrimRight(out, "\n") + "\n")
+	fmt.Fprint(std.out, strings.TrimRight(out, "\n")+"\n")
 	// The branch the request goes into, as the tool says; the configured branch
 	// when it does not say, and then the verdict below says so.
 	into := st.branch

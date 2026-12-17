@@ -1,0 +1,1 @@
+TT_STORE_DIR="$1" sh "$(dirname "$0")/../../bin/topictree" worktree add desk >/dev/null

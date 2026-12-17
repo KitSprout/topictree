@@ -1,0 +1,6 @@
+#### stdout
+No open tasks.
+#### stderr
+4 format problems in 3 files; topictree check lists them.
+#### say
+#### exit 0

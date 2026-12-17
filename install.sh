@@ -9,8 +9,8 @@
 #
 # Options: --version <tag> (default: the latest Release), --dir <folder> (default:
 # $TOPICTREE_INSTALL_DIR, else ~/.local/bin), --from <folder> (local Release
-# files). Needs sha256sum or shasum, and curl or wget for downloads. On Windows
-# it runs in Git Bash and writes topictree.exe.
+# files). Needs sha256sum or shasum, and curl, or a wget that can be limited to
+# HTTPS, for downloads. On Windows it runs in Git Bash and writes topictree.exe.
 set -eu
 
 # Everything runs from main, called on the last line: a download cut short
@@ -89,15 +89,25 @@ main() {
 		# The test suite reads the files from a folder of its own.
 		base=${TT_DOWNLOAD_BASE:-$base}
 
-		# Only HTTPS, TLS 1.2 or later, as rustup asks of curl; the suite's folder is a file: URL.
+		# Only HTTPS, TLS 1.2 or later, with curl and with wget (as rustup asks of
+		# curl); the suite's folder is a file: URL, which only curl reads.
 		if command -v curl >/dev/null 2>&1; then
 			if [ -n "${TT_DOWNLOAD_BASE:-}" ]; then
-				fetch() { curl -fsSL -o "$2" "$1"; }
+				fetch() { curl --proto '=https,file' --tlsv1.2 -fsSL -o "$2" "$1"; }
 			else
 				fetch() { curl --proto '=https' --tlsv1.2 -fsSL -o "$2" "$1"; }
 			fi
 		elif command -v wget >/dev/null 2>&1; then
-			fetch() { wget -q -O "$2" "$1"; }
+			if wget --help 2>&1 | grep -q -- --https-only && wget --help 2>&1 | grep -q -- --secure-protocol; then
+				# --https-only limits only the links wget follows, not the address it is given.
+				case $base in
+				https://*) ;;
+				*) die "wget downloads only from an https:// address; install curl, or give an https:// address" ;;
+				esac
+				fetch() { wget --https-only --secure-protocol=TLSv1_2 -q -O "$2" "$1"; }
+			else
+				die "this wget cannot be limited to HTTPS with TLS 1.2 or later; install curl and run the installer again"
+			fi
 		else
 			die "neither curl nor wget is installed"
 		fi
@@ -110,8 +120,11 @@ main() {
 		die "neither sha256sum nor shasum is installed, so the download cannot be checked"
 	fi
 
-	tmp=$(mktemp -d 2>/dev/null || mktemp -d -t topictree)
-	trap 'rm -f "$tmp/$asset" "$tmp/SHA256SUMS"; rmdir "$tmp" 2>/dev/null || :' EXIT
+	tmp=$(mktemp -d "${TMPDIR:-/tmp}/topictree.XXXXXX" 2>/dev/null || mktemp -d -t topictree 2>/dev/null) ||
+		die "cannot make a temporary folder (TMPDIR=${TMPDIR:-/tmp})"
+	trap 'rm -f "$tmp/$asset" "$tmp/SHA256SUMS" "$tmp/claude-setup.err"; rmdir "$tmp" 2>/dev/null || :' EXIT
+	# A killed install removes its folder too: dash runs no EXIT trap on a signal.
+	trap 'exit 1' HUP INT TERM
 
 	if [ -n "$from" ]; then
 		say "Reading $asset and SHA256SUMS from $from …"
@@ -133,8 +146,13 @@ main() {
 	mv -f "$dir/.$name.new.$$" "$dir/$name" || die "cannot put $name in $dir"
 	say "Installed $dir/$name: $("$dir/$name" version 2>/dev/null | head -n 1)"
 	skill_status=0
-	skill_output=$("$dir/$name" setup claude --skills 2>"$tmp/claude-setup.err" </dev/null) || skill_status=$?
-	[ -z "$skill_output" ] || say "$skill_output"
+	cdir=${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}
+	if [ ! -d "$cdir" ]; then
+		say "Claude Code not found ($cdir does not exist); Claude Code skill setup skipped. Run topictree setup claude after installing it (and after topictree init on a new machine)."
+	else
+		skill_output=$("$dir/$name" setup claude --skills 2>"$tmp/claude-setup.err" </dev/null) || skill_status=$?
+		[ -z "$skill_output" ] || say "$skill_output"
+	fi
 	if [ "$skill_status" -ne 0 ]; then
 		say "Claude Code skill setup did not finish. Run topictree setup claude once Claude Code and the store are ready."
 	elif [ -s "$tmp/claude-setup.err" ]; then

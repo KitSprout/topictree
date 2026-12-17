@@ -583,7 +583,7 @@ func cmdSettings(args []string) {
 	if len(args) > 0 {
 		die("settings takes no arguments; see topictree help")
 	}
-	printKinds(os.Stdout, openRead())
+	printKinds(std.out, openRead())
 }
 
 // What each built-in folder kind makes a folder, for settings.
@@ -604,81 +604,91 @@ var folderKindLine = map[string]string{
 }
 
 // printFolders prints format 3's paths entries: for each, its kind, write
-// mode and route, and where each comes from (the entry itself, one above it,
-// or a default), then the built-in folder kinds the store does not use, with
+// mode and route, and the entry a value comes from when inherited. It then
+// prints the built-in folder kinds the store does not use, with
 // the line that would give each its folder.
-func printFolders(w io.Writer, s *Settings) {
-	from := func(at, here, dflt string) string {
-		switch at {
-		case "":
-			return " (" + dflt + ")"
-		case here:
-			return ""
+func printFolders(w io.Writer, l layout, s *Settings) {
+	from := func(at, here string) string {
+		if at != "" && at != here {
+			return " (from " + at + ")"
 		}
-		return " (from " + at + ")"
+		return ""
 	}
-	var names, texts []string
+	rows := [][]string{{"folder", "kind", "write", "route"}}
+	var details []string
 	for _, p := range s.Paths {
-		if p.Closed {
-			names = append(names, p.Path)
-			texts = append(texts, "not applied: it has a problem (topictree check), so nothing under it is read")
-			continue
-		}
 		r := s.rules3(p.Path)
-		names = append(names, p.Path)
-		switch {
-		case r.Closed:
-			// under an entry with a problem: nothing read, every write refused
-			texts = append(texts, "not read: it lies under "+r.KindAt+", which has a problem (topictree check)")
-			continue
-		case p.Path == settingsFile:
-			texts = append(texts, "TopicTree's own settings: every change is a proposal the user confirms, or the user's own commit")
+		if p.Closed || r.Closed {
+			rows = append(rows, []string{p.Path, "unknown", "unknown", "refused"})
+			if p.Closed {
+				details = append(details, "not applied: it has a problem (topictree check), so nothing under it is read")
+			} else {
+				details = append(details, "not read: it lies under "+r.KindAt+", which has a problem (topictree check)")
+			}
 			continue
 		}
-		var parts []string
+		route, why := s.pathRoute(p.Path, true)
+		if p.Path == settingsFile {
+			var detail string
+			switch route {
+			case "ask":
+				detail = "TopicTree's own settings: every change is a proposal the user confirms, or the user's own commit"
+			case "pr":
+				detail = "TopicTree's own settings: a change goes by a pull request, or the user's own commit"
+			default: // refused: the route is written so
+				detail = "TopicTree's own settings: TopicTree refuses every change; only the user's own commit can change it"
+			}
+			if route != "ask" && r.Route == "" && s.Default != "" {
+				route += " (default_route)"
+			}
+			rows = append(rows, []string{p.Path, "", "", route})
+			details = append(details, detail)
+			continue
+		}
+		kind, write := r.Kind+from(r.KindAt, p.Path), ""
+		var notes []string
 		switch {
 		case r.Kind == "excluded":
-			parts = append(parts, "excluded"+from(r.KindAt, p.Path, "")+": topictree never reads it")
+			notes = append(notes, "topictree never reads it")
 		case r.Kind == "" && s.KindKey != "":
-			parts = append(parts, "no kind: a page here is read by its "+s.KindKey+":")
+			kind = "no kind"
+			notes = append(notes, "a page here is read by its "+s.KindKey+":")
 		case r.Kind == "":
-			parts = append(parts, "no kind: the store's own files")
+			kind = "no kind"
+			notes = append(notes, "the store's own files")
 		case folderKindText[r.Kind] != "":
-			parts = append(parts, "kind "+r.Kind+from(r.KindAt, p.Path, "")+": "+folderKindText[r.Kind])
+			notes = append(notes, folderKindText[r.Kind])
 		default:
-			parts = append(parts, "kind "+r.Kind+from(r.KindAt, p.Path, "")+": its pages")
+			notes = append(notes, "its pages")
 		}
 		if r.Kind != "excluded" {
-			dflt := "the default"
-			if r.Kind != "" {
-				dflt = "the kind's default"
+			write = r.Write + from(r.WriteAt, p.Path)
+			if r.Kind == "" && r.WriteAt == "" {
+				write += " (the default)"
 			}
-			parts = append(parts, "write "+r.Write+from(r.WriteAt, p.Path, dflt))
 		}
-		// The route that holds, as pathRoute gives it: list files are asked at
-		// least, an excluded path naming no route is refused.
-		route, why := s.pathRoute(p.Path, true)
 		switch {
 		case why == "excluded":
-			parts = append(parts, "route refused (an excluded path names no route)")
+			notes = append(notes, "(an excluded path names no route)")
 		case why == "list":
-			parts = append(parts, "route ask: a list file's change is a proposal the user confirms")
+			notes = append(notes, "a list file's change is a proposal the user confirms")
 		case r.Route != "":
-			parts = append(parts, "route "+route+from(r.RouteAt, p.Path, ""))
+			route += from(r.RouteAt, p.Path)
 		case s.Default != "":
-			parts = append(parts, "route "+route+" (default_route)")
-		default:
-			parts = append(parts, "route "+route+" (no route written)")
+			route += " (default_route)"
 		}
-		texts = append(texts, strings.Join(parts, "; "))
+		rows = append(rows, []string{p.Path, kind, write, route})
+		details = append(details, strings.Join(notes, "; "))
 	}
-	fmt.Fprintln(w, "Folders (from paths; each rule names the entry it comes from when that is another)")
-	if len(names) == 0 {
+	if len(s.Paths) == 0 {
 		fmt.Fprintln(w, "  none")
-	}
-	col := column(names)
-	for i, n := range names {
-		fmt.Fprintf(w, "  %s%s\n", pad(n, col), texts[i])
+	} else {
+		for i, row := range settingsColumns(rows) {
+			fmt.Fprintln(w, l.mainLine("  "+row))
+			if i > 0 {
+				fmt.Fprintln(w, "    "+escapeDisplay(details[i-1]))
+			}
+		}
 	}
 	if s.Default != "" {
 		fmt.Fprintf(w, "  any other path: route %s (default_route)\n", s.Default)

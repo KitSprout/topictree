@@ -1,0 +1,42 @@
+#### stdout
+pump  The heat pump.  [under home]
+
+Decisions in force (2)
+  2026-11-14  Run the pump at 45 degrees.  20261114-090002-nas-0002
+  2026-11-20  Defrost before seven.  [newer than the page]  20261120-090004-nas-0004
+
+Open tasks (7)
+  2026-11-16  Wait for the part  [owner: partner]  [waiting]  20261116-090007-nas-0007
+      blocked by 20261116-090006-nas-0006 (closed)
+      [ ] Measure the box  20261116-090007-nas-0007#^size
+  2026-11-17  Watch the defrost  [owner: owner]  [recheck 2026-12-01, due]  [monitoring]  20261117-090008-nas-0008
+    2026-11-17  Watch the drain  [recheck 2026-12-20]  [monitoring]  20261117-090009-nas-0009
+  2026-11-18  Wait for the defrost  [waiting]  20261118-090010-nas-000a
+      blocked by 20261117-090008-nas-0008
+  2026-11-18  Repaint the casing  [owner: owner]  [recheck 2026-11-25, due]  [deferred]  20261118-090011-nas-000b
+  2026-11-19  Review the settings  [owner: partner]  [review]  20261119-090012-nas-000c
+    2026-11-19  Review the timer  [review]  20261119-090013-nas-000d
+
+Pages to review (2)
+  2026-11-22  devices/Pump valve.md  [next_review 2026-11-20 (due 13 days ago)]  20261122-090015-nas-000f
+  2026-11-22  devices/Pump unit.md  [next_review 2026-12-03 (due today)]  20261122-090014-nas-000e
+
+Page <store>/pages/pump.md (checked in 2026-11-15; since then 1 decision and 1 note; the decisions above override it)
+
+# Pump
+> Read this page through topictree now pump: the decisions in force shown there override it.
+
+## What it is
+- An air-to-water heat pump.
+
+## Current setup
+- Flow at 45 degrees.
+
+## Rules and limits
+- Keep the grille clear.
+
+## Pitfalls
+- Ice on the fan in January.
+#### stderr
+#### say
+#### exit 0

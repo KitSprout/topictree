@@ -2,5 +2,5 @@
 register_store "$1"
 new_store projects "$R/projects" --cmd tpj
 rm -rf "$R/projects"
-sed -i.bak "/^store.projects=/d; /^cmd.projects=/d" "$XDG_CONFIG_HOME/topictree/config"
+unregister_store projects
 rm -f "$R/links/tpj"

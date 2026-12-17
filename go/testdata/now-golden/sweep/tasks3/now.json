@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "form": "list",
+  "sync_stop": null,
+  "pages_edited": [],
+  "groups": [
+    {
+      "state": "todo",
+      "role": "first",
+      "count": 2,
+      "subgroups": [
+        {
+          "kind": "topic",
+          "name": "home",
+          "count": 2,
+          "items": [
+            {
+              "item": {
+                "id": "20261120-090000-nas-0a01",
+                "id_stable": true,
+                "part": "page",
+                "kind": "task",
+                "path": "tasks/2026-11-20 Fix the door.md",
+                "parent_id": null,
+                "fingerprint": null,
+                "anchor": null,
+                "time": null,
+                "date": "2026-11-20",
+                "topic": "home",
+                "also": [],
+                "detail": null,
+                "under": null,
+                "related": null,
+                "names": null,
+                "slug": null,
+                "from": null,
+                "op": null,
+                "state": "todo",
+                "state_category": "open",
+                "owner": [],
+                "recheck": null,
+                "blocked_by": null,
+                "ref": null,
+                "replaces": null,
+                "amends": null,
+                "allow": null,
+                "page": null,
+                "replaced_by": null,
+                "host": null,
+                "session": null,
+                "job": null,
+                "test": null,
+                "fields": {
+                  "q": {
+                    "state": "value",
+                    "value": "Q5"
+                  },
+                  "p3": {
+                    "state": "not_recorded",
+                    "value": null
+                  }
+                },
+                "inherited": [],
+                "problems": [],
+                "text": null,
+                "after_close": null,
+                "closing": null
+              },
+              "title": "Fix the door",
+              "serial": "Q5",
+              "recheck_due": false,
+              "blocked_by_closed": false,
+              "boxes_only": false,
+              "open_boxes": [
+                {
+                  "id": "20261120-090000-nas-0a01/x/bc9b5bd1",
+                  "text": "Buy hinges",
+                  "depth": 0
+                }
+              ],
+              "children": []
+            }
+          ]
+        }
+      ],
+      "items": [],
+      "not_due": null
+    },
+    {
+      "state": "waiting",
+      "role": "waiting",
+      "count": 1,
+      "subgroups": [
+        {
+          "kind": "owner",
+          "name": "ann",
+          "count": 1,
+          "items": [
+            {
+              "item": {
+                "id": "20261122-090000-nas-0a03",
+                "id_stable": true,
+                "part": "page",
+                "kind": "task",
+                "path": "tasks/2026-11-22 Call the plumber.md",
+                "parent_id": null,
+                "fingerprint": null,
+                "anchor": null,
+                "time": null,
+                "date": "2026-11-22",
+                "topic": "home",
+                "also": [],
+                "detail": null,
+                "under": null,
+                "related": null,
+                "names": null,
+                "slug": null,
+                "from": null,
+                "op": null,
+                "state": "waiting",
+                "state_category": "open",
+                "owner": [
+                  "ann"
+                ],
+                "recheck": null,
+                "blocked_by": null,
+                "ref": null,
+                "replaces": null,
+                "amends": null,
+                "allow": null,
+                "page": null,
+                "replaced_by": null,
+                "host": null,
+                "session": null,
+                "job": null,
+                "test": null,
+                "fields": {
+                  "q": {
+                    "state": "value",
+                    "value": "Q6"
+                  },
+                  "p3": {
+                    "state": "not_recorded",
+                    "value": null
+                  }
+                },
+                "inherited": [],
+                "problems": [],
+                "text": null,
+                "after_close": null,
+                "closing": null
+              },
+              "title": "Call the plumber",
+              "serial": "Q6",
+              "recheck_due": false,
+              "blocked_by_closed": false,
+              "boxes_only": false,
+              "open_boxes": [],
+              "children": []
+            }
+          ]
+        }
+      ],
+      "items": [],
+      "not_due": null
+    }
+  ]
+}

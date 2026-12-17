@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"topictree/internal/gitrun"
+	"topictree/internal/userconf"
 )
 
 // clearChatCallers takes away every variable that makes chat refuse to start,
@@ -81,7 +83,8 @@ func TestChatEnv(t *testing.T) {
 	removed := []string{"TOPICTREE_DEPTH=1", "TOPICTREE_BY=agent", "TOPICTREE_COMMAND=x", "TOPICTREE_COMMAND_FILE=/f",
 		"TOPICTREE_STORE=s", "TOPICTREE_STORE_DIR=/s", "TT_STORE_DIR=/s", "TOPICTREE_OWN_COMMIT=1", "TOPICTREE_CONFIRMED=1",
 		"TOPICTREE_PUSH_CHECKED=a..b", "TOPICTREE_COMMIT_CHECKED=1", "_TOPICTREE_CHECK_LOCAL_COMMANDS=1",
-		"TT_COMMAND_PROPOSAL_ID=c", "TT_COMMAND_PROPOSAL_TEXT=t"}
+		"TT_COMMAND_PROPOSAL_ID=c", "TT_COMMAND_PROPOSAL_TEXT=t", "TOPICTREE_INTERNAL=1",
+		"TOPICTREE_DEBUG=1"}
 	kept := []string{"TOPICTREE_LOCK_WAIT=5", "TOPICTREE_GH=gh", "TOPICTREE_GH_CONFIG=/g", "TOPICTREE_GLAB=glab",
 		"TOPICTREE_GLAB_CREATE=1", "TOPICTREE_JOB_X=1", "PATH=/bin", "HOME=/h", "TOPICTREE_DEPTHS=1", "A=TOPICTREE_DEPTH=1"}
 	got := chatEnv(append(append([]string{}, removed...), kept...))
@@ -94,6 +97,18 @@ func TestChatEnv(t *testing.T) {
 		if !slices.Contains(got, kv) {
 			t.Errorf("%s is not passed on", kv)
 		}
+	}
+}
+
+func TestChatEnvDropsGitLocation(t *testing.T) {
+	var in []string
+	for _, n := range gitrun.LocationEnv {
+		in = append(in, n+"=/x")
+	}
+	got := chatEnv(append(in, "GIT_SSH_COMMAND=ssh -i k", "HOME=/h"))
+	want := []string{"GIT_SSH_COMMAND=ssh -i k", "HOME=/h"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("chatEnv = %q, want %q", got, want)
 	}
 }
 
@@ -182,7 +197,7 @@ func TestChatConfigDirUnavailable(t *testing.T) {
 // starting anything.
 func TestChatPlan(t *testing.T) {
 	clearChatCallers(t)
-	cfg := configFile()
+	cfg := userconf.Path()
 	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
 		t.Fatal(err)
 	}

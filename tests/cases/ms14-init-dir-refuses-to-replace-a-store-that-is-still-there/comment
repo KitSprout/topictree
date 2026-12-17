@@ -1,1 +1,1 @@
-init --dir for another folder, while the saved path's folder still holds a store folder and neither store has a name, is refused before anything changes: the saved path is kept, and the refusal says how to add a second store or move the store.
+init --dir for another folder, while the saved folder still holds a store folder and neither store has a name (both would be store main), is refused before anything changes: the saved store is kept, and the refusal says a machine holds store main once and how to take the other off first.

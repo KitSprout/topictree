@@ -22,17 +22,6 @@ func noMore(o *wopts, n int, usage string) {
 // isClosed says whether a state closes a todo.
 func isClosed(category string) bool { return strings.HasPrefix(category, "closed") }
 
-// stateNames lists the store's states of the categories given.
-func stateNames(s *Settings, closed bool) []string {
-	var out []string
-	for _, sv := range s.States {
-		if isClosed(sv.Category) == closed {
-			out = append(out, sv.Value)
-		}
-	}
-	return out
-}
-
 // decisionBreak says why a decision with these keys may not replace or amend
 // the one it names, as the store stands without it; "" when it may. The
 // writing command and the branch check, for a record written by hand, share

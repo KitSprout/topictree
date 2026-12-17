@@ -1,0 +1,1 @@
+install.sh: the file for this system downloaded or copied from a local folder, checked against SHA256SUMS and put in place; refused checksums, downloads and options; a wget limited to HTTPS with TLS 1.2; its temporary folder; the skill setup it runs on a store folder, with and without Claude Code.

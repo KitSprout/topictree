@@ -1,0 +1,1 @@
+topictree: <run>/home/topictree, where a new store's folder goes, is itself a git repository (an older store's folder, say), and a store is not put inside another repository; choose the store folder with --dir <folder>. Nothing changed.

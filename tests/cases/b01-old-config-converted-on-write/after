@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+cat "$XDG_CONFIG_HOME/topictree/config"
+cmp -s "$XDG_CONFIG_HOME/topictree/backups/config-before-0.14.0" "$R/config-old" && echo "backup: the old file's bytes"

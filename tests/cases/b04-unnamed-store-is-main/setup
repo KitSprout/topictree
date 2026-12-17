@@ -1,0 +1,1 @@
+printf 'which-store:\n  about: Print the store the command runs in.\n  sh: printf '"'"'TOPICTREE_STORE=%%s\\n'"'"' "$TOPICTREE_STORE"\n' >"$1/commands.yaml"

@@ -1,0 +1,1 @@
+A sectioned config file to which a 0.13.x init appended store.x= and cmd.x= after [log] (a rollback and return) reads store x with that folder and command: status --store x works; the next write, init --store x, moves the lines into [store "x"].

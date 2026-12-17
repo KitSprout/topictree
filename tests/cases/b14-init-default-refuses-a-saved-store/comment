@@ -1,0 +1,1 @@
+init without --dir with the remote of a saved store written another way (file:// here) clones into the temporary folder, finds the store's name saved with a store folder, and refuses before the rename, naming the saved store and init --store; no temporary or second store folder is left.

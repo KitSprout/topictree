@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/gitrun"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -407,7 +408,7 @@ func (g *gitSource) bytes(rel string) ([]byte, error) {
 	if !b.read {
 		out, errOut, err := gitCmd(0, nil, "cat-file", "blob", b.sha)
 		if err != nil {
-			return nil, fmt.Errorf("git cat-file: %s", firstLine(errOut, err))
+			return nil, fmt.Errorf("git cat-file: %s", gitrun.FirstLine(errOut, err))
 		}
 		b.data, b.read = []byte(out), true
 		blobsRead[b.sha] = b.data

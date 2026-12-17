@@ -1,0 +1,1 @@
+Copies C and D on the chain's remote: pages that arrive before a merge or rename, a wrong copy path, a repair held up by git's index lock, a recurring task, a lower-case trailer, the pre-push hook, no git, a page changed on two copies. The prelude runs the earlier sections' commands without their checks.

@@ -1,1 +1,4 @@
-store_dir=<store>
+[store "main"]
+folder = <store>
+command = ttm
+confirm_commands = on

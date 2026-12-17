@@ -1,0 +1,5 @@
+Removed:
+  <run>/home/Library/Application Support/topictree/logs/usage.log
+  <run>/home/Library/Application Support/topictree/logs/usage.log.1
+  <run>/home/Library/Application Support/topictree/logs/usage.log.lock
+  <run>/home/Library/Application Support/topictree/logs/topictree-debug.log

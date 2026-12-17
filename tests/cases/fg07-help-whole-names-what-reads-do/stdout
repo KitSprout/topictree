@@ -1,59 +1,69 @@
-topictree 0.13.0
+topictree 0.14.0
 Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.
 
 Read
-  now [<topic>]  — Show open tasks, or one topic's decisions, tasks and page.
-  log <topic> [--all]  — Show the last 30 notes, fixes, page check-ins and task entries.
-  find [<words>…] [options]  — Find records, pages, entries and checkboxes.
-  topic list  — Show the store's tree of closed values and open topics.
-  settings  — Show the store's kinds, fields, tree, states and paths.
-  rules  — Show the store's rules for assistants and its about lines.
-  status [--json] | status <proposal id>  — Show the store folder's state or one proposal.
-  commands [<word>]  — List user-defined commands or explain one word.
+  now [<topic>] [--json]                  Show open tasks, or one topic's decisions, tasks and page.
+  log <topic> [--all]                     Show the last 30 notes, fixes, page check-ins and task entries.
+  find [<words>…] [options]               Find records, pages, entries and checkboxes.
+  topic list                              Show the store's tree of closed values and open topics.
+  settings                                Show the store's kinds, fields, tree, states and paths.
+  rules                                   Show the store's rules for assistants and its about lines.
+  status [--json] | status <proposal id>  Show the store folder's state or one proposal.
+  commands [<word>]                       List user-defined commands or explain one word.
+
 Write
-  add note|decision|task|<kind> [options]  — Add a record, task or page.
-  entry <page id> [options]  — Add an entry to a page.
-  update <id> [options]  — Change a task, page, entry or checkbox.
-  checkbox <page id> [--section '<heading>']  — Add an open checkbox.
-  checkin <path>… [options]  — Check in files edited by hand in the store folder.
-  fix <note id> [--set <key>=<value>]… [--test]  — Record a correction to a note.
-  refile <decision or note id> [options]  — File a decision or note under different topics.
-  topic add|update|rename|merge [options]  — Manage open topics and their place in the tree.
-  value add <list> <value> [options]  — Propose a new list or tree value.
-  anchor <entry id or checkbox id> [options]  — Give an entry or checkbox a stable id.
-  repair <id or path> [options]  — Repair a record listed by check.
-  batch [--dry-run]  — Apply several writes together.
+  add note|decision|task|<kind> [options]        Add a record, task or page.
+  entry <page id> [options]                      Add an entry to a page.
+  update <id> [options]                          Change a task, page, entry or checkbox.
+  checkbox <page id> [--section '<heading>']     Add an open checkbox.
+  checkin <path>… [options]                      Check in files edited by hand in the store folder.
+  fix <note id> [--set <key>=<value>]… [--test]  Record a correction to a note.
+  refile <decision or note id> [options]         File a decision or note under different topics.
+  topic add|update|rename|merge [options]        Manage open topics and their place in the tree.
+  value add <list> <value> [options]             Propose a new list or tree value.
+  anchor <entry id or checkbox id> [options]     Give an entry or checkbox a stable id.
+  repair <id or path> [options]                  Repair a record listed by check.
+  batch [--dry-run]                              Apply several writes together.
+
 Proposals and conflicts
-  confirm <id> '<text>' | discard <id>  — Confirm or drop a proposed write or user-defined command.
-  resolve [--drop <n>]  — Set aside conflicting commits after a sync stops.
+  confirm <id> '<text>' | discard <id>  Confirm or drop a proposed write or user-defined command.
+  resolve [--drop <n>]                  Set aside conflicting commits after a sync stops.
+
 Checks
-  check [file|changes] [options]  — List store, file or branch problems and changes.
-  scan [--json]  — Show where text meets the refusal patterns.
+  check [file|changes] [options]  List store, file or branch problems and changes.
+  scan [--json]                   Show where text meets the refusal patterns.
+
 Sync
-  sync  — Fetch, combine, check and push now.
-  sync off | sync on  — Turn this store folder's automatic sync off or on.
+  sync                Fetch, combine, check and push now.
+  sync off | sync on  Turn this store folder's automatic sync off or on.
+
 Set up
-  init --host <name> [options]  — Set up a store folder on this machine and save its path.
-  deinit  — Remove a store's setup from this machine.
-  chat [<arguments>…]  — Start your assistant program in the folder this machine's chat.yaml names.
-  setup claude [--check | --skills]  — Assemble Claude Code skills and set store permissions.
-  setup key  — Set up the store folder's GitHub key.
-  skill list|copy|diff|rebase  — Manage the store's copies of policy templates.
-  identity [<name> | --remove]  — Show or set the Claude Code config folder's commit name.
+  init --host <name> [options]        Set up a store folder on this machine and save its path.
+  deinit [--store <name>]             Remove a store's setup from this machine.
+  chat [<arguments>…]                 Start your assistant program in the folder this machine's chat.yaml names.
+  backup [--dir <folder>]             Back up TopicTree files; the default place keeps three.
+  usage [--no-names] | usage --clear  Summarise the usage log, or remove the log files.
+  upgrade [options]                   Replace this program with the latest release, or say whether one is out.
+  setup claude [--check | --skills]   Assemble Claude Code skills and set store permissions.
+  setup key                           Set up the store folder's GitHub key.
+  skill list|copy|diff|rebase         Manage the store's copies of policy templates.
+  identity [<name> | --remove]        Show or set the Claude Code config folder's commit name.
+
 Git and branches
-  git [options] <command>  — Run supported Git commands in a store or worktree.
-  worktree add|list|remove [options]  — Manage branches for hand edits beside the store folder.
-  pr create|list|view|drop  — Manage pull or merge requests for the store's branches.
+  git [options] <command>             Run supported Git commands in a store or worktree.
+  worktree add|list|remove [options]  Manage branches for hand edits beside the store folder.
+  pr create|list|view|drop            Manage pull or merge requests for the store's branches.
+
 About
-  version [--source]  — Show the version, source checksum and executable path.
-  help [<command>…]  — Show the overview or detailed command help.
+  version [--source]  Show the version, source checksum and executable path.
+  help [<command>…]   Show the overview or detailed command help.
 
 For every command
-  --store <name> selects a store after the command word.
-  --set <key>=<value> sets a declared field where supported.
-  --test marks a record as written for testing where supported.
+  --store <name>       Selects a store after the command word.
+  --set <key>=<value>  Sets a declared field where supported.
+  --test               Marks a record as written for testing where a write takes it; find --test shows only such records.
 
 Commands of this store
-Repository commands from HEAD (disk differences relative to HEAD)
+Repository commands from HEAD, disk differences relative to HEAD
   No user-defined commands are available.

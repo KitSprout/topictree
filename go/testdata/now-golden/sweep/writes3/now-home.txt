@@ -1,0 +1,22 @@
+#### stdout
+home  the home  [area]
+
+Decisions in force (1)
+  2026-11-21  Service the boiler every autumn.  20261121-090000-nas-0002
+
+Open tasks (1)
+  2026-11-01  devices/nas.md  20261101-080000-nas-0004
+      [ ] Add a disk  20261101-080000-nas-0004/x/1fce9834
+  2026-11-21  Replace the filter  20261121-100000-nas-0003
+
+Pages to review: none
+
+Page <store>/topics/home.md (not checked in yet; the decisions above override it)
+
+# Home
+> Read this page through topictree now home: the decisions in force shown there override it.
+
+The house and what is in it.
+#### stderr
+#### say
+#### exit 0

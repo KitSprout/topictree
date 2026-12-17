@@ -41,6 +41,16 @@ jobs:
             grep -q -F "$sum" "$f" || { echo "::error::$f does not carry the source checksum $sum"; exit 1; }
           done
 
+      - name: Check that the binary names the tag's version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          out=$(bin/topictree-linux-amd64 version | head -n 1)
+          case $out in
+          "topictree ${TAG#v} "*) ;;
+          *) echo "::error::bin/topictree-linux-amd64 version printed '$out', not the tag's version ${TAG#v}"; exit 1 ;;
+          esac
+
       - name: Attach the binaries and their checksums
         env:
           TAG: ${{ github.event.release.tag_name }}

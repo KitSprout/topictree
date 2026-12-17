@@ -1,0 +1,19 @@
+set -e
+dir="$1/records/2026-11/19"
+mkdir -p "$dir"
+i=0
+while [ "$i" -le 30 ]; do
+	minute=$(printf '%02d' "$i")
+	id="20261119-09${minute}00-nas-0001"
+	cat >"$dir/$id.md" <<EOF
+---
+id: $id
+time: 2026-11-19T09:$minute:00
+kind: note
+host: nas
+topic: garden
+---
+Garden note $minute.
+EOF
+	i=$((i + 1))
+done

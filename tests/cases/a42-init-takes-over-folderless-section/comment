@@ -1,0 +1,1 @@
+A hand-written [store "main"] with only command and confirm_commands is taken over by init --dir: the new section has the folder, keeps the command, gets confirm_commands = on, drops the comment that stood inside it, and no message names an empty folder.

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"topictree/internal/atomicfile"
 )
 
 const skillUsage = "topictree skill list | skill copy <template> | skill diff <template> | skill rebase <template>"
@@ -210,7 +211,7 @@ func (t templateCopy) save(root string) error {
 	if err := os.MkdirAll(filepath.Dir(base), 0o755); err != nil {
 		return err
 	}
-	if err := writeAtomic(base, t.shipped, 0o644); err != nil {
+	if err := atomicfile.Write(base, t.shipped, 0o644); err != nil {
 		return err
 	}
 	body := t.shipped
@@ -218,12 +219,12 @@ func (t templateCopy) save(root string) error {
 		body = templateBody(t.name, t.copy)
 	}
 	marker := fmt.Sprintf("<!-- topictree template %s %s -->\n", t.name, version)
-	if err := writeAtomic(path, append([]byte(marker), body...), 0o644); err != nil {
+	if err := atomicfile.Write(path, append([]byte(marker), body...), 0o644); err != nil {
 		var restore error
 		if old == nil {
 			restore = os.Remove(base)
 		} else {
-			restore = writeAtomic(base, old, 0o644)
+			restore = atomicfile.Write(base, old, 0o644)
 		}
 		if restore != nil {
 			return fmt.Errorf("%w; could not restore %s: %v", err, t.basePath, restore)

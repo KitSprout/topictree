@@ -1,0 +1,18 @@
+usage log: on
+3 calls, 2026-11-27T01:30:00Z to 2026-11-27T01:30:00Z
+
+Commands
+  command  calls  median ms  slowest ms  avg git
+  help         1          0           0      0.0
+  usage        1          0           0      0.0
+  version      1          0           0      0.0
+
+Refusals by kind and caller
+  kind   caller  calls
+  usage    user      1
+
+Non-zero exits by caller
+  caller  calls
+  user        1
+
+A call that is killed leaves no line, so it is not counted here.

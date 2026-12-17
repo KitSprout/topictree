@@ -1,0 +1,6 @@
+primary = home
+
+[store "home"]
+folder = <run>/main-store
+command = tth
+confirm_commands = on

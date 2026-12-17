@@ -63,6 +63,7 @@ func commandsForCheck() commandSet {
 // status is 1 when there is a problem, else 0.
 
 func cmdCheck(args []string) {
+	defer debugPhase("check")()
 	switch {
 	case len(args) == 0:
 		storeCheck(false)
@@ -93,20 +94,37 @@ func quoteWarnings(name, content string) []string {
 	return out
 }
 
-// printProblems prints problems as check does: the lines, the count, and the
-// line about writing commands. It returns how many there are.
-func printProblems(w io.Writer, lines []string, ps []Problem, missing []string) int {
+// printProblems prints problems as check does: the lines, a note about missing
+// list files, and one closing line with the count (and, when the settings stop
+// writing, the clause that says so). It returns how many there are. When more
+// findings follow (check --full's), a store with no problem of its own does
+// not get the verdict line.
+func printProblems(w io.Writer, lines []string, ps []Problem, missing []string, more bool) int {
+	n, files, stops := counts(ps)
+	// A declared list whose file is missing counts as empty; nothing stops. The
+	// note follows the verdict, or comes before the problem lines, so the count
+	// stays last.
+	note := ""
+	if len(missing) > 0 {
+		note = fmt.Sprintf("note: missing list files, each read as an empty list: %s.", joinList(missing))
+	}
+	if n == 0 {
+		for _, l := range lines {
+			fmt.Fprintln(w, l)
+		}
+		if !more {
+			fmt.Fprintln(w, "No problems.")
+		}
+		if note != "" {
+			fmt.Fprintln(w, note)
+		}
+		return 0
+	}
+	if note != "" {
+		fmt.Fprintln(w, note)
+	}
 	for _, l := range lines {
 		fmt.Fprintln(w, l)
-	}
-	if len(missing) > 0 {
-		// A declared list whose file is missing counts as empty; nothing stops.
-		fmt.Fprintf(w, "Missing list files, each read as an empty list: %s.\n", joinList(missing))
-	}
-	n, files, stops := counts(ps)
-	if n == 0 {
-		fmt.Fprintln(w, "No problems.")
-		return 0
 	}
 	inFiles := n
 	for _, p := range ps {
@@ -114,16 +132,19 @@ func printProblems(w io.Writer, lines []string, ps []Problem, missing []string) 
 			inFiles--
 		}
 	}
+	var count string
 	switch {
 	case files == 0:
-		fmt.Fprintf(w, "%s.\n", countOf(n, "problem"))
+		count = countOf(n, "problem")
 	case inFiles == n:
-		fmt.Fprintf(w, "%s in %s.\n", countOf(n, "problem"), countOf(files, "file"))
+		count = fmt.Sprintf("%s in %s", countOf(n, "problem"), countOf(files, "file"))
 	default:
-		fmt.Fprintf(w, "%s for the store and %s in %s.\n", countOf(n-inFiles, "problem"), countOf(inFiles, "problem"), countOf(files, "file"))
+		count = fmt.Sprintf("%s for the store and %s in %s", countOf(n-inFiles, "problem"), countOf(inFiles, "problem"), countOf(files, "file"))
 	}
-	if l := stopLine(stops); l != "" {
-		fmt.Fprintln(w, l)
+	if stops > 0 {
+		fmt.Fprintf(w, "%s; writing commands stop until %s is fixed.\n", count, settingsFile)
+	} else {
+		fmt.Fprintf(w, "%s.\n", count)
 	}
 	return n
 }
@@ -168,20 +189,28 @@ func storeCheck(full bool) {
 	if sto.Lists != nil {
 		missing = sto.Lists.missing()
 	}
-	n := printProblems(os.Stdout, lines, ps, missing)
-	for _, p := range sto.Settings.Warnings {
-		fmt.Fprintln(os.Stdout, "warning: "+p.plain())
-	}
-	assetNote(os.Stdout, sto.Settings)
-	st.pagesNote(os.Stdout)
+	// The full report and the index comparison print to the standard output
+	// themselves; they run first, their output held back, so that the verdict
+	// line knows whether they found anything. The comparison builds the index
+	// again, once, and nothing printed before it reads the index.
+	var held bytes.Buffer
+	extra := 0
 	if full {
-		n += fullReport(os.Stdout, sto)
-		if indexDiffers(sto) {
-			n++
+		extra += fullReport(&held, sto)
+		if indexDiffers(&held, sto) {
+			extra++
 		}
 	}
+	n := printProblems(std.out, lines, ps, missing, extra > 0)
+	for _, p := range sto.Settings.Warnings {
+		fmt.Fprintln(std.out, "warning: "+p.plain())
+	}
+	assetNote(std.out, sto.Settings)
+	st.pagesNote(std.out)
+	std.out.Write(held.Bytes())
+	n += extra
 	if n > 0 {
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 }
 
@@ -318,7 +347,7 @@ func fullReport(w io.Writer, sto *Store) int {
 
 // indexDiffers says, for check --full, where the store's index differs from
 // one built from every file of HEAD, and builds it again.
-func indexDiffers(sto *Store) bool {
+func indexDiffers(w io.Writer, sto *Store) bool {
 	head, err := git("rev-parse", "-q", "--verify", "HEAD^{commit}")
 	if err != nil || head == "" || !indexSettings(sto.Settings) {
 		return false
@@ -337,8 +366,9 @@ func indexDiffers(sto *Store) bool {
 		more = fmt.Sprintf(" and %d more", len(drift)-3)
 		drift = drift[:3]
 	}
-	fmt.Fprintf(os.Stdout, "The store's index differs from a full read: %s%s. It is built again.\n", strings.Join(drift, "; "), more)
+	fmt.Fprintf(w, "The store's index differs from a full read: %s%s. It is built again.\n", strings.Join(drift, "; "), more)
 	if x, err := buildIndex(filepath.Join(commonGitDir(), "topictree", "index"), head, at.Settings, at.Lists); err == nil {
+		facts.index = true
 		ixAt[head] = x
 		keepIndex(x)
 	}
@@ -399,8 +429,8 @@ func fileCheck(path, file string) {
 			lines = append(lines, escapeDisplay(p.String()))
 		}
 	}
-	if n := printProblems(os.Stdout, lines, ps, nil); n > 0 {
-		panic(exitErr{1, ""})
+	if n := printProblems(std.out, lines, ps, nil, false); n > 0 {
+		panic(exitErr{code: 1, msg: ""})
 	}
 }
 
@@ -446,7 +476,7 @@ func stagedList(args []string) {
 	}
 	say("%s", res.who)
 	if len(res.problems) > 0 {
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 }
 
@@ -659,7 +689,8 @@ func changesList(args []string) {
 	}
 	st.setup()
 	if asJSON {
-		sayTo = os.Stderr // what the refresh says never breaks the document
+		// what the refresh says never breaks the document
+		defer std.sayInto(std.err)()
 	}
 	st.refreshIfStale()
 	var list []handChange
@@ -677,10 +708,10 @@ func changesList(args []string) {
 			items = append(items, fmt.Sprintf(`{"date":%s,"commit":%s,"author":%s,"path":%s,"kind":%s,"change":%s,"added":%d,"removed":%d,"restored":%v}`,
 				jsonString(hc.date), jsonString(hc.commit), jsonString(hc.author), jsonString(hc.path), jsonString(hc.kind), jsonString(hc.change), hc.added, hc.removed, hc.restored))
 		}
-		fmt.Println(`{"changes":[` + strings.Join(items, ",") + `]}`)
+		fmt.Fprintln(std.out, `{"changes":[`+strings.Join(items, ",")+`]}`)
 		return
 	}
-	sayTo = os.Stdout
+	std.say = std.out
 	if len(list) == 0 {
 		if when != "" {
 			say("No change of an archived body, of a record by hand or of a task closed without an entry in that time.")
@@ -718,20 +749,20 @@ func changesList(args []string) {
 		bodies = bodies || hc.kind == "archive" || hc.kind == "append"
 		addOnly = addOnly || hc.kind == "add-only"
 	}
-	how := ""
+	say("%s.", countOf(len(list), "change"))
+	// One line per kind present, none for a kind that is absent.
 	if records {
-		how += " An unintended change of a record is put back with topictree repair <path>, the earlier content on stdin."
+		say("fix record: topictree repair <path>, the earlier content on stdin, puts an unintended change back.")
 	}
 	if bodies {
-		how += " A body is put back by checking the earlier text in with topictree checkin <path>, which the user confirms, in a worktree (topictree worktree add <name>), for a pull request the user merges, or by the user's own edit."
+		say("fix body: topictree checkin <path>, which the user confirms, or a worktree (topictree worktree add <name>), for a pull request the user merges, checks the earlier text in; the user's own edit also puts it back.")
 	}
 	if addOnly {
-		how += " A file of an add-only folder is put back by the user's own edit."
+		say("fix add-only: only the user's own edit puts the file back; an assistant tells the user rather than editing it.")
 	}
 	if tasks {
-		how += " A task closed without an entry gets its closing entry with topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin."
+		say("fix task: topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin, gives the task its closing entry.")
 	}
-	say("%s.%s", countOf(len(list), "change"), how)
 }
 
 // cmdScan is topictree scan [--json]: each place where a text on stdin meets
@@ -770,7 +801,7 @@ func cmdScan(args []string) {
 		for _, h := range hits {
 			items = append(items, fmt.Sprintf(`{"line":%d,"start":%d,"end":%d,"label":%s,"kind":%s}`, h.line, h.start, h.end, jsonString(h.label), jsonString(kindOfLabel(h.label))))
 		}
-		fmt.Println(`{"hits":[` + strings.Join(items, ",") + `]}`)
+		fmt.Fprintln(std.out, `{"hits":[`+strings.Join(items, ",")+`]}`)
 	} else if len(hits) == 0 {
 		say("No hit.")
 	} else {
@@ -780,7 +811,7 @@ func cmdScan(args []string) {
 		say("%s. Nothing of the text is shown or kept.", countOf(len(hits), "hit"))
 	}
 	if len(hits) > 0 {
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 }
 

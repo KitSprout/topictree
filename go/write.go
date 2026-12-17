@@ -64,7 +64,7 @@ func parseWrite(cmd string, takes []string, text string, args []string) *wopts {
 		}
 		withValue, known := valued[a]
 		if !known {
-			die("unknown option %s for %s; it takes %s%s. Nothing written.", a, cmd, andWords(takes), text)
+			dieKind(kindUsage, "unknown option %s for %s; it takes %s%s. Nothing written.", a, cmd, andWords(takes), text)
 		}
 		if !withValue {
 			o.has[a] = true
@@ -299,6 +299,7 @@ func (sto *Store) settle(d *draft) (notes []string) {
 // git conflict marker, and nothing that looks like a key, a password or
 // personal data, except the kinds the user allowed in a decision's Words.
 func (sto *Store) leakCheck(d *draft, content string) {
+	defer debugPhase("scan")()
 	pass := passes(sto.Settings)
 	const may = "nothing that looks like a key, password or personal contact detail may be written. Nothing written."
 	if n := conflictMarker(d.Body); n > 0 {
@@ -448,9 +449,6 @@ type writeJob struct {
 	jpage string
 	stage func() error
 	undo  func()
-	// prepare runs once every check has passed, before the record is placed:
-	// a commit that must come first (a page's normalized form).
-	prepare func()
 	// rules runs under the lock, after the merge and once the names are
 	// settled: the command's own rules, and what it decides from the latest
 	// data (a page to move). It refuses by dying.
@@ -562,7 +560,7 @@ func (s *State) write(j *writeJob) (id, rel string, notes []string) {
 	}
 	if len(bad) > 0 {
 		if ahead != "" {
-			fmt.Fprintln(os.Stderr, "topictree: "+ahead)
+			fmt.Fprintln(std.err, "topictree: "+ahead)
 		}
 		die("%s", refusalLines(bad, rel))
 	}
@@ -603,9 +601,6 @@ func (s *State) write(j *writeJob) (id, rel string, notes []string) {
 		gateNotes = append(gateNotes, "warning: "+w)
 	}
 	s.gate(sto, ops, "")
-	if j.prepare != nil {
-		j.prepare()
-	}
 	s.writeJournal(journal{record: rel, page: j.jpage, op: j.jop, cmd: op, confirmed: s.confirmed})
 	rollback := func(why string) {
 		paths := append([]string{rel}, j.paths...)
@@ -633,7 +628,7 @@ func (s *State) write(j *writeJob) (id, rel string, notes []string) {
 		rollback("cannot stage " + rel + ": " + err.Error())
 	}
 	if err := commitPaths(sto.Settings, msg, append([]string{rel}, j.paths...)...); err != nil {
-		fmt.Fprintln(os.Stderr, err.Error())
+		fmt.Fprintln(std.err, err.Error())
 		rollback("the commit was refused")
 	}
 	dieAt("after-commit")

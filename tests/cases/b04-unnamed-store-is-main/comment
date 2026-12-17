@@ -1,0 +1,1 @@
+A machine upgraded with one store without a name (store_dir in an old config file) and its tt link: tt status works and says the folder comes from [store "main"], a user-defined command run through tt sees TOPICTREE_STORE=main, topictree status --store main works, no ttm link is made, and nothing is written to the config file until a command writes it.

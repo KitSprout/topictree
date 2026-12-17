@@ -1,6 +1,10 @@
 package main
 
 import (
+	"topictree/internal/atomicfile"
+	"topictree/internal/filelock"
+	"topictree/internal/gitrun"
+
 	"bufio"
 	"errors"
 	"fmt"
@@ -15,22 +19,47 @@ import (
 	"time"
 )
 
-var errLocked = errors.New("locked")
-
 // exitErr ends the command with a code; its message goes to stderr.
 type exitErr struct {
 	code int
 	msg  string
+	kind string // why it stopped, for the usage log; refusalKind fills it in
 }
 
-func die(format string, a ...any) { panic(exitErr{1, fmt.Sprintf(storeCmds(format), a...)}) }
+// The kinds of refusal a call can end with.
+const (
+	kindRefused = "refused"          // refused, nothing written
+	kindUsage   = "usage"            // an unknown command or option
+	kindLocked  = "locked"           // another session holds the store folder's lock
+	kindPending = "pending"          // written here, push pending
+	kindDropped = "proposal-dropped" // a kept proposal can no longer be made
+)
 
-// sayTo is where say prints: standard output, or standard error for a command
-// whose standard output a program reads (find --json), so that what the store folder's
-// refresh says (a note, an ALERT) never breaks that document.
-var sayTo io.Writer = os.Stdout
+// refusalKind is the kind set where the call stopped, else the kind its exit
+// code means: pending for 3, refused for 1, none for 0.
+func (e exitErr) refusalKind() string {
+	switch {
+	case e.kind != "":
+		return e.kind
+	case e.code == 3:
+		return kindPending
+	case e.code == 1:
+		return kindRefused
+	}
+	return ""
+}
 
-func say(format string, a ...any) { fmt.Fprintf(sayTo, storeCmds(format)+"\n", a...) }
+func die(format string, a ...any) { dieKind("", format, a...) }
+
+// dieKind is die with the refusal's kind.
+func dieKind(kind, format string, a ...any) {
+	panic(exitErr{code: 1, msg: fmt.Sprintf(storeCmds(format), a...), kind: kind})
+}
+
+// say prints a line to std.say: standard output, or standard error for a
+// command whose standard output a program reads (find --json), so that what
+// the store folder's refresh says (a note, an ALERT) never breaks that document.
+func say(format string, a ...any) { fmt.Fprintf(std.say, storeCmds(format)+"\n", a...) }
 
 // State is one call's view of the store folder.
 type State struct {
@@ -47,6 +76,7 @@ type State struct {
 	syncStopped                bool            // the combination before a write stopped: the write stays unpushed
 	emptyRemote                bool            // init on a remote that holds no branch at all: its first push makes the configured branch
 	reapplied, pushed          int             // what the last sync re-applied and pushed
+	pushedOnto                 string          // the remote ref value the last push went onto
 	checked                    string          // the range the check before the push last passed
 	journal                    string          // the journal file while a write is in progress
 	forceHooks                 bool            // topictree init: install this version's binary even over a newer one
@@ -74,25 +104,72 @@ func (s *State) cleanup() {
 
 func (s *State) tt(name string) string { return filepath.Join(s.gitDir, "topictree", name) }
 
+// readMetadataDir treats an absent metadata folder as empty. Check the file
+// type first because a Windows directory scan can report a file as absent.
+func readMetadataDir(path string) ([]os.DirEntry, error) {
+	info, err := os.Stat(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	case !info.IsDir():
+		return nil, fmt.Errorf("%s is not a directory", path)
+	}
+	return os.ReadDir(path)
+}
+
 func (s *State) remoteRef() string { return "refs/remotes/origin/" + s.branch }
 
 // pagesNote: every call lists pages edited but not checked in.
 func (s *State) pagesNote(w io.Writer) {
-	if s.gitDir == "" {
-		return
+	if note := s.pagesNoteLine(); note != "" {
+		fmt.Fprintln(w, note)
 	}
-	_, pages := s.storeFolders()
+}
+
+func (s *State) pagesNoteLine() string {
+	note, _ := s.readPagesNote()
+	return note
+}
+
+func (s *State) readPagesNote() (string, error) {
+	paths, pages, err := s.readPagesEdited()
+	if err != nil {
+		return "", err
+	}
+	var names []string
+	for _, p := range paths {
+		names = append(names, strings.TrimSuffix(strings.TrimPrefix(p, pages), ".md"))
+	}
+	if len(names) == 0 {
+		return "", nil
+	}
+	return fmt.Sprintf(storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told)."), escapeDisplayWithTabs(strings.Join(names, " ")), escapeDisplayWithTabs(pages)), nil
+}
+
+// pagesEdited gives the pages edited but not checked in, as paths from the
+// store folder, and the store's pages folder.
+func (s *State) pagesEdited() (paths []string, pages string) {
+	paths, pages, _ = s.readPagesEdited()
+	return paths, pages
+}
+
+func (s *State) readPagesEdited() (paths []string, pages string, err error) {
+	if s.gitDir == "" {
+		return nil, "", nil
+	}
+	_, pages = s.storeFolders()
 	if !s.folders3 {
-		return // settings without format: 3: unusable, refused by every command
+		return nil, pages, nil // settings without format: 3: unusable, refused by every command
 	}
 	if pages == "" {
-		return // a format-3 store that gives no topic-pages folder
+		return nil, pages, nil // a format-3 store that gives no topic-pages folder
 	}
 	out, err := git("-C", s.copy, "-c", "core.fsmonitor=false", "status", "--porcelain", "--no-renames", "--untracked-files=all", "-z", "--", strings.TrimSuffix(pages, "/"))
 	if err != nil || out == "" {
-		return
+		return nil, pages, err
 	}
-	var names []string
 	for _, e := range strings.Split(out, "\x00") {
 		if len(e) < 4 {
 			continue
@@ -101,11 +178,9 @@ func (s *State) pagesNote(w io.Writer) {
 		if s.folders3 && !strings.HasSuffix(p, ".md") {
 			continue // format 3: a file of the pages folder that is no page
 		}
-		names = append(names, strings.TrimSuffix(strings.TrimPrefix(p, pages), ".md"))
+		paths = append(paths, p)
 	}
-	if len(names) > 0 {
-		fmt.Fprintf(w, storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).\n"), strings.Join(names, " "), pages)
-	}
+	return paths, pages, nil
 }
 
 // storeDirEnv is the program's own switch that names the folder a call
@@ -126,12 +201,12 @@ func copyPath() string {
 	if ch := chooseStore(); ch.err != "" {
 		die("%s", ch.err)
 	}
-	c, name := storeDirValue()
+	c, from := storeDirValue()
 	if c == "" {
 		die("the store folder's path is not set: run topictree init --dir <folder> --host <name> --remote <url> --branch <branch> once (it saves the path for later calls). Nothing written.")
 	}
 	if !filepath.IsAbs(c) {
-		die("%s must be an absolute path (got '%s')", name, c)
+		die("the store folder's path must be an absolute path (got '%s', from %s)", c, from)
 	}
 	return filepath.Clean(c)
 }
@@ -165,7 +240,7 @@ func placementNote(copy string) {
 		where = "contains the store folder"
 	}
 	if where != "" {
-		fmt.Fprintf(os.Stderr, "WARNING (TopicTree): this agent's working directory, %s, %s (%s). No session works there: the folder changes only through topictree, and a session may change files in its working directories without asking. Start sessions in another folder; the data repository's README, \"Where a machine's TopicTree folder goes\", says where the folder belongs.\n", c, where, f)
+		fmt.Fprintf(std.err, "WARNING (TopicTree): this agent's working directory, %s, %s (%s). No session works there: the folder changes only through topictree, and a session may change files in its working directories without asking. Start sessions in another folder; the data repository's README, \"Where a machine's TopicTree folder goes\", says where the folder belongs.\n", c, where, f)
 	}
 }
 
@@ -176,31 +251,6 @@ func binaryName() string {
 	return "topictree"
 }
 
-// writeAtomic writes a file through a temporary file of its own and a rename,
-// so two calls at once never see a partial file.
-func writeAtomic(path string, data []byte, mode os.FileMode) error {
-	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
-	if err != nil {
-		return err
-	}
-	tmp := f.Name()
-	_, werr := f.Write(data)
-	cerr := f.Close()
-	if werr == nil {
-		werr = cerr
-	}
-	if werr == nil {
-		werr = os.Chmod(tmp, mode)
-	}
-	if werr == nil {
-		werr = os.Rename(tmp, path)
-	}
-	if werr != nil {
-		_ = os.Remove(tmp)
-	}
-	return werr
-}
-
 // refreshBinary keeps a copy of this binary in .git/topictree: the program
 // TopicTree's hook line runs. On an upgrade only it is refreshed; the hook
 // files are written by topictree init alone and never rewritten, and
@@ -209,7 +259,7 @@ func (s *State) refreshBinary() {
 	if err := os.MkdirAll(filepath.Join(s.gitDir, "topictree"), 0o755); err != nil {
 		die("cannot write in %s: %v", s.gitDir, err)
 	}
-	stamp := version + " " + srcsum + " " + runtime.GOOS + "/" + runtime.GOARCH
+	stamp := binaryStamp()
 	stored, _ := os.ReadFile(s.tt("binary-version"))
 	// No downgrade: a call from an older topictree (a session that started before
 	// an update) leaves a newer version's binary alone. topictree init installs
@@ -222,11 +272,35 @@ func (s *State) refreshBinary() {
 		self, err := os.Executable()
 		if err == nil {
 			data, err2 := os.ReadFile(self)
-			if err2 == nil && writeAtomic(s.tt(binaryName()), data, 0o755) == nil {
-				_ = writeAtomic(s.tt("binary-version"), []byte(stamp+"\n"), 0o644)
+			if err2 == nil && atomicfile.Write(s.tt(binaryName()), data, 0o755) == nil {
+				_ = atomicfile.Write(s.tt("binary-version"), []byte(stamp+"\n"), 0o644)
 			}
 		}
 	}
+}
+
+// refreshBinaryAt writes data as the program a store folder's hooks run, and
+// stamp as its binary-version, each file whole or not at all and synced to
+// disk, the program first, whatever version was there: an upgrade gives
+// each store folder the program it installed.
+func refreshBinaryAt(storeDir string, data []byte, stamp string) error {
+	gd := filepath.Join(storeDir, ".git")
+	if fi, err := os.Stat(gd); err != nil || !fi.IsDir() {
+		return fmt.Errorf("%s has no .git folder", storeDir)
+	}
+	tt := filepath.Join(gd, "topictree")
+	if err := os.MkdirAll(tt, 0o755); err != nil {
+		return err
+	}
+	if err := atomicfile.WriteDurable(filepath.Join(tt, binaryName()), data, 0o755); err != nil {
+		return err
+	}
+	return atomicfile.WriteDurable(filepath.Join(tt, "binary-version"), []byte(stamp+"\n"), 0o644)
+}
+
+// binaryStamp is the binary-version line of this program.
+func binaryStamp() string {
+	return version + " " + srcsum + " " + runtime.GOOS + "/" + runtime.GOARCH
 }
 
 func needGit() {
@@ -242,6 +316,7 @@ func (s *State) setup() {
 	if s.ready {
 		return // set up already in this call: format 3's commands look at the store's format first
 	}
+	defer debugPhase("setup")()
 	needGit()
 	if s.copy == "" { // init sets it from --dir before the folder is set up
 		s.copy = copyPath()
@@ -305,7 +380,7 @@ func (s *State) lock(wait time.Duration) error {
 	if s.unlock != nil {
 		return nil // held already by this call (several page check-ins in one commit)
 	}
-	un, err := lockFile(s.tt("lock"), wait)
+	un, err := filelock.File(s.tt("lock"), wait)
 	if err != nil {
 		return err
 	}
@@ -318,13 +393,17 @@ func (s *State) lockOrDie() {
 		return
 	}
 	if err := s.lock(lockWait()); err != nil {
-		if errors.Is(err, errLocked) {
-			die("another session is writing to this store folder; try again in a minute. Nothing written.")
+		if errors.Is(err, filelock.ErrLocked) {
+			dieKind(kindLocked, "another session is writing to this store folder; try again in a minute. Nothing written.")
 		}
 		die("cannot take the store folder's lock: %v", err)
 	}
 	if n, err := strconv.Atoi(os.Getenv("TT_TEST_HOLD")); err == nil && n > 0 {
-		time.Sleep(time.Duration(n) * time.Second) // tests: hold the lock
+		// tests: hold the lock, saying so first in the file TT_TEST_HOLD_MARK names
+		if mark := os.Getenv("TT_TEST_HOLD_MARK"); mark != "" {
+			_ = os.WriteFile(mark, nil, 0o644)
+		}
+		time.Sleep(time.Duration(n) * time.Second)
 	}
 }
 
@@ -342,9 +421,11 @@ func lockWait() time.Duration {
 	return time.Duration(n) * time.Second
 }
 
-// dieAt lets the tests stop a call abruptly at a named point (no cleanup runs).
+// dieAt lets the tests stop a call abruptly at a named point (no cleanup of
+// the store runs; the console's mode is put back, as run()'s return would).
 func dieAt(point string) {
 	if os.Getenv("TT_TEST_DIE") == point {
+		consoleBack()
 		os.Exit(137)
 	}
 }
@@ -375,7 +456,7 @@ func (s *State) writeJournal(j journal) {
 	if j.confirmed != "" {
 		b.WriteString("confirmed " + j.confirmed + "\n")
 	}
-	if err := writeAtomic(s.tt("journal"), []byte(b.String()), 0o644); err != nil {
+	if err := atomicfile.Write(s.tt("journal"), []byte(b.String()), 0o644); err != nil {
 		die("cannot write the journal: %v", err)
 	}
 	s.journal = s.tt("journal")
@@ -384,9 +465,14 @@ func (s *State) writeJournal(j journal) {
 func (s *State) clearJournal() { _ = os.Remove(s.tt("journal")); s.journal = "" }
 
 func (s *State) readJournal() (journal, bool) {
+	j, ok, _ := s.readStatusJournal()
+	return j, ok
+}
+
+func (s *State) readStatusJournal() (journal, bool, error) {
 	f, err := os.Open(s.tt("journal"))
 	if err != nil {
-		return journal{}, false
+		return journal{}, false, err
 	}
 	defer f.Close()
 	var j journal
@@ -406,7 +492,7 @@ func (s *State) readJournal() (journal, bool) {
 			j.confirmed = v
 		}
 	}
-	return j, j.record != ""
+	return j, j.record != "", sc.Err()
 }
 
 func inHEAD(path string) bool { return gitOK("cat-file", "-e", "HEAD:"+path) }
@@ -430,21 +516,29 @@ const (
 // hashes kept of it: its line there, and whether it stands in a decision's
 // Words; 0 when the file no longer holds it.
 func standingLeak(rev, path string, hashes []string) (line int, words bool) {
+	line, words, _ = readStandingLeak(rev, path, hashes)
+	return line, words
+}
+
+func readStandingLeak(rev, path string, hashes []string) (line int, words bool, err error) {
 	t, err := treeSource(rev)
 	if err != nil {
-		return 0, false
+		return 0, false, err
 	}
 	b, err := t.bytes(path)
+	if os.IsNotExist(err) {
+		return 0, false, nil
+	}
 	if err != nil {
-		return 0, false
+		return 0, false, err
 	}
 	bad, _ := leakLines(path, string(b), settingsAt(t))
 	for _, f := range bad {
 		if contains(hashes, lineHash(f.text)) {
-			return f.line, f.words
+			return f.line, f.words, nil
 		}
 	}
-	return 0, false
+	return 0, false, nil
 }
 
 // alertLeak says that a commit arriving from the remote brings a line that
@@ -518,30 +612,37 @@ func (s *State) alertLeak(l leak, rev string) {
 // leaksNote is what status shows of the leaks that arrived: only those whose
 // line the files still hold at the store folder's head. The store folder's log of
 // alerts stays as it is.
-func (s *State) leaksNote() {
+func (s *State) leaksNote(report *statusReport) {
 	b, err := os.ReadFile(s.tt("alerts"))
 	if err != nil {
+		if !os.IsNotExist(err) {
+			report.statusLine(statusWaiting, groupRepair, "leaks that arrived and are still in the files: unknown")
+		}
 		return
 	}
 	var lines []string
+	unread := false
 	seen := map[string]bool{}
 	for _, l := range strings.Split(string(b), "\n") {
 		f := strings.Split(l, "\t")
 		if len(f) < 6 || f[2] == "" || f[4] == "" {
 			continue // an earlier version's line, or a commit message's: logged, not counted
 		}
-		n, _ := standingLeak("HEAD", f[2], strings.Split(f[4], ","))
+		n, _, err := readStandingLeak("HEAD", f[2], strings.Split(f[4], ","))
+		if err != nil {
+			unread = true
+			lines = append(lines, fmt.Sprintf("  %s: unknown", f[2]))
+			continue
+		}
 		if key := f[2] + "\x00" + f[4]; n > 0 && !seen[key] {
 			seen[key] = true
 			lines = append(lines, fmt.Sprintf("  %s line %d: %s, brought by commit %s", f[2], n, aKind(f[3]), short(f[1], 7)))
 		}
 	}
-	if len(lines) == 0 {
-		return
-	}
-	say("leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)", len(lines))
-	for _, l := range lines {
-		say("%s", l)
+	if unread {
+		report.statusHeading(groupRepair, lines, "leaks that arrived and are still in the files: unknown")
+	} else if len(lines) > 0 {
+		report.statusHeading(groupRepair, lines, "leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)", len(lines))
 	}
 }
 
@@ -549,32 +650,53 @@ func (s *State) leaksNote() {
 // with no symbolic link on the way. topictree never reads or writes through a
 // link there: one that arrived from the remote (the ALERT names it) would
 // otherwise let a page show, or a check-in write into, whatever it points to.
-func plainFile(p string) error {
+// It words what plainFileFacts finds.
+func plainFile(p string) error { return plainFileErr(plainFileFacts(p)) }
+
+// plainFileErr words what plainFileFacts found; nil when nothing is wrong.
+func plainFileErr(kind, at string) error {
+	switch kind {
+	case "symlink":
+		return fmt.Errorf("%s is a symbolic link; only plain files belong in TopicTree", at)
+	case "not_a_file":
+		return fmt.Errorf("%s is not a plain file; only plain files belong in TopicTree", at)
+	case "not_a_folder":
+		return fmt.Errorf("%s is not a folder", at)
+	}
+	return nil
+}
+
+// plainFileFacts says why a path in the store folder is not absent or a
+// plain file reached without a symbolic link: kind "symlink" (the path, or
+// a folder on the way, is a symbolic link), "not_a_file" (the path is
+// something other than a plain file), "not_a_folder" (a component on the way
+// is not a folder), "" when nothing is wrong; at is that component, with /.
+func plainFileFacts(p string) (kind, at string) {
 	parts := strings.Split(filepath.ToSlash(p), "/")
 	for i := range parts {
 		q := filepath.FromSlash(strings.Join(parts[:i+1], "/"))
 		fi, err := os.Lstat(q)
 		if err != nil {
-			return nil // absent from here on
+			return "", "" // absent from here on
 		}
 		last := i == len(parts)-1
 		switch {
 		case fi.Mode()&os.ModeSymlink != 0:
-			return fmt.Errorf("%s is a symbolic link; only plain files belong in TopicTree", filepath.ToSlash(q))
+			return "symlink", filepath.ToSlash(q)
 		case last && !fi.Mode().IsRegular():
-			return fmt.Errorf("%s is not a plain file; only plain files belong in TopicTree", filepath.ToSlash(q))
+			return "not_a_file", filepath.ToSlash(q)
 		case !last && !fi.IsDir():
-			return fmt.Errorf("%s is not a folder", filepath.ToSlash(q))
+			return "not_a_folder", filepath.ToSlash(q)
 		}
 	}
-	return nil
+	return "", ""
 }
 
 // writeMessage puts a commit message in a file of the store folder's git folder, for
 // git commit -F: no length limit on the command line, and no stdin needed.
 func writeMessage(msg string) (string, error) {
 	f := st.tt("commit-message")
-	return f, writeAtomic(f, []byte(msg), 0o644)
+	return f, atomicfile.Write(f, []byte(msg), 0o644)
 }
 
 // commitPaths commits exactly these paths, as the working tree holds them, on
@@ -592,7 +714,7 @@ func commitPaths(s *Settings, msg string, paths ...string) error {
 	args := append([]string{"commit", "-q", "--no-gpg-sign", "--cleanup=whitespace", "-F", f, "--"}, paths...)
 	_, errOut, err := gitCmdEnv(0, nil, append(identEnv(s), ownEnv()...), args...)
 	if err != nil {
-		return fmt.Errorf("%s", allLines(errOut, refusalRoom))
+		return fmt.Errorf("%s", gitrun.AllLines(errOut, refusalRoom))
 	}
 	return nil
 }
@@ -627,8 +749,8 @@ func commitOnHead(s *Settings, msg string, blobs map[string]string, modes ...map
 		}
 		return "100644"
 	}
-	if !gitAtLeast(2, 36) {
-		_, _, v := gitVersion()
+	if !gitrun.AtLeast(2, 36) {
+		_, _, v := gitrun.Version()
 		return fmt.Errorf("this commit needs git 2.36 or later; this machine's git is %s", v)
 	}
 	head, err := git("rev-parse", "HEAD")
@@ -657,7 +779,7 @@ func commitOnHead(s *Settings, msg string, blobs map[string]string, modes ...map
 	run := func(args ...string) (string, error) {
 		out, errOut, err := gitCmdEnv(0, nil, env, args...)
 		if err != nil {
-			return "", fmt.Errorf("%s", allLines(errOut+" "+firstLine("", err), refusalRoom))
+			return "", fmt.Errorf("%s", gitrun.AllLines(errOut+" "+gitrun.FirstLine("", err), refusalRoom))
 		}
 		return strings.TrimSpace(out), nil
 	}
@@ -744,7 +866,7 @@ func unstage(paths ...string) {
 }
 
 // recover repairs what an interrupted call left: a combination it was putting
-// in place, a merge it began, and the write named in the journal. Records it
+// in place, and the write named in the journal. Records it
 // did not place are never committed.
 func (s *State) recover(forWrite bool) {
 	s.placeFiles() // a file write killed between its commit and the working tree
@@ -755,18 +877,13 @@ func (s *State) recover(forWrite bool) {
 		say("note: %s. Tell the user.", why)
 	}
 	if exists(filepath.Join(s.gitDir, "MERGE_HEAD")) {
-		if exists(s.tt("merging")) {
-			_, _, _ = gitCmd(0, nil, "merge", "--abort")
-			_ = os.Remove(s.tt("merging"))
-			say("note: undid a merge left by an interrupted topictree call")
-		} else if forWrite {
+		if forWrite {
 			die("a merge that topictree did not start is in progress in the store folder; tell the user (it must be finished or aborted by hand). Nothing written.")
 		} else {
 			say("note: a merge that topictree did not start is in progress in the store folder; showing it as it is. Tell the user.")
 			return
 		}
 	}
-	_ = os.Remove(s.tt("merging"))
 	j, ok := s.readJournal()
 	if !ok {
 		return
@@ -921,28 +1038,38 @@ func (s *State) undoMove(from, to string, repair bool) {
 // foreignRecords lists record files in the working tree that no commit holds
 // and no journal names: never committed by topictree, only reported.
 func foreignRecords() []string {
+	records, _ := readForeignRecords()
+	return records
+}
+
+func readForeignRecords() ([]string, error) {
 	records, _ := st.storeFolders()
 	if records == "" {
-		return nil // a format-3 store that gives no records folder
+		return nil, nil // a format-3 store that gives no records folder
 	}
-	out, _ := git("ls-files", "--others", "--exclude-standard", "-z", "--", strings.TrimSuffix(records, "/"))
+	out, err := git("ls-files", "--others", "--exclude-standard", "-z", "--", strings.TrimSuffix(records, "/"))
 	var r []string
 	for _, p := range strings.Split(out, "\x00") {
 		if strings.HasSuffix(p, ".md") {
 			r = append(r, p)
 		}
 	}
-	return r
+	return r, err
 }
 
 func (s *State) rewrittenMsg(w io.Writer) {
 	fmt.Fprintf(w, "The remote branch '%s' was rewritten (its history no longer contains what this store folder last saw), probably to take something out of the history. topictree stops so that the old history is not merged back.\n", s.branch)
 	if n := len(s.proposals()); n > 0 {
-		fmt.Fprintf(w, "First: %s for the user's confirmation in this store folder and nowhere else, and the reset below loses them. Note each (topictree status lists them, topictree status <id> shows one), to propose it again afterwards.\n", waitWord(n))
+		fmt.Fprintf(w, "First: %s for the user's confirmation in this store folder and nowhere else, and the reset below loses them. Note each (%s lists them, %s shows one), to propose it again afterwards.\n",
+			waitWord(n), storeCmds("topictree status"), storeCmds("topictree status <id>"))
 	}
 	// Every unpushed commit and every change not committed is listed, a
 	// task, a page or an asset as much as a record.
-	fmt.Fprintf(w, "Reset this store folder (ask the user first): 1) list what this store folder holds and the remote lacks: the files its unpushed commits changed (git -C %s log --name-status %s..HEAD) and the files changed and not committed (git -C %s status --short); 2) list its worktrees (topictree worktree list) and note any work there that is not on the remote, then the user removes them (git -C %s worktree remove <path>: topictree's own commands stop on the rewritten remote; a branch made before the rewrite is not pushed again); 3) move the store folder aside; 4) run topictree init into the now empty folder: topictree init --host %s --remote <url> --branch %s; 5) write again whatever of the listed work the new store folder lacks: a record or a task by its command, any other file by hand and topictree checkin, copying it from the moved-aside folder. topictree init refuses to reuse a store folder whose remote was rewritten. The moved-aside folder is the backup until the user says it can go.\n", shellWords([]string{s.copy}), s.baseOr("<last seen remote commit>"), shellWords([]string{s.copy}), shellWords([]string{s.copy}), s.host, s.branch)
+	dir := shellWords([]string{s.copy})
+	fmt.Fprintf(w, "Reset this store folder (ask the user first): 1) list what this store folder holds and the remote lacks: the files its unpushed commits changed (git -C %s log --name-status %s..HEAD) and the files changed and not committed (git -C %s status --short); 2) list its worktrees (%s) and note any work there that is not on the remote, then the user removes them (git -C %s worktree remove <path>: topictree's own commands stop on the rewritten remote; a branch made before the rewrite is not pushed again); 3) move the store folder aside; 4) run %s into the now empty folder: %s; 5) write again whatever of the listed work the new store folder lacks: a record or a task by its command, any other file by hand and %s, copying it from the moved-aside folder. %s refuses to reuse a store folder whose remote was rewritten. The moved-aside folder is the backup until the user says it can go.\n",
+		dir, s.baseOr("<last seen remote commit>"), dir, storeCmds("topictree worktree list"), dir,
+		storeCmds("topictree init"), fmt.Sprintf(storeCmds("topictree init --host %s --remote <url> --branch %s"), s.host, s.branch),
+		storeCmds("topictree checkin"), storeCmds("topictree init"))
 }
 
 // basePath holds the last remote commit this store folder saw on its branch; a remote

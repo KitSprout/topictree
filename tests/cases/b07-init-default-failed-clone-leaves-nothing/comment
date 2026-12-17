@@ -1,0 +1,1 @@
+A clone that fails (a remote that is not there) leaves ~/topictree empty: no temporary folder and no store folder; nothing is saved.

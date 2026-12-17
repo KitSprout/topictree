@@ -1,0 +1,1 @@
+Calls refused before any store is set up: no store path, a relative one, the removed TOPICTREE_STORE_DIR and the old TOPICTREE_COPY (neither is read), and init with a reserved host name, which clones nothing.

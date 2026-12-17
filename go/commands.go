@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"topictree/internal/gitrun"
+	"topictree/internal/userconf"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -67,7 +69,7 @@ func reservedCommandWord(w string) bool {
 }
 
 func localCommandsFile() string {
-	if config := configFile(); config != "" {
+	if config := userconf.Path(); config != "" {
 		return filepath.Join(filepath.Dir(config), defaultCommandsFile)
 	}
 	return ""
@@ -321,7 +323,7 @@ var (
 	commandsGit      = func(args ...string) (string, error) {
 		out, stderr, err := gitCmd(0, nil, args...)
 		if err != nil {
-			return "", fmt.Errorf("git %s: %s", args[0], firstLine(stderr, err))
+			return "", fmt.Errorf("git %s: %s", args[0], gitrun.FirstLine(stderr, err))
 		}
 		return out, nil
 	}

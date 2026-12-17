@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"topictree/internal/userconf"
 )
 
 func TestSplitCommandArgs(t *testing.T) {
@@ -116,6 +117,7 @@ func TestLaunchAbsoluteProgramThroughSymlink(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(store, "target", "child"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	needSymlink(t)
 	if err := os.Symlink("target/child", filepath.Join(store, "link")); err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +198,7 @@ func TestRunInheritsNamedAndUnnamedStores(t *testing.T) {
 	t.Setenv("APPDATA", config)
 	unnamed, main, secondary := t.TempDir(), t.TempDir(), t.TempDir()
 	parent := t.TempDir()
-	writeCommandTestFile(t, configFile(), "store_dir="+unnamed+"\nstore.main="+main+"\nstore.secondary="+secondary+"\nprimary=main\n")
+	writeCommandTestFile(t, userconf.Path(), "store_dir="+unnamed+"\nstore.main="+main+"\nstore.secondary="+secondary+"\nprimary=main\n")
 	for _, tc := range []struct{ depth, inherited, path, explicit, want string }{
 		{"0", "secondary", parent, "", main},
 		{"1", "secondary", parent, "", parent},

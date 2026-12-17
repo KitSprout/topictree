@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+ls -A "$HOME/topictree"
+"$TT" init --host nas --remote "$R/empty.git" --branch main 2>&1; echo "exit: $?"
+ls -A "$HOME/topictree"
+echo "listed"
+config

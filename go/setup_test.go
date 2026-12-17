@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"topictree/internal/userconf"
 )
 
 // stdoutOf runs f with standard output and standard input replaced: input is
@@ -22,9 +24,9 @@ func stdoutOf(t *testing.T, input string, f func()) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldIn, oldOut, oldSay := os.Stdin, os.Stdout, sayTo
-	os.Stdin, os.Stdout, sayTo = inR, outW, outW
-	defer func() { os.Stdin, os.Stdout, sayTo = oldIn, oldOut, oldSay }()
+	oldIn, oldStd := os.Stdin, std
+	os.Stdin, std.out, std.say = inR, outW, outW
+	defer func() { os.Stdin, std = oldIn, oldStd }()
 	go func() { _, _ = io.WriteString(inW, input); inW.Close() }()
 	done := make(chan string)
 	go func() { b, _ := io.ReadAll(outR); done <- string(b) }()
@@ -69,7 +71,10 @@ func TestSetupCheckNamesLocalCommandsEntry(t *testing.T) {
 	t.Setenv(storeDirEnv, "")
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	if _, _, err := saveConfig("store_dir", store); err != nil {
+	if _, err := userconf.Update(func(f *userconf.File) error {
+		f.PutStore(userconf.Store{Name: "main", Folder: store})
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	want := "  ask: Edit(" + rulePath(localCommandsFile()) + ")\n"
@@ -199,14 +204,20 @@ func TestConfigConcurrent(t *testing.T) {
 	isolateConfig(t)
 	done := make(chan error)
 	for i := 0; i < 24; i++ {
-		go func(i int) { _, _, err := saveConfig("k"+string(rune('a'+i)), "v"); done <- err }(i)
+		go func(i int) {
+			_, err := userconf.Update(func(f *userconf.File) error {
+				f.Set("identity", "/k"+string(rune('a'+i)), "v")
+				return nil
+			})
+			done <- err
+		}(i)
 	}
 	for i := 0; i < 24; i++ {
 		if err := <-done; err != nil {
 			t.Fatal(err)
 		}
 	}
-	if n := len(readConfig()); n != 24 {
+	if n := len(userconf.Load().Keys("identity")); n != 24 {
 		t.Errorf("%d keys kept of 24", n)
 	}
 }
@@ -281,7 +292,7 @@ func TestSessionName(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", d)
 	t.Setenv("CLAUDECODE", "")
 	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "")
-	if _, _, err := saveConfig(nameKey(d), "claude-mac"); err != nil {
+	if _, err := userconf.Update(func(f *userconf.File) error { f.Set("identity", nameKey(d), "claude-mac"); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if n := sessionName(); n != "" {
@@ -291,7 +302,7 @@ func TestSessionName(t *testing.T) {
 	if n := sessionName(); n != "claude-mac" {
 		t.Errorf("in Claude Code: %q", n)
 	}
-	if _, _, err := saveConfig(nameKey(d), "Claude Mac"); err != nil {
+	if _, err := userconf.Update(func(f *userconf.File) error { f.Set("identity", nameKey(d), "Claude Mac"); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if n := sessionName(); n != "" {
@@ -303,6 +314,7 @@ func TestSessionName(t *testing.T) {
 func isolateConfig(t *testing.T) string {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "Library", "Application Support"))
 	t.Setenv("APPDATA", filepath.Join(home, "AppData"))
 	return home
@@ -312,17 +324,24 @@ func isolateConfig(t *testing.T) string {
 // a config file that cannot be read is never replaced.
 func TestConfigLockAndUnreadableFile(t *testing.T) {
 	isolateConfig(t)
-	if _, _, err := saveConfig("store_dir", "/data/a"); err != nil {
+	save := func() error {
+		_, err := userconf.Update(func(f *userconf.File) error { f.Set("identity", "/k", "v"); return nil })
+		return err
+	}
+	if _, err := userconf.Update(func(f *userconf.File) error {
+		f.PutStore(userconf.Store{Name: "main", Folder: "/data/a"})
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
-	f := configFile()
+	f := userconf.Path()
 	other := filepath.Join(filepath.Dir(f), "other")
 	_ = os.WriteFile(other, []byte("keep this line\n"), 0o644)
 	_ = os.Remove(f + ".lock")
 	if err := os.Symlink(other, f+".lock"); err != nil {
 		t.Skip("no symbolic links here")
 	}
-	if _, _, err := saveConfig("k", "v"); err == nil {
+	if err := save(); err == nil {
 		t.Error("a link at the lock's path was taken")
 	}
 	if b, _ := os.ReadFile(other); string(b) != "keep this line\n" {
@@ -330,7 +349,7 @@ func TestConfigLockAndUnreadableFile(t *testing.T) {
 	}
 	_ = os.Remove(f + ".lock")
 	if err := os.Link(other, f+".lock"); err == nil { // a hard link too
-		if _, _, err := saveConfig("k", "v"); err == nil {
+		if err := save(); err == nil {
 			t.Error("a hard link at the lock's path was taken")
 		}
 		if b, _ := os.ReadFile(other); string(b) != "keep this line\n" {
@@ -338,16 +357,17 @@ func TestConfigLockAndUnreadableFile(t *testing.T) {
 		}
 		_ = os.Remove(f + ".lock")
 	}
+	skipOnWindows(t, "a file is made unreadable with mode 000")
 	if os.Geteuid() == 0 {
 		t.Skip("root reads a file of mode 000")
 	}
 	_ = os.Chmod(f, 0)
 	defer os.Chmod(f, 0o644)
-	if _, _, err := saveConfig("k", "v"); err == nil {
+	if err := save(); err == nil {
 		t.Error("an unreadable config file was replaced")
 	}
 	_ = os.Chmod(f, 0o644)
-	if readConfig()["store_dir"] != "/data/a" {
+	if s, _ := userconf.Load().Store("main"); s.Folder != "/data/a" {
 		t.Error("the config file lost a key")
 	}
 }
@@ -361,17 +381,17 @@ func TestNameOfSameFolder(t *testing.T) {
 	dir := filepath.Join(d, "claude")
 	_ = os.Mkdir(dir, 0o755)
 	other := d + string(filepath.Separator) + "." + string(filepath.Separator) + "claude"
-	if ks, n := nameOf(dir, map[string]string{"commit_name:" + other: "older"}); n != "older" || len(ks) != 1 {
+	if ks, n := nameOf(dir, identityFile(other, "older")); n != "older" || len(ks) != 1 {
 		t.Errorf("another spelling: %v %s", ks, n)
 	}
 	link := filepath.Join(d, "link")
 	if err := os.Symlink(dir, link); err == nil {
-		if ks, n := nameOf(dir, map[string]string{"commit_name:" + link: "older"}); n != "" || len(ks) != 0 {
+		if ks, n := nameOf(dir, identityFile(link, "older")); n != "" || len(ks) != 0 {
 			t.Errorf("a saved link was followed: %v %s", ks, n)
 		}
 	}
 	gone := filepath.Join(d, "gone")
-	if _, n := nameOf(gone, map[string]string{"commit_name:" + gone: "x"}); n != "" {
+	if _, n := nameOf(gone, identityFile(gone, "x")); n != "" {
 		t.Errorf("a missing folder kept its name %q", n)
 	}
 }
@@ -406,5 +426,266 @@ func TestMergeSettingsConcurrent(t *testing.T) {
 		if !strings.Contains(string(got), "Read(//data/store"+strconv.Itoa(i)+"/**)") {
 			t.Errorf("the entries of store %d were lost", i)
 		}
+	}
+}
+
+func TestRulesDenyGitFolders(t *testing.T) {
+	isolateConfig(t)
+	for _, c := range []string{"/data/store", "/data/a \"quoted\" & folder"} {
+		r := rulesFor(c)
+		for _, want := range []string{"Edit(" + rulePath(c) + "/.git/**)", "Edit(" + rulePath(c+".worktrees") + "/*/.git)"} {
+			if !slices.Contains(r.Deny, want) {
+				t.Errorf("rulesFor(%q) does not deny %q: %v", c, want, r.Deny)
+			}
+		}
+	}
+}
+
+func TestRulesConfigFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
+	t.Setenv("APPDATA", filepath.Join(home, "AppData"))
+	c := filepath.Dir(filepath.Dir(userconf.Path()))
+	r := rulesFor("/data/store")
+	if want := "Edit(" + rulePath(filepath.Join(c, "topictree", "config")) + ")"; !slices.Contains(r.Ask, want) {
+		t.Errorf("no ask entry %q in %v", want, r.Ask)
+	}
+	if want := "Edit(" + rulePath(filepath.Join(c, "topictree")) + "/proposals/**)"; !slices.Contains(r.Deny, want) {
+		t.Errorf("no deny entry %q in %v", want, r.Deny)
+	}
+}
+
+// Where no config folder can be named, there is no config file to ask about
+// and no proposals folder to deny; the Bash entries stay.
+func TestSharedRulesWithoutConfigFolder(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("APPDATA", "")
+	if userconf.Path() != "" {
+		t.Skip("this system names a config folder without HOME")
+	}
+	r := sharedRules()
+	for _, d := range r.Deny {
+		if strings.Contains(d, "proposals") {
+			t.Errorf("a proposals deny entry without a config folder: %v", r.Deny)
+		}
+	}
+	for _, a := range r.Ask {
+		if strings.HasPrefix(a, "Edit(") {
+			t.Errorf("ask entry %q without a config folder", a)
+		}
+	}
+	for _, want := range []string{"Bash(topictree confirm *)", "Bash(topictree deinit *)"} {
+		if !slices.Contains(r.Ask, want) {
+			t.Errorf("ask entries lack %q: %v", want, r.Ask)
+		}
+	}
+}
+
+// Claude Code's editing tools never edit the program file, nor the short
+// commands' links: tt's and each store's, made or not.
+func TestSharedRulesDenyProgramAndLinks(t *testing.T) {
+	isolateConfig(t)
+	links := t.TempDir()
+	t.Setenv("TT_TEST_LINK_DIR", links)
+	writeConfig(t, "[store \"home\"]\nfolder = /data/home\ncommand = tth\n\n[store \"work\"]\nfolder = /data/work\ncommand = ww\n")
+	r := sharedRules()
+	want := []string{"Edit(" + rulePath(selfPath()) + ")"}
+	for _, w := range []string{"tt", "tth", "ww"} {
+		want = append(want, "Edit("+rulePath(cmdFile(w))+")")
+	}
+	for _, w := range want {
+		if !slices.Contains(r.Deny, w) {
+			t.Errorf("no deny entry %q in %v", w, r.Deny)
+		}
+	}
+	// in every store's entries, and once in the machine's
+	for _, d := range []string{"/data/home", "/data/work"} {
+		if one := rulesFor(d); !slices.Contains(one.Deny, want[0]) {
+			t.Errorf("rulesFor(%s) lacks %q", d, want[0])
+		}
+	}
+	// upgrade --finish asks, as setup does, for topictree and each short
+	// command; its token file is neither read nor edited
+	for _, a := range []string{"Bash(topictree upgrade --finish)", "Bash(topictree upgrade --finish *)", "Bash(topictree setup *)"} {
+		if !slices.Contains(r.Ask, a) {
+			t.Errorf("no ask entry %q in %v", a, r.Ask)
+		}
+	}
+	for _, a := range []string{"Bash(tth upgrade --finish)", "Bash(tth upgrade --finish *)", "Bash(tth setup *)"} {
+		if !slices.Contains(shortCmdEntries("tth").Ask, a) {
+			t.Errorf("no ask entry %q for tth", a)
+		}
+	}
+	tok := rulePath(filepath.Join(filepath.Dir(userconf.Path()), "upgrade-token"))
+	for _, d := range []string{"Read(" + tok + ")", "Edit(" + tok + ")"} {
+		if !slices.Contains(r.Deny, d) {
+			t.Errorf("no deny entry %q in %v", d, r.Deny)
+		}
+	}
+	// a user's own file under a saved word stays editable
+	if err := os.WriteFile(cmdFile("ww"), []byte("#!/bin/sh\necho mine\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if d := sharedRules().Deny; slices.Contains(d, "Edit("+rulePath(cmdFile("ww"))+")") || !slices.Contains(d, "Edit("+rulePath(cmdFile("tth"))+")") {
+		t.Errorf("deny entries with a user's file at ww: %v", d)
+	}
+	_ = os.Remove(cmdFile("ww"))
+	m := machineRules("/data/home")
+	for _, w := range want {
+		if n := slices.Index(m.Deny, w); n < 0 || slices.Index(m.Deny[n+1:], w) >= 0 {
+			t.Errorf("machine entries hold %q not once: %v", w, m.Deny)
+		}
+	}
+	// a short command that is a file of its own beside topictree (a hard
+	// link) is denied as itself; the program is topictree beside it
+	bin := t.TempDir()
+	prog := filepath.Join(bin, binaryName())
+	if err := os.WriteFile(prog, []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	short := filepath.Join(bin, filepath.Base(cmdFile("tt")))
+	if err := os.Link(prog, short); err != nil {
+		t.Skipf("no hard link here: %v", err)
+	}
+	if got := programFileOf(short); got != prog {
+		t.Errorf("programFileOf(%s) = %s, want %s", short, got, prog)
+	}
+	if got := programFileOf(prog); got != prog {
+		t.Errorf("programFileOf(%s) = %s", prog, got)
+	}
+	other := filepath.Join(bin, "topictree-linux-amd64")
+	if err := os.WriteFile(other, []byte("y"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := programFileOf(other); got != other {
+		t.Errorf("programFileOf(%s) = %s: another file of the folder", other, got)
+	}
+}
+
+// deinit of a store that is not the last takes its short command's deny
+// entry out with its other entries; tt's and the program's stay.
+func TestDeinitTakesTheLinkDeny(t *testing.T) {
+	isolateConfig(t)
+	t.Setenv("TT_TEST_LINK_DIR", t.TempDir())
+	cd := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", cd)
+	writeConfig(t, "[store \"home\"]\nfolder = /data/home\ncommand = tth\n\n[store \"work\"]\nfolder = /data/work\ncommand = ttw\n")
+	f := filepath.Join(cd, "settings.json")
+	if _, _, err := mergeSettings(f, machineRules("/data/home")); err != nil {
+		t.Fatal(err)
+	}
+	stdoutOf(t, "", func() { deinitClaude("/data/work", "work", "ttw", false) })
+	if hasRules(f, permissionRules{Deny: []string{"Edit(" + rulePath(cmdFile("ttw")) + ")"}}) {
+		t.Error("store work's link deny stayed")
+	}
+	for _, keep := range []string{"Edit(" + rulePath(cmdFile("tt")) + ")", "Edit(" + rulePath(cmdFile("tth")) + ")", "Edit(" + rulePath(selfPath()) + ")"} {
+		if !hasRules(f, permissionRules{Deny: []string{keep}}) {
+			t.Errorf("%s was taken out", keep)
+		}
+	}
+}
+
+func TestDeinitKeepsSharedRules(t *testing.T) {
+	isolateConfig(t)
+	cd := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", cd)
+	f := filepath.Join(cd, "settings.json")
+	one, two := "/data/one", "/data/two"
+	for _, s := range []string{one, two} {
+		if _, _, err := mergeSettings(f, rulesFor(s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sh := sharedRules()
+	if len(sh.Ask) == 0 || len(sh.Deny) == 0 {
+		t.Fatalf("shared rules are empty: %v", sh)
+	}
+	stdoutOf(t, "", func() { deinitClaude(one, "one", "", false) })
+	if !hasRules(f, sh) {
+		t.Error("deinit removed shared rules while a store remains")
+	}
+	if hasRules(f, permissionRules{Deny: []string{"Edit(" + rulePath(one) + "/.git/**)"}}) {
+		t.Error("the first store's git deny stayed")
+	}
+	if !hasRules(f, permissionRules{Deny: []string{"Edit(" + rulePath(two) + "/.git/**)"}}) {
+		t.Error("the second store's git deny was removed")
+	}
+	stdoutOf(t, "", func() { deinitClaude(two, "two", "", true) })
+	for _, a := range []string{"Bash(topictree upgrade --finish)", "Bash(topictree upgrade --finish *)"} {
+		if !slices.Contains(sh.Ask, a) {
+			t.Errorf("%s is no shared entry", a)
+		}
+	}
+	if b, _ := os.ReadFile(f); strings.Contains(string(b), "upgrade --finish") || strings.Contains(string(b), "upgrade-token") {
+		t.Errorf("the finish's entries stayed after the last deinit:\n%s", b)
+	}
+	for _, a := range append(append([]string{}, sh.Ask...), sh.Deny...) {
+		if hasRules(f, permissionRules{Ask: []string{a}}) || hasRules(f, permissionRules{Deny: []string{a}}) {
+			t.Errorf("shared entry %q stayed after the last deinit", a)
+		}
+	}
+}
+
+// A settings file with what 0.13.0 wrote gains exactly the new entries.
+func TestMergeOld013Settings(t *testing.T) {
+	isolateConfig(t)
+	const s = "/data/store"
+	p, k, wt := rulePath(s), rulePath(s+".key"), rulePath(s+".worktrees")
+	old := permissionRules{
+		Allow: []string{"Bash(topictree *)", "Read(" + p + "/**)", "Edit(" + p + "/**)", "Read(" + wt + "/**)", "Edit(" + wt + "/**)"},
+		Ask:   []string{"Bash(topictree confirm *)", "Bash(topictree init *)", "Bash(topictree setup *)", "Bash(topictree identity *)", "Bash(topictree deinit *)", "Edit(" + rulePath(localCommandsFile()) + ")"},
+		Deny:  []string{"Read(" + k + "/**)", "Edit(" + k + "/**)"},
+	}
+	f := filepath.Join(t.TempDir(), "settings.json")
+	if _, _, err := mergeSettings(f, old); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(f)
+	b = bytes.Replace(b, []byte("{"), []byte("{\"model\":\"custom\","), 1)
+	_ = os.WriteFile(f, b, 0o644)
+	added, _, err := mergeSettings(f, rulesFor(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"ask: Edit(" + rulePath(userconf.Path()) + ")",
+		"ask: Edit(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), chatFile)) + ")",
+		"deny: Edit(" + p + "/.git/**)",
+		"deny: Edit(" + wt + "/*/.git)",
+		"deny: Edit(" + rulePath(filepath.Dir(userconf.Path())) + "/proposals/**)",
+		"deny: Edit(" + rulePath(selfPath()) + ")",
+		"deny: Edit(" + rulePath(cmdFile(primaryCmd)) + ")",
+		"ask: Bash(topictree upgrade --finish)",
+		"ask: Bash(topictree upgrade --finish *)",
+		"deny: Read(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), "upgrade-token")) + ")",
+		"deny: Edit(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), "upgrade-token")) + ")",
+	}
+	slices.Sort(added)
+	slices.Sort(want)
+	if !slices.Equal(added, want) {
+		t.Errorf("added %v, want %v", added, want)
+	}
+	if got, _ := os.ReadFile(f); !strings.Contains(string(got), `"model": "custom"`) && !strings.Contains(string(got), `"model":"custom"`) {
+		t.Errorf("model changed: %s", got)
+	}
+}
+
+// setup claude converts an old config file first and says so once.
+func TestSetupClaudeConverts(t *testing.T) {
+	isolateConfig(t)
+	writeConfig(t, "store_dir=/data/a\n")
+	out := stdoutOf(t, "", func() { convertConfig() })
+	got := readConfig(t)
+	if !strings.Contains(got, `[store "main"]`) {
+		t.Errorf("not converted:\n%s", got)
+	}
+	if n := strings.Count(out, "Converted "+userconf.Path()+" to the sectioned format; the file before is kept at "); n != 1 {
+		t.Errorf("conversion line printed %d times:\n%s", n, out)
+	}
+	if out := stdoutOf(t, "", func() { convertConfig() }); out != "" {
+		t.Errorf("a second run said %q", out)
 	}
 }

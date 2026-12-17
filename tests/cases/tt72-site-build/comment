@@ -1,0 +1,1 @@
+The Pages build of site/: both languages with the release version, date and revision or as a local preview, the shared assets and the installer, the links between the languages and to the guide, and the site's own unit tests; without python3 the case fails.

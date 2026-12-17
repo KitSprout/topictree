@@ -1,0 +1,4 @@
+[store "work"]
+folder = <run>/wk
+command = ttw
+confirm_commands = on

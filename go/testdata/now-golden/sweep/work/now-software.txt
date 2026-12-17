@@ -1,0 +1,13 @@
+#### stdout
+software  Firmware and tools.  [group]
+
+Decisions in force: none
+
+Open tasks (1)
+  2026-11-12  Review the viewer's export format  [tool]  [review]  20261112-100000-pc-0b01
+
+Pages to review: none
+#### stderr
+2 format problems in 1 file; topictree check lists them.
+#### say
+#### exit 0

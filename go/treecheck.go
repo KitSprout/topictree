@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"topictree/internal/gitrun"
 )
 
 // The branch check: what a branch changes, checked as one change against the
@@ -288,12 +289,12 @@ func wholeCheck(args []string) {
 	n, _ := git("rev-list", "--count", base+".."+tip)
 	if len(problems) > 0 {
 		lines := branchLines(problems)
-		fmt.Printf("%s fails TopicTree's checks (%s commit(s) beyond %s, checked one by one and as a whole):\n", w.name, n, st.branch)
+		fmt.Fprintf(std.out, "%s fails TopicTree's checks (%s commit(s) beyond %s, checked one by one and as a whole):\n", w.name, n, st.branch)
 		for _, l := range lines {
-			fmt.Println(l)
+			fmt.Fprintln(std.out, l)
 		}
-		fmt.Printf("%s.\n", countOf(len(lines), "problem"))
-		panic(exitErr{1, ""})
+		fmt.Fprintf(std.out, "%s.\n", countOf(len(lines), "problem"))
+		panic(exitErr{code: 1, msg: ""})
 	}
 	say("%s passes TopicTree's checks: %s commit(s) beyond %s, checked one by one and as a whole.", w.name, n, st.branch)
 }
@@ -423,7 +424,7 @@ func pairCheck(base, tip string) error {
 // pushOutput is git's whole error output for a refused push: the hook's or the
 // remote's reason comes after git's "To <url>" line.
 func pushOutput(args ...string) error {
-	_, errOut, err := gitCmd(netTimeout(), nil, append([]string{"push"}, args...)...)
+	_, errOut, err := gitCmd(gitrun.NetTimeout(), nil, append([]string{"push"}, args...)...)
 	if err != nil {
 		var keep []string
 		for _, l := range strings.Split(errOut, "\n") {
@@ -434,7 +435,7 @@ func pushOutput(args ...string) error {
 		if len(keep) == 0 {
 			return err
 		}
-		return fmt.Errorf("%s", allLines(strings.Join(keep, " "), 600))
+		return fmt.Errorf("%s", gitrun.AllLines(strings.Join(keep, " "), 600))
 	}
 	return nil
 }

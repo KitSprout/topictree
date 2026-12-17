@@ -1,0 +1,1 @@
+topictree: store work is saved on this machine at <run>/work-store already; to set it up there again, run topictree init --store work --host <name>, or name another place with --dir <folder>. Nothing changed.

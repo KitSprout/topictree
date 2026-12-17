@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -220,7 +221,7 @@ func TestRulesInBodyOnly(t *testing.T) {
 	var b strings.Builder
 	printKinds(&b, storeOf(t, smallStore, nil))
 	for _, r := range rs {
-		if !strings.Contains(b.String(), "  - "+r+"\n") {
+		if !strings.Contains(b.String(), "\n  "+r+"\n") {
 			t.Errorf("settings lacks the rule %s", r)
 		}
 	}
@@ -229,10 +230,12 @@ func TestRulesInBodyOnly(t *testing.T) {
 // Rule 2's example line is recognised as a disclosure.
 func TestDisclosureStillRecognised(t *testing.T) {
 	rule := assistantRules()[1]
-	_, line, ok := strings.Cut(rule, ": ")
-	if !ok {
+	_, line, ok := strings.Cut(rule, "one line, ")
+	line, _, ok2 := strings.Cut(line, ", with Name replaced")
+	if !ok || !ok2 {
 		t.Fatalf("rule 2 has no example line: %q", rule)
 	}
+	line = strings.ReplaceAll(line, "(Name)", "(Claude Code)")
 	for _, l := range strings.Split(line, " or 🤖") {
 		if !strings.HasPrefix(l, "🤖") {
 			l = "🤖" + l
@@ -355,5 +358,93 @@ func TestSkillManifestNamesTheSourceFolder(t *testing.T) {
 	writeSkillTestFile(t, filepath.Join(store, settingsFile), "format: 3\nowners: [owner@example.invalid]\nskills: assistant\n")
 	if after := manifest(); maps.Equal(before, after) {
 		t.Errorf("the manifest is the same after skills: changed: %v", after)
+	}
+}
+
+func TestSkillSettingsChanged(t *testing.T) {
+	base := func() *Settings { return &Settings{Skills: "skills", Rules: "rules.md"} }
+	moved := base()
+	moved.Skills = "assistant"
+	own := base()
+	own.OwnSkill = true
+	rules := base()
+	rules.Rules = "other.md"
+	for _, c := range []struct {
+		name          string
+		before, after *Settings
+		want          bool
+	}{
+		{"same", base(), base(), false},
+		{"skills changed", base(), moved, true},
+		{"skill own toggled", base(), own, true},
+		{"rules changed", base(), rules, true},
+		{"nil before", nil, base(), false},
+		{"nil after", base(), nil, false},
+	} {
+		if got := skillSettingsChanged(c.before, c.after); got != c.want {
+			t.Errorf("%s: skillSettingsChanged = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// skillFileBudget: every core and template file of the skill loads on its own
+// and stays under this many bytes.
+const skillFileBudget = 12300
+
+// checkSkillFileBudget returns an error naming the file (name, its path
+// under assistant/) and its size when the file at path is not under the
+// budget.
+func checkSkillFileBudget(path, name string, budget int64) error {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if fi.Size() >= budget {
+		return fmt.Errorf("skill file %s is %d bytes, not under the budget of %d bytes", name, fi.Size(), budget)
+	}
+	return nil
+}
+
+func TestSkillFileBudgets(t *testing.T) {
+	t.Run("made-up file over the budget", func(t *testing.T) {
+		dir := t.TempDir()
+		over := filepath.Join(dir, "over.md")
+		writeSkillTestFile(t, over, strings.Repeat("x", skillFileBudget))
+		err := checkSkillFileBudget(over, "core/over.md", skillFileBudget)
+		if err == nil {
+			t.Fatalf("a %d-byte file core/over.md passed the budget of %d bytes", skillFileBudget, skillFileBudget)
+		}
+		if !strings.Contains(err.Error(), "core/over.md") || !strings.Contains(err.Error(), fmt.Sprintf("%d bytes", skillFileBudget)) {
+			t.Errorf("the failure does not name the file and its size: %v", err)
+		}
+		t.Logf("the failure a file over the budget gets: %v", err)
+		under := filepath.Join(dir, "under.md")
+		writeSkillTestFile(t, under, strings.Repeat("x", skillFileBudget-1))
+		if err := checkSkillFileBudget(under, "core/under.md", skillFileBudget); err != nil {
+			t.Errorf("a file one byte under the budget fails: %v", err)
+		}
+	})
+	var files []string
+	for _, g := range []string{"core/*.md", "templates/*.md"} {
+		m, err := filepath.Glob(filepath.Join("assistant", g))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(m) == 0 {
+			t.Errorf("no skill file matches assistant/%s", g)
+		}
+		files = append(files, m...)
+	}
+	for _, f := range files {
+		name, err := filepath.Rel("assistant", f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		name = filepath.ToSlash(name)
+		t.Run(name, func(t *testing.T) {
+			if err := checkSkillFileBudget(f, name, skillFileBudget); err != nil {
+				t.Error(err)
+			}
+		})
 	}
 }

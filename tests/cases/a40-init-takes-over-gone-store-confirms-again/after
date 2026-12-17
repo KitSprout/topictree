@@ -1,0 +1,8 @@
+set -eu
+. "$(dirname "$0")/../../stores-lib.sh"
+config
+code=0
+CLAUDECODE=1 TT_STORE_DIR="$1" PATH=/bin:/usr/bin sh "$TT" plain 2>"$R/plain.err" || code=$?
+echo "plain exit $code"
+test ! -e "$1/ran"
+sed -n 's/^topictree: proposed .*/topictree: proposed <proposal-id>/p' "$R/plain.err"

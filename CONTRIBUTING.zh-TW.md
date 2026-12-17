@@ -13,9 +13,9 @@
 
 ## 進行修改
 
-1. **先寫案例。** 寫出能呈現這個修改的案例（`tests/cases/<name>/`，格式見 `tests/cases.sh` 開頭的說明）或單元測試，先確認它在目前的程式上會失敗。案例用平白的英文描述它呈現什麼來命名（`setup-claude-keeps-local-skill-files`）。
+1. **先寫案例。** 寫出能呈現這個修改的案例（`tests/cases/<name>/`，格式見 `tests/cases.sh` 開頭的說明；單一指令無法呈現時用情境案例）或單元測試，先確認它在目前的程式上會失敗。案例用平白的英文描述它呈現什麼來命名（`setup-claude-keeps-local-skill-files`）。
 2. **修改 `go/` 裡的程式。** 只改需要改的部分：不做這個修改用不到的重構或新套件。
-3. **建置**測試要跑的執行檔（`sh go/build.sh bin`）。兩套 shell 測試都會把過期的原始碼校驗和記為測試失敗，並繼續執行。
+3. **建置**測試要跑的執行檔（`sh go/build.sh bin`）。案例測試主腳本會把過期的原始碼校驗和記為測試失敗，並繼續執行。
 4. **在同一個 pull request 更新修改所波及的地方**（見下方）。
 5. **執行檢查**（見下方），並在 pull request 裡寫明跑了哪些。
 
@@ -25,7 +25,7 @@
 
 ### 文件
 
-- **以英文為準，繁體中文跟著英文。** `README`、`docs/guide`、`docs/development` 和本文件旁邊都有 `.zh-TW.md`。改其中一個時，同一個 pull request 也要在同樣的位置改另一個，指令、選項和路徑都一致。不會寫中文的話，改英文檔並在 pull request 裡註明，由擁有者在合併前補上翻譯。
+- **以英文為準，繁體中文跟著英文。** `README`、`docs/guide`、`docs/how-to`、`docs/development`、`template/README` 和本文件旁邊都有 `.zh-TW.md`。改其中一個時，同一個 pull request 也要在同樣的位置改另一個，指令、選項和路徑都一致。不會寫中文的話，改英文檔並在 pull request 裡註明，由擁有者在合併前補上翻譯。
 - **公開文件只描述目前的狀態。** 不寫「新增於」、不寫歷史、不寫計畫。README 不寫版本號。
 - **名稱。** 「TopicTree」是產品名，`topictree` 是指令；指令、選項、鍵和路徑用程式碼格式，不翻譯。
 - `TestHelpComplete` 檢查說明表是否有指令條目，以及有限的原始碼掃描找到的選項在說明中是否附有解釋。部分選項有例外。`TestDocsNameKnownCommands` 檢查行內程式碼及程式碼區塊中 `topictree` 後的第一個指令詞，也會在一般文字中查找特定的停用寫法。它會掃描根目錄的 README，以及 `docs/`、`template/`、`template/docs/`、`go/assistant/core/` 和 `go/assistant/templates/` 裡的 Markdown 檔案。請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例。
@@ -39,22 +39,25 @@
 
 ## 發 pull request 前的檢查
 
-以 `main` 為目標分支的 pull request，以及推送到 `main` 時，GitHub Actions 會在 Ubuntu 上執行 vet、啟用競態偵測的單元測試、腳本測試和全部八組案例測試，在 Windows 上只執行 vet 和 Windows 的 `chat` 測試。分組測試失敗時，執行資料夾會附在該次 workflow 的執行結果中。govulncheck 在同樣的時機、每週一和手動觸發時檢查 Go 模組和標準函式庫。macOS 上的測試只在合併到 `main` 後和手動觸發時執行。
+以 `main` 或整合分支（`feat/<name>`）為目標分支的 pull request，以及推送到 `main` 時，GitHub Actions 會在 Ubuntu 上執行 vet、啟用競態偵測的單元測試、再加上 `upgradetest` tag 執行一次同樣的測試（升級測試的 hook）、案例測試主腳本的自我檢查和全部八組案例測試，在 Windows 上執行 vet 和所有單元測試（檢查 POSIX 專屬行為的測試會在該處跳過）。分組測試失敗時，執行資料夾會附在該次 workflow 的執行結果中。govulncheck 在同樣的時機、每週一和手動觸發時檢查 Go 模組和標準函式庫。macOS 上的測試只在合併到 `main` 後和手動觸發時執行。
 
 在 repository 根目錄、執行 `sh go/build.sh bin` 之後：
 
 | 檢查 | 指令 |
 |---|---|
 | vet 與單元測試 | `(cd go && go vet ./... && go test -race ./...)` |
+| 升級測試，當變更涉及 `go/upgrade*.go` 或 `go/internal/upgrade` 時 | `(cd go && go vet -tags upgradetest ./... && go test -race -tags upgradetest ./...)` |
 | surface 清單是最新的 | `(cd go && go test -run TestSurface .)`（依上述說明更新之後） |
-| 案例 | `sh tests/cases.sh -j 4`（全部案例，開發中可依名稱執行受影響的案例） |
-| 腳本測試（建置產品頁需要 Python 3） | `sh tests/test.sh` |
+| 案例（建置產品頁需要 Python 3） | `sh tests/cases.sh -j 4`（全部案例，開發中可依名稱執行受影響的案例） |
+| 改到 `tests/cases.sh` 或 `tests/scenario-lib.sh` 時，案例測試主腳本本身 | `sh tests/cases-selftest.sh`，也在 `TSH=dash` 和 `TSH="bash --posix"` 下執行 |
 | 產品頁變更時 | `python3 -B -m unittest discover -s site`，再建置（見 `site/README.md`）並打開兩個語言的頁面 |
-| 改到 shell 腳本時，換一個 shell | 用 `TSH=dash sh tests/test.sh` 測試啟動程式和安裝腳本，用 `TSH=dash sh tests/cases.sh` 測試案例的啟動程式 |
-| 改到 shell 腳本時，每一種 Linux shell（需要 docker） | `sh tests/matrix.sh`（單元測試跑一次；腳本測試在 dash、bash、`bash --posix` 和 busybox sh 下執行啟動程式和安裝腳本，案例則在這些 shell 下執行啟動程式） |
+| 改到 shell 腳本時，換一個 shell | 用 `TSH=dash sh tests/cases.sh` 測試啟動程式和安裝腳本（`tt71-install-sh`） |
+| 改到 shell 腳本時，每一種 Linux shell（需要 docker） | `sh tests/matrix.sh`（單元測試跑一次；案例在 dash、bash、`bash --posix` 和 busybox sh 下執行啟動程式和安裝腳本，案例測試主腳本的自我檢查則在這些 shell 下執行主腳本和啟動程式） |
 | 沒有多餘空白 | `git diff --check origin/main...` |
 
-測試主腳本有變更時，直接用另一種 shell 執行（`dash tests/test.sh` 或 `dash tests/cases.sh`）。案例輔助腳本有變更時，用同一種 shell 搭配該腳本平時收到的引數直接執行。`TSH` 選擇執行啟動程式和安裝腳本的 shell。案例測試主腳本用 `sh` 執行輔助腳本與平行執行程式。
+測試主腳本有變更時，直接用另一種 shell 執行（`dash tests/cases.sh`）。案例輔助腳本有變更時，用同一種 shell 搭配該腳本平時收到的引數直接執行。`TSH` 選擇執行啟動程式和安裝腳本的 shell。案例測試主腳本用 `sh` 執行輔助腳本與平行執行程式。
+
+修改本來就要改變許多案例的輸出時，`UPDATE=1 sh tests/cases.sh [<case>…]` 會把新的輸出寫進它們的預期檔案；變更的結束碼、失敗的 `after` 腳本、真實路徑，以及每次執行都不同的輸出，它都拒絕寫入；對情境案例，它只在 `scenario.out` 新增 id，絕不刪除（細節見 `docs/development.zh-TW.md`）。要在乾淨的工作目錄上執行，絕不用來掩蓋還沒弄清楚原因的失敗。用 `git diff -U0 tests/cases | grep '^[-+][^-+]' | sort | uniq -c | sort -rn` 檢查差異，它把相同的變更行分組，讓例外的變更顯露出來，最後交給 CI 確認。
 
 跑完所有案例需要一段時間。開發時跑受影響的案例，發 pull request 前跑一次全部案例。擁有者在發布前也會執行 `sh tests/matrix.sh`。
 
@@ -74,4 +77,4 @@ git fetch origin
 git log --format=fuller --no-mailmap --patch --diff-merges=separate --root origin/main..HEAD
 ```
 
-TopicTree 本身的安全問題（繞過拒收的方法、外洩、權限給得太寬）請私下告知擁有者，不要開公開的 issue。
+TopicTree 本身的安全問題（繞過拒收的方法、外洩、權限給得太寬）請私下告知擁有者，不要開公開的 issue；做法見 [SECURITY.md](SECURITY.md)。

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -334,6 +335,11 @@ func TestMergeModes(t *testing.T) {
 	}
 	t.Setenv("GIT_ICASE_PATHSPECS", "1") // would make git read every path as a pathspec that fails
 	for _, name := range []string{"pages/:x.md", "pages/:!y.md", "pages/:(glob)z.md"} {
+		if runtime.GOOS == "windows" {
+			// NTFS forbids ':' in a name, and git refuses such a path there
+			t.Log("skipped on Windows: POSIX-only, a file name holding a colon")
+			continue
+		}
 		m := commit(tree(append(both, [3]string{"100644", "pages/lan.md", lan}, [3]string{"100755", name, tok})...), local, remote)
 		if err := commitCheck(m, true); err == nil {
 			t.Errorf("a merge adding %s (executable, a token inside, in neither parent) passed", name)
@@ -360,7 +366,10 @@ func TestWtGitDirsRelative(t *testing.T) {
 		}
 	}
 	s := &State{gitDir: gd}
-	m := s.wtGitDirs()
+	m, err := s.wtGitDirs(false)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range []string{"x", "y"} {
 		if got := m[filepath.Join(dir, "W.worktrees", name)]; got != filepath.Join(gd, "worktrees", name) {
 			t.Errorf("worktree %s: record %q, want %q (map %v)", name, got, filepath.Join(gd, "worktrees", name), m)
@@ -475,3 +484,13 @@ func TestOwnLineTrouble(t *testing.T) {
 		}
 	}
 }
+
+// commitCheck checks one commit's message and what it brings in, as an
+// object: before the store folder's push (push), or as part of a worktree's branch.
+// Whose it is is told by owners alone, since a commit carries no shell.
+// The user's commit is refused for a leak and a deleted topictree.yaml only;
+// an agent's also for a rule it breaks, a refused route, a protected section,
+// on the configured branch a pr route, and before the store folder's push a format
+// problem it introduces. A repair and a restore pass on their measurable
+// conditions. For a merge, only what comes from none of its parents is checked.
+func commitCheck(c string, push bool) error { return commitCheckIn(c, push, false) }

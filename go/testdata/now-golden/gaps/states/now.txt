@@ -1,0 +1,11 @@
+#### stdout
+doing (1)
+topic sensor (1)
+  2026-11-12  Solder the header  20261112-090002-nas-0002
+
+waiting (1)
+owner owner (1)
+  2026-11-12  sensor  Wait for the boards  20261112-090003-nas-0003
+#### stderr
+#### say
+#### exit 0

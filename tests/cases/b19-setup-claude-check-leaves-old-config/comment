@@ -1,0 +1,1 @@
+setup claude --check writes nothing, the config file neither: an old key=value file stays as it is, with no backup, and the preview says that setup claude without --check converts it; setup claude then converts it.

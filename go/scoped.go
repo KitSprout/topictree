@@ -515,21 +515,6 @@ func listAddIntroduced(before, after source, list string) []Problem {
 	return introduced(scopedProblems(b.Problems, []string{list}), scopedProblems(a.Problems, []string{list}))
 }
 
-// treeChanges lists the files that differ between two commits.
-func treeChanges(from, to string) ([]string, error) {
-	out, err := git("diff-tree", "-r", "-z", "--no-renames", "--name-only", from, to)
-	if err != nil {
-		return nil, err
-	}
-	var paths []string
-	for _, p := range strings.Split(out, "\x00") {
-		if p != "" {
-			paths = append(paths, p)
-		}
-	}
-	return paths, nil
-}
-
 // citedFiles gives the files what some texts cite depends on: the holders of
 // each id a line cites, and, through each record among them, the holders of
 // the ids it names, followed on. A store read over these files (closure adds

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -8,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"topictree/internal/gitrun"
 	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
@@ -611,8 +613,8 @@ func TestAllLines(t *testing.T) {
 		{"備份備份", 8, "備份..."},
 		{"備份備份", 12, "備份備份"},
 	} {
-		if got := allLines(c.in, c.n); got != c.want || !utf8.ValidString(got) {
-			t.Errorf("allLines(%q, %d) = %q, want %q", c.in, c.n, got, c.want)
+		if got := gitrun.AllLines(c.in, c.n); got != c.want || !utf8.ValidString(got) {
+			t.Errorf("gitrun.AllLines(%q, %d) = %q, want %q", c.in, c.n, got, c.want)
 		}
 	}
 }
@@ -683,4 +685,14 @@ func TestOnce(t *testing.T) {
 	if got := once([]string{"owner", "partner", "owner"}); !reflect.DeepEqual(got, []string{"owner", "partner"}) {
 		t.Errorf("once: %q", got)
 	}
+}
+
+// formatBreak says which format problem the change introduces: the first
+// problem the store holds after it that it did not hold before.
+func (ch *change) formatBreak() error {
+	bad := ch.formatBreaks(nil)
+	if len(bad) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%s", first(bad, "topictree check --staged lists every problem of what is staged"))
 }

@@ -1,20 +1,17 @@
-topictree 0.13.0
-Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
-Run topictree help <command> for details or topictree help options.
-
+Usage
   topictree add <kind> [--title '<text>'] [--date <yyyy>-<mm>-<dd>] [--topic <t>] [--also <t>,…] [--detail <d>,…] [--series <letters>] [--set <key>=<value>]…
 
 Create a page of a kind the store declares.
 Stdin: Optional page text.
 
 Options
-  --title '<text>' — Give the page its title. Required if the kind's path or template uses {title}.
-  --date <yyyy>-<mm>-<dd> — Use this date in the store's time zone.
-  --topic <t> — Name the main topic. Use topic list to see the tree.
-  --also <t>,… — Give a comma-separated list of other topics.
-  --detail <d>,… — Give a comma-separated list of detail values.
-  --series <letters> — Use this series when assigning a number to the page.
-  --set <key>=<value> (repeatable) — Set a declared field. Give <key>= to clear it.
+  --title '<text>'                  Give the page its title. Required if the kind's path or template uses {title}.
+  --date <yyyy>-<mm>-<dd>           Use this date in the store's time zone.
+  --topic <t>                       Name the main topic. Use topic list to see the tree.
+  --also <t>,…                      Give a comma-separated list of other topics.
+  --detail <d>,…                    Give a comma-separated list of detail values.
+  --series <letters>                Use this series when assigning a number to the page.
+  --set <key>=<value> (repeatable)  Set a declared field. Give <key>= to clear it.
 
 Examples
   topictree add journal --date 2026-04-20 </dev/null
@@ -27,4 +24,4 @@ This store's kind device (topictree settings prints every kind):
             an entry: topictree entry <page id>, its text on stdin; a field: topictree update <page id> --set <key>=<value>
             a checkbox: topictree checkbox <page id>, its one line on stdin; its state: topictree update <checkbox id> --set state=done, dropped or todo
 
-Exit 0: done and pushed; also after "Already: …", when the write would change nothing and nothing is written. 1: refused, or kept as a proposal or on a branch for a request: nothing written on the store's branch. 3: written here and not pushed (the next write, or topictree sync, pushes it), or a pull-request branch committed and not pushed (topictree sync pushes it); for setup key, the key waits to be added on GitHub.
+Exit 0 done and pushed (also "Already: …", when nothing needed writing); 1 nothing written on the store's branch (refused, kept as a proposal, or put on a pull-request branch); 3 written here or on a pull-request branch, push pending (the next write, or topictree sync, pushes it).

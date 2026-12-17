@@ -171,6 +171,8 @@ type Settings struct {
 	Loc         *time.Location
 	Language    string
 	Name        string   // the store's name, the same on every machine: what --store and the config file name it by
+	BadName     string   // a name: written that is not a store's name, as written (init refuses it)
+	Empty       bool     // the file is empty or holds only comments: no name is read from it
 	Rules       string   // the file of the store's rules for assistants, a path in the store; "" for none
 	Commands    string   // the store's commands file; "" when the setting cannot be used
 	Removable   bool     // remove_records: true: repair <id> --remove may remove a valid record, as a proposal the user confirms
@@ -396,7 +398,7 @@ func decodeSettings(s *Settings, text string) {
 	var doc yaml.Node
 	if err := dec.Decode(&doc); err != nil {
 		if errors.Is(err, io.EOF) { // nothing but comments or blank lines
-			s.NoOwners = true
+			s.NoOwners, s.Empty = true, true
 			l.add(1, "no-owners")
 			return
 		}
@@ -424,7 +426,7 @@ func decodeSettings(s *Settings, text string) {
 		l.top(root)
 	case root.Kind == yaml.ScalarNode && !written(root):
 		// an empty document: as a file of comments alone, it names no owner
-		s.NoOwners = true
+		s.NoOwners, s.Empty = true, true
 		l.add(1, "no-owners")
 	default:
 		l.add(root.Line, "top")
@@ -453,6 +455,31 @@ func shapeOf(n *yaml.Node) string {
 		return "a map"
 	}
 	return "a single value"
+}
+
+// aliasValue is the alias a map's first key of that name has as its value,
+// nil when its value is not one.
+func aliasValue(m *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if k := m.Content[i]; k.Kind == yaml.ScalarNode && k.Value == key {
+			if v := m.Content[i+1]; v.Kind == yaml.AliasNode {
+				return v
+			}
+			return nil
+		}
+	}
+	return nil
+}
+
+// aliasKey is the first key of a map that is an alias for the plain key name
+// given, nil when there is none.
+func aliasKey(m *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if k := m.Content[i]; k.Kind == yaml.AliasNode && k.Alias != nil && k.Alias.Kind == yaml.ScalarNode && k.Alias.Value == key {
+			return k
+		}
+	}
+	return nil
 }
 
 // forms reports the YAML forms that are not used in this file. It returns
@@ -671,13 +698,28 @@ func (l *loader) top(root *yaml.Node) {
 		}
 	}
 	if v := get("name"); v != nil {
-		if t, ok := l.text(v, "name", "the store has no name"); ok {
+		if t, ok := l.text(v, "name", "the store has no name"); !ok {
+			s.BadName = shapeOf(v) // a list or a map
+			if v.Kind == yaml.ScalarNode {
+				s.BadName = strconv.Quote(v.Value) // control characters
+			}
+		} else {
 			if storeNameOK(t) {
 				s.Name = t
 			} else {
+				s.BadName = t
+				if t == "" {
+					s.BadName = `""` // an empty text in quotes
+				}
 				l.add(v.Line, "value", "name", t, "a store's name", "lowercase letters, digits and hyphens, starting with a letter, at most 30 long (not all), such as personal or home", "the store has no name")
 			}
 		}
+	}
+	if a := aliasValue(root, "name"); a != nil && s.BadName == "" && s.Name == "" {
+		s.BadName = "*" + a.Value // an alias is not read: no name, and not store main
+	}
+	if a := aliasKey(root, "name"); a != nil && s.BadName == "" && s.Name == "" {
+		s.BadName = "*" + a.Value // the same for an alias standing for the key name
 	}
 	if v := get("rules"); v != nil {
 		if t, ok := l.text(v, "rules", "the store has no rules file"); ok {

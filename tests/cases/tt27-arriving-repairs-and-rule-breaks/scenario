@@ -1,0 +1,89 @@
+scenario_seed
+
+echo "== S27 commits that arrive: repairs raise no alert, every rule break raises its own"
+git init -q --bare -b main "$W/r27.git"
+g seed push -q "$W/r27.git" main main:dev
+t R27 init --host r7 --remote "$W/r27.git" --branch dev
+git clone -q -b dev "$W/r27.git" "$W/raw27"
+cfg raw27
+push27() { # message: commit what raw27 holds and push it
+	g raw27 add -A
+	g raw27 commit -q -m "$1"
+	g raw27 push -q origin dev
+}
+mkdir -p "$W/raw27/records/2026-11/14"
+R27N=records/2026-11/14/20261114-090000-ww-0001.md
+printf -- '---\nid: 20261114-090000-ww-0001\ntime: 2026-11-14T09:00:00\nkind: note\nhost: ww\ntopic: nosuch\n---\nA note on a topic that does not exist.\n' >"$W/raw27/$R27N"
+push27 'a note with a format problem'
+t R27 sync
+o1=$OUT
+t R27 check
+r2=$RC
+o2=$OUT
+sed 's/^topic: nosuch$/topic: home/' "$W/raw27/$R27N" >"$W/raw27/r27.tmp" && mv "$W/raw27/r27.tmp" "$W/raw27/$R27N"
+push27 'repair the note'
+t R27 sync
+o3=$OUT
+t R27 check
+r4=$RC
+! printf '%s\n' "$o1" | grep -q ALERT && [ "$r2" = 1 ] && printf '%s\n' "$o2" | grep -q "'nosuch' is not in the store's tree" &&
+	! printf '%s\n' "$o3" | grep -q ALERT && [ "$r4" = 0 ] &&
+	ok "S27a a format problem and its repair arrive without an alert; the repair list holds the problem, then nothing" || no "S27a ($r2 $r4)"
+sed 's/^A note on a topic that does not exist\.$/Another text./' "$W/raw27/$R27N" >"$W/raw27/r27.tmp" && mv "$W/raw27/r27.tmp" "$W/raw27/$R27N"
+push27 'change a good record'
+t R27 sync
+r1=$RC
+o1=$OUT
+t R27 check changes
+[ "$r1" = 0 ] && ! printf '%s\n' "$o1" | grep -q ALERT && [ "$RC" = 0 ] && has "$R27N: a record changed by hand (+1 -1 lines)" && has "1 change." &&
+	ok "S27b a change of a record that had no problem raises no ALERT, and check changes lists it" || no "S27b ($r1 $RC)"
+printf 'Not a record.\n' >"$W/raw27/records/2026-11/14/notes.txt"
+push27 'a file that is no record'
+t R27 sync
+o1=$OUT
+g raw27 rm -q records/2026-11/14/notes.txt
+push27 'take the stray file out'
+t R27 sync
+! printf '%s\n' "$o1" | grep -q ALERT && ! has "ALERT" && ok "S27c a file under records/ that is no record arrives, and goes, without an alert" || no "S27c"
+chmod +x "$W/raw27/lists/owner.md"
+g raw27 update-index --chmod=+x lists/owner.md # executable even where the file system keeps no mode
+g raw27 commit -q -m 'a list file made executable'
+mkdir -p "$W/raw27/pages"
+printf '# Home\n\n<<<<<<< HEAD\nOne side.\n=======\nThe other.\n>>>>>>> other\n' >"$W/raw27/pages/home.md"
+push27 'a page with a conflict marker'
+t R27 sync
+[ "$RC" = 0 ] && ! has "ALERT" && has "lists/owner.md is an executable file" && has "conflict marker" &&
+	[ ! -s "$W/R27/.git/topictree/alerts" ] &&
+	ok "S27d two commits that each break a rule other than a leak, arriving in one sync, raise no ALERT: the repair list holds them" || no "S27d ($RC)"
+t R27 check
+[ "$RC" = 1 ] && has "lists/owner.md:1: not read: lists/owner.md is an executable file" && has "pages/home.md:3: the line is a git conflict marker" &&
+	ok "S27e both stay on the repair list, the executable file among them" || no "S27e ($RC)"
+# A branch made by hand outside the worktree's commit checks (here in a
+# plain clone) may carry a repair of a record; the branch check lets it through
+# as it would arrive, and the user's merge of the pull request confirms it. Any
+# other change of a record stays refused.
+R27M=records/2026-11/14/20261114-100000-ww-0002.md
+printf -- '---\nid: 20261114-100000-ww-0002\ntime: 2026-11-14T10:00:00\nkind: note\nhost: ww\ntopic: nosuch\n---\nAnother note on a topic that does not exist.\n' >"$W/raw27/$R27M"
+push27 'another note with a format problem'
+t R27 sync
+g raw27 checkout -q -b ww/repair
+sed 's/^topic: nosuch$/topic: office/' "$W/raw27/$R27M" >"$W/raw27/r27.tmp" && mv "$W/raw27/r27.tmp" "$W/raw27/$R27M"
+g raw27 commit -q -a -m 'repair the note on a branch'
+g raw27 push -q origin ww/repair
+g raw27 checkout -q dev
+g raw27 checkout -q -b ww/change
+sed 's/^Another text\.$/A text changed without need./' "$W/raw27/$R27N" >"$W/raw27/r27.tmp" && mv "$W/raw27/r27.tmp" "$W/raw27/$R27N"
+g raw27 commit -q -a -m 'change a good record on a branch'
+g raw27 push -q origin ww/change
+g raw27 checkout -q dev
+for b in repair change; do
+	t R27 worktree add "$b"
+	git -C "$W/R27.worktrees/$b" fetch -q origin "ww/$b"
+	git -C "$W/R27.worktrees/$b" merge -q --ff-only FETCH_HEAD
+done
+t R27 check -w repair
+r1=$RC
+o1=$OUT
+t R27 check -w change
+[ "$r1" = 0 ] && printf '%s\n' "$o1" | grep -q "repair passes TopicTree's checks" && [ "$RC" = 1 ] && has "records are add-only" &&
+	ok "S27f a hand-made branch may carry a repair of a listed record; a change of a good record in one is refused" || no "S27f ($r1 $RC)"

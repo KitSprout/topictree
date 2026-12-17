@@ -1,1 +1,2 @@
-commit_name:<run>/claude=claude-mac
+[identity]
+<run>/claude = claude-mac

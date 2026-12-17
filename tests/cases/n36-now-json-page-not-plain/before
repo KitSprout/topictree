@@ -1,0 +1,1 @@
+mkdir -p "$1/pages/wifi-mesh.md"

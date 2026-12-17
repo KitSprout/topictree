@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "form": "list",
+  "sync_stop": null,
+  "pages_edited": [],
+  "groups": [
+    {
+      "state": "todo",
+      "role": "first",
+      "count": 3,
+      "subgroups": [
+        {
+          "kind": "topic",
+          "name": "power",
+          "count": 2,
+          "items": [
+            {
+              "item": {
+                "id": "20261101-090000-nas-0a01",
+                "id_stable": true,
+                "part": "page",
+                "kind": "task",
+                "path": "Tasks/Replace the battery.md",
+                "parent_id": null,
+                "fingerprint": null,
+                "anchor": null,
+                "time": null,
+                "date": "2026-11-01",
+                "topic": "power",
+                "also": [],
+                "detail": null,
+                "under": null,
+                "related": null,
+                "names": null,
+                "slug": null,
+                "from": null,
+                "op": null,
+                "state": "todo",
+                "state_category": "open",
+                "owner": [],
+                "recheck": null,
+                "blocked_by": null,
+                "ref": null,
+                "replaces": null,
+                "amends": null,
+                "allow": null,
+                "page": null,
+                "replaced_by": null,
+                "host": null,
+                "session": null,
+                "job": null,
+                "test": null,
+                "fields": {
+                  "created": {
+                    "state": "value",
+                    "value": "2026-11-01"
+                  },
+                  "priority": {
+                    "state": "not_recorded",
+                    "value": null
+                  }
+                },
+                "inherited": [],
+                "problems": [],
+                "text": null,
+                "after_close": null,
+                "closing": null
+              },
+              "title": "Replace the battery",
+              "serial": null,
+              "recheck_due": false,
+              "blocked_by_closed": false,
+              "boxes_only": false,
+              "open_boxes": [
+                {
+                  "id": "20261101-090000-nas-0a01/x/f2ef8416",
+                  "text": "Order the battery",
+                  "depth": 0
+                }
+              ],
+              "children": []
+            }
+          ]
+        },
+        {
+          "kind": "topic",
+          "name": null,
+          "count": 1,
+          "items": [
+            {
+              "item": {
+                "id": "day-2026-11-15",
+                "id_stable": true,
+                "part": "page",
+                "kind": "day",
+                "path": "Daily/2026/11/2026-11-15.md",
+                "parent_id": null,
+                "fingerprint": null,
+                "anchor": null,
+                "time": null,
+                "date": "2026-11-15",
+                "topic": null,
+                "also": [],
+                "detail": null,
+                "under": null,
+                "related": null,
+                "names": null,
+                "slug": null,
+                "from": null,
+                "op": null,
+                "state": null,
+                "state_category": null,
+                "owner": null,
+                "recheck": null,
+                "blocked_by": null,
+                "ref": null,
+                "replaces": null,
+                "amends": null,
+                "allow": null,
+                "page": null,
+                "replaced_by": null,
+                "host": null,
+                "session": null,
+                "job": null,
+                "test": null,
+                "fields": {
+                  "created": {
+                    "state": "not_recorded",
+                    "value": null
+                  }
+                },
+                "inherited": [],
+                "problems": [],
+                "text": null,
+                "after_close": null,
+                "closing": null
+              },
+              "title": "2026-11-15",
+              "serial": null,
+              "recheck_due": false,
+              "blocked_by_closed": false,
+              "boxes_only": true,
+              "open_boxes": [
+                {
+                  "id": "day-2026-11-15/x/d9011755",
+                  "text": "Wipe the old disks",
+                  "depth": 0
+                }
+              ],
+              "children": []
+            }
+          ]
+        }
+      ],
+      "items": [],
+      "not_due": null
+    }
+  ]
+}

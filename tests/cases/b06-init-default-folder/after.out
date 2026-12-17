@@ -1,0 +1,6 @@
+[store "work"]
+folder = <run>/home/topictree/work
+command = ttw
+confirm_commands = on
+work
+<run>/work.git

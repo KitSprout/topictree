@@ -1,0 +1,7 @@
+set -eu
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+printf '\n[log]\nusage = on\n' >>"$XDG_CONFIG_HOME/topictree/config"
+sh "$TT" version >/dev/null
+sh "$TT" help version >/dev/null
+sh "$TT" usage --bogus >/dev/null 2>&1 || true

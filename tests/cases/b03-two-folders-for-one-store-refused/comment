@@ -1,0 +1,1 @@
+A hand-edited config file with two [store "x"] sections giving two different folders: a call in store x is refused, naming both folders.

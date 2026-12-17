@@ -1,0 +1,1 @@
+init --name with an empty value, and --dir with one, are refused with the usage, instead of acting as if the option were not given (a new store made store main, the default folder used).

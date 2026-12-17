@@ -1,0 +1,11 @@
+set -eu
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+new_store work "$R/work"
+cp "$(dirname "$0")/commands.yaml" "$R/work/"
+git -C "$R/work" add commands.yaml
+git -C "$R/work" -c user.name=seed -c user.email=seed@example.invalid commit -q --no-verify -m commands
+c="$XDG_CONFIG_HOME/topictree/config"
+awk '/^\[/ { work = ($0 == "[store \"work\"]") } work && $0 == "confirm_commands = on" { $0 = "confirm_commands = off" } { print }' "$c" >"$c.tmp" && mv "$c.tmp" "$c"
+# the folder is now one a hand clone could be: init did not set it up
+git -C "$R/work" config --local --unset topictree.host

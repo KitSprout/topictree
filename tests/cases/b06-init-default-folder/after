@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+config
+ls -A "$HOME/topictree"
+git -C "$HOME/topictree/work" remote get-url origin | sed "s|^$R/|<run>/|"

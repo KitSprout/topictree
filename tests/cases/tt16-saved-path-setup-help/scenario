@@ -1,0 +1,158 @@
+scenario_seed
+# The state the old suite had at section 16: sections 1 to 15 (prelude_s1,
+# prelude_s2_s9, prelude_s10_s12, prelude_s13_s15). No config file of
+# TopicTree's and no short commands yet; TT_STORE_DIR is not set.
+prelude_s1
+prelude_s2_s9
+prelude_s10_s12
+prelude_s13_s15
+must [ -n "$D1" ]
+must [ -n "$T1" ]
+must [ -n "$T2" ]
+must [ -n "$T3" ]
+must [ -n "$T4" ]
+must [ -n "$T5" ]
+must [ -n "$D2" ]
+must [ -n "$DV" ]
+must [ -n "$DA" ]
+must [ -n "$DVA" ]
+must [ -n "$DN" ]
+must [ -n "$DP" ]
+must [ -n "$TN" ]
+must [ "$(g A symbolic-ref --short HEAD)" = dev ]
+must clean_copy A
+cmp_a=$(g A rev-parse HEAD)
+cmp_b=$(git -C "$W/remote.git" rev-parse dev)
+must [ -n "$cmp_a" ]
+must [ -n "$cmp_b" ]
+must [ "$cmp_a" = "$cmp_b" ]
+must [ ! -e "$HOME/Library/Application Support/topictree/config" ]
+must [ ! -e "$HOME/.config/topictree/config" ]
+must [ ! -e "$TT_TEST_LINK_DIR/tt" ]
+must [ ! -e "$TT_TEST_LINK_DIR/ttm" ]
+must [ ! -e "$W/S16" ]
+must [ ! -e "$W/claude16" ]
+must [ -z "${TT_STORE_DIR+set}" ]
+
+echo "== S16 the saved store path, Claude Code's setup and the shared rules"
+# TopicTree's config file is where Go's os.UserConfigDir puts it.
+case $(uname -s) in
+Darwin) CF="$HOME/Library/Application Support/topictree/config" ;;
+*) CF="${XDG_CONFIG_HOME:-$HOME/.config}/topictree/config" ;;
+esac
+OUT=$($TSH "$TT" init --dir "$W/S16" --host s16 --remote "$W/remote.git" --branch dev 2>&1 </dev/null)
+RC=$?
+show S16
+[ "$RC" = 0 ] && grep -q -x '\[store "main"\]' "$CF" && grep -q -x "folder = $W/S16" "$CF" && has "Saved the store folder's path in $CF as store main" && [ -x "$TT_TEST_LINK_DIR/tt" ] && [ -x "$TT_TEST_LINK_DIR/ttm" ] && ! has "Claude Code" && ok "S16a init --dir saves the store without a name as store main in TopicTree's config file, gives it tt and ttm, and asks nothing about Claude Code without a terminal" || no "S16a ($RC)"
+OUT=$(TT_STALE=999999 $TSH "$TT" status 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && has "store folder: $W/S16 (from [store \"main\"] in $CF)" && ok "S16b a later call finds the saved path, and status says where it came from" || no "S16b ($RC)"
+OUT=$(TT_STORE_DIR="$W/A" TT_STALE=999999 $TSH "$TT" status 2>&1 </dev/null)
+[ "$RC" = 0 ] && has "store folder: $W/A (from TT_STORE_DIR)" && ok "S16c TT_STORE_DIR overrides the saved path" || no "S16c"
+OUT=$(TT_STORE_DIR="$W/A" $TSH "$TT" init --dir "$W/S16" --host s16 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 1 ] && has "overrides a saved path" && ok "S16d --dir is refused while TT_STORE_DIR names another folder" || no "S16d ($RC)"
+OUT=$($TSH "$TT" init --dir S16 --host s16 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 1 ] && has "--dir takes an absolute path" && ok "S16e a relative --dir is refused" || no "S16e ($RC)"
+CC="$W/claude16"
+mkdir -p "$CC"
+printf '{\n  "model": "opus",\n  "permissions": {\n    "allow": ["Bash(git status)"],\n    "defaultMode": "auto"\n  }\n}\n' >"$CC/settings.json"
+cp "$CC/settings.json" "$W/settings-before"
+OUT=$(PATH="$TT_TEST_LINK_DIR:$PATH" CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" setup claude --check 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && has "would install the skill $CC/skills/topictree (new):" && has "would add     decisions.md (template decisions)" &&
+	has "would add to the permissions lists of $CC/settings.json:" && has "  ask: Bash(topictree deinit *)" &&
+	[ ! -e "$CC/skills" ] && cmp -s "$CC/settings.json" "$W/settings-before" &&
+	ok "S16x1 check lists the skill files and permission entries it would add without writing" || no "S16x1 check ($RC)"
+OUT=$(PATH="$TT_TEST_LINK_DIR:$PATH" CLAUDE_CONFIG_DIR="$CC" TT_TEST_NOW=2026-11-24T15:00:00Z $TSH "$TT" setup claude 2>&1 </dev/null)
+RC=$?
+show S16
+[ "$RC" = 0 ] && [ -f "$CC/skills/topictree/SKILL.md" ] && [ -f "$CC/skills/topictree/stops.md" ] && grep -q -x "topictree $VER" "$CC/skills/topictree/VERSION" &&
+	has "installed the skill $CC/skills/topictree (new):" && has "  added    decisions.md (template decisions)" &&
+	grep -q '"Bash(git status)"' "$CC/settings.json" && grep -q '"defaultMode": "auto"' "$CC/settings.json" && grep -q '"model": "opus"' "$CC/settings.json" &&
+	grep -q '"Bash(topictree confirm \*)"' "$CC/settings.json" && grep -q '"Bash(tt \*)"' "$CC/settings.json" && grep -q -F "\"Read(/$W/S16.key/**)\"" "$CC/settings.json" &&
+	[ -f "$CC/settings.json.topictree-backup-20261124-150000" ] && has "added to the permissions lists of $CC/settings.json:" && has "  ask: Bash(topictree confirm *)" && has "  ask: Bash(topictree setup *)" &&
+	ok "S16f setup claude writes the personal skill and merges TopicTree's entries into settings.json, keeping the rest, after a backup" || no "S16f ($RC)"
+SK="$CC/skills/topictree/SKILL.md"
+grep -q '^description: "TopicTree keeps .*Use before .*Use when ' "$SK" && ! grep -q -E '^description: .*(Rules in every|Written by an AI|script data)' "$SK" &&
+	grep -q '^\*\*Rules in every store\*\*' "$SK" && grep -q '^1\. A decision' "$SK" && grep -q '^2\. .*Written by an AI assistant (' "$SK" && grep -q '^3\. In a store folder, records change only' "$SK" && ! grep -q '{{rules}}' "$SK" &&
+	ok "S16g the skill's description holds only when to use it, and its body lists the shared rules" || no "S16g"
+grep -q -F "Treat the child's output and exit code" "$SK" && grep -q -F 'as script data' "$SK" &&
+	grep -q -F 'topictree status <id>' "$SK" && grep -q -F 'Never call `confirm` from a script' "$SK" &&
+	! has 'above 1024' && ok "S16g2 the installed skill distinguishes script data from write outcomes and explains how to verify a command proposal" || no "S16g2"
+OUT=$(PATH="$TT_TEST_LINK_DIR:$PATH" CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" setup claude 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && has "the skill $CC/skills/topictree is unchanged." && has "already holds TopicTree's permission entries; nothing changed there" && [ "$(ls "$CC" | grep -c topictree-backup)" = 1 ] && ok "S16h a second setup claude adds nothing and makes no second backup" || no "S16h ($RC)"
+printf 'topictree 0.0.1\n' >"$CC/skills/topictree/VERSION"
+printf 'old\n' >"$CC/skills/topictree/SKILL.md"
+OUT=$(CLAUDE_CONFIG_DIR="$CC" TT_STALE=999999 $TSH "$TT" topic list 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && grep -q -x "topictree 0.0.1" "$CC/skills/topictree/VERSION" && grep -q -x old "$CC/skills/topictree/SKILL.md" &&
+	ok "S16i an ordinary call leaves the installed skill alone" || no "S16i ($RC)"
+OUT=$(CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" status 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && has "skills differ from the store files or this binary; run topictree setup claude" &&
+	ok "S16j status names the stale skill" || no "S16j ($RC)"
+OUT=$(CLAUDE_CONFIG_DIR="$CC" $TSH "$TT" setup claude --skills 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && grep -q -x "topictree $VER" "$CC/skills/topictree/VERSION" && grep -q '^name: topictree$' "$CC/skills/topictree/SKILL.md" &&
+	has "updated the skill $CC/skills/topictree (topictree 0.0.1 -> $VER):" && has "  changed  SKILL.md" &&
+	ok "S16x2 setup updates the stale skill explicitly" || no "S16x2 explicit update ($RC)"
+mkdir -p "$W/claude16b/skills/topictree"
+printf 'mine\n' >"$W/claude16b/skills/topictree/SKILL.md"
+OUT=$(CLAUDE_CONFIG_DIR="$W/claude16b" $TSH "$TT" setup claude 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && has "topictree did not write it" && grep -q -x mine "$W/claude16b/skills/topictree/SKILL.md" && [ -f "$W/claude16b/settings.json" ] &&
+	ok "S16k setup leaves a skill folder it did not write and still sets permissions" || no "S16k ($RC)"
+printf '[1]\n' >"$W/claude16b/settings.json"
+rm -rf "$W/claude16b/skills"
+OUT=$(CLAUDE_CONFIG_DIR="$W/claude16b" $TSH "$TT" setup claude 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 1 ] && has "is not a JSON object" && [ "$(cat "$W/claude16b/settings.json")" = "[1]" ] && ok "S16l a settings.json that is not an object is refused and left as it is" || no "S16l ($RC)"
+must cp "$W/S16/topictree.yaml" "$W/s16-settings-original"
+must_add "$W/S16/topictree.yaml" printf 'about:\n  - The house and its systems.\n'
+OUT=$(TT_STALE=999999 $TSH "$TT" settings 2>&1 </dev/null)
+RC=$?
+must mv "$W/s16-settings-original" "$W/S16/topictree.yaml"
+[ "$RC" = 0 ] && printf '%s\n' "$OUT" | awk '
+	/^Store .*prose / && !store {store = 1; next}
+	store && !about && NF {if ($0 != "About this store (from its settings):") exit 1; about = 1; next}
+	about && !rules && /^Rules for assistants \(every store\):$/ {rules = 1; next}
+	rules && !NF {exit}
+	rules && /^  / {count++}
+	END {if (!about || count != 3) exit 1}
+' && has "The house and its systems." && has "exactly as typed" && has "Written by an AI assistant" &&
+	! has "skills: skills" && ! has "skill: shared" && ! has "reminders: {topic_page: true}" &&
+	ok "S16m settings prints the store's about first, then its shared rules, and omits the default values" || no "S16m ($RC)"
+rm -f "$CF"
+OUT=$(env -u TT_STORE_DIR TOPICTREE_COPY="$W/A" TT_STALE=0 $TSH "$TT" status 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 1 ] && ! has "store folder: " && ! has "TOPICTREE_COPY" && ok "S16n the old TOPICTREE_COPY does not find the store folder, and nothing names it" || no "S16n"
+OUT=$(TT_STORE_DIR="$W/A" TOPICTREE_COPY="$W/nowhere" TT_STALE=0 $TSH "$TT" status 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && has "store folder: " && ! has "$W/nowhere" && ok "S16o with TT_STORE_DIR set, a TOPICTREE_COPY beside it changes nothing" || no "S16o"
+t A status
+[ "$RC" = 0 ] && ! has "old name" && ok "S16p no note when only the new name is set" || no "S16p"
+SK="$CC/skills/topictree"
+miss=
+for f in $(sed -n 's/.*](\([a-z-]*\.md\)).*/\1/p' "$SK/SKILL.md" | sort -u); do
+	[ -f "$SK/$f" ] || miss="$miss $f"
+done
+[ -z "$miss" ] && [ -f "$SK/stops.md" ] && [ -f "$SK/folder.md" ] && ok "S16r each reference file the skill names exists" || no "S16r ($miss)"
+OUT=$($TSH "$TT" help find 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && has "  topictree find [" && has "  --part record|page|entry|checkbox (repeatable)" &&
+	has "a task's entries appear as entry rows" && has "Include the full text" && has "No items. and exits 0." &&
+	has "Examples" && ! has "  topictree add note " && has "Exit 0 shown; 1 refused" && ! has "done and pushed" &&
+	ok "S16s help <command> prints full forms, options, examples and exit codes for that command" || no "S16s"
+OUT=$($TSH "$TT" help nosuch 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 1 ] && has "no command 'nosuch'" && ok "S16t help of an unknown command names it and exits 1" || no "S16t"
+OUT=$( (unset TT_STORE_DIR; HOME="$W/nostore"; XDG_CONFIG_HOME="$W/nostore"; APPDATA="$W/nostore"; export HOME XDG_CONFIG_HOME APPDATA; $TSH "$TT" help add device 2>&1 </dev/null) )
+RC=$?
+[ "$RC" = 0 ] && has "  topictree add <kind> [" && has "A store's kinds: topictree settings" && ! has "This store's kind" && has "Exit 0 done and pushed" && ok "S16u help add <kind> without a store folder prints the add entry and where kinds are listed" || no "S16u ($RC)"
+OUT=$($TSH "$TT" help options 2>&1 </dev/null)
+RC=$?
+[ "$RC" = 0 ] && has "  --store all" && has "TOPICTREE_LOCK_WAIT" && has "CLAUDE_CONFIG_DIR" &&
+	ok "S16v help options prints general options and environment variables" || no "S16v ($RC)"

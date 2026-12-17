@@ -1,0 +1,1 @@
+topictree: topictree usage --clear is for the user to run; it is refused in an assistant's shell and in a job. Nothing removed.

@@ -1,0 +1,1 @@
+With the usage log on, three calls (one refused as a usage error) and then usage: the summary counts the three (the clock is fixed, so milliseconds are 0).

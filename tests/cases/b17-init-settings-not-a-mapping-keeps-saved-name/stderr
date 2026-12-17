@@ -1,0 +1,1 @@
+topictree: the repository's topictree.yaml cannot be read, so topictree init cannot tell the store's name: topictree.yaml:1: the file does not hold key: value settings. Correct it in the repository, then run topictree init again. Nothing changed.

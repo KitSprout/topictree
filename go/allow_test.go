@@ -139,3 +139,15 @@ func TestAllowKindsCanonical(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// secretLine returns the first line (1-based) and the kind of anything that
+// looks like a key, password or personal contact detail; 0 when nothing does.
+// It never returns the matched text.
+func secretLine(text string) (int, string) {
+	for i, line := range strings.Split(strings.ReplaceAll(text, "\r", ""), "\n") {
+		if k := lineKind(line, nil); k != "" {
+			return i + 1, k
+		}
+	}
+	return 0, ""
+}

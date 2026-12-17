@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 )
 
 // Proposals. A write of
@@ -94,6 +95,10 @@ func (s *State) loadProposal(id string) *proposal {
 	if err != nil {
 		return nil
 	}
+	return parseProposal(id, b)
+}
+
+func parseProposal(id string, b []byte) *proposal {
 	p := &proposal{id: id}
 	for _, l := range strings.Split(string(b), "\n") {
 		k, v, _ := strings.Cut(l, " ")
@@ -166,7 +171,11 @@ func (s *State) saveProposalFile(id string, data []byte, mode os.FileMode) error
 	if err := os.MkdirAll(s.proposalDir(), 0o755); err != nil {
 		return err
 	}
-	return writeAtomic(filepath.Join(s.proposalDir(), id), data, mode)
+	if err := atomicfile.Write(filepath.Join(s.proposalDir(), id), data, mode); err != nil {
+		return err
+	}
+	facts.proposal = true
+	return nil
 }
 
 func (s *State) dropProposal(id string) {
@@ -183,18 +192,43 @@ type proposalSummary struct {
 
 // proposals lists the kept proposals of this store folder, oldest first.
 func (s *State) proposals() []proposalSummary {
+	ps, _ := s.readProposals()
+	return ps
+}
+
+func (s *State) readProposals() ([]proposalSummary, error) {
 	if s.gitDir == "" {
-		return nil
+		return nil, nil
 	}
-	ents, _ := os.ReadDir(s.proposalDir())
+	ents, err := readMetadataDir(s.proposalDir())
 	var out []proposalSummary
 	for _, e := range ents {
-		if p := s.loadProposal(e.Name()); p != nil {
-			out = append(out, proposalSummary{id: p.id, made: p.made, job: p.job, paths: p.paths, args: p.args})
-		} else if p := s.loadCommandProposal(e.Name()); p != nil {
+		id := e.Name()
+		record := reProposalID.MatchString(id)
+		if !record && !reCommandProposalID.MatchString(id) {
+			continue
+		}
+		path := filepath.Join(s.proposalDir(), id)
+		b, readErr := os.ReadFile(path)
+		if readErr != nil {
+			if err == nil {
+				err = readErr
+			}
+			continue
+		}
+		if record {
+			if p := parseProposal(id, b); p != nil {
+				out = append(out, proposalSummary{id: p.id, made: p.made, job: p.job, paths: p.paths, args: p.args})
+				continue
+			}
+		} else if p := parseCommandProposal(id, b); p != nil {
 			out = append(out, proposalSummary{
 				id: p.ID, made: p.Made, paths: []string{"command"}, args: []string{"topictree", p.Word}, reason: p.reasonText(),
 			})
+			continue
+		}
+		if err == nil {
+			err = fmt.Errorf("cannot read proposal %s", id)
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -203,7 +237,7 @@ func (s *State) proposals() []proposalSummary {
 		}
 		return out[i].id < out[j].id
 	})
-	return out
+	return out, err
 }
 
 // shellWords joins a command's arguments as a line shows them.
@@ -227,11 +261,16 @@ func (s *State) ago(made string) string {
 	if set := headSettings(); set != nil && set.Loc != nil {
 		loc = set.Loc
 	}
+	now, _ := clock()
+	return agoAt(made, loc, now)
+}
+
+// agoAt words how long before now a time written in loc was.
+func agoAt(made string, loc *time.Location, now time.Time) string {
 	t, err := time.ParseInLocation("2006-01-02T15:04:05", made, loc)
 	if err != nil {
 		return "at a time not known"
 	}
-	now, _ := clock()
 	d := now.Sub(t)
 	unit := func(n int, word string) string {
 		if n == 1 {
@@ -659,7 +698,7 @@ func (s *State) gateBy(rt *routing, ops []fileOp, must string) {
 	say("Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):")
 	say("%s", confirmLine(b.id, b.text()))
 	say("If they decline: topictree discard %s. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.", b.id)
-	panic(exitErr{1, ""})
+	panic(exitErr{code: 1, msg: ""})
 }
 
 // settled ends a confirmed write once its commit is made: the proposal goes,
@@ -679,11 +718,13 @@ func (s *State) settled() {
 // that holds an uncommitted change): the second kind passes, and the proposal
 // stays.
 func buildNow(p *proposal) (b *built, why string, dead bool) {
-	prevMode, prevReplay, prevSay, prevPhase := mode, replay, sayTo, phase
-	mode, replay, sayTo, phase = "dry", p, io.Discard, "build"
+	prevMode, prevReplay, prevPhase := mode, replay, phase
+	restoreSay := std.sayInto(io.Discard)
+	mode, replay, phase = "dry", p, "build"
 	defer func() {
 		at := phase
-		mode, replay, sayTo, phase = prevMode, prevReplay, prevSay, prevPhase
+		mode, replay, phase = prevMode, prevReplay, prevPhase
+		restoreSay()
 		switch r := recover().(type) {
 		case nil:
 			if b == nil && why == "" {
@@ -723,7 +764,7 @@ func noProposalHere(id string) {
 		stores, _ := registry()
 		here := chooseStore()
 		for _, s := range stores {
-			if s.name == "" || filepath.Clean(s.dir) == filepath.Clean(here.dir) {
+			if filepath.Clean(s.dir) == filepath.Clean(here.dir) {
 				continue
 			}
 			if fi, err := os.Stat(filepath.Join(s.dir, ".git", "topictree", "proposals", id)); err == nil && fi.Mode().IsRegular() {
@@ -742,6 +783,9 @@ func cmdConfirm(args []string) int {
 	if len(args) != 2 {
 		die("topictree confirm takes a proposal's id and its text: run the command exactly as topictree printed it (topictree status <id> prints it again). Nothing written.")
 	}
+	if reUpgradeID.MatchString(args[0]) {
+		return confirmUpgrade(args[0], args[1]) // the machine's, before any store is chosen
+	}
 	st.setup()
 	if reCommandProposalID.MatchString(args[0]) {
 		return confirmCommand(args[0], args[1])
@@ -756,7 +800,7 @@ func cmdConfirm(args []string) int {
 			if e, ok := r.(exitErr); ok && e.code == 1 && phase == "build" {
 				st.dropProposal(p.id)
 				why := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(e.msg), "Nothing written."))
-				panic(exitErr{1, fmt.Sprintf("proposal %s can no longer be made: %s It is dropped. Nothing written.", p.id, why)})
+				panic(exitErr{code: 1, msg: fmt.Sprintf("proposal %s can no longer be made: %s It is dropped. Nothing written.", p.id, why), kind: kindDropped})
 			}
 			panic(r)
 		}
@@ -769,6 +813,10 @@ func cmdConfirm(args []string) int {
 func cmdDiscard(args []string) {
 	if len(args) != 1 {
 		die("usage: topictree discard <proposal id> (topictree status lists the proposals). Nothing written.")
+	}
+	if reUpgradeID.MatchString(args[0]) {
+		discardUpgrade(args[0]) // the machine's, before any store is chosen
+		return
 	}
 	st.setup()
 	if reCommandProposalID.MatchString(args[0]) {
@@ -811,10 +859,10 @@ func proposalStatus(id string) {
 	switch {
 	case b == nil && dead:
 		say("It can no longer be made: %s topictree confirm drops it when it is run; topictree discard %s drops it now.", why, p.id)
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	case b == nil:
 		say("It cannot be built just now: %s The proposal stays, and can be confirmed once that is put right.", why)
-		panic(exitErr{1, ""})
+		panic(exitErr{code: 1, msg: ""})
 	}
 	say("The change as it stands now:")
 	say("%s", b.diff())
@@ -824,22 +872,27 @@ func proposalStatus(id string) {
 }
 
 // proposalsNote lists the proposals waiting, as status shows them.
-func (s *State) proposalsNote() {
-	ps := s.proposals()
+func (s *State) proposalsNote(report *statusReport) {
+	const label = "proposals waiting for the user's confirmation"
+	ps, err := s.readProposals()
+	if err != nil {
+		report.statusLine(statusWaiting, groupConfirm, label+": unknown")
+	}
 	if len(ps) == 0 {
 		return
 	}
-	say("proposals waiting for the user's confirmation: %d (topictree status <id> shows one, with the command that confirms it)", len(ps))
+	rows := make([][]string, 0, len(ps))
 	for _, p := range ps {
-		l := fmt.Sprintf("made %s, %s", p.made, s.ago(p.made))
+		made := statusMade(p.made)
 		if p.job != "" {
-			l += ", by the job " + p.job
+			made += ", by the job " + escapeDisplay(p.job)
 		}
 		if p.reason != "" {
-			l += ", " + p.reason
+			made += ", " + escapeDisplay(p.reason)
 		}
-		say("  %s  %s  %s  (%s)", p.id, strings.Join(once(p.paths), ", "), shellWords(p.args), l)
+		rows = append(rows, []string{p.id, escapeDisplay(strings.Join(once(p.paths), ", ")), escapeDisplay(shellWords(p.args)), made})
 	}
+	report.statusHeading(groupConfirm, statusRows(rows), label+": %d (topictree status <id> shows one, with the command that confirms it)", len(ps))
 }
 
 // normalizedNote says, beside a changed file's name, that the write also

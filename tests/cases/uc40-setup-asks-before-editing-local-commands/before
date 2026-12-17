@@ -9,5 +9,5 @@ printf 'inspect:\n  about: Inspect the pages\n  run: [inspect]\n' >"$R/commands-
 cp "$R/commands-before" "$D/commands.yaml"
 sh "$TT" setup claude >/dev/null
 F="$CLAUDE_CONFIG_DIR/settings.json"
-sed '/"Edit(.*\/topictree\/commands\.yaml)"/d; s/"Bash(topictree deinit \*)",/"Bash(topictree deinit *)"/' "$F" >"$R/settings-before"
+sed '/"Edit(.*\/topictree\/commands\.yaml)"/d' "$F" >"$R/settings-before"
 cp "$R/settings-before" "$F"

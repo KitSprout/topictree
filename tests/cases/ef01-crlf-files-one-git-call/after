@@ -1,3 +1,5 @@
 #!/bin/sh
 set -eu
-awk '/built-in: git ls-files --eol/ { calls++ } END { print calls + 0 }' "$(dirname "$1")/git.trace"
+# the stand-in git logged every call TopicTree made; count those that read
+# line endings
+awk '/ ls-files --eol/ { calls++ } END { print calls + 0 }' "$(dirname "$1")/git.calls"

@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+config
+ls -A "$HOME/topictree"

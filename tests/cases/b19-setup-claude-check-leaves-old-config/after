@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+cmp -s "$R/config-old" "$XDG_CONFIG_HOME/topictree/config" && echo "config unchanged"
+[ -e "$XDG_CONFIG_HOME/topictree/backups" ] || echo "no backups folder"
+"$TT" setup claude >/dev/null 2>&1; echo "setup claude exit: $?"
+grep -x '\[store "main"\]' "$XDG_CONFIG_HOME/topictree/config"
+ls "$XDG_CONFIG_HOME/topictree/backups"

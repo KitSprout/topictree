@@ -1,0 +1,15 @@
+#### stdout
+ups  The UPS and its shutdown rules.  [under power]
+
+Decisions in force: none
+
+Open tasks (1)
+  2026-11-11  Wait for the vendor's firmware for the UPS  [recheck 2026-12-01, due]  [monitoring]  20261111-100000-nas-c004
+
+Pages to review: none
+
+(say)
+#### stderr
+#### say
+Page none yet: write <store>/pages/ups.md in the shape topictree help checkin shows, then run topictree checkin pages/ups.md --why '<one line>'.
+#### exit 0

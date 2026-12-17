@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 )
 
 // topictree resolve: the way out of a sync
@@ -31,18 +32,31 @@ type asideInfo struct {
 func (s *State) asideDir() string { return s.tt("aside") }
 
 func (s *State) asides() []*asideInfo {
+	as, _, _ := s.readAsides()
+	return as
+}
+
+func (s *State) readAsides() ([]*asideInfo, []string, error) {
 	if s.gitDir == "" {
-		return nil
+		return nil, nil, nil
 	}
-	ents, _ := os.ReadDir(s.asideDir())
+	ents, err := readMetadataDir(s.asideDir())
 	var out []*asideInfo
+	var unread []string
 	for _, e := range ents {
-		n, err := strconv.Atoi(e.Name())
-		if err != nil || !e.IsDir() {
+		n, parseErr := strconv.Atoi(e.Name())
+		if parseErr != nil {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(s.asideDir(), e.Name(), "info"))
-		if err != nil {
+		if !e.IsDir() {
+			unread = append(unread, e.Name())
+			continue
+		}
+		b, readErr := os.ReadFile(filepath.Join(s.asideDir(), e.Name(), "info"))
+		if readErr != nil {
+			if err == nil && !os.IsNotExist(readErr) {
+				err = readErr
+			}
 			continue
 		}
 		a := &asideInfo{n: n}
@@ -60,7 +74,7 @@ func (s *State) asides() []*asideInfo {
 		out = append(out, a)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].n < out[j].n })
-	return out
+	return out, unread, err
 }
 
 func (s *State) saveAside(a *asideInfo) error {
@@ -76,7 +90,7 @@ func (s *State) saveAside(a *asideInfo) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	return writeAtomic(filepath.Join(dir, "info"), []byte(b.String()), 0o644)
+	return atomicfile.Write(filepath.Join(dir, "info"), []byte(b.String()), 0o644)
 }
 
 func (s *State) dropAside(n int) {
@@ -85,14 +99,23 @@ func (s *State) dropAside(n int) {
 }
 
 // asideNote lists what is set aside, as status shows it.
-func (s *State) asideNote() {
-	as := s.asides()
-	if len(as) == 0 {
-		return
+func (s *State) asideNote(report *statusReport) {
+	const label = "set aside by topictree resolve"
+	as, unread, err := s.readAsides()
+	if err != nil && len(unread) == 0 {
+		report.statusLine(statusWaiting, groupRedo, label+": unknown")
 	}
-	say("set aside by topictree resolve: %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)", len(as))
+	rows := make([][]string, 0, len(as)+len(unread))
 	for _, a := range as {
-		say("  %d  %s  (made %s, %s)", a.n, strings.Join(a.paths, ", "), a.made, s.ago(a.made))
+		rows = append(rows, []string{strconv.Itoa(a.n), escapeDisplay(strings.Join(a.paths, ", ")), statusMade(a.made)})
+	}
+	for _, name := range unread {
+		rows = append(rows, []string{name + ": unknown"})
+	}
+	if len(unread) > 0 {
+		report.statusHeading(groupRedo, statusRows(rows), label+": unknown")
+	} else if len(rows) > 0 {
+		report.statusHeading(groupRedo, statusRows(rows), label+": %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)", len(as))
 	}
 }
 
@@ -220,7 +243,7 @@ func cmdResolve(args []string) {
 	}
 	if base := s.baseOr(""); base != "" && !gitOK("merge-base", "--is-ancestor", base, r) {
 		s.rewritten = true
-		s.rewrittenMsg(os.Stderr)
+		s.rewrittenMsg(std.err)
 		die("nothing changed")
 	}
 	// the remote head remembered before anything is placed, as syncIn does: a
@@ -255,7 +278,7 @@ func cmdResolve(args []string) {
 		if s.advice {
 			say("%s", s.pend)
 		}
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	// A merge among the store folder's unpushed commits is not re-applied (the commits
 	// it joined are). One that holds changes of its own, made by hand while
@@ -379,7 +402,7 @@ func cmdResolve(args []string) {
 			mine[p] = []byte(out)
 			f := filepath.Join(dir, filepath.FromSlash(p))
 			if err := os.MkdirAll(filepath.Dir(f), 0o755); err == nil {
-				_ = writeAtomic(f, []byte(out), 0o644)
+				_ = atomicfile.Write(f, []byte(out), 0o644)
 			}
 		}
 	}
@@ -448,7 +471,7 @@ func cmdResolve(args []string) {
 	loadStore(workSource()).repairList()
 	if !pushed {
 		say("Commits waiting: %s.", pendingCount(s.remoteRef()))
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 }
 

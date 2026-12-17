@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+new_store work "$R/work-store"
+printf -- '- format: 3\n- name: work\n' >"$R/work-store/topictree.yaml"
+git -C "$R/work-store" -c user.name=seed -c user.email=seed@example.invalid commit -q --no-verify -am "settings as a list"
+cp "$XDG_CONFIG_HOME/topictree/config" "$R/config-before"

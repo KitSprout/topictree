@@ -1,0 +1,12 @@
+#### stdout
+sensor  Sensor boards.  [domain]
+
+Decisions in force: none
+
+Open tasks: none
+
+Pages to review: none
+#### stderr
+2 format problems in 1 file; topictree check lists them.
+#### say
+#### exit 0

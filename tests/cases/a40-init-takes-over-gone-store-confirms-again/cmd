@@ -1,0 +1,5 @@
+init
+--dir
+<run>/store
+--host
+nas

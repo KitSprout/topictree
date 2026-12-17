@@ -1,0 +1,1 @@
+topictree: <run>/work is not a TopicTree store folder (topictree init has not set it up); nothing was changed there. Check the store folder path (topictree status --store work names where it comes from).

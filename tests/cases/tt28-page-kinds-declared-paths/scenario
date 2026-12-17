@@ -1,0 +1,85 @@
+scenario_seed
+
+echo "== S28 page kinds' files and declared paths are TopicTree's: arriving commits, check, the commit hook and the branch check"
+git init -q --bare -b main "$W/r28.git"
+g seed push -q "$W/r28.git" main main:dev
+git clone -q -b dev "$W/r28.git" "$W/raw28"
+cfg raw28
+push28() { # message: commit what raw28 holds and push it
+	g raw28 add -A
+	g raw28 commit -q -m "$1"
+	g raw28 push -q origin dev
+}
+# A store whose pages name their kind in type:, with a declared path.
+printf 'format: 3\nowners: [owner@example.invalid]\ntimezone: Asia/Taipei\nkind_key: type\nkinds:\n  memo:\n    path: "{title}.md"\n    topic: required\npaths:\n  records/: {kind: record}\n  pages/: {kind: page}\n  lists/: {kind: list}\n  tasks/: {kind: task}\n  "Memos/": {kind: memo}\n  "Archive/": {route: ask}\nrefuse:\n  personal_data: true\n' >"$W/raw28/topictree.yaml"
+mkdir -p "$W/raw28/Memos" "$W/raw28/Elsewhere" "$W/raw28/Archive"
+printf -- '---\nid: 20261114-090000-ww-0101\ntype: memo\ntopic: home\n---\n# Fan\n' >"$W/raw28/Memos/fan.md"
+push28 'a store with a page kind'
+t R28 init --host r8 --remote "$W/r28.git" --branch dev
+t R28 check
+[ "$RC" = 0 ] && has "No problems." && ok "S28a a store with a page kind and a good page: no problem" || no "S28a ($RC)"
+printf -- '---\nid: 20261114-090000-ww-0102\ntopic: home\n---\n# Contact\n\nWrite to bob@example.com.\n' >"$W/raw28/Memos/contact.md"
+push28 'a memo without type: where the pattern points, with an e-mail address'
+printf -- '---\nid: 20261114-090000-ww-0103\ntype: memo\ntopic: home\n---\n# Typed\n\nWrite to carol@example.com.\n' >"$W/raw28/Elsewhere/typed.md"
+push28 'a memo outside the pattern, named by type:, with an e-mail address'
+printf 'One\n<<<<<<< HEAD\nA\n=======\nB\n>>>>>>> other\n' >"$W/raw28/Archive/notes.txt"
+push28 'a conflict marker in a declared path'
+printf -- '---\ntype: other\n---\n# Other\n\nWrite to dave@example.com.\n' >"$W/raw28/Elsewhere/other.md"
+printf '\211PNG\r\n\032\n\000\000\000\015IHDR' >"$W/raw28/Archive/scan.png"
+push28 'a file of the store and a picture in a declared path'
+t R28 sync
+[ "$RC" = 0 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^ALERT')" = 2 ] && has "brings a line that looks like an e-mail address: Memos/contact.md line 7" && has "an e-mail address: Elsewhere/typed.md line 8" && has "Archive/notes.txt:2: the line is a git conflict marker" &&
+	! has "Elsewhere/other.md" && ! has "scan.png" &&
+	ok "S28b a leak in a page found by its path or by type: raises an ALERT each; a conflict marker in a declared path goes to the repair list, and the store's own file and a picture raise none" || no "S28b ($RC)"
+t R28 check
+[ "$RC" = 1 ] && has "Memos/contact.md:7: the line looks like an e-mail address" && has "Elsewhere/typed.md:8: the line looks like an e-mail address" &&
+	has "Archive/notes.txt:2: the line is a git conflict marker" && has "Memos/contact.md:1: the page has no type:; it is read as a memo page, the kind of its folder" &&
+	! has "Elsewhere/other.md" && ! has "scan.png" &&
+	ok "S28c check lists them, and the page that lacks type:; the store's own file stays out" || no "S28c ($RC)"
+t R28 worktree add pg28
+printf -- '---\nid: 20261114-090000-ww-0104\ntype: memo\n---\n# New\n' >"$W/R28.worktrees/pg28/Memos/new.md"
+t R28 git -w pg28 commit -m 'a memo without its topic'
+r1=$RC
+has "the frontmatter has no topic" && m1=1 || m1=0
+printf -- '---\nid: 20261114-090000-ww-0104\ntype: memo\ntopic: office\n---\n# New\n' >"$W/R28.worktrees/pg28/Memos/new.md"
+t R28 git -w pg28 commit -m 'a memo with its topic'
+r2=$RC
+t R28 check -w pg28
+[ "$r1" = 1 ] && [ "$m1" = 1 ] && [ "$r2" = 0 ] && [ "$RC" = 0 ] && has "pg28 passes TopicTree's checks" &&
+	ok "S28d a hand commit of a page that lacks its topic is refused; with it the commit and the branch check pass, no change record needed" || no "S28d ($r1 $m1 $r2 $RC)"
+printf -- '---\nid: 20261114-090000-ww-0105\ntype: memo\ntopic: home\n---\n# Mail\n\nWrite to erin@example.com.\n' >"$W/R28.worktrees/pg28/Elsewhere/mail.md"
+t R28 git -w pg28 commit -m 'a typed memo with an e-mail address'
+r1=$RC
+has "e-mail address" && m1=1 || m1=0
+printf '# Plain\n\nWrite to frank@example.com.\n' >"$W/R28.worktrees/pg28/Elsewhere/mail.md"
+t R28 git -w pg28 commit -m 'a note of the store'
+[ "$r1" = 1 ] && [ "$m1" = 1 ] && [ "$RC" = 0 ] &&
+	ok "S28e the commit hook holds a page named by type: to the refusal patterns and lets the store's own file through" || no "S28e ($r1 $m1 $RC)"
+# A page edited in place: a line added above a problem the page already had
+# brings no problem, in the commit hook and in the branch check.
+printf -- '---\nid: 20261114-090000-ww-0106\ntype: memo\ntopic: nosuch\n---\n# Odd\n' >"$W/raw28/Memos/odd.md"
+push28 'a memo whose topic is not in the tree'
+t R28 sync
+t R28 worktree add pg28b
+printf -- '---\nid: 20261114-090000-ww-0106\ntype: memo\naliases: [Odd]\ntopic: nosuch\n---\n# Odd\n' >"$W/R28.worktrees/pg28b/Memos/odd.md"
+t R28 git -w pg28b commit -m 'a line above the memo'"'"'s old problem'
+r1=$RC
+t R28 check -w pg28b
+[ "$r1" = 0 ] && [ "$RC" = 0 ] && ok "S28f a line added above a page's old problem passes the commit hook and the branch check" || no "S28f ($r1 $RC)"
+# A slip elsewhere in a frontmatter does not take a page out of the rules: its
+# kind key still names its kind.
+printf -- '---\ntype: memo\ntopic: [home\n---\n# Slip\n\nWrite to grace@example.com.\n' >"$W/R28.worktrees/pg28b/Elsewhere/slip.md"
+t R28 git -w pg28b commit -m 'a typed memo with a slip and an e-mail address'
+[ "$RC" = 1 ] && has "e-mail address" && ok "S28g a page whose frontmatter has a slip is held to the refusal patterns by its kind key" || no "S28g ($RC)"
+# While topictree.yaml cannot be read, which files are pages is not known: the
+# hooks still hold every Markdown file to the rules that need no settings.
+printf 'owners: [owner@example.invalid]\nkinds: [\n' >"$W/raw28/topictree.yaml"
+push28 'settings that cannot be read'
+t R28 sync
+printf '\nWrite to henry@example.com.\n' >>"$W/R28/Memos/fan.md"
+g R28 add Memos/fan.md
+OUT=$(g R28 commit -q -m 'an e-mail address in a page while the settings are broken' 2>&1)
+RC=$?
+show R28
+[ "$RC" != 0 ] && has "e-mail address" && ok "S28h while the settings cannot be read, a page is still held to the refusal patterns" || no "S28h ($RC)"
+g R28 reset -q

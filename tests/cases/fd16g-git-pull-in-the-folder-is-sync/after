@@ -2,4 +2,5 @@
 echo "HEAD: $(git -C "$1" log -1 --format=%s)"
 echo "parents: $(git -C "$1" log -1 --format=%P | wc -w | tr -d ' ')"
 pushed "$1" "$2"
-tt "$1" status | grep -c "^behind the remote" || true
+out=$(tt "$1" status) || exit $?
+printf '%s\n' "$out" | grep -c "^behind the remote" || true

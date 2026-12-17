@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"topictree/internal/userconf"
 )
 
 const commandSettings = head3 + folders3
@@ -248,7 +249,7 @@ func TestCommandsBuiltinName(t *testing.T) {
 func TestCommandsCollision(t *testing.T) {
 	commandTestStore(t, map[string]string{"commands.yaml": commandEntry("example", "Repository")}, nil)
 	local := localCommandsFile()
-	if want := filepath.Join(filepath.Dir(configFile()), "commands.yaml"); local != want {
+	if want := filepath.Join(filepath.Dir(userconf.Path()), "commands.yaml"); local != want {
 		t.Fatalf("local commands path = %q, want %q", local, want)
 	}
 	writeCommandTestFile(t, local, commandEntry("example", "Local"))

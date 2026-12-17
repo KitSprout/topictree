@@ -1,0 +1,6 @@
+[store "main"]
+folder = <store>
+command = ttm
+confirm_commands = on
+plain exit 1
+topictree: proposed <proposal-id>

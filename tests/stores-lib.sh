@@ -49,7 +49,30 @@ new_store() {
 		sh "$TT" init --dir "$f" --host nas --remote "$f.git" --branch dev "$@" >/dev/null 2>&1
 }
 
+# unregister_store <name>: takes store <name>'s section out of the config
+# file, as if it had never been saved; its folder and links stay.
+unregister_store() {
+	c="$XDG_CONFIG_HOME/topictree/config"
+	awk -v h="[store \"$1\"]" '$0 == h { skip = 1; next } /^\[/ { skip = 0 } !skip' "$c" >"$c.tmp" && mv "$c.tmp" "$c"
+}
+
 # config prints TopicTree's config file without its comment lines.
 config() {
 	grep -v '^#' "$XDG_CONFIG_HOME/topictree/config" 2>/dev/null || echo "no config file lines"
+}
+
+# remote_store <name> <bare>: a bare repository holding writes3's files with
+# name: <name> (no name: for an empty name) on branch main, for init to clone
+# without --dir; nothing is registered.
+remote_store() {
+	n=$1
+	b=$2
+	git init -q --bare -b main "$b" &&
+		git init -q -b main "$b.seed" &&
+		cp -RP "$STORES/writes3/." "$b.seed/" &&
+		find "$b.seed" -name .keep -type f -exec rm -f {} + &&
+		{ [ -z "$n" ] || printf 'name: %s\n' "$n" >>"$b.seed/topictree.yaml"; } &&
+		git -C "$b.seed" add -A &&
+		git -C "$b.seed" -c user.name=seed -c user.email=seed@example.invalid commit -q -m seed &&
+		git -C "$b.seed" push -q "$b" main
 }

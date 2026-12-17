@@ -1,0 +1,99 @@
+scenario_seed
+
+echo "== S30 a combination the check before the push stops stays, its pushes held back; status and find --json say why"
+git init -q --bare -b dev "$W/r30.git"
+g seed push -q "$W/r30.git" main:dev
+git clone -q -b dev "$W/r30.git" "$W/raw30"
+cfg raw30
+t H30 init --host h9 --remote "$W/r30.git" --branch dev
+tw "The wired network." H30 topic add lan --under home
+# A hand note waits unpushed; another machine makes room required and writes a
+# note of its own.
+mkdir -p "$W/H30/records/2026-11/16"
+printf -- '---\nid: 20261116-090000-h9-0001\ntime: 2026-11-16T09:00:00\nkind: note\nhost: h9\ntopic: lan\n---\nA hand note.\n' >"$W/H30/records/2026-11/16/20261116-090000-h9-0001.md"
+g H30 add records
+OUT=$(g H30 commit -q -m 'note lan: a hand note' 2>&1)
+g raw30 pull -q origin dev
+printf 'format: 3\nowners: [owner@example.invalid]\ntimezone: Asia/Taipei\npaths:\n  records/: {kind: record}\n  pages/: {kind: page}\n  lists/: {kind: list}\n  tasks/: {kind: task}\nfields:\n  room: {type: text, kinds: [note], required: true}\n' >"$W/raw30/topictree.yaml"
+mkdir -p "$W/raw30/records/2026-11/16"
+printf -- '---\nid: 20261116-080000-m9-0001\ntime: 2026-11-16T08:00:00\nkind: note\nhost: m9\ntopic: lan\nroom: office\n---\nA note from another machine.\n' >"$W/raw30/records/2026-11/16/20261116-080000-m9-0001.md"
+g raw30 add -A
+g raw30 commit -q -m 'settings: a note names its room; a note from another machine'
+g raw30 push -q origin dev
+# Format 3's reads leave combining to sync and the writes.
+t H30 sync
+r0=$RC
+o0=$OUT
+t H30 log lan
+[ "$r0" = 3 ] && printf '%s\n' "$o0" | grep -q "stopped by the check before the push" && [ "$RC" = 0 ] && has "A note from another machine." && grep -q required "$W/H30/topictree.yaml" &&
+	[ "$(git -C "$W/r30.git" log -1 --format=%s dev)" = "settings: a note names its room; a note from another machine" ] &&
+	ok "S30a a sync whose combination the check before the push stops keeps the remote's commits here, pushes nothing and says so" || no "S30a ($r0 $RC)"
+t H30 now
+[ "$RC" = 0 ] && has "note: nothing is pushed from this store folder since " && ok "S30b while the pushes are held back, every reading command says so" || no "S30b ($RC)"
+t H30 status
+[ "$RC" = 0 ] && has "pushes held back since " && has ": stopped by the check before the push: records/2026-11/16/20261116-090000-h9-0001.md:1: the required field room is missing or empty" &&
+	ok "S30c status says the store folder's pushes are held back, since when and why" || no "S30c ($RC)"
+t H30 find --json --kind note --topic lan
+[ "$RC" = 0 ] && has '"sync_stop":{"state":"held back","reason":"check",' && has '"commit":"note lan: a hand note"' && has '"id":"20261116-080000-m9-0001"' &&
+	ok "S30d find --json carries the held-back state in its top-level key" || no "S30d ($RC)"
+tw "Written while the pushes are held back." H30 add note --topic lan --set room=office
+[ "$RC" = 3 ] && has "NOT pushed: the check before the push stopped it" && [ "$(g H30 log -1 --format=%s HEAD^)" = "sync h9: merge 1 commit from origin/dev" ] &&
+	ok "S30e a write goes on the combination and waits" || no "S30e ($RC)"
+t H30 sync
+[ "$RC" = 3 ] && has "sync: stopped by the check before the push: " && ! has "taken in all the same" &&
+	ok "S30f sync with nothing new from the remote stops on the check again, exit 3" || no "S30f ($RC)"
+# Another machine makes room optional again: the next sync's check passes and
+# every waiting commit is pushed.
+printf 'format: 3\nowners: [owner@example.invalid]\ntimezone: Asia/Taipei\npaths:\n  records/: {kind: record}\n  pages/: {kind: page}\n  lists/: {kind: list}\n  tasks/: {kind: task}\nfields:\n  room: {type: text, kinds: [note]}\n' >"$W/raw30/topictree.yaml"
+g raw30 commit -q -am 'settings: room is optional again'
+g raw30 push -q origin dev
+t H30 sync
+[ "$RC" = 0 ] && has "sync: pushed" && [ "$(g H30 rev-parse HEAD)" = "$(git -C "$W/r30.git" rev-parse dev)" ] &&
+	ok "S30g once a later commit resolves the problem, sync pushes every waiting commit" || no "S30g ($RC)"
+t H30 status
+r1=$RC
+s1=$OUT
+t H30 find --json --kind note --topic lan
+[ "$r1" = 0 ] && ! printf '%s\n' "$s1" | grep -q -e "held back" -e "behind the remote" && [ "$RC" = 0 ] && has '"sync_stop":null}' &&
+	ok "S30h the push clears the held-back state: status names none and find --json's key is null" || no "S30h ($r1 $RC)"
+# A conflict leaves the store folder behind; the next attempt that takes the remote in
+# and pushes clears it.
+g raw30 pull -q origin dev
+printf 'base\n' >"$W/raw30/c30.txt"
+g raw30 add c30.txt
+g raw30 commit -q -m 'a shared file'
+g raw30 push -q origin dev
+t H30 sync
+printf 'copy side\n' >"$W/H30/c30.txt"
+OUT=$(g H30 commit -q -am 'c30: the store folder side' 2>&1)
+printf 'remote side\n' >"$W/raw30/c30.txt"
+g raw30 commit -q -am 'c30: the remote side'
+g raw30 push -q origin dev
+t H30 sync
+r1=$RC
+t H30 status
+s1=$OUT
+t H30 find --json --kind note --topic lan
+[ "$r1" = 3 ] && printf '%s\n' "$s1" | grep -q -F "behind the remote since " && printf '%s\n' "$s1" | grep -q -F ": stopped, conflict in c30.txt" &&
+	has '"sync_stop":{"state":"behind","reason":"conflict",' && has '"commit":null' &&
+	ok "S30i after a conflict, status and find --json say the store folder is behind the remote, and why" || no "S30i ($r1)"
+printf 'copy side\n' >"$W/raw30/c30.txt"
+g raw30 commit -q -am 'c30: the remote takes the store folder side'
+g raw30 push -q origin dev
+t H30 sync
+r1=$RC
+t H30 status
+[ "$r1" = 0 ] && [ "$RC" = 0 ] && ! has "behind the remote" && ok "S30j the next sync that takes the remote in and pushes clears it" || no "S30j ($r1 $RC)"
+# An unreachable remote: behind, and cleared once it can be reached again.
+url30=$(g H30 config --get remote.origin.url)
+g H30 remote set-url origin "$W/nowhere30.git"
+t H30 sync
+r1=$RC
+t H30 status
+s1=$OUT
+g H30 remote set-url origin "$url30"
+t H30 sync
+r2=$RC
+t H30 status
+[ "$r1" = 1 ] && printf '%s\n' "$s1" | grep -q -F "behind the remote since " && printf '%s\n' "$s1" | grep -q -F ": stopped, the remote cannot be reached" &&
+	[ "$r2" = 0 ] && [ "$RC" = 0 ] && ! has "behind the remote" && ok "S30k an unreachable remote leaves the store folder behind until it is reached again" || no "S30k ($r1 $r2)"

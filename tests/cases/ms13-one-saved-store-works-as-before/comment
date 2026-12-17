@@ -1,1 +1,1 @@
-A machine whose config file names one store folder (store_dir, as every machine set up before store names) uses it for a call that names no store, and prints what it printed before.
+A machine whose config file names one store, store main (a store whose topictree.yaml gives no name, as every machine had before store names), uses it for a call that names no store, and prints what it printed before.

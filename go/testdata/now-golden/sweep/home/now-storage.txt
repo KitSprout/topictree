@@ -1,0 +1,12 @@
+#### stdout
+storage  Disks, pools and backups.  [area]
+
+Decisions in force (1)
+  2026-11-14  Back up the NAS every night to the second pool and weekly off site.  [nas-backup]  20261114-203000-nas-b002
+
+Open tasks: none
+
+Pages to review: none
+#### stderr
+#### say
+#### exit 0

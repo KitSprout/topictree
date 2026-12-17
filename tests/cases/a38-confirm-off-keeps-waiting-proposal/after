@@ -1,0 +1,12 @@
+set -eu
+test -f "$1/ran"
+test ! -e "$1/.git/topictree/proposals/$(cat "$(dirname "$1")/proposal-id")"
+echo 'proposal consumed'
+. "$(dirname "$0")/../../stores-lib.sh"
+printf 'other:\n  about: Another command\n  sh: echo other\n' >>"$1/commands.yaml"
+code=0
+PATH=/bin:/usr/bin CLAUDECODE=1 sh "$TT" checkin commands.yaml >"$R/checkin.out" 2>&1 || code=$?
+id=$(sed -n 's/^proposed //p' "$R/checkin.out")
+test -n "$id"
+sed "s/$id/<checkin-id>/g" "$R/checkin.out"
+echo "exit $code"

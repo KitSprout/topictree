@@ -1,0 +1,7 @@
+init
+--host
+nas
+--remote
+file://<run>/work-store.git
+--branch
+dev

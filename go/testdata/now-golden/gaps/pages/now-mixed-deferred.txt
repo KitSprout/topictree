@@ -1,0 +1,20 @@
+#### stdout
+todo (3)
+topic nas (3)
+  (no date)   Sort the cables  tasks/Sort the cables.md
+  2026-11-08  First of a loop  20261108-090016-nas-0010
+    2026-11-08  Second of a loop  20261108-090017-nas-0011
+
+waiting (1)
+no owner (1)
+  2026-11-07  nas  Ask the vendor about the fan  20261107-090015-nas-000f
+
+deferred (2)
+recheck due (1)
+  2026-11-09  loft  Insulate the loft  [recheck 2026-11-20, due]  20261109-090019-nas-0013
+(say)
+#### stderr
+5 format problems in 5 files; topictree check lists them.
+#### say
+not due (1): topictree find --state deferred
+#### exit 0

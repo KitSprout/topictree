@@ -14,15 +14,16 @@
 
 </div>
 
-**TopicTree** is a command-line tool for decisions, notes and tasks kept in git, checked on every write.
+**TopicTree** is where your AI assistant keeps its records: a command-line tool that keeps decisions, notes and tasks as Markdown in a git repository of your own, shared by every machine you use.
 
-It keeps what you decide, what is still to do and what you have learned as Markdown files in a git repository of your own, sorted by topic. Every machine you use, and every assistant session on it, reads and writes them through one command, `topictree`, so a decision made on one machine today is still there, with its reasons, on another next month.
+It sorts what you decide, what is still to do and what you have learned by topic, in the shape each store sets, and checks every write before it commits it. Every machine you use, and every assistant session on it, reads and writes them through one command, `topictree`, so a decision made on one machine today is still there, with its reasons, on another next month.
 
 <p align="center">
   🌐 <a href="https://kitsprout.github.io/topictree/">Website</a> ·
   🚀 <a href="#quick-start">Quick start</a> ·
   📦 <a href="https://github.com/KitSprout/topictree/releases/latest">Download</a> ·
   📖 <a href="docs/guide.md">Guide</a> ·
+  🧭 <a href="docs/how-to.md">How-to</a> ·
   🗂️ <a href="template/README.md">Data format</a> ·
   🛠️ <a href="docs/development.md">Development</a>
 </p>
@@ -45,14 +46,22 @@ It keeps what you decide, what is still to do and what you have learned as Markd
 ## What it is not
 
 - **Not an app or a service.** There is no window, server or account of its own: one program for Linux, macOS and Windows, and the git host you already use.
-- **Not an AI tool.** It calls no model, and nothing runs between commands.
+- **Not an AI model or agent.** It calls no model, and nothing runs between commands; the assistant you already use does the writing.
 - **Not a general git client.** It works only in the folder `topictree init` set up, and changes nothing in any other repository.
+
+## Why not CLAUDE.md, or plain Markdown in git?
+
+- **CLAUDE.md and auto memory.** Claude Code loads CLAUDE.md into every session as instructions you write, so it is best kept short; auto memory is notes Claude writes for itself, kept on one machine. They suit how to work. TopicTree holds the record itself: each decision, note and task is a file of its own in a repository every machine shares, read by topic when a session needs it, and a decision keeps the words it rests on and what it overrides. The two work together: `topictree setup claude` adds a skill and permission entries and leaves your CLAUDE.md as it is.
+- **Plain Markdown in git.** A store is exactly that, and git and an editor are enough to read and edit it. TopicTree adds a shape and one command for it: records filed by date and topic, tasks with states, fields and lists the store defines, `topictree now <topic>` for a topic's decisions in force and open tasks, and every write checked, committed and pushed, with writes from several machines combined and a real conflict stopped for you. Without it, every assistant session has to be told the format and keep to it.
+- **When it is more than you need.** One machine, one project and a few notes: auto memory or a notes file in the project is enough.
 
 ## Install
 
 Each machine needs git 2.38 or later and a POSIX shell (on Windows, Git Bash from Git for Windows).
 
-**One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or `wget`, and `sha256sum` or `shasum`. After replacing the binary, it tries to update Claude Code's personal skills if a store and Claude Code are set up. Run it again to update; before that, see [Upgrading](docs/guide.md#upgrading). [Installing without network access](docs/guide.md#installing-without-network-access)
+Windows support is partial. The unit tests run on Windows in CI, and `topictree upgrade` is best effort there. The terminal layout, `chat`'s Ctrl-C, the renewal of the short commands (`tt` and each store's own, such as `tth`; see [Several stores on one machine](docs/guide.md#several-stores-on-one-machine)) and the conditions for taking a debug-log file you name (`TOPICTREE_DEBUG=<file>`) have not been checked by hand on a Windows machine.
+
+**One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or a `wget` that can be limited to HTTPS (GNU wget), and `sha256sum` or `shasum`; downloads start over HTTPS with TLS 1.2 or later; curl also keeps redirects on HTTPS (wget follows the server's redirects). After replacing the binary, it tries to update Claude Code's personal skills if a store and Claude Code are set up; without Claude Code it says so and skips this. To update later, run `topictree upgrade` (running the installer again also works); see [Upgrading](docs/guide.md#upgrading). [Installing without network access](docs/guide.md#installing-without-network-access)
 
 ```
 curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
@@ -80,38 +89,37 @@ sha256sum --check --ignore-missing SHA256SUMS
 install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
 ```
 
-On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil -hashfile <file> SHA256`. Name it `topictree` (`topictree.exe` on Windows) in a folder on the PATH. To update, replace the file.
+On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil -hashfile <file> SHA256`. Name it `topictree` (`topictree.exe` on Windows) in a folder on the PATH. To update, run `topictree upgrade`, or replace the file.
 
 </details>
 
 ## Quick start
 
-**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder. The store's README describes the format and links to maintenance instructions in its Procedures section. TopicTree's messages refer to that section.
+**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder (it is in a clone of this repository and in the "Source code" archive GitHub attaches to each Release; the installer does not put it on your machine): the store's README and its translation, which describe the format, the procedures they link to, and `.gitattributes`. The one `git commit` below is yours: if `git config user.email` prints nothing on this machine, set an identity first (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`, with your own values).
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
-cp -R <this repository>/template/. /tmp/notes-seed/      # the store README, its linked procedures, and .gitattributes
+cp -R <this repository>/template/. /tmp/notes-seed/      # the store README and its translation, the linked procedures, and .gitattributes
 git -C /tmp/notes-seed add -A
 git -C /tmp/notes-seed commit -m 'The store format files'
 git -C /tmp/notes-seed push
 ```
 
-**2. The store folder on each machine.** `init` clones the repository, so the machine needs a git login that can reach it; on GitHub, `topictree setup key` can then give the store folder a deploy key of its own. Put the folder where no assistant session starts: beside your project folders, not inside one and not the home folder itself (TopicTree warns when a session's working directory overlaps it).
-
-The clone uses `core.autocrlf=false` and `core.eol=lf` from its first checkout to preserve LF line endings. Git still honors per-path `eol` attributes.
+**2. The store folder on each machine.** `init` clones the repository, so the machine needs a git login that can reach it; for pushes without a prompt, on GitHub, `topictree setup key` can afterwards give the store folder a deploy key of its own. Without `--dir`, the store folder is `~/topictree/<name>`; keep stores in that folder of their own, away from your projects, because each store's key and worktrees sit beside it.
 
 ```
-# The first machine: a new store also needs --owner, the e-mail your own git commits use
-topictree init --dir ~/topictree/notes --host laptop \
-  --remote git@github.com:you/notes.git --branch main --owner you@example.com
+# The first machine: a new store also needs --owner, the e-mail your own git commits use;
+# --name gives it its name
+topictree init --host laptop --remote git@github.com:you/notes.git --branch main \
+  --name notes --owner you@example.com
 
-# Every other machine: the same without --owner, with its own --host
-topictree init --dir ~/topictree/notes --host desktop --remote git@github.com:you/notes.git --branch main
+# Every other machine: the same without --name and --owner, with its own --host
+topictree init --host desktop --remote git@github.com:you/notes.git --branch main
 ```
 
-A machine can hold several stores (a personal and a household one, say): each names itself with `name:` in its `topictree.yaml`, `init --dir` saves each folder by that name, `init --primary` picks the store a command that names none works in, and `--store <name>` after the command word picks another ([the guide](docs/guide.md#several-stores-on-one-machine)).
+Other places for the folder, several stores on one machine and every option of `init`: [Setting up a machine](docs/guide.md#setting-up-a-machine) and [Several stores on one machine](docs/guide.md#several-stores-on-one-machine).
 
-**3. Write and read.** Text goes in on stdin. A command that can take text reads it when stdin is not a terminal, so in a script or an assistant's shell give it a heredoc or `</dev/null`.
+**3. Write and read.** Text goes in on stdin: in a script or an assistant's shell, give a command a heredoc or `</dev/null`.
 
 ```
 # A topic is a value of the store's topic tree, whose top level is `area`.
@@ -128,10 +136,7 @@ topictree now ups      # decisions in force, open tasks and the topic's page
 topictree log ups      # the topic's notes and task entries
 ```
 
-- **Exit codes:** 0 done and pushed; 1 refused or proposed, nothing written; 3 written here but not pushed: do not repeat it, the next write or `topictree sync` pushes it.
-- **What is waiting:** `topictree status` lists proposals and unpushed commits; `topictree now` lists every open task.
-- **Decisions** carry the words they rest on: their text ends with `## Words`, `## Premises` and `## Overrides` (`topictree help add decision`).
-- **Help:** `topictree help` groups the built-in commands and summarizes the selected store's user-defined commands. `topictree help <command>` shows full forms, options and examples. Use `topictree help options` for general options and environment variables. Assistants and jobs propose repository command versions that have yet to be confirmed on this machine. The [guide](docs/guide.md) covers task states, topic pages, sync and conflicts, and the checks. The [data format](template/README.md) covers every kind of record.
+`topictree status` shows what waits. `topictree help` groups the built-in commands and summarizes the selected store's user-defined commands; `topictree help <command>` shows full forms, options and examples, and `topictree help options` general options and environment variables. The [how-to](docs/how-to.md) has recipes for the next jobs. The [guide](docs/guide.md) covers exit codes, task states, topic pages, confirmations, sync and conflicts, and the checks. The [data format](template/README.md) covers every kind of record.
 
 ## With Claude Code
 
@@ -141,15 +146,16 @@ After `init`, run once (in a terminal, `init` offers to do it; Claude Code's con
 topictree setup claude
 ```
 
-It installs personal skills under `~/.claude/skills/` (in `CLAUDE_CONFIG_DIR` when that is set) and adds TopicTree's permission entries to Claude Code's `settings.json`, after backing up an existing file; it prints what it added and how to undo it. Run it again after adding or moving a store, when `topictree status` reports stale skills, or when the installer reports that permissions need updating. No plugin is needed. Writes made by an assistant session are marked with that session.
-
-The setup adds a prompt for edits to your local `commands.yaml` by Claude Code's file-editing tools. If you already ran setup, run `topictree setup claude` again to add the rule.
+It installs personal skills and adds TopicTree's permission entries to Claude Code's `settings.json`, after backing up an existing file, and prints how to undo it. Run it again after adding or moving a store, and when `topictree status`, the installer or the Release notes say so. More: [With Claude Code](docs/guide.md#with-claude-code).
 
 ## Documentation
 
 - [Guide](docs/guide.md): setting up a machine, every command, tasks, confirmations, sync, checks, and what TopicTree guarantees.
+- [How-to](docs/how-to.md): short recipes for the common jobs: starting a store, adding a machine, working with an assistant, confirming a proposal, upgrading and recovering after a stop.
 - [Data format](template/README.md): the store's layout, its records (decisions, notes and the rest) and how to read or write a store by hand. Each store keeps a copy (Quick start, step 1).
 - [Development](docs/development.md): building, testing and releasing.
+- [Contributing](CONTRIBUTING.md): how to propose a change and the checks before a pull request.
+- [Security](SECURITY.md): which versions get fixes and how to report a vulnerability privately.
 
 ## License
 

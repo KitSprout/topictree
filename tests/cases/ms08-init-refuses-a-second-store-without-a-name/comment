@@ -1,1 +1,0 @@
-init --dir for a second store whose topictree.yaml gives no name is refused before anything changes: the registered store is kept, and the refusal says how to add a name.

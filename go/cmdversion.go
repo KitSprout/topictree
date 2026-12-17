@@ -55,11 +55,6 @@ func (v commandVersion) describeFiles(blobLength int, separator string) string {
 	return strings.Join(lines, separator)
 }
 
-func countedFiles(c *userCommand, l launch) ([]string, error) {
-	files, err := countedCommandBlobs(c, l)
-	return slices.Sorted(maps.Keys(files)), err
-}
-
 func countedCommandBlobs(c *userCommand, l launch) (map[string]string, error) {
 	if c.Source == "local" {
 		return nil, nil

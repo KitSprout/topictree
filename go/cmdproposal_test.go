@@ -1,6 +1,8 @@
 package main
 
 import (
+	"topictree/internal/filelock"
+
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -322,7 +324,7 @@ func TestConfirmReleasesLockBeforeLaunch(t *testing.T) {
 		case <-tick.C:
 		}
 	}
-	unlock, err := lockFile(filepath.Join(store, ".git", "topictree", "lock"), 0)
+	unlock, err := filelock.File(filepath.Join(store, ".git", "topictree", "lock"), 0)
 	if err != nil {
 		t.Fatalf("child started with the store lock held: %v", err)
 	}
@@ -334,6 +336,7 @@ func TestConfirmReleasesLockBeforeLaunch(t *testing.T) {
 }
 
 func TestCommandProposalFileMode(t *testing.T) {
+	skipOnWindows(t, "file mode bits 0600 do not exist on Windows")
 	store := commandProposalStore(t, commandProposalEntry)
 	id, _ := makeTestCommandProposal(t, store)
 	fi, err := os.Stat(filepath.Join(store, ".git", "topictree", "proposals", id))
@@ -397,6 +400,7 @@ func TestProposalTextsAgree(t *testing.T) {
 			}
 			_, shown, hasLaunch := strings.Cut(stderr, "\nstore ")
 			text, command, hasConfirm := strings.Cut("store "+shown, "\ntopictree confirm ")
+			text = strings.TrimSuffix(text, "\n"+commandConfirmCovers("preview", true))
 			if !hasLaunch || !hasConfirm || "topictree confirm "+command != confirmLine(id, text)+"\n" {
 				t.Fatalf("proposal and confirmation text differ: %s", stderr)
 			}
@@ -614,5 +618,44 @@ func TestMissingPathTextControlCharacters(t *testing.T) {
 	text = missingPathText("c0ffee", "store", []string{"/a\u202e/b"})
 	if strings.ContainsRune(text, '\u202e') || strings.Contains(text, "run PATH=") {
 		t.Errorf("a format character reached the message or its command: %q", text)
+	}
+}
+
+func TestProposalSaysWhatConfirmCovers(t *testing.T) {
+	for _, tc := range []struct{ name, entry, word, covers string }{
+		{"without ask", strings.Replace(strings.Replace(commandProposalEntry, "preview:", "plain:", 1), "  ask: true\n", "", 1), "plain",
+			"topictree: confirming approves this version of plain for any arguments, not only these; to have every assistant or job call proposed, give its definition ask: true."},
+		{"with ask", commandProposalEntry, "preview",
+			"topictree: confirming runs preview with these arguments only; ask: true in its definition proposes every assistant or job call."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := commandProposalStore(t, tc.entry)
+			t.Setenv("TT_COMMAND_PROPOSAL_PATH", "/bin:/usr/bin")
+			out, errOut, code := commandProposalResult(t, commandProposalCall(t, store, "preview-job", "", "", tc.word, "arg"))
+			first, _, _ := strings.Cut(errOut, "\n")
+			id, ok := strings.CutPrefix(first, "topictree: proposed ")
+			if code != 1 || out != "" || !ok {
+				t.Fatalf("expected a proposal, got exit %d, stdout %q, stderr %q", code, out, errOut)
+			}
+			_, shown, _ := strings.Cut(errOut, "\nstore ")
+			text, rest, ok := strings.Cut("store "+shown, "\n"+tc.covers+"\n")
+			if !ok {
+				t.Fatalf("missing the line saying what a confirmation covers: %q", errOut)
+			}
+			// The line sits after the confirmation text and before the confirm line, outside the text.
+			if want := confirmLine(id, text) + "\n"; rest != want {
+				t.Fatalf("the confirm line should follow the covers line:\n got %q\nwant %q", rest, want)
+			}
+			if strings.Contains(text, "confirming") || strings.Count(text, "\n")+1 > textLines || len(escapeConfirmText(text)) > textBytes {
+				t.Fatalf("confirmation text changed or exceeds its limits: %q", text)
+			}
+			p := (&State{gitDir: filepath.Join(store, ".git")}).loadCommandProposal(id)
+			if p == nil {
+				t.Fatalf("proposal %s was not saved", id)
+			}
+			if got := p.describe(false); got != text {
+				t.Fatalf("describe changed:\n got %q\nwant %q", got, text)
+			}
+		})
 	}
 }

@@ -20,7 +20,9 @@ func startChat(s chatStart) int {
 	// SetConsoleCtrlHandler(NULL, TRUE) would be inherited by the program.
 	// So TopicTree asks to be notified and never reads the channel: the
 	// event is taken, and TopicTree waits for the program to end.
-	signal.Notify(make(chan os.Signal, 1), os.Interrupt)
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, os.Interrupt)
+	defer signal.Stop(ch)
 	err := cmd.Run()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {

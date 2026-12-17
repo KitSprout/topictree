@@ -1,0 +1,11 @@
+#### stdout
+network  Routers, switches, Wi-Fi and VPN.  [area]
+
+Decisions in force: none
+
+Open tasks: none
+
+Pages to review: none
+#### stderr
+#### say
+#### exit 0

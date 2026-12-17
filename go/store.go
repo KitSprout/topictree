@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
-	"os"
 	"sort"
 	"strings"
 )
@@ -399,7 +398,7 @@ func stopLine(stops int) string {
 func (sto *Store) problemLines(w io.Writer) {
 	n, files, stops := counts(sto.Problems)
 	if n > 0 {
-		fmt.Fprintf(w, "%s in %s; topictree check lists them.\n", countOf(n, "format problem"), countOf(files, "file"))
+		fmt.Fprintf(w, "%s in %s; %s lists them.\n", countOf(n, "format problem"), countOf(files, "file"), storeCmds("topictree check"))
 	}
 	if l := stopLine(stops); l != "" {
 		fmt.Fprintln(w, l)
@@ -460,6 +459,6 @@ func openRead() *Store {
 	st.refreshIfStale()
 	sto := loadStore(workSource())
 	sto.mustRead()
-	sto.problemLines(os.Stderr)
+	sto.problemLines(std.err)
 	return sto
 }

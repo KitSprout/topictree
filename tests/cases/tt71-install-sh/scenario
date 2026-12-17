@@ -1,0 +1,192 @@
+scenario_seed
+# The store folder the installer's skill setup reads (TT_STORE_DIR="$W/A"):
+# the copy A the earlier sections of the old suite made, by their first
+# command on it, a store folder on dev with the seed's topictree.yaml. Setup
+# reads only that file and the skills folder it names (skills/, which the
+# section itself fills), not records, topics or pages.
+t A init --host aa --remote "$W/remote.git" --branch dev
+must [ "$RC" = 0 ]
+must [ "$(g A config --get remote.origin.url)" = "$W/remote.git" ]
+must [ "$(g A symbolic-ref --short HEAD)" = dev ]
+must [ -f "$W/A/topictree.yaml" ]
+must [ ! -e "$W/A/skills" ]
+
+echo "== S71 install.sh: the file for this system, checked against SHA256SUMS, then put in place (needs curl for file:// URLs)"
+if command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1; then
+	mkdir -p "$W/rel71" "$W/bad71"
+	cp "$BIN"/topictree-* "$W/rel71/"
+	if command -v sha256sum >/dev/null 2>&1; then
+		(cd "$W/rel71" && sha256sum topictree-* >SHA256SUMS)
+	else
+		(cd "$W/rel71" && shasum -a 256 topictree-* >SHA256SUMS)
+	fi
+fi
+if [ -f "$W/rel71/SHA256SUMS" ]; then
+	if command -v curl >/dev/null 2>&1; then
+		OUT=$(TT_DOWNLOAD_BASE="file://$W/rel71" $TSH "$BASE/../install.sh" --dir "$W/inst71" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 0 ] && [ -x "$W/inst71/topictree" ] && "$W/inst71/topictree" version | grep -q "^topictree $VER " && has "is not on the PATH" &&
+			ok "S71a install.sh downloads, checks and installs the file for this system, and says when the folder is not on the PATH" || no "S71a ($RC)"
+		cp "$W/rel71/SHA256SUMS" "$W/bad71/"
+		for f in "$W"/rel71/topictree-*; do printf 'not the program\n' >"$W/bad71/${f##*/}"; done
+		OUT=$(TT_DOWNLOAD_BASE="file://$W/bad71" $TSH "$BASE/../install.sh" --dir "$W/inst71b" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 1 ] && has "does not match its checksum" && has "nothing installed" && [ ! -e "$W/inst71b" ] &&
+			ok "S71b a file that does not match its checksum is refused and nothing is written" || no "S71b ($RC)"
+	else
+		skip S71a "no curl here (install.sh downloads file:// addresses with it)"
+		skip S71b "no curl here (install.sh downloads file:// addresses with it)"
+	fi
+	OUT=$($TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 0 ] && [ -x "$W/inst71local/topictree" ] && has "Claude Code not found" && has "Run topictree setup claude after installing it" && ! has "did not finish" &&
+		ok "S71d offline install works without a saved store or Claude Code" || no "S71d ($RC)"
+	OUT=$(TT_STORE_DIR="$W/A" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 0 ] && has "Claude Code not found ($W/no-claude does not exist)" && has "Run topictree setup claude after installing it" && ! has "did not finish" &&
+		ok "S71e offline install works when Claude Code's folder is missing" || no "S71e ($RC)"
+	mkdir -p "$W/claude71"
+	printf '{"model":"custom"}\n' >"$W/claude71/settings.json"
+	OUT=$(TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71" TT_DOWNLOAD_BASE="file://$W/missing-rel71" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 0 ] && [ -f "$W/claude71/skills/topictree/.sources" ] && [ "$(cat "$W/claude71/settings.json")" = '{"model":"custom"}' ] &&
+		has "installed the skill $W/claude71/skills/topictree (new):" && has "  added    decisions.md (template decisions)" &&
+		has "would add to the permissions lists of $W/claude71/settings.json:" && has "  ask: Bash(topictree deinit *)" && has "Run topictree setup claude" &&
+		ok "S71f offline install uses the folder, updates skills, and leaves permissions alone" || no "S71f ($RC)"
+	if command -v curl >/dev/null 2>&1; then
+		mkdir -p "$W/claude71download"
+		OUT=$(TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71download" TT_DOWNLOAD_BASE="file://$W/rel71" $TSH "$BASE/../install.sh" --dir "$W/inst71download" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 0 ] && [ -f "$W/claude71download/skills/topictree/.sources" ] && [ ! -e "$W/claude71download/settings.json" ] &&
+			has "installed the skill $W/claude71download/skills/topictree (new):" &&
+			has "would add to the permissions lists of $W/claude71download/settings.json:" &&
+			ok "S71g downloaded install updates skills only" || no "S71g ($RC)"
+	else
+		skip S71g "no curl here (install.sh downloads file:// addresses with it)"
+	fi
+	mkdir -p "$W/A/skills/calendar"
+	printf '# Calendar\n' >"$W/A/skills/calendar/SKILL.md"
+	printf 'Local notes.\n' >"$W/claude71/skills/topictree/schedule.md"
+	printf 'when: Checking a schedule.\n\nCheck the schedule.\n' >"$W/A/skills/schedule.md"
+	OUT=$(TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 0 ] && has "installed the skill $W/claude71/skills/calendar (new):" && has "added    SKILL.md (store skills/calendar/SKILL.md)" &&
+		has "Claude Code skill setup did not finish." && grep -qx 'Local notes.' "$W/claude71/skills/topictree/schedule.md" &&
+		ok "S71x1 install prints skill changes made before a later setup failure" || no "S71x1 partial skill setup ($RC)"
+	rm -rf "$W/claude71/skills"
+	printf 'blocked\n' >"$W/claude71/skills"
+	OUT=$(TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71" $TSH "$BASE/../install.sh" --from "$W/rel71" --dir "$W/inst71local" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 0 ] && [ -x "$W/inst71local/topictree" ] && [ "$(printf '%s\n' "$OUT" | grep -c 'Run topictree setup claude')" = 1 ] &&
+		ok "S71h the installer reports a failed skill setup and keeps the installed binary" || no "S71h ($RC)"
+	mkdir -p "$W/badlocal71"
+	cp "$W/rel71/SHA256SUMS" "$W/badlocal71/"
+	for f in "$W"/rel71/topictree-*; do printf 'not the program\n' >"$W/badlocal71/${f##*/}"; done
+	OUT=$($TSH "$BASE/../install.sh" --from "$W/badlocal71" --dir "$W/inst71local" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "does not match its checksum" && "$W/inst71local/topictree" version | grep -q "^topictree $VER " &&
+		ok "S71i a bad offline checksum leaves the installed binary in place" || no "S71i ($RC)"
+	cp -R "$W/rel71" "$W/nosums71"
+	rm "$W/nosums71/SHA256SUMS"
+	OUT=$($TSH "$BASE/../install.sh" --from "$W/nosums71" --dir "$W/inst71nosums" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "could not read $W/nosums71/SHA256SUMS" && [ ! -e "$W/inst71nosums" ] &&
+		ok "S71x2 offline install requires the checksum file" || no "S71x2 missing checksums ($RC)"
+	if command -v curl >/dev/null 2>&1; then
+		OUT=$(TT_DOWNLOAD_BASE="http://127.0.0.1:9/x" $TSH "$BASE/../install.sh" --dir "$W/inst71j" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 1 ] && has "could not download" && has 'Protocol "http"' && [ ! -e "$W/inst71j" ] &&
+			ok "S71j a plain http download base is refused, with nothing installed" || no "S71j ($RC)"
+	else
+		skip S71j "no curl here (install.sh downloads file:// addresses with it)"
+	fi
+	# A PATH that holds only what install.sh calls, so that wget is the one downloader.
+	mkdir -p "$W/bin71k"
+	for c in uname mktemp awk cut chmod cp mv mkdir rm rmdir head cat sh grep sha256sum shasum; do
+		p71=$(command -v "$c") && [ -x "$p71" ] && ln -sf "$p71" "$W/bin71k/$c"
+	done
+	T71=${TSH%% *}
+	T71R=${TSH#"$T71"}
+	T71=$(command -v "$T71")
+	printf '#!/bin/sh\ncase $1 in --help) echo "Usage: wget [OPTION]... [URL]..."; exit 0 ;; esac\nexit 1\n' >"$W/bin71k/wget"
+	chmod 755 "$W/bin71k/wget"
+	OUT=$(PATH="$W/bin71k" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71k" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "install curl" && [ ! -e "$W/inst71k" ] &&
+		ok "S71k a wget that cannot be limited to HTTPS with TLS 1.2 is refused" || no "S71k ($RC)"
+	cat >"$W/bin71k/wget" <<EOF
+#!/bin/sh
+case \$1 in --help) printf '  --https-only\n  --secure-protocol=PR\n'; exit 0 ;; esac
+printf '%s\n' "\$*" >>"$W/wget71l.args"
+out=
+for a in "\$@"; do
+	[ "\$prev" = -O ] && out=\$a
+	prev=\$a
+	url=\$a
+done
+cp "$W/rel71/\${url##*/}" "\$out"
+EOF
+	chmod 755 "$W/bin71k/wget"
+	rm -f "$W/wget71l.args"
+	OUT=$(PATH="$W/bin71k" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71l" 2>&1 </dev/null)
+	RC=$?
+	N71=$(grep -c . "$W/wget71l.args")
+	[ "$RC" = 0 ] && [ -x "$W/inst71l/topictree" ] && [ "$N71" -ge 2 ] &&
+		[ "$(grep -c -e --https-only "$W/wget71l.args")" = "$N71" ] &&
+		[ "$(grep -c -e --secure-protocol=TLSv1_2 "$W/wget71l.args")" = "$N71" ] &&
+		ok "S71l a wget that can be limited is called with HTTPS only and TLS 1.2 on every download" || no "S71l ($RC)"
+	rm -f "$W/wget71l.args"
+	OUT=$(PATH="$W/bin71k" TT_DOWNLOAD_BASE="http://127.0.0.1:9/x" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71o" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "wget downloads only from an https:// address" && [ ! -e "$W/inst71o" ] && [ ! -e "$W/wget71l.args" ] &&
+		ok "S71o wget is refused a base that is not https://, and is never called" || no "S71o ($RC)"
+	if command -v curl >/dev/null 2>&1; then
+		mkdir -p "$W/tmp71m" "$W/claude71m"
+		OUT=$(TMPDIR="$W/tmp71m" TT_STORE_DIR="$W/A" CLAUDE_CONFIG_DIR="$W/claude71m" TT_DOWNLOAD_BASE="file://$W/rel71" $TSH "$BASE/../install.sh" --dir "$W/inst71m" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 0 ] && [ -x "$W/inst71m/topictree" ] && [ -z "$(ls -A "$W/tmp71m")" ] &&
+			ok "S71m the installer leaves no temporary file, claude-setup.err included" || no "S71m ($RC)"
+		mkdir -p "$W/tmp71p" "$W/bin71p"
+		real71p=$(command -v curl)
+		cat >"$W/bin71p/curl" <<EOF
+#!/bin/sh
+ls "\$TMPDIR" >>"$W/curl71p.log"
+exec "$real71p" "\$@"
+EOF
+		chmod 755 "$W/bin71p/curl"
+		rm -f "$W/curl71p.log"
+		OUT=$(PATH="$W/bin71p:$PATH" TMPDIR="$W/tmp71p" TT_STORE_DIR="$W/A" TT_DOWNLOAD_BASE="file://$W/rel71" $TSH "$BASE/../install.sh" --dir "$W/inst71p" 2>&1 </dev/null)
+		RC=$?
+		[ "$RC" = 0 ] && [ -x "$W/inst71p/topictree" ] && grep -q '^topictree\.' "$W/curl71p.log" &&
+			ok "S71p the installer makes its temporary folder under TMPDIR" || no "S71p ($RC)"
+	else
+		skip S71m "no curl here (install.sh downloads file:// addresses with it)"
+		skip S71p "no curl here (install.sh downloads file:// addresses with it)"
+	fi
+	OUT=$($TSH "$BASE/../install.sh" --from 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "--from needs a folder" && ok "S71n a missing local folder argument is refused" || no "S71n ($RC)"
+
+	OUT=$($TSH "$BASE/../install.sh" --dir 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "--dir needs a folder" && ok "S71c a missing option value is refused" || no "S71c ($RC)"
+else
+	skip S71a "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71b "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71d "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71e "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71f "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71g "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71x1 "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71h "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71i "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71x2 "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71j "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71k "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71l "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71o "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71m "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71p "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71n "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71c "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+fi

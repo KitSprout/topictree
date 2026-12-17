@@ -1,0 +1,62 @@
+echo "== S60 routes and proposals, on tests/stores/routes"
+mkdir -p "$W/raw60" && cp -RP "$BASE/stores/routes/." "$W/raw60/"
+find "$W/raw60" -name .keep -type f -exec rm -f {} +
+git init -q --bare -b dev "$W/r60.git"
+git init -q -b dev "$W/raw60"
+g raw60 add -A
+g raw60 -c user.name=seed -c user.email=seed@example.invalid commit -q -m seed
+g raw60 push -q "$W/r60.git" dev
+t R60 init --host r6 --remote "$W/r60.git" --branch dev
+tw "The garage." R60 value add room garage
+P60=$(printf '%s\n' "$OUT" | sed -n 's/^proposed \(p[0-9a-f]*\)$/\1/p')
+[ "$RC" = 1 ] && [ -n "$P60" ] && clean_copy R60 && ok "S60a a new list value is kept as a proposal: nothing is written" || no "S60a ($RC)"
+tw "The garage." R60 value add room garage
+DIE=after-commit
+confirm R60
+DIE=
+r1=$RC
+if grep -q garage "$W/R60/lists/room.md" || ! g R60 show HEAD:lists/room.md | grep -q garage; then echo "    (S60f: not the state expected after the kill)"; fi
+t R60 sync
+[ "$r1" = 137 ] && [ "$RC" = 0 ] && grep -q '^- garage: The garage\.$' "$W/R60/lists/room.md" && clean_copy R60 && git -C "$W/r60.git" show dev:lists/room.md | grep -q garage &&
+	ok "S60f a confirmed list write killed after its commit is finished by the next call: the working tree follows, and it is pushed" || no "S60f ($r1 $RC)"
+t R60 status "$P60"
+[ "$RC" = 1 ] && has "no proposal $P60 waits" && ok "S60g and the proposal that write committed is gone" || no "S60g ($RC)"
+rm "$W/R60/pages/ups.md"
+t R60 checkin pages/ups.md --why "The UPS was retired."
+DIE=after-commit
+confirm R60
+DIE=
+r1=$RC
+tw "After the interrupted confirm." R60 add note --topic wifi
+[ "$r1" = 137 ] && [ "$RC" = 0 ] && clean_copy R60 && ! git -C "$W/r60.git" cat-file -e dev:pages/ups.md 2>/dev/null && [ -z "$(find "$W/R60/.git/topictree/proposals" -type f 2>/dev/null)" ] &&
+	ok "S60h a confirmed check-in killed after its commit is finished by the next write: its record is placed, its proposal goes, and it is pushed" || no "S60h ($r1 $RC)"
+t R60 worktree add fix60
+WF60="$W/R60.worktrees/fix60"
+printf '\nThen wait a minute.\n' >>"$WF60/Guides/howto.md"
+OUT=$(CLAUDECODE=1 git -C "$WF60" -c user.name=Agent -c user.email=agent@example.invalid commit -q -am "the guide, on a branch" 2>&1)
+r1=$?
+t R60 check -w fix60
+[ "$r1" = 0 ] && [ "$RC" = 0 ] && has "Guides/howto.md: route ask" && has "passes TopicTree's checks" &&
+	ok "S60i on a worktree's branch an agent's commit to an ask path passes, and the branch check names it for the user's merge" || no "S60i ($r1 $RC)"
+printf '\nOne more term.\n' >>"$WF60/Legal/terms.md"
+OUT=$(CLAUDECODE=1 git -C "$WF60" -c user.name=Agent -c user.email=agent@example.invalid commit -q --no-verify -am "past the hook, on a branch" 2>&1)
+t R60 check -w fix60
+[ "$RC" = 1 ] && has "Legal/terms.md:1: the route of this path is refused" && ok "S60j a refused path stays refused on a branch: the branch check stops a commit that skipped the hook" || no "S60j ($RC)"
+f60="$W/R60/records/2026-11/11/20261111-090000-nas-d001.md"
+sed 's/^Replaced the UPS battery\.$/Replaced the UPS battery twice./' "$f60" >"$f60.tmp" && mv "$f60.tmp" "$f60"
+OUT=$(g R60 -c user.name=Owner -c user.email=owner@example.com commit -q -am "the owner corrects a record by hand" 2>&1)
+RC=$?
+printf '%s\n' "$OUT" | sed "s/^/    [git rc=$RC] /"
+[ "$RC" = 0 ] && has "warning" && has "records are add-only" && ok "S60k the user's own commit that changes a record is warned of, not refused" || no "S60k ($RC)"
+t R60 sync
+r1=$RC
+o1=$OUT
+t R60 check changes
+[ "$r1" = 0 ] && printf '%s\n' "$o1" | grep -q "sync: pushed" && has "a record changed by hand (+1 -1 lines)" && ok "S60l it passes the check before the push, and check changes lists it" || no "S60l ($r1 $RC)"
+printf '\nOne more term.\n' >>"$W/R60/Legal/terms.md"
+g R60 -c user.name=Agent -c user.email=agent@example.invalid commit -q --no-verify -am "past the hook"
+t R60 sync
+[ "$RC" = 3 ] && has "stopped by the check before the push" && has "Legal/terms.md: the route of this path is refused" &&
+	ok "S60m an agent's commit on a refused path that skipped the hook is stopped by the check before the push" || no "S60m ($RC)"
+t R60 status
+has "pushes held back" && ok "S60n and status says the store folder's pushes are held back" || no "S60n"

@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "form": "topic",
+  "sync_stop": null,
+  "pages_edited": [],
+  "alias": null,
+  "topic": {
+    "name": "boiler",
+    "description": "The boiler.",
+    "closed": false,
+    "retired": false,
+    "level": null,
+    "under": "home",
+    "no_home": false,
+    "no_home_value": null,
+    "also": [],
+    "names": [],
+    "was": []
+  },
+  "conflicts": [],
+  "decisions": [],
+  "open_tasks": {
+    "count": 0,
+    "records": [],
+    "pages": []
+  },
+  "reviews": [],
+  "page": {
+    "kind": "shown",
+    "path": "pages/boiler.md",
+    "error": null,
+    "error_path": null,
+    "template": false,
+    "checked_in": null,
+    "dirty": false,
+    "newer_decisions": null,
+    "newer_notes": null,
+    "text": "# Boiler\n> Read this page through topictree now boiler: the decisions in force shown there override it.\n\n## What it is\n- A gas boiler, serviced as of 2026-01-10.\n- Set up as decided in 20261104-090011-nas-000b.\n- Pressure 1.5 bar as of 2026-02-01.\n\n## Current setup\n- Runs from six to ten.\n\n## Rules and limits\n- Bleed the radiators each autumn (as of 2025-12-01).\n\n## Pitfalls\n- The pilot goes out in a draught.\n",
+    "marks": [
+      {
+        "line": 5,
+        "kind": "old_as_of",
+        "cites": [],
+        "date": "2026-01-10",
+        "days": 327
+      },
+      {
+        "line": 6,
+        "kind": "replaced_citation",
+        "cites": [
+          {
+            "id": "20261104-090011-nas-000b",
+            "problem": "replaced",
+            "replaced_by": [
+              "20261105-090012-nas-000c",
+              "20261105-090013-nas-000d"
+            ]
+          }
+        ],
+        "date": null,
+        "days": null
+      },
+      {
+        "line": 7,
+        "kind": "old_as_of",
+        "cites": [],
+        "date": "2026-02-01",
+        "days": 305
+      },
+      {
+        "line": 13,
+        "kind": "old_as_of",
+        "cites": [],
+        "date": "2025-12-01",
+        "days": 367
+      }
+    ]
+  }
+}

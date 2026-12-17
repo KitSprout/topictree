@@ -1,0 +1,5 @@
+config unchanged
+no backups folder
+setup claude exit: 0
+[store "main"]
+config-before-0.14.0

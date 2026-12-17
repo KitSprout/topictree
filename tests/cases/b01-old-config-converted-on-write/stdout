@@ -1,0 +1,2 @@
+Converted <run>/home/Library/Application Support/topictree/config to the sectioned format; the file before is kept at <run>/home/Library/Application Support/topictree/backups/config-before-0.14.0.
+Commits TopicTree makes in Claude Code sessions of <run>/claude carry the name claude-mac (claude-mac@topictree.invalid, and claude-mac@assistant.topictree.invalid on an assistant's worktree commits); saved in <run>/home/Library/Application Support/topictree/config.

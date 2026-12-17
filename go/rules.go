@@ -1,6 +1,10 @@
 package main
 
 import (
+	"topictree/internal/atomicfile"
+	"topictree/internal/filelock"
+	"topictree/internal/userconf"
+
 	"bufio"
 	"bytes"
 	"embed"
@@ -52,17 +56,65 @@ func rulesFor(copy string) permissionRules {
 	p, k, wt := rulePath(copy), rulePath(copy+".key"), rulePath(copy+".worktrees")
 	r := permissionRules{
 		Allow: []string{"Bash(topictree *)", "Read(" + p + "/**)", "Edit(" + p + "/**)", "Read(" + wt + "/**)", "Edit(" + wt + "/**)"},
-		// topictree confirm always asks the user, in every mode that asks; so do
-		// the commands that change Claude Code's settings, the saved store path
-		// or commit identities: init, setup (claude and key), identity and
-		// deinit.
-		Ask: []string{"Bash(topictree confirm *)", "Bash(topictree init *)", "Bash(topictree setup *)", "Bash(topictree identity *)", "Bash(topictree deinit *)"},
-		// The store folder's key is neither read nor edited by Claude's tools.
-		Deny: []string{"Read(" + k + "/**)", "Edit(" + k + "/**)"},
+		// The store folder's key is neither read nor edited by Claude's tools;
+		// nor are the store's git folder (its configuration, hooks,
+		// confirmations and scan results) and the .git file of each worktree.
+		Deny: []string{"Read(" + k + "/**)", "Edit(" + k + "/**)", "Edit(" + p + "/.git/**)", "Edit(" + wt + "/*/.git)"},
+	}
+	s := sharedRules()
+	r.Ask = append(r.Ask, s.Ask...)
+	r.Deny = append(r.Deny, s.Deny...)
+	return r
+}
+
+// sharedRules are the entries every store shares: they stay until the last
+// store goes. topictree confirm always asks the user, in every mode that
+// asks; so do the commands that change Claude Code's settings, the saved
+// store path or commit identities: init, setup (claude and key), identity and
+// deinit. Edits of the local commands file, of TopicTree's config file and of
+// chat.yaml (whose run: names a program chat starts) ask too, and Claude
+// Code's editing tools never edit the machine proposals folder in the config
+// folder, the program file, or the links of tt and the stores' short
+// commands. upgrade --finish asks as setup does, since it can run setup claude;
+// its token file in the config folder is neither read nor edited by Claude
+// Code's tools. Like the deny of the proposals folder, these entries cover
+// Claude Code's own tools, not a shell command that writes the file.
+func sharedRules() permissionRules {
+	r := permissionRules{
+		Ask: []string{"Bash(topictree confirm *)", "Bash(topictree init *)", "Bash(topictree setup *)", "Bash(topictree identity *)", "Bash(topictree deinit *)", "Bash(topictree upgrade --finish)", "Bash(topictree upgrade --finish *)"},
 	}
 	if file := localCommandsFile(); file != "" {
 		if path, err := filepath.Abs(file); err == nil {
 			r.Ask = append(r.Ask, "Edit("+rulePath(path)+")")
+		}
+	}
+	if config := userconf.Path(); config != "" {
+		if path, err := filepath.Abs(config); err == nil {
+			r.Ask = append(r.Ask, "Edit("+rulePath(path)+")")
+			if chat, err := chatConfigPath(); err == nil {
+				if cp, err := filepath.Abs(chat); err == nil {
+					r.Ask = append(r.Ask, "Edit("+rulePath(cp)+")")
+				}
+			}
+			r.Deny = append(r.Deny, "Edit("+rulePath(filepath.Dir(path))+"/proposals/**)")
+			tok := rulePath(filepath.Join(filepath.Dir(path), finishTokenName))
+			r.Deny = append(r.Deny, "Read("+tok+")", "Edit("+tok+")")
+		}
+	}
+	// The program file and the short commands' links: what runs as topictree
+	if prog := programFile(); prog != "" {
+		r.Deny = append(r.Deny, "Edit("+rulePath(prog)+")")
+	}
+	if linkDir() != "" {
+		for _, w := range shortCmdWords() {
+			// a file there that is not topictree (a user's own script under
+			// a kept word) stays the user's to edit
+			if _, err := os.Lstat(cmdFile(w)); err == nil && !isOurs(cmdFile(w)) && !isTopicTreeBinary(cmdFile(w)) {
+				continue
+			}
+			if f, err := filepath.Abs(cmdFile(w)); err == nil {
+				r.Deny = append(r.Deny, "Edit("+rulePath(f)+")")
+			}
 		}
 	}
 	return r
@@ -105,7 +157,7 @@ var stdinTerminal = func() bool {
 
 // askClaude asks in the terminal whether to set up Claude Code too.
 func askClaude(d string) bool {
-	fmt.Fprintf(os.Stdout, "Set up Claude Code for TopicTree too: write the personal skill %s and add TopicTree's permission entries to %s (backed up first)? [y/N] ", filepath.Join(d, "skills", "topictree"), filepath.Join(d, "settings.json"))
+	fmt.Fprintf(std.out, "Set up Claude Code for TopicTree too: write the personal skill %s and add TopicTree's permission entries to %s (backed up first)? [y/N] ", filepath.Join(d, "skills", "topictree"), filepath.Join(d, "settings.json"))
 	line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 	a := strings.ToLower(strings.TrimSpace(line))
 	return a == "y" || a == "yes"
@@ -317,26 +369,17 @@ func twice(kvs []jsonKV, key string) bool {
 	return n > 1
 }
 
-// mergeSettings adds the entries a settings file lacks to its permissions
-// lists, keeping every other member and the members' order. It returns the
-// entries added ("allow: …") and the backup it made of the file as it was.
-func mergeSettings(path string, r permissionRules) (added []string, backup string, err error) {
-	unlock, err := lockSettings(path)
-	if err != nil {
-		return nil, "", err
-	}
-	defer unlock()
-	return mergeSettingsLocked(path, r)
-}
-
 // lockSettings is one merge into a settings file at a time, whoever runs it:
 // a lock file beside that file, which every caller that names the file finds,
 // removed again when the merge is done.
 func lockSettings(path string) (func(), error) {
-	return lockBesideGone(path + ".topictree-lock")
+	return filelock.BesideGone(path + ".topictree-lock")
 }
 
-// mergeSettingsLocked is mergeSettings under the lock lockSettings holds.
+// mergeSettingsLocked adds the entries a settings file lacks to its
+// permissions lists, keeping every other member and the members' order; the
+// caller holds the lock lockSettings takes. It returns the entries added
+// ("allow: …") and the backup it made of the file as it was.
 func mergeSettingsLocked(path string, r permissionRules) (added []string, backup string, err error) {
 	return editSettingsLocked(path, r, false)
 }
@@ -377,7 +420,7 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 	} else if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, "", err
 	}
-	if err := writeAtomic(path, out.Bytes(), mode); err != nil {
+	if err := atomicfile.Write(path, out.Bytes(), mode); err != nil {
 		return nil, backup, err
 	}
 	return added, backup, nil

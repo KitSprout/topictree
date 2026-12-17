@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 )
 
 // The branch of a pr write. Where
@@ -46,22 +48,30 @@ func (s *State) savePR(p *prBranchInfo) error {
 	if err := os.MkdirAll(s.prDir(), 0o755); err != nil {
 		return err
 	}
-	return writeAtomic(filepath.Join(s.prDir(), p.id), []byte(b.String()), 0o644)
+	return atomicfile.Write(filepath.Join(s.prDir(), p.id), []byte(b.String()), 0o644)
 }
 
 // prBranches lists the pr writes' branches this store folder keeps, oldest first.
 func (s *State) prBranches() []*prBranchInfo {
+	bs, _ := s.readPRBranches()
+	return bs
+}
+
+func (s *State) readPRBranches() ([]*prBranchInfo, error) {
 	if s.gitDir == "" {
-		return nil
+		return nil, nil
 	}
-	ents, _ := os.ReadDir(s.prDir())
+	ents, err := readMetadataDir(s.prDir())
 	var out []*prBranchInfo
 	for _, e := range ents {
 		if !reID.MatchString(e.Name()) {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(s.prDir(), e.Name()))
-		if err != nil {
+		b, readErr := os.ReadFile(filepath.Join(s.prDir(), e.Name()))
+		if readErr != nil {
+			if err == nil {
+				err = readErr
+			}
 			continue
 		}
 		p := &prBranchInfo{id: e.Name()}
@@ -84,23 +94,30 @@ func (s *State) prBranches() []*prBranchInfo {
 		}
 		return out[i].id < out[j].id
 	})
-	return out
+	return out, err
 }
 
 // prNote lists the branches waiting, as status shows them.
-func (s *State) prNote() {
-	bs := s.prBranches()
+func (s *State) prNote(report *statusReport, bs []*prBranchInfo, err error) {
+	if len(bs) == 0 && err == nil {
+		return
+	}
+	label := hw("pull-request branches waiting for the user's merge")
+	if err != nil {
+		report.statusLine(statusWaiting, groupMerge, "%s: unknown", label)
+	}
 	if len(bs) == 0 {
 		return
 	}
-	sayH("pull-request branches waiting for the user's merge: %d (topictree pr drop <branch> forgets one whose pull request was merged another way or closed)", len(bs))
+	rows := make([][]string, 0, len(bs))
 	for _, p := range bs {
 		pushed := "pushed"
 		if !p.pushed {
-			pushed = "NOT pushed yet; topictree sync pushes it"
+			pushed = storeCmds("NOT pushed yet; topictree sync pushes it")
 		}
-		say("  %s%s  %s  (made %s, %s; %s)", prPrefix, p.id, strings.Join(p.paths, ", "), p.made, s.ago(p.made), pushed)
+		rows = append(rows, []string{prPrefix + p.id, escapeDisplay(strings.Join(p.paths, ", ")), statusMade(p.made) + "; " + pushed})
 	}
+	report.statusHeading(groupMerge, statusRows(rows), label+": %d ("+hw("topictree pr drop <branch> forgets one whose pull request was merged another way or closed")+")", len(bs))
 }
 
 // pushPR pushes a pr write's branch; it says why it could not.
@@ -229,7 +246,7 @@ func (s *State) prBranch(set *Settings, files []*doneFile, all []fileOp, msg str
 	run := func(args ...string) string {
 		out, errOut, err := gitCmdEnv(0, nil, env, args...)
 		if err != nil {
-			dieH("the pull-request branch could not be made: %s. Nothing written.", firstLine(errOut, err))
+			dieH("the pull-request branch could not be made: %s. Nothing written.", gitrun.FirstLine(errOut, err))
 		}
 		return strings.TrimSpace(out)
 	}
@@ -333,12 +350,12 @@ func (s *State) prBranch(set *Settings, files []*doneFile, all []fileOp, msg str
 	if !hasRemote() {
 		say("The change is committed on the branch %s, made from %s %s. This store folder has no remote, so the branch stays in this store folder, and nothing is written on %s: %s back as %s holds %s.", branch, s.branch, from, s.branch, what, s.branch, map[bool]string{true: "them", false: "it"}[len(paths) > 1])
 		said(s.asideRedone(paths))
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	if pend != "" {
 		say("The change is committed on the branch %s, made from %s %s, but that branch is NOT pushed: %s; topictree sync pushes it. %s", branch, s.branch, from, pend, back)
 		said(s.asideRedone(paths))
-		panic(exitErr{3, ""})
+		panic(exitErr{code: 3, msg: ""})
 	}
 	say("The change is committed on the branch %s, made from %s %s, and that branch is pushed. %s", branch, s.branch, from, back)
 	// topictree pr can open the request where the store's host setting and
@@ -353,7 +370,7 @@ func (s *State) prBranch(set *Settings, files []*doneFile, all []fileOp, msg str
 		say("This store folder's remote is not on github.com and the store's host setting is not gitlab, so topictree pr cannot open the pull request: it is opened by hand for that branch (a store on GitLab writes host: gitlab in topictree.yaml, and topictree pr then opens it).")
 	}
 	said(s.asideRedone(paths))
-	panic(exitErr{1, ""})
+	panic(exitErr{code: 1, msg: ""})
 }
 
 // prPushCheck is the pre-push check of a pr write's branch, under the rules
@@ -458,10 +475,10 @@ func prCreateBranch(branch string) {
 		body = hw("Merging this pull request confirms these changes, each of which needs the user's confirmation (listed by topictree):\n- ") + strings.Join(named, "\n- ") + "\n\n" + body
 	}
 	if !hasDisclosure(body) {
-		say("note: the description has no disclosure line; an assistant ends it with \"🤖 Written by an AI assistant (the assistant product's name, such as Claude Code).\" (or \"Written with\").")
+		say("note: the description has no disclosure line; an assistant ends it with one line, 🤖 Written by an AI assistant (Name). or 🤖 Written with an AI assistant (Name)., with Name replaced by the assistant product's own name, such as Claude Code.")
 	}
 	f := st.tt("pr-body")
-	if err := writeAtomic(f, []byte(body+"\n"), 0o644); err != nil {
+	if err := atomicfile.Write(f, []byte(body+"\n"), 0o644); err != nil {
 		die("cannot write the description: %v", err)
 	}
 	defer os.Remove(f)

@@ -1,0 +1,5 @@
+listed
+[store "work"]
+folder = <run>/work-store
+command = ttw
+confirm_commands = on

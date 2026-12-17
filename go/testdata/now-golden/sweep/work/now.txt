@@ -1,0 +1,7 @@
+#### stdout
+review (1)
+  2026-11-12  tool  Review the viewer's export format  20261112-100000-pc-0b01
+#### stderr
+2 format problems in 1 file; topictree check lists them.
+#### say
+#### exit 0

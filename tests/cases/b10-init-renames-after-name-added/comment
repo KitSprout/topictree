@@ -1,0 +1,1 @@
+A store saved as store main whose topictree.yaml later gets name: home: status points it out, and init --store main renames its section to [store "home"], keeping the folder and confirm_commands, moving the primary line, making tth and removing ttm.

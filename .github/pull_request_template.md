@@ -6,10 +6,11 @@
 
 - [ ] `sh go/build.sh bin`
 - [ ] `(cd go && go vet ./... && go test -race ./...)`
+- [ ] `(cd go && go vet -tags upgradetest ./... && go test -race -tags upgradetest ./...)`, as applicable: a change to `go/upgrade*.go` or `go/internal/upgrade`
 - [ ] Surface listing regenerated as needed and diff reviewed (`(cd go && TT_UPDATE_SURFACE=1 go test -run TestSurface .)`)
 - [ ] `sh tests/cases.sh` (all), new cases first seen failing
-- [ ] `sh tests/test.sh`
-- [ ] For shell changes, `TSH=dash sh tests/test.sh` and `TSH=dash sh tests/cases.sh` as applicable. Run changed harnesses and helpers directly under the alternate shell too.
+- [ ] Blessed expected files (`UPDATE=1`), if any, made on a clean tree and their grouped diff reviewed; `sh tests/cases-selftest.sh` if `tests/cases.sh` or `tests/scenario-lib.sh` changed
+- [ ] For shell changes, `TSH=dash sh tests/cases.sh` as applicable. Run changed harnesses and helpers directly under the alternate shell too.
 
 ## Documents
 
