@@ -59,7 +59,7 @@ It sorts what you decide, what is still to do and what you have learned by topic
 
 Each machine needs git 2.38 or later and a POSIX shell (on Windows, Git Bash from Git for Windows).
 
-Windows support is partial. The unit tests run on Windows in CI, and `topictree upgrade` is best effort there. The terminal layout, `chat`'s Ctrl-C, the renewal of short commands and the conditions for taking a debug-log file you name (`TOPICTREE_DEBUG=<file>`) have not been checked by hand on a Windows machine.
+Windows support is partial. The unit tests run on Windows in CI, and `topictree upgrade` is best effort there. The terminal layout, `chat`'s Ctrl-C, the renewal of the short commands (`tt` and each store's own, such as `tth`; see [Several stores on one machine](docs/guide.md#several-stores-on-one-machine)) and the conditions for taking a debug-log file you name (`TOPICTREE_DEBUG=<file>`) have not been checked by hand on a Windows machine.
 
 **One command.** It downloads the program for this system and the Release's `SHA256SUMS`, checks the file and puts it in `~/.local/bin` (`--dir <folder>` for another folder, `--version <tag>` for another Release). It needs `curl` or a `wget` that can be limited to HTTPS (GNU wget), and `sha256sum` or `shasum`; downloads start over HTTPS with TLS 1.2 or later; curl also keeps redirects on HTTPS (wget follows the server's redirects). After replacing the binary, it tries to update Claude Code's personal skills if a store and Claude Code are set up; without Claude Code it says so and skips this. To update later, run `topictree upgrade` (running the installer again also works); see [Upgrading](docs/guide.md#upgrading). [Installing without network access](docs/guide.md#installing-without-network-access)
 
