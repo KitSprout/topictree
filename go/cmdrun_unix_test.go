@@ -277,21 +277,22 @@ func TestRunStreamsOutput(t *testing.T) {
 }
 
 // confirm_commands = off in the store's section lets an assistant run an
-// unconfirmed repository command; on, a bad value and ask: true still leave
-// a proposal.
+// unconfirmed repository command; on, a bad value, ask: true and a folder
+// init did not set up (no host) still leave a proposal.
 func TestRunAgentConfirmSwitch(t *testing.T) {
 	for _, tc := range []struct {
 		name, value, ask string
 		code, proposals  int
-		job              bool
+		job, noHost      bool
 	}{
-		{"off runs", "off", "", 7, 0, false},
-		{"off runs for a job", "off", "", 7, 0, true},
-		{"on proposes for a job", "on", "", 1, 1, true},
-		{"on proposes", "on", "", 1, 1, false},
-		{"bad value proposes", "OFF", "", 1, 1, false},
-		{"no field proposes", "", "", 1, 1, false},
-		{"off keeps ask", "off", "  ask: true\n", 1, 1, false},
+		{"off runs", "off", "", 7, 0, false, false},
+		{"off runs for a job", "off", "", 7, 0, true, false},
+		{"on proposes for a job", "on", "", 1, 1, true, false},
+		{"on proposes", "on", "", 1, 1, false, false},
+		{"bad value proposes", "OFF", "", 1, 1, false, false},
+		{"no field proposes", "", "", 1, 1, false, false},
+		{"off keeps ask", "off", "  ask: true\n", 1, 1, false, false},
+		{"off without a host proposes", "off", "", 1, 1, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			keepCommandSelection(t)
@@ -299,7 +300,11 @@ func TestRunAgentConfirmSwitch(t *testing.T) {
 				"commands.yaml": "preview:\n  about: Preview the result\n  sh: exit 7\n" + tc.ask,
 			}, nil)
 			// off holds only for a folder init set up: topictree.host is set
-			for _, a := range [][]string{{"init", "-q"}, {"config", "--local", "topictree.host", "nas"}} {
+			setup := [][]string{{"init", "-q"}, {"config", "--local", "topictree.host", "nas"}}
+			if tc.noHost {
+				setup = setup[:1] // a repository cloned there by hand
+			}
+			for _, a := range setup {
 				if out, err := exec.Command("git", append([]string{"-C", store}, a...)...).CombinedOutput(); err != nil {
 					t.Fatalf("git %v: %v\n%s", a, err, out)
 				}
