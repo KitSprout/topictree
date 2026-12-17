@@ -122,6 +122,15 @@ func TestBesideGoneHandsOverToWaiterOnFreshFile(t *testing.T) {
 		release()
 		t.Fatal(err)
 	}
+	// A descriptor of the test's own keeps the old inode from being freed
+	// (and its number reused by the waiter's new file) until the comparison
+	// below is made; a plain open takes no lock.
+	keep, err := os.Open(lock)
+	if err != nil {
+		release()
+		t.Fatal(err)
+	}
+	defer keep.Close()
 	opened := make(chan int, 2)
 	opens := 0
 	open := func(path string) (*os.File, error) {
@@ -143,6 +152,8 @@ func TestBesideGoneHandsOverToWaiterOnFreshFile(t *testing.T) {
 		release()
 		t.Fatalf("the first report is open number %d", n)
 	}
+	// best effort: this catches a waiter that has already finished, not one
+	// that merely waits
 	select {
 	case r := <-done:
 		release()
