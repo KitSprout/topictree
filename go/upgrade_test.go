@@ -371,6 +371,36 @@ func TestUpgradeInsideUserCommandRefused(t *testing.T) {
 
 // blockerStore makes a store folder init could have set up, saved as name,
 // whose store main branch is pushed: origin/main is its HEAD.
+// A proposals folder that cannot be read is not zero proposals: the store is
+// named, with the word unknown, and the upgrade stops (--force goes on).
+func TestUpgradeBlockersUnreadableProposals(t *testing.T) {
+	skipOnWindows(t, "folder permissions")
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a folder of mode 000")
+	}
+	newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	dir := blockerStore(t, "locked")
+	props := filepath.Join(dir, ".git", "topictree", "proposals")
+	putTestFile(t, filepath.Join(props, "p0123ab"), "x\n")
+	if err := os.Chmod(props, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(props, 0o755) })
+	var got *storeBlock
+	for _, s := range upgradeBlockers() {
+		if s.name == "locked" {
+			got = &s
+		}
+	}
+	if got == nil || !got.blocking || !strings.HasPrefix(got.why, "proposals waiting: unknown (") {
+		t.Fatalf("blocker %+v", got)
+	}
+	out, _, code, _ := upgradeCall(t, "upgrade")
+	if code != 1 || !strings.Contains(out, "store locked (") || !strings.Contains(out, "proposals waiting: unknown (") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+}
+
 func blockerStore(t *testing.T, name string) string {
 	t.Helper()
 	parent := t.TempDir()
