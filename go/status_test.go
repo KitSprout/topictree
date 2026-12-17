@@ -618,8 +618,8 @@ func TestStatusWaitingGroupsInVerdict(t *testing.T) {
 			t.Errorf("group %q is empty or listed twice", g.word)
 		}
 		seen[g.word] = true
-		if !strings.Contains(nothingWaits, " "+g.word) {
-			t.Errorf("group %q is not in %q", g.word, nothingWaits)
+		if !strings.Contains(wantNothingWaits, " "+g.word) {
+			t.Errorf("group %q is not in %q", g.word, wantNothingWaits)
 		}
 	}
 	// No call site can name a group outside the list: a string literal does not
