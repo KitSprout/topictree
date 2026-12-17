@@ -29,16 +29,15 @@ func renameIn(from, target string) error {
 
 // Swap puts the staged file in place of target. A running program cannot be
 // overwritten on Windows but can be renamed, so target is renamed aside first
-// (AsideNames: the next name that is free, or that holds an old copy of
-// the program that can be removed; one held open, or a file that is not such
-// a copy, is skipped and kept), then the staged file is renamed in. When that
+// (AsideNames: the next name that is free, or that holds an old copy of the
+// program that can be removed; one held open, or a file that is not such a
+// copy, is skipped and kept), then the staged file is renamed in. When that
 // fails the aside is put back, retried as the move in is, so target holds a
 // complete program at every moment but the one between the renames. The
 // returned aside holds the old program; the caller removes it when it can.
-// When the aside cannot be put back, the error wraps
-// ErrNotPutBack and the aside is returned with it: target is missing, and
-// the aside is the old program. Folder sync is best effort: folders cannot be
-// opened for it.
+// When the aside cannot be put back, the error wraps ErrNotPutBack and the
+// aside is returned with it: target is missing, and the aside is the old
+// program. Folder sync is best effort: folders cannot be opened for it.
 func Swap(staged, target string) (aside string, err error) {
 	if _, err := os.Stat(staged); err != nil {
 		return "", err
