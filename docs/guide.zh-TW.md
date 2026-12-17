@@ -397,12 +397,12 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 ## 檢查、警示與修復
 
-- 每次寫入 TopicTree 自己的路徑（紀錄、主題頁、任務頁、清單、設定、宣告種類的頁面），在 commit 之前都會檢查：格式；已知的主題和值；能夠解析的指向；重複；衝突標記；只能是一般檔案；以及拒收規則，範圍包括這些檔案和 commit 訊息：預設擋金鑰、token 和密碼；資料庫打開個資時，也擋 e-mail 地址、電話與身分證號碼、街道地址。資料庫的 `refuse` 設定可以開關這兩組（`secrets`、`personal_data`）、個別放行某幾種內建類型（`allow`），也可以多擋（`add`）：自己的規則（每條是一個名稱和一個正規表示式，擋下時說出它的名稱）；只寫內建類型的名稱，單獨打開那一種；或內建類型的名稱加上自己的正規表示式，取代它原本的規則。`topictree settings` 會在「Refusals」下列出資料庫的設定。每次寫入，不論哪個路徑，都依該路徑的路由處理。
+- 每次寫入 TopicTree 自己的路徑（紀錄、主題頁、任務頁、清單、設定、宣告種類的頁面），在 commit 之前都會檢查：格式；已知的主題和值；能夠解析的指向；重複；衝突標記；只能是一般檔案；以及拒收規則，範圍包括這些檔案和 commit 訊息：預設擋金鑰、token 和密碼；資料庫打開個資時，也擋 e-mail 地址、電話與身分證號碼、街道地址。資料庫的 `refuse` 設定可以開關這兩組（`secrets`、`personal_data`）、個別放行某幾種內建類型（`allow`），也可以多擋（`add`）：自己的規則（每條是一個名稱和一個正規表示式，擋下時說出它的名稱）；只寫內建類型的名稱，單獨打開那一種；或內建類型的名稱加上自己的正規表示式，取代它原本的規則。`topictree settings` 會在「Refusals」下列出資料庫的設定。`allow:`（`add decision` 的 `--allow`，以及決定或紀錄的 `allow:`）要照拒收訊息所說的名稱寫出每個類型，不加冠詞（`e-mail address`，不是 `an e-mail address`）；`allow:` 寫了不是被拒收的類型時，`check` 的修正行會這樣說明。每次寫入，不論哪個路徑，都依該路徑的路由處理。
 - 沒有任何 `paths` 項目涵蓋的資料庫自己的檔案只依路徑處理：裡面的內容不檢查，拒收規則也不套用，任何檔案的名稱都不檢查。`asset` 資料夾裡的檔案要符合只能是一般檔案的規則和拒收規則，但 TopicTree 視為非文字的檔案除外（不以 `.md` 結尾，而且不是有效的 UTF-8 或含有零位元組），任何拒收檢查都不讀它。不該放進去的東西，由寫入的人自己把關。
 - 用 `git commit` 做 commit 時，資料庫資料夾的 git hook 也會執行同樣的檢查，所以助手在那裡用一般 git 做的 commit 也要通過。
 - 每段文字只依拒收規則掃描一次：結果存在資料庫資料夾的 git 資料夾裡（`.git/topictree/scan-cache`，不會 push），依文字內容、放行的種類和程式的原始碼記錄，之後讀到同樣的文字就沿用；兩種方式得到的結果相同。TopicTree 自己的 push 只在 push 前檢查一次，pre-push hook 不會再檢查同一段範圍。手動的 push 照樣完整檢查。
 - 從遠端來的 commit 不論內容都會納入。其中若有外洩內容，會發出 ALERT，指出檔案、行、commit，以及移除那一行的步驟；其他問題放進待修清單。
-- `topictree check` 列出資料庫的問題，每項附上修正方式。`status` 和每次同步都會摘要資料庫的待修清單。設定或資料的問題可以靠修改設定或清單、靠一筆取代該值的新紀錄，或靠 `topictree repair <id or path>`（修正後的完整檔案從 stdin 傳入）修復，後者需要使用者確認。
+- `topictree check` 列出資料庫的問題，每項附上修正方式。`status` 和每次同步都會摘要資料庫的待修清單。設定或資料的問題可以靠修改設定或清單、靠一筆取代該值的新紀錄，或靠 `topictree repair <id or path>`（修正後的完整檔案從 stdin 傳入）修復，後者需要使用者確認。`check` 先印出各項問題，最後印一行含數量的結尾，例如 `2 problems in 1 file.`（沒有問題時是 `No problems.`；設定使寫入停止時，數量後接 `; writing commands stop until topictree.yaml is fixed.`）。宣告了但不存在的清單檔視為空清單，`check` 用 `note: missing list files, each read as an empty list: <paths>.` 說明：有問題時印在問題行之前，沒有問題時印在 `No problems.` 之後。
 - 在頁面的 frontmatter 中，YAML 會在未加引號的值遇到 ` #`（空格或 tab 後接 `#`）時結束這個值，並把該行其餘部分當成註解，因此 `note: waiting on Issue #10 fix` 只會讀到 `waiting on Issue`。刻意寫在值後面的註解看起來完全一樣，也會被回報。寫成 `#…` 的值（`issue: #10`、`tags:` 下的 `- #home`、`due: # yyyy-mm-dd`）會被讀成空值，也以同樣方式回報。以 `#` 開頭的值請加上引號（`issue: "#10"`），格式提示請寫在自己的一行；問題的修正說明會給出照這樣改寫後的那一行。明確的 null（`~` 或 `null`）後面接註解時，會回報為截斷；修正方式只有把註解移到自己的一行，因為加上引號會把 null 變成文字。`check` 和 `check file` 會逐一回報這樣的值及其 key 和行號，包括頁面和頁面種類範本的 frontmatter。頁面或範本含有這樣的值時，`checkin` 會拒絕，即使這個值在修改前就已存在。其他寫入指令只拒絕自己的變更會帶進的這種值：在已含有這種值的頁面加上條目，仍會寫入。`update` 會拒絕變更值被截斷的 key，並指出是哪一個。新頁面的截斷值若來自範本的某一行，`add` 會拒絕，並指出範本的那一行。請為值加上引號（`note: "waiting on Issue #10 fix"`），或把註解移到自己的一行。加引號的值、區塊值（`|` 或 `>`），以及前面沒有空格的 `#`（例如網址中的）不會被截斷。TopicTree 自己寫入時會為這類值加上引號，填入範本預留位置的值也一樣；範本在填入的值後面留有自己的註解時，填入的值一律加上引號（`plain: {title} # the note` 會寫成 `plain: "lamp" # the note`）。
 - 若工作資料夾中已追蹤的檔案使用 CRLF 換行，`check` 在 git 索引的同一個檔案路徑也保留 CRLF 時會回報。
 - 如果 `check` 找到已追蹤的檔案，將其中的 CRLF 轉成 LF 後和 Git 索引完全相同，就會對整個資料庫資料夾回報一次 `checkout-crlf`。`check` 會檢查有變更的檔案，即使 Git 回報資料夾乾淨，也會抽查已追蹤的檔案。它會略過符號連結及經過符號連結的路徑、宣告為 `kind: excluded` 的路徑，以及 Git 屬性為 `eol=crlf` 的檔案。
@@ -416,8 +416,8 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
   清除索引後，Git 會從目前的 commit 重新建立已追蹤的檔案。執行 `git status --short` 和 `topictree check` 確認修復結果。換行變更應留在 commit 之外。
 - **內部連結**在每次寫入和 checkin 時檢查，範圍是這次寫入的 Markdown 檔案：wikilink（`[[name]]`，可帶 `|別名` 或 `#標題`，或嵌入的 `![[file.png]]`）依檔名在整個資料庫裡找，不分大小寫，和 Obsidian 的解讀一致；Markdown 連結（`[文字](路徑)`）依相對於所在檔案的路徑，照 git 記錄的檔名精確比對。這次改動新弄斷的連結會讓寫入被拒，並指出檔案和行號；原本就斷的連結只給警告。改名或刪除會列出連到舊檔案的檔案：頁面要在同一次 checkin 裡改好連結才放行，紀錄（從不就地修改）只給警告。資料庫資料夾裡有、但還沒 checkin 的檔案算存在。帶 scheme 的連結（`https:`、`obsidian:`）、`#anchor` 部分和程式碼都不檢查。`topictree check --full` 只靠手動執行，在 `check` 之外再列出資料庫裡所有斷掉的內部連結、有多個檔案符合的 wikilink 名稱、大小寫差異，以及各種頁面中引用已被取代決策的行；同步和 push 的檢查從不執行它，所以它也找得到 TopicTree 之外的修改弄斷的連結。
-- `topictree check --full` 另外把資料庫的索引（在 `.git/topictree/index/`，寫入時讀它而不讀每個檔案）和從每個檔案重建的索引比對，兩者不同時重建索引。寫入時若找不到索引，或索引是另一個版本留下的，就從每個檔案重建；除錯記錄（`TOPICTREE_DEBUG`，見下文）會用一行記下這件事，不會印出任何東西。
-- `topictree check changes` 列出手動改過凍結內文或紀錄的 commit；`topictree scan` 指出 stdin 傳入的文字在哪裡符合拒收規則，但不印出符合的內容。
+- `topictree check --full` 另外把資料庫的索引（在 `.git/topictree/index/`，寫入時讀它而不讀每個檔案）和從每個檔案重建的索引比對，兩者不同時重建索引。`check --full` 只有在這兩項報告也沒有發現問題時，才印出 `No problems.`。寫入時若找不到索引，或索引是另一個版本留下的，就從每個檔案重建；除錯記錄（`TOPICTREE_DEBUG`，見下文）會用一行記下這件事，不會印出任何東西。
+- `topictree check changes` 列出手動改過凍結內文或紀錄的 commit，接著印出數量（`3 changes.`），並對列出的每種類型（`record`、`body`、`add-only`、`task`）各印一行 `fix <kind>:`，說明如何把變更復原；`topictree scan` 指出 stdin 傳入的文字在哪裡符合拒收規則，但不印出符合的內容。
 
 ## Job 與腳本
 
