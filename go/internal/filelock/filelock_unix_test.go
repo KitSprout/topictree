@@ -109,7 +109,7 @@ func TestOpenBesideAcceptsPlainAndRemovedFile(t *testing.T) {
 // waiter that had opened that file before then gets the lock only on a file it
 // opens again, not on the removed one. The steps are ordered by channels: the
 // waiter is BesideGone's own loop (lockFileGone over openBeside), with an open
-// that reports each time it has opened the file, and the holder lets go only
+// that reports each time it has opened the file (without blocking), and the holder lets go only
 // after the first report, so the waiter holds the old file open when it does.
 func TestBesideGoneHandsOverToWaiterOnFreshFile(t *testing.T) {
 	lock := filepath.Join(t.TempDir(), "x.lock")
@@ -136,7 +136,10 @@ func TestBesideGoneHandsOverToWaiterOnFreshFile(t *testing.T) {
 	open := func(path string) (*os.File, error) {
 		f, err := openBeside(path)
 		opens++
-		opened <- opens
+		select { // never blocks, so a waiter that loops ends at its deadline
+		case opened <- opens:
+		default:
+		}
 		return f, err
 	}
 	type result struct {
