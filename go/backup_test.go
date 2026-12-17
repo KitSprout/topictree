@@ -720,8 +720,12 @@ func TestBackupRotationKeepsForeignLookalikes(t *testing.T) {
 	foreign := []string{"2026-01-01-120000-0", "2026-01-01-120000-1", "2026-01-01-120000-01", "2026-01-01-120000-1000"}
 	for _, n := range foreign {
 		d := filepath.Join(parent, n)
-		os.MkdirAll(d, 0o755)
-		os.Chtimes(d, old, old)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(d, old, old); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var own []string
 	for i := range 4 {
