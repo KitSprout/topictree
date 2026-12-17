@@ -943,12 +943,12 @@ func TestFinishNeedsToken(t *testing.T) {
 	// when there is no usable token: the token file is judged first
 	t.Run("input left open", func(t *testing.T) {
 		for _, c := range []struct {
-			name, file string
-			age        time.Duration
+			name, file, why string
+			age             time.Duration
 		}{
-			{"no token file", "", 0},
-			{"a token 11 minutes old", right, 11 * time.Minute},
-			{"a token written an hour ahead", right, -time.Hour},
+			{"no token file", "", "no upgrade is finishing", 0},
+			{"a token 11 minutes old", right, "the token left is older than ten minutes, and is removed", 11 * time.Minute},
+			{"a token written an hour ahead", right, "the token left was written in the future by this machine's clock, and is removed", -time.Hour},
 		} {
 			if c.file != "" {
 				putToken(t, c.file, c.age)
@@ -959,24 +959,42 @@ func TestFinishNeedsToken(t *testing.T) {
 			}
 			was := os.Stdin
 			os.Stdin = r
+			o, _ := captureStd(t) // here, not in the goroutine: it may fail the test
 			type result struct {
 				out  string
 				code int
 			}
 			done := make(chan result, 1)
 			go func() {
-				out, _, code, _ := upgradeCall(t, "upgrade", "--finish")
-				done <- result{out, code}
+				var res result
+				defer func() {
+					if v := recover(); v != nil {
+						x, ok := v.(exitErr)
+						if !ok {
+							panic(v)
+						}
+						res.code = x.code
+						o.WriteString(x.msg)
+					}
+					res.out = o.String()
+					done <- res
+				}()
+				res.code = dispatch("upgrade", []string{"--finish"})
 			}()
 			select {
 			case res := <-done:
-				if res.code != finishRefused || !strings.Contains(res.out, "Nothing done.") {
-					t.Errorf("%s: --finish gave %d %q", c.name, res.code, res.out)
+				if res.code != finishRefused || !strings.Contains(res.out, "Nothing done.") || !strings.Contains(res.out, c.why) {
+					t.Errorf("%s: --finish gave %d %q, want %q", c.name, res.code, res.out, c.why)
 				}
 			case <-time.After(2 * time.Second):
-				w.Close() // let the run end before the test does
-				<-done
-				t.Errorf("%s: --finish waited on an open standard input", c.name)
+				w.Close() // the run ends at the end of the input
+				select {
+				case <-done:
+				case <-time.After(5 * time.Second):
+				}
+				os.Stdin = was
+				r.Close()
+				t.Fatalf("%s: --finish waited on an open standard input", c.name)
 			}
 			os.Stdin = was
 			w.Close()

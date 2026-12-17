@@ -94,6 +94,9 @@ func TestE2EUpgradeReal014(t *testing.T) {
 			t.Errorf("a partial finish was given the steps of a refusal:\n%s", out)
 		}
 		m.storesRun("0.99.0", home)
+		if exists(filepath.Join(m.configDir(), "upgrade-token")) {
+			t.Error("the token file stayed")
+		}
 	})
 }
 
