@@ -6553,6 +6553,7 @@ init:
     config-unreadable
     config-backup-missing
     config-before-downgrade
+    unknown TT_TEST_UPGRADE_SWAP_FAIL value %q
 initClaude3:
     settings.json
     %s

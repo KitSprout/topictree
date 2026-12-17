@@ -1532,6 +1532,18 @@ func TestRollbackSwapFails(t *testing.T) {
 	}
 }
 
+// A value of TT_TEST_UPGRADE_SWAP_FAIL the hook does not know fails the
+// upgrade and leaves the program as it was; it never does the real swap.
+func TestUpgradeSwapFailUnknownValue(t *testing.T) {
+	b, _, _ := rollbackBench(t, "0.14.1", "0.14.2")
+	t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "no-such-value")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.14.2")
+	if code != 1 || !strings.Contains(out, "TT_TEST_UPGRADE_SWAP_FAIL") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	b.unchanged(t)
+}
+
 // When the swap fails after the old program was moved aside and it cannot be
 // put back (Windows), the program file is missing: that is said, with where
 // the old program is and the one step back, never that it is unchanged. A

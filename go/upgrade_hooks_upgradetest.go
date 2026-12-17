@@ -24,7 +24,9 @@ func init() {
 	upgradeTargetHook = func() string { return os.Getenv("TT_TEST_UPGRADE_TARGET") }
 	upgradeNoFinishHook = func() bool { return os.Getenv("TT_TEST_UPGRADE_NO_FINISH") == "1" }
 	upgradeSwapHook = func(staged, target string) (string, error) {
-		switch os.Getenv("TT_TEST_UPGRADE_SWAP_FAIL") {
+		switch v := os.Getenv("TT_TEST_UPGRADE_SWAP_FAIL"); v {
+		case "":
+			return upgrade.Swap(staged, target)
 		case "1":
 			return "", errors.New("the swap was made to fail for a test")
 		case "not-put-back":
@@ -51,7 +53,8 @@ func init() {
 				return "", err
 			}
 			return "", errors.New("the swap was made to fail for a test")
+		default:
+			return "", fmt.Errorf("unknown TT_TEST_UPGRADE_SWAP_FAIL value %q", v)
 		}
-		return upgrade.Swap(staged, target)
 	}
 }
