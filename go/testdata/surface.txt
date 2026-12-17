@@ -8793,7 +8793,6 @@ printKindHelp:
     : 
     fields (--set <key>=<value>): 
     ; 
-    , 
     states (state field 
     ): 
     a state: topictree update <task> --set state=<s>, its text on stdin; an entry without a state change: topictree entry <task>; on a closed task: topictree entry <task> --after-close
@@ -11301,6 +11300,9 @@ statPlain:
      is not a plain file; only plain files belong in TopicTree
     dir
      is not a folder
+stateGroups:
+    : 
+    , 
 stateKeys:
     category
     needs
