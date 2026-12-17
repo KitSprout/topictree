@@ -12894,7 +12894,7 @@ internal/upgrade/upgrade.go: bytes context crypto/sha256 crypto/tls encoding/hex
 internal/upgrade/swap_unix.go: fmt os path/filepath topictree/internal/atomicfile
 internal/upgrade/swap_windows.go: fmt os path/filepath time topictree/internal/atomicfile
 internal/upgrade/hooks_upgradetest.go: os
-upgrade.go: context crypto/rand crypto/subtle encoding/hex errors fmt io io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
+upgrade.go: bufio context crypto/rand crypto/subtle encoding/hex errors fmt io io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
 upgradecheck.go: errors fmt io/fs os path/filepath strings
 usage.go: encoding/json fmt os path/filepath slices strings time topictree/internal/calllog topictree/internal/userconf unicode/utf8
 upgrade_hooks_upgradetest.go: errors fmt os path/filepath topictree/internal/upgrade topictree/internal/userconf

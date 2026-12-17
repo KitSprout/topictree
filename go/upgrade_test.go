@@ -939,6 +939,52 @@ func TestFinishNeedsToken(t *testing.T) {
 		nothingDone(c.name)
 		_ = os.Remove(finishTokenPath())
 	}
+	// a caller that leaves standard input open and silent is not waited for
+	// when there is no usable token: the token file is judged first
+	t.Run("input left open", func(t *testing.T) {
+		for _, c := range []struct {
+			name, file string
+			age        time.Duration
+		}{
+			{"no token file", "", 0},
+			{"a token 11 minutes old", right, 11 * time.Minute},
+			{"a token written an hour ahead", right, -time.Hour},
+		} {
+			if c.file != "" {
+				putToken(t, c.file, c.age)
+			}
+			r, w, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			was := os.Stdin
+			os.Stdin = r
+			type result struct {
+				out  string
+				code int
+			}
+			done := make(chan result, 1)
+			go func() {
+				out, _, code, _ := upgradeCall(t, "upgrade", "--finish")
+				done <- result{out, code}
+			}()
+			select {
+			case res := <-done:
+				if res.code != finishRefused || !strings.Contains(res.out, "Nothing done.") {
+					t.Errorf("%s: --finish gave %d %q", c.name, res.code, res.out)
+				}
+			case <-time.After(2 * time.Second):
+				w.Close() // let the run end before the test does
+				<-done
+				t.Errorf("%s: --finish waited on an open standard input", c.name)
+			}
+			os.Stdin = was
+			w.Close()
+			r.Close()
+			nothingDone(c.name)
+			_ = os.Remove(finishTokenPath())
+		}
+	})
 	// a link at the token's place is no token, and what it leads to stays
 	t.Run("a link", func(t *testing.T) {
 		needSymlink(t)
@@ -997,6 +1043,12 @@ func TestFinishNeedsToken(t *testing.T) {
 	stdinHolds(t, right+"\n")
 	if _, _, code, _ := upgradeCall(t, "upgrade", "--finish"); code != finishRefused || hookStamp(dir) != "" {
 		t.Errorf("a token used twice gave %d", code)
+	}
+	// a last line without a newline is the token all the same
+	putToken(t, right, 0)
+	stdinHolds(t, right)
+	if _, _, code, _ := upgradeCall(t, "upgrade", "--finish"); code != 0 || !strings.HasPrefix(hookStamp(dir), "0.14.1 ") {
+		t.Errorf("a token without a newline gave %d; stamp %q", code, hookStamp(dir))
 	}
 }
 
