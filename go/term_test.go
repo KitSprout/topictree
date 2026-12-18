@@ -723,6 +723,19 @@ func TestTermFitRowEmptyParts(t *testing.T) {
 	if cutDone || len(got) != 2 || got[0] != "home  decision" || got[1] != next0+"[todo]  "+id0 {
 		t.Errorf("empty free, tail below = %q %v", got, cutDone)
 	}
+	// Empty free and a padded prefix on a line too wide: the tail goes below
+	// when it fits, and the line above keeps no padding.
+	pad := rowParts{prefix: "2026-11-11  note    "}
+	tailPad := "[session abc]  " + id0
+	plainPad := cutCells(pad.prefix + tailPad)
+	got, cutDone = termOn(plainPad).fitRow(pad, "[session abc]", id0, next0)
+	if cutDone || len(got) != 1 || got[0] != pad.prefix+tailPad {
+		t.Errorf("padded prefix, exact fit = %q %v", got, cutDone)
+	}
+	got, cutDone = termOn(plainPad-1).fitRow(pad, "[session abc]", id0, next0)
+	if cutDone || len(got) != 2 || got[0] != "2026-11-11  note" || got[1] != next0+tailPad {
+		t.Errorf("padded prefix, one column less = %q %v", got, cutDone)
+	}
 	// Empty marks: the tail is the id.
 	id := id0
 	row := rowParts{prefix: "home  ", free: strings.Repeat("w", 50)}
