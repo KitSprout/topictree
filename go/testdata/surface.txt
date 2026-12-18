@@ -3277,6 +3277,7 @@ cmdLog:
     fixes 
     ref
     page
+      
     removed
     op
     [removed]
@@ -3286,7 +3287,6 @@ cmdLog:
     [job 
     corrected by 
     , 
-      
      
     entry
     [its closing entry]

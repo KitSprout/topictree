@@ -254,6 +254,68 @@ func TestLogTerminal(t *testing.T) {
 	})
 }
 
+// Off a terminal a change record whose page is empty or missing keeps the
+// gap the empty title used to leave before its marks and id.
+func TestLogPlainChangeWithoutPage(t *testing.T) {
+	const id = "20261113-150000-nas-e001"
+	const session = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"
+	pageLine := "page: pages/nas-backup.md"
+	for _, tc := range []struct {
+		name  string
+		page  string // replaces the page line
+		extra string // further front matter lines
+		marks []string
+	}{
+		{"missing", "", "", nil},
+		{"empty", "page: ''", "", nil},
+		{"removed", "", "op: removed\n", []string{"[removed]"}},
+		{"test", "", "test: yes\n", []string{"[test]"}},
+		{"session", "page: ''", "session: " + session + "\n", []string{"[session " + session + "]"}},
+		{"job", "", "job: nightly\n", []string{"[job nightly]"}},
+		{"all", "page: ''", "op: removed\ntest: yes\nsession: " + session + "\njob: nightly\n",
+			[]string{"[removed]", "[test]", "[session " + session + "]", "[job nightly]"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := copyTree(filepath.Join("..", "tests", "stores", "home"), dir); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, "records/2026-11/13/"+id+".md")
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			edit := tc.extra
+			if tc.page != "" {
+				edit = tc.page + "\n" + edit
+			}
+			text := strings.Replace(string(data), pageLine+"\n", edit, 1)
+			if text == string(data) {
+				t.Fatalf("fixture lacks %q", pageLine)
+			}
+			if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			t.Chdir(dir)
+			nowGoldenEnv(t, dir)
+			out, _ := captureStd(t)
+			oldState, oldStreams := st, streams
+			t.Cleanup(func() { st, streams = oldState, oldStreams })
+			st = &State{copy: dir, ready: true}
+			streams = []stream{{w: out, l: layout{}}}
+			if stop := stopsWith(func() { cmdLog([]string{"nas-backup"}) }); stop != "" {
+				t.Fatalf("log stopped: %s", stop)
+			}
+			// The old free field: the (empty) page, the marks, the id.
+			free := strings.Join(append(append([]string{""}, tc.marks...), id), "  ")
+			want := "2026-11-13  change  " + free
+			if !slices.Contains(strings.Split(out.String(), "\n"), want) {
+				t.Errorf("plain log lacks the line %q:\n%s", want, out)
+			}
+		})
+	}
+}
+
 func TestLogAndFindEntryWithTwoDates(t *testing.T) {
 	const taskID = "20261110-110000-nas-c001"
 	const date = "2026-11-11"

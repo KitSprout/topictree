@@ -307,6 +307,7 @@ func cmdLog(args []string) {
 	node := nodeOrDie(c, pos[0], std.out)
 	type logRow struct {
 		main    []string // date, kind and title, which a row too wide for the terminal may cut
+		lead    string   // the gap an empty title leaves before the marks and the id
 		marks   string   // what sits between the title and the id
 		id      string
 		details []string
@@ -322,6 +323,7 @@ func cmdLog(args []string) {
 			r := it.Rec
 			var main, marks []string
 			var details []string
+			lead := ""
 			if r.Body != "" {
 				details = append(details, shownText(r.Body))
 			}
@@ -330,6 +332,9 @@ func cmdLog(args []string) {
 				details = append(details, "fixes "+r.one["ref"])
 			case "change":
 				main = append(main, r.one["page"])
+				if r.one["page"] == "" {
+					lead = "  "
+				}
 				if r.one["op"] == "removed" {
 					marks = append(marks, "[removed]")
 				}
@@ -349,7 +354,7 @@ func cmdLog(args []string) {
 			if fixes := c.fixedBy[r.ID]; len(fixes) > 0 {
 				details = append(details, "corrected by "+strings.Join(fixes, ", "))
 			}
-			rows = append(rows, logRow{[]string{dated(r), it.Kind, strings.Join(main, "  ")}, strings.Join(marks, "  "), r.ID, details})
+			rows = append(rows, logRow{[]string{dated(r), it.Kind, strings.Join(main, "  ")}, lead, strings.Join(marks, "  "), r.ID, details})
 		case it.Part == "page" && it.Todo:
 			number := numberOf(sto.Settings, it.Page)
 			title := strings.TrimSpace(number + " " + shownText(it.Head))
@@ -369,7 +374,7 @@ func cmdLog(args []string) {
 				if number == "" && it.ID != "" {
 					details = append(details, "task "+it.ID)
 				}
-				rows = append(rows, logRow{[]string{datedText(x.Date), "entry", title}, marks, shownID(x), details})
+				rows = append(rows, logRow{[]string{datedText(x.Date), "entry", title}, "", marks, shownID(x), details})
 			}
 		}
 	}
@@ -393,6 +398,7 @@ func cmdLog(args []string) {
 	}
 	l := layoutOf(std.out)
 	for i, p := range columnsParts(fields) {
+		p.prefix += rows[i].lead
 		lines, _ := l.fitRow(p, rows[i].marks, rows[i].id, "    ")
 		for _, line := range lines {
 			fmt.Fprintln(std.out, line)
