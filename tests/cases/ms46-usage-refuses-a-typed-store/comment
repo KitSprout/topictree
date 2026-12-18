@@ -1,0 +1,1 @@
+usage works on the whole machine: a typed --store is refused with its own sentence, even for a name no store has.

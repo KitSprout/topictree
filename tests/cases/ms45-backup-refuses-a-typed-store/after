@@ -1,0 +1,2 @@
+R=$(dirname "$1")
+if [ -e "$R/home/Library/Application Support/topictree/backups" ]; then echo "backup folder made"; else echo "no backup folder"; fi

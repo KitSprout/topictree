@@ -5714,7 +5714,7 @@ helpGeneral:
     General options, command behavior and environment variables.
     --store
     <name>
-    Select a store after the command word. The default is the primary or only store. Status lists the stores.
+    Select a store after the command word. The default is the primary or only store. Status lists the stores. backup, usage and upgrade work on the whole machine and take none.
     all
     Run now, log, find, topic list, settings, check or status in each store, one after another. JSON output names one store.
     --set
@@ -10649,6 +10649,7 @@ run:
     rules
     topictree: %s\n
     hook
+    --store is not taken by topictree %s: it works on the whole machine, not on one store; run it without --store. Nothing written.
     usage
     --clear
     all
@@ -12542,6 +12543,11 @@ wholeFile:
     pass the whole corrected file on stdin through a quoted heredoc: topictree repair <id or path> <<'EOF' (the file) EOF. Nothing written.
     the corrected file is empty. Nothing written.
     \n
+wholeMachineWord:
+    backup
+    usage
+    upgrade
+    --finish
 windowsLinks:
     windows
 withBox:
@@ -13950,7 +13956,7 @@ Usage
 General options, command behavior and environment variables.
 
 Options
-  --store <name>                    Select a store after the command word. The default is the primary or only store. Status lists the stores.
+  --store <name>                    Select a store after the command word. The default is the primary or only store. Status lists the stores. backup, usage and upgrade work on the whole machine and take none.
   --store all                       Run now, log, find, topic list, settings, check or status in each store, one after another. JSON output names one store.
   --set <key>=<value> (repeatable)  Set a declared field. Give <key>= to clear it. Use --set state=<s> for a task's state regardless of the store's field name.
   --test                            Mark the record as written only for testing.

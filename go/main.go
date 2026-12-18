@@ -108,10 +108,16 @@ func run(args []string) (code int) {
 		callerEnv = os.Environ()
 		gitrun.Unset(gitrun.RepoEnv)
 	}
+	typedStore := false // a --store typed after the command word, which takeStoreOpt took out
 	if cmd != "hook" && isBuiltinWord(cmd) {
+		n := len(rest)
 		rest = takeStoreOpt(rest) // after the command word only: the word is always first
+		typedStore = len(rest) != n
 	}
 	call.args = append([]string{cmd}, rest...)
+	if typedStore && wholeMachineWord(cmd, rest) {
+		die("--store is not taken by topictree %s: it works on the whole machine, not on one store; run it without --store. Nothing written.", cmd)
+	}
 	clearing = cmd == "usage" && len(rest) == 1 && rest[0] == "--clear"
 	if isBuiltinWord(cmd) && callStore.name == "all" && os.Getenv(storeDirEnv) == "" {
 		return runAll(cmd, rest)
@@ -121,6 +127,18 @@ func run(args []string) (code int) {
 		return 1
 	}
 	return code
+}
+
+// wholeMachineWord tells the words that work on the whole machine, not on one
+// store: they take no --store. upgrade --finish is left to its own refusal.
+func wholeMachineWord(cmd string, rest []string) bool {
+	switch cmd {
+	case "backup", "usage":
+		return true
+	case "upgrade":
+		return len(rest) == 0 || rest[0] != "--finish"
+	}
+	return false
 }
 
 // dispatch runs one command. A kept write (a proposal) is run again through
