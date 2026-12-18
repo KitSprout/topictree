@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -118,6 +119,8 @@ func TestLogTerminal(t *testing.T) {
 	const prefix = "2026-11-11  entry   "
 	const entryID = "20261110-110000-nas-c001/2026-11-11/1"
 	const fixText = "The job pauses, it does not stop."
+	const session = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"
+	const noteID = "20261111-120000-nas-d001"
 	fixDetail := "    " + fixText + "\n    " + strings.Repeat(sample, 30) + "\n"
 	title := strings.Repeat(sample, 15)
 	dir := t.TempDir()
@@ -130,6 +133,7 @@ func TestLogTerminal(t *testing.T) {
 		},
 		"records/2026-11/12/20261112-140000-nas-d004.md": {fixText, fixText + "\n" + strings.Repeat(sample, 30)},
 		"records/2026-11/13/20261113-150000-nas-e001.md": {"page: pages/nas-backup.md", "page: pages/nas-backup.md\nop: removed"},
+		"records/2026-11/11/20261111-120000-nas-d001.md": {"room: lounge", "room: lounge\nsession: " + session},
 	} {
 		path = filepath.Join(dir, path)
 		data, err := os.ReadFile(path)
@@ -164,7 +168,7 @@ func TestLogTerminal(t *testing.T) {
 		prefix + title + "  " + entryID + "\n",
 		"    task 20261110-110000-nas-c001\n",
 		"    Asked which pool the backup should use.\n",
-		"2026-11-11  note    20261111-120000-nas-d001\n",
+		"2026-11-11  note    [session " + session + "]  " + noteID + "\n",
 		"    corrected by 20261112-140000-nas-d004\n",
 		"  [its closing entry]  20261110-110000-nas-c001/2026-11-12/1\n",
 		"2026-11-12  fix     20261112-140000-nas-d004\n",
@@ -186,28 +190,68 @@ func TestLogTerminal(t *testing.T) {
 		}
 	}
 
-	for _, tc := range []struct{ width, repeats int }{{40, 3}, {80, 11}} {
+	// Every id and its marks stay on a terminal; the detail lines are as in the
+	// plain output.
+	check := func(t *testing.T, got string, width int) {
+		t.Helper()
+		lines := strings.Split(got, "\n")
+		for _, d := range plainDetails {
+			if !slices.Contains(lines, d) {
+				t.Errorf("terminal log lacks the detail line %q: %q", d, got)
+			}
+		}
+		for _, id := range []string{entryID, noteID, "20261112-140000-nas-d004", "20261113-150000-nas-e001"} {
+			if !strings.Contains(got, id) {
+				t.Errorf("the id %q is not whole in %q", id, got)
+			}
+		}
+		if strings.Contains(got, "\x1b") {
+			t.Errorf("terminal log added escapes: %q", got)
+		}
+		for _, line := range lines {
+			if cutCells(line) > width-1 && !strings.HasPrefix(line, "    ") {
+				t.Errorf("main line exceeds %d cells: %q", width-1, line)
+			}
+		}
+	}
+	for _, width := range []int{40, 80} {
 		for _, bold := range []bool{false, true} {
-			t.Run(fmt.Sprintf("width_%d/bold_%t", tc.width, bold), func(t *testing.T) {
-				got := run(t, layout{on: true, width: tc.width, bold: bold})
-				first, _, _ := strings.Cut(got, "\n")
-				if want := prefix + strings.Repeat(sample, tc.repeats) + "..."; first != want {
-					t.Errorf("first main line = %q, want %q", first, want)
-				}
-				var details []string
-				for line := range strings.SplitSeq(got, "\n") {
-					if strings.HasPrefix(line, "    ") {
-						details = append(details, line)
-					} else if cutCells(line) >= tc.width {
-						t.Errorf("main line exceeds %d cells: %q", tc.width-1, line)
-					}
-				}
-				if strings.Join(details, "\n") != strings.Join(plainDetails, "\n") || strings.Contains(got, "\x1b") {
-					t.Errorf("terminal log changed detail lines or added escapes: %q", got)
-				}
+			t.Run(fmt.Sprintf("width_%d/bold_%t", width, bold), func(t *testing.T) {
+				check(t, run(t, layout{on: true, width: width, bold: bold}), width)
 			})
 		}
 	}
+	// The entry row at the width where its title keeps minTitleCells, and at
+	// one column less.
+	lim := cutCells(prefix) + minTitleCells + 2 + cutCells(entryID)
+	for _, bold := range []bool{false, true} {
+		t.Run(fmt.Sprintf("entry/switch/bold_%t", bold), func(t *testing.T) {
+			cutTitle, _ := cut(title, minTitleCells)
+			got := run(t, layout{on: true, width: lim + 1, bold: bold})
+			if want := prefix + cutTitle + "  " + entryID + "\n"; !strings.HasPrefix(got, want) {
+				t.Errorf("at the switch width: %q, want it to start with %q", got, want)
+			}
+			got = run(t, layout{on: true, width: lim, bold: bold})
+			head, _ := cut(prefix+title, lim-1)
+			if want := head + "\n    " + entryID + "\n"; !strings.HasPrefix(got, want) {
+				t.Errorf("one column less: %q, want it to start with %q", got, want)
+			}
+		})
+	}
+	// The note row has no title: a session mark and its id go below the date
+	// and kind when they do not fit beside them.
+	t.Run("note without title", func(t *testing.T) {
+		noteTail := "[session " + session + "]  " + noteID
+		w := cutCells("2026-11-11  note    " + noteTail) // plain width
+		got := run(t, layout{on: true, width: w + 1})
+		if want := "2026-11-11  note    " + noteTail + "\n"; !strings.Contains(got, want) {
+			t.Errorf("exact fit: %q lacks %q", got, want)
+		}
+		got = run(t, layout{on: true, width: w})
+		if want := "2026-11-11  note\n    " + noteTail + "\n"; !strings.Contains(got, want) {
+			t.Errorf("one column less: %q lacks %q", got, want)
+		}
+	})
 }
 
 func TestLogAndFindEntryWithTwoDates(t *testing.T) {

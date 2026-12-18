@@ -3292,8 +3292,8 @@ cmdLog:
     [its closing entry]
     task 
     No notes, progress, fixes or page check-ins for %s.
-    \n
         
+    \n
     %d older not shown: topictree log %s --all
 cmdNow:
     --json

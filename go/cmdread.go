@@ -306,7 +306,9 @@ func cmdLog(args []string) {
 	c := sto.Cat
 	node := nodeOrDie(c, pos[0], std.out)
 	type logRow struct {
-		main    []string // date, kind, and the free field ending in the item's id
+		main    []string // date, kind and title, which a row too wide for the terminal may cut
+		marks   string   // what sits between the title and the id
+		id      string
 		details []string
 	}
 	var rows []logRow
@@ -318,7 +320,7 @@ func cmdLog(args []string) {
 		switch {
 		case it.Rec != nil && (it.Kind == "note" || it.Kind == "fix" || it.Kind == "change"):
 			r := it.Rec
-			var main []string
+			var main, marks []string
 			var details []string
 			if r.Body != "" {
 				details = append(details, shownText(r.Body))
@@ -329,26 +331,25 @@ func cmdLog(args []string) {
 			case "change":
 				main = append(main, r.one["page"])
 				if r.one["op"] == "removed" {
-					main = append(main, "[removed]")
+					marks = append(marks, "[removed]")
 				}
 			}
 			if mark != "" {
-				main = append(main, mark)
+				marks = append(marks, mark)
 			}
 			if r.Test {
-				main = append(main, "[test]")
+				marks = append(marks, "[test]")
 			}
 			if r.Session != "" {
-				main = append(main, "[session "+r.Session+"]")
+				marks = append(marks, "[session "+r.Session+"]")
 			}
 			if r.Job != "" {
-				main = append(main, "[job "+r.Job+"]")
+				marks = append(marks, "[job "+r.Job+"]")
 			}
 			if fixes := c.fixedBy[r.ID]; len(fixes) > 0 {
 				details = append(details, "corrected by "+strings.Join(fixes, ", "))
 			}
-			main = append(main, r.ID)
-			rows = append(rows, logRow{[]string{dated(r), it.Kind, strings.Join(main, "  ")}, details})
+			rows = append(rows, logRow{[]string{dated(r), it.Kind, strings.Join(main, "  ")}, strings.Join(marks, "  "), r.ID, details})
 		case it.Part == "page" && it.Todo:
 			number := numberOf(sto.Settings, it.Page)
 			title := strings.TrimSpace(number + " " + shownText(it.Head))
@@ -357,12 +358,10 @@ func cmdLog(args []string) {
 				if x.Part != "entry" {
 					continue
 				}
-				var main, details []string
-				if title != "" {
-					main = append(main, title)
-				}
+				var details []string
+				marks := ""
 				if closing == x {
-					main = append(main, "[its closing entry]")
+					marks = "[its closing entry]"
 				}
 				if head := shownText(findEntryHead(x.Head, x.entryStart, x.Invalid)); head != "" {
 					details = append(details, head)
@@ -370,8 +369,7 @@ func cmdLog(args []string) {
 				if number == "" && it.ID != "" {
 					details = append(details, "task "+it.ID)
 				}
-				main = append(main, shownID(x))
-				rows = append(rows, logRow{[]string{datedText(x.Date), "entry", strings.Join(main, "  ")}, details})
+				rows = append(rows, logRow{[]string{datedText(x.Date), "entry", title}, marks, shownID(x), details})
 			}
 		}
 	}
@@ -391,10 +389,14 @@ func cmdLog(args []string) {
 			row.main[j] = escapeDisplayWithTabs(field)
 		}
 		fields[i] = row.main
+		rows[i].marks, rows[i].id = escapeDisplayWithTabs(row.marks), escapeDisplayWithTabs(row.id)
 	}
 	l := layoutOf(std.out)
-	for i, line := range columns(fields) {
-		fmt.Fprintln(std.out, l.mainLine(line))
+	for i, p := range columnsParts(fields) {
+		lines, _ := l.fitRow(p, rows[i].marks, rows[i].id, "    ")
+		for _, line := range lines {
+			fmt.Fprintln(std.out, line)
+		}
 		for _, detail := range rows[i].details {
 			for line := range strings.SplitSeq(detail, "\n") {
 				fmt.Fprintln(std.out, escapeDisplayWithTabs(strings.TrimRight("    "+line, " ")))
