@@ -856,6 +856,49 @@ func TestNowTerminalStatement(t *testing.T) {
 	}
 }
 
+// TestNowTerminalStatementMarksCut: when the marks and id are too wide for a
+// line of their own, the marks join the text that may be cut. The statement
+// line follows only a title that was cut, not one whose marks were cut.
+func TestNowTerminalStatementMarksCut(t *testing.T) {
+	old := streams
+	t.Cleanup(func() { streams = old })
+	prefix := "  2026-11-20  "
+	next := "      "
+	marks := "[newer than the page]"
+	render := func(width int, row nowRow) string {
+		var out bytes.Buffer
+		streams = []stream{{w: &out, l: layout{on: true, width: width}}}
+		view := nowTopic{
+			Node:      nowNode{Name: "home", Description: "The house."},
+			Decisions: []nowDecision{{Row: row, Statement: row.Title, NewerThanPage: true}},
+			Page:      nowPage{Kind: "none"},
+		}
+		renderNowTopicText(&out, view, 25000, func(string, ...any) {})
+		return out.String()
+	}
+	for _, tc := range []struct {
+		name  string
+		title string
+		cut   bool
+	}{
+		{"whole title", "A deci", false},
+		{"cut title", "A decision whose title is cut", true},
+	} {
+		row := nowTestRow(1, tc.title)
+		tail := marks + "  " + row.ID
+		// A width where the marks and id have no line of their own and the
+		// text, marks included, is cut on the line of the prefix.
+		width := cutCells(prefix+"A deci  "+marks) - 6 + 1
+		if cutCells(next+tail) <= width-1 || width-1-cutCells(prefix)-2-cutCells(tail) >= minTitleCells || cutCells(prefix+row.Title+"  "+marks) <= width-1 {
+			t.Fatalf("%s: test setup at width %d", tc.name, width)
+		}
+		got := render(width, row)
+		if has := strings.Contains(got, "\n"+next+row.Title+"\n"); has != tc.cut {
+			t.Errorf("%s at width %d: statement line present %v, want %v: %q", tc.name, width, has, tc.cut, got)
+		}
+	}
+}
+
 // TestNowTerminalPageBudget: the page budget counts the plain line, so a
 // terminal that moves ids to lines of their own, or cuts titles, shows the
 // page whole at the same budget as plain output does.

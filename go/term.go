@@ -368,7 +368,8 @@ func joinGap(parts ...string) string {
 // marks and id together would not fit on that line, the marks join the free
 // text and only the id is kept whole; an id wider than the window is printed
 // whole and left to the terminal. The lines have no trailing newline;
-// titleCut says the free text was cut.
+// titleCut says the free text the caller passed was cut: when the marks have
+// joined it, a cut that falls only in the marks does not count.
 func (l layout) fitRow(p rowParts, marks, id, next string) (lines []string, titleCut bool) {
 	plain := func(prefix, free, marks, id string) string {
 		return strings.TrimRight(prefix+joinGap(free, marks, id), " ")
@@ -405,5 +406,9 @@ func (l layout) fitRow(p rowParts, marks, id, next string) (lines []string, titl
 	}
 	// The marks and id are too wide for a line of their own: the marks go
 	// back into the text that may be cut, and the id is kept whole.
-	return l.fitRow(rowParts{prefix: prefix, free: joinGap(free, marks)}, "", id, next)
+	lines, cutDone := l.fitRow(rowParts{prefix: prefix, free: joinGap(free, marks)}, "", id, next)
+	if cutDone && free != "" && len(lines[0]) > len(prefix+free) && strings.HasPrefix(lines[0], prefix+free) {
+		cutDone = false // only the marks were cut: the title is whole
+	}
+	return lines, cutDone
 }
