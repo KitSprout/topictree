@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -515,6 +516,11 @@ type findTermCase struct {
 	id     string
 }
 
+// numberedSettings has a serial field, so a task page is shown with its number.
+func numberedSettings() *Settings {
+	return &Settings{Fields: []*Field{{Name: "no", Type: "serial"}}}
+}
+
 func findTermCases() []findTermCase {
 	const id24 = "20261110-090000-nas-00a1"
 	const id38 = "20261110-090000-workstation-0a1b2c3d4e"
@@ -523,8 +529,8 @@ func findTermCases() []findTermCase {
 			[]string{"2026-11-10", "note", "(no topic)", strings.TrimSpace(strings.Repeat("Ported the driver. ", 6))}, "", id24},
 		{"cjk long id", &Item{Date: "2026-11-10", Part: "record", Kind: "note", ID: id38, Test: true, Text: strings.Repeat("修正記錄的標題", 8)},
 			[]string{"2026-11-10", "note", "(no topic)", strings.Repeat("修正記錄的標題", 8)}, "[test]", id38},
-		{"todo", &Item{Date: "2026-11-11", Part: "page", Kind: "task", ID: "20261111-080000-nas-0006", Todo: true, State: "todo", Page: &PageFile{}, Head: "Write the quarterly report for the whole group"},
-			[]string{"2026-11-11", "task", "(no topic)", "Write the quarterly report for the whole group"}, "[todo]", "20261111-080000-nas-0006"},
+		{"todo", &Item{Date: "2026-11-11", Part: "page", Kind: "task", ID: "20261111-080000-nas-0006", Todo: true, State: "todo", Page: &PageFile{FM: &RecordFile{fields: map[string]*FieldValue{"no": {State: "value", One: "T-12"}}}}, Head: "Write the quarterly report for the whole group"},
+			[]string{"2026-11-11", "task", "(no topic)", "T-12 Write the quarterly report for the whole group"}, "[todo]", "20261111-080000-nas-0006"},
 		{"entry handle", &Item{Date: "2026-11-11", Part: "entry", Kind: "task", Path: "tasks/2026-11-11 A task.md", Pos: 3, Head: "Reviewed the export with the whole group today"},
 			[]string{"2026-11-11", "entry", "(no topic)", "Reviewed the export with the whole group today"}, "", "tasks/2026-11-11 A task.md:3"},
 		{"no title", &Item{Date: "2026-11-12", Part: "entry", Kind: "task", Path: "tasks/2026-11-12 B task.md", Pos: 5, Invalid: true},
@@ -534,7 +540,7 @@ func findTermCases() []findTermCase {
 
 func TestFindTerminal(t *testing.T) {
 	cases := findTermCases()
-	c := &Catalog{S: &Settings{}}
+	c := &Catalog{S: numberedSettings()}
 	old := streams
 	t.Cleanup(func() { streams = old })
 	render := func(l layout, items []*Item) []string {
@@ -595,6 +601,41 @@ func TestFindTerminal(t *testing.T) {
 	}
 }
 
+// The heading, the row, the tail's own line and the text of an item come in
+// that order, the text uncut.
+func TestFindTerminalText(t *testing.T) {
+	tc := findTermCases()[1] // the row with a test mark and a long id
+	text := tc.item.Text + "\nA second line of the text, which stays whole even at a narrow width."
+	item := *tc.item
+	item.Text = text
+	p := columnsParts([][]string{tc.fields})[0]
+	tail := joinGap(tc.marks, tc.id)
+	width := cutCells(p.prefix) + minTitleCells + 2 + cutCells(tail) // one column less than the room for the title
+	head, _ := cut(strings.TrimRight(p.prefix+tc.fields[3], " "), width-1)
+	c := &Catalog{S: numberedSettings()}
+	old := streams
+	t.Cleanup(func() { streams = old })
+	for _, bold := range []bool{false, true} {
+		t.Run(fmt.Sprintf("bold_%t", bold), func(t *testing.T) {
+			var out bytes.Buffer
+			streams = []stream{{w: &out, l: layout{on: true, width: width, bold: bold}}}
+			c.printFindText(&out, []*Item{&item}, &Totals{Count: 1}, true)
+			heading := "Totals"
+			if bold {
+				heading = "\x1b[1mTotals\x1b[0m"
+			}
+			want := []string{heading, "  counted: 1", "", head, "    " + tail}
+			for line := range strings.SplitSeq(text, "\n") {
+				want = append(want, "    "+line)
+			}
+			got := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+			if !slices.Equal(got, want) {
+				t.Errorf("got %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 // Off a terminal a row is what columns gave over the fields as they were
 // before the id and the marks were kept apart: hand-made items, the items of
 // the test store, and a number before the title.
@@ -603,7 +644,7 @@ func TestFindPlainRows(t *testing.T) {
 	for _, tc := range findTermCases() {
 		items = append(items, tc.item)
 	}
-	sets := map[string]*Catalog{"hand-made": {S: &Settings{}}, "store": findStore(t)}
+	sets := map[string]*Catalog{"hand-made": {S: numberedSettings()}, "store": findStore(t)}
 	for name, c := range sets {
 		its := items
 		if name == "store" {
