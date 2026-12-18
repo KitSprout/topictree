@@ -6553,6 +6553,7 @@ init:
     config-unreadable
     config-backup-missing
     config-before-downgrade
+    unknown TT_TEST_UPGRADE_SWAP_FAIL value %q
 initClaude3:
     settings.json
     %s
@@ -8792,7 +8793,6 @@ printKindHelp:
     : 
     fields (--set <key>=<value>): 
     ; 
-    , 
     states (state field 
     ): 
     a state: topictree update <task> --set state=<s>, its text on stdin; an entry without a state change: topictree entry <task>; on a closed task: topictree entry <task> --after-close
@@ -11300,6 +11300,9 @@ statPlain:
      is not a plain file; only plain files belong in TopicTree
     dir
      is not a folder
+stateGroups:
+    : 
+    , 
 stateKeys:
     category
     needs
@@ -12939,7 +12942,7 @@ skill_install.go: bytes encoding/json errors fmt io/fs maps os path path/filepat
 skill_templates.go: bytes fmt os path/filepath strings topictree/internal/atomicfile
 skills.go: crypto/sha256 encoding/json fmt go.yaml.in/yaml/v3 io/fs maps net/url os path/filepath slices strings unicode/utf8
 source.go: fmt golang.org/x/text/unicode/norm os path slices sort strconv strings time topictree/internal/gitrun
-stalelink.go: bytes errors fmt io io/fs os topictree/internal/upgrade
+stalelink.go: errors fmt io/fs os topictree/internal/upgrade
 stateneeds.go: fmt strings
 stdin.go: fmt os time
 stdin_other.go: os

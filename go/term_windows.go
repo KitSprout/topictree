@@ -22,7 +22,7 @@ func consoleVT(f *os.File, turnOn bool) (shown bool, restore func()) {
 	if mode&windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING != 0 {
 		return true, restore
 	}
-	if !turnOn || windows.SetConsoleMode(h, mode|windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING) != nil {
+	if !turnOn || windows.SetConsoleMode(h, mode|windows.ENABLE_PROCESSED_OUTPUT|windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING) != nil {
 		return false, restore
 	}
 	// A mode that cannot be put back is left so: the restore can run on the

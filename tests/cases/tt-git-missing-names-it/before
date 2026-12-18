@@ -3,7 +3,10 @@
 d=$(dirname "$1")/nogit
 mkdir -p "$d"
 for p in sh uname mkdir ${TSH%% *}; do
-	[ -e "$d/$p" ] && continue
+	n=${p##*/}
+	[ -e "$d/$n" ] && continue
 	f=$(command -v "$p") || continue
-	ln -s "$f" "$d/$p" 2>/dev/null || cp "$f" "$d/$p"
+	# a builtin, function or alias answers with a bare word: nothing to link
+	case $f in /*) ;; *) continue ;; esac
+	ln -s "$f" "$d/$n" 2>/dev/null || cp "$f" "$d/$n"
 done

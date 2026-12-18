@@ -720,26 +720,53 @@ func TestBackupRotationKeepsForeignLookalikes(t *testing.T) {
 	foreign := []string{"2026-01-01-120000-0", "2026-01-01-120000-1", "2026-01-01-120000-01", "2026-01-01-120000-1000"}
 	for _, n := range foreign {
 		d := filepath.Join(parent, n)
-		os.MkdirAll(d, 0o755)
-		os.Chtimes(d, old, old)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(d, old, old); err != nil {
+			t.Fatal(err)
+		}
 	}
+	var own []string
 	for i := range 4 {
-		d := filepath.Join(parent, time.Date(2026, 12, 1+i, 9, 0, 0, 0, time.Local).Format("2006-01-02-150405"))
-		os.MkdirAll(d, 0o755)
-		os.WriteFile(filepath.Join(d, "config"), []byte("x"), 0o600)
+		n := time.Date(2026, 12, 1+i, 9, 0, 0, 0, time.Local).Format("2006-01-02-150405")
+		own = append(own, n)
+		d := filepath.Join(parent, n)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d, "config"), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 		mt := time.Now().Add(-time.Duration(10-i) * time.Hour)
-		os.Chtimes(d, mt, mt)
+		if err := os.Chtimes(d, mt, mt); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if _, _, err := makeBackup(parent, true); err != nil {
+	dir, same, err := makeBackup(parent, true)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if same || dir == "" {
+		t.Fatalf("makeBackup gave dir %q, same %v, want a new backup", dir, same)
 	}
 	for _, n := range foreign {
 		if _, err := os.Lstat(filepath.Join(parent, n)); err != nil {
 			t.Errorf("%s was removed: %v", n, err)
 		}
 	}
-	if n := len(backupFolders(parent)); n != 3 {
-		t.Errorf("%d backups kept, want 3", n)
+	for _, n := range own[:2] {
+		if _, err := os.Lstat(filepath.Join(parent, n)); !os.IsNotExist(err) {
+			t.Errorf("the older backup %s stayed: %v", n, err)
+		}
+	}
+	for _, p := range []string{filepath.Join(parent, own[2]), filepath.Join(parent, own[3]), dir} {
+		if _, err := os.Lstat(p); err != nil {
+			t.Errorf("%s was removed: %v", p, err)
+		}
+	}
+	if n := len(backupFolders(parent)); n != backupKeep {
+		t.Errorf("%d backups kept, want %d", n, backupKeep)
 	}
 }
 

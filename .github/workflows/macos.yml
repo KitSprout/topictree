@@ -17,14 +17,15 @@ concurrency:
 
 jobs:
   # timeout-minutes: a job that runs go test gets more than go test's own
-  # -timeout 30m, so that a hung test is reported by Go itself; the others get
+  # -timeout 30m (each test step has 35 minutes, the unit job's two steps and
+  # the rest fit in 80), so that a hung test is reported by Go itself; the others get
   # about three times their longest recent green run, at least 10, so that a
   # job that hangs (a scenario's background job that never ends, which the
   # case runner waits for) stops there.
   # the unit tests and the case runner's self-checks
   unit:
     runs-on: macos-latest
-    timeout-minutes: 50
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -32,9 +33,11 @@ jobs:
           go-version: '1.27.5'
           cache-dependency-path: go/go.sum
       - run: go vet ./... && go test -race -timeout 30m ./...
+        timeout-minutes: 35
         working-directory: go
       # the upgrade tests with their test hooks only, not the whole suite twice
       - run: go vet -tags upgradetest ./... && go test -race -tags upgradetest -count=1 -timeout 30m -run 'Upgrade|E2E|Swap|Stage|Finish|Rollback|Downgrade|UnderTag|RefreshBinaryAt' ./...
+        timeout-minutes: 35
         working-directory: go
       - run: sh go/build.sh bin
       - run: sh tests/cases-selftest.sh

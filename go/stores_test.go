@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"topictree/internal/upgrade"
 )
 
 // refusalOf runs f and returns the message of the refusal it stopped with, ""
@@ -342,7 +344,7 @@ func TestInitRenewsAStaleShortCommand(t *testing.T) {
 	a := storeFolderAt(t, filepath.Join(d, "a"))
 	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\nconfirm_commands = on\n")
 	for _, w := range []string{"tt", "ttm"} {
-		if err := os.WriteFile(cmdFile(w), []byte("xx "+binaryMarker+" old"), 0o755); err != nil {
+		if err := os.WriteFile(cmdFile(w), []byte("xx "+upgrade.ProgramMarker+" old"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -402,7 +404,7 @@ func TestMakeCmdRemovesALeftOldFile(t *testing.T) {
 	if err := os.Link(selfPath(), f); err != nil {
 		t.Skipf("no hard link here: %v", err)
 	}
-	if err := os.WriteFile(f+".old", []byte(binaryMarker), 0o755); err != nil {
+	if err := os.WriteFile(f+".old", []byte(upgrade.ProgramMarker), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	makeCmd("ttw", "x")
@@ -420,7 +422,7 @@ func TestMakeCmdKeepsOldFilesOffWindows(t *testing.T) {
 	}
 	windowsLinks = false
 	t.Cleanup(func() { windowsLinks = runtime.GOOS == "windows" })
-	if err := os.WriteFile(f+".old", []byte(binaryMarker), 0o755); err != nil {
+	if err := os.WriteFile(f+".old", []byte(upgrade.ProgramMarker), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	makeCmd("ttw", "x")
@@ -639,7 +641,7 @@ func TestStaleStatusShadowed(t *testing.T) {
 	a := storeFolderAt(t, filepath.Join(t.TempDir(), "a"))
 	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\ncommand = ttm\nconfirm_commands = on\n")
 	for _, w := range []string{"tt", "ttm"} {
-		if err := os.WriteFile(cmdFile(w), []byte("xx "+binaryMarker+" old"), 0o755); err != nil {
+		if err := os.WriteFile(cmdFile(w), []byte("xx "+upgrade.ProgramMarker+" old"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}

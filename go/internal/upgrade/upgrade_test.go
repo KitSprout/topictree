@@ -3,6 +3,7 @@ package upgrade
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -14,6 +15,14 @@ import (
 	"strings"
 	"testing"
 )
+
+// mustWrite writes a file of a test's set-up and stops the test when it fails.
+func mustWrite(t *testing.T, name string, data []byte, perm os.FileMode) {
+	t.Helper()
+	if err := os.WriteFile(name, data, perm); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func sum(b []byte) string {
 	h := sha256.Sum256(b)
@@ -171,6 +180,16 @@ func TestFetchSizeCap(t *testing.T) {
 	if got, err := r.Fetch(context.Background(), "0.14.1", "a", sum(big)); err == nil || errors.Is(err, ErrChecksum) {
 		t.Errorf("over the cap: %d bytes, %v; want a size error", len(got), err)
 	}
+	// no Content-Length: the body is cut at the cap while it is read
+	r = tlsRelease(t, http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		for i := 0; i < 20; i++ {
+			w.Write(big[:10])
+			w.(http.Flusher).Flush()
+		}
+	}))
+	if got, err := r.Fetch(context.Background(), "0.14.1", "a", sum(big)); err == nil || errors.Is(err, ErrChecksum) {
+		t.Errorf("chunked past the cap: %d bytes, %v; want a size error", len(got), err)
+	}
 	ok := big[:100]
 	r = tlsRelease(t, http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) { w.Write(ok) }))
 	if _, err := r.Fetch(context.Background(), "0.14.1", "a", sum(ok)); err != nil {
@@ -216,6 +235,16 @@ func TestNewLimits(t *testing.T) {
 	r := New("topictree/1")
 	if r.Base != DefaultBase || r.UserAgent != "topictree/1" || r.Client == nil || r.Client.CheckRedirect == nil {
 		t.Fatalf("New = %+v", r)
+	}
+	if r.Client.Timeout != fileTimeout {
+		t.Errorf("Client.Timeout = %v; want %v", r.Client.Timeout, fileTimeout)
+	}
+	tr, ok := r.Client.Transport.(*http.Transport)
+	if !ok || tr.TLSClientConfig == nil {
+		t.Fatalf("Client.Transport is %T without a TLS config", r.Client.Transport)
+	}
+	if tr.TLSClientConfig.MinVersion != tls.VersionTLS12 {
+		t.Errorf("MinVersion = %#x; want TLS 1.2 (%#x)", tr.TLSClientConfig.MinVersion, tls.VersionTLS12)
 	}
 }
 
@@ -263,7 +292,7 @@ func TestLeftovers(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "topictree")
 	for _, n := range []string{"topictree", ".topictree.new-123", ".topictree.new.4567", ".other.new-1", "topictree.new-1", ".topictree.old"} {
-		os.WriteFile(filepath.Join(dir, n), nil, 0o644)
+		mustWrite(t, filepath.Join(dir, n), nil, 0o644)
 	}
 	got := Leftovers(target)
 	want := []string{filepath.Join(dir, ".topictree.new-123"), filepath.Join(dir, ".topictree.new.4567")}
@@ -278,7 +307,7 @@ func TestLeftovers(t *testing.T) {
 func TestSwap(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "topictree")
-	os.WriteFile(target, []byte("old"), 0o755)
+	mustWrite(t, target, []byte("old"), 0o755)
 	staged, err := Stage(target, []byte("new"))
 	if err != nil {
 		t.Fatal(err)
@@ -305,7 +334,7 @@ func TestSwap(t *testing.T) {
 func TestSwapMissingStagedKeepsTarget(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "topictree")
-	os.WriteFile(target, []byte("old"), 0o755)
+	mustWrite(t, target, []byte("old"), 0o755)
 	if _, err := Swap(filepath.Join(dir, "nothing"), target); err == nil {
 		t.Fatal("Swap of a missing file succeeded")
 	}
@@ -326,20 +355,49 @@ func TestIsOldProgram(t *testing.T) {
 	dir := t.TempDir()
 	old := filepath.Join(dir, "topictree.old")
 	mine := filepath.Join(dir, "mine.old")
-	os.WriteFile(old, []byte("xx "+ProgramMarker+" yy"), 0o755)
-	os.WriteFile(mine, []byte("my own notes"), 0o644)
+	mustWrite(t, old, []byte("xx "+ProgramMarker+" yy"), 0o755)
+	mustWrite(t, mine, []byte("my own notes"), 0o644)
 	os.Mkdir(filepath.Join(dir, "folder.old"), 0o755)
-	if !isOldProgram(old) {
+	if !IsOldProgram(old) {
 		t.Error("a file with the marker is not an old program")
 	}
 	for _, p := range []string{mine, filepath.Join(dir, "folder.old"), filepath.Join(dir, "missing.old")} {
-		if isOldProgram(p) {
+		if IsOldProgram(p) {
 			t.Errorf("%s is taken for an old program", p)
 		}
 	}
 	link := filepath.Join(dir, "link.old")
-	if os.Symlink(old, link) == nil && isOldProgram(link) {
+	if os.Symlink(old, link) == nil && IsOldProgram(link) {
 		t.Error("a link to an old program is taken for one")
+	}
+}
+
+// A file over the size cap is not read; one at the cap is, also when the
+// marker is the last text in it.
+func TestIsOldProgramSizeCap(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "big")
+	if err := os.WriteFile(f, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(f, maxProgram); err != nil {
+		t.Fatal(err)
+	}
+	h, err := os.OpenFile(f, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.WriteAt([]byte(ProgramMarker), maxProgram-int64(len(ProgramMarker))); err != nil {
+		t.Fatal(err)
+	}
+	h.Close()
+	if !IsOldProgram(f) {
+		t.Error("a file at the cap, the marker at its end, is not read")
+	}
+	if err := os.Truncate(f, maxProgram+1); err != nil {
+		t.Fatal(err)
+	}
+	if IsOldProgram(f) {
+		t.Error("a file over the cap is taken for an old program")
 	}
 }
 

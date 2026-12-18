@@ -369,8 +369,6 @@ func TestUpgradeInsideUserCommandRefused(t *testing.T) {
 	b.unchanged(t)
 }
 
-// blockerStore makes a store folder init could have set up, saved as name,
-// whose store main branch is pushed: origin/main is its HEAD.
 // A proposals folder that cannot be read is not zero proposals: the store is
 // named, with the word unknown, and the upgrade stops (--force goes on).
 func TestUpgradeBlockersUnreadableProposals(t *testing.T) {
@@ -378,7 +376,7 @@ func TestUpgradeBlockersUnreadableProposals(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root reads a folder of mode 000")
 	}
-	newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
 	dir := blockerStore(t, "locked")
 	props := filepath.Join(dir, ".git", "topictree", "proposals")
 	putTestFile(t, filepath.Join(props, "p0123ab"), "x\n")
@@ -399,8 +397,20 @@ func TestUpgradeBlockersUnreadableProposals(t *testing.T) {
 	if code != 1 || !strings.Contains(out, "store locked (") || !strings.Contains(out, "proposals waiting: unknown (") {
 		t.Errorf("upgrade gave %d %q", code, out)
 	}
+	if b.rel.served() != 0 {
+		t.Error("a blocked upgrade downloaded")
+	}
+	out, _, code, _ = upgradeCall(t, "upgrade", "--force")
+	if code != 0 || !b.holds(t, b.rel.assets["0.14.1"]) {
+		t.Fatalf("upgrade --force past an unknown gave %d %q", code, out)
+	}
+	if !strings.Contains(out, "store locked (") || !strings.Contains(out, "proposals waiting: unknown (") {
+		t.Errorf("upgrade --force did not say what it went past: %q", out)
+	}
 }
 
+// blockerStore makes a store folder init could have set up, saved as name,
+// whose store main branch is pushed: origin/main is its HEAD.
 func blockerStore(t *testing.T, name string) string {
 	t.Helper()
 	parent := t.TempDir()
@@ -1530,6 +1540,18 @@ func TestRollbackSwapFails(t *testing.T) {
 	if len(backupFolders(backupParent())) != 1 || !exists(filepath.Join(backupParent(), "config-before-downgrade")) {
 		t.Errorf("no backup before the rollback: %v", backupFolders(backupParent()))
 	}
+}
+
+// A value of TT_TEST_UPGRADE_SWAP_FAIL the hook does not know fails the
+// upgrade and leaves the program as it was; it never does the real swap.
+func TestUpgradeSwapFailUnknownValue(t *testing.T) {
+	b, _, _ := rollbackBench(t, "0.14.1", "0.14.2")
+	t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "no-such-value")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.14.2")
+	if code != 1 || !strings.Contains(out, "TT_TEST_UPGRADE_SWAP_FAIL") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	b.unchanged(t)
 }
 
 // When the swap fails after the old program was moved aside and it cannot be

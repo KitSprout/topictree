@@ -83,6 +83,7 @@ func TestVersionLineReadable(t *testing.T) {
 // git sets repository variables for its own hooks, so a hook call keeps every
 // one of gitrun.RepoEnv; any other call drops them before it does anything.
 func TestHookKeepsRepoEnvOthersDropIt(t *testing.T) {
+	isolateConfig(t)
 	setAll := func() {
 		for _, k := range gitrun.RepoEnv {
 			t.Setenv(k, "/no/such/place")
