@@ -179,9 +179,9 @@ Catalog.pointers:
     rec-ref-kind
 Catalog.printFindText:
     No items.
+        
     \n
      \t
-        
 Catalog.readPage:
     rule-plain
     page-too-large
