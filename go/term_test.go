@@ -565,6 +565,18 @@ func TestTermFitRowOffTerminal(t *testing.T) {
 			t.Errorf("fitRow(%q,%q,%q) = %q, want %q", c.free, c.marks, c.id, got, c.want)
 		}
 	}
+	// A padded prefix keeps its padding before the marks when the free text is
+	// empty, and the free text keeps its own trailing spaces.
+	for _, c := range []struct{ prefix, free, marks, id, want string }{
+		{"p     ", "", "[m]", "id", "p     [m]  id"},
+		{"p     ", "", "", "id", "p     id"},
+		{"p     ", "t ", "[m]", "id", "p     t   [m]  id"},
+	} {
+		got, _ := layout{}.fitRow(rowParts{prefix: c.prefix, free: c.free}, c.marks, c.id, "  ")
+		if len(got) != 1 || got[0] != c.want {
+			t.Errorf("fitRow(%q,%q,%q,%q) = %q, want %q", c.prefix, c.free, c.marks, c.id, got, c.want)
+		}
+	}
 	// The plain line is what columns gives for the same fields.
 	rows := [][]string{{"home", "decision", "title"}, {"x", "y", "z"}}
 	for i, p := range columnsParts(rows) {

@@ -371,8 +371,7 @@ func joinGap(parts ...string) string {
 // titleCut says the free text was cut.
 func (l layout) fitRow(p rowParts, marks, id, next string) (lines []string, titleCut bool) {
 	plain := func(prefix, free, marks, id string) string {
-		head := strings.TrimRight(prefix+free, " ")
-		return strings.TrimRight(joinGap(head, marks, id), " ")
+		return strings.TrimRight(prefix+joinGap(free, marks, id), " ")
 	}
 	if !l.on {
 		return []string{plain(p.prefix, p.free, marks, id)}, false
