@@ -3740,6 +3740,8 @@ collectSkillStatus:
     Claude Code: skills differ from the store files or this binary; run topictree setup claude.
 columns:
      
+columnsParts:
+     
       
 commandBool:
     !!bool
@@ -6822,6 +6824,8 @@ ixView.keeper:
 jobName:
     TOPICTREE_JOB
     TOPICTREE_JOB: '%s' is not a job's name: %s. Nothing written.
+joinGap:
+      
 joinList:
     , 
 joinWords:
@@ -7004,6 +7008,10 @@ launch.programBase:
 launchSetsPath:
     =
     PATH
+layout.fitRow:
+     
+    \t
+      
 layout.heading:
     \x1b[1m
     \x1b[0m
