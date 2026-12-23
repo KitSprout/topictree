@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -658,4 +659,101 @@ func TestProposalSaysWhatConfirmCovers(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A status shown later says what confirming covers when the proposal's own
+// call would have said it: a repository command whose current definition is the
+// one proposed, without ask: true.
+func TestProposalStatusSaysWhatConfirmCovers(t *testing.T) {
+	const plainEntry = "plain:\n  about: Plain\n  sh: echo run >> ran\n"
+	covers := strings.TrimPrefix(commandConfirmCovers("plain", false), "topictree: ")
+	propose := func(t *testing.T, store, word string) string {
+		t.Helper()
+		t.Setenv("TT_COMMAND_PROPOSAL_PATH", "/bin:/usr/bin")
+		_, errOut, code := commandProposalResult(t, commandProposalCall(t, store, "preview-job", "", "", word, "arg"))
+		first, _, _ := strings.Cut(errOut, "\n")
+		id, ok := strings.CutPrefix(first, "topictree: proposed ")
+		if code != 1 || !ok {
+			t.Fatalf("expected a proposal, got exit %d, stderr %q", code, errOut)
+		}
+		return id
+	}
+	// The line stands between the proposal's own lines and the confirm line.
+	status := func(t *testing.T, store, id string) string {
+		t.Helper()
+		out, errOut, code := runTestCommandProposal(t, store, "status", id)
+		if code != 0 {
+			t.Fatalf("status exited %d: %s%s", code, out, errOut)
+		}
+		return out
+	}
+	t.Run("without ask", func(t *testing.T) {
+		store := commandProposalStore(t, plainEntry)
+		id := propose(t, store, "plain")
+		out := status(t, store, id)
+		if got := strings.Count(out, covers+"\n"); got != 1 || !strings.Contains(out, "\n"+covers+"\ntopictree confirm "+id+" '") {
+			t.Fatalf("the sentence should stand once, directly before the confirm line: %q", out)
+		}
+	})
+	t.Run("with ask", func(t *testing.T) {
+		store := commandProposalStore(t, commandProposalEntry)
+		id := propose(t, store, "preview")
+		if out := status(t, store, id); strings.Contains(out, "confirming") {
+			t.Fatalf("ask: true should print no such line: %q", out)
+		}
+	})
+	t.Run("definition changed", func(t *testing.T) {
+		store := commandProposalStore(t, plainEntry)
+		id := propose(t, store, "plain")
+		changed := strings.Replace(plainEntry, "Plain", "Changed", 1)
+		writeCommandTestFile(t, filepath.Join(store, defaultCommandsFile), changed)
+		writeCommandTestFile(t, filepath.Join(store, ".git", "test-head"), changed)
+		if out := status(t, store, id); strings.Contains(out, "confirming") || !strings.Contains(out, "topictree confirm "+id+" '") {
+			t.Fatalf("a changed definition should print no such line: %q", out)
+		}
+	})
+	t.Run("definitions unreadable", func(t *testing.T) {
+		store := commandProposalStore(t, plainEntry)
+		id := propose(t, store, "plain")
+		writeCommandTestFile(t, filepath.Join(store, ".git", "test-head"), "plain: [\n")
+		if out := status(t, store, id); strings.Contains(out, "confirming") || !strings.Contains(out, "topictree confirm "+id+" '") {
+			t.Fatalf("unreadable definitions should print no such line: %q", out)
+		}
+	})
+	t.Run("local command", func(t *testing.T) {
+		// A local command has the same digest rule but no source of "repository".
+		const mine = "mine:\n  about: Mine\n  sh: echo run\n"
+		root := commandTestStore(t, map[string]string{defaultCommandsFile: plainEntry}, nil)
+		t.Chdir(root)
+		writeCommandTestFile(t, localCommandsFile(), mine)
+		set := loadCommands(true)
+		for word, want := range map[string]string{"plain": covers, "mine": ""} {
+			c := set.Cmds[word]
+			if c == nil {
+				t.Fatalf("%s is not defined: %+v", word, set)
+			}
+			digest := commandEntryDigest(c)
+			p := &commandProposal{Word: word, Entry: hex.EncodeToString(digest[:])}
+			if got := statusConfirmCovers(p); got != want {
+				t.Errorf("%s (%s): got %q, want %q", word, c.Source, got, want)
+			}
+		}
+	})
+	t.Run("old format", func(t *testing.T) {
+		store := commandProposalStore(t, plainEntry)
+		id := propose(t, store, "plain")
+		s := &State{gitDir: filepath.Join(store, ".git")}
+		p := s.loadCommandProposal(id)
+		if p == nil {
+			t.Fatalf("proposal %s was not saved", id)
+		}
+		p.Format = commandProposalFormat - 1
+		if err := s.saveCommandProposal(p); err != nil {
+			t.Fatal(err)
+		}
+		out := status(t, store, id)
+		if strings.Contains(out, "confirming") || !strings.Contains(out, fmt.Sprintf(oldCommandProposal, id)) {
+			t.Fatalf("an old-format proposal should print today's sentence only: %q", out)
+		}
+	})
 }

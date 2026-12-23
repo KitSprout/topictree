@@ -11344,6 +11344,9 @@ stateRule:
     an outside party, a result or an event -> monitoring; the user said not now -> deferred; otherwise -> todo.
 stateRuleDeferred:
     Dropped for a stated time ("not this year") is deferred, not dropped.
+statusConfirmCovers:
+    repository
+    topictree: 
 statusJSONDetails:
     json:"store_folder"
     json:"store_folder_from"
