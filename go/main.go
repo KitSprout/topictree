@@ -471,8 +471,9 @@ func (r *statusReport) statusHeading(group statusGroup, details []string, format
 func (r *statusReport) print(w io.Writer) {
 	l := layoutOf(w)
 	for kind, entries := range r.lines {
-		// Before a store is selected, an upgrade can wait even when setup
-		// stops. In that case there is no store verdict to print.
+		// Before a store is selected, an upgrade, or Claude Code's permission
+		// entries, can wait even when setup stops. In that case there is no
+		// store verdict to print.
 		if statusKind(kind) == statusWaiting && len(entries) == 0 && len(r.lines[statusAlways]) > 0 {
 			fmt.Fprintln(w, nothingWaits)
 		}
@@ -537,7 +538,8 @@ func cmdStatus(args []string) {
 	}
 	var report statusReport
 	defer report.print(std.say)
-	// The machine's proposal is also shown if store setup stops.
+	// The machine's upgrade proposal and the line on Claude Code's permission
+	// entries are also shown if store setup stops.
 	upgradeWaitingNote(&report)
 	claudeWaitingNote(&report)
 	st.setup()
