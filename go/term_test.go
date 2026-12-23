@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -703,8 +704,8 @@ func TestTermFitRowBoundary(t *testing.T) {
 }
 
 func TestTermFitRowEmptyParts(t *testing.T) {
-	// Empty free and a tail wider than the line: the marks join the text,
-	// and the id stays whole on its own line.
+	// Empty free and a tail wider than the line: the id stays whole on its own
+	// line.
 	id0 := "20261122-080000-nas-0006"
 	next0 := "    "
 	own := cutCells(next0 + "[todo]  " + id0) // the least limit at which the tail has its own line
@@ -757,93 +758,67 @@ func TestTermFitRowEmptyParts(t *testing.T) {
 	}
 }
 
-func TestTermFitRowMarksTooWide(t *testing.T) {
-	prefix := "home  "
-	free := strings.Repeat("title ", 10)
-	marks := "[review 2026-11-15, due, replaced, closed]"
-	id := "20261122-080000-nas-0006"
-	next := "    "
-	lim := cutCells(next+marks+"  "+id) - 1 // marks and id do not fit on a line of their own
-	got, cutDone := termOn(lim).fitRow(rowParts{prefix: prefix, free: free}, marks, id, next)
-	if termMax(got) > lim {
-		t.Errorf("a line is wider than %d: %q", lim, got)
-	}
-	if !strings.HasSuffix(got[len(got)-1], id) {
-		t.Errorf("the id is not whole at the end: %q", got)
-	}
-	if !cutDone {
-		t.Errorf("the title and marks were cut but titleCut is false: %q", got)
-	}
-	// A short title: the marks show in the cut text, after the title.
-	const room = 20 // the room the text gets once only the id is kept
-	lim2 := cutCells(prefix) + 2 + cutCells(id) + room
-	if lim2 >= cutCells(next+marks+"  "+id) {
-		t.Fatalf("the limit %d would let the marks have their own line", lim2)
-	}
-	got, cutDone = termOn(lim2).fitRow(rowParts{prefix: prefix, free: "t"}, marks, id, next)
-	text, _ := cut("t  "+marks, room)
-	if len(got) != 1 || got[0] != prefix+text+"  "+id || cutDone || !strings.Contains(got[0], "[rev") {
-		t.Errorf("marks not in the cut text: %q %v, want %q and the title whole", got, cutDone, prefix+text+"  "+id)
-	}
-	// Wide enough for the id and some of the marks: still no cut id.
-	for w := cutCells(next+id) + 1; w <= lim+1; w++ {
-		got, _ := termOn(w).fitRow(rowParts{prefix: prefix, free: free}, marks, id, next)
-		if !strings.HasSuffix(got[len(got)-1], id) {
-			t.Errorf("width %d: id not whole: %q", w, got)
-		}
-		for _, s := range got {
-			if cutCells(s) > w && s != next+id { // w is the limit here
-				t.Errorf("width %d: %q too wide", w, s)
-			}
-		}
-	}
-}
-
-// TestTermFitRowMarksJoinTitleCut: when the marks join the text that may be
-// cut, titleCut says whether the title itself was cut, not the marks.
-func TestTermFitRowMarksJoinTitleCut(t *testing.T) {
-	prefix := "home  "
-	marks := "[newer than the page]"
-	id := "20261122-080000-nas-0006"
-	next := "    "
-	own := cutCells(next + marks + "  " + id) // the marks and id need this limit on a line of their own
-	// The limit that leaves the text n cells once only the id is kept.
-	withRoom := func(n int) int { return cutCells(prefix) + 2 + cutCells(id) + n }
+// Marks and an id too wide for one line: the marks stay beside a title when
+// both fit whole, else they go above the id, as many to a line as fit.
+func TestTermFitRowMarksAboveID(t *testing.T) {
+	prefix, next := "  2026-11-21  ", "      "
+	owner, recheck, state := "[owner: owner]", "[recheck 2026-12-01, due]", "[monitoring]"
+	newer, spaced, wide := "[newer than the page]", "[owner: a    b]", "[owner: a—b]"
+	id := "20261121-090000-nas-0002"
+	title := "Service the boiler every autumn."
+	three := joinGap(owner, recheck, state)
 	for _, tc := range []struct {
-		name  string
-		title string
-		lim   int
-		cut   bool
+		name, title, marks string
+		lim                int
+		want               []string
+		cut                bool
 	}{
-		{"whole, on the line", "Short title", withRoom(cutCells("Short title") + 7), false},
-		{"cut, on the line", strings.TrimSpace(strings.Repeat("title ", 6)), withRoom(minTitleCells + 2), true},
-		// Under minTitleCells the text goes on a line with the prefix alone.
-		{"whole, second line", "Short", cutCells(prefix+"Short  "+marks) - 6, false},
-		{"cut, second line", strings.TrimSpace(strings.Repeat("title ", 8)), withRoom(minTitleCells - 2), true},
+		{"beside a title when both fit", "Use DHCP.", newer, cutCells(prefix + "Use DHCP.  " + newer),
+			[]string{prefix + "Use DHCP.  " + newer, next + id}, false},
+		{"one cell less", "Use DHCP.", newer, cutCells(prefix+"Use DHCP.  "+newer) - 1,
+			[]string{prefix + "Use DHCP.", next + newer, next + id}, false},
+		{"an Ambiguous character counts 2 beside the title", "Use — now.", newer, cutCells(prefix+"Use — now.  "+newer) - 1,
+			[]string{prefix + "Use — now.", next + newer, next + id}, false},
+		{"three marks on one line", title, three, cutCells(next + three),
+			[]string{prefix + title, next + three, next + id}, false},
+		{"three marks on two lines", title, three, cutCells(next+three) - 1,
+			[]string{prefix + title, next + owner + "  " + recheck, next + state, next + id}, false},
+		{"an Ambiguous character counts 2 among the marks", "Use DHCP.", wide + "  " + recheck, cutCells(next+wide+"  "+recheck) - 1,
+			[]string{prefix + "Use DHCP.", next + wide, next + recheck, next + id}, false},
+		{"no title, the mark beside the date", "", newer, cutCells(prefix + newer),
+			[]string{prefix + newer, next + id}, false},
+		{"no title", "", three, cutCells(prefix+three) - 1,
+			[]string{strings.TrimRight(prefix, " "), next + three, next + id}, false},
+		{"a title wider than the window", title, newer, cutCells(prefix+title) - 2,
+			[]string{prefix + title[:len(title)-5] + "...", next + newer, next + id}, true},
+		{"a mark cut, the title whole", "Use DHCP.", newer, cutCells(next+newer) - 1,
+			[]string{prefix + "Use DHCP.", next + newer[:len(newer)-4] + "...", next + id}, false},
+		{"a mark that holds several spaces", title, spaced + "  " + recheck, cutCells(next+spaced+"  "+recheck) - 1,
+			[]string{prefix + title, next + spaced, next + recheck, next + id}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			lim := tc.lim
-			if lim >= own || lim-cutCells(prefix)-2-cutCells(marks+"  "+id) >= minTitleCells {
-				t.Fatalf("test setup: limit %d does not make the marks join the text", lim)
-			}
-			avail := lim - cutCells(prefix) - 2 - cutCells(id) // the cells the text gets, before its cut
-			if avail < minTitleCells {
-				avail = lim - cutCells(prefix)
-			}
-			if tc.cut != (cutCells(tc.title) > avail-3) {
-				t.Fatalf("test setup: title of %d cells, %d cells for the text", cutCells(tc.title), avail)
-			}
-			got, titleCut := termOn(lim).fitRow(rowParts{prefix: prefix, free: tc.title}, marks, id, next)
-			if titleCut != tc.cut {
-				t.Errorf("titleCut = %v, want %v: %q", titleCut, tc.cut, got)
-			}
-			if !strings.HasSuffix(got[len(got)-1], id) {
-				t.Errorf("the id is not whole at the end: %q", got)
-			}
-			if tc.cut != !strings.HasPrefix(got[0], prefix+tc.title+"  ") {
-				t.Errorf("the lines do not agree with titleCut %v: %q", tc.cut, got)
+			got, cutDone := termOn(tc.lim).fitRow(rowParts{prefix: prefix, free: tc.title}, tc.marks, id, next)
+			if !slices.Equal(got, tc.want) || cutDone != tc.cut {
+				t.Errorf("limit %d: %q %v, want %q %v", tc.lim, got, cutDone, tc.want, tc.cut)
 			}
 		})
+	}
+	// Down to the width of the longest mark every mark and the id are whole;
+	// below it that mark is cut, and no line but the id's is too wide.
+	for lim := cutCells(prefix + title + "  " + three + "  " + id); lim > 0; lim-- {
+		got, cutDone := termOn(lim).fitRow(rowParts{prefix: prefix, free: title}, three, id, next)
+		all := strings.Join(got, "\n")
+		for _, m := range []string{owner, recheck, state} {
+			if cutCells(next+m) <= lim && !strings.Contains(all, m) {
+				t.Errorf("limit %d: %q is not whole in %q", lim, m, got)
+			}
+		}
+		if cutDone == strings.HasPrefix(got[0], prefix+title) {
+			t.Errorf("limit %d: titleCut %v for %q", lim, cutDone, got[0])
+		}
+		if !strings.HasSuffix(all, id) || termMax(got[:len(got)-1]) > lim {
+			t.Errorf("limit %d: %q", lim, got)
+		}
 	}
 }
 

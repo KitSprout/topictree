@@ -7012,6 +7012,8 @@ layout.fitRow:
      
     \t
       
+      [
+    [
 layout.heading:
     \x1b[1m
     \x1b[0m

@@ -208,14 +208,10 @@ func TestLogTerminal(t *testing.T) {
 		if strings.Contains(got, "\x1b") {
 			t.Errorf("terminal log added escapes: %q", got)
 		}
-		// The marks stay where marks and id fit on a line of their own.
-		for _, m := range []struct{ marks, id string }{
-			{"[its closing entry]", "20261110-110000-nas-c001/2026-11-12/1"},
-			{"[removed]", "20261113-150000-nas-e001"},
-			{"[session " + session + "]", noteID},
-		} {
-			if cutCells("    "+m.marks+"  "+m.id) <= width-1 && !strings.Contains(got, m.marks) {
-				t.Errorf("the marks %q are not in %q", m.marks, got)
+		// The marks stay where they fit on a line of their own.
+		for _, mark := range []string{"[its closing entry]", "[removed]", "[session " + session + "]"} {
+			if cutCells("    "+mark) <= width-1 && !strings.Contains(got, mark) {
+				t.Errorf("the mark %q is not in %q", mark, got)
 			}
 		}
 		for _, line := range lines {

@@ -562,8 +562,7 @@ func TestFindTerminal(t *testing.T) {
 					if !strings.Contains(out, tc.id) {
 						t.Errorf("the id %q is not whole in %q", tc.id, out)
 					}
-					// Marks and id too wide for a line of their own: only the id is kept.
-					if fits := cutCells("    "+joinGap(tc.marks, tc.id)) <= width-1; fits && tc.marks != "" && !strings.Contains(out, tc.marks) {
+					if tc.marks != "" && !strings.Contains(out, tc.marks) {
 						t.Errorf("the marks %q are not in %q", tc.marks, out)
 					}
 				}

@@ -663,8 +663,26 @@ func wantNowRow(width int, prefix, title, marks, id, next string) (lines []strin
 		first, c := cut(strings.TrimRight(prefix+title, " "), lim)
 		return []string{first, next + tail}, c
 	}
-	// The marks do not fit with the id: they join the text, the id stays whole.
-	return wantNowRow(width, prefix, title+"  "+marks, "", id, next)
+	// The marks do not fit with the id: they stay beside a title where both fit
+	// whole, else they go above the id.
+	if row := prefix + joinGap(title, marks); cutCells(row) <= lim {
+		return []string{row, next + id}, false
+	}
+	lines, titleCut = wantNowRow(width, prefix, title, "", strings.Repeat("i", width), next)
+	return append(append(lines[:1], wantMarkLines(lim, marks, next)...), next+id), titleCut
+}
+
+// wantMarkLines are the lines of marks above an id: as many to a line as fit.
+func wantMarkLines(lim int, marks, next string) (lines []string) {
+	for _, m := range strings.Split(marks, "  ") {
+		m, _ = cut(next+m, lim)
+		if n := len(lines) - 1; n >= 0 && cutCells(lines[n]+"  "+strings.TrimPrefix(m, next)) <= lim {
+			lines[n] += "  " + strings.TrimPrefix(m, next)
+			continue
+		}
+		lines = append(lines, m)
+	}
+	return lines
 }
 
 func checkNowTerminal(t *testing.T, heading, titlePrefix, next, detail string, detailOnlyWhenCut bool, render func(io.Writer)) {
@@ -734,7 +752,7 @@ func nowTestRow(n int, title string) nowRow {
 
 // TestNowTerminalRows: a row keeps its marks and its id at every depth, at
 // the widths around the switch to two lines, and a row whose marks and id do
-// not fit on a line of their own keeps only its id whole.
+// not fit on one line has the marks above the id.
 func TestNowTerminalRows(t *testing.T) {
 	old := streams
 	t.Cleanup(func() { streams = old })
@@ -795,9 +813,8 @@ func TestNowTerminalRows(t *testing.T) {
 			})
 		}
 	}
-	// A row with three marks wide enough that marks and id do not fit on a
-	// line of their own: at width 60 the first line holds the title and the
-	// marks, the second the id alone.
+	// A row with three marks wide enough that marks and id do not fit on one
+	// line: at width 60 the id is alone on the last.
 	var out bytes.Buffer
 	streams = []stream{{w: &out, l: layout{on: true, width: 60}}}
 	renderNowListText(&out, view)
@@ -856,10 +873,10 @@ func TestNowTerminalStatement(t *testing.T) {
 	}
 }
 
-// TestNowTerminalStatementMarksCut: when the marks and id are too wide for a
-// line of their own, the marks join the text that may be cut. The statement
-// line follows only a title that was cut, not one whose marks were cut.
-func TestNowTerminalStatementMarksCut(t *testing.T) {
+// TestNowTerminalStatementMarksAbove: when the marks and id are too wide for
+// one line, the statement line still follows only a title that was cut, and the
+// mark is whole.
+func TestNowTerminalStatementMarksAbove(t *testing.T) {
 	old := streams
 	t.Cleanup(func() { streams = old })
 	prefix := "  2026-11-20  "
@@ -886,13 +903,16 @@ func TestNowTerminalStatementMarksCut(t *testing.T) {
 	} {
 		row := nowTestRow(1, tc.title)
 		tail := marks + "  " + row.ID
-		// A width where the marks and id have no line of their own and the
-		// text, marks included, is cut on the line of the prefix.
+		// A width where the mark and id do not fit on one line, nor the title
+		// and the mark on the first.
 		width := cutCells(prefix+"A deci  "+marks) - 6 + 1
 		if cutCells(next+tail) <= width-1 || width-1-cutCells(prefix)-2-cutCells(tail) >= minTitleCells || cutCells(prefix+row.Title+"  "+marks) <= width-1 {
 			t.Fatalf("%s: test setup at width %d", tc.name, width)
 		}
 		got := render(width, row)
+		if !strings.Contains(got, "\n"+next+marks+"\n"+next+row.ID+"\n") {
+			t.Errorf("%s at width %d: the mark is not whole above the id: %q", tc.name, width, got)
+		}
 		if has := strings.Contains(got, "\n"+next+row.Title+"\n"); has != tc.cut {
 			t.Errorf("%s at width %d: statement line present %v, want %v: %q", tc.name, width, has, tc.cut, got)
 		}

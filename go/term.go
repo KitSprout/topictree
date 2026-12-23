@@ -360,16 +360,16 @@ func joinGap(parts ...string) string {
 	return strings.Join(kept, "  ")
 }
 
-// fitRow fits a row of prefix, free text, marks and id. Off a terminal it is
-// the plain line. On a terminal a line that is too wide keeps its marks and
-// its id: the free text is cut to the room left when that is at least
-// minTitleCells, else the marks and id go on a line of their own after next
-// (the indent of that line), the free text keeping the whole width. When the
-// marks and id together would not fit on that line, the marks join the free
-// text and only the id is kept whole; an id wider than the window is printed
-// whole and left to the terminal. The lines have no trailing newline;
-// titleCut says the free text the caller passed was cut: when the marks have
-// joined it, a cut that falls only in the marks does not count.
+// fitRow fits a row of prefix, free text, marks (each in brackets, two spaces
+// apart) and id. Off a terminal it is the plain line. On a terminal a line that
+// is too wide keeps its marks and its id: the free text is cut to the room left
+// when that is at least minTitleCells, else the marks and id go on a line of
+// their own after next (the indent of that line), the free text keeping the
+// whole width. When the marks and id together would not fit on that line, the
+// marks stay beside the free text if both fit whole, else they go above the id.
+// Only a mark too wide for a line of its own, after next, is cut; an id wider
+// than the window is printed whole and left to the terminal. The lines have no
+// trailing newline; titleCut says the free text was cut, not a mark.
 func (l layout) fitRow(p rowParts, marks, id, next string) (lines []string, titleCut bool) {
 	plain := func(prefix, free, marks, id string) string {
 		return strings.TrimRight(prefix+joinGap(free, marks, id), " ")
@@ -404,11 +404,28 @@ func (l layout) fitRow(p rowParts, marks, id, next string) (lines []string, titl
 		first, cutDone := cut(head, lim)
 		return []string{first, next + tail}, cutDone
 	}
-	// The marks and id are too wide for a line of their own: the marks go
-	// back into the text that may be cut, and the id is kept whole.
-	lines, cutDone := l.fitRow(rowParts{prefix: prefix, free: joinGap(free, marks)}, "", id, next)
-	if cutDone && free != "" && len(lines[0]) > len(prefix+free) && strings.HasPrefix(lines[0], prefix+free) {
-		cutDone = false // only the marks were cut: the title is whole
+	// The marks and id are too wide for one line: the marks stay beside the
+	// title where both fit whole, else go above the id, as many to a line as fit.
+	if line = plain(prefix, free, marks, ""); cutCells(line) <= lim {
+		return []string{line, next + id}, false
 	}
-	return lines, cutDone
+	line, titleCut = cut(strings.TrimRight(prefix+free, " "), lim)
+	if line != "" {
+		lines = append(lines, line)
+	}
+	line = ""
+	for i, mark := range strings.Split(marks, "  [") {
+		if i > 0 {
+			mark = "[" + mark
+		}
+		if line != "" && cutCells(next+line+"  "+mark) > lim {
+			lines, line = append(lines, l.mainLine(next+line)), ""
+		}
+		line = joinGap(line, mark)
+	}
+	lines = append(lines, l.mainLine(next+line))
+	if id != "" {
+		lines = append(lines, next+id)
+	}
+	return lines, titleCut
 }
