@@ -261,3 +261,100 @@ func TestStatusClaudeSecondProgramCopy(t *testing.T) {
 		t.Errorf("status exit %d, want the line:\n%s%s", code, out, errOut)
 	}
 }
+
+// statusJSONKeys runs status --json and returns the document's members as written.
+func (c *claudeStatusMachine) statusJSONKeys() map[string]string {
+	c.t.Helper()
+	out, errOut, code := c.status("--json")
+	if code != 0 {
+		c.t.Fatalf("status --json gave %d:\n%s%s", code, out, errOut)
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		c.t.Fatalf("status --json is not JSON: %v\n%s", err, out)
+	}
+	m := map[string]string{}
+	for k, v := range doc {
+		m[k] = string(v)
+	}
+	return m
+}
+
+func TestStatusJSONClaudeEntriesMissing(t *testing.T) {
+	c := newClaudeStatusMachine(t)
+	full, err := os.ReadFile(c.settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := func(t *testing.T, value string) {
+		t.Helper()
+		if got := c.statusJSONKeys()["claude_entries_missing"]; got != value {
+			t.Errorf("claude_entries_missing = %s, want %s", got, value)
+		}
+	}
+	put := func(s string) {
+		t.Helper()
+		os.Chmod(c.settings, 0o644)
+		if err := os.RemoveAll(c.settings); err != nil {
+			t.Fatal(err)
+		}
+		putUsageFile(t, c.settings, s)
+	}
+	t.Run("full file", func(t *testing.T) { want(t, "0") })
+	t.Run("the confirm ask taken out", func(t *testing.T) {
+		defer put(string(full))
+		c.drop("ask", "topictree confirm")
+		want(t, "1")
+	})
+	t.Run("no entry of TopicTree", func(t *testing.T) {
+		defer put(string(full))
+		put("{}")
+		want(t, "null")
+	})
+	t.Run("not JSON", func(t *testing.T) {
+		defer put(string(full))
+		put(`{"permissions": {"allow": [`)
+		want(t, "null")
+	})
+	t.Run("no Claude Code folder", func(t *testing.T) {
+		defer put(string(full))
+		if err := os.RemoveAll(filepath.Dir(c.settings)); err != nil {
+			t.Fatal(err)
+		}
+		want(t, "null")
+	})
+}
+
+func TestStatusJSONUpgradeProposal(t *testing.T) {
+	c := newClaudeStatusMachine(t)
+	dir := filepath.Join(c.configDir(), "proposals")
+	const sum = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	body := "made 2026-11-27T09:30:00\nfrom 1.0.0\nto 1.0.1\nsha256 " + sum + "\n"
+	want := func(t *testing.T, value string) {
+		t.Helper()
+		doc := c.statusJSONKeys()
+		if got := doc["upgrade_proposal"]; got != value {
+			t.Errorf("upgrade_proposal = %s, want %s", got, value)
+		}
+		if got := doc["proposals"]; got != "[]" {
+			t.Errorf("proposals = %s, want []", got)
+		}
+	}
+	t.Run("none", func(t *testing.T) { want(t, "null") })
+	t.Run("a proposal waits, stale as it is", func(t *testing.T) {
+		putUsageFile(t, filepath.Join(dir, "u123456abcdef"), body)
+		defer os.RemoveAll(dir)
+		want(t, `"u123456abcdef"`)
+	})
+	t.Run("an unreadable file beside a readable one", func(t *testing.T) {
+		putUsageFile(t, filepath.Join(dir, "u123456abcdef"), body)
+		putUsageFile(t, filepath.Join(dir, "u0000000000aa"), "nonsense\n")
+		defer os.RemoveAll(dir)
+		want(t, `"u123456abcdef"`)
+	})
+	t.Run("only an unreadable file", func(t *testing.T) {
+		putUsageFile(t, filepath.Join(dir, "u0000000000aa"), "nonsense\n")
+		defer os.RemoveAll(dir)
+		want(t, "null")
+	})
+}

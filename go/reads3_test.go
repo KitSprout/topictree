@@ -53,6 +53,7 @@ func TestStatusJSONKeys(t *testing.T) {
 				{"store_folder", dir}, {"store_folder_from", storeDirEnv}, {"host", nil}, {"store_name", ""},
 				{"other_stores", empty}, {"remote", false}, {"confirm_commands", "on"}, {"usage_log", "off"},
 				{"files_not_checked_in", empty}, {"proposals", empty}, {"pr_branches", empty}, {"worktrees", 0}, {"credential", nil},
+				{"upgrade_proposal", nil}, {"claude_entries_missing", nil},
 			}
 			if populated {
 				st.host = "nas"
@@ -78,6 +79,7 @@ func TestStatusJSONKeys(t *testing.T) {
 					{"other_stores", []string{"other"}}, {"remote", true}, {"confirm_commands", "off"}, {"usage_log", "on"},
 					{"files_not_checked_in", []string{"draft note.md"}}, {"proposals", []string{"p123abc"}},
 					{"pr_branches", []string{"topictree/" + prID}}, {"worktrees", 1}, {"credential", "in_use"},
+					{"upgrade_proposal", nil}, {"claude_entries_missing", nil},
 				}
 			}
 			want = append(want, more...)
@@ -107,7 +109,11 @@ func TestStatusJSONKeys(t *testing.T) {
 			check()
 			if populated {
 				m.git("-C", dir, "config", "--unset", "core.sshCommand")
-				want[len(want)-1].value = "not_in_use"
+				for i := range want {
+					if want[i].key == "credential" {
+						want[i].value = "not_in_use"
+					}
+				}
 				check()
 			}
 		})

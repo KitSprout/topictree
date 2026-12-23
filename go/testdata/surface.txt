@@ -11348,6 +11348,8 @@ statusJSONDetails:
     json:"pr_branches"
     json:"worktrees"
     json:"credential"
+    json:"upgrade_proposal"
+    json:"claude_entries_missing"
     on
     off
     ,%s\n
