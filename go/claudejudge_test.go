@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // claudeFix is a private machine for judgeClaude: a config file with the
@@ -21,6 +22,7 @@ type claudeFix struct {
 
 func newClaudeFix(t *testing.T) *claudeFix {
 	t.Helper()
+	needSymlink(t)
 	isolateConfig(t)
 	f := &claudeFix{copy: filepath.Join(t.TempDir(), "store"), claude: filepath.Join(t.TempDir(), "claude"), links: t.TempDir()}
 	f.settings = filepath.Join(f.claude, "settings.json")
@@ -28,21 +30,17 @@ func newClaudeFix(t *testing.T) *claudeFix {
 	t.Setenv("PATH", f.links)
 	t.Setenv("CLAUDE_CONFIG_DIR", f.claude)
 	writeConfig(t, "[store \"main\"]\nfolder = "+f.copy+"\ncommand = ttm\n")
-	f.link(t, binaryName())
+	f.link(t, "topictree")
 	f.link(t, "tt")
 	f.link(t, "ttm")
 	return f
 }
 
-// link makes a link to the test's program: name is a file name or a word.
+// link makes a link to the test's program under a short command's word.
 func (f *claudeFix) link(t *testing.T, name string) {
 	t.Helper()
-	p := filepath.Join(f.links, name)
-	if name != binaryName() {
-		p = cmdFile(name)
-	}
-	if err := os.Symlink(selfPath(), p); err != nil {
-		t.Skipf("a symbolic link cannot be made here: %v", err)
+	if err := os.Symlink(selfPath(), cmdFile(name)); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -108,14 +106,18 @@ func (f *claudeFix) add(t *testing.T, list string, entry any) {
 	f.write(t, string(out))
 }
 
-// foreignOnPath puts another file named topictree first on PATH.
-func (f *claudeFix) foreignOnPath(t *testing.T) {
-	t.Helper()
-	d := t.TempDir()
-	if err := os.WriteFile(filepath.Join(d, binaryName()), []byte("not the program"), 0o755); err != nil {
-		t.Fatal(err)
+// pinTimes sets the modification time of Claude Code's folder and of the
+// settings file, where each can carry one, to a fixed old time, and gives the
+// paths with that time, so that a write shows afterwards.
+func pinTimes(f *claudeFix) map[string]time.Time {
+	old := time.Date(2001, 2, 3, 4, 5, 6, 0, time.UTC)
+	out := map[string]time.Time{}
+	for _, p := range []string{f.claude, f.settings} {
+		if os.Chtimes(p, old, old) == nil {
+			out[p] = old
+		}
 	}
-	t.Setenv("PATH", d+string(os.PathListSeparator)+f.links)
+	return out
 }
 
 func claudeNames(d string) []string {
@@ -152,6 +154,9 @@ func TestJudgeClaude(t *testing.T) {
 			_ = os.MkdirAll(d, 0o755)
 			_ = os.WriteFile(filepath.Join(d, "VERSION"), []byte("0\n"), 0o644)
 		}, want{present: true, missing: 41, counted: 34}},
+		{"a lone ask sitting in allow", func(t *testing.T, f *claudeFix) {
+			f.only(t, permissionRules{Allow: []string{"Bash(topictree confirm *)"}})
+		}, want{true, false, true, 41, 34}},
 		{"full file", func(t *testing.T, f *claudeFix) { f.full(t) }, want{present: true, entry: true}},
 		{"the confirm ask gone", func(t *testing.T, f *claudeFix) {
 			f.full(t)
@@ -194,12 +199,12 @@ func TestJudgeClaude(t *testing.T) {
 		}, want{true, false, true, 17, 12}},
 		{"foreign topictree on PATH, full file", func(t *testing.T, f *claudeFix) {
 			f.full(t)
-			f.foreignOnPath(t)
+			otherProgramOnPath(t, "topictree")
 		}, want{present: true, entry: true}},
 		{"foreign topictree on PATH, git deny gone", func(t *testing.T, f *claudeFix) {
 			f.full(t)
 			f.without(t, gitDeny(f))
-			f.foreignOnPath(t)
+			otherProgramOnPath(t, "topictree")
 		}, want{true, false, true, 1, 1}},
 		{"no topictree on PATH, only the allow", func(t *testing.T, f *claudeFix) {
 			f.only(t, permissionRules{Allow: []string{"Bash(topictree *)"}})
@@ -211,7 +216,7 @@ func TestJudgeClaude(t *testing.T) {
 			f.full(t)
 			f.without(t, ownDenies()...)
 			f.only(t, permissionRules{Deny: []string{"Edit(//elsewhere/topictree)", "Edit(//elsewhere/tt)", "Edit(//elsewhere/ttm)"}})
-			f.foreignOnPath(t)
+			otherProgramOnPath(t, "topictree")
 		}, want{true, false, true, 3, 0}},
 		{"second copy of the program, topictree on PATH is the running one", func(t *testing.T, f *claudeFix) {
 			f.full(t)
@@ -265,6 +270,7 @@ func TestJudgeClaude(t *testing.T) {
 			f := newClaudeFix(t)
 			r.setup(t, f)
 			before := claudeNames(f.claude)
+			pinned := pinTimes(f)
 			j := judgeClaude(f.copy)
 			got := want{j.present, j.unknown, j.anyEntry, j.missing, j.counted}
 			if got != r.want {
@@ -282,6 +288,11 @@ func TestJudgeClaude(t *testing.T) {
 			}
 			if after := claudeNames(f.claude); !slices.Equal(before, after) {
 				t.Errorf("the Claude Code folder changed: %v, then %v", before, after)
+			}
+			for p, mt := range pinned {
+				if fi, err := os.Stat(p); err == nil && !fi.ModTime().Equal(mt) {
+					t.Errorf("%s was written: modification time %v, was set to %v", p, fi.ModTime(), mt)
+				}
 			}
 			if wantJudged := r.want.present && r.want.entry && !r.want.unknown; j.judged() != wantJudged {
 				t.Errorf("judged() = %v, want %v", j.judged(), wantJudged)

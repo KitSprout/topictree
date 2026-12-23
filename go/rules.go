@@ -228,7 +228,7 @@ func (j claudeJudgement) judged() bool { return j.present && !j.unknown && j.any
 
 // judgeClaude reads Claude Code's settings.json and counts the permission
 // entries of TopicTree's list that it lacks. The list is that of the stores
-// saved and, when copy is not empty, of that store folder; with neither
+// saved and, when copy is not empty, of that store folder; with neither,
 // nothing is judged. The entries that depend on who runs it (the program
 // file's deny, the short commands' links and their asks) are counted only
 // when topictree on PATH is this program; a missing allow never counts. It
