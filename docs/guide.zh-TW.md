@@ -367,7 +367,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 自動同步開啟時，寫入的指令會在寫入前 fetch 並整合遠端，寫入後 push；讀取的指令（`now`、`log`、`find`、`topic list`、`settings`、`check`）在上次 fetch 超過一分鐘時會 fetch，並納入可以快轉的部分；它們從不 commit、push 或刪除。`topictree sync off` 讓這個資料庫資料夾的寫入只留在本機、讀取不連網路，直到執行 `topictree sync`；`topictree sync on` 把自動同步開回來，下一次寫入或 `topictree sync` 會 push 在等待的 commit；這個開關只屬於這個資料庫資料夾。`topictree sync` 會在結果之後說明這次 sync 從遠端 fetch 了幾個 commit（`pushed 1; took in 2 commits`），只有在有 push、重新套用或沒有東西可 push 的 sync fetch 到新的 commit 時才會說明；停下或被拒絕的 sync 不會回報。`topictree status` 顯示在等待的東西。
 
-**`topictree status`** 先顯示資料庫資料夾、路徑來源、主機與分支，有多個資料庫時接著列出其他資料庫。然後列出待處理的事項，沒有時印出 `Nothing waits:`。提案、pull request 分支與擱置的變更都會列出建立時間，採資料庫時區，顯示到分鐘。`files not checked in:` 列出可 check in 的路徑；等待中的 check in 提案所含的檔案不會列在這裡（也不列在 `Pages edited but not checked in:`），即使提案提出後該檔案又被修改也一樣，因為提案本身就是那份提示；但提案所含的任何檔案只要在資料庫裡已有變動，該提案就不能再確認，它的檔案會重新列出。遇到他人的修改或路由拒絕的檔案，請告知使用者。後面還可能有提示訊息。
+**`topictree status`** 先顯示資料庫資料夾、路徑來源、主機與分支，有多個資料庫時接著列出其他資料庫。然後列出待處理的事項，沒有時印出 `Nothing waits:`。提案、pull request 分支與擱置的變更都會列出建立時間，採資料庫時區，顯示到分鐘。`files not checked in:` 列出可 check in 的路徑；等待中的 check in 提案所含的檔案不會列在這裡（也不列在 `Pages edited but not checked in:`），即使提案提出後該檔案又被修改也一樣，因為提案本身就是那份提示；但提案提出後，它所含的任何檔案只要在資料庫裡有變動，該提案就不能再確認，它的檔案會重新列出。遇到他人的修改或路由拒絕的檔案，請告知使用者。後面還可能有提示訊息。
 
 以下各行只在狀態和平常不同時出現。
 

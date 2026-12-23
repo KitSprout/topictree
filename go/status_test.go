@@ -988,8 +988,8 @@ func (d *deadCheckInMachine) confirm(id, text string) {
 	}
 }
 
-// offered gives the page names the two lines of `status` name, in order of
-// the line `files not checked in:` and the pages note.
+// offeredPages gives the paths the line `files not checked in:` names and the
+// page names the pages note names.
 func offeredPages(out string) (files, pages []string) {
 	for _, l := range strings.Split(out, "\n") {
 		switch {
@@ -998,7 +998,7 @@ func offeredPages(out string) (files, pages []string) {
 			files = strings.Split(list, ", ")
 		case strings.HasPrefix(l, "Pages edited but not checked in: "):
 			list, _, _ := strings.Cut(strings.TrimPrefix(l, "Pages edited but not checked in: "), " (")
-			pages = strings.Split(list, ", ")
+			pages = strings.Fields(list)
 		}
 	}
 	return files, pages
@@ -1045,6 +1045,16 @@ func TestStatusOffersFilesOfDeadCheckIns(t *testing.T) {
 		d.propose("ac")
 		d.confirm(first, text)
 		d.wantOffered("corrected page", d.status(), "ac")
+	})
+	t.Run("a new page: propose, correct, propose again, confirm the second, edit by hand", func(t *testing.T) {
+		d := newDeadCheckInMachine(t)
+		d.page("new", "# New\nfirst\n")
+		d.propose("new")
+		d.page("new", "# New\ncorrected\n")
+		second, text := d.propose("new")
+		d.confirm(second, text)
+		d.page("new", "# New\nby hand\n")
+		d.wantOffered("new page edited by hand", d.status(), "new")
 	})
 	t.Run("a new file and a removed file stay hidden while they can be confirmed", func(t *testing.T) {
 		d := newDeadCheckInMachine(t)
