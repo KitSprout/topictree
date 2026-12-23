@@ -54,8 +54,11 @@ func (s *State) readAsides() ([]*asideInfo, []string, error) {
 		}
 		b, readErr := os.ReadFile(filepath.Join(s.asideDir(), e.Name(), "info"))
 		if readErr != nil {
-			if err == nil && !os.IsNotExist(readErr) {
-				err = readErr
+			if !os.IsNotExist(readErr) {
+				if err == nil {
+					err = readErr
+				}
+				unread = append(unread, e.Name())
 			}
 			continue
 		}
@@ -101,10 +104,8 @@ func (s *State) dropAside(n int) {
 // asideNote lists what is set aside, as status shows it.
 func (s *State) asideNote(report *statusReport) {
 	const label = "set aside by topictree resolve"
+	const what = " (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)"
 	as, unread, err := s.readAsides()
-	if err != nil && len(unread) == 0 {
-		report.statusLine(statusWaiting, groupRedo, label+": unknown")
-	}
 	rows := make([][]string, 0, len(as)+len(unread))
 	for _, a := range as {
 		rows = append(rows, []string{strconv.Itoa(a.n), escapeDisplay(strings.Join(a.paths, ", ")), statusMade(a.made)})
@@ -112,10 +113,13 @@ func (s *State) asideNote(report *statusReport) {
 	for _, name := range unread {
 		rows = append(rows, []string{name + ": unknown"})
 	}
-	if len(unread) > 0 {
-		report.statusHeading(groupRedo, statusRows(rows), label+": unknown")
-	} else if len(rows) > 0 {
-		report.statusHeading(groupRedo, statusRows(rows), label+": %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)", len(as))
+	switch {
+	case len(rows) == 0 && err != nil:
+		report.statusLine(statusWaiting, groupRedo, label+": unknown")
+	case len(rows) > 0 && (err != nil || len(unread) > 0):
+		report.statusHeading(groupRedo, statusRows(rows), label+": unknown"+what)
+	case len(rows) > 0:
+		report.statusHeading(groupRedo, statusRows(rows), label+": %d"+what, len(as))
 	}
 }
 

@@ -476,9 +476,10 @@ State.asideDir:
     aside
 State.asideNote:
     set aside by topictree resolve
-    : unknown
+     (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)
     , 
-    : %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)
+    : unknown
+    : %d
 State.asideRedone:
     note: a version of %s is set aside as %d (topictree status lists it). Once everything of it is redone, drop it: topictree resolve --drop %d.
     , 
@@ -962,14 +963,16 @@ State.prDir:
     pr
 State.prNote:
     pull-request branches waiting for the user's merge
+     (
+    topictree pr drop <branch> forgets one whose pull request was merged another way or closed
+    )
     %s: unknown
     pushed
     NOT pushed yet; topictree sync pushes it
     , 
     ; 
-    : %d (
-    topictree pr drop <branch> forgets one whose pull request was merged another way or closed
-    )
+    : unknown
+    : %d
 State.prPushWaiting3:
     rev-parse
     -q
@@ -1005,10 +1008,11 @@ State.proposalID:
     p
 State.proposalsNote:
     proposals waiting for the user's confirmation
+     (topictree status <id> shows one, with the command that confirms it)
     : unknown
     , by the job 
     , 
-    : %d (topictree status <id> shows one, with the command that confirms it)
+    : %d
 State.pushCheck:
     ..
 State.pushOut:

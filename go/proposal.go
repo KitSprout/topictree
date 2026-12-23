@@ -874,11 +874,12 @@ func proposalStatus(id string) {
 // proposalsNote lists the proposals waiting, as status shows them.
 func (s *State) proposalsNote(report *statusReport) {
 	const label = "proposals waiting for the user's confirmation"
+	const what = " (topictree status <id> shows one, with the command that confirms it)"
 	ps, err := s.readProposals()
-	if err != nil {
-		report.statusLine(statusWaiting, groupConfirm, label+": unknown")
-	}
 	if len(ps) == 0 {
+		if err != nil {
+			report.statusLine(statusWaiting, groupConfirm, label+": unknown")
+		}
 		return
 	}
 	rows := make([][]string, 0, len(ps))
@@ -892,7 +893,11 @@ func (s *State) proposalsNote(report *statusReport) {
 		}
 		rows = append(rows, []string{p.id, escapeDisplay(strings.Join(once(p.paths), ", ")), escapeDisplay(shellWords(p.args)), made})
 	}
-	report.statusHeading(groupConfirm, statusRows(rows), label+": %d (topictree status <id> shows one, with the command that confirms it)", len(ps))
+	if err != nil {
+		report.statusHeading(groupConfirm, statusRows(rows), label+": unknown"+what)
+		return
+	}
+	report.statusHeading(groupConfirm, statusRows(rows), label+": %d"+what, len(ps))
 }
 
 // normalizedNote says, beside a changed file's name, that the write also

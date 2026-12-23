@@ -166,6 +166,21 @@ func TestStatusReadFailures(t *testing.T) {
 			t.Errorf("status exit %d, want %s: unknown and waiting=%t:\n%s%s", code, label, waiting, out, errOut)
 		}
 	}
+	// checkMixed reads a group with a readable and an unreadable member: one
+	// heading that says unknown where the count stood and keeps its
+	// parenthesis, no counted heading, and the readable rows listed.
+	checkMixed := func(t *testing.T, extra []string, label string, rows ...string) {
+		t.Helper()
+		out, errOut, code := m.run("", append(append([]string(nil), env...), extra...), "status")
+		if code != 0 || strings.Count(out, label+": unknown (") != 1 || strings.Contains(out, label+": unknown\n") || regexp.MustCompile(regexp.QuoteMeta(label)+`: \d`).MatchString(out) || strings.Contains(out, wantNothingWaits) {
+			t.Errorf("status exit %d, want one %s: unknown (…) heading and no counted one:\n%s%s", code, label, out, errOut)
+		}
+		for _, row := range rows {
+			if !strings.Contains(out, row) {
+				t.Errorf("want the row %q listed:\n%s", row, out)
+			}
+		}
+	}
 	for _, tc := range []struct {
 		name, path string
 		labels     []string
@@ -187,7 +202,6 @@ func TestStatusReadFailures(t *testing.T) {
 		{"pull requests", filepath.Join(meta, "pr"), []string{"pull-request branches waiting for the user's merge"}, true, true},
 		{"pull request row", filepath.Join(meta, "pr", "20261127-093000-nas-abcd"), []string{"pull-request branches waiting for the user's merge"}, true, false},
 		{"set-aside", filepath.Join(meta, "aside"), []string{"set aside by topictree resolve"}, true, true},
-		{"set-aside row", filepath.Join(meta, "aside", "1", "info"), []string{"set aside by topictree resolve"}, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			replaceSource(t, tc.path, tc.asFile)
@@ -196,6 +210,37 @@ func TestStatusReadFailures(t *testing.T) {
 			}
 		})
 	}
+	t.Run("set-aside row", func(t *testing.T) {
+		replaceSource(t, filepath.Join(meta, "aside", "1", "info"), false)
+		checkMixed(t, nil, "set aside by topictree resolve", "1: unknown")
+	})
+	t.Run("proposal and an unreadable one", func(t *testing.T) {
+		putUsageFile(t, filepath.Join(meta, "proposals", "p123abd"), "made 2026-11-27T09:30:00\npath Guides/howto.md\narg \"topictree\"\narg \"write\"\n")
+		t.Cleanup(func() {
+			if err := os.Remove(filepath.Join(meta, "proposals", "p123abd")); err != nil {
+				t.Error(err)
+			}
+			if err := os.Remove(filepath.Join(meta, "proposals")); err != nil {
+				t.Error(err)
+			}
+		})
+		replaceSource(t, filepath.Join(meta, "proposals", "p123abc"), false)
+		checkMixed(t, nil, "proposals waiting for the user's confirmation", "p123abd")
+	})
+	t.Run("pull-request branch and an unreadable one", func(t *testing.T) {
+		const good = "20261127-093000-nas-abcd"
+		putUsageFile(t, filepath.Join(meta, "pr", good), "made 2026-11-27T09:30:00\npushed yes\npath Guides/howto.md\n")
+		t.Cleanup(func() {
+			if err := os.Remove(filepath.Join(meta, "pr", good)); err != nil {
+				t.Error(err)
+			}
+			if err := os.Remove(filepath.Join(meta, "pr")); err != nil {
+				t.Error(err)
+			}
+		})
+		replaceSource(t, filepath.Join(meta, "pr", "20261127-093001-nas-abce"), false)
+		checkMixed(t, nil, "pull-request branches waiting for the user's merge", "topictree/"+good)
+	})
 	t.Run("key folder", func(t *testing.T) {
 		s := &State{copy: dir}
 		replaceSource(t, s.keyDir(), true)
@@ -220,7 +265,7 @@ func TestStatusReadFailures(t *testing.T) {
 				}
 			}
 		})
-		check(t, nil, "set aside by topictree resolve", true)
+		checkMixed(t, nil, "set aside by topictree resolve", "first.md", "third.md", "2: unknown")
 		var report statusReport
 		s.asideNote(&report)
 		waiting := report.lines[statusWaiting]
@@ -279,6 +324,17 @@ func TestStatusReadFailures(t *testing.T) {
 			check(t, failGit(t, tc.pattern, ""), tc.label, tc.waiting)
 		})
 	}
+	t.Run("kept branch and an unreadable one", func(t *testing.T) {
+		m.git("-C", dir, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "--no-verify", "--allow-empty", "-qm", "unshared")
+		m.git("-C", dir, "branch", "nas/good")
+		m.git("-C", dir, "branch", "nas/bad")
+		m.git("-C", dir, "reset", "-q", "--hard", "HEAD^")
+		t.Cleanup(func() {
+			m.git("-C", dir, "branch", "-D", "nas/good", "nas/bad")
+		})
+		extra := failGit(t, "rev-list\\ --count\\ refs/heads/nas/bad\\ --not\\ --remotes", "")
+		checkMixed(t, extra, "branches with commits on no remote branch, in no worktree", "nas/good (")
+	})
 	t.Run("partial porcelain", func(t *testing.T) {
 		const file = "Guides/howto.md"
 		extra := failGit(t, "-c\\ core.fsmonitor=false\\ status\\ *", "printf ' M "+file+"\\000'; ")
