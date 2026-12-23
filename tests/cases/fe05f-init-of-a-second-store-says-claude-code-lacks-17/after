@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+PATH="$R/links:/usr/bin:/bin"
+export PATH
+sh "$TT" status --store home | grep "^Claude Code lacks"

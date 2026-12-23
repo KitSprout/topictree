@@ -2798,6 +2798,8 @@ claudeConfigFolder:
 claudeDir:
     CLAUDE_CONFIG_DIR
     .claude
+claudeLacksEntries:
+    Claude Code lacks %d of TopicTree's permission entries; topictree setup claude adds them (the user approves that command).
 claudeLeft:
     Claude Code is not set up for TopicTree on this machine, so it is left as it is; topictree setup claude sets it up.
 claudeSessionVar:
@@ -2821,8 +2823,10 @@ claudeSetup:
     A new Claude Code session loads the skill.
 claudeSetupState:
     settings.json
-    skills
-    VERSION
+claudeSkillsDiffer:
+    TopicTree's skills in Claude Code differ from this program's; topictree setup claude updates them (the user approves that command).
+claudeUnreadable:
+    Claude Code: could not read TopicTree's permission entries in %s (%v); once the user has mended it, topictree setup claude adds them (the user approves that command).
 claudeWaitingNote:
     %s
     Claude Code's permission entries for TopicTree: unknown (topictree setup claude --check says why)
@@ -5520,6 +5524,9 @@ hasRemote:
     remote
     get-url
     origin
+hasWrittenSkill:
+    skills
+    VERSION
 headSettings:
     HEAD
 headSource:
@@ -6561,7 +6568,6 @@ init:
     config-before-downgrade
     unknown TT_TEST_UPGRADE_SWAP_FAIL value %q
 initClaude3:
-    settings.json
     %s
 initGH:
     gitlab
