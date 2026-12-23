@@ -188,6 +188,7 @@ type proposalSummary struct {
 	id, made, job string
 	paths, args   []string
 	reason        string
+	kept          []string // a check-in: the files it holds, from the store folder
 }
 
 // proposals lists the kept proposals of this store folder, oldest first.
@@ -218,7 +219,13 @@ func (s *State) readProposals() ([]proposalSummary, error) {
 		}
 		if record {
 			if p := parseProposal(id, b); p != nil {
-				out = append(out, proposalSummary{id: p.id, made: p.made, job: p.job, paths: p.paths, args: p.args})
+				sum := proposalSummary{id: p.id, made: p.made, job: p.job, paths: p.paths, args: p.args}
+				if p.args[0] == "checkin" {
+					for _, k := range decodeKept(p.text) {
+						sum.kept = append(sum.kept, k.path)
+					}
+				}
+				out = append(out, sum)
 				continue
 			}
 		} else if p := parseCommandProposal(id, b); p != nil {
@@ -908,4 +915,17 @@ func normalizedNote(o fileOp) string {
 		return " (the file is also normalized: line endings, a byte order mark or NFC)"
 	}
 	return ""
+}
+
+// proposedCheckIns gives the files, by path from the store folder, that a
+// waiting check-in proposal holds. What cannot be read hides nothing.
+func (s *State) proposedCheckIns() map[string]bool {
+	held := map[string]bool{}
+	ps, _ := s.readProposals()
+	for _, p := range ps {
+		for _, k := range p.kept {
+			held[k] = true
+		}
+	}
+	return held
 }

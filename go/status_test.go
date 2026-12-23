@@ -814,3 +814,84 @@ func TestStatusBlessedCases(t *testing.T) {
 		t.Fatal("no blessed Nothing waits verdicts found")
 	}
 }
+
+// A check-in waiting as a proposal is the only offer of its files: `files not
+// checked in:` and the pages note leave them out, whatever happened to the
+// file since, and `--json` still lists every changed file.
+func TestStatusLeavesOutFilesOfWaitingCheckIns(t *testing.T) {
+	m := newUsageMachine(t)
+	yaml := "format: 3\nowners: [owner@example.com]\nname: work\npaths:\n  'pages/': {kind: page, route: ask}\n  'records/': {kind: record}\n  'lists/': {kind: list}\n"
+	dir := m.store("work", map[string]string{
+		"topictree.yaml": yaml,
+		"pages/ups.md":   "# Ups\n",
+		"pages/ac.md":    "# Ac\n",
+		"pages/heat.md":  "# Heat\n",
+		"lists/area.md":  "- home: The house.\n- ups: The UPS.\n- ac: The AC.\n- heat: The heat.\n",
+	})
+	isolateConfig(t)
+	env := []string{"TT_STORE_DIR=" + dir, "CLAUDE_CONFIG_DIR=" + filepath.Join(m.root, "absent"), "CLAUDECODE=1"}
+	status := func(args ...string) string {
+		t.Helper()
+		out, errOut, code := m.run("", env, append([]string{"status"}, args...)...)
+		if code != 0 {
+			t.Fatalf("status exit %d:\n%s%s", code, out, errOut)
+		}
+		return out
+	}
+	checkin := func(args ...string) {
+		t.Helper()
+		if out, errOut, code := m.run("", env, append([]string{"checkin"}, args...)...); !strings.HasPrefix(out, "proposed ") {
+			t.Fatalf("checkin exit %d, want a proposal:\n%s%s", code, out, errOut)
+		}
+	}
+	has := func(out, sub string) bool { return strings.Contains(out, sub) }
+
+	putUsageFile(t, filepath.Join(dir, "pages", "ups.md"), "# Ups\nmore\n")
+	if out := status(); !has(out, "files not checked in: pages/ups.md") || !has(out, "Pages edited but not checked in: ups") {
+		t.Fatalf("before a proposal the page is offered:\n%s", out)
+	}
+	checkin("./pages/ups.md", "--why", "one")
+	out := status()
+	if !has(out, "proposals waiting") || !has(out, "checkin") {
+		t.Fatalf("the proposal's row should stay:\n%s", out)
+	}
+	if has(out, "files not checked in:") || has(out, "Pages edited but not checked in:") {
+		t.Errorf("a waiting proposal's file is offered again:\n%s", out)
+	}
+
+	// Edited again after the proposal: still hidden.
+	putUsageFile(t, filepath.Join(dir, "pages", "ups.md"), "# Ups\nmore still\n")
+	if out := status(); has(out, "files not checked in:") || has(out, "Pages edited but not checked in:") {
+		t.Errorf("a file edited again after its proposal is offered:\n%s", out)
+	}
+
+	// A second edited file without a proposal is offered, the first is not.
+	putUsageFile(t, filepath.Join(dir, "pages", "ac.md"), "# Ac\nedit\n")
+	out = status()
+	if !has(out, "files not checked in: pages/ac.md (") || !has(out, "Pages edited but not checked in: ac (") {
+		t.Errorf("the page without a proposal should be offered alone:\n%s", out)
+	}
+
+	// --json still lists every changed file.
+	var doc struct {
+		Files []string `json:"files_not_checked_in"`
+	}
+	if err := json.Unmarshal([]byte(status("--json")), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(doc.Files, " ") != "pages/ac.md pages/ups.md" {
+		t.Errorf("files_not_checked_in = %v, want both changed files", doc.Files)
+	}
+
+	// One proposal naming two paths, one typed as an absolute path, hides both.
+	putUsageFile(t, filepath.Join(dir, "pages", "heat.md"), "# Heat\nedit\n")
+	checkin(filepath.Join(dir, "pages", "ac.md"), "pages/heat.md", "--why", "two")
+	if out := status(); has(out, "files not checked in:") || has(out, "Pages edited but not checked in:") {
+		t.Errorf("a proposal naming two paths should hide both:\n%s", out)
+	}
+
+	// Another command still prints its pages note.
+	if out, _, _ := m.run("", env, "now"); !has(out, "Pages edited but not checked in: ") {
+		t.Errorf("now should still print the pages note:\n%s", out)
+	}
+}

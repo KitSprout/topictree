@@ -582,11 +582,18 @@ func cmdStatus(args []string) {
 		report.statusHeading(groupRepair, f, "record files not written by topictree (never committed by it):")
 	}
 	edited, refusedAt, err := st.statusFiles()
+	proposed := st.proposedCheckIns()
 	if err != nil {
 		report.statusLine(statusWaiting, groupCheckIn, "files not checked in: unknown")
 	} else {
-		if len(edited) > 0 {
-			report.statusLine(statusWaiting, groupCheckIn, "files not checked in: %s (yours: topictree checkin <path>…; another's: tell the user)", strings.Join(edited, ", "))
+		var offered []string
+		for _, p := range edited {
+			if !proposed[p] {
+				offered = append(offered, p)
+			}
+		}
+		if len(offered) > 0 {
+			report.statusLine(statusWaiting, groupCheckIn, "files not checked in: %s (yours: topictree checkin <path>…; another's: tell the user)", strings.Join(offered, ", "))
 		}
 		if len(refusedAt) > 0 {
 			report.statusLine(statusWaiting, groupTellUser, "files changed in the store folder where the route is refused: %s (only the user changes them; tell the user)", strings.Join(refusedAt, ", "))
@@ -630,7 +637,7 @@ func cmdStatus(args []string) {
 	case credential == "not_in_use":
 		report.statusLine(statusWaiting, groupSetUp, "credential: the folder's key %s exists but is not in use yet (topictree setup key)", st.keyFile())
 	}
-	if note, err := st.readPagesNote(); err != nil {
+	if note, err := st.readPagesNote(proposed); err != nil {
 		report.statusLine(statusWaiting, groupCheckIn, "Pages edited but not checked in: unknown")
 	} else {
 		report.statusLine(statusWaiting, groupCheckIn, "%s", note)

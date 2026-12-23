@@ -1111,6 +1111,7 @@ State.readPagesNote:
     Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).
      
 State.readProposals:
+    checkin
     command
     topictree
     cannot read proposal %s
