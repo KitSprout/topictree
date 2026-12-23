@@ -593,6 +593,6 @@ usage log: off. To keep one on this machine, add usage = on under [log] in <the 
 - hook 檔裡缺少 TopicTree 的 hook 呼叫行時，`topictree check` 會回報。呼叫行還在、卻已不會執行（上面有一行 `exit 0`，或外面包了條件）時，不會被發現。
 - 針對資料庫 `.git` 的 deny 項目，曾在 macOS 的 Claude Code 裡試過另外兩種寫法：`.GIT/config` 和 commit 進去的 `.git` 連結，兩次編輯都被拒絕。其他寫法都沒有驗證過，Windows 的短檔名（8.3）也在內。
 - 在 Claude Code 的各個設定檔裡，`status` 和 `init` 只看使用者的 `settings.json`（在 `CLAUDE_CONFIG_DIR` 裡，沒有設定時在 `~/.claude` 裡）。放在專案、本機或受管理的設定檔裡的權限項目看不到，所以只要使用者的檔案裡有至少一個 TopicTree 的項目，`status` 就會一直說缺少拒絕或詢問項目。`topictree setup claude` 也會把它們加進使用者的檔案，Claude Code 會把它的各個設定檔的清單合併起來。
-- `status` 依文字完全相同來比對 Claude Code 的權限項目。寫成其他形式的項目，例如 Claude Code 較早的 `Bash(<command>:*)`，算是缺少；`topictree setup claude` 會在它旁邊加入 TopicTree 的寫法，`status` 說缺少拒絕或詢問項目的那行提示就會消失。
-- `status` 計算缺少的權限項目時，不含沒有存進設定檔的資料庫的項目。`PATH` 上找到的 `topictree` 不是正在執行的程式時（第二份副本、原始碼資料夾裡建出來的程式，或 `PATH` 上沒有），計數也不含依執行哪個程式而定的項目：程式檔、短指令的連結，以及短指令自己的項目。
+- `status` 依文字完全相同來比對 Claude Code 的權限項目。寫成其他形式的項目，例如 Claude Code 較早的 `Bash(<command>:*)`，算是缺少；`topictree setup claude` 會在它旁邊加入 TopicTree 的寫法，`status` 說缺少拒絕或詢問項目的那行提示就會消失。只含這類寫法的檔案會被視為沒有任何 TopicTree 項目，所以在 `topictree setup claude` 執行過一次之前，`status` 不會提到缺少的項目。
+- `status` 計算缺少的權限項目時，不含沒有存進設定檔的資料庫的項目。`PATH` 上找到的 `topictree` 不是正在執行的程式時（第二份副本、原始碼資料夾裡建出來的程式，或 `PATH` 上沒有），計數也不含依執行哪個程式而定的項目：程式檔、短指令的連結，以及短指令自己的項目。`init` 則計算所有缺少的項目，所以由這類副本執行時，它會一直把該副本自己的項目也算進去。
 - 你刻意移除的 deny 或 ask 項目，每次 `status` 都會當成缺少而指出；`topictree setup claude` 會把項目放回去。

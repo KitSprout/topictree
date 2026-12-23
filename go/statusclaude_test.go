@@ -27,12 +27,18 @@ func newClaudeStatusMachine(t *testing.T) *claudeStatusMachine {
 	t.Helper()
 	needSymlink(t)
 	m := newUsageMachine(t)
-	m.store("work", nil)
-	if err := os.Symlink(m.prog, filepath.Join(m.root, "bin", binaryName())); err != nil {
-		t.Fatal(err)
+	// Both names are linked before the store is made, and the link folder is
+	// first on PATH for every call, so that no other topictree or tt on the
+	// developer's PATH is found.
+	for _, name := range []string{binaryName(), filepath.Base(cmdFile("tt"))} {
+		if err := os.Symlink(m.prog, filepath.Join(m.root, "bin", name)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	c := &claudeStatusMachine{usageMachine: m, settings: filepath.Join(m.root, "claude", "settings.json")}
 	c.env = []string{"PATH=" + filepath.Join(m.root, "bin") + string(os.PathListSeparator) + os.Getenv("PATH")}
+	m.env = append(m.env, c.env...)
+	m.store("work", nil)
 	if out, errOut, code := m.run("", c.env, "setup", "claude"); code != 0 {
 		t.Fatalf("setup claude gave %d:\n%s%s", code, out, errOut)
 	}

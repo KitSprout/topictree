@@ -79,8 +79,8 @@ remote_store() {
 
 # claude_machine <folder>: Claude Code's folder with the full permission
 # entries for the case's store: the store saved, the real program linked as
-# topictree first on PATH, setup claude run. Not for a case that needs another
-# program as topictree: such a case removes the link afterwards.
+# topictree first on PATH, setup claude run. A case in which `topictree` is not
+# this program removes the link afterwards.
 claude_machine() {
 	mkdir -p "$R/claude" &&
 		PATH="$TT_TEST_LINK_DIR:/usr/bin:/bin" &&
