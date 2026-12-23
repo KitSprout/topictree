@@ -48,6 +48,7 @@ func (o *nowText) items(items []nowTextItem, withTopic bool) {
 		numberColumn = numberColumn && item.row.HasSerial
 	}
 	fields := make([][]string, 0, len(items))
+	marks, ids := make([]string, 0, len(items)), make([]string, 0, len(items))
 	for _, item := range items {
 		r := item.row
 		var fixed, rest []string
@@ -85,24 +86,27 @@ func (o *nowText) items(items []nowTextItem, withTopic bool) {
 		case title != "":
 			rest = append(rest, title)
 		}
-		rest = append(rest, item.marks...)
-		rest = append(rest, handle)
 		row := append(fixed, strings.Join(rest, "  "))
 		for i, field := range row {
 			row[i] = escapeDisplayWithTabs(field)
 		}
 		fields = append(fields, row)
+		marks = append(marks, escapeDisplayWithTabs(strings.Join(item.marks, "  ")))
+		ids = append(ids, escapeDisplayWithTabs(handle))
 	}
-	for i, line := range columns(fields) {
+	for i, p := range columnsParts(fields) {
 		item := items[i]
 		pad := strings.Repeat("  ", item.depth+1)
-		main := pad + line
-		o.plainBytes += len(main) + 1
-		fitted, truncated := o.layout.fitMainLine(main)
-		fmt.Fprintln(o.w, fitted)
 		detail := pad + "    "
-		if truncated && item.statementOnCut != "" {
-			// The page budget counts plain output.
+		p.prefix = pad + p.prefix
+		// The page budget counts the plain line only.
+		plain, _ := layout{}.fitRow(p, marks[i], ids[i], detail)
+		o.plainBytes += len(plain[0]) + 1
+		lines, titleCut := o.layout.fitRow(p, marks[i], ids[i], detail)
+		for _, line := range lines {
+			fmt.Fprintln(o.w, line)
+		}
+		if titleCut && item.statementOnCut != "" {
 			fmt.Fprintln(o.w, escapeDisplayWithTabs(detail+item.statementOnCut))
 		}
 		r := item.row

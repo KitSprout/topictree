@@ -638,7 +638,7 @@ var helpGeneral = helpEntry{
 	Forms:   []string{"help options"},
 	Summary: "General options, command behavior and environment variables.",
 	Options: []helpOption{
-		{Name: "--store", Value: "<name>", Explain: "Select a store after the command word. The default is the primary or only store. Status lists the stores."},
+		{Name: "--store", Value: "<name>", Explain: "Select a store after the command word. The default is the primary or only store. Status lists the stores. backup, usage and upgrade work on the whole machine and take none."},
 		{Name: "--store", Value: "all", Explain: "Run now, log, find, topic list, settings, check or status in each store, one after another. JSON output names one store."},
 		{Name: "--set", Value: "<key>=<value>", Repeat: true, Explain: "Set a declared field. Give <key>= to clear it. Use --set state=<s> for a task's state regardless of the store's field name."},
 		helpTest,

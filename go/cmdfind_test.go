@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -506,38 +507,218 @@ func TestFindEntryHead(t *testing.T) {
 	}
 }
 
-func TestFindTerminal(t *testing.T) {
-	const sample = "修e\u0301—"
-	const prefix = "2026-11-10  note  (no topic)  "
-	const id = "20261110-090000-nas-00a1"
-	detail := strings.Repeat(sample, 30)
-	items := []*Item{{Date: "2026-11-10", Part: "record", Kind: "note", ID: id, Text: detail}}
-	totals := &Totals{Count: 1}
-	c := &Catalog{}
-	var plain bytes.Buffer
-	c.printFindText(&plain, items, totals, true)
-	if want := "Totals\n  counted: 1\n\n" + prefix + detail + "  " + id + "\n    " + detail + "\n"; plain.String() != want {
-		t.Fatalf("plain find: got %q, want %q", plain.String(), want)
+// findTermCase is an item of the terminal tests with the fields its row has.
+type findTermCase struct {
+	name   string
+	item   *Item
+	fields []string // date, kind and topic, then the title
+	marks  string
+	id     string
+}
+
+// numberedSettings has a serial field, so a task page is shown with its number.
+func numberedSettings() *Settings {
+	return &Settings{Fields: []*Field{{Name: "no", Type: "serial"}}}
+}
+
+func findTermCases() []findTermCase {
+	const id24 = "20261110-090000-nas-00a1"
+	const id38 = "20261110-090000-workstation-0a1b2c3d4e"
+	return []findTermCase{
+		{"ascii", &Item{Date: "2026-11-10", Part: "record", Kind: "note", ID: id24, Text: strings.Repeat("Ported the driver. ", 6)},
+			[]string{"2026-11-10", "note", "(no topic)", strings.TrimSpace(strings.Repeat("Ported the driver. ", 6))}, "", id24},
+		{"cjk long id", &Item{Date: "2026-11-10", Part: "record", Kind: "note", ID: id38, Test: true, Text: strings.Repeat("修正記錄的標題", 8)},
+			[]string{"2026-11-10", "note", "(no topic)", strings.Repeat("修正記錄的標題", 8)}, "[test]", id38},
+		{"todo", &Item{Date: "2026-11-11", Part: "page", Kind: "task", ID: "20261111-080000-nas-0006", Todo: true, State: "todo", Page: &PageFile{FM: &RecordFile{fields: map[string]*FieldValue{"no": {State: "value", One: "T-12"}}}}, Head: "Write the quarterly report for the whole group"},
+			[]string{"2026-11-11", "task", "(no topic)", "T-12 Write the quarterly report for the whole group"}, "[todo]", "20261111-080000-nas-0006"},
+		{"entry handle", &Item{Date: "2026-11-11", Part: "entry", Kind: "task", Path: "tasks/2026-11-11 A task.md", Pos: 3, Head: "Reviewed the export with the whole group today"},
+			[]string{"2026-11-11", "entry", "(no topic)", "Reviewed the export with the whole group today"}, "", "tasks/2026-11-11 A task.md:3"},
+		{"no title", &Item{Date: "2026-11-12", Part: "entry", Kind: "task", Path: "tasks/2026-11-12 B task.md", Pos: 5, Invalid: true},
+			[]string{"2026-11-12", "entry", "(no topic)", ""}, "[invalid]", "tasks/2026-11-12 B task.md:5"},
 	}
+}
+
+func TestFindTerminal(t *testing.T) {
+	cases := findTermCases()
+	c := &Catalog{S: numberedSettings()}
 	old := streams
 	t.Cleanup(func() { streams = old })
-	for _, tc := range []struct{ width, repeats int }{{40, 1}, {80, 9}} {
+	render := func(l layout, items []*Item) []string {
+		var out bytes.Buffer
+		streams = []stream{{w: &out, l: l}}
+		c.printFindText(&out, items, nil, false)
+		return strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+	}
+	var all []*Item
+	var rows [][]string
+	for _, tc := range cases {
+		all, rows = append(all, tc.item), append(rows, tc.fields)
+	}
+	for _, width := range []int{40, 80} {
 		for _, bold := range []bool{false, true} {
-			t.Run(fmt.Sprintf("width_%d/bold_%t", tc.width, bold), func(t *testing.T) {
-				var out bytes.Buffer
-				streams = []stream{{w: &out, l: layout{on: true, width: tc.width, bold: bold}}}
-				c.printFindText(&out, items, totals, true)
-				heading := "Totals"
-				if bold {
-					heading = "\x1b[1mTotals\x1b[0m"
+			t.Run(fmt.Sprintf("mixed/width_%d/bold_%t", width, bold), func(t *testing.T) {
+				out := strings.Join(render(layout{on: true, width: width, bold: bold}, all), "\n")
+				for _, tc := range cases {
+					if !strings.Contains(out, tc.id) {
+						t.Errorf("the id %q is not whole in %q", tc.id, out)
+					}
+					if tc.marks != "" && !strings.Contains(out, tc.marks) {
+						t.Errorf("the marks %q are not in %q", tc.marks, out)
+					}
 				}
-				want := heading + "\n  counted: 1\n\n" + prefix + strings.Repeat(sample, tc.repeats) + "...\n    " + detail + "\n"
-				if out.String() != want {
-					t.Errorf("terminal find: got %q, want %q", out.String(), want)
+				for _, line := range strings.Split(out, "\n") {
+					if cutCells(line) > width-1 && !strings.HasPrefix(line, "    ") {
+						t.Errorf("%q is %d cells, window %d", line, cutCells(line), width)
+					}
 				}
 			})
 		}
 	}
+	// One row at a time, at the width where its title keeps minTitleCells
+	// and at one column less.
+	for i, tc := range cases {
+		p := columnsParts(rows[i : i+1])[0]
+		if tc.fields[3] == "" {
+			continue // nothing to cut: the row has no title
+		}
+		tail := joinGap(tc.marks, tc.id)
+		lim := cutCells(p.prefix) + minTitleCells + 2 + cutCells(tail)
+		for _, bold := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/switch/bold_%t", tc.name, bold), func(t *testing.T) {
+				title, _ := cut(tc.fields[3], minTitleCells)
+				got := render(layout{on: true, width: lim + 1, bold: bold}, all[i:i+1])
+				if want := p.prefix + title + "  " + tail; len(got) != 1 || got[0] != want {
+					t.Errorf("at the switch width: %q, want %q", got, want)
+				}
+				got = render(layout{on: true, width: lim, bold: bold}, all[i:i+1])
+				head, _ := cut(strings.TrimRight(p.prefix+tc.fields[3], " "), lim-1)
+				if want := []string{head, "    " + tail}; len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+					t.Errorf("one column less: %q, want %q", got, want)
+				}
+			})
+		}
+	}
+}
+
+// The heading, the row, the tail's own line and the text of an item come in
+// that order, the text uncut.
+func TestFindTerminalText(t *testing.T) {
+	tc := findTermCases()[1] // the row with a test mark and a long id
+	text := tc.item.Text + "\nA second line of the text, which stays whole even at a narrow width."
+	item := *tc.item
+	item.Text = text
+	p := columnsParts([][]string{tc.fields})[0]
+	tail := joinGap(tc.marks, tc.id)
+	width := cutCells(p.prefix) + minTitleCells + 2 + cutCells(tail) // one column less than the room for the title
+	head, _ := cut(strings.TrimRight(p.prefix+tc.fields[3], " "), width-1)
+	c := &Catalog{S: numberedSettings()}
+	old := streams
+	t.Cleanup(func() { streams = old })
+	for _, bold := range []bool{false, true} {
+		t.Run(fmt.Sprintf("bold_%t", bold), func(t *testing.T) {
+			var out bytes.Buffer
+			streams = []stream{{w: &out, l: layout{on: true, width: width, bold: bold}}}
+			c.printFindText(&out, []*Item{&item}, &Totals{Count: 1}, true)
+			heading := "Totals"
+			if bold {
+				heading = "\x1b[1mTotals\x1b[0m"
+			}
+			want := []string{heading, "  counted: 1", "", head, "    " + tail}
+			for line := range strings.SplitSeq(text, "\n") {
+				want = append(want, "    "+line)
+			}
+			got := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+			if !slices.Equal(got, want) {
+				t.Errorf("got %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// Off a terminal a row is what columns gave over the fields as they were
+// before the id and the marks were kept apart: hand-made items, the items of
+// the test store, and a number before the title.
+func TestFindPlainRows(t *testing.T) {
+	var items []*Item
+	for _, tc := range findTermCases() {
+		items = append(items, tc.item)
+	}
+	sets := map[string]*Catalog{"hand-made": {S: numberedSettings()}, "store": findStore(t)}
+	for name, c := range sets {
+		its := items
+		if name == "store" {
+			its = c.Items
+		}
+		var rows [][]string
+		for _, it := range its {
+			first, number := it.Head, ""
+			if it.entryStart != nil {
+				first = findEntryHead(first, it.entryStart, it.Invalid)
+			}
+			if it.Todo {
+				number = numberOf(c.S, it.Page)
+			}
+			rows = append(rows, oldItemLine(it, first, number))
+		}
+		var out bytes.Buffer
+		c.printFindText(&out, its, nil, false)
+		if want := strings.Join(columns(rows), "\n") + "\n"; out.String() != want {
+			t.Errorf("%s: plain find:\n%s\nwant\n%s", name, out.String(), want)
+		}
+	}
+	// A number before the title, the title empty or not.
+	for _, first := range []string{"A title", ""} {
+		it := &Item{Date: "2026-11-10", Part: "page", Kind: "task", ID: "20261110-090000-nas-00a1", Todo: true, State: "todo"}
+		old := oldItemLine(it, first, "7")
+		fields, marks, id := itemLine(it, first, "7")
+		p := columnsParts([][]string{fields})[0]
+		got, _ := layout{}.fitRow(p, marks, id, "    ")
+		if want := columns([][]string{old})[0]; len(got) != 1 || got[0] != want {
+			t.Errorf("numbered %q: %q, want %q", first, got, want)
+		}
+	}
+}
+
+// oldItemLine is itemLine as it was before the marks and the id were kept apart:
+// the free field holds the title, the marks and the id.
+func oldItemLine(it *Item, first, number string) []string {
+	date := it.Date
+	if date == "" {
+		date = "(no date)"
+	}
+	kind := it.Kind
+	if it.Part == "entry" {
+		kind = "entry"
+	}
+	topic := shownTopic(it)
+	if topic == "" {
+		topic = "(no topic)"
+	}
+	if it.Part == "record" {
+		first, _, _ = strings.Cut(it.Text, "\n")
+	}
+	first = strings.TrimSpace(first)
+	if r := []rune(first); len(r) > maxShown {
+		first = string(r[:maxShown]) + "..."
+	}
+	var rest []string
+	if title := strings.TrimSpace(number + " " + first); title != "" {
+		rest = append(rest, title)
+	}
+	switch {
+	case it.Invalid:
+		rest = append(rest, "[invalid]")
+	case (it.Todo || it.Part == "checkbox") && it.State != "":
+		rest = append(rest, "["+it.State+"]")
+	}
+	if len(it.ReplacedBy) > 0 {
+		rest = append(rest, "[replaced]")
+	}
+	if it.Test {
+		rest = append(rest, "[test]")
+	}
+	rest = append(rest, shownID(it))
+	return []string{escapeDisplayWithTabs(date), escapeDisplayWithTabs(kind), escapeDisplayWithTabs(topic), escapeDisplayWithTabs(strings.Join(rest, "  "))}
 }
 
 // Every item of the JSON carries every key, in one order, and the document

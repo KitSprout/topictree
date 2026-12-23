@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -509,5 +510,389 @@ func TestTermRunReadsLayoutsAndRestoresConsole(t *testing.T) {
 	}
 	if switched != 2 || restored != 2 {
 		t.Errorf("after a command that stopped: switched %d, restored %d", switched, restored)
+	}
+}
+
+// columnsParts joined is columns, for every row shape columns takes.
+func TestTermColumnsParts(t *testing.T) {
+	rows := [][]string{{"D1", "todo", "first"}, {"D12", "waiting", "second  "}, {"c", "u"}, {"only free  "}, {}, {"a", "b", ""}}
+	parts := columnsParts(rows)
+	want := columns(rows)
+	if len(parts) != len(want) {
+		t.Fatalf("columnsParts gave %d rows, columns %d", len(parts), len(want))
+	}
+	for i, p := range parts {
+		if got := strings.TrimRight(p.prefix+p.free, " "); got != want[i] {
+			t.Errorf("row %d: parts join to %q, columns gave %q", i, got, want[i])
+		}
+	}
+	if parts[0].prefix != "D1   todo     " || parts[0].free != "first" {
+		t.Errorf("row 0 parts = %q", parts[0])
+	}
+	if parts[3].prefix != "" || parts[3].free != "only free  " {
+		t.Errorf("row 3 parts = %q", parts[3])
+	}
+}
+
+// termOn is the terminal layout whose line limit (width less one) is lim.
+func termOn(lim int) layout { return layout{on: true, width: lim + 1} }
+
+func termMax(lines []string) int {
+	m := 0
+	for _, s := range lines {
+		m = max(m, cutCells(s))
+	}
+	return m
+}
+
+func TestTermFitRowOffTerminal(t *testing.T) {
+	p := rowParts{prefix: "home  decision  ", free: "a\ttitle " + strings.Repeat("x", 200)}
+	got, cutDone := layout{}.fitRow(p, "[todo]", "id-1", "    ")
+	want := strings.TrimRight(p.prefix+p.free, " ") + "  [todo]  id-1"
+	if len(got) != 1 || got[0] != want || cutDone {
+		t.Errorf("off a terminal = %q %v, want %q", got, cutDone, want)
+	}
+	// Each empty part leaves no gap and no trailing space.
+	for _, c := range []struct{ free, marks, id, want string }{
+		{"t", "", "id", "p  t  id"},
+		{"t", "[m]", "", "p  t  [m]"},
+		{"", "[m]", "id", "p  [m]  id"},
+		{"", "", "id", "p  id"},
+		{"t", "", "", "p  t"},
+		{"", "", "", "p"},
+	} {
+		got, _ := layout{}.fitRow(rowParts{prefix: "p  ", free: c.free}, c.marks, c.id, "  ")
+		if len(got) != 1 || got[0] != c.want {
+			t.Errorf("fitRow(%q,%q,%q) = %q, want %q", c.free, c.marks, c.id, got, c.want)
+		}
+	}
+	// A padded prefix keeps its padding before the marks when the free text is
+	// empty, and the free text keeps its own trailing spaces.
+	for _, c := range []struct{ prefix, free, marks, id, want string }{
+		{"p     ", "", "[m]", "id", "p     [m]  id"},
+		{"p     ", "", "", "id", "p     id"},
+		{"p     ", "t ", "[m]", "id", "p     t   [m]  id"},
+	} {
+		got, _ := layout{}.fitRow(rowParts{prefix: c.prefix, free: c.free}, c.marks, c.id, "  ")
+		if len(got) != 1 || got[0] != c.want {
+			t.Errorf("fitRow(%q,%q,%q,%q) = %q, want %q", c.prefix, c.free, c.marks, c.id, got, c.want)
+		}
+	}
+	// The plain line is what columns gives for the same fields.
+	rows := [][]string{{"home", "decision", "title"}, {"x", "y", "z"}}
+	for i, p := range columnsParts(rows) {
+		got, _ := layout{}.fitRow(p, "", "", "")
+		if got[0] != columns(rows)[i] {
+			t.Errorf("row %d: %q, columns %q", i, got[0], columns(rows)[i])
+		}
+	}
+}
+
+func TestTermFitRowFits(t *testing.T) {
+	p := rowParts{prefix: "home  ", free: "title"}
+	plain := "home  title  [todo]  id-1"
+	lim := cutCells(plain)
+	got, cutDone := termOn(lim).fitRow(p, "[todo]", "id-1", "    ")
+	if len(got) != 1 || got[0] != plain || cutDone {
+		t.Errorf("exact fit = %q %v", got, cutDone)
+	}
+	// One cell less: the free text is 5 cells and the room is too small for
+	// a cut title, so the tail goes below.
+	got, cutDone = termOn(lim-1).fitRow(p, "[todo]", "id-1", "    ")
+	if len(got) != 2 || got[0] != "home  title" || got[1] != "    [todo]  id-1" || cutDone {
+		t.Errorf("one cell short = %q %v", got, cutDone)
+	}
+	// An empty tail is cut as fitMainLine cuts.
+	long := rowParts{prefix: "home  ", free: strings.Repeat("a", 50)}
+	lim = cutCells(long.prefix+long.free) / 2
+	got, cutDone = termOn(lim).fitRow(long, "", "", "    ")
+	wantLine, wantCut := termOn(lim).fitMainLine("home  " + strings.Repeat("a", 50))
+	if len(got) != 1 || got[0] != wantLine || cutDone != wantCut || !cutDone {
+		t.Errorf("empty tail = %q %v, want %q %v", got, cutDone, wantLine, wantCut)
+	}
+}
+
+func TestTermFitRowCutTitle(t *testing.T) {
+	prefix, marks, id := "home  ", "[todo]", "20261122-080000-nas-0006"
+	tail := marks + "  " + id
+	for _, c := range []struct{ name, free string }{
+		{"ascii", strings.Repeat("abcde ", 20)},
+		{"cjk", strings.Repeat("標題文字", 20)},
+		{"combining", strings.Repeat("e"+termCombined, 40)},
+		{"ambiguous", strings.Repeat("—", 60)},
+	} {
+		for _, room := range []int{minTitleCells, minTitleCells + 1, minTitleCells + 7} {
+			lim := cutCells(prefix) + room + 2 + cutCells(tail)
+			got, cutDone := termOn(lim).fitRow(rowParts{prefix: prefix, free: c.free}, marks, id, "    ")
+			if len(got) != 1 || !cutDone {
+				t.Fatalf("%s room %d: %q %v, want one cut line", c.name, room, got, cutDone)
+			}
+			if !strings.HasSuffix(got[0], "...  "+tail) || !strings.HasPrefix(got[0], prefix) {
+				t.Errorf("%s room %d: %q lacks the dots or the tail", c.name, room, got[0])
+			}
+			if cutCells(got[0]) > lim || cutCells(got[0]) < lim-1 {
+				t.Errorf("%s room %d: %d cells, limit %d", c.name, room, cutCells(got[0]), lim)
+			}
+			want, _ := cut(c.free, room)
+			if got[0] != prefix+want+"  "+tail {
+				t.Errorf("%s room %d: %q, want the title cut as cut does", c.name, room, got[0])
+			}
+		}
+	}
+}
+
+// An Ambiguous character counts 2 wherever fitRow measures: the plain line,
+// the room of the title and the line the tail has to itself.
+func TestTermFitRowAmbiguous(t *testing.T) {
+	prefix, marks, id, next := "home  ", "[todo —]", "id-1", "    "
+	tail := marks + "  " + id
+	if cutCells(marks) != cells(marks)+1 {
+		t.Fatalf("%q has no Ambiguous character", marks)
+	}
+	// The plain line.
+	p := rowParts{prefix: prefix, free: "title"}
+	lim := cutCells(prefix + "title  " + tail)
+	if got, _ := termOn(lim).fitRow(p, marks, id, next); len(got) != 1 {
+		t.Errorf("plain line at its limit = %q", got)
+	}
+	if got, _ := termOn(lim-1).fitRow(p, marks, id, next); len(got) != 2 {
+		t.Errorf("plain line one cell short = %q", got)
+	}
+	// The room of the title.
+	long := rowParts{prefix: prefix, free: strings.Repeat("abcde ", 20)}
+	lim = cutCells(prefix) + minTitleCells + 2 + cutCells(tail)
+	if got, _ := termOn(lim).fitRow(long, marks, id, next); len(got) != 1 {
+		t.Errorf("room == minTitleCells = %q", got)
+	}
+	if got, _ := termOn(lim-1).fitRow(long, marks, id, next); len(got) != 2 {
+		t.Errorf("room == minTitleCells-1 = %q", got)
+	}
+	// The tail's own line.
+	lim = cutCells(next + tail)
+	if got, _ := termOn(lim).fitRow(p, marks, id, next); len(got) != 2 || got[1] != next+tail {
+		t.Errorf("tail on its own line = %q", got)
+	}
+	if got, _ := termOn(lim-1).fitRow(p, marks, id, next); got[len(got)-1] == next+tail {
+		t.Errorf("tail one cell too wide for its own line = %q", got)
+	}
+}
+
+func TestTermFitRowBoundary(t *testing.T) {
+	prefix, marks, id := "home  ", "[todo]", "id-123456789"
+	free := strings.Repeat("abcdefgh ", 20)
+	tail := marks + "  " + id
+	p := rowParts{prefix: prefix, free: free}
+	lim := cutCells(prefix) + minTitleCells + 2 + cutCells(tail)
+	got, cutDone := termOn(lim).fitRow(p, marks, id, "    ")
+	if len(got) != 1 || !cutDone || cutCells(got[0]) > lim {
+		t.Errorf("room == minTitleCells: %q %v", got, cutDone)
+	}
+	got, cutDone = termOn(lim-1).fitRow(p, marks, id, "    ")
+	if len(got) != 2 || !cutDone || got[1] != "    "+tail {
+		t.Fatalf("room == minTitleCells-1: %q %v", got, cutDone)
+	}
+	first, _ := cut(strings.TrimRight(prefix+free, " "), lim-1)
+	if got[0] != first || termMax(got) > lim-1 {
+		t.Errorf("first line %q, want %q", got[0], first)
+	}
+	// A title that fits whole above the tail is not cut.
+	short := rowParts{prefix: prefix, free: "ab"}
+	got, cutDone = termOn(cutCells("    "+tail)).fitRow(short, marks, id, "    ")
+	if len(got) != 2 || cutDone || got[0] != "home  ab" {
+		t.Errorf("short title = %q %v", got, cutDone)
+	}
+}
+
+func TestTermFitRowEmptyParts(t *testing.T) {
+	// Empty free and a tail wider than the line: the id stays whole on its own
+	// line.
+	id0 := "20261122-080000-nas-0006"
+	next0 := "    "
+	own := cutCells(next0 + "[todo]  " + id0) // the least limit at which the tail has its own line
+	lim := own - 1
+	got, cutDone := termOn(lim).fitRow(rowParts{prefix: "home  decision  "}, "[todo]", id0, next0)
+	if len(got) < 1 || !strings.HasSuffix(got[len(got)-1], id0) {
+		t.Fatalf("empty free: id not whole: %q", got)
+	}
+	for _, line := range got {
+		if cutCells(line) > lim && line != next0+id0 {
+			t.Errorf("line %q is wider than the window", line)
+		}
+	}
+	// Empty free and a tail that fits below: the prefix, then the tail.
+	got, cutDone = termOn(own).fitRow(rowParts{prefix: "home  decision  "}, "[todo]", id0, next0)
+	if cutDone || len(got) != 2 || got[0] != "home  decision" || got[1] != next0+"[todo]  "+id0 {
+		t.Errorf("empty free, tail below = %q %v", got, cutDone)
+	}
+	// Empty free and a padded prefix on a line too wide: the tail goes below
+	// when it fits, and the line above keeps no padding.
+	pad := rowParts{prefix: "2026-11-11  note    "}
+	tailPad := "[session abc]  " + id0
+	plainPad := cutCells(pad.prefix + tailPad)
+	got, cutDone = termOn(plainPad).fitRow(pad, "[session abc]", id0, next0)
+	if cutDone || len(got) != 1 || got[0] != pad.prefix+tailPad {
+		t.Errorf("padded prefix, exact fit = %q %v", got, cutDone)
+	}
+	got, cutDone = termOn(plainPad-1).fitRow(pad, "[session abc]", id0, next0)
+	if cutDone || len(got) != 2 || got[0] != "2026-11-11  note" || got[1] != next0+tailPad {
+		t.Errorf("padded prefix, one column less = %q %v", got, cutDone)
+	}
+	// Empty marks: the tail is the id.
+	id := id0
+	row := rowParts{prefix: "home  ", free: strings.Repeat("w", 50)}
+	got, _ = termOn(cutCells("  "+id)).fitRow(row, "", id, "  ")
+	if len(got) != 2 || got[1] != "  "+id {
+		t.Errorf("empty marks = %q", got)
+	}
+	// Empty marks and id: as fitMainLine.
+	l := termOn(cutCells(row.prefix+row.free) / 2)
+	got, cutDone = l.fitRow(row, "", "", "  ")
+	wl, wc := l.fitMainLine(row.prefix + row.free)
+	if len(got) != 1 || got[0] != wl || cutDone != wc {
+		t.Errorf("empty tail = %q %v, want %q %v", got, cutDone, wl, wc)
+	}
+	// Empty marks, id and free: the prefix alone.
+	got, _ = l.fitRow(rowParts{prefix: "home  "}, "", "", "  ")
+	if len(got) != 1 || got[0] != "home" {
+		t.Errorf("prefix only = %q", got)
+	}
+}
+
+// Marks and an id too wide for one line: the marks stay beside a title when
+// both fit whole, else they go above the id, as many to a line as fit.
+func TestTermFitRowMarksAboveID(t *testing.T) {
+	prefix, next := "  2026-11-21  ", "      "
+	owner, recheck, state := "[owner: owner]", "[recheck 2026-12-01, due]", "[monitoring]"
+	newer, spaced, wide := "[newer than the page]", "[owner: a    b]", "[owner: a—b]"
+	id := "20261121-090000-nas-0002"
+	title := "Service the boiler every autumn."
+	three := joinGap(owner, recheck, state)
+	for _, tc := range []struct {
+		name, title, marks string
+		lim                int
+		want               []string
+		cut                bool
+	}{
+		{"beside a title when both fit", "Use DHCP.", newer, cutCells(prefix + "Use DHCP.  " + newer),
+			[]string{prefix + "Use DHCP.  " + newer, next + id}, false},
+		{"one cell less", "Use DHCP.", newer, cutCells(prefix+"Use DHCP.  "+newer) - 1,
+			[]string{prefix + "Use DHCP.", next + newer, next + id}, false},
+		{"an Ambiguous character counts 2 beside the title", "Use — now.", newer, cutCells(prefix+"Use — now.  "+newer) - 1,
+			[]string{prefix + "Use — now.", next + newer, next + id}, false},
+		{"three marks on one line", title, three, cutCells(next + three),
+			[]string{prefix + title, next + three, next + id}, false},
+		{"three marks on two lines", title, three, cutCells(next+three) - 1,
+			[]string{prefix + title, next + owner + "  " + recheck, next + state, next + id}, false},
+		{"an Ambiguous character counts 2 among the marks", "Use DHCP.", wide + "  " + recheck, cutCells(next+wide+"  "+recheck) - 1,
+			[]string{prefix + "Use DHCP.", next + wide, next + recheck, next + id}, false},
+		{"no title, the mark beside the date", "", newer, cutCells(prefix + newer),
+			[]string{prefix + newer, next + id}, false},
+		{"no title", "", three, cutCells(prefix+three) - 1,
+			[]string{strings.TrimRight(prefix, " "), next + three, next + id}, false},
+		{"a title wider than the window", title, newer, cutCells(prefix+title) - 2,
+			[]string{prefix + title[:len(title)-5] + "...", next + newer, next + id}, true},
+		{"a mark cut, the title whole", "Use DHCP.", newer, cutCells(next+newer) - 1,
+			[]string{prefix + "Use DHCP.", next + newer[:len(newer)-4] + "...", next + id}, false},
+		{"a mark that holds several spaces", title, spaced + "  " + recheck, cutCells(next+spaced+"  "+recheck) - 1,
+			[]string{prefix + title, next + spaced, next + recheck, next + id}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, cutDone := termOn(tc.lim).fitRow(rowParts{prefix: prefix, free: tc.title}, tc.marks, id, next)
+			if !slices.Equal(got, tc.want) || cutDone != tc.cut {
+				t.Errorf("limit %d: %q %v, want %q %v", tc.lim, got, cutDone, tc.want, tc.cut)
+			}
+		})
+	}
+	// Down to the width of the longest mark every mark and the id are whole;
+	// below it that mark is cut, and no line but the id's is too wide.
+	for lim := cutCells(prefix + title + "  " + three + "  " + id); lim > 0; lim-- {
+		got, cutDone := termOn(lim).fitRow(rowParts{prefix: prefix, free: title}, three, id, next)
+		all := strings.Join(got, "\n")
+		for _, m := range []string{owner, recheck, state} {
+			if cutCells(next+m) <= lim && !strings.Contains(all, m) {
+				t.Errorf("limit %d: %q is not whole in %q", lim, m, got)
+			}
+		}
+		if cutDone == strings.HasPrefix(got[0], prefix+title) {
+			t.Errorf("limit %d: titleCut %v for %q", lim, cutDone, got[0])
+		}
+		if !strings.HasSuffix(all, id) || termMax(got[:len(got)-1]) > lim {
+			t.Errorf("limit %d: %q", lim, got)
+		}
+	}
+}
+
+func TestTermFitRowIdWiderThanWindow(t *testing.T) {
+	id := strings.Repeat("i", 40)
+	lim := cutCells(id) - 1
+	got, _ := termOn(lim).fitRow(rowParts{prefix: "home  ", free: "a title that is long enough"}, "[todo]", id, "    ")
+	if len(got) < 1 || !strings.HasSuffix(got[len(got)-1], id) {
+		t.Fatalf("id cut: %q", got)
+	}
+	for _, s := range got[:len(got)-1] {
+		if cutCells(s) > lim {
+			t.Errorf("%q is wider than the limit", s)
+		}
+	}
+	// No marks, nothing else: the id on its own line.
+	got, _ = termOn(lim).fitRow(rowParts{}, "", id, "    ")
+	if len(got) != 1 || got[0] != "    "+id {
+		t.Errorf("id alone = %q", got)
+	}
+}
+
+func TestTermFitRowTinyWidths(t *testing.T) {
+	p := rowParts{prefix: "home  ", free: "a title"}
+	for _, id := range []string{"", "i", "id-1"} {
+		for _, marks := range []string{"", "[todo]"} {
+			for w := 1; w <= 3; w++ {
+				got, _ := layout{on: true, width: w}.fitRow(p, marks, id, "  ")
+				lim := max(w-1, 1)
+				plain, _ := layout{}.fitRow(p, marks, id, "  ")
+				for i, s := range got {
+					if s == plain[0] {
+						t.Errorf("width %d: the uncut line was returned", w)
+					}
+					// Only the last line, when it holds the id, may be wider.
+					last := i == len(got)-1 && id != "" && strings.HasSuffix(s, id)
+					if cutCells(s) > lim && !last {
+						t.Errorf("width %d marks %q id %q: %q wider than %d", w, marks, id, s, lim)
+					}
+				}
+				if id != "" && !strings.HasSuffix(got[len(got)-1], id) {
+					t.Errorf("width %d: id not whole: %q", w, got)
+				}
+			}
+		}
+	}
+	for w := 1; w <= 3; w++ {
+		got, _ := layout{on: true, width: w}.fitRow(p, "", "", "  ")
+		want, _ := cut("home  a title", max(w-1, 1))
+		if len(got) != 1 || got[0] != want {
+			t.Errorf("width %d: %q, want %q", w, got, want)
+		}
+	}
+}
+
+func TestTermFitRowTabs(t *testing.T) {
+	want := "a b  ti tle  [to do]  i d"
+	l := termOn(cutCells(want))
+	got, _ := l.fitRow(rowParts{prefix: "a\tb  ", free: "ti\ttle"}, "[to\tdo]", "i\td", "\t")
+	if len(got) != 1 || got[0] != want {
+		t.Errorf("tabs on a terminal = %q, want %q", got, want)
+	}
+	got, _ = termOn(cutCells(want)-1).fitRow(rowParts{prefix: "a\tb  ", free: "ti\ttle"}, "[to\tdo]", "i\td", "\t")
+	if len(got) != 2 || got[1] != " [to do]  i d" {
+		t.Errorf("tabs, two lines = %q", got)
+	}
+	for _, s := range got {
+		if strings.Contains(s, "\t") {
+			t.Errorf("a tab is left in %q", s)
+		}
+	}
+	// Off a terminal tabs are left.
+	got, _ = layout{}.fitRow(rowParts{free: "a\tb"}, "", "i\td", "")
+	if got[0] != "a\tb  i\td" {
+		t.Errorf("off a terminal = %q", got)
 	}
 }

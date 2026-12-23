@@ -545,8 +545,9 @@ func shownID(it *Item) string {
 	return it.Path + ":" + strconv.Itoa(it.Pos)
 }
 
-// itemLine holds the fixed columns and the free field ending in the item's id.
-func itemLine(it *Item, first, number string) []string {
+// itemLine holds the fixed columns and the title of an item's row, apart
+// from its marks and its id, which a row too wide for the terminal keeps.
+func itemLine(it *Item, first, number string) (fields []string, marks, id string) {
 	date := it.Date
 	if date == "" {
 		date = "(no date)"
@@ -566,10 +567,8 @@ func itemLine(it *Item, first, number string) []string {
 	if r := []rune(first); len(r) > maxShown {
 		first = string(r[:maxShown]) + "..."
 	}
+	title := strings.TrimSpace(number + " " + first)
 	var rest []string
-	if title := strings.TrimSpace(number + " " + first); title != "" {
-		rest = append(rest, title)
-	}
 	switch {
 	case it.Invalid:
 		rest = append(rest, "[invalid]")
@@ -582,8 +581,8 @@ func itemLine(it *Item, first, number string) []string {
 	if it.Test {
 		rest = append(rest, "[test]")
 	}
-	rest = append(rest, shownID(it))
-	return []string{escapeDisplayWithTabs(date), escapeDisplayWithTabs(kind), escapeDisplayWithTabs(topic), escapeDisplayWithTabs(strings.Join(rest, "  "))}
+	fields = []string{escapeDisplayWithTabs(date), escapeDisplayWithTabs(kind), escapeDisplayWithTabs(topic), escapeDisplayWithTabs(title)}
+	return fields, escapeDisplayWithTabs(strings.Join(rest, "  ")), escapeDisplayWithTabs(shownID(it))
 }
 
 // findEntryHead drops the original line's structural Markdown marker and the
@@ -636,6 +635,7 @@ func (c *Catalog) printFindText(w io.Writer, items []*Item, totals *Totals, with
 		}
 	}
 	rows := make([][]string, 0, len(items))
+	marks, ids := make([]string, 0, len(items)), make([]string, 0, len(items))
 	for _, it := range items {
 		first, number := it.Head, ""
 		if it.entryStart != nil {
@@ -644,10 +644,14 @@ func (c *Catalog) printFindText(w io.Writer, items []*Item, totals *Totals, with
 		if it.Todo {
 			number = numberOf(c.S, it.Page)
 		}
-		rows = append(rows, itemLine(it, first, number))
+		fields, m, id := itemLine(it, first, number)
+		rows, marks, ids = append(rows, fields), append(marks, m), append(ids, id)
 	}
-	for i, line := range columns(rows) {
-		fmt.Fprintln(w, l.mainLine(line))
+	for i, p := range columnsParts(rows) {
+		lines, _ := l.fitRow(p, marks[i], ids[i], "    ")
+		for _, line := range lines {
+			fmt.Fprintln(w, line)
+		}
 		it := items[i]
 		if withText && it.Text != "" {
 			for _, l := range strings.Split(it.Text, "\n") {

@@ -604,17 +604,17 @@ func (o *nowOracle) owners(subs []nowOracleSub) {
 
 func TestNowTerminalList(t *testing.T) {
 	row := nowRow{
-		ID: "20261120-090000-nas-0a01", Date: "2026-11-20", Title: strings.Repeat("門é ", 36),
+		ID: nowTestID, Date: "2026-11-20", Title: strings.Repeat("門é ", 36),
 		Task: true, Own: true, BlockedBy: strings.Repeat("b", 90),
 	}
 	view := nowList{Groups: []nowGroup{{State: "monitoring", Role: "monitoring", Count: 1, Rows: []nowRow{row}}}}
-	checkNowTerminal(t, "monitoring (1)", "  2026-11-20", "      blocked by "+row.BlockedBy, false, func(w io.Writer) {
+	checkNowTerminal(t, "monitoring (1)", "  2026-11-20  (no topic)  ", "      ", "      blocked by "+row.BlockedBy, false, func(w io.Writer) {
 		renderNowListText(w, view)
 	})
 }
 
 func TestNowTerminalTopic(t *testing.T) {
-	row := nowRow{ID: "20261120-090000-nas-0a01", Date: "2026-11-20", Title: strings.Repeat("門e\u0301 ", 42) + "off\tsite."}
+	row := nowRow{ID: nowTestID, Date: "2026-11-20", Title: strings.Repeat("門e\u0301 ", 42) + "off\tsite."}
 	for _, tc := range []struct {
 		name              string
 		statement         string
@@ -629,14 +629,63 @@ func TestNowTerminalTopic(t *testing.T) {
 				Decisions: []nowDecision{{Row: row, Statement: tc.statement}},
 				Page:      nowPage{Kind: "none"},
 			}
-			checkNowTerminal(t, "Decisions in force (1)", "  2026-11-20", "      "+tc.statement, tc.detailOnlyWhenCut, func(w io.Writer) {
+			checkNowTerminal(t, "Decisions in force (1)", "  2026-11-20  ", "      ", "      "+tc.statement, tc.detailOnlyWhenCut, func(w io.Writer) {
 				renderNowTopicText(w, view, 25000, func(string, ...any) {})
 			})
 		})
 	}
 }
 
-func checkNowTerminal(t *testing.T, heading, rowPrefix, detail string, detailOnlyWhenCut bool, render func(io.Writer)) {
+const nowTestID = "20261120-090000-nas-0a01"
+
+// wantNowRow is the rule for a row on a terminal, written out from the cell
+// counts: the lines of the row at a width, and whether the title was cut.
+func wantNowRow(width int, prefix, title, marks, id, next string) (lines []string, titleCut bool) {
+	lim := width - 1
+	tabs := func(s string) string { return strings.ReplaceAll(s, "\t", " ") }
+	prefix, title, marks, id, next = tabs(prefix), tabs(title), tabs(marks), tabs(id), tabs(next)
+	tail := id
+	if marks != "" {
+		tail = marks + "  " + id
+	}
+	one := strings.TrimRight(prefix+title+"  "+tail, " ")
+	if title == "" {
+		one = prefix + tail
+	}
+	if cutCells(one) <= lim {
+		return []string{one}, false
+	}
+	if room := lim - cutCells(prefix) - 2 - cutCells(tail); title != "" && room >= minTitleCells {
+		t, c := cut(title, room)
+		return []string{prefix + t + "  " + tail}, c
+	}
+	if cutCells(next+tail) <= lim || marks == "" {
+		first, c := cut(strings.TrimRight(prefix+title, " "), lim)
+		return []string{first, next + tail}, c
+	}
+	// The marks do not fit with the id: they stay beside a title where both fit
+	// whole, else they go above the id.
+	if row := prefix + joinGap(title, marks); cutCells(row) <= lim {
+		return []string{row, next + id}, false
+	}
+	lines, titleCut = wantNowRow(width, prefix, title, "", strings.Repeat("i", width), next)
+	return append(append(lines[:1], wantMarkLines(lim, marks, next)...), next+id), titleCut
+}
+
+// wantMarkLines are the lines of marks above an id: as many to a line as fit.
+func wantMarkLines(lim int, marks, next string) (lines []string) {
+	for _, m := range strings.Split(marks, "  ") {
+		m, _ = cut(next+m, lim)
+		if n := len(lines) - 1; n >= 0 && cutCells(lines[n]+"  "+strings.TrimPrefix(m, next)) <= lim {
+			lines[n] += "  " + strings.TrimPrefix(m, next)
+			continue
+		}
+		lines = append(lines, m)
+	}
+	return lines
+}
+
+func checkNowTerminal(t *testing.T, heading, titlePrefix, next, detail string, detailOnlyWhenCut bool, render func(io.Writer)) {
 	t.Helper()
 	old := streams
 	t.Cleanup(func() { streams = old })
@@ -644,30 +693,42 @@ func checkNowTerminal(t *testing.T, heading, rowPrefix, detail string, detailOnl
 	render(&plain)
 	var main string
 	for line := range strings.Lines(plain.String()) {
-		if strings.HasPrefix(line, rowPrefix) {
+		if strings.HasPrefix(line, titlePrefix) {
 			main = strings.TrimSuffix(line, "\n")
 			break
 		}
 	}
-	if !strings.HasSuffix(main, "20261120-090000-nas-0a01") || strings.Contains(plain.String(), "\x1b") {
+	if !strings.HasSuffix(main, nowTestID) || strings.Contains(plain.String(), "\x1b") {
 		t.Fatalf("plain layout lost the full main line or added styling: %q", plain.String())
 	}
+	title := strings.TrimSuffix(strings.TrimPrefix(main, titlePrefix), "  "+nowTestID)
 	detailLine := "\n" + detail + "\n"
 	if wantDetail := !detailOnlyWhenCut; strings.Contains(plain.String(), detailLine) != wantDetail {
 		t.Errorf("plain layout detail present, want %t: %q", wantDetail, plain.String())
 	}
 	fittingWidth := cutCells(main) + 1
-	for _, width := range []int{40, 80, fittingWidth} {
+	switchWidth := cutCells(titlePrefix) + minTitleCells + 2 + cutCells(nowTestID) + 1
+	for _, width := range []int{40, 80, switchWidth, switchWidth - 1, fittingWidth, fittingWidth - 1} {
 		for _, bold := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%d/bold=%t", width, bold), func(t *testing.T) {
 				var out bytes.Buffer
 				streams = []stream{{w: &out, l: layout{on: true, width: width, bold: bold}}}
 				render(&out)
 				got := out.String()
-				wantMain, _ := cut(main, width-1)
-				rowCut := width < fittingWidth
-				if strings.HasSuffix(wantMain, "...") != rowCut || !strings.Contains(got, "\n"+wantMain+"\n") {
-					t.Errorf("main line at width %d, want %q: %q", width, wantMain, got)
+				want, rowCut := wantNowRow(width, titlePrefix, title, "", nowTestID, next)
+				if !strings.Contains(got, "\n"+strings.Join(want, "\n")+"\n") {
+					t.Errorf("row at width %d, want %q: %q", width, want, got)
+				}
+				for _, line := range want {
+					if cutCells(line) > width-1 {
+						t.Errorf("row line wider than the window at width %d: %q", width, line)
+					}
+				}
+				if rowCut != (width < fittingWidth) {
+					t.Errorf("cut flag at width %d: %v", width, rowCut)
+				}
+				if width == switchWidth && len(want) != 1 || width == switchWidth-1 && len(want) != 2 {
+					t.Errorf("lines at width %d: %q", width, want)
 				}
 				plainHeading, styledHeading := heading+"\n", "\x1b[1m"+heading+"\x1b[0m\n"
 				if (bold && !strings.Contains(got, styledHeading)) || (!bold && (!strings.Contains(got, plainHeading) || strings.Contains(got, "\x1b"))) {
@@ -677,6 +738,218 @@ func checkNowTerminal(t *testing.T, heading, rowPrefix, detail string, detailOnl
 					t.Errorf("full detail at width %d present, want %t: %q", width, wantDetail, got)
 				}
 			})
+		}
+	}
+}
+
+// nowTestRow gives rows distinct ids of one length.
+func nowTestRow(n int, title string) nowRow {
+	return nowRow{
+		ID: fmt.Sprintf("20261120-09000%d-nas-0a0%d", n, n), Date: "2026-11-20", Title: title,
+		Task: true, Own: true,
+	}
+}
+
+// TestNowTerminalRows: a row keeps its marks and its id at every depth, at
+// the widths around the switch to two lines, and a row whose marks and id do
+// not fit on one line has the marks above the id.
+func TestNowTerminalRows(t *testing.T) {
+	old := streams
+	t.Cleanup(func() { streams = old })
+	long := strings.TrimSpace(strings.Repeat("門é ", 30))
+	top := nowTestRow(1, long)
+	top.Test = true
+	child := nowTestRow(2, long)
+	child.Closed = true
+	grand := nowTestRow(3, long)
+	grand.Test, grand.Closed = true, true
+	grand.Recheck, grand.RecheckDue = "2026-12-01 "+strings.Repeat("w", 30), true
+	short := nowTestRow(4, "short")
+	short.Closed = true
+	child.Children = []nowRow{grand}
+	top.Children = []nowRow{child}
+	view := nowList{Groups: []nowGroup{{State: "monitoring", Role: "monitoring", Count: 2, Rows: []nowRow{top, short}}}}
+	type want struct {
+		row                 nowRow
+		depth               int
+		title, marks, topic string
+	}
+	rows := []want{
+		{top, 0, long, "[test]", ""},
+		{child, 1, long, "[closed]", ""},
+		{grand, 2, long, "[test]  [closed]  [recheck " + grand.Recheck + ", due]", ""},
+		{short, 0, "short", "[closed]", ""},
+	}
+	var plain bytes.Buffer
+	renderNowListText(&plain, view)
+	for _, w := range rows {
+		pad := strings.Repeat("  ", w.depth+1)
+		prefix := pad + "2026-11-20  (no topic)  "
+		next := pad + "    "
+		cases := []int{40, 80}
+		tail := w.marks + "  " + w.row.ID
+		switchWidth := cutCells(prefix) + minTitleCells + 2 + cutCells(tail) + 1
+		cases = append(cases, switchWidth, switchWidth-1, cutCells(prefix)+cutCells(w.title)+2+cutCells(tail)+1, 60)
+		for _, width := range cases {
+			t.Run(fmt.Sprintf("%s/%d", w.row.ID, width), func(t *testing.T) {
+				var out bytes.Buffer
+				streams = []stream{{w: &out, l: layout{on: true, width: width}}}
+				renderNowListText(&out, view)
+				lines, _ := wantNowRow(width, prefix, w.title, w.marks, w.row.ID, next)
+				if !strings.Contains(out.String(), "\n"+strings.Join(lines, "\n")+"\n") {
+					t.Errorf("row at width %d, want %q: %q", width, lines, out.String())
+				}
+				if !strings.Contains(out.String(), w.row.ID) {
+					t.Errorf("id lost at width %d: %q", width, out.String())
+				}
+				for _, line := range lines {
+					if cutCells(line) > width-1 {
+						t.Errorf("line wider than the window at width %d: %q", width, line)
+					}
+				}
+				if w.title == long && (width == switchWidth && len(lines) != 1 || width == switchWidth-1 && len(lines) != 2 && cutCells(next+tail) <= width-1) {
+					t.Errorf("lines at width %d: %q", width, lines)
+				}
+			})
+		}
+	}
+	// A row with three marks wide enough that marks and id do not fit on one
+	// line: at width 60 the id is alone on the last.
+	var out bytes.Buffer
+	streams = []stream{{w: &out, l: layout{on: true, width: 60}}}
+	renderNowListText(&out, view)
+	if !strings.Contains(out.String(), "\n          "+grand.ID+"\n") {
+		t.Errorf("a row whose marks and id do not fit keeps its id alone on its line: %q", out.String())
+	}
+	// Off a terminal the row is the old plain line, byte for byte.
+	for _, w := range rows {
+		pad := strings.Repeat("  ", w.depth+1)
+		old := pad + "2026-11-20  (no topic)  " + w.title + "  " + w.marks + "  " + w.row.ID
+		if !strings.Contains(plain.String(), "\n"+old+"\n") {
+			t.Errorf("plain line moved, want %q: %q", old, plain.String())
+		}
+	}
+}
+
+// TestNowTerminalStatement: a decision whose statement is its title gets the
+// statement line only when its title was cut, after the line with its id.
+func TestNowTerminalStatement(t *testing.T) {
+	old := streams
+	t.Cleanup(func() { streams = old })
+	render := func(width int, row nowRow) string {
+		var out bytes.Buffer
+		streams = []stream{{w: &out, l: layout{on: true, width: width}}}
+		view := nowTopic{
+			Node:      nowNode{Name: "home", Description: "The house."},
+			Decisions: []nowDecision{{Row: row, Statement: row.Title}},
+			Page:      nowPage{Kind: "none"},
+		}
+		renderNowTopicText(&out, view, 25000, func(string, ...any) {})
+		return out.String()
+	}
+	prefix := "  2026-11-20  "
+	// The title fits, its id does not: the id moves, nothing is cut, no
+	// statement line.
+	short := nowTestRow(1, "A decision of twenty ch")
+	// Its room on the line would be 10 cells, below minTitleCells, and the
+	// whole title is shorter than the window.
+	width := cutCells(prefix) + cutCells(short.Title) + 14
+	if room := width - 1 - cutCells(prefix) - 2 - cutCells(short.ID); room >= minTitleCells || cutCells(prefix+short.Title) > width-1 {
+		t.Fatalf("test setup: room %d at width %d", room, width)
+	}
+	got := render(width, short)
+	if want := "\n" + prefix + short.Title + "\n      " + short.ID + "\n"; !strings.Contains(got, want) || strings.Contains(got, "      "+short.Title+"\n") {
+		t.Errorf("a title that fits whose id moved, at width %d: %q", width, got)
+	}
+	// A title that is cut: the line with the id, then the statement line.
+	long := nowTestRow(2, strings.Repeat("Rule one applies. ", 8)+"End.")
+	for _, width := range []int{40, 60, 80} {
+		lines, cutDone := wantNowRow(width, prefix, long.Title, "", long.ID, "      ")
+		got := render(width, long)
+		want := "\n" + strings.Join(lines, "\n") + "\n      " + long.Title + "\n"
+		if !cutDone || !strings.Contains(got, want) {
+			t.Errorf("a cut title at width %d, want %q: %q", width, want, got)
+		}
+	}
+}
+
+// TestNowTerminalStatementMarksAbove: when the marks and id are too wide for
+// one line, the statement line still follows only a title that was cut, and the
+// mark is whole.
+func TestNowTerminalStatementMarksAbove(t *testing.T) {
+	old := streams
+	t.Cleanup(func() { streams = old })
+	prefix := "  2026-11-20  "
+	next := "      "
+	marks := "[newer than the page]"
+	render := func(width int, row nowRow) string {
+		var out bytes.Buffer
+		streams = []stream{{w: &out, l: layout{on: true, width: width}}}
+		view := nowTopic{
+			Node:      nowNode{Name: "home", Description: "The house."},
+			Decisions: []nowDecision{{Row: row, Statement: row.Title, NewerThanPage: true}},
+			Page:      nowPage{Kind: "none"},
+		}
+		renderNowTopicText(&out, view, 25000, func(string, ...any) {})
+		return out.String()
+	}
+	for _, tc := range []struct {
+		name  string
+		title string
+		cut   bool
+	}{
+		{"whole title", "A deci", false},
+		{"cut title", "A decision whose title is cut", true},
+	} {
+		row := nowTestRow(1, tc.title)
+		tail := marks + "  " + row.ID
+		// A width where the mark and id do not fit on one line, nor the title
+		// and the mark on the first.
+		width := cutCells(prefix+"A deci  "+marks) - 6 + 1
+		if cutCells(next+tail) <= width-1 || width-1-cutCells(prefix)-2-cutCells(tail) >= minTitleCells || cutCells(prefix+row.Title+"  "+marks) <= width-1 {
+			t.Fatalf("%s: test setup at width %d", tc.name, width)
+		}
+		got := render(width, row)
+		if !strings.Contains(got, "\n"+next+marks+"\n"+next+row.ID+"\n") {
+			t.Errorf("%s at width %d: the mark is not whole above the id: %q", tc.name, width, got)
+		}
+		if has := strings.Contains(got, "\n"+next+row.Title+"\n"); has != tc.cut {
+			t.Errorf("%s at width %d: statement line present %v, want %v: %q", tc.name, width, has, tc.cut, got)
+		}
+	}
+}
+
+// TestNowTerminalPageBudget: the page budget counts the plain line, so a
+// terminal that moves ids to lines of their own, or cuts titles, shows the
+// page whole at the same budget as plain output does.
+func TestNowTerminalPageBudget(t *testing.T) {
+	old := streams
+	t.Cleanup(func() { streams = old })
+	row := nowTestRow(1, strings.Repeat("Rule one applies. ", 6)+"End.")
+	pageText := "# home\n\n## Overview\n" + strings.Repeat("Some text.\n", 40) + "\n## Rules and limits\nA rule.\n\n## Pitfalls\nA pitfall.\n"
+	view := nowTopic{
+		Node:      nowNode{Name: "home", Description: "The house."},
+		Decisions: []nowDecision{{Row: row, Statement: row.Title}},
+		Page:      nowPage{Kind: "shown", Abs: "~/pages/home.md", Text: pageText},
+	}
+	render := func(width, budget int) string {
+		var out bytes.Buffer
+		if width == 0 {
+			streams = []stream{{w: &out}}
+		} else {
+			streams = []stream{{w: &out, l: layout{on: true, width: width}}}
+		}
+		renderNowTopicText(&out, view, budget, func(string, ...any) {})
+		return out.String()
+	}
+	shown := func(s string) bool { return strings.Contains(s, "Some text.") }
+	edge := 1
+	for !shown(render(0, edge)) {
+		edge++
+	}
+	for _, width := range []int{45, 60, 80} {
+		if !shown(render(width, edge)) || shown(render(width, edge-1)) {
+			t.Errorf("page budget at width %d differs from plain, plain edge %d", width, edge)
 		}
 	}
 }
