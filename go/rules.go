@@ -299,6 +299,21 @@ func judgeClaude(copy string) (j claudeJudgement) {
 	return j
 }
 
+// claudeWaitingNote adds the line about Claude Code's permission entries to a
+// status report: the entries are unknown when the settings file cannot be read
+// or judged, and missing when the file holds TopicTree entries and lacks some
+// the report counts. The judgement is over the saved stores, so a status that
+// then refuses a store still prints it.
+func claudeWaitingNote(report *statusReport) {
+	j := judgeClaude("")
+	switch {
+	case j.present && j.unknown:
+		report.statusLine(statusWaiting, groupSetUp, "%s", "Claude Code's permission entries for TopicTree: unknown (topictree setup claude --check says why)")
+	case j.judged() && j.counted > 0:
+		report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("Claude Code lacks %d of the denials and prompts TopicTree relies on; topictree setup claude adds them (the user approves that command).", j.counted))
+	}
+}
+
 // ---- the merge into settings.json
 
 // jsonKV is one member of a JSON object, its value kept as written.

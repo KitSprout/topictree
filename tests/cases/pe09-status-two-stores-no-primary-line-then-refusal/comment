@@ -1,0 +1,1 @@
+Two stores and no primary, with the confirm ask gone: status prints the line, then refuses with exit 1.

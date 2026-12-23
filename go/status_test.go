@@ -688,7 +688,7 @@ func TestStatusBlessedCases(t *testing.T) {
 		`^(an interrupted (?:write|sync)|files committed but not yet written|set aside by )`,
 		`^(record files not written by |git's index lock|leaks that arrived|the store cannot be used:|repair list:)`,
 		`^(store [^ ]+'s topictree.yaml now |the store folder's hooks run |credential: the folder's key .* not in use yet)`,
-		`^Claude Code: (?:left |skills differ )|: no template marker: base unknown,| is missing: base unknown,`,
+		`^Claude Code: (?:left |skills differ )|^Claude Code lacks [0-9]+ of the denials and prompts TopicTree relies on; |^Claude Code's permission entries for TopicTree: unknown |: no template marker: base unknown,| is missing: base unknown,`,
 		`^short command [^ ]+: unknown$`,
 		`^short command [^ ]+: (?:missing from .+, and .+ on the PATH is another program, so init does not make it|.+ is a topictree of another version, and .+ on the PATH is another program, so init does not renew it); choose another with topictree init --(?:dir|store) .+ --cmd <word>$`,
 		`^short command [^ ]+: (?:missing from .+; |.+ is a link to .+, not to this topictree; remove the link, then |.+ is another file, not topictree; move it away, then )topictree init --dir .+ makes it again(?: \(or .+ gives the store another\))?$`,

@@ -539,6 +539,7 @@ func cmdStatus(args []string) {
 	defer report.print(std.say)
 	// The machine's proposal is also shown if store setup stops.
 	upgradeWaitingNote(&report)
+	claudeWaitingNote(&report)
 	st.setup()
 	host := st.host
 	if host == "" {
