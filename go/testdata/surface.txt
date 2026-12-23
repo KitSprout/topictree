@@ -509,8 +509,6 @@ State.checkIn:
     %s topictree checkin %s checks in a repaired %s, which the user confirms. Nothing written.
     Nothing written.
     build
-    -
-    HEAD:
     %s changed in the store since this check-in was proposed. Nothing written.
     edit
     %s lies in the records folder %s, whose records are add-only: records are written by their commands (topictree add decision, add note, fix, refile, topic), and one that topictree check lists is repaired with topictree repair <id or path>. Nothing written.
@@ -586,6 +584,8 @@ State.checkIn:
     the commit that normalizes %s was refused: %v. Nothing written.
     note: %s was not normalized in the store (line endings, a byte order mark or NFC); that is committed alone first.
     confirmed\t
+    HEAD:
+    -
     100755
     \t
     \t-\n
@@ -5532,6 +5532,12 @@ hasRemote:
 hasWrittenSkill:
     skills
     VERSION
+headName:
+    rev-parse
+    -q
+    --verify
+    HEAD:
+    -
 headSettings:
     HEAD
 headSource:

@@ -188,7 +188,7 @@ type proposalSummary struct {
 	id, made, job string
 	paths, args   []string
 	reason        string
-	kept          []string // a check-in: the files it holds, from the store folder
+	kept          []keptFile // a check-in: the files it holds (path and base only), from the store folder
 }
 
 // proposals lists the kept proposals of this store folder, oldest first.
@@ -222,7 +222,7 @@ func (s *State) readProposals() ([]proposalSummary, error) {
 				sum := proposalSummary{id: p.id, made: p.made, job: p.job, paths: p.paths, args: p.args}
 				if p.args[0] == "checkin" {
 					for _, k := range decodeKept(p.text) {
-						sum.kept = append(sum.kept, k.path)
+						sum.kept = append(sum.kept, keptFile{path: k.path, base: k.base})
 					}
 				}
 				out = append(out, sum)
@@ -918,13 +918,22 @@ func normalizedNote(o fileOp) string {
 }
 
 // proposedCheckIns gives the files, by path from the store folder, that a
-// waiting check-in proposal holds. What cannot be read hides nothing.
+// waiting check-in proposal holds, while it can still be confirmed as far as
+// those files go: confirm refuses the whole proposal when any of its files
+// differs at HEAD from what the proposal kept, and such a proposal offers
+// nothing. What cannot be read hides nothing.
 func (s *State) proposedCheckIns() map[string]bool {
 	held := map[string]bool{}
 	ps, _ := s.readProposals()
+proposals:
 	for _, p := range ps {
 		for _, k := range p.kept {
-			held[k] = true
+			if headName(k.path) != k.base {
+				continue proposals
+			}
+		}
+		for _, k := range p.kept {
+			held[k.path] = true
 		}
 	}
 	return held

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -920,4 +921,154 @@ func TestStatusLeavesOutFilesOfWaitingCheckIns(t *testing.T) {
 	if out, _, _ := m.run("", env, "now"); !has(out, "Pages edited but not checked in: ") {
 		t.Errorf("now should still print the pages note:\n%s", out)
 	}
+}
+
+var reCheckInConfirm = regexp.MustCompile(`(?m)^topictree confirm (\S+) '([^']*)'$`)
+
+// deadCheckInMachine is a store with a few pages, and what a test of check-in
+// proposals needs: an assistant's calls, the user's confirm, and the files
+// `status` offers.
+type deadCheckInMachine struct {
+	t         *testing.T
+	m         *usageMachine
+	dir       string
+	assistant []string
+	user      []string
+}
+
+func newDeadCheckInMachine(t *testing.T) *deadCheckInMachine {
+	t.Helper()
+	m := newUsageMachine(t)
+	yaml := "format: 3\nowners: [owner@example.com]\nname: work\npaths:\n  'pages/': {kind: page, route: ask}\n  'records/': {kind: record}\n  'lists/': {kind: list}\n"
+	dir := m.store("work", map[string]string{
+		"topictree.yaml": yaml,
+		"pages/ups.md":   "# Ups\n",
+		"pages/ac.md":    "# Ac\n",
+		"pages/heat.md":  "# Heat\n",
+		"pages/gone.md":  "# Gone\n",
+		"lists/area.md":  "- home: The house.\n- ups: The UPS.\n- ac: The AC.\n- heat: The heat.\n- gone: The gone.\n- new: The new.\n",
+	})
+	isolateConfig(t)
+	base := []string{"TT_STORE_DIR=" + dir, "CLAUDE_CONFIG_DIR=" + filepath.Join(m.root, "absent")}
+	return &deadCheckInMachine{t: t, m: m, dir: dir, assistant: append(append([]string(nil), base...), "CLAUDECODE=1"), user: base}
+}
+
+func (d *deadCheckInMachine) page(name, text string) {
+	d.t.Helper()
+	putUsageFile(d.t, filepath.Join(d.dir, "pages", name+".md"), text)
+}
+
+func (d *deadCheckInMachine) status() string {
+	d.t.Helper()
+	out, errOut, code := d.m.run("", d.assistant, "status")
+	if code != 0 {
+		d.t.Fatalf("status exit %d:\n%s%s", code, out, errOut)
+	}
+	return out
+}
+
+func (d *deadCheckInMachine) propose(names ...string) (id, text string) {
+	d.t.Helper()
+	args := []string{"checkin"}
+	for _, n := range names {
+		args = append(args, "./pages/"+n+".md")
+	}
+	out, errOut, code := d.m.run("", d.assistant, append(args, "--why", "w")...)
+	match := reCheckInConfirm.FindStringSubmatch(out)
+	if !strings.HasPrefix(out, "proposed ") || match == nil {
+		d.t.Fatalf("checkin exit %d, want a proposal:\n%s%s", code, out, errOut)
+	}
+	return match[1], match[2]
+}
+
+func (d *deadCheckInMachine) confirm(id, text string) {
+	d.t.Helper()
+	if out, errOut, code := d.m.run("", d.user, "confirm", id, text); code != 0 {
+		d.t.Fatalf("confirm exit %d:\n%s%s", code, out, errOut)
+	}
+}
+
+// offered gives the page names the two lines of `status` name, in order of
+// the line `files not checked in:` and the pages note.
+func offeredPages(out string) (files, pages []string) {
+	for _, l := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(l, "files not checked in: "):
+			list, _, _ := strings.Cut(strings.TrimPrefix(l, "files not checked in: "), " (")
+			files = strings.Split(list, ", ")
+		case strings.HasPrefix(l, "Pages edited but not checked in: "):
+			list, _, _ := strings.Cut(strings.TrimPrefix(l, "Pages edited but not checked in: "), " (")
+			pages = strings.Split(list, ", ")
+		}
+	}
+	return files, pages
+}
+
+func (d *deadCheckInMachine) wantOffered(label, out string, names ...string) {
+	d.t.Helper()
+	files, pages := offeredPages(out)
+	var wantFiles, wantPages []string
+	for _, n := range names {
+		wantFiles = append(wantFiles, "pages/"+n+".md")
+		wantPages = append(wantPages, n)
+	}
+	sort.Strings(files)
+	sort.Strings(pages)
+	if strings.Join(files, " ") != strings.Join(wantFiles, " ") || strings.Join(pages, " ") != strings.Join(wantPages, " ") {
+		d.t.Errorf("%s: offered files %v and pages %v, want %v:\n%s", label, files, pages, names, out)
+	}
+}
+
+// A check-in proposal hides its files only while it can still be confirmed as
+// far as they go: once a file has changed in the store since, confirm refuses
+// the whole proposal and its files are offered again.
+func TestStatusOffersFilesOfDeadCheckIns(t *testing.T) {
+	t.Run("propose, correct, propose again, confirm the second, edit by hand", func(t *testing.T) {
+		d := newDeadCheckInMachine(t)
+		d.page("ups", "# Ups\nfirst\n")
+		first, _ := d.propose("ups")
+		d.page("ups", "# Ups\ncorrected\n")
+		second, text := d.propose("ups")
+		d.confirm(second, text)
+		d.page("ups", "# Ups\nby hand\n")
+		out := d.status()
+		d.wantOffered("after the edit by hand", out, "ups")
+		if !strings.Contains(out, first) {
+			t.Errorf("the first proposal's row is gone:\n%s", out)
+		}
+	})
+	t.Run("the first is confirmed, the corrected text is on the disk", func(t *testing.T) {
+		d := newDeadCheckInMachine(t)
+		d.page("ac", "# Ac\nfirst\n")
+		first, text := d.propose("ac")
+		d.page("ac", "# Ac\ncorrected\n")
+		d.propose("ac")
+		d.confirm(first, text)
+		d.wantOffered("corrected page", d.status(), "ac")
+	})
+	t.Run("a new file and a removed file stay hidden while they can be confirmed", func(t *testing.T) {
+		d := newDeadCheckInMachine(t)
+		d.page("new", "# New\n")
+		d.propose("new")
+		if err := os.Remove(filepath.Join(d.dir, "pages", "gone.md")); err != nil {
+			t.Fatal(err)
+		}
+		d.propose("gone")
+		out := d.status()
+		d.wantOffered("new and removed file", out)
+		if !strings.Contains(out, "proposals waiting") {
+			t.Errorf("the proposals' rows are missing:\n%s", out)
+		}
+	})
+	t.Run("a proposal of two files, one changed in the store since, hides none", func(t *testing.T) {
+		d := newDeadCheckInMachine(t)
+		d.page("ac", "# Ac\nedit\n")
+		d.page("heat", "# Heat\nedit\n")
+		d.propose("ac", "heat")
+		d.wantOffered("both held by a live proposal", d.status())
+		id, text := d.propose("heat")
+		d.confirm(id, text)
+		d.page("heat", "# Heat\nby hand\n")
+		d.wantOffered("one file changed since", d.status(), "ac", "heat")
+	})
 }
