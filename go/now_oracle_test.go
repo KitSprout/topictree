@@ -724,7 +724,7 @@ func checkNowTerminal(t *testing.T, heading, titlePrefix, next, detail string, d
 	}
 }
 
-// nowTestIDs gives rows distinct ids of one length.
+// nowTestRow gives rows distinct ids of one length.
 func nowTestRow(n int, title string) nowRow {
 	return nowRow{
 		ID: fmt.Sprintf("20261120-09000%d-nas-0a0%d", n, n), Date: "2026-11-20", Title: title,
