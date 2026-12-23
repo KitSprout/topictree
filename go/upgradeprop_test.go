@@ -506,6 +506,47 @@ func TestStatusListsUpgrade(t *testing.T) {
 	if gone(t, upgradeFile(p)) {
 		t.Error("status dropped the proposal")
 	}
+
+	// plain status says so too, and names the command that drops it; the
+	// line is the machine's, so no store is named, however many stores there
+	// are or which one is chosen
+	staleLine := func(p *upgradeProposal, why string) string {
+		return "upgrade proposal waiting: " + p.ID + " (" + p.text() + ", " + p.madeLine(true) + "); it can no longer be made: " + why + " topictree discard " + p.ID + " drops it."
+	}
+	for _, store := range []string{"", "a"} {
+		printStore = store
+		st, chosenCache = &State{}, nil
+		out, _, _ = dispatchCaptured(t, "status")
+		want := staleLine(p, "it was made by topictree 0.14.0, and this is topictree 0.14.1.")
+		if line(out) != want {
+			t.Errorf("stale line (store %q): %q, want %q", store, line(out), want)
+		}
+	}
+	printStore = ""
+
+	// the other two reasons, each with a proposal that reaches it
+	for _, row := range []struct {
+		name, running string
+		p             upgradeProposal
+		why           string
+	}{
+		{"at or past", "0.14.1", upgradeProposal{From: "0.14.1", To: "0.14.1"}, "topictree 0.14.1 is at or past 0.14.1."},
+		{"too old", "0.14.1", upgradeProposal{From: "0.14.1", To: "0.12.0", Explicit: true}, "topictree 0.12.0 is older than " + oldestRollback + ", the oldest version topictree upgrade goes back to."},
+	} {
+		if err := os.Remove(upgradeFile(p)); err != nil && !gone(t, upgradeFile(p)) {
+			t.Fatal(err)
+		}
+		q := saveTestUpgrade(t, row.p)
+		st, chosenCache = &State{}, nil
+		out, _, _ = dispatchCaptured(t, "status")
+		if line(out) != staleLine(q, row.why) {
+			t.Errorf("%s: %q, want %q", row.name, line(out), staleLine(q, row.why))
+		}
+		if err := os.Remove(upgradeFile(q)); err != nil {
+			t.Fatal(err)
+		}
+		p = q
+	}
 }
 
 // The staged program's version line is checked against the start of what

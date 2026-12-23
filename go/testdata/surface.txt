@@ -12158,6 +12158,8 @@ upgradeVersion:
     topictree %s is the latest; nothing to upgrade.
 upgradeWaitingNote:
     upgrade proposal waiting: unknown
+    upgrade proposal waiting: %s (%s, %s); it can no longer be made: %s %s drops it.
+    topictree discard 
     upgrade proposal waiting: %s (%s, %s); topictree status %s shows it
 usableSettings:
     log

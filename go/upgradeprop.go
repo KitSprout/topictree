@@ -441,6 +441,12 @@ func upgradeWaitingNote(report *statusReport) {
 		report.statusLine(statusWaiting, groupConfirm, "upgrade proposal waiting: unknown")
 	}
 	if p != nil {
+		if why := p.stale(); why != "" {
+			// The drop command is an argument, not part of the format: the
+			// proposal is the machine's, so no --store belongs in it.
+			report.statusLine(statusWaiting, groupConfirm, "upgrade proposal waiting: %s (%s, %s); it can no longer be made: %s %s drops it.", p.ID, p.text(), p.madeLine(true), why, "topictree discard "+p.ID)
+			return
+		}
 		report.statusLine(statusWaiting, groupConfirm, "upgrade proposal waiting: %s (%s, %s); topictree status %s shows it", p.ID, p.text(), p.madeLine(true), p.ID)
 	}
 }
