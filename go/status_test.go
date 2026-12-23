@@ -758,6 +758,8 @@ func TestStatusBlessedCases(t *testing.T) {
 		line string
 		want bool
 	}{
+		{"Claude Code lacks 3 of the denials and prompts TopicTree relies on; topictree setup claude adds them (the user approves that command).", true},
+		{"Claude Code's permission entries for TopicTree: unknown (topictree setup claude --check says why)", true},
 		{"short command tt: tt runs /bin/choose another/tt from the PATH, another program, not the link in /links", false},
 		{"short command tt: tt runs /bin/tt from the PATH, another program, not the link in /links; choose another with topictree init --dir /store --cmd <word>", false},
 		{"short command tt: tt runs /bin/tt from the PATH, another program, not the link in /links/tt is a topictree of another version, and /bin/tt on the PATH is another program, so init does not renew it; choose another with topictree init --store work --cmd <word>", false},
@@ -820,13 +822,14 @@ func TestStatusBlessedCases(t *testing.T) {
 // file since, and `--json` still lists every changed file.
 func TestStatusLeavesOutFilesOfWaitingCheckIns(t *testing.T) {
 	m := newUsageMachine(t)
-	yaml := "format: 3\nowners: [owner@example.com]\nname: work\npaths:\n  'pages/': {kind: page, route: ask}\n  'records/': {kind: record}\n  'lists/': {kind: list}\n"
+	yaml := "format: 3\nowners: [owner@example.com]\nname: work\npaths:\n  'pages/': {kind: page, route: ask}\n  'records/': {kind: record}\n  'lists/': {kind: list}\n  'Guides/': {route: ask}\n"
 	dir := m.store("work", map[string]string{
-		"topictree.yaml": yaml,
-		"pages/ups.md":   "# Ups\n",
-		"pages/ac.md":    "# Ac\n",
-		"pages/heat.md":  "# Heat\n",
-		"lists/area.md":  "- home: The house.\n- ups: The UPS.\n- ac: The AC.\n- heat: The heat.\n",
+		"topictree.yaml":         yaml,
+		"pages/ups.md":           "# Ups\n",
+		"pages/ac.md":            "# Ac\n",
+		"pages/heat.md":          "# Heat\n",
+		"Guides/café au lait.md": "# Café\n",
+		"lists/area.md":          "- home: The house.\n- ups: The UPS.\n- ac: The AC.\n- heat: The heat.\n",
 	})
 	isolateConfig(t)
 	env := []string{"TT_STORE_DIR=" + dir, "CLAUDE_CONFIG_DIR=" + filepath.Join(m.root, "absent"), "CLAUDECODE=1"}
@@ -888,6 +891,29 @@ func TestStatusLeavesOutFilesOfWaitingCheckIns(t *testing.T) {
 	checkin(filepath.Join(dir, "pages", "ac.md"), "pages/heat.md", "--why", "two")
 	if out := status(); has(out, "files not checked in:") || has(out, "Pages edited but not checked in:") {
 		t.Errorf("a proposal naming two paths should hide both:\n%s", out)
+	}
+
+	// A waiting proposal that is no check-in holds no file for check-in: an
+	// edit by hand of the file it would change is still offered.
+	if out, errOut, code := m.run("The new value.\n", env, "value", "add", "lists/area.md", "garage"); !strings.HasPrefix(out, "proposed ") {
+		t.Fatalf("value add exit %d, want a proposal:\n%s%s", code, out, errOut)
+	}
+	putUsageFile(t, filepath.Join(dir, "lists", "area.md"), "- home: The house.\n- ups: The UPS.\n- ac: The AC.\n- heat: The heat.\n- by-hand: Written by hand.\n")
+	if out := status(); !has(out, "files not checked in: lists/area.md (") {
+		t.Errorf("a file only a value proposal would change should be offered:\n%s", out)
+	}
+
+	// A file whose name has a space and a character outside ASCII is
+	// hidden while its check-in waits.
+	putUsageFile(t, filepath.Join(dir, "Guides", "café au lait.md"), "# Café\nedit\n")
+	if out := status(); !has(out, "Guides/café au lait.md") {
+		t.Fatalf("before a proposal the page with the odd name is offered:\n%s", out)
+	}
+	checkin("./Guides/café au lait.md", "--why", "three")
+	for _, l := range strings.Split(status(), "\n") {
+		if strings.HasPrefix(l, "files not checked in:") && has(l, "café") {
+			t.Errorf("a waiting check-in's file with a space and a non-ASCII character is offered again:\n%s", l)
+		}
 	}
 
 	// Another command still prints its pages note.

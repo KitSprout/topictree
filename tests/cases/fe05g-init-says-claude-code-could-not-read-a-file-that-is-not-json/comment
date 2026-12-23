@@ -1,1 +1,1 @@
-Run by an agent, init with a settings file that is not JSON says it could not read the entries, names the file once, and asks nothing.
+Run by an agent, init with a settings file that is not JSON says it could not read the entries and names the file once.

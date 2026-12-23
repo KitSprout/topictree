@@ -384,3 +384,25 @@ func TestBroughtCheckHoldsANewerRemoteFormat(t *testing.T) {
 		t.Errorf("commits that leave format: 3 out, onto format 4: %v", err)
 	}
 }
+
+// status --json names the old key that gave the store's folder, and reads it
+// as the section it stands for.
+func TestStatusJSONOldFormatConfigNamesTheKey(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	cfg := filepath.Join(m.configDir(), "config")
+	putUsageFile(t, cfg, "store_dir="+dir+"\n")
+	out, errOut, code := m.run("", nil, "status", "--json")
+	if code != 0 {
+		t.Fatalf("status --json gave %d:\n%s%s", code, out, errOut)
+	}
+	var doc struct {
+		From string `json:"store_folder_from"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("status --json is not JSON: %v\n%s", err, out)
+	}
+	if want := `store_dir in ` + cfg + `, read as [store "main"]`; doc.From != want {
+		t.Errorf("store_folder_from = %q, want %q", doc.From, want)
+	}
+}

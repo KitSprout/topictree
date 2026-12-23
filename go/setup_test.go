@@ -702,6 +702,11 @@ func TestInitClaude3SaysWhatItFoundAfterANo(t *testing.T) {
 	old := stdinTerminal
 	stdinTerminal = func() bool { return true }
 	defer func() { stdinTerminal = old }()
+	// a machine with several stores prints commands with --store <name>: none
+	// of these sentences may
+	oldStore := printStore
+	printStore = "home"
+	defer func() { printStore = oldStore }()
 	store := testSkillStore(t)
 	setUp := func(d string) {
 		_ = stdoutOf(t, "", func() { claudeSetup(d, skillStores(store), machineRules(store), "") })
@@ -715,19 +720,8 @@ func TestInitClaude3SaysWhatItFoundAfterANo(t *testing.T) {
 		{"nothing set up", func(d string) string { return notSetUp }, true},
 		{"one entry missing", func(d string) string {
 			setUp(d)
-			b, err := os.ReadFile(settings(d))
-			if err != nil {
-				t.Fatal(err)
-			}
-			var keep []string
-			for _, l := range strings.Split(string(b), "\n") {
-				if !strings.Contains(l, "Bash(topictree confirm *)") {
-					keep = append(keep, l)
-				}
-			}
-			if err := os.WriteFile(settings(d), []byte(strings.Join(keep, "\n")), 0o600); err != nil {
-				t.Fatal(err)
-			}
+			// an allow: init counts every missing entry, status only some
+			(&claudeFix{settings: settings(d)}).without(t, "Bash(topictree *)")
 			return fmt.Sprintf(claudeLacksEntries, 1)
 		}, true},
 		{"a skill folder and an empty settings file", func(d string) string {
@@ -751,11 +745,25 @@ func TestInitClaude3SaysWhatItFoundAfterANo(t *testing.T) {
 			}
 			return claudeSkillsDiffer
 		}, true},
+		{"a store whose skills cannot be planned, every entry there", func(d string) string {
+			// skills/SKILL.md is a reserved name: the plan fails, so the skills
+			// are not known to be the same
+			if err := os.MkdirAll(filepath.Join(store, "skills"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(store, "skills", "SKILL.md"), []byte("x\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := mergeSettings(settings(d), machineRules(store)); err != nil {
+				t.Fatal(err)
+			}
+			return claudeSkillsDiffer
+		}, true},
 		{"a settings file that is not JSON", func(d string) string {
 			if err := os.WriteFile(settings(d), []byte(`{"permissions": {"allow": [`), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			return "could not read TopicTree's permission entries in "
+			return fmt.Sprintf(claudeUnreadable, settings(d), judgeClaude(store).why)
 		}, false},
 	} {
 		d := t.TempDir()
@@ -768,13 +776,11 @@ func TestInitClaude3SaysWhatItFoundAfterANo(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("%s: want %q in %q", c.name, want, out)
 		}
-		if c.name == "a settings file that is not JSON" {
-			if n := strings.Count(out, settings(d)); n != 1 {
-				t.Errorf("%s: the file is named %d times: %q", c.name, n, out)
-			}
-			if strings.Contains(out, "[y/N]") || !strings.Contains(out, "topictree setup claude adds them") {
-				t.Errorf("%s: %q", c.name, out)
-			}
+		if n := strings.Count(out, settings(d)); n != 1 {
+			t.Errorf("%s: the file is named %d times: %q", c.name, n, out)
+		}
+		if strings.Contains(out, "--store") {
+			t.Errorf("%s: a sentence carries --store: %q", c.name, out)
 		}
 	}
 }

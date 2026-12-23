@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -24,10 +25,11 @@ type claudeStatusMachine struct {
 
 func newClaudeStatusMachine(t *testing.T) *claudeStatusMachine {
 	t.Helper()
+	needSymlink(t)
 	m := newUsageMachine(t)
 	m.store("work", nil)
 	if err := os.Symlink(m.prog, filepath.Join(m.root, "bin", binaryName())); err != nil {
-		t.Skipf("a symbolic link cannot be made here: %v", err)
+		t.Fatal(err)
 	}
 	c := &claudeStatusMachine{usageMachine: m, settings: filepath.Join(m.root, "claude", "settings.json")}
 	c.env = []string{"PATH=" + filepath.Join(m.root, "bin") + string(os.PathListSeparator) + os.Getenv("PATH")}
@@ -152,7 +154,7 @@ func TestStatusClaudeOddFiles(t *testing.T) {
 		elsewhere := filepath.Join(c.root, "elsewhere.json")
 		putUsageFile(t, elsewhere, string(full))
 		if err := os.Symlink(elsewhere, c.settings); err != nil {
-			t.Skipf("a symbolic link cannot be made here: %v", err)
+			t.Fatal(err)
 		}
 		noLine(t)
 	})
@@ -160,7 +162,7 @@ func TestStatusClaudeOddFiles(t *testing.T) {
 		defer reset(t)
 		reset(t)
 		if err := os.Symlink(filepath.Join(c.root, "nowhere.json"), c.settings); err != nil {
-			t.Skipf("a symbolic link cannot be made here: %v", err)
+			t.Fatal(err)
 		}
 		noLine(t)
 	})
@@ -209,7 +211,7 @@ func TestStatusClaudeSeveralStores(t *testing.T) {
 			t.Fatalf("status --store all exit %d:\n%s%s", code, out, errOut)
 		}
 		blocks := strings.Split(out, "\n\n")
-		if len(blocks) < 2 || strings.Count(out, "Claude Code lacks 1 of") != len(blocks) || strings.Contains(out, wantNothingWaits) {
+		if len(blocks) < 2 || len(reClaudeLack.FindAllString(out, -1)) != len(blocks) || strings.Contains(out, wantNothingWaits) {
 			t.Errorf("want the line in each of %d blocks and no Nothing waits:\n%s%s", len(blocks), out, errOut)
 		}
 	})
@@ -219,9 +221,13 @@ func TestStatusClaudeSeveralStores(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer os.Rename(moved, other)
-		out, errOut, _ := c.status("--store", "all")
+		// stores are listed by name: "other" is the first block, "work" the second
+		out, errOut, code := c.status("--store", "all")
 		if n := strings.Count(out, "Claude Code lacks 1 of"); n != 2 || strings.Contains(out, wantNothingWaits) {
 			t.Errorf("want the line twice, the block of the gone folder too, and no Nothing waits:\n%s%s", out, errOut)
+		}
+		if code != 1 || !strings.Contains(errOut, "no TopicTree store folder at") {
+			t.Errorf("status --store all exit %d, want 1 and the refusal for the gone folder on standard error:\n%s%s", code, out, errOut)
 		}
 	})
 }
@@ -262,10 +268,10 @@ func TestStatusClaudeSecondProgramCopy(t *testing.T) {
 	}
 }
 
-// statusJSONKeys runs status --json and returns the document's members as written.
-func (c *claudeStatusMachine) statusJSONKeys() map[string]string {
+// statusJSONKeys runs status --json, with more arguments, and returns the document's members as written.
+func (c *claudeStatusMachine) statusJSONKeys(args ...string) map[string]string {
 	c.t.Helper()
-	out, errOut, code := c.status("--json")
+	out, errOut, code := c.status(append([]string{"--json"}, args...)...)
 	if code != 0 {
 		c.t.Fatalf("status --json gave %d:\n%s%s", code, out, errOut)
 	}
@@ -305,6 +311,47 @@ func TestStatusJSONClaudeEntriesMissing(t *testing.T) {
 		defer put(string(full))
 		c.drop("ask", "topictree confirm")
 		want(t, "1")
+		// the text line holds the number the key holds
+		out, errOut, code := c.status()
+		if m := reClaudeLack.FindStringSubmatch(out); code != 0 || m == nil || m[1] != "1" {
+			t.Errorf("status exit %d, want the line with 1:\n%s%s", code, out, errOut)
+		}
+	})
+	t.Run("mode 000", func(t *testing.T) {
+		if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+			t.Skip("a mode-000 file can still be read here")
+		}
+		defer put(string(full))
+		put(string(full))
+		if err := os.Chmod(c.settings, 0); err != nil {
+			t.Fatal(err)
+		}
+		want(t, "null")
+	})
+	t.Run("no saved store", func(t *testing.T) {
+		cfg := filepath.Join(c.configDir(), "config")
+		saved, err := os.ReadFile(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer os.WriteFile(cfg, saved, 0o600)
+		var kept []string
+		in := false
+		for _, l := range strings.Split(string(saved), "\n") {
+			if strings.HasPrefix(l, "[") {
+				in = strings.HasPrefix(l, "[store")
+			}
+			if !in {
+				kept = append(kept, l)
+			}
+		}
+		if err := os.WriteFile(cfg, []byte(strings.Join(kept, "\n")), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		oldEnv := c.env
+		defer func() { c.env = oldEnv }()
+		c.env = append(append([]string(nil), c.env...), "TT_STORE_DIR="+filepath.Join(c.root, "stores", "work"))
+		want(t, "null")
 	})
 	t.Run("no entry of TopicTree", func(t *testing.T) {
 		defer put(string(full))
@@ -322,6 +369,19 @@ func TestStatusJSONClaudeEntriesMissing(t *testing.T) {
 			t.Fatal(err)
 		}
 		want(t, "null")
+	})
+	// last: a second store leaves no primary, so later rows would be refused
+	t.Run("a second store saved after the setup", func(t *testing.T) {
+		c.store("second", nil)
+		keys := c.statusJSONKeys("--store", "work")
+		n, err := strconv.Atoi(keys["claude_entries_missing"])
+		if err != nil || n <= 1 {
+			t.Fatalf("claude_entries_missing = %s, want a number above 1", keys["claude_entries_missing"])
+		}
+		out, errOut, code := c.status("--store", "work")
+		if m := reClaudeLack.FindStringSubmatch(out); code != 0 || m == nil || m[1] != strconv.Itoa(n) {
+			t.Errorf("status --store work exit %d, want the line with %d:\n%s%s", code, n, out, errOut)
+		}
 	})
 }
 
@@ -341,6 +401,11 @@ func TestStatusJSONUpgradeProposal(t *testing.T) {
 		}
 	}
 	t.Run("none", func(t *testing.T) { want(t, "null") })
+	t.Run("a proposal waits that can still be made", func(t *testing.T) {
+		putUsageFile(t, filepath.Join(dir, "u123456abcdef"), "made 2026-11-27T09:30:00\nfrom "+version+"\nto 99.0.0\nsha256 "+sum+"\n")
+		defer os.RemoveAll(dir)
+		want(t, `"u123456abcdef"`)
+	})
 	t.Run("a proposal waits, stale as it is", func(t *testing.T) {
 		putUsageFile(t, filepath.Join(dir, "u123456abcdef"), body)
 		defer os.RemoveAll(dir)

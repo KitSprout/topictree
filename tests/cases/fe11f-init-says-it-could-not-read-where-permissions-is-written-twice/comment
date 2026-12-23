@@ -1,1 +1,1 @@
-init takes a settings.json that setup claude would refuse (permissions written twice) as one it could not read, and asks nothing.
+init takes a settings.json that setup claude would refuse (permissions written twice) as one it could not read.
