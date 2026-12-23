@@ -466,3 +466,41 @@ func TestPutStoreFreshDropsInnerComments(t *testing.T) {
 		}
 	}
 }
+
+func TestFolderKey(t *testing.T) {
+	for _, tc := range []struct {
+		name, text string
+		want       map[string]string
+	}{
+		{"store_dir", "store_dir=/a\n", map[string]string{"main": "store_dir"}},
+		{"store.x", "store.x=/a\n", map[string]string{"x": "store.x"}},
+		{"store.main", "store.main=/a\n", map[string]string{"main": "store.main"}},
+		{"both", "store_dir=/a\nstore.x=/b\n", map[string]string{"main": "store_dir", "x": "store.x"}},
+		{"section", "[store \"main\"]\nfolder = /a\n", map[string]string{"main": ""}},
+		{"section and store_dir elsewhere", "[store \"main\"]\nfolder = /a\n\nstore_dir=/b\n", map[string]string{"main": "store_dir"}},
+		{"section and store_dir the same", "[store \"main\"]\nfolder = /a\n\nstore_dir=/a\n", map[string]string{"main": ""}},
+		{"section and store.x", "[store \"x\"]\nfolder = /a\n\nstore.x=/b\n", map[string]string{"x": "store.x"}},
+		{"old store.main and store_dir elsewhere", "store.main=/a\nstore_dir=/b\n", map[string]string{"main": "store.main"}},
+		{"store_dir as another store's folder", "store.x=/a\nstore_dir=/a\n", map[string]string{"x": "store.x"}},
+	} {
+		f, _ := Parse(tc.text)
+		for n, want := range tc.want {
+			if got := f.FolderKey(n); got != want {
+				t.Errorf("%s: FolderKey(%q) = %q, want %q", tc.name, n, got, want)
+			}
+		}
+	}
+	f, _ := Parse("store_dir=/a\n")
+	if f.FolderKey("nope") != "" {
+		t.Error("an unknown store has no key")
+	}
+	f.PutStore(Store{Name: "main", Folder: "/b"})
+	if f.FolderKey("main") != "" {
+		t.Error("PutStore writes a section: no old key")
+	}
+	g, _ := Parse("store.x=/a\n")
+	g.RenameStore("x", "y")
+	if g.FolderKey("y") != "store.x" {
+		t.Errorf("a rename keeps the key: %q", g.FolderKey("y"))
+	}
+}

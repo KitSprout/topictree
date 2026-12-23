@@ -70,7 +70,7 @@ usage = off
 - 寫了兩次的區段當成一個區段讀；寫了兩次的鍵取最後一個值，執行時會在標準錯誤說明。一個資料庫寫了兩個不同的 `folder` 時會被拒絕，直到刪掉其中一行；TopicTree 自己寫入其他設定時，兩行都會保留。
 - TopicTree 不認得的鍵會保留在 `[unknown]` 區段，絕不丟棄。
 
-**TopicTree 0.13 以前的設定檔。** 這些版本寫的是沒有區段的 `key=value` 行（`store_dir=<path>`、`store.<name>=<path>`、`cmd.<name>=<word>`、`primary=<name>`、`commit_name:<folder>=<name>`、`gh=<path>` 和其他 `pr` 的鍵）。每個指令都照原樣讀這種檔案：`store_dir` 就是 store main。第一個寫入設定檔的指令（`init`、`setup claude`、`identity`、`deinit`；安裝程式會執行 `setup claude`，Claude Code 已有 TopicTree 的設定時 `upgrade` 也會）會轉換它；`setup claude --check` 什麼都不寫，只說明這個檔案會被轉換。轉換時先把舊檔案複製到設定檔旁邊的 `backups/config-before-0.14.0`（第二份加上 `-2`，依此類推；絕不覆寫），再寫入區段，把使用者的註解行保留在最上面，並說明這件事。無法安全轉換時，什麼都不寫，舊檔案照常可用，每次執行都會在標準錯誤說明原因。0.13 版之後再加進已轉換檔案的行（回退後的 `store.<name>=`、`cmd.<name>=`）會照舊有的意思讀取，並在下次寫入時移進它們的區段。
+**TopicTree 0.13 以前的設定檔。** 這些版本寫的是沒有區段的 `key=value` 行（`store_dir=<path>`、`store.<name>=<path>`、`cmd.<name>=<word>`、`primary=<name>`、`commit_name:<folder>=<name>`、`gh=<path>` 和其他 `pr` 的鍵）。每個指令都照原樣讀這種檔案：`store_dir` 就是 store main。`topictree status` 會說出給了資料夾路徑的舊鍵（`from store_dir in <設定檔>, read as [store "main"]`）。第一個寫入設定檔的指令（`init`、`setup claude`、`identity`、`deinit`；安裝程式會執行 `setup claude`，Claude Code 已有 TopicTree 的設定時 `upgrade` 也會）會轉換它；`setup claude --check` 什麼都不寫，只說明這個檔案會被轉換。轉換時先把舊檔案複製到設定檔旁邊的 `backups/config-before-0.14.0`（第二份加上 `-2`，依此類推；絕不覆寫），再寫入區段，把使用者的註解行保留在最上面，並說明這件事。無法安全轉換時，什麼都不寫，舊檔案照常可用，每次執行都會在標準錯誤說明原因。0.13 版之後再加進已轉換檔案的行（回退後的 `store.<name>=`、`cmd.<name>=`）會照舊有的意思讀取，並在下次寫入時移進它們的區段。
 
 **回到 0.13。** 0.13 版在有區段的檔案裡找不到資料庫。`topictree upgrade --version 0.13.<z>` 會在安裝該版本之前，先把檔案寫成舊格式（見下方「升級」）。用其他方式回去時，把 `backups/config-before-0.14.0` 還原成設定檔，再手動重做之後的變更（加入的資料庫、用 `identity` 存的名稱）。
 

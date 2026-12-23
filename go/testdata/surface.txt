@@ -11463,6 +11463,9 @@ storeCommands:
 storeDirEnv:
     TT_STORE_DIR
 storeFrom:
+     in 
+    , read as [store "
+    "]
     [store "
     "] in 
 storeHolds:

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"topictree/internal/upgrade"
+	"topictree/internal/userconf"
 )
 
 // refusalOf runs f and returns the message of the refusal it stopped with, ""
@@ -707,5 +708,27 @@ func TestSaveMakesTtWhenTheWordIsKept(t *testing.T) {
 	}
 	if !strings.Contains(out, "keeps its short command ttm") || !strings.Contains(out, "Made the command tt,") {
 		t.Errorf("said:\n%s", out)
+	}
+}
+
+// The version line and store_folder_from name the key that named the
+// folder, not a section the file does not hold.
+func TestStoreFromNamesTheOldKey(t *testing.T) {
+	isolateConfig(t)
+	cfg := userconf.Path()
+	for _, tc := range []struct{ name, text, want string }{
+		{"store_dir", "store_dir=/a\n", `store_dir in ` + cfg + `, read as [store "main"]`},
+		{"store.x", "store.x=/a\n", `store.x in ` + cfg + `, read as [store "x"]`},
+		{"store.main", "store.main=/a\n", `store.main in ` + cfg + `, read as [store "main"]`},
+		{"section", "[store \"main\"]\nfolder = /a\n", `[store "main"] in ` + cfg},
+		{"section and store_dir", "[store \"main\"]\nfolder = /a\n\nstore_dir=/b\n", `store_dir in ` + cfg + `, read as [store "main"]`},
+		{"section and store_dir, the same folder", "[store \"main\"]\nfolder = /a\n\nstore_dir=/a\n", `[store "main"] in ` + cfg},
+		{"primary", "store_dir=/a\nstore.x=/b\nprimary=x\n", `store.x in ` + cfg + `, read as [store "x"], the primary store`},
+	} {
+		writeConfig(t, tc.text)
+		resetStoreChoice(t)
+		if got := chooseStore().from; got != tc.want {
+			t.Errorf("%s: from = %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }
