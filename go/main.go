@@ -1149,7 +1149,7 @@ func cmdInit(args []string) {
 			st.sawRemote(r, start) // for the reads (reads3.go)
 			base := st.baseOr("")
 			if !fresh && base != "" && !gitOK("merge-base", "--is-ancestor", base, r) {
-				die("the remote branch '%s' was rewritten since this store folder last saw it; topictree init does not reuse such a store folder. Move the folder aside and run topictree init into a new or empty folder. Nothing changed.", st.branch)
+				die("the remote branch '%s' was rewritten since this store folder last saw it; topictree init does not reuse such a store folder. Move the folder aside and run topictree init into a new or empty folder. The folder's files are as they were.", st.branch)
 			}
 			if base == "" || fresh {
 				_ = os.WriteFile(st.basePath(), []byte(r+"\n"), 0o644)

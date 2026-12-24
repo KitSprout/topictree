@@ -3289,6 +3289,7 @@ cmdInit:
     cannot switch the store folder to '%s': %v
     :
     note: could not fetch now (%v); the remote is checked again at the next write
+    the remote branch '%s' was rewritten since this store folder last saw it; topictree init does not reuse such a store folder. Move the folder aside and run topictree init into a new or empty folder. The folder's files are as they were.
     \n
     last-fetch
     TopicTree store folder %s: host %s, branch %s.
