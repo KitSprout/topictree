@@ -52,17 +52,27 @@ func rulePath(copy string) string {
 	return "//" + strings.TrimPrefix(p, "/")
 }
 
+// folderUsable says whether a store folder can name entries: an absolute path,
+// or one written from the root as Go's tests do on Windows. A relative one
+// would name the folder of whatever Claude Code runs in, so it gets none.
+func folderUsable(p string) bool {
+	return p != "" && (filepath.IsAbs(p) || strings.HasPrefix(filepath.ToSlash(p), "/"))
+}
+
 // rulesFor gives the entries for a store folder and the shared entries.
+// A folder that is not usable gets no entries of its own: the program's entry
+// and the shared ones are given always.
 // A change of the store's settings needs no new setup. The checkin and
 // commit checks enforce the store's editing rules.
 func rulesFor(copy string) permissionRules {
-	p, k, wt := rulePath(copy), rulePath(copy+".key"), rulePath(copy+".worktrees")
-	r := permissionRules{
-		Allow: []string{"Bash(topictree *)", "Read(" + p + "/**)", "Edit(" + p + "/**)", "Read(" + wt + "/**)", "Edit(" + wt + "/**)"},
+	r := permissionRules{Allow: []string{"Bash(topictree *)"}}
+	if folderUsable(copy) {
+		p, k, wt := rulePath(copy), rulePath(copy+".key"), rulePath(copy+".worktrees")
+		r.Allow = append(r.Allow, "Read("+p+"/**)", "Edit("+p+"/**)", "Read("+wt+"/**)", "Edit("+wt+"/**)")
 		// The store folder's key is neither read nor edited by Claude's tools;
 		// nor are the store's git folder (its configuration, hooks,
 		// confirmations and scan results) and the .git file of each worktree.
-		Deny: []string{"Read(" + k + "/**)", "Edit(" + k + "/**)", "Edit(" + p + "/.git/**)", "Edit(" + wt + "/*/.git)"},
+		r.Deny = []string{"Read(" + k + "/**)", "Edit(" + k + "/**)", "Edit(" + p + "/.git/**)", "Edit(" + wt + "/*/.git)"}
 	}
 	s := sharedRules()
 	r.Ask = append(r.Ask, s.Ask...)

@@ -70,7 +70,7 @@ func storesOf(f *userconf.File) []storeEntry {
 	var stores []storeEntry
 	for _, s := range f.Stores() {
 		if s.Folder != "" {
-			stores = append(stores, storeEntry{s.Name, s.Folder})
+			stores = append(stores, storeEntry{s.Name, filepath.Clean(s.Folder)})
 		}
 	}
 	return stores
@@ -942,6 +942,9 @@ func (s *State) rulesGate() {
 // machineRules are the permission entries for every store folder of the
 // machine, the given one among them, each entry once.
 func machineRules(copy string) permissionRules {
+	if copy != "" {
+		copy = filepath.Clean(copy)
+	}
 	dirs := []string{copy}
 	stores, _ := registry()
 	for _, s := range stores {

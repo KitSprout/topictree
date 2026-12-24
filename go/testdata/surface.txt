@@ -5157,6 +5157,8 @@ folderPhrase:
     asset
     asset folder
     folder of the kind 
+folderUsable:
+    /
 folderWritable:
     .
     .new-probe-*
@@ -10675,9 +10677,9 @@ rulePath:
     \\
     //
 rulesFor:
+    Bash(topictree *)
     .key
     .worktrees
-    Bash(topictree *)
     Read(
     /**)
     Edit(

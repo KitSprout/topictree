@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -812,5 +814,159 @@ func TestConversionNamesTheRollbacksCopy(t *testing.T) {
 	writeConfig(t, "store_dir=/data/a\n")
 	if out := stdoutOf(t, "", func() { convertConfig() }); strings.Contains(out, "A rollback") {
 		t.Errorf("no rollback, but:\n%s", out)
+	}
+}
+
+// A store's folder written by hand with a slash at its end gives the entries
+// of the folder without it; a relative folder gives none of its own, and the
+// shared entries and the program's stay.
+func TestFolderLineHandWritten(t *testing.T) {
+	isolateConfig(t)
+	if runtime.GOOS == "windows" {
+		t.Skip("rooted paths here are not absolute on Windows")
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	keepCommandSelection(t)
+	t.Setenv(storeDirEnv, "")
+	store := testSkillStore(t)
+	lists := func(folder string) (permissionRules, string, []storeEntry) {
+		t.Helper()
+		writeConfig(t, "[store \"main\"]\nfolder = "+folder+"\n")
+		stores, _ := registry()
+		return machineRules(store), captureCommandOutput(t, "setup", "claude", "--check"), stores
+	}
+	clean, cleanOut, _ := lists(store)
+	if !slices.Contains(clean.Allow, "Read("+rulePath(store)+"/**)") {
+		t.Fatalf("the clean folder's entries lack its Read entry: %v", clean.Allow)
+	}
+	slash, slashOut, stores := lists(store + "/")
+	if !reflect.DeepEqual(clean, slash) || cleanOut != slashOut {
+		t.Errorf("a folder with a slash at its end differs from the one without:\n%v\n%v\n%s\n%s", clean, slash, cleanOut, slashOut)
+	}
+	if len(stores) != 1 || stores[0].dir != filepath.Clean(store) {
+		t.Errorf("the registry holds %v, want the cleaned folder", stores)
+	}
+
+	// One store whose folder is relative, given as the argument as setup
+	// claude does: the program's entry and the shared ones, then the short
+	// commands', each once, and nothing of the folder.
+	writeConfig(t, "[store \"main\"]\nfolder = main-store\n")
+	shared := sharedRules()
+	rel := machineRules("main-store")
+	short := func(list []string) []string {
+		for _, e := range list {
+			if !strings.HasPrefix(e, "Bash(") || strings.HasPrefix(e, "Bash(topictree ") {
+				t.Errorf("an entry that is neither the program's nor a short command's: %q", e)
+			}
+		}
+		return list
+	}
+	if len(rel.Allow) == 0 || rel.Allow[0] != "Bash(topictree *)" {
+		t.Errorf("a relative folder's Allow does not start with the program's entry: %v", rel.Allow)
+	}
+	short(rel.Allow[1:])
+	if len(rel.Ask) < len(shared.Ask) || !slices.Equal(rel.Ask[:len(shared.Ask)], shared.Ask) {
+		t.Errorf("a relative folder's Ask does not start with the shared asks:\n%v\n%v", rel.Ask, shared.Ask)
+	} else {
+		short(rel.Ask[len(shared.Ask):])
+	}
+	if !slices.Equal(rel.Deny, shared.Deny) {
+		t.Errorf("a relative folder's Deny is not the shared denies:\n%v\n%v", rel.Deny, shared.Deny)
+	}
+	for _, l := range [][]string{rel.Allow, rel.Ask, rel.Deny} {
+		seen := map[string]bool{}
+		for _, e := range l {
+			if seen[e] || strings.Contains(e, "main-store") {
+				t.Errorf("an entry twice, or with the relative folder: %q", e)
+			}
+			seen[e] = true
+		}
+	}
+
+	// two stores, the relative one first and given as the argument: the
+	// other's entries are whole (the lists differ in order only)
+	writeConfig(t, "[store \"main\"]\nfolder = main-store\n[store \"two\"]\nfolder = "+store+"/\n")
+	both := machineRules("main-store")
+	for name, pair := range map[string][2][]string{"Allow": {both.Allow, clean.Allow}, "Ask": {both.Ask, clean.Ask}, "Deny": {both.Deny, clean.Deny}} {
+		a, b := slices.Sorted(slices.Values(pair[0])), slices.Sorted(slices.Values(pair[1]))
+		if !slices.Equal(a, b) {
+			t.Errorf("%s with a relative store first is not the other store's:\n%v\n%v", name, a, b)
+		}
+		for _, e := range a {
+			if strings.Contains(e, "main-store") {
+				t.Errorf("%s holds the relative folder: %q", name, e)
+			}
+		}
+	}
+}
+
+// A folder line with a slash at its end, through the commands themselves:
+// setup claude writes the file the clean line writes, and nothing is missing
+// afterwards in status or init; the skills record names the store without the
+// slash; deinit leaves none of TopicTree's entries.
+func TestFolderLineSlashThroughCommands(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("main", nil)
+	settings := filepath.Join(m.root, "claude", "settings.json")
+	cfg := filepath.Join(m.configDir(), "config")
+	text, err := os.ReadFile(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(text), "folder = "+dir+"\n") {
+		t.Fatalf("the config file has no folder line %q:\n%s", dir, text)
+	}
+	setup := func(label string) []byte {
+		t.Helper()
+		if out, errOut, code := m.run("", nil, "setup", "claude"); code != 0 {
+			t.Fatalf("%s: setup claude gave %d:\n%s%s", label, code, out, errOut)
+		}
+		b, err := os.ReadFile(settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	clean := setup("clean")
+	if err := os.Remove(settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(m.root, "claude", "skills")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfg, []byte(strings.Replace(string(text), "folder = "+dir+"\n", "folder = "+dir+"/\n", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	slash := setup("slash")
+	if !bytes.Equal(clean, slash) {
+		t.Errorf("settings.json differs with a slash at the end of the folder line:\n%s\n%s", clean, slash)
+	}
+	if out, errOut, code := m.run("", nil, "setup", "claude", "--check"); code != 0 || strings.Contains(out+errOut, "would add") {
+		t.Errorf("setup claude --check after setup: %d\n%s%s", code, out, errOut)
+	}
+	out, errOut, code := m.run("", nil, "status")
+	if code != 0 || strings.Contains(strings.ToLower(out+errOut), "claude") {
+		t.Errorf("status says something of Claude Code after setup (exit %d):\n%s%s", code, out, errOut)
+	}
+	out, errOut, code = m.run("", nil, "init", "--store", "main", "--host", "nas")
+	if code != 0 || strings.Contains(out+errOut, "entries") || strings.Contains(out+errOut, "skills differ") || strings.Contains(out+errOut, "not set up") {
+		t.Errorf("init says entries or skills are missing (exit %d):\n%s%s", code, out, errOut)
+	}
+	sources, err := os.ReadFile(filepath.Join(m.root, "claude", "skills", "topictree", skillSources))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(sources), dir) || strings.Contains(string(sources), dir+"/") {
+		t.Errorf("the skills record does not name the store without the slash:\n%s", sources)
+	}
+	if out, errOut, code := m.run("", nil, "deinit", "--store", "main"); code != 0 {
+		t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
+	}
+	left, err := os.ReadFile(settings)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(left), "topictree") || strings.Contains(string(left), dir) {
+		t.Errorf("deinit left TopicTree's entries in settings.json:\n%s", left)
 	}
 }
