@@ -60,14 +60,16 @@
 # files above but comment, and:
 #   scenario     the script, which sets up the stores it uses itself
 #                (scenario_seed makes the seed store; the helpers are described
-#                in scenario-lib.sh); the runner runs it with sh from this folder, with
-#                scenario-lib.sh sourced and its scenario_home called first: W
+#                in scenario-lib.sh); the runner runs it with sh from this
+#                folder, with scenario-lib.sh sourced and its scenario_home
+#                called first: W
 #                is the case's run folder, which holds the scenario's own HOME,
 #                git identity and config (scenario-lib.sh), TT the launcher,
 #                BASE this folder. Its checks are ok "<id> <words>" (passed),
 #                no "<id> <words>" (failed) and skip <id> [<reason>] (cannot
-#                run here, for example a tool it lacks); each writes PASS <id>, FAIL <id> or SKIP <id>, <id>
-#                being the label's first word, to the transcript (descriptor 3).
+#                run here, for example a tool it lacks); each writes PASS
+#                <id>, FAIL <id> or SKIP <id>, <id> being the label's first
+#                word, to the transcript (descriptor 3).
 #                Everything else it prints, its standard error and the full
 #                labels go to the side log, side.log in the run folder; a step
 #                that only builds the state the checks need is run through must,
@@ -80,8 +82,9 @@
 #                waits for the background jobs the script started with & in
 #                its own shell (it reads the transcript once they end, so a
 #                check a job prints late counts), also when the script stops
-#                early (must, exit, a set -u error); not for a job's detached child (( cmd & )) or a job
-#                started inside $( ). A scenario must not leave a job that
+#                early (must, exit, a set -u error); not for a job's
+#                detached child (( cmd & )) or a job started inside $( ). A
+#                scenario must not leave a job that
 #                never ends, or its run hangs (in CI, until the job's
 #                timeout), and must not set an EXIT trap of its own, which
 #                would replace the runner's wait
