@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -257,10 +258,11 @@ func itemNames(its []*Item) string {
 }
 
 // storeKeys are the keys a store's own files give, a few missing ones with
-// them: ids, numbers, task topics and titles, list values.
+// them: ids, numbers, task topics and titles, the tree's names.
 type storeKeys struct {
 	ids, numbers []string
 	twins        [][2]string
+	treeNames    []string // names of the tree, as written, as it knows them, and one it does not
 }
 
 func keysOf(sto *Store) storeKeys {
@@ -326,6 +328,25 @@ func keysOf(sto *Store) storeKeys {
 	}
 	k.numbers = append(k.numbers, "", "Q1")
 	k.twins = append(k.twins, [2]string{"", ""}, [2]string{"no-such-topic", "No such title"})
+	if c.L != nil && c.L.Tree != nil {
+		names := map[string]bool{"no-such-value": true}
+		for _, v := range c.L.Tree.Values {
+			names[v.Name] = true
+			for _, w := range v.Was {
+				names[w] = true
+			}
+		}
+		for n := range c.nodes {
+			names[n] = true
+		}
+		for n := range c.alias {
+			names[n] = true
+		}
+		for n := range names {
+			k.treeNames = append(k.treeNames, n)
+		}
+		sort.Strings(k.treeNames)
+	}
 	return k
 }
 
@@ -611,4 +632,100 @@ func TestFoldKeyIsEqualFold(t *testing.T) {
 			}
 		}
 	}
+}
+
+// loopNamers reads the files that write a name of the tree by reading each
+// file's frontmatter again with YAML.
+func loopNamers(c *Catalog, name string) []string {
+	var out []string
+	writes := func(p string, keys ...string) bool {
+		m, ok := frontmatterTexts3(normalizeText(fileBytes(p)))
+		if !ok {
+			return false
+		}
+		for _, key := range keys {
+			if contains(m[key], name) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, pg := range c.Pages {
+		if writes(pg.Path, "topic", "also", "detail") {
+			out = append(out, pg.Path)
+		}
+	}
+	for _, r := range c.Records {
+		if writes(r.Path, "topic", "also", "detail", "slug", "under", "from", "related") {
+			out = append(out, r.Path)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// fileBytes reads a file of the store the process is in.
+func fileBytes(p string) []byte {
+	b, _ := os.ReadFile(p)
+	return b
+}
+
+// sameTreeNames holds the index's entries u <tree file> <name> to a fresh
+// reading of every file: for each name of the tree, and one it does not know,
+// the files the index lists are the files that write the name in topic, also,
+// detail, slug, under, from or related. A file the catalog does not hold (the second of two records with one id) may be
+// listed and is left out. The files stand where the loops read
+// them, so the index must be of what they hold now.
+func sameTreeNames(t *testing.T, d string, sto *Store, l indexLookups, asked, found map[string]int) {
+	t.Helper()
+	c := sto.Cat
+	if c.L == nil || c.L.Tree == nil {
+		return
+	}
+	read := map[string]bool{}
+	for _, pg := range c.Pages {
+		read[pg.Path] = true
+	}
+	for _, r := range c.Records {
+		read[r.Path] = true
+	}
+	for _, name := range keysOf(sto).treeNames {
+		asked["treeNames"]++
+		got := valuePaths(l.v.values(ixKey("u", c.L.Tree.Path, name)))
+		sort.Strings(got)
+		var uniq []string
+		for i, p := range got {
+			if read[p] && (i == 0 || p != got[i-1]) {
+				uniq = append(uniq, p)
+			}
+		}
+		want := loopNamers(c, name)
+		if len(want) > 0 {
+			found["treeNames"]++
+		}
+		if g, w := strings.Join(uniq, " "), strings.Join(want, " "); g != w {
+			t.Errorf("%s: the index lists %q for the tree name %q; every file read again gives %q", d, g, name, w)
+		}
+	}
+}
+
+// The index's entries for the names of the tree name the files that write
+// them, on every example store.
+func TestIndexTreeNamesAreTheFiles(t *testing.T) {
+	stores := sampledStores(t)
+	asked, found := map[string]int{}, map[string]int{}
+	for _, d := range stores {
+		_, base := copyAt(t, d)
+		sto := loadStore(base)
+		if sto.Cat == nil {
+			continue
+		}
+		if l, ok := sto.Cat.indexed().(indexLookups); ok {
+			sameTreeNames(t, d, sto, l, asked, found)
+		}
+	}
+	if found["treeNames"] == 0 {
+		t.Errorf("no tree name was written by any file in %d questions", asked["treeNames"])
+	}
+	t.Logf("%d stores; asked %v; found something %v", len(stores), asked, found)
 }

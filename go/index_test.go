@@ -349,6 +349,7 @@ func TestIndexMovesWithCommits(t *testing.T) {
 			t.Fatalf("commit %d: the index was not kept at HEAD (%s)", i, why)
 		}
 		compareLookups(t, fmt.Sprintf("commit %d", i), sto, l, asked, found)
+		sameTreeNames(t, fmt.Sprintf("commit %d", i), sto, l, asked, found)
 		if parent != nil {
 			sameAnswers(t, fmt.Sprintf("commit %d's parent", i), parent, parentLookups)
 		}
@@ -372,6 +373,7 @@ func TestIndexMovesWithCommits(t *testing.T) {
 			}
 			b.write(p, string(over.put[p]))
 			compareLookups(t, fmt.Sprintf("commit %d, %s laid over", i, p), osto, ol, asked, found)
+			sameTreeNames(t, fmt.Sprintf("commit %d, %s laid over", i, p), osto, ol, asked, found)
 			gitIn(t, dir, "checkout", "-q", "--", ".")
 		}
 		// What a hand commit stages, as its hook reads it.
@@ -388,6 +390,7 @@ func TestIndexMovesWithCommits(t *testing.T) {
 				t.Fatalf("commit %d: the index answers no lookups over git's index", i)
 			}
 			compareLookups(t, fmt.Sprintf("commit %d, staged", i), ssto, sl, asked, found)
+			sameTreeNames(t, fmt.Sprintf("commit %d, staged", i), ssto, sl, asked, found)
 		}
 	}
 	// What check --full finds: an index that differs from a full read.
@@ -411,7 +414,7 @@ func TestIndexMovesWithCommits(t *testing.T) {
 		t.Errorf("the index was built from every file %d times; once was expected, then moved forward", n)
 	}
 	var none []string
-	for _, name := range []string{"holders", "pageAt", "highest", "numbered", "children", "twins", "refsTo", "ofKind", "recent"} {
+	for _, name := range []string{"holders", "pageAt", "highest", "numbered", "children", "twins", "refsTo", "ofKind", "recent", "treeNames"} {
 		if found[name] == 0 {
 			none = append(none, name)
 		}

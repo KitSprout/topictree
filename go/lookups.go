@@ -72,7 +72,7 @@ type numberHeld struct {
 
 // fileRef is one file a lookup names, and the key it names it by.
 type fileRef struct {
-	key  string      // replaces, amends, ref, parent, blocked_by, cites; a field's name for a list value
+	key  string      // replaces, amends, ref, parent, blocked_by, cites
 	rec  *RecordFile // the record, or the page's frontmatter
 	page *PageFile   // nil for a record
 }
