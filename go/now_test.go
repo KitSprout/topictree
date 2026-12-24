@@ -990,27 +990,89 @@ func TestNowPageMarkedCountWording(t *testing.T) {
 }
 
 func TestNowPageHeaderCountsInheritedDecisions(t *testing.T) {
-	files := nowGapMarksFiles()
-	// A part of the pump, with a page checked in on day 15: of the decisions
-	// on the pump (days 14 and 20), the later one is newer than the page.
-	files[recPath(nowGapID(1, 30))] = recText(nowGapID(1, 30), "topic", "slug: fan\nunder: pump", "The fan.\n")
-	files[recPath(nowGapID(15, 31))] = recText(nowGapID(15, 31), "change", "topic: fan\npage: pages/fan.md", "Wrote the page.\n")
-	files["pages/fan.md"] = "# Fan\n\n## What it is\n- The fan.\n"
-	// A test decision on the pump after the page is not counted.
-	files[recPath(nowGapID(23, 32))] = recText(nowGapID(23, 32), "decision", "topic: pump\ntest: yes", "A test decision."+sections)
-	v := nowTopicView(t, files, []string{"pages"}, "fan", false)
-	newer := 0
-	for _, d := range v.Decisions {
-		if d.NewerThanPage && !d.Row.Test {
-			newer++
+	// Parts of the pump: the fan has a page checked in on day 15 and the
+	// shelf has none. Of the decisions on the pump (days 14 and 20) the later
+	// one is newer than the fan's page.
+	build := func(extra map[string]string) map[string]string {
+		files := nowGapMarksFiles()
+		add := func(day, n int, kind, extra, body string) string {
+			id := nowGapID(day, n)
+			files[recPath(id)] = recText(id, kind, extra, body)
+			return id
 		}
+		add(1, 30, "topic", "slug: fan\nunder: pump", "The fan.\n")
+		add(1, 33, "topic", "slug: shelf\nunder: pump", "The shelf.\n")
+		add(1, 34, "topic", "slug: attic\nunder: home", "The attic.\n")
+		add(15, 31, "change", "topic: fan\npage: pages/fan.md", "Wrote the page.\n")
+		files["pages/fan.md"] = "# Fan\n\n## What it is\n- The fan.\n"
+		files["pages/shelf.md"] = "# Shelf\n\n## What it is\n- The shelf.\n"
+		// After the page: a test decision on the pump, and a decision on a
+		// topic that is not above the fan.
+		add(23, 32, "decision", "topic: pump\ntest: yes", "A test decision."+sections)
+		add(22, 35, "decision", "topic: attic", "Close the hatch."+sections)
+		for path, text := range extra {
+			files[path] = text
+		}
+		return files
 	}
-	if newer != 1 || v.Page.NewerDecisions != newer {
-		t.Errorf("rows newer than the page: %d, page says %d; decisions %+v", newer, v.Page.NewerDecisions, v.Decisions)
+	rec := func(files map[string]string, day, n int, kind, extra, body string) string {
+		id := nowGapID(day, n)
+		files[recPath(id)] = recText(id, kind, extra, body)
+		return id
 	}
-	var out bytes.Buffer
-	renderNowTopicText(&out, v, 1<<20, func(format string, a ...any) { fmt.Fprintf(&out, format+"\n", a...) })
-	if !strings.Contains(out.String(), "since then 1 decision and 0 notes") {
-		t.Errorf("header: %q", out.String())
+	for _, c := range []struct {
+		name      string
+		topic     string
+		more      func(files map[string]string)
+		wantCount int // newer_decisions
+		wantRows  int // decision rows marked newer than the page
+	}{
+		{"in force", "fan", func(map[string]string) {}, 1, 1},
+		{"replaced above, still counted", "fan", func(f map[string]string) {
+			rec(f, 21, 36, "decision", "topic: pump\nreplaces: "+nowGapID(20, 4), "Defrost before eight."+sections)
+		}, 2, 1},
+		{"replaced on the topic itself, still counted", "fan", func(f map[string]string) {
+			old := rec(f, 20, 37, "decision", "topic: fan", "Spin slowly."+sections)
+			rec(f, 21, 38, "decision", "topic: fan\nreplaces: "+old, "Spin fast."+sections)
+		}, 3, 2},
+		{"a page not checked in", "shelf", func(map[string]string) {}, 0, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			files := build(nil)
+			c.more(files)
+			v := nowTopicView(t, files, []string{"pages"}, c.topic, false)
+			rows := 0
+			for _, d := range v.Decisions {
+				if d.NewerThanPage {
+					rows++
+				}
+			}
+			// The row of the test decision is marked too; the count leaves it out.
+			if c.topic == "fan" {
+				rows--
+			}
+			if rows != c.wantRows || v.Page.NewerDecisions != c.wantCount {
+				t.Errorf("rows newer than the page %d (want %d), page counts %d (want %d)", rows, c.wantRows, v.Page.NewerDecisions, c.wantCount)
+			}
+			var out bytes.Buffer
+			renderNowTopicText(&out, v, 1<<20, func(format string, a ...any) { fmt.Fprintf(&out, format+"\n", a...) })
+			if c.topic == "shelf" {
+				if strings.Contains(out.String(), "since then") {
+					t.Errorf("a page never checked in has a count: %q", out.String())
+				}
+				var doc bytes.Buffer
+				if err := renderNowTopicJSON(&doc, nowTopicView(t, files, []string{"pages"}, c.topic, true)); err != nil {
+					t.Fatal(err)
+				}
+				if n := nowJSONAt(t, doc.Bytes(), "page"); n["newer_decisions"] != nil {
+					t.Errorf("newer_decisions without a check-in: %v", n["newer_decisions"])
+				}
+				return
+			}
+			want := fmt.Sprintf("since then %d %s and 0 notes", c.wantCount, nowPlural(c.wantCount, "decision"))
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("header lacks %q: %q", want, out.String())
+			}
+		})
 	}
 }
