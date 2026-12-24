@@ -51,7 +51,9 @@ func storeBlockers(name, dir string) []storeBlock {
 		out = append(out, storeBlock{name: name, dir: dir, why: fmt.Sprintf(format, a...), blocking: blocking})
 	}
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		if err == nil || errors.Is(err, fs.ErrNotExist) {
+		if err == nil {
+			add(false, "its path is not a folder")
+		} else if errors.Is(err, fs.ErrNotExist) {
 			add(false, "its folder is missing")
 		} else {
 			add(false, "its folder cannot be read: %v", err)

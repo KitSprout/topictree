@@ -570,12 +570,16 @@ func TestUpgradeBlockers(t *testing.T) {
 	saveStore(t, "gone", gone)
 	plain := t.TempDir()
 	saveStore(t, "plain", plain)
+	aFile := filepath.Join(t.TempDir(), "afile")
+	putTestFile(t, aFile, "x\n")
+	saveStore(t, "afile", aFile)
 
 	type row struct {
 		name, why string
 		blocking  bool
 	}
 	want := []row{
+		{"afile", "its path is not a folder", false},
 		{"ahead", "commits not pushed: 1 (topictree sync --store ahead pushes them)", true},
 		{"asks", "proposals waiting: 1 (topictree status --store asks lists them)", true},
 		{"gone", "its folder is missing", false},

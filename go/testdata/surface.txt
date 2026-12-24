@@ -11405,6 +11405,7 @@ storeBlob:
     --stdin
     cannot store the new content: %s. Nothing written.
 storeBlockers:
+    its path is not a folder
     its folder is missing
     its folder cannot be read: %v
     its folder is not a store folder topictree init set up
