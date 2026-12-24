@@ -267,8 +267,9 @@ func (c *Catalog) hintFor(p Problem) string {
 // likelyName gives, for a name the tree does not have, the sentence that says
 // which node it may stand for, or "" when none does. ok, when it is not nil,
 // keeps the nodes the command could use. Only the first kind of match is
-// said: a node that holds the name in names:, else the nodes whose name is
-// nearly the same.
+// said: the nodes whose own name has the same key (told as nearly the same
+// name), else the nodes that hold the name in names:, else the nodes whose
+// name is nearly the same.
 func likelyName(ix *nameIndex, name string, ok func(*TreeNode) bool) string {
 	var hits []nameHit
 	for _, h := range ix.near(name) {
@@ -447,9 +448,10 @@ func (c *Catalog) countUnder(v *TreeNode, topic string) string {
 }
 
 // namePair is two nodes that have nearly the same names and that no related:
-// tells apart. a is an open topic, the one whose name is newer (its first record, or a
-// rename) where both are open topics, so that topic merge a b puts the newer into the older; b is the
-// other topic, or a value of the tree's list.
+// tells apart. a is an open topic, the one whose name is newer (its first
+// record, or a rename) where both are open topics, so that topic merge a b
+// puts the newer into the older; b is the other topic, or a value of the
+// tree's list.
 type namePair struct {
 	a, b *TreeNode
 	at   string // the latest time either topic was named, or had names: written
