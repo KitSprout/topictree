@@ -223,7 +223,10 @@ func TestBackupSkipsLinks(t *testing.T) {
 			t.Errorf("copied %s", f)
 		}
 	}
-	if !slices.Equal(r.notes, []string{dirlink, link}) && !slices.Equal(r.notes, []string{link, dirlink}) {
+	const why = "a link is not followed"
+	want1 := []backupNote{{dirlink, why}, {link, why}}
+	want2 := []backupNote{{link, why}, {dirlink, why}}
+	if !slices.Equal(r.notes, want1) && !slices.Equal(r.notes, want2) {
 		t.Errorf("notes %v", r.notes)
 	}
 }
@@ -513,7 +516,7 @@ func TestBackupFolderRecordLinkIsANote(t *testing.T) {
 		t.Error("no items")
 	}
 	for _, name := range []string{".sources", "VERSION"} {
-		if !slices.Contains(notes, filepath.Join(skills, "topictree-main", name)) {
+		if !slices.Contains(notes, backupNote{filepath.Join(skills, "topictree-main", name), "a link is not followed"}) {
 			t.Errorf("notes %v lack the %s link", notes, name)
 		}
 	}
@@ -831,6 +834,52 @@ func TestBackupOtherErrorHasNoNothingBackedUpEnding(t *testing.T) {
 	}
 	out, code := runCaptured(t, func() { cmdBackup(nil) })
 	if code != 1 || strings.Contains(out, "Nothing backed up.") || !strings.Contains(out, "could not back up: ") {
+		t.Errorf("backup gave %d %q", code, out)
+	}
+}
+
+// The reasons of the notes: a link anywhere (also where a skill folder
+// should be), a plain file where a skill folder should be, and, inside a skill
+// folder, what is neither a file nor a folder.
+func TestBackupNoteReasons(t *testing.T) {
+	skipOnWindows(t, "symbolic links and FIFOs")
+	_, skills := backupMachine(t)
+	main := filepath.Join(skills, "topictree-main")
+	outside := filepath.Join(t.TempDir(), "x")
+	os.WriteFile(outside, []byte("x"), 0o644)
+	link := filepath.Join(main, "link.md")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skip("no symbolic links here")
+	}
+	fifo := filepath.Join(main, "pipe")
+	if !makeFIFO(t, fifo) {
+		t.Skip("no FIFOs here")
+	}
+	// a plain file and a link where skill folders should be
+	rec := filepath.Join(skills, "topictree", ".sources")
+	if err := os.WriteFile(rec, []byte(`{"topictree":{"files":{}},"topictree-main":{"files":{}},"asfile":{"files":{}},"aslink":{"files":{}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	asfile := filepath.Join(skills, "asfile")
+	os.WriteFile(asfile, []byte("x"), 0o644)
+	aslink := filepath.Join(skills, "aslink")
+	os.Symlink(filepath.Dir(outside), aslink)
+	_, notes, err := backupPlan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []backupNote{
+		{link, "a link is not followed"},
+		{fifo, "it is neither a file nor a folder"},
+		{asfile, "it is not a folder"},
+		{aslink, "a link is not followed"},
+	} {
+		if !slices.Contains(notes, w) {
+			t.Errorf("notes %v lack %v", notes, w)
+		}
+	}
+	out, code := runCaptured(t, func() { cmdBackup(nil) })
+	if code != 0 || !strings.Contains(out, "Left out "+fifo+": it is neither a file nor a folder.\n") || !strings.Contains(out, "Left out "+asfile+": it is not a folder.\n") || !strings.Contains(out, "Left out "+link+": a link is not followed.\n") {
 		t.Errorf("backup gave %d %q", code, out)
 	}
 }

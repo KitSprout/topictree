@@ -2965,7 +2965,7 @@ cmdBackup:
     the system names no user config folder (HOME, or on Windows %%AppData%%, is not set); name a folder with --dir. Nothing backed up.
     could not back up: %v. Nothing backed up.
     could not back up: %v
-    Left out %s: a link is not followed.
+    Left out %s: %s.
     There are no TopicTree files on this machine to back up; none made.
     The latest backup, %s, holds the same files; none made.
     files
@@ -7855,6 +7855,12 @@ noteCmd:
     note
     note (what was done and why)
     Recorded note %s (%s)
+noteLink:
+    a link is not followed
+noteNoDir:
+    it is not a folder
+noteNoThing:
+    it is neither a file nor a folder
 noteSilentStdin:
     topictree: note: stdin is open with nothing on it, so no text is read; pass </dev/null when there is no text, or the text through a quoted heredoc.\n
 noteStore:

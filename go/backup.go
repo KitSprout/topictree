@@ -64,10 +64,21 @@ type notAFileError struct{ path string }
 
 func (e *notAFileError) Error() string { return e.path + " is not a file" }
 
-// backupPlan lists what a backup holds and the links it leaves out. A skill
-// folder that cannot be read, and a path of the three files that is there and
-// is no file, are errors naming it.
-func backupPlan() (items []backupItem, notes []string, err error) {
+// backupNote is something a backup leaves out, and why.
+type backupNote struct{ path, why string }
+
+const (
+	noteLink    = "a link is not followed"
+	noteNoDir   = "it is not a folder"
+	noteNoThing = "it is neither a file nor a folder"
+)
+
+// backupPlan lists what a backup holds and what it leaves out: a link, a plain
+// file where a skill folder should be, and in a skill folder what is neither a
+// file nor a folder. A skill folder that cannot be read, and a path of the
+// three files that is there and is no file, are errors naming it: nothing is
+// left out in silence, and no part of a folder is.
+func backupPlan() (items []backupItem, notes []backupNote, err error) {
 	files := []string{userconf.Path()}
 	if p, err := chatConfigPath(); err == nil {
 		files = append(files, p)
@@ -114,8 +125,12 @@ func backupPlan() (items []backupItem, notes []string, err error) {
 		if err != nil {
 			continue
 		}
+		if fi.Mode()&fs.ModeSymlink != 0 {
+			notes = append(notes, backupNote{top, noteLink})
+			continue
+		}
 		if !fi.IsDir() {
-			notes = append(notes, top)
+			notes = append(notes, backupNote{top, noteNoDir})
 			continue
 		}
 		err = filepath.WalkDir(top, func(p string, d fs.DirEntry, err error) error {
@@ -128,12 +143,12 @@ func backupPlan() (items []backupItem, notes []string, err error) {
 			rel, _ := filepath.Rel(root, p)
 			switch {
 			case d.Type()&fs.ModeSymlink != 0:
-				notes = append(notes, p)
+				notes = append(notes, backupNote{p, noteLink})
 			case d.IsDir():
 			case d.Type().IsRegular():
 				items = append(items, backupItem{"skills/" + filepath.ToSlash(rel), p})
 			default:
-				notes = append(notes, p)
+				notes = append(notes, backupNote{p, noteNoThing})
 			}
 			return nil
 		})
@@ -278,7 +293,7 @@ type backupResult struct {
 	dir   string
 	same  bool
 	files int
-	notes []string // links left out
+	notes []backupNote // what was left out
 }
 
 func backupRun(parent string, rotate bool) (r backupResult, err error) {
@@ -469,7 +484,7 @@ func cmdBackup(args []string) {
 		die("could not back up: %v", err)
 	}
 	for _, n := range r.notes {
-		say("Left out %s: a link is not followed.", n)
+		say("Left out %s: %s.", n.path, n.why)
 	}
 	switch {
 	case r.dir == "":
