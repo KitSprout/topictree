@@ -442,6 +442,7 @@ var helpTable = []helpEntry{
 		Options: []helpOption{{Name: "--store", Value: "<name>", Explain: "Name the store to take off. The default is the primary or only store."}},
 		Notes: []string{
 			"Refused while the store folder holds work the remote lacks.",
+			"Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or <store folder>.worktrees holds a folder git does not list as a worktree. The message names each and the way out.",
 			"Removes the store from the config file, its short command, skill and permission entries, and any shared setup if this is the last store. Prints what to delete by hand.",
 		},
 		Examples: []string{"topictree deinit", "topictree deinit --store garden"},
@@ -490,12 +491,12 @@ var helpTable = []helpEntry{
 		Options: []helpOption{
 			{Name: "--check", Explain: "Only say whether a newer release is out. Nothing is downloaded or written."},
 			{Name: "--version", Value: "<X.Y.Z>", Explain: "Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first)."},
-			{Name: "--force", Explain: "Go on past the before-upgrade checks; what they found is still printed."},
+			{Name: "--force", Explain: "Go on past the before-upgrade checks; what they found is still printed. A rollback does not go on past a config file that cannot be read, which it backs up first."},
 			{Name: "--backup", Explain: "Back up this machine's TopicTree files first, as topictree backup does."},
 		},
 		Notes: []string{
 			"Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.",
-			"Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each; --force goes on. A store folder that is missing is named and does not stop it.",
+			"Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each, and when the config file cannot be read; --force goes on. A store folder that is missing is named and does not stop it.",
 			"From an assistant's shell or a job it makes a proposal instead: confirming it downloads that version again and checks it against the checksum kept in the proposal. Inside a user-defined command only --check runs.",
 			"An older --version is a rollback: a backup is made first, the skills topictree wrote in Claude Code are removed so that the older version writes its own, and for 0.13.x the config file is first written in that version's format (the file as it was is kept in backups/config-before-downgrade).",
 			"Nothing checks for releases on its own: the network is used only when upgrade runs.",
