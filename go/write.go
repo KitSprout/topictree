@@ -376,7 +376,13 @@ func refusalLines(sto *Store, ps []Problem, rel string) string {
 			if likely != "" {
 				likely = " " + likely
 			}
-			if note := elsewhereNote(what, quoted(p.Msg)); what != "" && note != "" {
+			// the whole name where the problem carries it: the message quotes
+			// it, and a name with an apostrophe would be cut there
+			value := quoted(p.Msg)
+			if p.Name != "" {
+				value = p.Name
+			}
+			if note := elsewhereNote(what, value); what != "" && note != "" {
 				lines = append(lines, p.Msg+likely+note)
 				continue
 			}
