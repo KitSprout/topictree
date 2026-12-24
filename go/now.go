@@ -590,6 +590,9 @@ func (sto *Store) nowTopicOf(name string, doc bool) nowTopic {
 		if !ok {
 			if it.Kind == "decision" && it.Place != nil && it.Place.topic != nil && above[canon(it.Place.topic)] && c.inForce(it.Rec) {
 				decs = append(decs, shown{it, nowMatch{Kind: "inherited", Topic: canon(it.Place.topic).Name}})
+				if pt != "" && it.Rec.order > pt && !it.Test {
+					newerDec++
+				}
 			}
 			continue
 		}

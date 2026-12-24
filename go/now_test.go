@@ -988,3 +988,29 @@ func TestNowPageMarkedCountWording(t *testing.T) {
 		t.Errorf("two of three shown: %q", got)
 	}
 }
+
+func TestNowPageHeaderCountsInheritedDecisions(t *testing.T) {
+	files := nowGapMarksFiles()
+	// A part of the pump, with a page checked in on day 15: of the decisions
+	// on the pump (days 14 and 20), the later one is newer than the page.
+	files[recPath(nowGapID(1, 30))] = recText(nowGapID(1, 30), "topic", "slug: fan\nunder: pump", "The fan.\n")
+	files[recPath(nowGapID(15, 31))] = recText(nowGapID(15, 31), "change", "topic: fan\npage: pages/fan.md", "Wrote the page.\n")
+	files["pages/fan.md"] = "# Fan\n\n## What it is\n- The fan.\n"
+	// A test decision on the pump after the page is not counted.
+	files[recPath(nowGapID(23, 32))] = recText(nowGapID(23, 32), "decision", "topic: pump\ntest: yes", "A test decision."+sections)
+	v := nowTopicView(t, files, []string{"pages"}, "fan", false)
+	newer := 0
+	for _, d := range v.Decisions {
+		if d.NewerThanPage && !d.Row.Test {
+			newer++
+		}
+	}
+	if newer != 1 || v.Page.NewerDecisions != newer {
+		t.Errorf("rows newer than the page: %d, page says %d; decisions %+v", newer, v.Page.NewerDecisions, v.Decisions)
+	}
+	var out bytes.Buffer
+	renderNowTopicText(&out, v, 1<<20, func(format string, a ...any) { fmt.Fprintf(&out, format+"\n", a...) })
+	if !strings.Contains(out.String(), "since then 1 decision and 0 notes") {
+		t.Errorf("header: %q", out.String())
+	}
+}
