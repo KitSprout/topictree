@@ -240,9 +240,24 @@ func (c *Catalog) hintFor(p Problem) string {
 		top = tr.resolve(p.rec.one["topic"])
 	}
 	base := c.takes(p.Key, topicRec, top)
+	// a topic that is not in the tree, with details that are: only a topic those
+	// details are children of
+	var details []*TreeNode
+	if p.Key == "topic" {
+		for _, raw := range p.rec.lists["detail"] {
+			if d := tr.resolve(raw); d != nil {
+				details = append(details, d)
+			}
+		}
+	}
 	ok := func(n *TreeNode) bool {
 		if self != nil && (p.Key == "related" && n == self || p.Key == "under" && under(n, self)) {
 			return false
+		}
+		for _, d := range details {
+			if parentOf(d) != n {
+				return false
+			}
 		}
 		return base == nil || base(n)
 	}

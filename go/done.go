@@ -552,7 +552,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		d.Test = o.has["--test"]
 		switch {
 		case n == nil:
-			noTopic(sto, slug, nil)
+			noTopic(sto, slug, sto.Cat.takes("topic", false, nil))
 		case n.Name != slug:
 			die("'%s' is an earlier name of %s; its page is %s%s.md. Nothing written.", slug, n.Name, set.Pages, n.Name)
 		case d.Test && (n.Closed || n.state == nil || !topicIsTest(n.state)):

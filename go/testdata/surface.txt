@@ -586,9 +586,9 @@ State.checkIn:
     %s is a topic page: its check-in needs --why '<one line>', the reason its change record keeps. Nothing written.
     change
     --test
+    topic
     '%s' is an earlier name of %s; its page is %s%s.md. Nothing written.
     --test: this check-in changes %s%s.md, the page of %s, which is not written for testing; leave --test out. Nothing written.
-    topic
     page
     op
     removed

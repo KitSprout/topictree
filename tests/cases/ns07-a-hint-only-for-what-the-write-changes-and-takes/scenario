@@ -23,6 +23,10 @@ tw "" E topic merge wall-switch wall-switches
 [ "$RC" != 0 ] && ! has "The tree has wall-switch" && ok "N7e nor as the topic it is merged into" || no "N7e"
 tw "" E topic update kids --related wall-switches
 has "The tree has wall-switch, nearly the same name" && ok "N7f another topic is offered" || no "N7f"
+tw "" E topic rename wall-switches wall-switch
+[ "$RC" != 0 ] && ! has "The tree has wall-switch" && ok "N7k the first name of a rename is not answered with the node the second stands for" || no "N7k"
+tw "" E topic merge wall-switches wall-switch
+[ "$RC" != 0 ] && ! has "The tree has wall-switch" && ok "N7l nor that of a merge" || no "N7l"
 
 # a list edit that takes away a value in use: today's words, no hint
 sed '/^- office:/d' "$W/E/lists/area.md" >"$W/E/lists/area.new" && mv "$W/E/lists/area.new" "$W/E/lists/area.md"

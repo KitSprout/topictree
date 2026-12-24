@@ -383,7 +383,7 @@ func cmdTopic(args []string) {
 		// Decided under the lock after the merge, so a page that just arrived
 		// from another machine is seen.
 		j.rules = func(sto *Store, j *writeJob) {
-			nf := openTopic(sto, from, nil)
+			nf := openTopic(sto, from, sto.Cat.indexed().topicTree().resolve(to))
 			from = nf.Name
 			d.many["from"] = []string{from}
 			nt := sto.Cat.indexed().topicTree().resolve(to)
