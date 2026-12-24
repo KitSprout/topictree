@@ -157,23 +157,47 @@ func sameSkill(root string, p *skillPlan, current skillSourceRecord) bool {
 	return true
 }
 
-func skillsDiffer(d string, plan skillLayout) bool {
+// keptSkill is a skill folder that setup leaves as it is.
+type keptSkill struct {
+	name  string
+	state installedSkill
+}
+
+// newer says that a newer topictree wrote the folder, which only informs.
+func (k keptSkill) newer() bool {
+	return k.state.ours && !k.state.pinned && versionLess(version, k.state.version)
+}
+
+// skillsState says what setup would do with Claude Code's skills: whether it
+// would write or remove a folder (update), and which folders it leaves as they
+// are (kept, in the order setup names them). A folder setup leaves as it is
+// never counts as an update.
+func skillsState(d string, plan skillLayout) (update bool, kept []keptSkill) {
 	root, err := skillPath(d, "skills", true)
 	if err != nil {
-		return true
+		return true, nil
 	}
 	prior := priorSkills(root)
-	for name, p := range plan.folders {
-		if !sameSkill(root, p, prior[name]) {
-			return true
+	for _, name := range slices.Sorted(maps.Keys(plan.folders)) {
+		if state := inspectInstalledSkill(root, name); state.protected() {
+			kept = append(kept, keptSkill{name, state})
+		} else if !sameSkill(root, plan.folders[name], prior[name]) {
+			update = true
 		}
 	}
-	for name, known := range obsoleteSkills(root, prior, plan.folders) {
-		if known && inspectInstalledSkill(root, name).exists {
-			return true
+	old := obsoleteSkills(root, prior, plan.folders)
+	for _, name := range slices.Sorted(maps.Keys(old)) {
+		state := inspectInstalledSkill(root, name)
+		// A folder setup neither recorded nor recognizes is nobody's business here.
+		switch {
+		case !state.exists || !old[name]:
+		case state.protected():
+			kept = append(kept, keptSkill{name, state})
+		default:
+			update = true
 		}
 	}
-	return false
+	return update, kept
 }
 
 // Older TopicTree releases wrote a two-file skill for each named store,
@@ -880,7 +904,22 @@ func collectSkillStatus(copy string, includeUnread bool, add func(statusKind, ..
 			}
 		}
 	}
-	if hasClaude && (err != nil || skillsDiffer(d, plan)) {
+	if !hasClaude {
+		return
+	}
+	update, kept := true, []keptSkill(nil)
+	if err == nil {
+		update, kept = skillsState(d, plan)
+	}
+	// The hand-pinned shared skill was named before the templates.
+	if root, rootErr := skillPath(d, "skills", true); rootErr == nil {
+		for _, k := range kept {
+			if k.name != sharedSkill || !k.state.pinned {
+				add(protectedSkillStatusKind(k.state), protectedSkillMessages(root, k.name, k.state, plan.stores)...)
+			}
+		}
+	}
+	if update {
 		add(statusWaiting, "Claude Code: skills differ from the store files or this binary; run topictree setup claude.")
 	}
 }

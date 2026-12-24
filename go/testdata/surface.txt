@@ -2833,7 +2833,7 @@ claudeSetup:
 claudeSetupState:
     settings.json
 claudeSkillsDiffer:
-    TopicTree's skills in Claude Code differ from this program's; topictree setup claude updates them (the user approves that command).
+    TopicTree's skills in Claude Code differ from the store files or this program; topictree setup claude updates them (the user approves that command).
 claudeUnreadable:
     Claude Code: could not read TopicTree's permission entries in %s (%v); once the user has mended it, topictree setup claude adds them (the user approves that command).
 claudeWaitingNote:
@@ -10804,6 +10804,8 @@ saveUpgradeProposal:
     job
 say:
     \n
+sayKeptSkills:
+    skills
 sayMergeConfirms:
     On %s each of these would need the user's confirmation; on this branch it passes, and the user's merge of the pull request confirms it:
       %s
@@ -11241,7 +11243,7 @@ skillVersion:
     \n
 skillWhen:
     when:
-skillsDiffer:
+skillsState:
     skills
 sourceKey:
     %s\x00%s\x00%s\n

@@ -186,7 +186,7 @@ const notSetUp = "Claude Code is not set up for TopicTree on this machine; topic
 // only the skills differing, the settings file unreadable.
 const (
 	claudeLacksEntries = "Claude Code lacks %d of TopicTree's permission entries; topictree setup claude adds them (the user approves that command)."
-	claudeSkillsDiffer = "TopicTree's skills in Claude Code differ from this program's; topictree setup claude updates them (the user approves that command)."
+	claudeSkillsDiffer = "TopicTree's skills in Claude Code differ from the store files or this program; topictree setup claude updates them (the user approves that command)."
 	claudeUnreadable   = "Claude Code: could not read TopicTree's permission entries in %s (%v); once the user has mended it, topictree setup claude adds them (the user approves that command)."
 )
 
@@ -205,6 +205,8 @@ func initClaude3(copy string) {
 	stores := skillStores(copy)
 	j := judgeClaude(copy)
 	var sentence string
+	var plan skillLayout
+	var kept []keptSkill // folders setup leaves as they are; a newer topictree's are not said
 	switch {
 	case j.unknown:
 		// setup would stop on that file: nobody is asked
@@ -215,7 +217,21 @@ func initClaude3(copy string) {
 	case j.missing > 0:
 		sentence = fmt.Sprintf(claudeLacksEntries, j.missing)
 	default:
-		if plan, err := planSkills(stores); err == nil && !skillsDiffer(d, plan) {
+		p, err := planSkills(stores)
+		update := true
+		if err == nil {
+			plan = p
+			var all []keptSkill
+			update, all = skillsState(d, plan)
+			for _, k := range all {
+				if !k.newer() {
+					kept = append(kept, k)
+				}
+			}
+		}
+		if !update {
+			// setup would only leave them as they are: nobody is asked
+			sayKeptSkills(d, plan, kept)
 			return
 		}
 		sentence = claudeSkillsDiffer
@@ -225,6 +241,7 @@ func initClaude3(copy string) {
 		return
 	}
 	say("%s", sentence)
+	sayKeptSkills(d, plan, kept)
 }
 
 func previewSettings(path string, r permissionRules) ([]string, error) {
@@ -822,4 +839,16 @@ func jsonString(s string) string {
 	}
 	b.WriteByte('"')
 	return b.String()
+}
+
+// sayKeptSkills prints setup's own message for each skill folder it leaves as
+// it is.
+func sayKeptSkills(d string, plan skillLayout, kept []keptSkill) {
+	root, err := skillPath(d, "skills", true)
+	if err != nil {
+		return
+	}
+	for _, k := range kept {
+		said(protectedSkillMessages(root, k.name, k.state, plan.stores))
+	}
 }
