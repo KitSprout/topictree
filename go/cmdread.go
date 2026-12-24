@@ -29,7 +29,7 @@ func nodeOrDie(c *Catalog, name string, w io.Writer) *TreeNode {
 func nodeNamed(c *Catalog, name string) (*TreeNode, nowAlias) {
 	n := c.resolve(name)
 	if n == nil {
-		die("'%s' is not in the store's tree; topictree topic list prints the tree.%s", name, unknownName3())
+		die("'%s' is not in the store's tree; topictree topic list prints the tree.%s%s", name, likelyAfter(c, name, nil), unknownName3())
 	}
 	if n.Name == name {
 		return n, nowAlias{}

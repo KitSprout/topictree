@@ -222,6 +222,11 @@ Catalog.serialTwice:
     value
     rec-serial-twice
     page-serial-twice
+Catalog.takes:
+    topic
+    detail
+    also
+    under
 Catalog.template:
     date
     time
@@ -2928,7 +2933,7 @@ closedAdd:
     '%s' is an open topic already; a name the tree has or had is not added again. Nothing written.
     '%s' is an earlier name of %s, and a name stays with the one that had it; choose another name. Nothing written.
     this store's tree has one closed level (%s), so a closed value takes no --under; topictree topic add <slug> --under %s makes an open topic under it. Nothing written.
-    --under: '%s' is not in the store's tree (topictree topic list prints it). Nothing written.
+    --under: '%s' is not in the store's tree (topictree topic list prints it).%s Nothing written.
     --under: '%s' is an open topic, and a closed value hangs under a value of the tree; topictree topic add <slug> --under %s makes an open topic under it. Nothing written.
     --under: '%s' is retired in %s: it takes no new values. Nothing written.
     --under: '%s' is a value of the tree's last closed level (%s); a closed value hangs under a value of a level above it; topictree topic add <slug> --under %s makes an open topic under it. Nothing written.
@@ -3150,7 +3155,8 @@ cmdFile:
     windows
     .exe
 cmdFind:
-    find: --topic '%s' is not in this store's tree; topictree settings prints the tree's values, and topictree find --kind topic lists the open topics%s
+    .
+    find: --topic '%s' is not in this store's tree; topictree settings prints the tree's values, and topictree find --kind topic lists the open topics%s%s
     topictree: 
     topictree: find: --where %s left out: %s\n
 cmdFinish:
@@ -7180,6 +7186,18 @@ leftOut:
 legacyStoreSkill:
     SKILL.md
     VERSION
+likelyAfter:
+     
+likelyName:
+    of 
+    It is another name 
+    : use that.
+    : use the one that fits.
+     ("
+    ")
+    The tree has 
+    , nearly the same name: use it if it is the same thing.
+    , nearly the same names: use one of them if it is the same thing.
 lineBreakChars:
     
      
@@ -7915,7 +7933,7 @@ noProposalHere:
 noRecords3:
     this store has no records folder, so it holds no records: give one a line in %s's paths ('records/': {kind: record}) and check it in with topictree checkin %s, which the user confirms. Nothing written.
 noTopic:
-    no topic '%s'; topictree topic list prints the tree, and topictree topic add makes a topic. Nothing written.
+    no topic '%s'; topictree topic list prints the tree, and topictree topic add makes a topic.%s Nothing written.
 noTrailers:
     false
 noUpgradeProposal:
@@ -7933,7 +7951,7 @@ nodeMarks:
       [was: 
       [retired]
 nodeNamed:
-    '%s' is not in the store's tree; topictree topic list prints the tree.%s
+    '%s' is not in the store's tree; topictree topic list prints the tree.%s%s
     renamed
     merged into
     merged
@@ -10324,6 +10342,8 @@ refusalLines:
     topic
     rec-ref
     id
+     
+     Otherwise: 
      Fix: 
     it would bring a problem to 
     : 
@@ -10361,6 +10381,9 @@ refuseSettingsNeeds:
     the change would leave %s. Supply the missing values in the same checkin as topictree.yaml. Nothing written.
     \n
 refuseWriteProblem:
+    rec-node
+    topic
+    %s:%d: %s %s Otherwise: %s
     the change would leave a problem: %s Nothing written.
     the change would bring a problem: %s Nothing written.
 refused:
@@ -13165,7 +13188,7 @@ record.go: fmt math/rand/v2 path/filepath regexp strconv strings time unicode
 recordfile.go: errors fmt go.yaml.in/yaml/v3 io math/big path regexp sort strconv strings time
 routes.go: fmt os sort strings
 rules.go: bufio bytes embed encoding/json errors fmt io io/fs os os/exec path/filepath strconv strings syscall topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
-scoped.go: path/filepath sort strconv strings time
+scoped.go: fmt path/filepath sort strconv strings time
 gone2.go: 
 reads3.go: encoding/json errors fmt os path/filepath strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 refuse.go: go.yaml.in/yaml/v3 regexp sort strings

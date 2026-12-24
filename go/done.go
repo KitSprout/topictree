@@ -552,7 +552,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		d.Test = o.has["--test"]
 		switch {
 		case n == nil:
-			noTopic(slug)
+			noTopic(sto, slug)
 		case n.Name != slug:
 			die("'%s' is an earlier name of %s; its page is %s%s.md. Nothing written.", slug, n.Name, set.Pages, n.Name)
 		case d.Test && (n.Closed || n.state == nil || !topicIsTest(n.state)):
@@ -675,7 +675,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		if over.put[settingsFile] != nil {
 			refuseSettingsNeeds(after, bad)
 		}
-		refuseWriteProblem(bad[0], true)
+		refuseWriteProblem(sto, bad[0], true)
 	}
 	var changes []nameStatus
 	touchesSettings := false

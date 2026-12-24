@@ -418,7 +418,11 @@ func cmdFind(args []string) {
 	var node *TreeNode
 	if q.topic != "" {
 		if node = c.resolve(q.topic); node == nil {
-			die("find: --topic '%s' is not in this store's tree; topictree settings prints the tree's values, and topictree find --kind topic lists the open topics%s", q.topic, unknownName3())
+			stop := ""
+			if s := likelyAfter(c, q.topic, nil); s != "" {
+				stop = "." + s
+			}
+			die("find: --topic '%s' is not in this store's tree; topictree settings prints the tree's values, and topictree find --kind topic lists the open topics%s%s", q.topic, stop, unknownName3())
 		}
 	}
 	for _, n := range q.notes {

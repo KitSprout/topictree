@@ -172,8 +172,9 @@ func optionalText() string {
 }
 
 // noTopic says that a name is no open topic of the store.
-func noTopic(name string) {
-	die("no topic '%s'; topictree topic list prints the tree, and topictree topic add makes a topic. Nothing written.", name)
+func noTopic(sto *Store, name string) {
+	die("no topic '%s'; topictree topic list prints the tree, and topictree topic add makes a topic.%s Nothing written.", name,
+		likelyAfter(sto.Cat, name, func(n *TreeNode) bool { return !n.Closed }))
 }
 
 // openTopic gives the open topic a name stands for; it refuses a name that is
@@ -183,7 +184,7 @@ func openTopic(sto *Store, name string) *TreeNode {
 	switch {
 	case n == nil:
 		fieldValue(sto, name)
-		noTopic(name)
+		noTopic(sto, name)
 	case n.Closed:
 		die("'%s' is a value of the tree's list, %s, not an open topic: its line changes by an edit of that file checked in with topictree checkin %s, which the user confirms, or in a worktree (topictree worktree add <name>), which the user's merge of the pull request confirms, or by the user's own edit. Nothing written.", n.Name, sto.Lists.Tree.Path, shellWords([]string{sto.Lists.Tree.Path}))
 	}

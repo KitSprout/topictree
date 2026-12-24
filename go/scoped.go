@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -463,11 +464,18 @@ func writeProblems(before, after []Problem, changed []string, handEdit bool) []P
 	return introduced(previous, after)
 }
 
-func refuseWriteProblem(p Problem, handEdit bool) {
-	if leftInChanged(p.Code, handEdit) {
-		die("the change would leave a problem: %s Nothing written.", p.plain())
+func refuseWriteProblem(sto *Store, p Problem, handEdit bool) {
+	line := p.plain()
+	if p.Code == "rec-node" && p.Path != "" && sto != nil && sto.Cat != nil {
+		// the topic the store has under a nearly equal name, before the advice
+		if s := likelyName(sto.Cat.indexed().topicTree().nameIndex(), quoted(p.Msg), sto.Cat.takes(p.Key, p.rec != nil && p.rec.Kind == "topic")); s != "" {
+			line = fmt.Sprintf("%s:%d: %s %s Otherwise: %s", p.Path, p.Line, p.Msg, s, storeCmds(p.Fix))
+		}
 	}
-	die("the change would bring a problem: %s Nothing written.", p.plain())
+	if leftInChanged(p.Code, handEdit) {
+		die("the change would leave a problem: %s Nothing written.", line)
+	}
+	die("the change would bring a problem: %s Nothing written.", line)
 }
 
 // changedBetween lists the files that differ between two of git's trees (a

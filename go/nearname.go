@@ -198,3 +198,73 @@ func (ix *nameIndex) near(names ...string) []nameHit {
 	sort.Slice(out, func(i, j int) bool { return out[i].Node.Name < out[j].Node.Name })
 	return out
 }
+
+// takes says which nodes a key of a record may name, so that a refusal points
+// only at one the key would have taken: a topic's main topic is above the
+// detail level, a detail is a value of that level, the also of a topic record
+// is a top-level value, an under is a place a topic may hang.
+func (c *Catalog) takes(key string, topicRecord bool) func(*TreeNode) bool {
+	switch key {
+	case "topic":
+		return func(n *TreeNode) bool { return !(c.S.Detail && depthOf(n) >= len(c.S.Levels)) }
+	case "detail":
+		return func(n *TreeNode) bool { return c.S.Detail && n.Closed && n.Depth == len(c.S.Levels) }
+	case "also":
+		if topicRecord {
+			return func(n *TreeNode) bool { return n.Closed && n.Depth == 1 }
+		}
+	case "under":
+		return func(n *TreeNode) bool { return !c.belowDetail(n) }
+	}
+	return nil
+}
+
+// likelyName gives, for a name the tree does not have, the sentence that says
+// which node it may stand for, or "" when none does. ok, when it is not nil,
+// keeps the nodes the command could use. Only the first kind of match is
+// said: a node that holds the name in names:, else the nodes whose name is
+// nearly the same.
+func likelyName(ix *nameIndex, name string, ok func(*TreeNode) bool) string {
+	var hits []nameHit
+	for _, h := range ix.near(name) {
+		if ok == nil || ok(h.Node) {
+			hits = append(hits, h)
+		}
+	}
+	var of []string
+	for _, h := range hits {
+		if _, found := h.Match(nameOther, true); found {
+			of = append(of, "of "+h.Node.Name)
+		}
+	}
+	switch {
+	case len(of) == 1:
+		return "It is another name " + of[0] + ": use that."
+	case len(of) > 1:
+		return "It is another name " + andWords(of) + ": use the one that fits."
+	}
+	var near []string
+	for _, h := range hits {
+		s := h.Node.Name
+		if m := h.Matches[0]; m.Spelling != s {
+			s += ` ("` + m.Spelling + `")`
+		}
+		near = append(near, s)
+	}
+	switch {
+	case len(near) == 1:
+		return "The tree has " + near[0] + ", nearly the same name: use it if it is the same thing."
+	case len(near) > 1:
+		return "The tree has " + andWords(near) + ", nearly the same names: use one of them if it is the same thing."
+	}
+	return ""
+}
+
+// likelyAfter is likelyName for a store's tree with its leading space, for a
+// sentence that follows another; "" when there is nothing to say.
+func likelyAfter(c *Catalog, name string, ok func(*TreeNode) bool) string {
+	if s := likelyName(c.indexed().topicTree().nameIndex(), name, ok); s != "" {
+		return " " + s
+	}
+	return ""
+}

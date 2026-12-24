@@ -354,8 +354,9 @@ func introduced(before, after []Problem) []Problem {
 // refusalLines words the problems a write would bring: on the record being
 // written, what is wrong and how the command takes the repair; on another
 // file, the file and what would be wrong with it.
-func refusalLines(ps []Problem, rel string) string {
+func refusalLines(sto *Store, ps []Problem, rel string) string {
 	var lines []string
+	var ix *nameIndex // built when a topic is unknown, never for a write that goes through
 	for _, p := range ps {
 		switch {
 		case p.Path == rel:
@@ -366,8 +367,24 @@ func refusalLines(ps []Problem, rel string) string {
 			// what another store of the machine holds goes there, never into
 			// this store under a new topic
 			what := map[string]string{"rec-node": "topic", "rec-ref": "id"}[p.Code]
+			// the topic this store has under a nearly equal name is said
+			// before what another store holds
+			likely := ""
+			if p.Code == "rec-node" && sto != nil && sto.Cat != nil {
+				if ix == nil {
+					ix = sto.Cat.indexed().topicTree().nameIndex()
+				}
+				likely = likelyName(ix, quoted(p.Msg), sto.Cat.takes(p.Key, p.rec != nil && p.rec.Kind == "topic"))
+			}
+			if likely != "" {
+				likely = " " + likely
+			}
 			if note := elsewhereNote(what, quoted(p.Msg)); what != "" && note != "" {
-				lines = append(lines, p.Msg+note)
+				lines = append(lines, p.Msg+likely+note)
+				continue
+			}
+			if likely != "" {
+				lines = append(lines, p.Msg+likely+" Otherwise: "+storeCmds(fix))
 				continue
 			}
 			lines = append(lines, p.Msg+" Fix: "+storeCmds(fix))
@@ -563,7 +580,7 @@ func (s *State) write(j *writeJob) (id, rel string, notes []string) {
 		if ahead != "" {
 			fmt.Fprintln(std.err, "topictree: "+ahead)
 		}
-		die("%s", refusalLines(bad, rel))
+		die("%s", refusalLines(sto, bad, rel))
 	}
 	if ahead != "" {
 		notes = append(notes, ahead)

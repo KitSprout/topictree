@@ -227,3 +227,127 @@ func TestNameIndexIsFast(t *testing.T) {
 		t.Errorf("3,000 asks took %v", d)
 	}
 }
+
+// likelyStore is a store whose tree has a value that was renamed, topics with
+// other names, a merge, a plural, a detail level, and a test topic.
+func likelyStore() *Store {
+	const (
+		a6 = "20261110-090500-nas-00a6"
+		a7 = "20261110-090600-nas-00a7"
+	)
+	files := map[string]string{
+		settingsFile:    head3 + folders3,
+		"lists/area.md": "- storage: Disks.\n- ports: Sockets. (was: jacks)\n",
+	}
+	return loadStore(mem(withRecords(files, map[string][3]string{
+		a1: {"topic", "slug: wall-switch\nunder: storage\nnames: [light switch, lamp switch]\n", "A switch."},
+		a2: {"topic", "slug: dimmer\nunder: storage\nnames: [lamp switch]\n", "A dimmer."},
+		a3: {"topic", "slug: plug\nunder: storage\n", "A plug."},
+		a4: {"topic", "slug: outlet\nunder: storage\n", "An outlet."},
+		a5: {"topic", "slug: outlet\nfrom: [plug]\nop: merge\n", ""},
+		a6: {"topic", "slug: cables\nunder: storage\nnames: [wire]\n", "Cables."},
+		a7: {"topic", "slug: tests\nunder: storage\ntest: yes\n", "Only a test."},
+	})))
+}
+
+func TestLikelyName(t *testing.T) {
+	c := likelyStore().Cat
+	ix := c.indexed().topicTree().nameIndex()
+	for _, tc := range []struct {
+		ask, want string
+		ok        func(*TreeNode) bool
+	}{
+		{"light-switch", "It is another name of wall-switch: use that.", nil},
+		{"Lamp Switch", "It is another name of dimmer and of wall-switch: use the one that fits.", nil},
+		{"wall-switches", "The tree has wall-switch, nearly the same name: use it if it is the same thing.", nil},
+		{"Wall switch", "The tree has wall-switch, nearly the same name: use it if it is the same thing.", nil},
+		{"plugs", "The tree has outlet (\"plug\"), nearly the same name: use it if it is the same thing.", nil},
+		{"jack", "The tree has ports (\"jacks\"), nearly the same name: use it if it is the same thing.", nil},
+		{"wires", "The tree has cables (\"wire\"), nearly the same name: use it if it is the same thing.", nil},
+		{"port", "The tree has ports, nearly the same name: use it if it is the same thing.", nil},
+		{"Ports", "The tree has ports, nearly the same name: use it if it is the same thing.", nil},
+		{"outlets", "The tree has outlet, nearly the same name: use it if it is the same thing.", nil},
+		// a name held in names: is said, not the nearly equal ones
+		{"lamp-switches", "The tree has dimmer (\"lamp switch\") and wall-switch (\"lamp switch\"), nearly the same names: use one of them if it is the same thing.", nil},
+		// nothing: a stranger, a test topic, a node the key cannot take
+		{"router", "", nil},
+		{"test", "", nil},
+		{"port", "", func(n *TreeNode) bool { return !n.Closed }},
+		{"wall-switches", "", func(n *TreeNode) bool { return n.Closed }},
+		{"", "", nil},
+	} {
+		if got := likelyName(ix, tc.ask, tc.ok); got != tc.want {
+			t.Errorf("likelyName(%q):\n%s\nwant\n%s", tc.ask, got, tc.want)
+		}
+	}
+	names := keyTree("a1", "a2", "a3")
+	for _, n := range names.nodes {
+		n.state = &TopicState{Node: n, Names: []string{"mark"}}
+	}
+	want := "It is another name of a1, of a2 and of a3: use the one that fits."
+	if got := likelyName(names.nameIndex(), "Mark", nil); got != want {
+		t.Errorf("three holders:\n%s\nwant\n%s", got, want)
+	}
+}
+
+// A refusal of an unknown topic says which topic is likely meant, in a write
+// before today's advice; what another store holds follows it without that
+// advice; the index is built for a refusal only.
+func TestRefusalNamesTheLikelyTopic(t *testing.T) {
+	sto := likelyStore()
+	rel := recPath(a1)
+	node := func(key, v string) Problem { return newProblem(rel, 1, "rec-node", fixed(key), v) }
+	got := refusalLines(sto, []Problem{node("topic", "wall-switches"), node("topic", "router")}, rel)
+	want := "topic: 'wall-switches' is not in the store's tree. The tree has wall-switch, nearly the same name: use it if it is the same thing. Otherwise: " +
+		storeCmds(node("topic", "x").Fix) + "\n" +
+		"topic: 'router' is not in the store's tree. Fix: " + storeCmds(node("topic", "x").Fix) + "\nNothing written."
+	if got != want {
+		t.Errorf("refusal:\n%s\nwant:\n%s", got, want)
+	}
+	// without a store, and for a problem that is no unknown topic, as before
+	other := newProblem(rel, 1, "rec-required", fixed("room"))
+	if a, b := refusalLines(nil, []Problem{node("topic", "wall-switches"), other}, rel), refusalLines(sto, []Problem{other}, rel); !strings.Contains(a, "Fix: ") || strings.Contains(a, "nearly") || strings.Contains(b, "nearly") {
+		t.Errorf("no store, other problem:\n%s\n%s", a, b)
+	}
+}
+
+func TestTakes(t *testing.T) {
+	c := loadStore(mem(withRecords(map[string]string{
+		settingsFile:     head3 + folders3 + "detail: true\ntree:\n  levels: [group, domain, part]\n",
+		"lists/group.md": "- hardware: Boards.\n\t- sensor: Sensors.\n\t\t- imu: Inertial.\n- software: Tools.\n",
+	}, map[string][3]string{
+		a1: {"topic", "slug: board\nunder: sensor\n", "A board."},
+		a2: {"topic", "slug: chip\nunder: board\n", "Below the detail level."},
+	}))).Cat
+	node := func(n string) *TreeNode { return c.resolve(n) }
+	for _, tc := range []struct {
+		key    string
+		topic  bool
+		node   string
+		wanted bool
+	}{
+		{"topic", false, "hardware", true},
+		{"topic", false, "sensor", true},
+		{"topic", false, "imu", false},
+		{"topic", false, "board", false},
+		{"detail", false, "imu", true},
+		{"detail", false, "sensor", false},
+		{"detail", false, "board", false},
+		{"also", true, "hardware", true},
+		{"also", true, "sensor", false},
+		{"also", true, "board", false},
+		{"under", true, "sensor", true},
+		{"under", true, "imu", false},
+	} {
+		n := node(tc.node)
+		if n == nil {
+			t.Fatalf("no node %s", tc.node)
+		}
+		if got := c.takes(tc.key, tc.topic)(n); got != tc.wanted {
+			t.Errorf("%s of a topic record %v takes %s: %v, want %v", tc.key, tc.topic, tc.node, got, tc.wanted)
+		}
+	}
+	if c.takes("also", false) != nil || c.takes("related", true) != nil {
+		t.Error("also of another record and related take every node")
+	}
+}

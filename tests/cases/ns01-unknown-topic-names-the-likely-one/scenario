@@ -1,0 +1,73 @@
+scenario_seed
+
+echo "== N1 an unknown topic names the likely one"
+git init -q --bare -b main "$W/imp.git"
+g seed push -q "$W/imp.git" main:dev
+t E init --host ee --remote "$W/imp.git" --branch dev
+tw "A switch." E topic add wall-switch --under home --names "light switch,lamp switch"
+tw "A dimmer." E topic add dimmer --under home --names "lamp switch"
+tw "A plug." E topic add plug --under home
+tw "An outlet." E topic add outlet --under home
+tw "" E topic merge plug outlet
+tw "Cables." E topic add cables --under home --names wire
+h0=$(g E rev-parse HEAD)
+
+tw "One." E add note --topic light-switch
+[ "$RC" != 0 ] && has "'light-switch' is not in the store's tree. It is another name of wall-switch: use that. Otherwise: " && has "Nothing written." && ! has "Fix: " && ok "N1a a name held in names: by one topic" || no "N1a ($RC)"
+tw "One." E add note --topic "Lamp Switch"
+has "It is another name of dimmer and of wall-switch: use the one that fits. Otherwise: " && ok "N1b a name held by two topics" || no "N1b"
+tw "One." E add note --topic wall-switches
+has "The tree has wall-switch, nearly the same name: use it if it is the same thing. Otherwise: " && ok "N1c a plural of a topic" || no "N1c"
+tw "One." E add note --topic plugs
+has 'The tree has outlet ("plug"), nearly the same name: use it if it is the same thing. Otherwise: ' && ok "N1d the plural of an earlier name" || no "N1d"
+tw "One." E add note --topic wires
+has 'The tree has cables ("wire"), nearly the same name: use it if it is the same thing. Otherwise: ' && ok "N1e the plural of one of its other names" || no "N1e"
+tw "One." E add note --topic offices
+has "The tree has office, nearly the same name: use it if it is the same thing. Otherwise: " && ok "N1f a plural of a value of the tree" || no "N1f"
+tw "One." E add note --topic router
+has "'router' is not in the store's tree." && ! has "nearly" && ! has "another name" && has "Fix: " && ok "N1g a name like none adds nothing" || no "N1g"
+tw "" E add task --title "A task" --topic wall-switches
+has "the change would bring a problem: " && has "topic: 'wall-switches' is not in the store's tree. The tree has wall-switch, nearly the same name: use it if it is the same thing. Otherwise: " && ok "N1i a task page" || no "N1i"
+mkdir -p "$W/E/tasks"
+printf -- '---\nid: 20261201-120000-ee-0a0b\nstate: todo\ntopic: wall-switches\n---\n# Hand made\n\n## Log\n' >"$W/E/tasks/2026-12-01 Hand made.md"
+t E checkin "tasks/2026-12-01 Hand made.md" --why "by hand"
+[ "$RC" != 0 ] && has "The tree has wall-switch, nearly the same name: use it if it is the same thing. Otherwise: " && ok "N1j checkin of a hand-made page" || no "N1j ($RC)"
+rm -f "$W/E/tasks/2026-12-01 Hand made.md"
+[ "$(g E rev-parse HEAD)" = "$h0" ] && clean_copy E && ok "N1h the refusals wrote nothing" || no "N1h"
+
+tw "One." E add note --topic home --also offices
+has "also: 'offices' is not in the store's tree. The tree has office, nearly the same name" && ok "N2a --also" || no "N2a"
+tw "A cable." E topic add cable2 --under offices
+has "under: 'offices' is not in the store's tree. The tree has office, nearly the same name" && ok "N2b --under" || no "N2b"
+tw "" E topic update dimmer --related wall-switches
+has "related: 'wall-switches' is not in the store's tree. The tree has wall-switch, nearly the same name" && ok "N2c --related" || no "N2c"
+tw "A tops." E topic add tops --under home --also homes
+has "also: 'homes' is not in the store's tree. The tree has home, nearly the same name" && ok "N2d --also of a topic takes a top-level value" || no "N2d"
+tw "A tops." E topic add tops --under home --also wall-switches
+! has "nearly" && has "also: 'wall-switches' is not in the store's tree." && ok "N2e --also of a topic, a name that is no top-level value, is not offered" || no "N2e"
+
+t E now wall-switches
+[ "$RC" != 0 ] && has "'wall-switches' is not in the store's tree; topictree topic list prints the tree. The tree has wall-switch, nearly the same name: use it if it is the same thing." && ok "N3a now" || no "N3a ($RC)"
+t E log lamp-switches
+has "The tree has dimmer (\"lamp switch\") and wall-switch (\"lamp switch\"), nearly the same names: use one of them if it is the same thing." && ok "N3b log, several" || no "N3b"
+t E find --topic plugs
+[ "$RC" != 0 ] && has "lists the open topics. The tree has outlet (\"plug\"), nearly the same name: use it if it is the same thing." && ok "N3c find --topic" || no "N3c ($RC)"
+t E find --topic router
+has "lists the open topics" && ! has "nearly" && ok "N3d find --topic with no near name is as before" || no "N3d"
+t E now light-switch
+has "It is another name of wall-switch: use that." && ok "N3e now, a name held in names:" || no "N3e"
+
+tw "" E topic update wall-switches --names "switch"
+has "no topic 'wall-switches'; topictree topic list prints the tree, and topictree topic add makes a topic. The tree has wall-switch, nearly the same name: use it if it is the same thing. Nothing written." && ok "N4a topic update" || no "N4a"
+tw "" E topic merge wall-switch dimmers
+has "no topic 'dimmers'; topictree topic list prints the tree, and topictree topic add makes a topic. The tree has dimmer, nearly the same name: use it if it is the same thing. Nothing written." && ok "N4b topic merge" || no "N4b"
+tw "" E topic rename plugs outlets
+has "no topic 'plugs'; topictree topic list prints the tree, and topictree topic add makes a topic. The tree has outlet (\"plug\"), nearly the same name: use it if it is the same thing. Nothing written." && ok "N4c topic rename, the unknown first name" || no "N4c"
+tw "" E topic update offices --names "bureau"
+has "no topic 'offices'; topictree topic list prints the tree, and topictree topic add makes a topic. Nothing written." && ! has "nearly" && ok "N4d a value is no open topic: not offered" || no "N4d"
+
+tw "$(printf '%s\n' '{"args": ["add", "note", "--topic", "wall-switch"], "text": "A fine note"}' '{"args": ["add", "note", "--topic", "wall-switches"], "text": "Another note"}')" E batch
+[ "$RC" != 0 ] && has "was refused, and no write of the batch is written" && has "The tree has wall-switch, nearly the same name: use it if it is the same thing. Otherwise: " && [ "$(g E rev-parse HEAD)" = "$h0" ] && ok "N5a batch" || no "N5a ($RC)"
+
+tw "A good one." E add note --topic wall-switch
+[ "$RC" = 0 ] && ! has "nearly" && ! has "another name" && ok "N6a a write that goes through says nothing of names" || no "N6a ($RC)"
