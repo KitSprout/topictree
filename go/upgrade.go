@@ -1104,7 +1104,7 @@ func rollbackInitLine(s storeEntry, stores int) string {
 		host = "<name>"
 	}
 	if s.name == "main" && stores == 1 {
-		return "topictree init --dir " + s.dir + " --host " + host
+		return "topictree init --dir " + shellWords([]string{s.dir}) + " --host " + host
 	}
 	return "topictree init --store " + s.name + " --host " + host
 }

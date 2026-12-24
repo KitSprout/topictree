@@ -237,7 +237,7 @@ func (s *State) writeFiles(j *fileJob) {
 				if sto.Settings.listPath(p) || sto.Settings.inRecords(p) {
 					die("%s holds a change that is not committed, and topictree does not write over it. Nothing written.", p)
 				}
-				die("%s holds a change that is not committed, and topictree does not write over it: check it in first (%s %s), then run the command again. Nothing written.", p, "topictree checkin", p)
+				die("%s holds a change that is not committed, and topictree does not write over it: check it in first (%s %s), then run the command again. Nothing written.", p, "topictree checkin", shellWords([]string{p}))
 			}
 		}
 	})
@@ -380,7 +380,7 @@ func (s *State) placeMark(text string) (left []string) {
 		}
 		committed = committed || now != stood
 		if has != stood && has != now && (given == "" || has != given) {
-			say("warning: %s was changed by hand while topictree was writing it; it is left as it is, and git -C %s status shows the difference. Tell the user.", p, s.copy)
+			say("warning: %s was changed by hand while topictree was writing it; it is left as it is, and git -C %s status shows the difference. Tell the user.", p, shellWords([]string{s.copy}))
 			continue
 		}
 		if now == "-" { // HEAD holds no such file: it goes

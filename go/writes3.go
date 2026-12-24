@@ -795,7 +795,7 @@ func stagedApartWorktree3(w wtree, paths []string) {
 		}
 	}
 	if len(apart) > 0 {
-		die("worktree %s holds a change staged by hand and a newer one in the folder on %s: committing would stage the newer one and drop the first: unstage it (git -C %s restore --staged -- <path>) or stage the version meant. Nothing committed.", w.name, strings.Join(apart, ", "), w.path)
+		die("worktree %s holds a change staged by hand and a newer one in the folder on %s: committing would stage the newer one and drop the first: unstage it (git -C %s restore --staged -- <path>) or stage the version meant. Nothing committed.", w.name, strings.Join(apart, ", "), shellWords([]string{w.path}))
 	}
 }
 
@@ -911,10 +911,10 @@ func (h *heldIndex3) install(paths []string) {
 		why = err.Error()
 	}
 	if why != "" {
-		repair := fmt.Sprintf("git --literal-pathspecs -C %s reset -q -- %s puts those paths right", h.dir, shellWords(paths)) // the paths as they are
+		repair := fmt.Sprintf("git --literal-pathspecs -C %s reset -q -- %s puts those paths right", shellWords([]string{h.dir}), shellWords(paths)) // the paths as they are
 		if len(paths) == 0 {
 			// never a reset of the whole index, which would drop what is staged
-			repair = fmt.Sprintf("git -C %s status shows what the index holds against the commit", h.dir)
+			repair = fmt.Sprintf("git -C %s status shows what the index holds against the commit", shellWords([]string{h.dir}))
 		}
 		say("warning: committed, but git's index could not take the commit (%s); %s. Tell the user.", why, repair)
 	}

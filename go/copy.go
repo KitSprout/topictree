@@ -369,7 +369,7 @@ func (s *State) setup() {
 			die("%s is a batch's scratch worktree, which takes only the writes its batch runs there. Nothing written.", s.copy)
 		}
 	} else if cur != s.branch {
-		die("this store folder is on '%s', but topictree works only on its configured branch '%s'. Other branch work belongs in a separate clone; to come back: git -C %s switch %s", cur, s.branch, s.copy, s.branch)
+		die("this store folder is on '%s', but topictree works only on its configured branch '%s'. Other branch work belongs in a separate clone; to come back: git -C %s switch %s", cur, s.branch, shellWords([]string{s.copy}), s.branch)
 	}
 	s.ready = true
 }

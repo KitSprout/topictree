@@ -1316,7 +1316,7 @@ func (s *State) replaceOwn(fromPath, from, to, toPath string, content []byte) er
 		return fmt.Errorf("the store folder's branch moved meanwhile")
 	}
 	if _, err := git(append([]string{"reset", "-q", next, "--"}, paths...)...); err != nil {
-		say("warning: the store folder's index could not follow (%v); git -C %s reset -q -- %s brings it to the commit. Tell the user.", err, s.copy, shellWords(paths))
+		say("warning: the store folder's index could not follow (%v); git -C %s reset -q -- %s brings it to the commit. Tell the user.", err, shellWords([]string{s.copy}), shellWords(paths))
 	}
 	s.placeFiles()
 	allocated.commit = nextOwn
