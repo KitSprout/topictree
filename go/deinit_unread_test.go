@@ -664,7 +664,7 @@ func TestDeinitNamesWhatClearsAWorktreeRecord(t *testing.T) {
 			gd := filepath.Join(dir, ".git", "worktrees", ents[0].Name())
 			damage(t, gd)
 			_, errOut, code := m.run("", nil, "deinit", "--store", "main")
-			want := "; its folder may hold work: copy that out first, then delete " + shellWords([]string{gd}) + ")"
+			want := "; the worktree's own folder (in " + shellWords([]string{dir + ".worktrees"}) + ", unless it was made elsewhere) may hold work: copy that out first, then delete git's record of it, " + shellWords([]string{gd}) + ")"
 			if code != 1 || !strings.Contains(errOut, want) {
 				t.Fatalf("deinit gave %d, want %q:\n%s", code, want, errOut)
 			}
@@ -686,7 +686,7 @@ func TestDeinitGivesNoAdviceForARecordItCannotRead(t *testing.T) {
 	ents, _ := os.ReadDir(filepath.Join(dir, ".git", "worktrees"))
 	modeZero(t, filepath.Join(dir, ".git", "worktrees", ents[0].Name()))
 	_, errOut, code := m.run("", nil, "deinit", "--store", "main")
-	if code != 1 || strings.Contains(errOut, "its folder may hold work") {
+	if code != 1 || strings.Contains(errOut, "may hold work") {
 		t.Errorf("deinit gave %d:\n%s", code, errOut)
 	}
 }

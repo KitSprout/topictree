@@ -1620,7 +1620,8 @@ State.unlistedWorktrees:
     gitdir
     .git
      names no .git
-    ; its folder may hold work: copy that out first, then delete 
+    ; the worktree's own folder (in 
+    , unless it was made elsewhere) may hold work: copy that out first, then delete git's record of it, 
     worktree 
     , whose state cannot be read (
     )

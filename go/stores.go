@@ -1866,12 +1866,13 @@ func (s *State) unlistedWorktrees() []string {
 			continue
 		}
 		// the worktree folder may hold work that only this record points to, so
-		// the advice is to copy it out and delete the record; it is left out where
+		// the advice is to copy that folder out and delete the record, naming both
+		// because the record has the worktree's name too; it is left out where
 		// the record folder itself cannot be read, which deleting by hand may not
 		// clear either
 		record := filepath.Join(dir, e.Name())
 		if _, err := os.ReadDir(record); err == nil {
-			why += "; its folder may hold work: copy that out first, then delete " + shellWords([]string{record})
+			why += "; the worktree's own folder (in " + shellWords([]string{s.worktreesDir()}) + ", unless it was made elsewhere) may hold work: copy that out first, then delete git's record of it, " + shellWords([]string{record})
 		}
 		out = append(out, "worktree "+e.Name()+", whose state cannot be read ("+why+")")
 	}
