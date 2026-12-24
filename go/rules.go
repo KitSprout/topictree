@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 //go:embed assistant/core/*.md assistant/templates/*.md
@@ -439,6 +440,9 @@ func newBackup(base string, b []byte, mode os.FileMode) (string, error) {
 // mergeable says whether mergeSettings can take a settings file as it is: a
 // missing or empty file, or one settingsShape accepts.
 func mergeable(path string) error {
+	if _, err := settingsTarget(path); err != nil {
+		return err
+	}
 	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return nil
@@ -446,6 +450,88 @@ func mergeable(path string) error {
 		return err
 	}
 	return settingsShape(b)
+}
+
+// maxLinkSteps bounds the links settingsTarget follows; more is a loop.
+const maxLinkSteps = 40
+
+// settingsTarget is the file a write to the settings file at path goes to: the
+// path itself when it is no link, else the end of the whole chain of links
+// (a relative link is taken from the folder of the link that holds it), so
+// that every link stays a link. The end may be missing, when its folder is
+// there. A loop of links gives the error that reading the file gives.
+func settingsTarget(path string) (string, error) {
+	cur := path
+	for steps := 0; ; steps++ {
+		fi, err := os.Lstat(cur)
+		switch {
+		case err != nil && os.IsNotExist(err):
+			if cur == path {
+				return path, nil
+			}
+			if st, serr := os.Stat(filepath.Dir(cur)); serr != nil || !st.IsDir() {
+				return "", fmt.Errorf("it is a link to %s, whose folder is not there", cur)
+			}
+			return cur, nil
+		case err != nil:
+			return "", err
+		case fi.Mode()&os.ModeSymlink == 0:
+			return cur, nil
+		}
+		if steps >= maxLinkSteps {
+			if _, rerr := os.ReadFile(path); rerr != nil {
+				return "", rerr
+			}
+			return "", &fs.PathError{Op: "open", Path: path, Err: syscall.ELOOP}
+		}
+		to, err := os.Readlink(cur)
+		if err != nil {
+			return "", err
+		}
+		if cur, err = linkEnd(cur, to); err != nil {
+			return "", err
+		}
+	}
+}
+
+// linkEnd is where the link at from, whose text is to, leads, worked out as
+// the system does: the folder part of the text is resolved with the links on
+// its way (a ".." after a linked folder goes to the folder's real parent), the
+// folder holding the link counting too. A folder that is not there gives the
+// error naming the target.
+func linkEnd(from, to string) (string, error) {
+	folder, name := filepath.Split(to)
+	if !filepath.IsAbs(to) {
+		held, _ := filepath.Split(from)
+		if held == "" {
+			held = "."
+		}
+		real, err := filepath.EvalSymlinks(held)
+		if err != nil {
+			return "", err
+		}
+		folder = real + string(filepath.Separator) + folder
+	}
+	if name == "" || name == "." || name == ".." {
+		return filepath.EvalSymlinks(folder + name)
+	}
+	if folder == "" {
+		folder = "."
+	}
+	dir, err := filepath.EvalSymlinks(folder)
+	if err != nil {
+		return "", fmt.Errorf("it is a link to %s, whose folder is not there", filepath.Join(folder, name))
+	}
+	return filepath.Join(dir, name), nil
+}
+
+// linkedTo is the file a write to the settings file at path went to, when
+// that is not the path itself, else "".
+func linkedTo(path string) string {
+	if t, err := settingsTarget(path); err == nil && t != path {
+		return t
+	}
+	return ""
 }
 
 // settingsShape checks a settings file before anything is written: a JSON
@@ -531,6 +617,10 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 	if err != nil || len(added) == 0 {
 		return nil, "", err
 	}
+	target, err := settingsTarget(path)
+	if err != nil {
+		return nil, "", err
+	}
 	var out bytes.Buffer
 	if err := json.Indent(&out, encodeObject(kvs), "", "  "); err != nil {
 		return nil, "", err
@@ -538,7 +628,7 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 	out.WriteByte('\n')
 	mode := os.FileMode(0o644)
 	if existed {
-		if fi, err := os.Stat(path); err == nil {
+		if fi, err := os.Stat(target); err == nil {
 			mode = fi.Mode().Perm()
 		}
 		now, _ := clock()
@@ -547,10 +637,12 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 		if backup, err = newBackup(path+".topictree-backup-"+now.Format("20060102-150405"), orig, mode); err != nil {
 			return nil, "", fmt.Errorf("could not back it up (%v)", err)
 		}
-	} else if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, "", err
+	} else if target == path {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return nil, "", err
+		}
 	}
-	if err := atomicfile.Write(path, out.Bytes(), mode); err != nil {
+	if err := atomicfile.Write(target, out.Bytes(), mode); err != nil {
 		return nil, backup, err
 	}
 	return added, backup, nil

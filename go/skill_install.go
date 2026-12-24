@@ -785,6 +785,9 @@ func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) 
 			} else {
 				say("The file is new; to undo, delete it.")
 			}
+			if t := linkedTo(f); t != "" {
+				say("%s is a link; the file changed is %s.", f, t)
+			}
 		}
 	}
 	for _, s := range plan.stores {

@@ -2827,6 +2827,7 @@ claudeSetup:
     Claude Code: added to the permissions lists of %s:
     The file as it was is kept in %s; to undo, remove these entries or copy that file back.
     The file is new; to undo, delete it.
+    %s is a link; the file changed is %s.
     A new Claude Code session loads the skill.
 claudeSetupState:
     settings.json
@@ -4466,6 +4467,7 @@ deinitClaude:
     Claude Code: took out of the permissions lists of %s:
       %s
     The file as it was is kept in %s.
+    %s is a link; the file changed is %s.
 describeSkillUpdate:
     added
     changed
@@ -7116,6 +7118,10 @@ linkCheck:
     \n  
 linkDir:
     TT_TEST_LINK_DIR
+linkEnd:
+    .
+    ..
+    it is a link to %s, whose folder is not there
 linkEscape:
     \\[]()<>`
 linkFiles.fromDisk:
@@ -10964,6 +10970,9 @@ settingsShape:
     deny
     its permissions holds the member %s twice
     its permissions.%s is not a list (%v)
+settingsTarget:
+    it is a link to %s, whose folder is not there
+    open
 settingsTrouble:
     .
     there is no 
@@ -13010,7 +13019,7 @@ proposal.go: bytes crypto/sha256 encoding/gob encoding/hex fmt io os path/filepa
 record.go: fmt math/rand/v2 path/filepath regexp strconv strings time unicode
 recordfile.go: errors fmt go.yaml.in/yaml/v3 io math/big path regexp sort strconv strings time
 routes.go: fmt os sort strings
-rules.go: bufio bytes embed encoding/json errors fmt io io/fs os os/exec path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
+rules.go: bufio bytes embed encoding/json errors fmt io io/fs os os/exec path/filepath strconv strings syscall topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
 scoped.go: path/filepath sort strconv strings time
 gone2.go: 
 reads3.go: encoding/json errors fmt os path/filepath strconv strings time topictree/internal/atomicfile topictree/internal/gitrun

@@ -1517,6 +1517,9 @@ func deinitClaude(dir, name, word string, last bool) {
 		if backup != "" {
 			say("The file as it was is kept in %s.", backup)
 		}
+		if t := linkedTo(f); t != "" {
+			say("%s is a link; the file changed is %s.", f, t)
+		}
 	}
 }
 
