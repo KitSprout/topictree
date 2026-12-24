@@ -445,6 +445,11 @@ func TestE2ERollbackFakeOld(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(m.configDir(), "backups", "config-before-downgrade")); err != nil || !strings.Contains(string(b), `[store "work"]`) {
 		t.Errorf("the sectioned file was not kept: %v\n%s", err, b)
 	}
+	// the program the rollback installed converts the file again, and names the copy the rollback kept
+	kept := filepath.Join(m.configDir(), "backups", "config-before-downgrade")
+	if n := strings.Count(out, "A rollback left settings out of that file; the file from before it is "+kept+": copy back by hand what you want, for example [log] usage.\n"); n != 1 {
+		t.Errorf("the rollback's copy was named %d times:\n%s", n, out)
+	}
 	if !strings.Contains(out, "The rollback to topictree 0.13.9 is finished.") {
 		t.Errorf("the rollback said:\n%s", out)
 	}

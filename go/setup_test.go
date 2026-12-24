@@ -784,3 +784,33 @@ func TestInitClaude3SaysWhatItFoundAfterANo(t *testing.T) {
 		}
 	}
 }
+
+// A conversion after a rollback names the newest copy the rollback kept, once
+// and with the whole path; without one it says nothing more.
+func TestConversionNamesTheRollbacksCopy(t *testing.T) {
+	isolateConfig(t)
+	writeConfig(t, "store_dir=/data/a\n")
+	dir := filepath.Join(userconf.Dir(), "backups")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"config-before-downgrade", "config-before-downgrade-9", "config-before-downgrade-10"} {
+		if err := os.WriteFile(filepath.Join(dir, n), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := stdoutOf(t, "", func() { convertConfig() })
+	want := "A rollback left settings out of that file; the file from before it is " + filepath.Join(dir, "config-before-downgrade-10") + ": copy back by hand what you want, for example [log] usage."
+	if n := strings.Count(out, want); n != 1 || strings.Count(out, "A rollback left") != 1 {
+		t.Errorf("the line was printed %d times, want once:\n%s", n, out)
+	}
+	if !strings.HasSuffix(strings.TrimSpace(out), want) {
+		t.Errorf("the line does not come right after the conversion's:\n%s", out)
+	}
+
+	isolateConfig(t)
+	writeConfig(t, "store_dir=/data/a\n")
+	if out := stdoutOf(t, "", func() { convertConfig() }); strings.Contains(out, "A rollback") {
+		t.Errorf("no rollback, but:\n%s", out)
+	}
+}

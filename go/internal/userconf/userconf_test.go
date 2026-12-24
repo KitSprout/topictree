@@ -583,3 +583,40 @@ func TestWriteThroughLinkFailureNamesTheTarget(t *testing.T) {
 		})
 	}
 }
+
+// The newest copy a rollback kept is the highest number, by value: -10 comes
+// after -9; the bare name is the first; other names and folders are ignored.
+func TestLatestDowngradeBackup(t *testing.T) {
+	p := home(t)
+	dir := filepath.Join(filepath.Dir(p), "backups")
+	if got := LatestDowngradeBackup(); got != "" {
+		t.Errorf("no backups folder: %q", got)
+	}
+	os.MkdirAll(dir, 0o700)
+	put := func(name string) {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := LatestDowngradeBackup(); got != "" {
+		t.Errorf("empty folder: %q", got)
+	}
+	put("config-before-0.14.0-3")
+	put("config-before-downgrade-x")
+	put("config-before-downgrade-1")
+	put("config-before-downgrade-02")
+	if got := LatestDowngradeBackup(); got != "" {
+		t.Errorf("only other names: %q", got)
+	}
+	put("config-before-downgrade")
+	if got, want := LatestDowngradeBackup(), filepath.Join(dir, "config-before-downgrade"); got != want {
+		t.Errorf("the bare name: %q, want %q", got, want)
+	}
+	for _, n := range []string{"2", "9", "10"} {
+		put("config-before-downgrade-" + n)
+	}
+	os.Mkdir(filepath.Join(dir, "config-before-downgrade-11"), 0o700)
+	if got, want := LatestDowngradeBackup(), filepath.Join(dir, "config-before-downgrade-10"); got != want {
+		t.Errorf("after -9: %q, want %q", got, want)
+	}
+}

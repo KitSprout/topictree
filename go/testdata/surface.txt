@@ -10733,6 +10733,7 @@ said:
     %s
 saidConverted:
     Converted %s to the sectioned format; the file before is kept at %s.
+    A rollback left settings out of that file; the file from before it is %s: copy back by hand what you want, for example [log] usage.
 sameAt:
     diff
     --quiet
@@ -12312,6 +12313,10 @@ userconf.File.newOldStore:
     on
 userconf.File.setItem:
     %s is set twice in [%s]; the last value is used
+userconf.LatestDowngradeBackup:
+    config-before-downgrade
+    backups
+    -
 userconf.Parse:
     ﻿
     \r\n

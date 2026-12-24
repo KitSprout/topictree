@@ -1621,6 +1621,9 @@ func saidConverted(backup string) {
 		return
 	}
 	say("Converted %s to the sectioned format; the file before is kept at %s.", userconf.Path(), backup)
+	if kept := userconf.LatestDowngradeBackup(); kept != "" {
+		say("A rollback left settings out of that file; the file from before it is %s: copy back by hand what you want, for example [log] usage.", kept)
+	}
 	warnConfig(func() *userconf.File {
 		b, err := os.ReadFile(backup)
 		if err != nil {

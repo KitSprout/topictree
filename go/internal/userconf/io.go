@@ -456,3 +456,43 @@ func writeConfig(path, target string, data []byte, mode os.FileMode) error {
 	}
 	return err
 }
+
+// LatestDowngradeBackup is the path of the newest copy a Downgrade kept:
+// backups/config-before-downgrade (the first) or config-before-downgrade-N
+// with the highest N (a whole number of 2 or more); "" when there is none.
+func LatestDowngradeBackup() string {
+	const base = "config-before-downgrade"
+	dir := filepath.Join(Dir(), "backups")
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return ""
+	}
+	best, bestN := "", 0
+	for _, e := range ents {
+		name := e.Name()
+		n := 0
+		switch {
+		case name == base:
+			n = 1
+		case strings.HasPrefix(name, base+"-"):
+			s := strings.TrimPrefix(name, base+"-")
+			v, err := strconv.Atoi(s)
+			if err != nil || v < 2 || s != strconv.Itoa(v) {
+				continue
+			}
+			n = v
+		default:
+			continue
+		}
+		if fi, err := os.Stat(filepath.Join(dir, name)); err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		if n > bestN {
+			best, bestN = name, n
+		}
+	}
+	if best == "" {
+		return ""
+	}
+	return filepath.Join(dir, best)
+}
