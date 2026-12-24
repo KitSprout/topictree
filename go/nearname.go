@@ -5,17 +5,23 @@ import (
 	"strings"
 )
 
-// spellKey is a name without what two spellings of it differ in: letter case,
-// spaces, underscores and hyphens, but for a hyphen between two digits.
+// spellKey is a name without what two spellings of it differ in: letter case
+// and any run of spaces, underscores and hyphens, but for such a run between
+// two digits, which stays as one hyphen.
 func spellKey(name string) string {
 	s := strings.ToLower(strings.TrimSpace(name))
 	digit := func(i int) bool { return i >= 0 && i < len(s) && s[i] >= '0' && s[i] <= '9' }
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
 		if s[i] == '-' || s[i] == ' ' || s[i] == '_' {
-			if digit(i-1) && digit(i+1) {
+			j := i
+			for j < len(s) && (s[j] == '-' || s[j] == ' ' || s[j] == '_') {
+				j++
+			}
+			if digit(i-1) && digit(j) {
 				b.WriteByte('-')
 			}
+			i = j - 1
 			continue
 		}
 		b.WriteByte(s[i])
@@ -60,13 +66,34 @@ const (
 	nameOther                   // one of its names: values
 )
 
-// nameHit is a node that has a name nearly the same as one asked for.
-type nameHit struct {
-	Node     *TreeNode
-	Spelling string   // the node's name that matched: the current name if it did, else the first by alphabet
+// nameMatch is one name of a node that is nearly the same as a name asked.
+type nameMatch struct {
+	Spelling string   // the node's name that matched
 	Kind     nameKind // which kind of name Spelling is
-	By       string   // the name asked for that matched it
+	By       string   // the name asked for that it answers
 	Same     bool     // the two have the same key; false: they differ by a plural ending
+}
+
+// nameHit is a node with every match it has with the names asked, so that no
+// caller has to look again. Matches are ordered by the name asked (in the
+// order asked), then kind (current, earlier, other), then the same key before
+// a plural ending, then the spelling by alphabet; each pair of a name asked
+// and a spelling is there once. A caller that wants one match takes the
+// first; one that wants a kind of match asks Match.
+type nameHit struct {
+	Node    *TreeNode
+	Matches []nameMatch
+}
+
+// Match gives the first match of a kind that has the same key (same) or
+// differs by a plural ending (!same).
+func (h nameHit) Match(kind nameKind, same bool) (nameMatch, bool) {
+	for _, m := range h.Matches {
+		if m.Kind == kind && m.Same == same {
+			return m, true
+		}
+	}
+	return nameMatch{}, false
 }
 
 // nameEntry is one name of a node, as the index keeps it.
@@ -86,7 +113,9 @@ type nameIndex struct {
 // nameIndex builds the index of the tree: its open topics and the values of
 // its closed list, by their names, their earlier names (a merged topic's name
 // leads to the topic it became) and the names: of the topic. A retired value
-// is in it by none of its names, and a topic written with --test by none.
+// is in it by none of its names, and a topic written with --test by none. The
+// names: of a topic that an older program merged away stay in no hit: only the
+// surviving topic's own names: count, and no search finds the others.
 func (t *topicTree) nameIndex() *nameIndex {
 	ix := &nameIndex{key: map[string][]nameEntry{}, stem: map[string][]nameEntry{}}
 	put := func(n *TreeNode, spelling string, kind nameKind) {
@@ -119,25 +148,22 @@ func (t *topicTree) nameIndex() *nameIndex {
 }
 
 // near gives the nodes that have a name nearly the same as one of the names
-// asked, one hit for each node, by node name. A node that is asked with its
+// asked, each with all its matches, by node name. A node that is asked with its
 // own name hits itself: whether that counts is for the caller to say.
 func (ix *nameIndex) near(names ...string) []nameHit {
-	best := map[*TreeNode]nameHit{}
-	rank := map[*TreeNode]int{}
-	for i, by := range names {
-		k := spellKey(by)
+	type found struct {
+		m  nameMatch
+		at int // the place of By among the names asked
+	}
+	by := map[*TreeNode][]found{}
+	for i, name := range names {
+		k := spellKey(name)
 		if k == "" {
 			continue
 		}
 		see := func(es []nameEntry, same bool) {
 			for _, e := range es {
-				h := nameHit{e.node, e.spelling, e.kind, by, same}
-				old, seen := best[e.node]
-				if seen && !(h.Kind < old.Kind || h.Kind == old.Kind && (h.Spelling < old.Spelling ||
-					h.Spelling == old.Spelling && (i < rank[e.node] || i == rank[e.node] && same && !old.Same))) {
-					continue
-				}
-				best[e.node], rank[e.node] = h, i
+				by[e.node] = append(by[e.node], found{nameMatch{e.spelling, e.kind, name, same}, i})
 			}
 		}
 		see(ix.key[k], true)
@@ -146,8 +172,27 @@ func (ix *nameIndex) near(names ...string) []nameHit {
 			see(ix.key[s], false)
 		}
 	}
-	out := make([]nameHit, 0, len(best))
-	for _, h := range best {
+	out := make([]nameHit, 0, len(by))
+	for n, fs := range by {
+		sort.SliceStable(fs, func(i, j int) bool {
+			a, b := fs[i], fs[j]
+			switch {
+			case a.at != b.at:
+				return a.at < b.at
+			case a.m.Kind != b.m.Kind:
+				return a.m.Kind < b.m.Kind
+			case a.m.Same != b.m.Same:
+				return a.m.Same
+			}
+			return a.m.Spelling < b.m.Spelling
+		})
+		h := nameHit{Node: n}
+		for i, f := range fs {
+			if i > 0 && f.at == fs[i-1].at && f.m.Spelling == fs[i-1].m.Spelling {
+				continue
+			}
+			h.Matches = append(h.Matches, f.m)
+		}
 		out = append(out, h)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Node.Name < out[j].Node.Name })
