@@ -2525,6 +2525,8 @@ change.fileChange:
 change.judge:
     add-only
     task-close
+    builtin-dropped
+    ; the commit is the user's, so it is not refused, but no command shows those files until the entry is back or they are moved
     ; the commit is the user's, so it is not refused; topictree check lists it
     %s: the change touches the protected section '%s': only the user changes a protected section
     delete

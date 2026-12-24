@@ -741,6 +741,8 @@ func (ch *change) judge(changes []nameStatus, hd hold) *judged {
 		case hd.objects: // the user was warned at the commit
 		case f.kind == "add-only" || f.kind == "task-close":
 			res.warnings = append(res.warnings, userWarned(f.err.Error()))
+		case f.kind == "builtin-dropped":
+			res.warnings = append(res.warnings, f.err.Error()+"; the commit is the user's, so it is not refused, but no command shows those files until the entry is back or they are moved")
 		default:
 			res.warnings = append(res.warnings, f.err.Error()+"; the commit is the user's, so it is not refused; topictree check lists it")
 		}
