@@ -57,7 +57,7 @@
 
 測試主腳本有變更時，直接用另一種 shell 執行（`dash tests/cases.sh`）。案例輔助腳本有變更時，用同一種 shell 搭配該腳本平時收到的引數直接執行。`TSH` 選擇執行啟動程式和安裝腳本的 shell。案例測試主腳本用 `sh` 執行輔助腳本與平行執行程式。
 
-修改本來就要改變許多案例的輸出時，`UPDATE=1 sh tests/cases.sh [<case>…]` 會把新的輸出寫進它們的預期檔案；變更的結束碼、失敗的 `after` 腳本、真實路徑，以及每次執行都不同的輸出，它都拒絕寫入；對情境案例，它只在 `scenario.out` 新增 id，絕不刪除（細節見 `docs/development.zh-TW.md`）。要在乾淨的工作目錄上執行，絕不用來掩蓋還沒弄清楚原因的失敗。用 `git diff -U0 tests/cases | grep '^[-+][^-+]' | sort | uniq -c | sort -rn` 檢查差異，它把相同的變更行分組，讓例外的變更顯露出來，最後交給 CI 確認。
+修改本來就要改變許多案例的輸出時，`UPDATE=1 sh tests/cases.sh [<case>…]` 會把新的輸出寫進它們的預期檔案；變更的結束碼、失敗的 `after` 腳本、真實路徑，以及每次執行都不同的輸出，它都拒絕寫入；對情境案例，它只在 `scenario.out` 新增 id，絕不刪除（細節見 `tests/cases.sh` 開頭）。要在乾淨的工作目錄上執行，絕不用來掩蓋還沒弄清楚原因的失敗。用 `git diff -U0 tests/cases | grep '^[-+][^-+]' | sort | uniq -c | sort -rn` 檢查差異，它把相同的變更行分組，讓例外的變更顯露出來，最後交給 CI 確認。
 
 跑完所有案例需要一段時間。開發時跑受影響的案例，發 pull request 前跑一次全部案例。擁有者在發布前也會執行 `sh tests/matrix.sh`。
 
