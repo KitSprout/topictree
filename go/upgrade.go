@@ -929,21 +929,16 @@ func upgradeManualSteps() string {
 	if l := setupClaudeLine(claudeSetupState()); l != "" {
 		lines = append(lines, "  "+l)
 	}
-	var stores []string
-	func() {
-		defer func() {
-			if recover() != nil {
-				stores = []string{"  topictree init --store <name> --host <name>, for each store this machine saves"}
-			}
-		}()
+	if _, err := userconf.LoadStrict(); err != nil {
+		lines = append(lines, "  topictree init --store <name> --host <name>, for each store this machine saves")
+	} else {
 		saved, _ := registry()
 		for _, s := range saved {
 			if isStoreFolder(s.dir) {
-				stores = append(stores, "  "+initStoreLine(s))
+				lines = append(lines, "  "+initStoreLine(s))
 			}
 		}
-	}()
-	lines = append(lines, stores...)
+	}
 	lines = append(lines, "Should the new program not run, the installer puts a release in place: "+installerCmd)
 	return strings.Join(lines, "\n")
 }
@@ -1234,21 +1229,16 @@ func rollbackManualSteps(to string, state claudeHolds) string {
 	if l := setupClaudeLine(state); l != "" {
 		lines = append(lines, "  "+l)
 	}
-	var stores []string
-	func() {
-		defer func() {
-			if recover() != nil {
-				stores = []string{"  for each store this machine saves: topictree init --store <name> --host <name>, or topictree init --dir <folder> --host <name> when store main is the only store"}
-			}
-		}()
+	if _, err := userconf.LoadStrict(); err != nil {
+		lines = append(lines, "  for each store this machine saves: topictree init --store <name> --host <name>, or topictree init --dir <folder> --host <name> when store main is the only store")
+	} else {
 		saved, _ := registry()
 		for _, s := range saved {
 			if isStoreFolder(s.dir) {
-				stores = append(stores, "  "+rollbackInitLine(s, len(saved)))
+				lines = append(lines, "  "+rollbackInitLine(s, len(saved)))
 			}
 		}
-	}()
-	lines = append(lines, stores...)
+	}
 	lines = append(lines, "Should topictree "+to+" not run, the installer puts that release in place: "+installerCmd+" -s -- --version v"+to)
 	return strings.Join(lines, "\n")
 }

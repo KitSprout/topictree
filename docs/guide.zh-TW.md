@@ -443,7 +443,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 `topictree upgrade` 依序做這些事：
 
-1. **升級前檢查。** 對這台機器存著的每個資料庫，檢查是否有等待確認的提案、尚未 push 的 commit、中斷的寫入或同步，以及已 commit 但尚未寫進資料庫資料夾的檔案。有任何一項就停止升級，並說明是哪個資料庫、怎麼處理（`topictree status --store <name>` 列出提案：逐一確認或捨棄；`topictree sync --store <name>` 會 push 並完成同步）。讀不到提案資料夾也會停止，顯示為 `proposals waiting: unknown`。`--force` 會略過它們繼續升級，但仍會列出。資料夾不存在、或不是 `init` 設定的資料夾的資料庫，會被點名，但不會擋下升級。
+1. **升級前檢查。** 對這台機器存著的每個資料庫，檢查是否有等待確認的提案、尚未 push 的 commit、中斷的寫入或同步，以及已 commit 但尚未寫進資料庫資料夾的檔案。有任何一項就停止升級，並說明是哪個資料庫、怎麼處理（`topictree status --store <name>` 列出提案：逐一確認或捨棄；`topictree sync --store <name>` 會 push 並完成同步）。讀不到提案資料夾也會停止，顯示為 `proposals waiting: unknown`。設定檔讀不到也會停止，因為它所列的資料庫無法檢查。`--force` 會略過它們繼續升級，但仍會列出。資料夾不存在、或不是 `init` 設定的資料夾的資料庫，會被點名，但不會擋下升級。
 2. **下載並校驗。** 透過 HTTPS 從專案的 GitHub Releases 讀取該 release 的 `SHA256SUMS`，下載這個系統用的檔案，並以校驗碼核對：不相符的檔案，或下載到的是網頁，都會停止升級。校驗碼保證的是完整性，不是來源真偽：它證明檔案就是 release 列出的那一個，不證明是誰發布了這個 release。下載和 git 一樣，照單全收環境中的 proxy 與 TLS 設定（`HTTPS_PROXY`、`NO_PROXY` 等 proxy 變數，`SSL_CERT_FILE`、`SSL_CERT_DIR` 等 CA 檔）；它們不會改變校驗的內容，但環境指定的 CA 檔決定信任哪些伺服器。
 3. **暫存。** 檔案完整寫到程式旁邊並執行一次，確認它就是要求的版本。
 4. **備份**（加 `--backup` 時）：和 `topictree backup` 做的一樣（見下方「備份」）。備份失敗就停止升級。

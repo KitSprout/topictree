@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"topictree/internal/userconf"
 )
 
 // The before-upgrade checks: work in progress in a store folder stops an
@@ -21,8 +22,18 @@ type storeBlock struct {
 	blocking       bool
 }
 
-// upgradeBlockers checks every store saved on this machine, by name.
+// upgradeBlockers checks every store saved on this machine, by name. A config
+// file that cannot be read names no store, so none can be checked: that is
+// one blocking item without a store name. A missing file names none and
+// blocks nothing.
 func upgradeBlockers() []storeBlock {
+	if _, err := userconf.LoadStrict(); err != nil {
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return []storeBlock{{why: fmt.Sprintf("the config file %s cannot be read (%v), so the stores it names are not checked; mend it first", userconf.Path(), err), blocking: true}}
+	}
 	stores, _ := registry()
 	var out []storeBlock
 	for _, s := range stores {
@@ -94,8 +105,13 @@ func storeBlockers(name, dir string) []storeBlock {
 // upgrade, unless force; a confirmed proposal it stops stays.
 func reportUpgradeBlocks(blocks []storeBlock, force bool, proposal string) {
 	var stops, notes []string
+	unmade := false // the checks themselves could not be made: no store is named
 	for _, b := range blocks {
 		l := fmt.Sprintf("  store %s (%s): %s", b.name, b.dir, b.why)
+		if b.name == "" {
+			l = "  " + b.why
+			unmade = unmade || b.blocking
+		}
 		if b.blocking {
 			stops = append(stops, l)
 		} else {
@@ -112,9 +128,17 @@ func reportUpgradeBlocks(blocks []storeBlock, force bool, proposal string) {
 		if proposal != "" {
 			next = "The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard " + proposal + " and propose topictree upgrade --force."
 		}
-		die("the before-upgrade checks found work in progress, so nothing is upgraded:\n%s%s\n%s The program is unchanged.", strings.Join(stops, "\n"), noted, next)
+		head := "the before-upgrade checks found work in progress, so nothing is upgraded:"
+		if unmade {
+			head = "the before-upgrade checks could not be made, so nothing is upgraded:"
+		}
+		die("%s\n%s%s\n%s The program is unchanged.", head, strings.Join(stops, "\n"), noted, next)
 	case len(stops) > 0:
-		say("The before-upgrade checks found work in progress; going on past it (--force):\n%s%s", strings.Join(stops, "\n"), noted)
+		head := "The before-upgrade checks found work in progress; going on past it (--force):"
+		if unmade {
+			head = "The before-upgrade checks could not be made; going on past them (--force):"
+		}
+		say("%s\n%s%s", head, strings.Join(stops, "\n"), noted)
 	case len(notes) > 0:
 		say("The before-upgrade checks noted, not in the way:\n%s", strings.Join(notes, "\n"))
 	}

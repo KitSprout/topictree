@@ -10472,13 +10472,18 @@ replaceEntryField:
     }
 reportUpgradeBlocks:
       store %s (%s): %s
+      
     \nNoted, not in the way:\n
     \n
     Settle it and run topictree upgrade again, or run topictree upgrade --force to upgrade past the checks.
     The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard 
      and propose topictree upgrade --force.
-    the before-upgrade checks found work in progress, so nothing is upgraded:\n%s%s\n%s The program is unchanged.
-    The before-upgrade checks found work in progress; going on past it (--force):\n%s%s
+    the before-upgrade checks found work in progress, so nothing is upgraded:
+    the before-upgrade checks could not be made, so nothing is upgraded:
+    %s\n%s%s\n%s The program is unchanged.
+    The before-upgrade checks found work in progress; going on past it (--force):
+    The before-upgrade checks could not be made; going on past them (--force):
+    %s\n%s%s
     The before-upgrade checks noted, not in the way:\n%s
 requiredKeys:
     decision
@@ -12075,6 +12080,8 @@ upgradeBackup:
     No backup needed: there are no TopicTree files on this machine to copy.
     The latest backup, %s, holds the same files; none made.
     Backed up this machine's TopicTree files to %s.
+upgradeBlockers:
+    the config file %s cannot be read (%v), so the stores it names are not checked; mend it first
 upgradeCheck:
     cannot find the latest release at %s: %v. Nothing written.
     topictree %s is out (this is %s); topictree upgrade installs it
@@ -12951,7 +12958,7 @@ internal/upgrade/swap_unix.go: fmt os path/filepath topictree/internal/atomicfil
 internal/upgrade/swap_windows.go: fmt os path/filepath topictree/internal/atomicfile
 internal/upgrade/hooks_upgradetest.go: os
 upgrade.go: bufio context crypto/rand crypto/subtle encoding/hex errors fmt io io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
-upgradecheck.go: errors fmt io/fs os path/filepath strings
+upgradecheck.go: errors fmt io/fs os path/filepath strings topictree/internal/userconf
 usage.go: encoding/json fmt os path/filepath slices strings time topictree/internal/calllog topictree/internal/userconf unicode/utf8
 upgrade_hooks_upgradetest.go: errors fmt os path/filepath topictree/internal/upgrade topictree/internal/userconf
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun

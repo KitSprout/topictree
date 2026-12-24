@@ -5,7 +5,9 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -406,6 +408,113 @@ func TestUpgradeBlockersUnreadableProposals(t *testing.T) {
 	}
 	if !strings.Contains(out, "store locked (") || !strings.Contains(out, "proposals waiting: unknown (") {
 		t.Errorf("upgrade --force did not say what it went past: %q", out)
+	}
+}
+
+// A config file that cannot be read names no store, so no store can be
+// checked: the upgrade stops before the swap, whoever asks, and --force goes
+// on past it.
+func TestUpgradeConfigUnreadable(t *testing.T) {
+	for _, how := range []string{"mode 000", "a folder"} {
+		t.Run(how, func(t *testing.T) {
+			b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+			blockerStore(t, "work")
+			conf := userconf.Path()
+			if how == "a folder" {
+				if err := os.Remove(conf); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.MkdirAll(conf, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				skipOnWindows(t, "file modes")
+				if os.Geteuid() == 0 {
+					t.Skip("root reads a file of mode 000")
+				}
+				if err := os.Chmod(conf, 0); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { os.Chmod(conf, 0o644) })
+			}
+			// the system's own words for it, as the program gives them
+			_, rerr := os.ReadFile(conf)
+			if rerr == nil {
+				t.Fatal("the config file reads fine")
+			}
+			var pe *fs.PathError
+			if errors.As(rerr, &pe) {
+				rerr = pe.Err
+			}
+			reason := rerr.Error()
+			line := "  the config file " + conf + " cannot be read (" + reason + "), so the stores it names are not checked; mend it first"
+			head := "the before-upgrade checks could not be made, so nothing is upgraded:\n"
+			for _, who := range []string{"person", "CLAUDECODE", "TOPICTREE_JOB"} {
+				t.Setenv("CLAUDECODE", "")
+				t.Setenv("TOPICTREE_JOB", "")
+				if who != "person" {
+					t.Setenv(who, "nightly")
+				}
+				out, _, code, _ := upgradeCall(t, "upgrade")
+				if code != 1 || !strings.HasPrefix(out, head+line+"\n") || strings.Contains(out, "work in progress") ||
+					!strings.Contains(out, "topictree upgrade --force") || !strings.HasSuffix(out, "The program is unchanged.") {
+					t.Errorf("%s: upgrade gave %d %q", who, code, out)
+				}
+				if waitingUpgrade() != nil {
+					t.Errorf("%s: a blocked upgrade proposed", who)
+				}
+			}
+			t.Setenv("CLAUDECODE", "")
+			t.Setenv("TOPICTREE_JOB", "")
+			if b.rel.served() != 0 {
+				t.Error("a blocked upgrade downloaded")
+			}
+			b.unchanged(t)
+			// --force goes on
+			out, _, _, _ := upgradeCall(t, "upgrade", "--force")
+			if !strings.Contains(out, "The before-upgrade checks could not be made; going on past them (--force):\n"+line+"\n") {
+				t.Errorf("upgrade --force did not say what it went past: %q", out)
+			}
+			if !b.holds(t, b.rel.assets["0.14.1"]) {
+				t.Error("upgrade --force did not replace the program")
+			}
+		})
+	}
+}
+
+// A confirm of a proposal made before stops on an unreadable config file as
+// well, and the proposal stays.
+func TestConfirmUpgradeConfigUnreadable(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	p := proposeAsAssistant(t)
+	if err := os.Remove(userconf.Path()); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(userconf.Path(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, _, code, _ := upgradeCall(t, "confirm", p.ID, p.text())
+	if code != 1 || !strings.Contains(out, "the before-upgrade checks could not be made, so nothing is upgraded:") ||
+		!strings.Contains(out, "The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard "+p.ID) {
+		t.Errorf("confirm gave %d %q", code, out)
+	}
+	if gone(t, upgradeFile(p)) {
+		t.Error("the proposal was dropped")
+	}
+	if b.rel.served() != 0 {
+		t.Error("the program was downloaded")
+	}
+	b.unchanged(t)
+}
+
+// A missing config file names no store and blocks nothing.
+func TestUpgradeConfigMissingNoBlock(t *testing.T) {
+	newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	if err := os.Remove(userconf.Path()); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if got := upgradeBlockers(); len(got) != 0 {
+		t.Errorf("blockers %+v", got)
 	}
 }
 
@@ -1354,6 +1463,12 @@ func TestUpgradeManualStepsNeverStop(t *testing.T) {
 	}
 	if strings.Contains(s, "topictree setup claude") || !strings.Contains(s, installerCmd) {
 		t.Errorf("steps where Claude Code holds no TopicTree setup:\n%s", s)
+	}
+	if !strings.Contains(s, "  topictree init --store <name> --host <name>, for each store this machine saves\n") {
+		t.Errorf("steps lack the general step:\n%s", s)
+	}
+	if r := rollbackManualSteps("0.13.9", claudeNeither); !strings.Contains(r, "  for each store this machine saves: topictree init --store <name> --host <name>, or topictree init --dir <folder> --host <name> when store main is the only store\n") {
+		t.Errorf("rollback steps lack the general step:\n%s", r)
 	}
 	putTestFile(t, filepath.Join(claude, "skills", "topictree", "VERSION"), "topictree 0.14.0\n")
 	if msg := refusalOf(t, func() { s = upgradeManualSteps() }); msg != "" {
