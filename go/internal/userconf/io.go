@@ -225,13 +225,9 @@ func Update(fn func(f *File) error) (backup string, err error) {
 			return "", err
 		}
 	}
-	write := atomicfile.WriteDurable
-	if writeHook != nil {
-		write = writeHook
-	}
 	// A failed write keeps the backup: the rename may have happened before
 	// the error (a folder sync), and a stray copy of the old bytes is harmless.
-	if err := write(target, []byte(out), mode); err != nil {
+	if err := writeConfig(path, target, []byte(out), mode); err != nil {
 		return backup, err
 	}
 	return backup, nil
@@ -330,11 +326,7 @@ func Downgrade() (backup string, dropped []string, err error) {
 	if backup, err = backupFile(text, "config-before-downgrade"); err != nil {
 		return "", nil, err
 	}
-	write := atomicfile.WriteDurable
-	if writeHook != nil {
-		write = writeHook
-	}
-	if err := write(target, []byte(out), mode); err != nil {
+	if err := writeConfig(path, target, []byte(out), mode); err != nil {
 		return backup, nil, err
 	}
 	return backup, dropped, nil
@@ -374,11 +366,7 @@ func UndoDowngrade(backup string) error {
 	if err != nil {
 		return err
 	}
-	write := atomicfile.WriteDurable
-	if writeHook != nil {
-		write = writeHook
-	}
-	return write(target, kept, mode)
+	return writeConfig(path, target, kept, mode)
 }
 
 // droppedComments counts the comment lines of text that out does not hold;
@@ -451,4 +439,20 @@ func Value(env, section, key string) (value, from string) {
 func Get(env, section, key string) string {
 	v, _ := Value(env, section, key)
 	return v
+}
+
+// writeConfig puts data in the file at target, the file the config path leads
+// to. When that is not the config path itself (a link), a failure says where
+// the link leads, so that the error does not name a file the user never made;
+// the cause is wrapped.
+func writeConfig(path, target string, data []byte, mode os.FileMode) error {
+	write := atomicfile.WriteDurable
+	if writeHook != nil {
+		write = writeHook
+	}
+	err := write(target, data, mode)
+	if err != nil && target != path {
+		return fmt.Errorf("the file is a link to %s, and it could not be written there: %w", target, err)
+	}
+	return err
 }

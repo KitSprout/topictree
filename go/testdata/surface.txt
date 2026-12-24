@@ -12432,6 +12432,8 @@ userconf.secUnknown:
     unknown
 userconf.storeNameOK:
     all
+userconf.writeConfig:
+    the file is a link to %s, and it could not be written there: %w
 userconf.writeTarget:
     the config file %s is a link to %s, which cannot be followed (%v); nothing was written
 uses:

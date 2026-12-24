@@ -526,3 +526,60 @@ func TestTargetMode(t *testing.T) {
 		t.Errorf("a file in a folder that cannot be looked into: %v %v", m, err)
 	}
 }
+
+// A config file that is a link to a file in a folder that cannot be written:
+// the error says where the link leads and keeps the system's own error, so
+// that a refusal for permission can still be told.
+func TestWriteThroughLinkFailureNamesTheTarget(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a symbolic link and a folder this user cannot write")
+	}
+	for _, c := range []struct {
+		name string
+		text string
+		run  func(t *testing.T) error
+	}{
+		{"Update", oldCfg, func(t *testing.T) error {
+			_, err := Update(func(f *File) error { f.Set("log", "usage", "off"); return nil })
+			return err
+		}},
+		{"Downgrade", "[store \"main\"]\nfolder = /x\n", func(t *testing.T) error {
+			_, _, err := Downgrade()
+			return err
+		}},
+		{"UndoDowngrade", "store_dir=/x\n", func(t *testing.T) error {
+			b := filepath.Join(t.TempDir(), "kept")
+			os.WriteFile(b, []byte("[store \"main\"]\nfolder = /x\n"), 0o600)
+			return UndoDowngrade(b)
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := home(t)
+			dir := filepath.Join(t.TempDir(), "dotfiles")
+			os.Mkdir(dir, 0o755)
+			target := filepath.Join(dir, "topictree-config")
+			os.WriteFile(target, []byte(c.text), 0o644)
+			if err := os.Symlink(target, p); err != nil {
+				t.Skip("no symbolic link:", err)
+			}
+			os.Chmod(dir, 0o555)
+			defer os.Chmod(dir, 0o755)
+			err := c.run(t)
+			if err == nil {
+				t.Fatal("no error")
+			}
+			// the target as the program names it is the resolved one
+			real, _ := filepath.EvalSymlinks(target)
+			want := "the file is a link to " + real + ", and it could not be written there: "
+			if !strings.HasPrefix(err.Error(), want) {
+				t.Errorf("error %q, want it to start %q", err, want)
+			}
+			if !errors.Is(err, fs.ErrPermission) {
+				t.Errorf("the cause is lost: %v", err)
+			}
+			if b, _ := os.ReadFile(target); string(b) != c.text {
+				t.Errorf("the target was changed:\n%s", b)
+			}
+		})
+	}
+}
