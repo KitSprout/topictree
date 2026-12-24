@@ -109,10 +109,8 @@ func run(args []string) (code int) {
 		callerEnv = os.Environ()
 		gitrun.Unset(gitrun.RepoEnv)
 	}
-	typedStore := false // a --store typed after the command word, before any --
-	if cmd != "hook" && isBuiltinWord(cmd) {
-		typedStore = storeTyped(rest)
-	}
+	takesStore := cmd != "hook" && isBuiltinWord(cmd) // takeStoreOpt reads --store for these
+	typedStore := takesStore && storeTyped(rest)      // a --store typed after the command word, before any --
 	// The words that work on the whole machine take no --store: asked over
 	// the words as typed, so that a --store given twice or without a name is
 	// refused the same way.
@@ -120,7 +118,7 @@ func run(args []string) (code int) {
 		call.args = append([]string{cmd}, rest...)
 		die("--store is not taken by topictree %s: it works on the whole machine, not on one store; run it without --store. Nothing written.", cmd)
 	}
-	if cmd != "hook" && isBuiltinWord(cmd) {
+	if takesStore {
 		rest = takeStoreOpt(rest) // after the command word only: the word is always first
 	}
 	call.args = append([]string{cmd}, rest...)
@@ -137,17 +135,19 @@ func run(args []string) (code int) {
 
 // wholeMachineWord tells the words that work on the whole machine, not on one
 // store: they take no --store. upgrade --finish is left to its own refusal,
-// wherever it stands before a --.
+// wherever it stands as an option before a --.
 func wholeMachineWord(cmd string, rest []string) bool {
 	switch cmd {
 	case "backup", "usage":
 		return true
 	case "upgrade":
-		for _, a := range rest {
-			if a == "--" {
-				break
-			}
-			if a == "--finish" {
+		for i := 0; i < len(rest); i++ {
+			switch rest[i] {
+			case "--":
+				return true
+			case storeOpt:
+				i++ // the word after --store is its value, whatever it reads
+			case "--finish":
 				return false
 			}
 		}

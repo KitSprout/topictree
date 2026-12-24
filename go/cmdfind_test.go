@@ -987,3 +987,24 @@ func TestPrintRowsShortNamesStayOnOneLine(t *testing.T) {
 		t.Errorf("one long name should stack the whole table:\n%s", b.String())
 	}
 }
+
+// The figures go under the names exactly where the room for a name drops
+// under minTitleCells: a table with one long name keeps one line a row with
+// 15 cells of room and stacks with 14.
+func TestPrintRowsStackingLimit(t *testing.T) {
+	rows := []totalsRow{{Value: "P1", Title: "A name much longer than any room here", Count: 3, Share: 1000}}
+	old := streams
+	t.Cleanup(func() { streams = old })
+	tail := cells("  3  100.0%")
+	for _, c := range []struct {
+		room    int
+		stacked bool
+	}{{minTitleCells, false}, {minTitleCells - 1, true}} {
+		var b bytes.Buffer
+		streams = []stream{{w: &b, l: layout{on: true, width: c.room + 1 + 2 + tail}}}
+		printRows(&b, rows, true)
+		if lines := strings.Count(b.String(), "\n"); (lines == 2) != c.stacked {
+			t.Errorf("room %d: %d lines, stacked %t:\n%s", c.room, lines, c.stacked, b.String())
+		}
+	}
+}

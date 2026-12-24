@@ -996,6 +996,13 @@ func TestStoreRefusedWholeMachineLeavesOthers(t *testing.T) {
 	if code != 4 || strings.Contains(errOut, "whole machine") {
 		t.Errorf("upgrade --store x --finish: exit %d, stderr %q", code, errOut)
 	}
+	// the word after --store is its value, so here --finish is a store's name
+	for _, args := range [][]string{{"upgrade", "--store", "--finish"}, {"upgrade", "--store", "--finish", "--check"}, {"upgrade", "--store", "x", "--", "--finish"}} {
+		out, errOut, code := m.run("", []string{"HTTPS_PROXY=http://127.0.0.1:1"}, args...)
+		if want := fmt.Sprintf(wholeMachineRefusal, "upgrade"); code != 1 || errOut != want || out != "" {
+			t.Errorf("topictree %q: exit %d, stdout %q, stderr %q; want exit 1, %q", args, code, out, errOut, want)
+		}
+	}
 	// after a --, the words are not options: usage keeps its own refusal
 	_, errOut, code = m.run("", nil, "usage", "--", "--store", "x")
 	if strings.Contains(errOut, "whole machine") {
