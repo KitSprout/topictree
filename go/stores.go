@@ -1302,122 +1302,165 @@ func shortCmdEntries(word string) permissionRules {
 
 // leaveBlockers lists what deleting the store folder would lose: what the
 // guide's steps for leaving a machine name, as status and worktree list show
-// it.
-func (s *State) leaveBlockers() []string {
-	var out []string
+// it. held is what was counted (work to push, confirm, discard or check in);
+// untold is what could not be told, because something cannot be read. The
+// two are kept apart because the way out differs.
+func (s *State) leaveBlockers() (held, untold []string) {
 	// Whatever cannot be read stops the call like what is found: a folder
 	// deleted past it may hold work that exists nowhere else.
 	if n, why := readGit(nil, "rev-list", "--count", s.remoteRef()+"..HEAD"); why != "" {
 		if !gitOK("rev-parse", "-q", "--verify", s.remoteRef()+"^{commit}") {
-			out = append(out, "commits whose number not pushed is unknown (no origin/"+s.branch+")")
+			untold = append(untold, "commits whose number not pushed is unknown (no origin/"+s.branch+")")
 		} else {
-			out = append(out, "commits whose number not pushed is unknown ("+why+")")
+			untold = append(untold, "commits whose number not pushed is unknown ("+why+")")
 		}
 	} else if n != "0" && n != "" {
-		out = append(out, n+" commit(s) not pushed")
+		held = append(held, n+" commit(s) not pushed")
 	}
 	ps, err := s.readProposals()
 	if err != nil {
-		out = append(out, "proposals that cannot be read ("+err.Error()+")")
+		untold = append(untold, "proposals that cannot be read ("+err.Error()+")")
 	}
 	if n := len(ps); n > 0 {
-		out = append(out, fmt.Sprintf("%d proposal(s) waiting", n))
+		held = append(held, fmt.Sprintf("%d proposal(s) waiting", n))
 	}
 	as, unread, err := s.readAsides()
 	if err == nil && len(unread) > 0 {
 		err = fmt.Errorf("%s is not a folder", filepath.Join(s.asideDir(), unread[0]))
 	}
 	if err != nil {
-		out = append(out, "versions set aside that cannot be read ("+err.Error()+")")
+		untold = append(untold, "versions set aside that cannot be read ("+err.Error()+")")
 	}
 	if n := len(as); n > 0 {
-		out = append(out, fmt.Sprintf("%d version(s) set aside by resolve", n))
+		held = append(held, fmt.Sprintf("%d version(s) set aside by resolve", n))
 	}
 	if _, ok, err := s.readStatusJournal(); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		out = append(out, "an interrupted write or sync that cannot be told ("+err.Error()+")")
+		untold = append(untold, "an interrupted write or sync that cannot be told ("+err.Error()+")")
 	} else if ok {
-		out = append(out, "an interrupted write or sync to finish")
+		held = append(held, "an interrupted write or sync to finish")
 	} else if _, err := os.Lstat(s.tt("placing")); err == nil {
-		out = append(out, "an interrupted write or sync to finish")
+		held = append(held, "an interrupted write or sync to finish")
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		out = append(out, "an interrupted write or sync that cannot be told ("+err.Error()+")")
+		untold = append(untold, "an interrupted write or sync that cannot be told ("+err.Error()+")")
 	}
 	if o, why := readGit(unopened, "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=all"); why != "" {
-		out = append(out, "changes that cannot be looked at ("+why+")")
+		untold = append(untold, "changes that cannot be looked at ("+why+")")
 	} else if o != "" {
-		out = append(out, "uncommitted changes in the store folder")
+		held = append(held, "uncommitted changes in the store folder")
 	}
 	// a pull-request branch pushed waits on the host, and holds nothing back;
 	// one not pushed yet is counted with the other branches
-	held := map[string]bool{s.branch: true}
-	worktrees, werr := s.readWorktrees(true)
-	unreadWorktree := false
-	for _, w := range worktrees {
-		if w.gitdir == "" && (samePlace(w.path, s.copy) || samePlace(w.path, s.gitDir) || samePlace(filepath.Join(w.path, ".git"), s.gitDir)) {
-			continue // the store folder itself, which git names as the disk spells it
-		}
-		if _, err := os.Lstat(w.path); err != nil {
-			if notThere(err) {
-				continue // gone: its branch is counted below with the others
-			}
-			held[w.branch] = true
-			unreadWorktree = true
-			out = append(out, "worktree "+w.name+", whose state cannot be read ("+err.Error()+")")
-			continue
-		}
-		held[w.branch] = true
-		if w.gitdir == "" {
-			unreadWorktree = true
-			why := "its git folder is not named in the store folder's records"
-			if werr != nil {
-				why = werr.Error()
-			}
-			out = append(out, "worktree "+w.name+", whose state cannot be read ("+why+")")
-			continue
-		}
-		status, why := readGit(unopened, append(w.gitDirArgs(), "status", "--porcelain", "--untracked-files=all")...)
-		count := ""
-		if why == "" {
-			count, why = readGit(nil, append(w.gitDirArgs(), "rev-list", "--count", "HEAD", "--not", "--remotes")...)
-		}
-		switch {
-		case why != "":
-			out = append(out, "worktree "+w.name+", whose state cannot be read ("+why+")")
-		default:
-			if status != "" {
-				out = append(out, "worktree "+w.name+" has uncommitted changes")
-			}
-			if count != "0" {
-				out = append(out, "worktree "+w.name+" has "+count+" commit(s) on no branch of the remote")
-			}
-		}
-	}
-	if werr != nil && !unreadWorktree {
-		out = append(out, "worktrees that cannot be read ("+werr.Error()+")")
-	}
-	if !unreadWorktree {
-		out = append(out, s.unlistedWorktrees()...)
-	}
+	inWorktree := map[string]bool{s.branch: true}
+	wh, wu := s.worktreeBlockers(inWorktree)
+	held, untold = append(held, wh...), append(untold, wu...)
 	if _, err := s.readPRBranches(); err != nil {
-		out = append(out, "pull-request branches that cannot be read ("+err.Error()+")")
+		untold = append(untold, "pull-request branches that cannot be read ("+err.Error()+")")
 	}
 	if why := s.unreadBranchRefs(); why != "" {
-		out = append(out, "branches that cannot be read ("+why+")")
+		untold = append(untold, "branches that cannot be read ("+why+")")
 	} else if refs, why := readGit([]string{"ignoring broken ref", "ignoring ref with broken name"}, "for-each-ref", "--format=%(refname:short)", "refs/heads/"); why != "" {
-		out = append(out, "branches that cannot be read ("+why+")")
+		untold = append(untold, "branches that cannot be read ("+why+")")
 	} else {
 		for _, b := range strings.Split(refs, "\n") {
-			if b == "" || held[b] {
+			if b == "" || inWorktree[b] {
 				continue
 			}
 			if n, why := readGit(nil, "rev-list", "--count", "refs/heads/"+b, "--not", "--remotes"); why != "" {
-				out = append(out, "branch "+b+", whose state cannot be read ("+why+")")
+				untold = append(untold, "branch "+b+", whose state cannot be read ("+why+")")
 			} else if n != "0" {
-				out = append(out, "branch "+b+" has "+n+" commit(s) on no branch of the remote")
+				held = append(held, "branch "+b+" has "+n+" commit(s) on no branch of the remote")
 			}
 		}
 	}
-	return out
+	return held, untold
+}
+
+// worktreeBlockers looks at each worktree git lists for the store, then at
+// the worktree records git leaves out. It adds the branch of each worktree whose
+// folder is there to inWorktree. A worktree whose folder is gone is not looked
+// at: its branch is counted with the others.
+func (s *State) worktreeBlockers(inWorktree map[string]bool) (held, untold []string) {
+	worktrees, listErr := s.readWorktrees(true)
+	blind := false // a worktree's folder or git folder could not be found
+	for _, w := range worktrees {
+		if w.gitdir == "" && s.isStoreItself(w) {
+			continue // git names the store folder as the disk spells it
+		}
+		_, statErr := os.Lstat(w.path)
+		if notThere(statErr) {
+			continue
+		}
+		inWorktree[w.branch] = true
+		h, why := s.worktreeHeld(w, statErr, listErr)
+		held = append(held, h...)
+		if why != "" {
+			untold = append(untold, "worktree "+w.name+", whose state cannot be read ("+why+")")
+		}
+		blind = blind || statErr != nil || w.gitdir == ""
+	}
+	switch {
+	case blind:
+		// what is left out would only repeat it
+	case listErr != nil:
+		untold = append(untold, "worktrees that cannot be read ("+listErr.Error()+")")
+	default:
+		untold = append(untold, s.unlistedWorktrees()...)
+	}
+	return held, untold
+}
+
+// isStoreItself says whether w is the store folder, which git lists among its
+// worktrees and may spell otherwise than the disk does.
+func (s *State) isStoreItself(w wtree) bool {
+	return samePlace(w.path, s.copy) || samePlace(w.path, s.gitDir) || samePlace(filepath.Join(w.path, ".git"), s.gitDir)
+}
+
+// worktreeHeld reads what the worktree w holds: statErr is what looking at its
+// folder gave, listErr what reading the git folder's worktree records gave.
+// why says what cannot be read, and is empty when all could be.
+func (s *State) worktreeHeld(w wtree, statErr, listErr error) (held []string, why string) {
+	switch {
+	case statErr != nil:
+		return nil, statErr.Error()
+	case w.gitdir != "":
+	case listErr != nil:
+		return nil, listErr.Error()
+	default:
+		return nil, "its git folder is not named in the store folder's records"
+	}
+	status, why := readGit(unopened, append(w.gitDirArgs(), "status", "--porcelain", "--untracked-files=all")...)
+	if why != "" {
+		return nil, why
+	}
+	count, why := readGit(nil, append(w.gitDirArgs(), "rev-list", "--count", "HEAD", "--not", "--remotes")...)
+	if why != "" {
+		return nil, why
+	}
+	if status != "" {
+		held = append(held, "worktree "+w.name+" has uncommitted changes")
+	}
+	if count != "0" {
+		held = append(held, "worktree "+w.name+" has "+count+" commit(s) on no branch of the remote")
+	}
+	return held, ""
+}
+
+// leaveRefusal is deinit's message for a store folder that holds work (held)
+// or whose contents cannot be told (untold): the way out differs, so each list
+// ends with its own advice.
+func leaveRefusal(what, dir string, held, untold []string) string {
+	// the fixed sentences name commands, which a machine with several stores
+	// prints with --store; the store folder's own words are left as they are
+	heldEnd := storeCmds("topictree status and topictree worktree list show them: push, confirm or discard, redo and drop, or check in each first.")
+	untoldEnd := storeCmds("Make each readable, or copy out what you want to keep from the store folder and from ") + dir + storeCmds(".worktrees and move the store folder aside; then run topictree deinit again. Nothing changed.")
+	msg := what + " is not taken off this machine yet: "
+	switch {
+	case len(untold) == 0:
+		return msg + "its store folder holds " + strings.Join(held, "; ") + ", which deleting the folder would lose. " + heldEnd + " Nothing changed."
+	case len(held) == 0:
+		return msg + "what deleting its folders would lose cannot be told because of " + strings.Join(untold, "; ") + ". " + untoldEnd
+	}
+	return msg + "its store folder holds " + strings.Join(held, "; ") + ", which deleting the folder would lose. " + heldEnd + " What else would be lost cannot be told because of " + strings.Join(untold, "; ") + ". " + untoldEnd
 }
 
 // cmdDeinit is topictree deinit [--store <name>]: it takes a store off this
@@ -1445,15 +1488,15 @@ func cmdDeinit(args []string) {
 	what := "store " + c.name
 	present, unreadable := deinitFolder(dir)
 	if unreadable != nil {
-		die("%s is not taken off this machine yet: its store folder %s cannot be read (%v), so what it holds is not known. Make it readable first. Nothing changed.", what, dir, unreadable)
+		die("%s is not taken off this machine yet: its store folder %s cannot be read (%v), so what it holds is not known. Make it readable first, or, where that cannot be done, copy out what you want to keep, move the folder aside and run topictree deinit again. Nothing changed.", what, dir, unreadable)
 	}
 	var prs []*prBranchInfo
 	if present {
 		needGit()
 		st.copy = dir
 		st.setup()
-		if b := st.leaveBlockers(); len(b) > 0 {
-			die("%s is not taken off this machine yet: its store folder holds %s, which deleting the folder would lose. topictree status and topictree worktree list show them: push, confirm or discard, redo and drop, or check in each first. Nothing changed.", what, strings.Join(b, "; "))
+		if held, untold := st.leaveBlockers(); len(held)+len(untold) > 0 {
+			die("%s", leaveRefusal(what, dir, held, untold))
 		}
 		prs = st.prBranches()
 		st.cleanup()
