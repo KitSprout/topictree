@@ -3,6 +3,7 @@ package userconf
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -215,6 +216,10 @@ func Update(fn func(f *File) error) (backup string, err error) {
 	if err != nil {
 		return "", err
 	}
+	mode, err := targetMode(target)
+	if err != nil {
+		return "", err
+	}
 	if old {
 		if backup, err = backupFile(text, "config-before-0.14.0"); err != nil {
 			return "", err
@@ -226,7 +231,7 @@ func Update(fn func(f *File) error) (backup string, err error) {
 	}
 	// A failed write keeps the backup: the rename may have happened before
 	// the error (a folder sync), and a stray copy of the old bytes is harmless.
-	if err := write(target, []byte(out), targetMode(target)); err != nil {
+	if err := write(target, []byte(out), mode); err != nil {
 		return backup, err
 	}
 	return backup, nil
@@ -251,12 +256,17 @@ func writeTarget(path string) (string, error) {
 
 // targetMode is the permission bits a config write gives the file at target:
 // those it already has, so a file kept private stays private, or 0644 when
-// there is none yet.
-func targetMode(target string) os.FileMode {
-	if fi, err := os.Stat(target); err == nil {
-		return fi.Mode().Perm()
+// there is none yet. A file that cannot be looked at is an error: its mode is
+// not known, so nothing is written over it.
+func targetMode(target string) (os.FileMode, error) {
+	fi, err := os.Stat(target)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0o644, nil
 	}
-	return 0o644
+	if err != nil {
+		return 0, err
+	}
+	return fi.Mode().Perm(), nil
 }
 
 // Convert writes the config file in the sectioned format when it is in the
@@ -313,6 +323,10 @@ func Downgrade() (backup string, dropped []string, err error) {
 	if d := firstDiff(oldPairs(f), oldPairs(back)); d != "" {
 		return "", nil, fmt.Errorf("the config file could not be written in the 0.13 format safely: %s", d)
 	}
+	mode, err := targetMode(target)
+	if err != nil {
+		return "", nil, err
+	}
 	if backup, err = backupFile(text, "config-before-downgrade"); err != nil {
 		return "", nil, err
 	}
@@ -320,7 +334,7 @@ func Downgrade() (backup string, dropped []string, err error) {
 	if writeHook != nil {
 		write = writeHook
 	}
-	if err := write(target, []byte(out), targetMode(target)); err != nil {
+	if err := write(target, []byte(out), mode); err != nil {
 		return backup, nil, err
 	}
 	return backup, dropped, nil
@@ -356,11 +370,15 @@ func UndoDowngrade(backup string) error {
 	if _, old := Parse(text); !old {
 		return ErrRewritten
 	}
+	mode, err := targetMode(target)
+	if err != nil {
+		return err
+	}
 	write := atomicfile.WriteDurable
 	if writeHook != nil {
 		write = writeHook
 	}
-	return write(target, kept, targetMode(target))
+	return write(target, kept, mode)
 }
 
 // droppedComments counts the comment lines of text that out does not hold;

@@ -12944,7 +12944,7 @@ upgradeprop.go: crypto/rand encoding/hex errors fmt io io/fs os path/filepath re
 commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath
 internal/userconf/format.go: fmt path/filepath regexp sort strconv strings
-internal/userconf/io.go: errors fmt os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
+internal/userconf/io.go: errors fmt io/fs os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
 internal/atomicfile/atomicfile.go: os path/filepath runtime time
 internal/gitrun/gitrun.go: bytes context errors fmt os os/exec runtime strconv strings time unicode/utf8
 help.go: fmt slices strings unicode/utf8

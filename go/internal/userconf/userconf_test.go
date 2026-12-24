@@ -1,7 +1,9 @@
 package userconf
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -492,5 +494,35 @@ func TestFirstEqualsSplitKept(t *testing.T) {
 				t.Errorf("after render and reparse %q, want %q", v, c.val)
 			}
 		})
+	}
+}
+
+// A file that is not there gets 0644; a file that is there keeps its mode; a
+// Stat that fails for another reason is an error, so nothing is written over
+// a file whose mode is not known.
+func TestTargetMode(t *testing.T) {
+	d := t.TempDir()
+	if m, err := targetMode(filepath.Join(d, "none")); err != nil || m != 0o644 {
+		t.Errorf("a missing file: %v %v", m, err)
+	}
+	if runtime.GOOS != "windows" {
+		p := filepath.Join(d, "private")
+		os.WriteFile(p, nil, 0o600)
+		os.Chmod(p, 0o600)
+		if m, err := targetMode(p); err != nil || m != 0o600 {
+			t.Errorf("a private file: %v %v", m, err)
+		}
+	}
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a folder this user cannot look into")
+	}
+	locked := filepath.Join(d, "locked")
+	os.Mkdir(locked, 0o755)
+	p := filepath.Join(locked, "config")
+	os.WriteFile(p, nil, 0o600)
+	os.Chmod(locked, 0)
+	defer os.Chmod(locked, 0o755)
+	if m, err := targetMode(p); err == nil || !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("a file in a folder that cannot be looked into: %v %v", m, err)
 	}
 }
