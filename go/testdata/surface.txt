@@ -830,6 +830,7 @@ State.leaveBlockers:
     pull-request branches that cannot be read (
     branches that cannot be read (
     ignoring broken ref
+    ignoring ref with broken name
     for-each-ref
     --format=%(refname:short)
     refs/heads/
@@ -1618,6 +1619,7 @@ State.unlistedWorktrees:
     gitdir
     .git
      names no .git
+    ; look at its folder first, then git worktree repair or git worktree prune settles it
     worktree 
     , whose state cannot be read (
     )
@@ -4511,6 +4513,9 @@ deinitFolder:
     --get
     topictree.host
     %s
+    -C
+    rev-parse
+    --git-dir
 describeSkillUpdate:
     added
     changed

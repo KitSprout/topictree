@@ -1353,11 +1353,11 @@ func (s *State) leaveBlockers() []string {
 	worktrees, werr := s.readWorktrees(true)
 	unreadWorktree := false
 	for _, w := range worktrees {
-		if sameDir(w.path, s.copy) {
-			continue // the store folder itself, which git names with its links resolved
+		if samePlace(w.path, s.copy) || samePlace(w.path, s.gitDir) {
+			continue // the store folder itself, which git names as the disk spells it
 		}
 		if _, err := os.Lstat(w.path); err != nil {
-			if errors.Is(err, fs.ErrNotExist) {
+			if notThere(err) {
 				continue // gone: its branch is counted below with the others
 			}
 			held[w.branch] = true
@@ -1375,7 +1375,7 @@ func (s *State) leaveBlockers() []string {
 			out = append(out, "worktree "+w.name+", whose state cannot be read ("+why+")")
 			continue
 		}
-		status, why := readGit(unopened, append(w.gitDirArgs(), "status", "--porcelain")...)
+		status, why := readGit(unopened, append(w.gitDirArgs(), "status", "--porcelain", "--untracked-files=all")...)
 		count := ""
 		if why == "" {
 			count, why = readGit(nil, append(w.gitDirArgs(), "rev-list", "--count", "HEAD", "--not", "--remotes")...)
@@ -1403,7 +1403,7 @@ func (s *State) leaveBlockers() []string {
 	}
 	if why := s.unreadBranchRefs(); why != "" {
 		out = append(out, "branches that cannot be read ("+why+")")
-	} else if refs, why := readGit([]string{"ignoring broken ref"}, "for-each-ref", "--format=%(refname:short)", "refs/heads/"); why != "" {
+	} else if refs, why := readGit([]string{"ignoring broken ref", "ignoring ref with broken name"}, "for-each-ref", "--format=%(refname:short)", "refs/heads/"); why != "" {
 		out = append(out, "branches that cannot be read ("+why+")")
 	} else {
 		for _, b := range strings.Split(refs, "\n") {
@@ -1865,6 +1865,12 @@ func (s *State) unlistedWorktrees() []string {
 		default:
 			continue
 		}
+		// git worktree prune and repair clear a record whose gitdir is missing,
+		// empty, wrong or unreadable; neither helps when the record folder itself
+		// cannot be read
+		if _, err := os.ReadDir(filepath.Join(dir, e.Name())); err == nil {
+			why += "; look at its folder first, then git worktree repair or git worktree prune settles it"
+		}
 		out = append(out, "worktree "+e.Name()+", whose state cannot be read ("+why+")")
 	}
 	return out
@@ -1905,5 +1911,21 @@ func deinitFolder(dir string) (present bool, unreadable error) {
 		}
 		return false, fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
 	}
-	return strings.TrimSpace(h) != "", nil
+	if strings.TrimSpace(h) == "" {
+		return false, nil
+	}
+	// git names the git folder above, so it does not check who owns the store
+	// folder: ask once with the folder itself
+	if _, errOut, err := gitCmd(0, nil, "-C", dir, "rev-parse", "--git-dir"); err != nil {
+		return false, fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
+	}
+	return true, nil
+}
+
+// samePlace says whether two paths lead to one file or folder, whatever way
+// each is spelled.
+func samePlace(a, b string) bool {
+	fa, err1 := os.Stat(a)
+	fb, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(fa, fb)
 }
