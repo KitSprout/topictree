@@ -1,0 +1,37 @@
+scenario_seed
+echo "== S78 a topic whose name is nearly the same as a value of the detail level"
+# the seed's tree gets a second level, the detail level
+printf -- '- home: The house and its systems.\n\t- kitchen: The kitchen.\n\t\t- light: Lights.\n\t\t- plug: Plugs.\n- office: The work room.\n' >"$W/seed/lists/area.md"
+sed 's|^refuse:|tree:\n  levels: [area, room, part]\ndetail: true\nrefuse:|' "$W/seed/topictree.yaml" >"$W/seed/topictree.yaml.new" && mv "$W/seed/topictree.yaml.new" "$W/seed/topictree.yaml"
+g seed commit -q -am "a detail level"
+git init -q --bare -b main "$W/c78.git"
+g seed push -q "$W/c78.git" main main:dev
+t E init --host vv --remote "$W/c78.git" --branch dev
+
+probe() {
+	tw "$(printf '{"args": ["topic", "update", "%s", "--add-names", "%s"]}' "$1" "$2")" E batch --dry-run
+}
+
+tw "Lamps" E topic add lamp --under home
+[ "$RC" = 0 ] && ! has "note:" && ok "S78a the tree takes a topic near nothing" || no "S78a ($RC)"
+tw "Plugs" E topic add plugs --under home
+CMD="note: plugs is nearly the same name as plug (Plugs.), a value of the tree's list. If they are two things: topictree topic update plugs --add-related plug </dev/null ends this note. If they are one, file with --topic kitchen --detail plug; move what was filed: topictree refile <id> --topic kitchen --detail plug <<'EOF' (why) EOF; then topictree topic update plugs --add-related plug </dev/null ends this note."
+has "$CMD" && ok "S78b a value of the detail level" || no "S78b"
+tw "A reading." E add note --topic plugs
+NOTE=$(idof)
+tw "It is the plug." E refile "$NOTE" --topic kitchen --detail plug
+[ "$RC" = 0 ] && ok "S78c the refile the note prints" || no "S78c ($RC)"
+probe plugs plug
+has "nearly" && ok "S78c2 the probe sees the value before" || no "S78c2"
+t E topic update plugs --add-related plug
+[ "$RC" = 0 ] && ok "S78d the command that ends the note runs" || no "S78d ($RC)"
+probe plugs plug
+! has "nearly" && ok "S78e the note is ended" || no "S78e"
+# the refusal of a merge into a value of the detail level
+tw "" E topic merge lamp light
+[ "$RC" != 0 ] && has "'light' is a value of the tree's list, and a topic is not merged into a value. To count lamp under it: file with --topic kitchen --detail light; move what was filed: topictree refile <id> --topic kitchen --detail light <<'EOF' (why) EOF. Nothing written." && ok "S78f merge into a value of the detail level" || no "S78f ($RC)"
+# a value above it takes the topic under it
+tw "Homes" E topic add homes --under office
+has "If they are one, file under home, and: topictree topic update homes --under home --add-related home </dev/null." && ok "S78g a value above the detail level" || no "S78g"
+tw "A lamp, filed by the value." E add note --topic kitchen --detail light
+[ "$RC" = 0 ] && ok "S78h the filing the refusal prints runs" || no "S78h ($RC)"

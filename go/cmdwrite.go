@@ -297,6 +297,11 @@ func cmdTopic(args []string) {
 				default:
 					die("'%s' is an earlier name of the topic %s, and a name stays with the topic that had it; choose another name. Nothing written.", slug, n.Name)
 				}
+				if !o.has["--test"] {
+					near := sto.Cat.nearNotes(sto.Cat.indexed().topicTree(), nearAsk{self: slug, slug: true, asked: append([]string{slug}, d.many["names"]...), related: d.many["related"]})
+					more = append(more, near...)
+					gateNotes = append(gateNotes, near...)
+				}
 				return
 			}
 			n = openTopic(sto, slug)
@@ -335,6 +340,26 @@ func cmdTopic(args []string) {
 				}
 				d.clear = keep
 			}
+			if !o.has["--test"] {
+				// Only the names the topic did not have are asked.
+				var fresh, had, rel []string
+				if n.state != nil {
+					had, rel = n.state.Names, n.state.Related
+				}
+				for _, x := range d.many["names"] {
+					if !contains(had, x) {
+						fresh = append(fresh, x)
+					}
+				}
+				if r, ok := d.many["related"]; ok {
+					rel = r
+				} else if contains(d.clear, "related") {
+					rel = nil
+				}
+				near := sto.Cat.nearNotes(sto.Cat.indexed().topicTree(), nearAsk{self: n.Name, node: n, asked: fresh, related: rel})
+				more = append(more, near...)
+				gateNotes = append(gateNotes, near...)
+			}
 		}})
 		said(append(more, notes...))
 		if sub == "add" {
@@ -355,7 +380,7 @@ func cmdTopic(args []string) {
 		d.Body = optionalText()
 		oneLine(d.Body, "topic description")
 		moved := false
-		var mergeNotes []string
+		var cmdNotes []string
 		j := &writeJob{d: d, o: o, op: "topic " + sub}
 		// Decided under the lock after the merge, so a page that just arrived
 		// from another machine is seen.
@@ -375,7 +400,19 @@ func cmdTopic(args []string) {
 				default:
 					die("'%s' is an earlier name of the topic %s, and a name stays with the topic that had it; choose another name. Nothing written.", to, nt.Name)
 				}
+				if !o.has["--test"] {
+					var rel []string
+					if nf.state != nil {
+						rel = nf.state.Related
+					}
+					near := sto.Cat.nearNotes(sto.Cat.indexed().topicTree(), nearAsk{self: to, node: nf, slug: true, asked: []string{to}, related: rel})
+					cmdNotes = append(cmdNotes, near...)
+					gateNotes = append(gateNotes, near...)
+				}
 			} else {
+				if v := sto.Cat.indexed().topicTree().resolve(to); v != nil && v.Closed && !v.Retired {
+					die("'%s' is a value of the tree's list, and a topic is not merged into a value. To count %s under it: %s. Nothing written.", v.Name, nf.Name, sto.Cat.countUnder(v, nf.Name))
+				}
 				nt = openTopic(sto, to)
 				if nt == nf {
 					die("a topic cannot be merged into itself. Nothing written.")
@@ -393,13 +430,13 @@ func cmdTopic(args []string) {
 					d.clear = append(d.clear, "related")
 				}
 				if kept.left {
-					mergeNotes = append(mergeNotes, fmt.Sprintf("note: some of %s's other names or related topics are not kept: a new record cannot hold them, or cannot hold what %s has.", from, to))
+					cmdNotes = append(cmdNotes, fmt.Sprintf("note: some of %s's other names or related topics are not kept: a new record cannot hold them, or cannot hold what %s has.", from, to))
 				}
 				if len(kept.also) > 0 {
 					note := mergeAlsoNote(from, to, nt.state.Also, kept.also)
-					mergeNotes = append(mergeNotes, note)
+					cmdNotes = append(cmdNotes, note)
 				}
-				gateNotes = append(gateNotes, mergeNotes...)
+				gateNotes = append(gateNotes, cmdNotes...)
 			}
 			if sto.Settings.Pages == "" {
 				return // a format-3 store that gives no topic-pages folder
@@ -450,7 +487,7 @@ func cmdTopic(args []string) {
 			}
 		}
 		id, _, notes := st.write(j)
-		said(append(mergeNotes, notes...))
+		said(append(cmdNotes, notes...))
 		note := ""
 		if moved {
 			note = ", page moved"

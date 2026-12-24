@@ -351,3 +351,123 @@ func TestTakes(t *testing.T) {
 		t.Error("also of another record and related take every node")
 	}
 }
+
+// nearNotesStore is a store with a detail level and topics of every kind of
+// name: other names, an earlier name, a topic with a related one.
+func nearNotesStore() *Catalog {
+	const (
+		a6 = "20261110-090500-nas-00a6"
+		a7 = "20261110-090600-nas-00a7"
+	)
+	return loadStore(mem(withRecords(map[string]string{
+		settingsFile:     head3 + folders3 + "detail: true\ntree:\n  levels: [group, domain, part]\n",
+		"lists/group.md": "- hardware: Boards.\n\t- sensor: Sensors.\n\t\t- imu: Inertial.\n\t\t- tof\n- software: Tools.\n",
+	}, map[string][3]string{
+		a1: {"topic", "slug: motor\nunder: hardware\nnames: [engine, \"drive unit\"]\n", "A motor."},
+		a2: {"topic", "slug: gear\nunder: hardware\n", "A gear."},
+		a3: {"topic", "slug: cog\nunder: hardware\n", "A cog."},
+		a4: {"topic", "slug: fan\nunder: hardware\nrelated: [motors]\n", "A fan."},
+		a5: {"topic", "slug: motors\nunder: hardware\n", "Motors."},
+		a6: {"topic", "slug: pump\nunder: hardware\n", "<b>A pump</b>\x1b[31m."},
+		a7: {"topic", "slug: cog\nfrom: [gear]\nop: merge\n", ""},
+	}))).Cat
+}
+
+func TestNearNotes(t *testing.T) {
+	c := nearNotesStore()
+	tree := c.indexed().topicTree()
+	node := tree.resolve
+	two := func(self, other string) string {
+		return "If they are two things: topictree topic update " + self + " --add-related " + other + " </dev/null ends this note."
+	}
+	merge := func(self, other string) string {
+		return " If they are one, ask the user, then: topictree topic merge " + self + " " + other + " </dev/null (only the user can have a merge undone)."
+	}
+	for _, tc := range []struct {
+		name string
+		ask  nearAsk
+		want []string
+	}{
+		{"a name near nothing", nearAsk{self: "motor-x", slug: true, asked: []string{"motor-x"}}, nil},
+		{"a plural of a topic's name", nearAsk{self: "pumps", slug: true, asked: []string{"pumps"}},
+			[]string{"note: pumps is nearly the same name as the topic pump (<b>A pump</b>\\x1b[31m.). " + two("pumps", "pump") + merge("pumps", "pump")}},
+		{"another spelling of its other name", nearAsk{self: "drive-unit", slug: true, asked: []string{"drive-unit"}},
+			[]string{`note: drive-unit is nearly the same as motor's other name "drive unit" (A motor.). ` + two("drive-unit", "motor") + merge("drive-unit", "motor")}},
+		{"an earlier name", nearAsk{self: "gears", slug: true, asked: []string{"gears"}},
+			[]string{`note: gears is nearly the same as cog's earlier name "gear" (A cog.). ` + two("gears", "cog") + merge("gears", "cog")}},
+		{"one of the new topic's other names, near a name", nearAsk{self: "tool", asked: []string{"engines"}},
+			[]string{`note: tool's other name "engines" is nearly the same as motor's other name "engine" (A motor.). ` + two("tool", "motor") + merge("tool", "motor")}},
+		{"one of the new topic's other names, near a current name", nearAsk{self: "tool", asked: []string{"pump"}},
+			[]string{"note: tool's other name \"pump\" is nearly the same name as the topic pump (<b>A pump</b>\\x1b[31m.). " + two("tool", "pump") + merge("tool", "pump")}},
+		{"several hits, in the order of the nodes", nearAsk{self: "tool", asked: []string{"gears", "motors"}},
+			[]string{
+				`note: tool's other name "gears" is nearly the same as cog's earlier name "gear" (A cog.). ` + two("tool", "cog") + merge("tool", "cog"),
+				`note: tool's other name "motors" is nearly the same name as the topic motor (A motor.). ` + two("tool", "motor") + merge("tool", "motor"),
+				`note: tool's other name "motors" is nearly the same name as the topic motors (Motors.). ` + two("tool", "motors") + merge("tool", "motors"),
+			}},
+		// the topic itself, under any name it has or had, is not told
+		{"the topic itself, by its own name", nearAsk{self: "motor", node: node("motor"), asked: []string{"motors", "engines"}},
+			[]string{`note: motor's other name "motors" is nearly the same name as the topic motors (Motors.). ` + two("motor", "motors") + merge("motor", "motors")}},
+		{"the topic itself, by an earlier name", nearAsk{self: "cogs", node: node("cog"), slug: true, asked: []string{"cogs"}}, nil},
+		// a related: in either topic ends it, and the one of this call too
+		{"a related: of the call", nearAsk{self: "motorz", slug: true, asked: []string{"motors"}, related: []string{"motor", "motors"}}, nil},
+		{"a related: of the call, by an earlier name", nearAsk{self: "gearz", slug: true, asked: []string{"gears"}, related: []string{"gear"}}, nil},
+		{"a related: of the topic", nearAsk{self: "fan", node: node("fan"), asked: []string{"motor"}, related: []string{"motors"}}, []string{"note: fan's other name \"motor\" is nearly the same name as the topic motor (A motor.). " + two("fan", "motor") + merge("fan", "motor")}},
+		{"a related: of the other topic names it", nearAsk{self: "motors", node: node("motors"), asked: []string{"fan"}}, nil},
+	} {
+		got := c.nearNotes(tree, tc.ask)
+		if strings.Join(got, "\n") != strings.Join(tc.want, "\n") {
+			t.Errorf("%s:\n%s\nwant\n%s", tc.name, strings.Join(got, "\n"), strings.Join(tc.want, "\n"))
+		}
+	}
+	// A command that asks nothing builds no index.
+	if got := c.nearNotes(nil, nearAsk{self: "motor"}); got != nil {
+		t.Errorf("nothing asked: %v", got)
+	}
+}
+
+// A value of the tree's list is told with the command that counts the topic
+// under it, and at the detail level, where no topic hangs, with the refile
+// that moves what was filed.
+func TestNearNotesOfValues(t *testing.T) {
+	c := nearNotesStore()
+	tree := c.indexed().topicTree()
+	for _, tc := range []struct {
+		name string
+		ask  nearAsk
+		want []string
+	}{
+		{"above the detail level", nearAsk{self: "sensors", slug: true, asked: []string{"sensors"}},
+			[]string{"note: sensors is nearly the same name as sensor (Sensors.), a value of the tree's list. If they are two things: topictree topic update sensors --add-related sensor </dev/null ends this note. If they are one, file under sensor, and: topictree topic update sensors --under sensor --add-related sensor </dev/null."}},
+		{"at the detail level", nearAsk{self: "imus", slug: true, asked: []string{"imus"}},
+			[]string{"note: imus is nearly the same name as imu (Inertial.), a value of the tree's list. If they are two things: topictree topic update imus --add-related imu </dev/null ends this note. If they are one, file with --topic sensor --detail imu; move what was filed: topictree refile <id> --topic sensor --detail imu <<'EOF' (why) EOF; then topictree topic update imus --add-related imu </dev/null ends this note."}},
+		{"a value with no definition", nearAsk{self: "tofs", slug: true, asked: []string{"tofs"}},
+			[]string{"note: tofs is nearly the same name as tof, a value of the tree's list. If they are two things: topictree topic update tofs --add-related tof </dev/null ends this note. If they are one, file with --topic sensor --detail tof; move what was filed: topictree refile <id> --topic sensor --detail tof <<'EOF' (why) EOF; then topictree topic update tofs --add-related tof </dev/null ends this note."}},
+		{"one of the other names, near a value", nearAsk{self: "board", asked: []string{"softwares"}},
+			[]string{"note: board's other name \"softwares\" is nearly the same name as software (Tools.), a value of the tree's list. If they are two things: topictree topic update board --add-related software </dev/null ends this note. If they are one, file under software, and: topictree topic update board --under software --add-related software </dev/null."}},
+		{"a related: to the value ends it", nearAsk{self: "imus", slug: true, asked: []string{"imus"}, related: []string{"imu"}}, nil},
+	} {
+		if got := c.nearNotes(tree, tc.ask); strings.Join(got, "\n") != strings.Join(tc.want, "\n") {
+			t.Errorf("%s:\n%s\nwant\n%s", tc.name, strings.Join(got, "\n"), strings.Join(tc.want, "\n"))
+		}
+	}
+	// What counts a topic under a value, for the refusal of a merge into it.
+	for v, want := range map[string]string{
+		"sensor": "topictree topic update x --under sensor --add-related sensor </dev/null",
+		"imu":    "file with --topic sensor --detail imu; move what was filed: topictree refile <id> --topic sensor --detail imu <<'EOF' (why) EOF",
+	} {
+		if got := c.countUnder(tree.resolve(v), "x"); got != want {
+			t.Errorf("countUnder(%s) = %s, want %s", v, got, want)
+		}
+	}
+	// A machine with several stores prints each command with its store.
+	defer func(s string) { printStore = s }(printStore)
+	printStore = "shop"
+	got := c.nearNotes(tree, nearAsk{self: "imus", slug: true, asked: []string{"imus"}})
+	if len(got) != 1 || strings.Count(got[0], "--store shop") != 3 || !strings.Contains(got[0], "topictree refile --store shop <id>") {
+		t.Errorf("with several stores: %v", got)
+	}
+	if got := c.countUnder(tree.resolve("sensor"), "x"); !strings.Contains(got, "topic update --store shop x --under sensor") {
+		t.Errorf("with several stores: %s", got)
+	}
+}

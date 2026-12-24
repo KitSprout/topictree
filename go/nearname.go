@@ -268,3 +268,107 @@ func likelyAfter(c *Catalog, name string, ok func(*TreeNode) bool) string {
 	}
 	return ""
 }
+
+// nearAsk is what a command asks of the tree: the names of a topic that are
+// new, and the topic's related list as it will stand.
+type nearAsk struct {
+	self    string    // the topic's name: the new one for a topic that is made or renamed
+	node    *TreeNode // the topic, nil for one that does not exist yet
+	slug    bool      // self is asked too, the first of asked
+	asked   []string  // the names to compare, the slug first where slug is set
+	related []string  // the topic's related: after the command
+}
+
+// joins says whether a related: of either topic names the other.
+func (t *topicTree) joins(a nearAsk, other *TreeNode) bool {
+	for _, x := range a.related {
+		if t.resolve(x) == other {
+			return true
+		}
+	}
+	if other.state != nil {
+		for _, x := range other.state.Related {
+			if n := t.resolve(x); x == a.self || n != nil && n == a.node {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// nearNotes says, for each node that has a name nearly the same as one asked,
+// that it has, and the commands that settle it: two things (a related: between
+// them), or one (a merge, or the value to file under). The topic itself, under
+// any name it has or had, and a node a related: joins with it are not told. A
+// command that asks nothing builds no index.
+func (c *Catalog) nearNotes(tree *topicTree, a nearAsk) (out []string) {
+	if len(a.asked) == 0 {
+		return nil
+	}
+	self := canon(a.node)
+	for _, h := range tree.nameIndex().near(a.asked...) {
+		n := h.Node
+		if n == self || tree.joins(a, n) {
+			continue
+		}
+		m := h.Matches[0]
+		subject := a.self
+		if !(a.slug && m.By == a.self) {
+			subject += `'s other name "` + escapeDisplay(m.By) + `"`
+		}
+		desc := ""
+		if d := c.described(n); d != "" {
+			desc = " (" + escapeDisplay(d) + ")"
+		}
+		var first string
+		switch m.Kind {
+		case nameCurrent:
+			first = subject + " is nearly the same name as " + escapeDisplay(n.Name)
+			if !n.Closed {
+				first = subject + " is nearly the same name as the topic " + n.Name
+			}
+		case nameEarlier:
+			first = subject + " is nearly the same as " + escapeDisplay(n.Name) + `'s earlier name "` + escapeDisplay(m.Spelling) + `"`
+		default:
+			first = subject + " is nearly the same as " + escapeDisplay(n.Name) + `'s other name "` + escapeDisplay(m.Spelling) + `"`
+		}
+		first += desc
+		if n.Closed {
+			first += ", a value of the tree's list"
+		}
+		two := storeCmds("topictree topic update " + a.self + " --add-related " + shellWords([]string{n.Name}) + " </dev/null")
+		var rest string
+		switch {
+		case !n.Closed:
+			rest = " If they are one, ask the user, then: " + storeCmds("topictree topic merge "+a.self+" "+n.Name+" </dev/null") + " (only the user can have a merge undone)."
+		case c.atDetail(n):
+			rest = " If they are one, " + c.countUnder(n, a.self) + "; then " + storeCmds("topictree topic update "+a.self+" --add-related "+shellWords([]string{n.Name})+" </dev/null") + " ends this note."
+		default:
+			rest = " If they are one, file under " + shellWords([]string{n.Name}) + ", and: " + c.countUnder(n, a.self) + "."
+		}
+		out = append(out, "note: "+first+". If they are two things: "+two+" ends this note."+rest)
+	}
+	return out
+}
+
+// atDetail says whether a node is a value of the tree's detail level.
+func (c *Catalog) atDetail(n *TreeNode) bool {
+	return n.Closed && c.S.Detail && n.Depth == len(c.S.Levels)
+}
+
+// countUnder gives the command that counts a topic under a value of the tree's
+// list: the topic hung under it where a topic may hang there; at the detail
+// level, where none does, what is filed gets the value as its detail under the
+// value's parent.
+func (c *Catalog) countUnder(v *TreeNode, topic string) string {
+	val := shellWords([]string{v.Name})
+	if !c.atDetail(v) {
+		return storeCmds("topictree topic update " + topic + " --under " + val + " --add-related " + val + " </dev/null")
+	}
+	parent := ""
+	if v.Parent != nil {
+		parent = shellWords([]string{v.Parent.Name})
+	}
+	return "file with --topic " + parent + " --detail " + val + "; move what was filed: " +
+		storeCmds("topictree refile <id> --topic "+parent+" --detail "+val+" <<'EOF' (why) EOF")
+}
