@@ -673,9 +673,9 @@ func fileBytes(p string) []byte {
 // sameTreeNames holds the index's entries u <tree file> <name> to a fresh
 // reading of every file: for each name of the tree, and one it does not know,
 // the files the index lists are the files that write the name in topic, also,
-// detail, slug, under, from or related. A file the catalog does not hold (the second of two records with one id) may be
-// listed and is left out. The files stand where the loops read
-// them, so the index must be of what they hold now.
+// detail, slug, under, from or related. A file the catalog does not hold (the
+// second of two records with one id) may be listed and is left out. The files
+// stand where the loops read them, so the index must be of what they hold now.
 func sameTreeNames(t *testing.T, d string, sto *Store, l indexLookups, asked, found map[string]int) {
 	t.Helper()
 	c := sto.Cat

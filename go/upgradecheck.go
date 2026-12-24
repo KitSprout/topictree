@@ -104,8 +104,10 @@ func storeBlockers(name, dir string) []storeBlock {
 }
 
 // reportUpgradeBlocks says what the checks found. Work in progress stops the
-// upgrade, unless force; a confirmed proposal it stops stays.
-func reportUpgradeBlocks(blocks []storeBlock, force bool, proposal string) {
+// upgrade, unless force; a confirmed proposal it stops stays. A rollback (to
+// names a version older than this program) backs the config file up first, so
+// force does not help it where that file is why the checks could not be made.
+func reportUpgradeBlocks(blocks []storeBlock, force bool, proposal, to string) {
 	var stops, notes []string
 	unmade := false // the checks themselves could not be made: no store is named
 	for _, b := range blocks {
@@ -129,6 +131,12 @@ func reportUpgradeBlocks(blocks []storeBlock, force bool, proposal string) {
 		next := "Settle it and run topictree upgrade again, or run topictree upgrade --force to upgrade past the checks."
 		if proposal != "" {
 			next = "The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard " + proposal + " and propose topictree upgrade --force."
+		}
+		if unmade && to != "" && versionLess(to, version) {
+			next = "Settle it and run the command again; --force does not pass this for a rollback, which backs the config file up first."
+			if proposal != "" {
+				next = "The proposal stays: settle it and confirm the proposal again."
+			}
 		}
 		head := "the before-upgrade checks found work in progress, so nothing is upgraded:"
 		if unmade {

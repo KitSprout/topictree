@@ -160,7 +160,7 @@ func lockUpgrade() func() {
 func proposeUpgrade(want string, explicit, force, backup bool) int {
 	job := jobName()
 	mustUpgradeTarget()
-	reportUpgradeBlocks(upgradeBlockers(), force, "")
+	reportUpgradeBlocks(upgradeBlockers(), force, "", want)
 	ctx := context.Background()
 	rel := upgradeRelease()
 	to, ok := upgradeVersion(ctx, rel, want, explicit)
@@ -205,7 +205,7 @@ func (u upgradeRun) run() int {
 	target := mustUpgradeTarget()
 	removeLeftovers(target)
 	removeFinishToken("")
-	reportUpgradeBlocks(upgradeBlockers(), u.force, u.proposal)
+	reportUpgradeBlocks(upgradeBlockers(), u.force, u.proposal, u.to)
 	ctx := context.Background()
 	rel := upgradeRelease()
 	to, ok := upgradeVersion(ctx, rel, u.to, u.explicit)
@@ -821,7 +821,7 @@ func claudeSetupState() (s claudeHolds) {
 	}
 	f := filepath.Join(d, "settings.json")
 	var b []byte
-	err := settingsNotFile(f) // a pipe is never opened: it would wait for ever
+	err := settingsNotFile(f) // a link to a pipe or a device is not opened: it would wait for ever
 	if err == nil {
 		b, err = os.ReadFile(f)
 	}

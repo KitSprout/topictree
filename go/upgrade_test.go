@@ -2004,3 +2004,48 @@ func TestFinishPutsRightEntriesForAFolderWithASlash(t *testing.T) {
 		t.Errorf("the right entries are not all there:\n%s", out)
 	}
 }
+
+// A rollback backs the config file up first, so --force does not pass a config
+// file that cannot be read for it: the message says so, and offers no --force.
+func TestUpgradeRollbackConfigUnreadableOffersNoForce(t *testing.T) {
+	const rollbackEnd = "Settle it and run the command again; --force does not pass this for a rollback, which backs the config file up first. The program is unchanged."
+	unreadable := func(t *testing.T) {
+		t.Helper()
+		if err := os.Remove(userconf.Path()); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(userconf.Path(), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Run("a person", func(t *testing.T) {
+		b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.13.9")
+		unreadable(t)
+		out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+		if code != 1 || !strings.HasSuffix(out, "\n"+rollbackEnd) || strings.Contains(out, "upgrade past the checks") {
+			t.Errorf("upgrade gave %d %q", code, out)
+		}
+		b.unchanged(t)
+	})
+	t.Run("an upgrade still offers it", func(t *testing.T) {
+		newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+		unreadable(t)
+		out, _, code, _ := upgradeCall(t, "upgrade")
+		if code != 1 || !strings.HasSuffix(out, "\nSettle it and run topictree upgrade again, or run topictree upgrade --force to upgrade past the checks. The program is unchanged.") {
+			t.Errorf("upgrade gave %d %q", code, out)
+		}
+	})
+	t.Run("a confirmed proposal", func(t *testing.T) {
+		b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.13.9")
+		p := proposeAsAssistant(t, "--version", "0.13.9")
+		unreadable(t)
+		out, _, code, _ := upgradeCall(t, "confirm", p.ID, p.text())
+		if code != 1 || !strings.HasSuffix(out, "\nThe proposal stays: settle it and confirm the proposal again. The program is unchanged.") {
+			t.Errorf("confirm gave %d %q", code, out)
+		}
+		if gone(t, upgradeFile(p)) {
+			t.Error("the proposal was dropped")
+		}
+		b.unchanged(t)
+	})
+}

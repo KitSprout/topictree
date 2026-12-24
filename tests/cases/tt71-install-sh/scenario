@@ -115,7 +115,8 @@ if [ -f "$W/rel71/SHA256SUMS" ]; then
 	[ "$RC" = 1 ] && has "install curl" && [ ! -e "$W/inst71k" ] &&
 		ok "S71k a wget that cannot be limited to HTTPS with TLS 1.2 is refused" || no "S71k ($RC)"
 	# The stand-in wget: WV71 is its first --version line; WM71 makes it answer
-	# with a redirect (http, https, chain, none) or write no file (nofile).
+	# with a redirect (http, https, chain, evil), fail with no address (none) or
+	# with words of its own (odd), or write no file (nofile).
 	cat >"$W/bin71k/wget" <<EOF
 #!/bin/sh
 case \$1 in

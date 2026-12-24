@@ -10543,6 +10543,8 @@ reportUpgradeBlocks:
     Settle it and run topictree upgrade again, or run topictree upgrade --force to upgrade past the checks.
     The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard 
      and propose topictree upgrade --force.
+    Settle it and run the command again; --force does not pass this for a rollback, which backs the config file up first.
+    The proposal stays: settle it and confirm the proposal again.
     the before-upgrade checks found work in progress, so nothing is upgraded:
     the before-upgrade checks could not be made, so nothing is upgraded:
     %s\n%s%s\n%s The program is unchanged.

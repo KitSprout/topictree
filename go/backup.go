@@ -77,8 +77,9 @@ const (
 // file where a skill folder should be, and in a skill folder what is neither a
 // file nor a folder. A skill folder that cannot be read, and a path of the
 // three files that is there and is no file, are errors naming it. What is
-// left out is always named in a note, never in silence; a link inside a skill
-// folder is one such part: it is left out, and so is what a linked folder
+// left out is named in a note, never in silence, with one exception: one of
+// the three files that is a link leading nowhere counts as not there. A link
+// inside a skill folder is left out and noted, and so is what a linked folder
 // holds.
 func backupPlan() (items []backupItem, notes []backupNote, err error) {
 	files := []string{userconf.Path()}
