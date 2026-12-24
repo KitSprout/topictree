@@ -102,7 +102,7 @@ if [ -f "$W/rel71/SHA256SUMS" ]; then
 	fi
 	# A PATH that holds only what install.sh calls, so that wget is the one downloader.
 	mkdir -p "$W/bin71k"
-	for c in uname mktemp awk cut chmod cp mv mkdir rm rmdir head cat sh grep sha256sum shasum; do
+	for c in uname mktemp awk cut chmod cp mv mkdir rm rmdir head cat sh grep tr sed tail sha256sum shasum; do
 		p71=$(command -v "$c") && [ -x "$p71" ] && ln -sf "$p71" "$W/bin71k/$c"
 	done
 	T71=${TSH%% *}
@@ -114,9 +114,14 @@ if [ -f "$W/rel71/SHA256SUMS" ]; then
 	RC=$?
 	[ "$RC" = 1 ] && has "install curl" && [ ! -e "$W/inst71k" ] &&
 		ok "S71k a wget that cannot be limited to HTTPS with TLS 1.2 is refused" || no "S71k ($RC)"
+	# The stand-in wget: WV71 is its first --version line; WM71 makes it answer
+	# with a redirect (http, https, chain, none) or write no file (nofile).
 	cat >"$W/bin71k/wget" <<EOF
 #!/bin/sh
-case \$1 in --help) printf '  --https-only\n  --secure-protocol=PR\n'; exit 0 ;; esac
+case \$1 in
+--help) printf '  --https-only\n  --secure-protocol=PR\n'; exit 0 ;;
+--version) printf '%s\n' "\${WV71:-GNU Wget 1.25.0 built on linux-gnu.}"; exit 0 ;;
+esac
 printf '%s\n' "\$*" >>"$W/wget71l.args"
 out=
 for a in "\$@"; do
@@ -124,6 +129,21 @@ for a in "\$@"; do
 	prev=\$a
 	url=\$a
 done
+case \${WM71:-} in
+nofile) exit 0 ;;
+none) exit 8 ;;
+http | https)
+	case \$url in
+	*/r1/*) ;;
+	*) printf '  HTTP/1.1 302 Found\r\n  Location: %s://example.invalid/r1/%s\r\n' "\$WM71" "\${url##*/}" >&2; exit 8 ;;
+	esac
+	;;
+chain)
+	n=\$(grep -c . "$W/wget71l.args")
+	printf '  Location: https://example.invalid/h%s/%s\n' "\$n" "\${url##*/}" >&2
+	exit 8
+	;;
+esac
 cp "$W/rel71/\${url##*/}" "\$out"
 EOF
 	chmod 755 "$W/bin71k/wget"
@@ -135,6 +155,40 @@ EOF
 		[ "$(grep -c -e --https-only "$W/wget71l.args")" = "$N71" ] &&
 		[ "$(grep -c -e --secure-protocol=TLSv1_2 "$W/wget71l.args")" = "$N71" ] &&
 		ok "S71l a wget that can be limited is called with HTTPS only and TLS 1.2 on every download" || no "S71l ($RC)"
+	rm -f "$W/wget71l.args"
+	mkdir -p "$W/tmp71q"
+	OUT=$(PATH="$W/bin71k" WM71=https TMPDIR="$W/tmp71q" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71q" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 0 ] && [ -x "$W/inst71q/topictree" ] && [ "$(grep -c -e --max-redirect=0 "$W/wget71l.args")" = "$(grep -c . "$W/wget71l.args")" ] &&
+		ok "S71q a wget that is sent on to an https:// address follows it" || no "S71q ($RC)"
+	rm -f "$W/wget71l.args"
+	OUT=$(PATH="$W/bin71k" WM71=http TMPDIR="$W/tmp71q" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71r" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "topictree install: the download was sent on to http://example.invalid/r1/topictree-" &&
+		has ", which is not an https:// address; nothing installed" && ! has "could not download" &&
+		[ ! -e "$W/inst71r" ] && [ -z "$(ls -A "$W/tmp71q")" ] &&
+		ok "S71r a wget that is sent on to an http:// address stops, with nothing installed and no temporary file" || no "S71r ($RC)"
+	rm -f "$W/wget71l.args"
+	OUT=$(PATH="$W/bin71k" WM71=chain TMPDIR="$W/tmp71q" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71s" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "could not download" && [ ! -e "$W/inst71s" ] && [ "$(grep -c . "$W/wget71l.args")" = 10 ] &&
+		[ -z "$(ls -A "$W/tmp71q")" ] &&
+		ok "S71s a chain of more than 10 redirects stops" || no "S71s ($RC)"
+	rm -f "$W/wget71l.args"
+	OUT=$(PATH="$W/bin71k" WM71=none TMPDIR="$W/tmp71q" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71t" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "could not download" && [ ! -e "$W/inst71t" ] && [ "$(grep -c . "$W/wget71l.args")" = 1 ] &&
+		ok "S71t a failed download with no redirect ends with could not download" || no "S71t ($RC)"
+	rm -f "$W/wget71l.args"
+	OUT=$(PATH="$W/bin71k" WV71="GNU Wget2 2.1.0 - multithreaded metalink/file/website downloader" WM71=nofile TMPDIR="$W/tmp71q" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71u" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "could not download" && ! has "awk" && [ ! -e "$W/inst71u" ] &&
+		ok "S71u a wget2 that ends with 0 and writes no file ends with could not download" || no "S71u ($RC)"
+	rm -f "$W/wget71l.args"
+	OUT=$(PATH="$W/bin71k" WV71="GNU Wget2 2.1.0 - multithreaded metalink/file/website downloader" TMPDIR="$W/tmp71q" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71v" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 0 ] && [ -x "$W/inst71v/topictree" ] && [ "$(grep -c -e --max-redirect "$W/wget71l.args")" = 0 ] &&
+		ok "S71v a wget2 is called once for each file, without the redirect loop" || no "S71v ($RC)"
 	rm -f "$W/wget71l.args"
 	OUT=$(PATH="$W/bin71k" TT_DOWNLOAD_BASE="http://127.0.0.1:9/x" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71o" 2>&1 </dev/null)
 	RC=$?
@@ -185,6 +239,12 @@ else
 	skip S71k "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
 	skip S71l "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
 	skip S71o "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71q "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71r "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71s "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71t "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71u "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71v "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
 	skip S71m "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
 	skip S71p "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
 	skip S71n "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
