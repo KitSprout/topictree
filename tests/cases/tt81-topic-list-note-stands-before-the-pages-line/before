@@ -1,0 +1,2 @@
+# a hand edit of the topic page, not checked in
+printf "\nEdited by hand.\n" >>"$1/topics/home.md"

@@ -125,15 +125,29 @@ More: [Sync, and when two machines change the same file](guide.md#sync-and-when-
 
 You need this when `topictree topic list` ends with a line that starts `note: nearly the same names:`, or when the tree has grown untidy. A name is nearly the same as another when it differs only in letter case, spaces, hyphens or underscores, or a plural ending.
 
-1. See them: `topictree topic list`. The last line names the pairs, at most ten, the pair named last first, as `<a> and <b>`: `<a>` is the newer topic, and `<b>` the older topic or a value of the tree's list. A name in brackets, as in `ceiling-light and lamp ("ceiling light")`, is the other name that matched.
-2. Decide for each pair whether the two are two things or one. A merge is not undone by TopicTree, so an assistant asks the user before it merges.
+1. See them: `topictree topic list`. A line near the end (before the line on pages not checked in, where there is one) names the pairs, at most ten, the pair whose topic was last named or given other names first, as `<a> and <b>`: `<a>` is the topic with the newer name, and `<b>` the other topic or a value of the tree's list. A name in brackets, as in `ceiling-light and lamp ("ceiling light")`, is the other name that matched.
+2. Decide for each pair whether the two are two things or one. Only you can have a merge undone ([Take a merge back](#take-a-merge-back)), so an assistant asks you before it merges.
 3. Two things: `topictree topic update <a> --add-related <b> </dev/null`. The pair is left out of the note from then on, on every machine once it has synced.
-4. One: `topictree topic merge <a> <b> </dev/null`. `<a>` goes into `<b>`, which keeps the names and the related topics of both, and the name of `<a>` leads to `<b>`. Where `<b>` is a value of the tree's list, the merge is refused and the refusal prints the command that files `<a>` under the value.
+4. One: `topictree topic merge <a> <b> </dev/null`. `<a>` goes into `<b>`, which keeps the names and the related topics of both, and the name of `<a>` leads to `<b>`. Where `<b>` is a value of the tree's list, the merge is refused, and the refusal says how to count `<a>` under the value.
 5. Put a topic elsewhere in the tree: `topictree topic update <topic> --under <node>`.
 6. Split one topic in two: make the new topic, `echo 'One line about it.' | topictree topic add <new> --under <node>`; list the records of the old one with `topictree find --topic <topic>`; then move each record that belongs to the new one, with the reason on stdin: `topictree refile <id> --topic <new> <<'EOF'` then `Why it belongs here.` and `EOF` on their own lines.
-7. Take a merge back. `topictree topic merge` printed the id of its record (`Merged topic lamp into lamps (<id>); pushed.`); `topictree find --topic <b> --kind topic` finds it again. Where the store's `topictree.yaml` has `remove_records: true`, run `topictree repair <id> --remove </dev/null`: it makes a proposal, and the user confirms it with the `topictree confirm …` command it prints. Without that setting `repair` refuses to remove a record, and only the user's own commit does it: in the store folder `git rm records/<path of the record>`, `git commit --no-verify -m '<why>'` (the commit hook refuses the removal otherwise), then `topictree sync`. Either way the merged topic comes back under its own name. A topic page the merge moved, and the notes filed on `<b>` since, stay where they are: move them by hand (`git mv` and `topictree checkin` for the page, `refile` for a note). Names added after the merge stay on both topics.
 
 More: [Commands](guide.md#commands) (`topic list`), [Hand changes](guide.md#hand-changes).
+
+## Take a merge back
+
+You need this when you merged `<a>` into `<b>` and the two are two things after all. Only you do this, in a terminal of your own: an assistant leaves it to you and does not run these steps.
+
+1. Find the merge. In the store folder, `git log --stat --grep 'topic merge <a> -> <b>'` lists the commit, and its `records/…/<id>.md` is the merge record (`<id>` is the file's name without `.md`). If the same pair was merged more than once, take the one you want. A page the merge moved shows in the same listing.
+2. Remove that record. Where the store's `topictree.yaml` has `remove_records: true`, run `topictree repair <id> --remove </dev/null`. It prints a proposal with the change; read it: it has to remove only that one file, and the record has to hold `op: merge` and `from:` with `<a>` below it. Then run the `topictree confirm …` command it printed, exactly as it stands (`topictree discard <proposal>` drops it).
+3. Without that setting, `repair` refuses, and the removal is a commit of your own. In the store folder run `git rm records/<path of the record>`, then `git commit -m 'Take back the merge of <a> into <b>'`, then `topictree sync`. Your git e-mail (`git config user.email`) has to be one of the store's `owners:`; the commit hook then lets the commit through with a warning that the removal is yours. With another e-mail the hook refuses the commit; leave the guard as it is and fix the e-mail.
+4. Look: `topictree topic list` shows `<a>` again, with the names it had before the merge.
+5. A page the merge moved is under `<b>`'s name now. Where `<b>` had no page of its own, put it back: `mv pages/<b>.md pages/<a>.md`, then `topictree checkin pages/<b>.md pages/<a>.md --why '<why>'`, then the `topictree confirm …` command it prints (it asks, because a file is removed). Use no `git mv`: the program takes no change staged by hand.
+6. Notes filed on `<b>` since the merge that belong to `<a>`: `topictree refile <id> --topic <a> <<'EOF'`, the reason and `EOF`, as in the recipe above.
+7. Names: those added after the merge stay on `<b>` only. If there were any, `<b>` also still holds the names it took from `<a>`; give its list again without them, `topictree topic update <b> --names '<the names it keeps>' </dev/null`.
+8. Run `topictree check`: it ends `No problems.`
+
+More: [Checks, alerts and repair](guide.md#checks-alerts-and-repair), [Hand changes](guide.md#hand-changes).
 
 ## More in the guide
 

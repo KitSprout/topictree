@@ -608,7 +608,7 @@ func TestOpenPairs(t *testing.T) {
 	lines := strings.Split(got, "\n")
 	has := func(s string) bool { return contains(lines, s) }
 	for _, s := range []string{
-		"wall-switch and wall-switches",
+		"wall-switches and wall-switch",
 		`old-fans and fan ("old-fan")`,
 		"port and ports",
 		`ceiling-light and lamp ("ceiling light")`,
@@ -628,7 +628,7 @@ func TestOpenPairs(t *testing.T) {
 		t.Fatalf("pairs:\n%s", got)
 	}
 	// newest first: the later names: of wall-switch (record 14) put its pair first
-	if lines[0] != "wall-switch and wall-switches" {
+	if lines[0] != "wall-switches and wall-switch" {
 		t.Errorf("the pair whose topic was named last is first:\n%s", got)
 	}
 	if lines[1] != `old-fans and fan ("old-fan")` || lines[2] != "port and ports" || lines[3] != `ceiling-light and lamp ("ceiling light")` {
@@ -644,7 +644,7 @@ func TestOpenPairsNewerFirst(t *testing.T) {
 		t.Errorf("newer first: %q", got)
 	}
 	tr := c.indexed().topicTree()
-	tr.nodes["beam"].state.namedAt = tr.nodes["beams"].state.namedAt
+	tr.nodes["beam"].state.nameAt = tr.nodes["beams"].state.nameAt
 	if got := pairsText(c); got != "beam and beams" {
 		t.Errorf("at one time the first by name: %q", got)
 	}
@@ -699,7 +699,7 @@ func TestPairsAreFast(t *testing.T) {
 	for i := 0; i < 3000; i++ {
 		name := fmt.Sprintf("topic-%d-name", i)
 		n := &TreeNode{Name: name}
-		n.state = &TopicState{Node: n, Last: &RecordFile{}, namedAt: fmt.Sprint(i)}
+		n.state = &TopicState{Node: n, Last: &RecordFile{}, nameAt: fmt.Sprint(i), namedAt: fmt.Sprint(i)}
 		tr.nodes[name] = n
 		tr.topics = append(tr.topics, n.state)
 	}
@@ -710,7 +710,7 @@ func TestPairsAreFast(t *testing.T) {
 	for i := 0; i < 60; i++ {
 		name := fmt.Sprintf("topic-%d-names", i)
 		n := &TreeNode{Name: name}
-		n.state = &TopicState{Node: n, Last: &RecordFile{}, namedAt: fmt.Sprint(5000 + i)}
+		n.state = &TopicState{Node: n, Last: &RecordFile{}, nameAt: fmt.Sprint(5000 + i), namedAt: fmt.Sprint(5000 + i)}
 		tr.nodes[name] = n
 		tr.topics = append(tr.topics, n.state)
 	}
@@ -719,5 +719,67 @@ func TestPairsAreFast(t *testing.T) {
 	}
 	if d := time.Since(start); d > 2*time.Second {
 		t.Errorf("3,060 topics took %v", d)
+	}
+}
+
+// A later names: puts a pair first but does not turn it round: a is the
+// topic whose name is newer, so that the printed merge puts the newer into the
+// older, also after a names: on the older and a merge into it.
+func TestOpenPairsLaterNamesKeepA(t *testing.T) {
+	c := pairStore(
+		topicRec("lamp", "", "A lamp."),
+		topicRec("lamps", "", "Lamps."),
+		topicRec("valve", "", "A valve."),
+		topicRec("valves", "", "Valves."),
+		[3]string{"topic", "slug: lamp\nnames: [glim]\n", ""},
+		topicRec("old-valve", "", "Old."),
+		[3]string{"topic", "slug: valve\nfrom: [old-valve]\nop: merge\nnames: [tap]\n", ""},
+	)
+	got := strings.Split(pairsText(c), "\n")
+	if len(got) < 2 || got[0] != "valves and valve" {
+		t.Errorf("a merge into an old topic does not make it a:\n%v", got)
+	}
+	if !contains(got, "lamps and lamp") {
+		t.Errorf("a later names: turns the pair round:\n%v", got)
+	}
+	// the pair of the later names: stands before the pair of the merge
+	if i, j := indexOf(got, "valves and valve"), indexOf(got, "lamps and lamp"); i < 0 || j < 0 || i > j {
+		t.Errorf("order:\n%v", got)
+	}
+}
+
+func indexOf(xs []string, s string) int {
+	for i, x := range xs {
+		if x == s {
+			return i
+		}
+	}
+	return -1
+}
+
+// A rename gives a topic its name anew, so it counts for which is a and for
+// the order; so does clearing names:; the names a topic had before are asked.
+func TestOpenPairsRenameAndClear(t *testing.T) {
+	c := pairStore(
+		topicRec("lampz", "", "A lamp."),
+		topicRec("lamp", "", "A lamp."),
+		[3]string{"topic", "slug: lamps\nfrom: [lampz]\nop: rename\n", ""},
+		topicRec("fuse-box", "", "A box."),
+		topicRec("fusebox", "", "A box."),
+		[3]string{"topic", "slug: breaker\nfrom: [fusebox]\nop: rename\n", ""},
+		topicRec("aaa", "names: [x]\n", "A."),
+		topicRec("aaas", "", "As."),
+		topicRec("bbb", "", "B."),
+		topicRec("bbbs", "", "Bs."),
+		[3]string{"topic", "slug: aaa\nclear: [names]\n", ""},
+	)
+	got := strings.Split(pairsText(c), "\n")
+	for _, s := range []string{"lamps and lamp", `breaker ("fusebox") and fuse-box`} {
+		if !contains(got, s) {
+			t.Errorf("missing %q in\n%v", s, got)
+		}
+	}
+	if i, j := indexOf(got, "aaas and aaa"), indexOf(got, "bbbs and bbb"); i < 0 || j < 0 || i > j {
+		t.Errorf("clearing names: counts for the order:\n%v", got)
 	}
 }

@@ -432,8 +432,8 @@ func (c *Catalog) countUnder(v *TreeNode, topic string) string {
 }
 
 // namePair is two nodes that have nearly the same names and that no related:
-// tells apart. a is an open topic, the newer of the two where both are open
-// topics, so that topic merge a b puts the newer into the older; b is the
+// tells apart. a is an open topic, the one whose name is newer (its first record, or a
+// rename) where both are open topics, so that topic merge a b puts the newer into the older; b is the
 // other topic, or a value of the tree's list.
 type namePair struct {
 	a, b *TreeNode
@@ -480,7 +480,7 @@ func (t *topicTree) openPairs() []namePair {
 			if y == x || t.joins(ask, y) {
 				continue
 			}
-			if live(y) && (y.state.namedAt > s.namedAt || y.state.namedAt == s.namedAt && y.Name < x.Name) {
+			if live(y) && (y.state.nameAt > s.nameAt || y.state.nameAt == s.nameAt && y.Name < x.Name) {
 				continue // the pair is found from the newer, or the earlier by name
 			}
 			p := namePair{a: x, b: y, at: s.namedAt}

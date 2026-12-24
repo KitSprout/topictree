@@ -125,17 +125,31 @@ Claude Code（或其他助手）幫你保管紀錄時做。
 
 ## 整理主題
 
-當 `topictree topic list` 的最後一行以 `note: nearly the same names:` 開頭，或主題樹變得雜亂時，用這個做法。兩個名稱只差字母大小寫、空格、連字號、底線，或複數詞尾時，就算幾乎相同。
+當 `topictree topic list` 的最後幾行有一行以 `note: nearly the same names:` 開頭，或主題樹變得雜亂時，用這個做法。兩個名稱只差字母大小寫、空格、連字號、底線，或複數詞尾時，就算幾乎相同。
 
-1. 先看有哪些：`topictree topic list`。最後一行列出幾組名稱（最多十組，最近命名的排最前面），寫成 `<a> and <b>`：`<a>` 是較新的主題，`<b>` 是較舊的主題，或封閉樹的一個值。括號裡的名稱，例如 `ceiling-light and lamp ("ceiling light")` 的 `"ceiling light"`，是對上的那個其他名稱。
-2. 每一組先判斷：兩者是兩件事，還是同一件事。TopicTree 不會自己復原合併，所以助手合併之前要先問使用者。
+1. 先看有哪些：`topictree topic list`。接近結尾的一行（有未簽入頁面時，在那一行之前）列出幾組名稱（最多十組，最近才命名或才有其他名稱的那組排最前面），寫成 `<a> and <b>`：`<a>` 是名稱較新的主題，`<b>` 是另一個主題，或封閉樹的一個值。括號裡的名稱，例如 `ceiling-light and lamp ("ceiling light")` 的 `"ceiling light"`，是對上的那個其他名稱。
+2. 每一組先判斷：兩者是兩件事，還是同一件事。合併之後，只有你能決定復原（見[取消一次合併](#取消一次合併)），所以助手合併之前要先問你。
 3. 是兩件事：`topictree topic update <a> --add-related <b> </dev/null`。從此這一組不再出現在提示裡，同步之後每台機器都是如此。
-4. 是同一件事：`topictree topic merge <a> <b> </dev/null`。`<a>` 併入 `<b>`，`<b>` 會保留兩者的其他名稱和相關主題，`<a>` 的名稱也會帶到 `<b>`。如果 `<b>` 是封閉樹的值，合併會被拒絕，拒絕訊息會印出把 `<a>` 歸在該值之下的指令。
+4. 是同一件事：`topictree topic merge <a> <b> </dev/null`。`<a>` 併入 `<b>`，`<b>` 會保留兩者的其他名稱和相關主題，`<a>` 的名稱也會帶到 `<b>`。如果 `<b>` 是封閉樹的值，合併會被拒絕，拒絕訊息會說明如何把 `<a>` 算在該值之下。
 5. 把主題放到樹中別的位置：`topictree topic update <topic> --under <node>`。
 6. 把一個主題拆成兩個：先建立新主題，`echo 'One line about it.' | topictree topic add <new> --under <node>`；用 `topictree find --topic <topic>` 列出舊主題的紀錄；再把屬於新主題的紀錄逐一搬過去，原因從標準輸入給：`topictree refile <id> --topic <new> <<'EOF'`，接著 `Why it belongs here.` 與 `EOF` 各自成一行。
-7. 取消一次合併。`topictree topic merge` 會印出它那筆紀錄的 id（`Merged topic lamp into lamps (<id>); pushed.`），之後也可以用 `topictree find --topic <b> --kind topic` 找到。資料庫的 `topictree.yaml` 有 `remove_records: true` 時，執行 `topictree repair <id> --remove </dev/null`：它會產生一個提案，由使用者用它印出的 `topictree confirm …` 指令確認。沒有這個設定時，`repair` 不會移除紀錄，只有使用者自己的 commit 能做：在資料庫資料夾裡執行 `git rm records/<那筆紀錄的路徑>`、`git commit --no-verify -m '<原因>'`（否則 commit hook 會拒絕這次移除），再執行 `topictree sync`。兩種做法之後，被合併的主題都會以原本的名稱回來。合併時被搬走的主題頁，以及合併之後歸在 `<b>` 的筆記，都留在原處：要自己搬（頁面用 `git mv` 加 `topictree checkin`，筆記用 `refile`）。合併之後加入的名稱，兩個主題都會留著。
 
 更多：[指令](guide.zh-TW.md#指令)（`topic list`）、[手動修改](guide.zh-TW.md#手動修改)。
+
+## 取消一次合併
+
+當你把 `<a>` 併入 `<b>`，後來發現兩者其實是兩件事時，用這個做法。只有你能做，而且要在你自己的終端機裡：助手會把這件事交給你，不會執行下面的步驟。
+
+1. 找到那次合併。在資料庫資料夾裡執行 `git log --stat --grep 'topic merge <a> -> <b>'`，會列出那個 commit，其中的 `records/…/<id>.md` 就是合併的紀錄（`<id>` 是檔名去掉 `.md`）。同一組合併過不只一次時，選你要取消的那一次。合併搬走的頁面也會出現在同一份清單裡。
+2. 移除那筆紀錄。資料庫的 `topictree.yaml` 有 `remove_records: true` 時，執行 `topictree repair <id> --remove </dev/null`。它會印出一個提案和變更內容，請看清楚：只能移除那一個檔案，而且紀錄裡要有 `op: merge`，`from:` 底下是 `<a>`。然後原樣執行它印出的 `topictree confirm …` 指令（要放棄就用 `topictree discard <proposal>`）。
+3. 沒有這個設定時，`repair` 會拒絕，移除要靠你自己的 commit。在資料庫資料夾裡執行 `git rm records/<那筆紀錄的路徑>`，再執行 `git commit -m 'Take back the merge of <a> into <b>'`，再執行 `topictree sync`。你的 git e-mail（`git config user.email`）必須是資料庫 `owners:` 裡的一個；commit hook 會讓這個 commit 通過，並警告這次移除是你做的。用別的 e-mail，hook 會拒絕這個 commit；不要繞過這道防護，改正 e-mail 即可。
+4. 確認：`topictree topic list` 又看得到 `<a>`，帶著合併之前它有的名稱。
+5. 合併搬走的頁面，現在在 `<b>` 的名稱下。`<b>` 原本沒有自己的頁面時，把它放回去：`mv pages/<b>.md pages/<a>.md`，再執行 `topictree checkin pages/<b>.md pages/<a>.md --why '<why>'`，再執行它印出的 `topictree confirm …` 指令（因為會移除一個檔案，所以要確認）。不要用 `git mv`：程式不接受手動暫存的變更。
+6. 合併之後歸在 `<b>` 的筆記，屬於 `<a>` 的，用 `topictree refile <id> --topic <a> <<'EOF'`，接著原因與 `EOF`，做法同上一個做法。
+7. 名稱：合併之後加入的名稱只留在 `<b>`。如果有加過，`<b>` 也還留著它從 `<a>` 拿來的名稱；把它的清單重新給一次，不含那些名稱：`topictree topic update <b> --names '<它要留的名稱>' </dev/null`。
+8. 執行 `topictree check`：結尾是 `No problems.`
+
+更多：[檢查、警示與修復](guide.zh-TW.md#檢查警示與修復)、[手動修改](guide.zh-TW.md#手動修改)。
 
 ## 指南裡還有
 

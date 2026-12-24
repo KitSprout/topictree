@@ -30,6 +30,7 @@ type TopicState struct {
 	alsoAt   []*TreeNode
 	Related  []string
 	Names    []string
+	nameAt   string // the order time of the record that gave the topic its name: its first, or a rename
 	namedAt  string // the order time of the latest record that gave the topic its name or wrote names:
 	From     []string
 	Op       string
@@ -417,6 +418,7 @@ func (c *Catalog) openTopics() {
 					delete(c.alias, slug)
 					delete(c.aliasHow, slug)
 					src.Node.Name = slug
+					src.nameAt = r.order
 					src.namedAt = r.order
 					open[slug], c.nodes[slug], t = src, src.Node, src
 				default: // the earlier topic goes into this one
@@ -445,6 +447,7 @@ func (c *Catalog) openTopics() {
 			t = &TopicState{Node: &TreeNode{Name: slug}, Fields: map[string]*FieldValue{}}
 			t.Node.state = t
 			open[slug], c.nodes[slug] = t, t.Node
+			t.nameAt = r.order
 			t.namedAt = r.order
 			c.topics = append(c.topics, t)
 			first = true
