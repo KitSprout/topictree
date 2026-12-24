@@ -122,7 +122,7 @@ var helpTable = []helpEntry{
 		Summary: "Show the store folder's state or one proposal.",
 		Options: []helpOption{{Name: "--json", Explain: "Print the store folder's status as JSON."}},
 		Notes: []string{
-			"Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, and a short command that is missing, another file, a link elsewhere or another program on the PATH.",
+			"Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, Claude Code's permission entries that are missing, and a short command that is missing, another file, a link elsewhere or another program on the PATH.",
 			"A line that only states the normal value is left out; when nothing waits, status prints Nothing waits: and the kinds of work that could wait; --json holds the facts left out of the text.",
 		},
 		Examples: []string{"topictree status", "topictree status --json"},

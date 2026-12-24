@@ -314,6 +314,9 @@ func TestE2EAssistantProposalThenConfirm(t *testing.T) {
 	if out, _ := m.run(m.prog, nil, "status"); !strings.Contains(out, "upgrade proposal waiting: "+match[1]) {
 		t.Errorf("status does not list the proposal:\n%s", out)
 	}
+	if out, code := m.run(m.prog, nil, "status", "--json", "--store", "work"); code != 0 || !strings.Contains(out, `"upgrade_proposal":"`+match[1]+`"`) {
+		t.Errorf("status --json does not name the proposal (exit %d):\n%s", code, out)
+	}
 	out, code = m.run(m.prog, nil, "confirm", match[1], match[2])
 	if code != 0 {
 		t.Fatalf("confirm gave %d:\n%s", code, out)

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -166,6 +167,21 @@ func TestStatusReadFailures(t *testing.T) {
 			t.Errorf("status exit %d, want %s: unknown and waiting=%t:\n%s%s", code, label, waiting, out, errOut)
 		}
 	}
+	// checkMixed reads a group with a readable and an unreadable member: one
+	// heading that says unknown where the count stood and keeps its
+	// parenthesis, no counted heading, and the readable rows listed.
+	checkMixed := func(t *testing.T, extra []string, label string, rows ...string) {
+		t.Helper()
+		out, errOut, code := m.run("", append(append([]string(nil), env...), extra...), "status")
+		if code != 0 || strings.Count(out, label+": unknown (") != 1 || strings.Contains(out, label+": unknown\n") || regexp.MustCompile(regexp.QuoteMeta(label)+`: \d`).MatchString(out) || strings.Contains(out, wantNothingWaits) {
+			t.Errorf("status exit %d, want one %s: unknown (…) heading and no counted one:\n%s%s", code, label, out, errOut)
+		}
+		for _, row := range rows {
+			if !strings.Contains(out, row) {
+				t.Errorf("want the row %q listed:\n%s", row, out)
+			}
+		}
+	}
 	for _, tc := range []struct {
 		name, path string
 		labels     []string
@@ -187,7 +203,6 @@ func TestStatusReadFailures(t *testing.T) {
 		{"pull requests", filepath.Join(meta, "pr"), []string{"pull-request branches waiting for the user's merge"}, true, true},
 		{"pull request row", filepath.Join(meta, "pr", "20261127-093000-nas-abcd"), []string{"pull-request branches waiting for the user's merge"}, true, false},
 		{"set-aside", filepath.Join(meta, "aside"), []string{"set aside by topictree resolve"}, true, true},
-		{"set-aside row", filepath.Join(meta, "aside", "1", "info"), []string{"set aside by topictree resolve"}, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			replaceSource(t, tc.path, tc.asFile)
@@ -196,6 +211,37 @@ func TestStatusReadFailures(t *testing.T) {
 			}
 		})
 	}
+	t.Run("set-aside row", func(t *testing.T) {
+		replaceSource(t, filepath.Join(meta, "aside", "1", "info"), false)
+		checkMixed(t, nil, "set aside by topictree resolve", "1: unknown")
+	})
+	t.Run("proposal and an unreadable one", func(t *testing.T) {
+		putUsageFile(t, filepath.Join(meta, "proposals", "p123abd"), "made 2026-11-27T09:30:00\npath Guides/howto.md\narg \"topictree\"\narg \"write\"\n")
+		t.Cleanup(func() {
+			if err := os.Remove(filepath.Join(meta, "proposals", "p123abd")); err != nil {
+				t.Error(err)
+			}
+			if err := os.Remove(filepath.Join(meta, "proposals")); err != nil {
+				t.Error(err)
+			}
+		})
+		replaceSource(t, filepath.Join(meta, "proposals", "p123abc"), false)
+		checkMixed(t, nil, "proposals waiting for the user's confirmation", "p123abd")
+	})
+	t.Run("pull-request branch and an unreadable one", func(t *testing.T) {
+		const good = "20261127-093000-nas-abcd"
+		putUsageFile(t, filepath.Join(meta, "pr", good), "made 2026-11-27T09:30:00\npushed yes\npath Guides/howto.md\n")
+		t.Cleanup(func() {
+			if err := os.Remove(filepath.Join(meta, "pr", good)); err != nil {
+				t.Error(err)
+			}
+			if err := os.Remove(filepath.Join(meta, "pr")); err != nil {
+				t.Error(err)
+			}
+		})
+		replaceSource(t, filepath.Join(meta, "pr", "20261127-093001-nas-abce"), false)
+		checkMixed(t, nil, "pull-request branches waiting for the user's merge", "topictree/"+good)
+	})
 	t.Run("key folder", func(t *testing.T) {
 		s := &State{copy: dir}
 		replaceSource(t, s.keyDir(), true)
@@ -220,7 +266,7 @@ func TestStatusReadFailures(t *testing.T) {
 				}
 			}
 		})
-		check(t, nil, "set aside by topictree resolve", true)
+		checkMixed(t, nil, "set aside by topictree resolve", "first.md", "third.md", "2: unknown")
 		var report statusReport
 		s.asideNote(&report)
 		waiting := report.lines[statusWaiting]
@@ -279,6 +325,17 @@ func TestStatusReadFailures(t *testing.T) {
 			check(t, failGit(t, tc.pattern, ""), tc.label, tc.waiting)
 		})
 	}
+	t.Run("kept branch and an unreadable one", func(t *testing.T) {
+		m.git("-C", dir, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "--no-verify", "--allow-empty", "-qm", "unshared")
+		m.git("-C", dir, "branch", "nas/good")
+		m.git("-C", dir, "branch", "nas/bad")
+		m.git("-C", dir, "reset", "-q", "--hard", "HEAD^")
+		t.Cleanup(func() {
+			m.git("-C", dir, "branch", "-D", "nas/good", "nas/bad")
+		})
+		extra := failGit(t, "rev-list\\ --count\\ refs/heads/nas/bad\\ --not\\ --remotes", "")
+		checkMixed(t, extra, "branches with commits on no remote branch, in no worktree", "nas/good (")
+	})
 	t.Run("partial porcelain", func(t *testing.T) {
 		const file = "Guides/howto.md"
 		extra := failGit(t, "-c\\ core.fsmonitor=false\\ status\\ *", "printf ' M "+file+"\\000'; ")
@@ -688,7 +745,7 @@ func TestStatusBlessedCases(t *testing.T) {
 		`^(an interrupted (?:write|sync)|files committed but not yet written|set aside by )`,
 		`^(record files not written by |git's index lock|leaks that arrived|the store cannot be used:|repair list:)`,
 		`^(store [^ ]+'s topictree.yaml now |the store folder's hooks run |credential: the folder's key .* not in use yet)`,
-		`^Claude Code: (?:left |skills differ )|: no template marker: base unknown,| is missing: base unknown,`,
+		`^Claude Code: (?:left |skills differ )|^Claude Code lacks [0-9]+ of the denials and prompts TopicTree relies on; |^Claude Code's permission entries for TopicTree: unknown |: no template marker: base unknown,| is missing: base unknown,`,
 		`^short command [^ ]+: unknown$`,
 		`^short command [^ ]+: (?:missing from .+, and .+ on the PATH is another program, so init does not make it|.+ is a topictree of another version, and .+ on the PATH is another program, so init does not renew it); choose another with topictree init --(?:dir|store) .+ --cmd <word>$`,
 		`^short command [^ ]+: (?:missing from .+; |.+ is a link to .+, not to this topictree; remove the link, then |.+ is another file, not topictree; move it away, then )topictree init --dir .+ makes it again(?: \(or .+ gives the store another\))?$`,
@@ -702,6 +759,8 @@ func TestStatusBlessedCases(t *testing.T) {
 		line string
 		want bool
 	}{
+		{"Claude Code lacks 3 of the denials and prompts TopicTree relies on; topictree setup claude adds them (the user approves that command).", true},
+		{"Claude Code's permission entries for TopicTree: unknown (topictree setup claude --check says why)", true},
 		{"short command tt: tt runs /bin/choose another/tt from the PATH, another program, not the link in /links", false},
 		{"short command tt: tt runs /bin/tt from the PATH, another program, not the link in /links; choose another with topictree init --dir /store --cmd <word>", false},
 		{"short command tt: tt runs /bin/tt from the PATH, another program, not the link in /links/tt is a topictree of another version, and /bin/tt on the PATH is another program, so init does not renew it; choose another with topictree init --store work --cmd <word>", false},
@@ -757,4 +816,269 @@ func TestStatusBlessedCases(t *testing.T) {
 	if scanned == 0 {
 		t.Fatal("no blessed Nothing waits verdicts found")
 	}
+}
+
+// A check-in waiting as a proposal is the only offer of its files: `files not
+// checked in:` and the pages note leave them out, whatever happened to the
+// file since, and `--json` still lists every changed file.
+func TestStatusLeavesOutFilesOfWaitingCheckIns(t *testing.T) {
+	m := newUsageMachine(t)
+	yaml := "format: 3\nowners: [owner@example.com]\nname: work\npaths:\n  'pages/': {kind: page, route: ask}\n  'records/': {kind: record}\n  'lists/': {kind: list}\n  'Guides/': {route: ask}\n"
+	dir := m.store("work", map[string]string{
+		"topictree.yaml":         yaml,
+		"pages/ups.md":           "# Ups\n",
+		"pages/ac.md":            "# Ac\n",
+		"pages/heat.md":          "# Heat\n",
+		"Guides/café au lait.md": "# Café\n",
+		"lists/area.md":          "- home: The house.\n- ups: The UPS.\n- ac: The AC.\n- heat: The heat.\n",
+	})
+	isolateConfig(t)
+	env := []string{"TT_STORE_DIR=" + dir, "CLAUDE_CONFIG_DIR=" + filepath.Join(m.root, "absent"), "CLAUDECODE=1"}
+	status := func(args ...string) string {
+		t.Helper()
+		out, errOut, code := m.run("", env, append([]string{"status"}, args...)...)
+		if code != 0 {
+			t.Fatalf("status exit %d:\n%s%s", code, out, errOut)
+		}
+		return out
+	}
+	checkin := func(args ...string) {
+		t.Helper()
+		if out, errOut, code := m.run("", env, append([]string{"checkin"}, args...)...); !strings.HasPrefix(out, "proposed ") {
+			t.Fatalf("checkin exit %d, want a proposal:\n%s%s", code, out, errOut)
+		}
+	}
+	has := func(out, sub string) bool { return strings.Contains(out, sub) }
+
+	putUsageFile(t, filepath.Join(dir, "pages", "ups.md"), "# Ups\nmore\n")
+	if out := status(); !has(out, "files not checked in: pages/ups.md") || !has(out, "Pages edited but not checked in: ups") {
+		t.Fatalf("before a proposal the page is offered:\n%s", out)
+	}
+	checkin("./pages/ups.md", "--why", "one")
+	out := status()
+	if !has(out, "proposals waiting") || !has(out, "checkin") {
+		t.Fatalf("the proposal's row should stay:\n%s", out)
+	}
+	if has(out, "files not checked in:") || has(out, "Pages edited but not checked in:") {
+		t.Errorf("a waiting proposal's file is offered again:\n%s", out)
+	}
+
+	// Edited again after the proposal: still hidden.
+	putUsageFile(t, filepath.Join(dir, "pages", "ups.md"), "# Ups\nmore still\n")
+	if out := status(); has(out, "files not checked in:") || has(out, "Pages edited but not checked in:") {
+		t.Errorf("a file edited again after its proposal is offered:\n%s", out)
+	}
+
+	// A second edited file without a proposal is offered, the first is not.
+	putUsageFile(t, filepath.Join(dir, "pages", "ac.md"), "# Ac\nedit\n")
+	out = status()
+	if !has(out, "files not checked in: pages/ac.md (") || !has(out, "Pages edited but not checked in: ac (") {
+		t.Errorf("the page without a proposal should be offered alone:\n%s", out)
+	}
+
+	// --json still lists every changed file.
+	var doc struct {
+		Files []string `json:"files_not_checked_in"`
+	}
+	if err := json.Unmarshal([]byte(status("--json")), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(doc.Files, " ") != "pages/ac.md pages/ups.md" {
+		t.Errorf("files_not_checked_in = %v, want both changed files", doc.Files)
+	}
+
+	// One proposal naming two paths, one typed as an absolute path, hides both.
+	putUsageFile(t, filepath.Join(dir, "pages", "heat.md"), "# Heat\nedit\n")
+	checkin(filepath.Join(dir, "pages", "ac.md"), "pages/heat.md", "--why", "two")
+	if out := status(); has(out, "files not checked in:") || has(out, "Pages edited but not checked in:") {
+		t.Errorf("a proposal naming two paths should hide both:\n%s", out)
+	}
+
+	// A waiting proposal that is no check-in holds no file for check-in: an
+	// edit by hand of the file it would change is still offered.
+	if out, errOut, code := m.run("The new value.\n", env, "value", "add", "lists/area.md", "garage"); !strings.HasPrefix(out, "proposed ") {
+		t.Fatalf("value add exit %d, want a proposal:\n%s%s", code, out, errOut)
+	}
+	putUsageFile(t, filepath.Join(dir, "lists", "area.md"), "- home: The house.\n- ups: The UPS.\n- ac: The AC.\n- heat: The heat.\n- by-hand: Written by hand.\n")
+	if out := status(); !has(out, "files not checked in: lists/area.md (") {
+		t.Errorf("a file only a value proposal would change should be offered:\n%s", out)
+	}
+
+	// A file whose name has a space and a character outside ASCII is
+	// hidden while its check-in waits.
+	putUsageFile(t, filepath.Join(dir, "Guides", "café au lait.md"), "# Café\nedit\n")
+	if out := status(); !has(out, "Guides/café au lait.md") {
+		t.Fatalf("before a proposal the page with the odd name is offered:\n%s", out)
+	}
+	checkin("./Guides/café au lait.md", "--why", "three")
+	for _, l := range strings.Split(status(), "\n") {
+		if strings.HasPrefix(l, "files not checked in:") && has(l, "café") {
+			t.Errorf("a waiting check-in's file with a space and a non-ASCII character is offered again:\n%s", l)
+		}
+	}
+
+	// Another command still prints its pages note.
+	if out, _, _ := m.run("", env, "now"); !has(out, "Pages edited but not checked in: ") {
+		t.Errorf("now should still print the pages note:\n%s", out)
+	}
+}
+
+var reCheckInConfirm = regexp.MustCompile(`(?m)^topictree confirm (\S+) '([^']*)'$`)
+
+// deadCheckInMachine is a store with a few pages, and what a test of check-in
+// proposals needs: an assistant's calls, the user's confirm, and the files
+// `status` offers.
+type deadCheckInMachine struct {
+	t         *testing.T
+	m         *usageMachine
+	dir       string
+	assistant []string
+	user      []string
+}
+
+func newDeadCheckInMachine(t *testing.T) *deadCheckInMachine {
+	t.Helper()
+	m := newUsageMachine(t)
+	yaml := "format: 3\nowners: [owner@example.com]\nname: work\npaths:\n  'pages/': {kind: page, route: ask}\n  'records/': {kind: record}\n  'lists/': {kind: list}\n"
+	dir := m.store("work", map[string]string{
+		"topictree.yaml": yaml,
+		"pages/ups.md":   "# Ups\n",
+		"pages/ac.md":    "# Ac\n",
+		"pages/heat.md":  "# Heat\n",
+		"pages/gone.md":  "# Gone\n",
+		"lists/area.md":  "- home: The house.\n- ups: The UPS.\n- ac: The AC.\n- heat: The heat.\n- gone: The gone.\n- new: The new.\n",
+	})
+	isolateConfig(t)
+	base := []string{"TT_STORE_DIR=" + dir, "CLAUDE_CONFIG_DIR=" + filepath.Join(m.root, "absent")}
+	return &deadCheckInMachine{t: t, m: m, dir: dir, assistant: append(append([]string(nil), base...), "CLAUDECODE=1"), user: base}
+}
+
+func (d *deadCheckInMachine) page(name, text string) {
+	d.t.Helper()
+	putUsageFile(d.t, filepath.Join(d.dir, "pages", name+".md"), text)
+}
+
+func (d *deadCheckInMachine) status() string {
+	d.t.Helper()
+	out, errOut, code := d.m.run("", d.assistant, "status")
+	if code != 0 {
+		d.t.Fatalf("status exit %d:\n%s%s", code, out, errOut)
+	}
+	return out
+}
+
+func (d *deadCheckInMachine) propose(names ...string) (id, text string) {
+	d.t.Helper()
+	args := []string{"checkin"}
+	for _, n := range names {
+		args = append(args, "./pages/"+n+".md")
+	}
+	out, errOut, code := d.m.run("", d.assistant, append(args, "--why", "w")...)
+	match := reCheckInConfirm.FindStringSubmatch(out)
+	if !strings.HasPrefix(out, "proposed ") || match == nil {
+		d.t.Fatalf("checkin exit %d, want a proposal:\n%s%s", code, out, errOut)
+	}
+	return match[1], match[2]
+}
+
+func (d *deadCheckInMachine) confirm(id, text string) {
+	d.t.Helper()
+	if out, errOut, code := d.m.run("", d.user, "confirm", id, text); code != 0 {
+		d.t.Fatalf("confirm exit %d:\n%s%s", code, out, errOut)
+	}
+}
+
+// offeredPages gives the paths the line `files not checked in:` names and the
+// page names the pages note names.
+func offeredPages(out string) (files, pages []string) {
+	for _, l := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(l, "files not checked in: "):
+			list, _, _ := strings.Cut(strings.TrimPrefix(l, "files not checked in: "), " (")
+			files = strings.Split(list, ", ")
+		case strings.HasPrefix(l, "Pages edited but not checked in: "):
+			list, _, _ := strings.Cut(strings.TrimPrefix(l, "Pages edited but not checked in: "), " (")
+			pages = strings.Fields(list)
+		}
+	}
+	return files, pages
+}
+
+func (d *deadCheckInMachine) wantOffered(label, out string, names ...string) {
+	d.t.Helper()
+	files, pages := offeredPages(out)
+	var wantFiles, wantPages []string
+	for _, n := range names {
+		wantFiles = append(wantFiles, "pages/"+n+".md")
+		wantPages = append(wantPages, n)
+	}
+	sort.Strings(files)
+	sort.Strings(pages)
+	if strings.Join(files, " ") != strings.Join(wantFiles, " ") || strings.Join(pages, " ") != strings.Join(wantPages, " ") {
+		d.t.Errorf("%s: offered files %v and pages %v, want %v:\n%s", label, files, pages, names, out)
+	}
+}
+
+// A check-in proposal hides its files only while it can still be confirmed as
+// far as they go: once a file has changed in the store since, confirm refuses
+// the whole proposal and its files are offered again.
+func TestStatusOffersFilesOfDeadCheckIns(t *testing.T) {
+	t.Run("propose, correct, propose again, confirm the second, edit by hand", func(t *testing.T) {
+		d := newDeadCheckInMachine(t)
+		d.page("ups", "# Ups\nfirst\n")
+		first, _ := d.propose("ups")
+		d.page("ups", "# Ups\ncorrected\n")
+		second, text := d.propose("ups")
+		d.confirm(second, text)
+		d.page("ups", "# Ups\nby hand\n")
+		out := d.status()
+		d.wantOffered("after the edit by hand", out, "ups")
+		if !strings.Contains(out, first) {
+			t.Errorf("the first proposal's row is gone:\n%s", out)
+		}
+	})
+	t.Run("the first is confirmed, the corrected text is on the disk", func(t *testing.T) {
+		d := newDeadCheckInMachine(t)
+		d.page("ac", "# Ac\nfirst\n")
+		first, text := d.propose("ac")
+		d.page("ac", "# Ac\ncorrected\n")
+		d.propose("ac")
+		d.confirm(first, text)
+		d.wantOffered("corrected page", d.status(), "ac")
+	})
+	t.Run("a new page: propose, correct, propose again, confirm the second, edit by hand", func(t *testing.T) {
+		d := newDeadCheckInMachine(t)
+		d.page("new", "# New\nfirst\n")
+		d.propose("new")
+		d.page("new", "# New\ncorrected\n")
+		second, text := d.propose("new")
+		d.confirm(second, text)
+		d.page("new", "# New\nby hand\n")
+		d.wantOffered("new page edited by hand", d.status(), "new")
+	})
+	t.Run("a new file and a removed file stay hidden while they can be confirmed", func(t *testing.T) {
+		d := newDeadCheckInMachine(t)
+		d.page("new", "# New\n")
+		d.propose("new")
+		if err := os.Remove(filepath.Join(d.dir, "pages", "gone.md")); err != nil {
+			t.Fatal(err)
+		}
+		d.propose("gone")
+		out := d.status()
+		d.wantOffered("new and removed file", out)
+		if !strings.Contains(out, "proposals waiting") {
+			t.Errorf("the proposals' rows are missing:\n%s", out)
+		}
+	})
+	t.Run("a proposal of two files, one changed in the store since, hides none", func(t *testing.T) {
+		d := newDeadCheckInMachine(t)
+		d.page("ac", "# Ac\nedit\n")
+		d.page("heat", "# Heat\nedit\n")
+		d.propose("ac", "heat")
+		d.wantOffered("both held by a live proposal", d.status())
+		id, text := d.propose("heat")
+		d.confirm(id, text)
+		d.page("heat", "# Heat\nby hand\n")
+		d.wantOffered("one file changed since", d.status(), "ac", "heat")
+	})
 }

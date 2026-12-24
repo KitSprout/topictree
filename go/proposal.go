@@ -188,6 +188,7 @@ type proposalSummary struct {
 	id, made, job string
 	paths, args   []string
 	reason        string
+	kept          []keptFile // a check-in: the files it holds (path and base only), from the store folder
 }
 
 // proposals lists the kept proposals of this store folder, oldest first.
@@ -218,7 +219,13 @@ func (s *State) readProposals() ([]proposalSummary, error) {
 		}
 		if record {
 			if p := parseProposal(id, b); p != nil {
-				out = append(out, proposalSummary{id: p.id, made: p.made, job: p.job, paths: p.paths, args: p.args})
+				sum := proposalSummary{id: p.id, made: p.made, job: p.job, paths: p.paths, args: p.args}
+				if p.args[0] == "checkin" {
+					for _, k := range decodeKept(p.text) {
+						sum.kept = append(sum.kept, keptFile{path: k.path, base: k.base})
+					}
+				}
+				out = append(out, sum)
 				continue
 			}
 		} else if p := parseCommandProposal(id, b); p != nil {
@@ -874,11 +881,12 @@ func proposalStatus(id string) {
 // proposalsNote lists the proposals waiting, as status shows them.
 func (s *State) proposalsNote(report *statusReport) {
 	const label = "proposals waiting for the user's confirmation"
+	const what = " (topictree status <id> shows one, with the command that confirms it)"
 	ps, err := s.readProposals()
-	if err != nil {
-		report.statusLine(statusWaiting, groupConfirm, label+": unknown")
-	}
 	if len(ps) == 0 {
+		if err != nil {
+			report.statusLine(statusWaiting, groupConfirm, label+": unknown")
+		}
 		return
 	}
 	rows := make([][]string, 0, len(ps))
@@ -892,7 +900,11 @@ func (s *State) proposalsNote(report *statusReport) {
 		}
 		rows = append(rows, []string{p.id, escapeDisplay(strings.Join(once(p.paths), ", ")), escapeDisplay(shellWords(p.args)), made})
 	}
-	report.statusHeading(groupConfirm, statusRows(rows), label+": %d (topictree status <id> shows one, with the command that confirms it)", len(ps))
+	if err != nil {
+		report.statusHeading(groupConfirm, statusRows(rows), label+": unknown"+what)
+		return
+	}
+	report.statusHeading(groupConfirm, statusRows(rows), label+": %d"+what, len(ps))
 }
 
 // normalizedNote says, beside a changed file's name, that the write also
@@ -903,4 +915,26 @@ func normalizedNote(o fileOp) string {
 		return " (the file is also normalized: line endings, a byte order mark or NFC)"
 	}
 	return ""
+}
+
+// proposedCheckIns gives the files, by path from the store folder, that a
+// waiting check-in proposal holds, while it can still be confirmed as far as
+// those files go: confirm refuses the whole proposal when any of its files
+// differs at HEAD from what the proposal kept, and such a proposal offers
+// nothing. What cannot be read hides nothing.
+func (s *State) proposedCheckIns() map[string]bool {
+	held := map[string]bool{}
+	ps, _ := s.readProposals()
+proposals:
+	for _, p := range ps {
+		for _, k := range p.kept {
+			if headName(k.path) != k.base {
+				continue proposals
+			}
+		}
+		for _, k := range p.kept {
+			held[k.path] = true
+		}
+	}
+	return held
 }

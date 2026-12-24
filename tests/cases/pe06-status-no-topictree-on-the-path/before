@@ -1,0 +1,4 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+claude_machine "$1" || exit 1
+claude_drop "\"Bash(tt *)\"" "Bash(tt confirm" "Bash(tt init" "Bash(tt setup" "Bash(tt identity" "Bash(tt deinit" "Bash(tt upgrade --finish" "/.git/**)" || exit 1
+rm -f "$TT_TEST_LINK_DIR"/topictree*

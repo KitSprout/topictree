@@ -76,8 +76,12 @@ func storesOf(f *userconf.File) []storeEntry {
 	return stores
 }
 
-// storeFrom is where a store's folder path came from, for messages.
+// storeFrom is where a store's folder path came from, for messages: its
+// section, or the old key a file from before 0.14.0 gave it in.
 func storeFrom(name string) string {
+	if k := loadConfig().FolderKey(name); k != "" {
+		return k + " in " + userconf.Path() + `, read as [store "` + name + `"]`
+	}
 	return `[store "` + name + `"] in ` + userconf.Path()
 }
 

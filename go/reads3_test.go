@@ -53,6 +53,7 @@ func TestStatusJSONKeys(t *testing.T) {
 				{"store_folder", dir}, {"store_folder_from", storeDirEnv}, {"host", nil}, {"store_name", ""},
 				{"other_stores", empty}, {"remote", false}, {"confirm_commands", "on"}, {"usage_log", "off"},
 				{"files_not_checked_in", empty}, {"proposals", empty}, {"pr_branches", empty}, {"worktrees", 0}, {"credential", nil},
+				{"upgrade_proposal", nil}, {"claude_entries_missing", nil},
 			}
 			if populated {
 				st.host = "nas"
@@ -78,6 +79,7 @@ func TestStatusJSONKeys(t *testing.T) {
 					{"other_stores", []string{"other"}}, {"remote", true}, {"confirm_commands", "off"}, {"usage_log", "on"},
 					{"files_not_checked_in", []string{"draft note.md"}}, {"proposals", []string{"p123abc"}},
 					{"pr_branches", []string{"topictree/" + prID}}, {"worktrees", 1}, {"credential", "in_use"},
+					{"upgrade_proposal", nil}, {"claude_entries_missing", nil},
 				}
 			}
 			want = append(want, more...)
@@ -107,7 +109,11 @@ func TestStatusJSONKeys(t *testing.T) {
 			check()
 			if populated {
 				m.git("-C", dir, "config", "--unset", "core.sshCommand")
-				want[len(want)-1].value = "not_in_use"
+				for i := range want {
+					if want[i].key == "credential" {
+						want[i].value = "not_in_use"
+					}
+				}
 				check()
 			}
 		})
@@ -376,5 +382,27 @@ func TestBroughtCheckHoldsANewerRemoteFormat(t *testing.T) {
 	settings("2")
 	if err := broughtCheck(newer, run("rev-parse", "HEAD")); err == nil || !strings.Contains(err.Error(), "the remote's data is in format 4") {
 		t.Errorf("commits that leave format: 3 out, onto format 4: %v", err)
+	}
+}
+
+// status --json names the old key that gave the store's folder, and reads it
+// as the section it stands for.
+func TestStatusJSONOldFormatConfigNamesTheKey(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	cfg := filepath.Join(m.configDir(), "config")
+	putUsageFile(t, cfg, "store_dir="+dir+"\n")
+	out, errOut, code := m.run("", nil, "status", "--json")
+	if code != 0 {
+		t.Fatalf("status --json gave %d:\n%s%s", code, out, errOut)
+	}
+	var doc struct {
+		From string `json:"store_folder_from"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("status --json is not JSON: %v\n%s", err, out)
+	}
+	if want := `store_dir in ` + cfg + `, read as [store "main"]`; doc.From != want {
+		t.Errorf("store_folder_from = %q, want %q", doc.From, want)
 	}
 }

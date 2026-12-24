@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -156,7 +157,7 @@ func TestInitClaude3AsksInATerminal(t *testing.T) {
 }
 
 // An agent's call is never asked, even with a terminal on standard input
-// (run by an agent, init sets up only when the command names the setup); and a missing skill counts as not set up.
+// (run by an agent, init sets up only when the command names the setup); and a missing skill with the entries complete is the skills differing.
 func TestInitClaude3NeverAsksAnAgent(t *testing.T) {
 	t.Setenv("TT_TEST_NOW", "2026-11-27T01:30:00Z")
 	old := stdinTerminal
@@ -180,8 +181,8 @@ func TestInitClaude3NeverAsksAnAgent(t *testing.T) {
 		if err := os.Remove(filepath.Join(d, "skills", "topictree", gone)); err != nil {
 			t.Fatal(err)
 		}
-		if out := stdoutOf(t, "", func() { initClaude3(store) }); !strings.Contains(out, notSetUp) {
-			t.Errorf("a skill without %s was taken as set up: %q", gone, out)
+		if out := stdoutOf(t, "", func() { initClaude3(store) }); !strings.Contains(out, claudeSkillsDiffer) {
+			t.Errorf("a skill without %s was taken as set up, or not as the skills differing: %q", gone, out)
 		}
 	}
 }
@@ -687,5 +688,99 @@ func TestSetupClaudeConverts(t *testing.T) {
 	}
 	if out := stdoutOf(t, "", func() { convertConfig() }); out != "" {
 		t.Errorf("a second run said %q", out)
+	}
+}
+
+// In a terminal, a no to the question leaves Claude Code as it is and prints
+// the sentence of the state init found; a settings file setup would stop on is
+// not asked about, and is named once.
+func TestInitClaude3SaysWhatItFoundAfterANo(t *testing.T) {
+	t.Setenv("TT_TEST_NOW", "2026-11-27T01:30:00Z")
+	for _, v := range agentVars {
+		t.Setenv(v, "")
+	}
+	old := stdinTerminal
+	stdinTerminal = func() bool { return true }
+	defer func() { stdinTerminal = old }()
+	// a machine with several stores prints commands with --store <name>: none
+	// of these sentences may
+	oldStore := printStore
+	printStore = "home"
+	defer func() { printStore = oldStore }()
+	store := testSkillStore(t)
+	setUp := func(d string) {
+		_ = stdoutOf(t, "", func() { claudeSetup(d, skillStores(store), machineRules(store), "") })
+	}
+	settings := func(d string) string { return filepath.Join(d, "settings.json") }
+	for _, c := range []struct {
+		name    string
+		prepare func(d string) (want string) // the sentence expected
+		asked   bool
+	}{
+		{"nothing set up", func(d string) string { return notSetUp }, true},
+		{"one entry missing", func(d string) string {
+			setUp(d)
+			// an allow: init counts every missing entry, status only some
+			(&claudeFix{settings: settings(d)}).without(t, "Bash(topictree *)")
+			return fmt.Sprintf(claudeLacksEntries, 1)
+		}, true},
+		{"a skill folder and an empty settings file", func(d string) string {
+			setUp(d)
+			if err := os.WriteFile(settings(d), []byte("{}"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			// every entry is missing: the "lacks" sentence, never the one for nothing
+			n := judgeClaude(store).missing
+			if n <= 1 {
+				t.Fatalf("an empty file lacks %d entries", n)
+			}
+			return fmt.Sprintf(claudeLacksEntries, n)
+		}, true},
+		{"only the skills differ", func(d string) string {
+			setUp(d)
+			for _, gone := range []string{"SKILL.md", "VERSION"} {
+				if err := os.Remove(filepath.Join(d, "skills", "topictree", gone)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return claudeSkillsDiffer
+		}, true},
+		{"a store whose skills cannot be planned, every entry there", func(d string) string {
+			// skills/SKILL.md is a reserved name: the plan fails, so the skills
+			// are not known to be the same
+			if err := os.MkdirAll(filepath.Join(store, "skills"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(store, "skills", "SKILL.md"), []byte("x\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := mergeSettings(settings(d), machineRules(store)); err != nil {
+				t.Fatal(err)
+			}
+			return claudeSkillsDiffer
+		}, true},
+		{"a settings file that is not JSON", func(d string) string {
+			if err := os.WriteFile(settings(d), []byte(`{"permissions": {"allow": [`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return fmt.Sprintf(claudeUnreadable, settings(d), judgeClaude(store).why)
+		}, false},
+	} {
+		d := t.TempDir()
+		t.Setenv("CLAUDE_CONFIG_DIR", d)
+		want := c.prepare(d)
+		out := stdoutOf(t, "n\n", func() { initClaude3(store) })
+		if strings.Contains(out, "[y/N]") != c.asked {
+			t.Errorf("%s: asked = %v: %q", c.name, !c.asked, out)
+		}
+		if !strings.Contains(out, want) {
+			t.Errorf("%s: want %q in %q", c.name, want, out)
+		}
+		if n := strings.Count(out, settings(d)); n != 1 {
+			t.Errorf("%s: the file is named %d times: %q", c.name, n, out)
+		}
+		if strings.Contains(out, "--store") {
+			t.Errorf("%s: a sentence carries --store: %q", c.name, out)
+		}
 	}
 }

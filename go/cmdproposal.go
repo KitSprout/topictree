@@ -206,6 +206,21 @@ func commandConfirmCovers(word string, ask bool) string {
 	return "topictree: confirming approves this version of " + word + " for any arguments, not only these; to have every assistant or job call proposed, give its definition ask: true."
 }
 
+// statusConfirmCovers gives the sentence a proposed call prints about what
+// confirming covers, for a status shown later. The current definition is
+// trusted only while its entry digest equals the proposal's; otherwise, for a
+// local command, or when the definitions cannot be read, it gives "".
+func statusConfirmCovers(p *commandProposal) string {
+	c := loadCommands(true).Cmds[p.Word]
+	if c == nil || c.Source != "repository" || c.Ask {
+		return ""
+	}
+	if digest := commandEntryDigest(c); hex.EncodeToString(digest[:]) != p.Entry {
+		return ""
+	}
+	return strings.TrimPrefix(commandConfirmCovers(p.Word, false), "topictree: ")
+}
+
 const oldCommandProposal = "command proposal %s uses an old format; ask the assistant to run it again"
 
 func claimCommand(id, text string) *commandProposal {
@@ -312,6 +327,9 @@ func commandProposalStatus(id string) {
 	if p.Format != commandProposalFormat {
 		say(oldCommandProposal, id)
 	} else {
+		if covers := statusConfirmCovers(p); covers != "" {
+			say("%s", covers)
+		}
 		say("%s", confirmLine(id, p.describe(false)))
 	}
 	say("To drop it: topictree discard %s", id)

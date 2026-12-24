@@ -76,3 +76,33 @@ remote_store() {
 		git -C "$b.seed" -c user.name=seed -c user.email=seed@example.invalid commit -q -m seed &&
 		git -C "$b.seed" push -q "$b" main
 }
+
+# claude_machine <folder>: Claude Code's folder with the full permission
+# entries for the case's store: the store saved, the real program linked as
+# topictree first on PATH, setup claude run. A case in which `topictree` is not
+# this program removes the link afterwards.
+claude_machine() {
+	mkdir -p "$R/claude" &&
+		PATH="$TT_TEST_LINK_DIR:/usr/bin:/bin" &&
+		export PATH &&
+		register_store "$1" &&
+		case $(uname -s) in Linux) os=linux ;; Darwin) os=darwin ;; *) os=windows ;; esac &&
+		case $(uname -m) in x86_64 | amd64) arch=amd64 ;; *) arch=arm64 ;; esac &&
+		ext= &&
+		{ [ "$os" != windows ] || ext=.exe; } &&
+		ln -s "$(cd "$(dirname "$TT")/../.." && pwd)/bin/topictree-$os-$arch$ext" "$TT_TEST_LINK_DIR/topictree$ext" &&
+		sh "$TT" setup claude </dev/null >/dev/null 2>&1
+}
+
+# claude_drop <pattern>…: takes the settings file's lines that hold each
+# fixed string out; each must have been there.
+claude_drop() {
+	for p in "$@"; do
+		grep -qF -- "$p" "$CLAUDE_CONFIG_DIR/settings.json" || {
+			echo "claude_drop: no line of the settings file holds: $p"
+			return 1
+		}
+		grep -vF -- "$p" "$CLAUDE_CONFIG_DIR/settings.json" >"$CLAUDE_CONFIG_DIR/settings.json.bak" &&
+			mv "$CLAUDE_CONFIG_DIR/settings.json.bak" "$CLAUDE_CONFIG_DIR/settings.json" || return 1
+	done
+}

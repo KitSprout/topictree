@@ -9,9 +9,12 @@ import (
 	"bytes"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -163,40 +166,54 @@ func askClaude(d string) bool {
 	return a == "y" || a == "yes"
 }
 
-// notSetUp is what format 3's init says when it leaves Claude Code as it is
-// (never a silent skip).
+// notSetUp is what format 3's init says when Claude Code holds nothing of
+// TopicTree's: no permission entry and no skill it wrote (never a silent
+// skip).
 const notSetUp = "Claude Code is not set up for TopicTree on this machine; topictree setup claude does it (the user approves that command)."
 
-// initClaude3 is format 3's init on Claude Code: it sets
-// it up only after the user's yes in a terminal; run by an agent (whatever its
-// standard input is) or by a script it changes nothing there and says how to
-// set it up, while Claude Code's config folder exists and lacks TopicTree's
-// skill or its entries for this store folder.
+// What init says, by what it found in Claude Code's folder: entries missing,
+// only the skills differing, the settings file unreadable.
+const (
+	claudeLacksEntries = "Claude Code lacks %d of TopicTree's permission entries; topictree setup claude adds them (the user approves that command)."
+	claudeSkillsDiffer = "TopicTree's skills in Claude Code differ from this program's; topictree setup claude updates them (the user approves that command)."
+	claudeUnreadable   = "Claude Code: could not read TopicTree's permission entries in %s (%v); once the user has mended it, topictree setup claude adds them (the user approves that command)."
+)
+
+// initClaude3 is format 3's init on Claude Code, while its config folder
+// exists. It judges the settings file and takes the first state that holds: a
+// file that cannot be read or judged (nobody is asked, as setup would stop on
+// it); nothing set up; entries missing, with how many; only the skills
+// differing. A person's terminal is asked before the last three, and a yes runs
+// the setup; run by an agent (whatever its standard input is) or by a script,
+// or after a no, it changes nothing and prints the sentence of the state found.
 func initClaude3(copy string) {
 	d := claudeDir()
 	if d == "" || !isDir(d) {
 		return // no Claude Code on this machine
 	}
 	stores := skillStores(copy)
-	r := machineRules(copy)
-	if plan, err := planSkills(stores); err == nil && !skillsDiffer(d, plan) && hasRules(filepath.Join(d, "settings.json"), r) {
+	j := judgeClaude(copy)
+	var sentence string
+	switch {
+	case j.unknown:
+		// setup would stop on that file: nobody is asked
+		say("%s", fmt.Sprintf(claudeUnreadable, j.file, j.why))
 		return
+	case !j.anyEntry && !hasWrittenSkill(d):
+		sentence = notSetUp
+	case j.missing > 0:
+		sentence = fmt.Sprintf(claudeLacksEntries, j.missing)
+	default:
+		if plan, err := planSkills(stores); err == nil && !skillsDiffer(d, plan) {
+			return
+		}
+		sentence = claudeSkillsDiffer
 	}
 	if stdinTerminal() && !agentShell() && askClaude(d) {
-		claudeSetup(d, stores, r, "")
+		claudeSetup(d, stores, machineRules(copy), "")
 		return
 	}
-	say("%s", notSetUp)
-}
-
-// hasRules says whether a settings file holds every entry of r.
-func hasRules(path string, r permissionRules) bool {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
-	_, added, err := editPermissionEntries(b, r, false)
-	return err == nil && len(added) == 0
+	say("%s", sentence)
 }
 
 func previewSettings(path string, r permissionRules) ([]string, error) {
@@ -206,6 +223,109 @@ func previewSettings(path string, r permissionRules) ([]string, error) {
 	}
 	_, added, err := editPermissionEntries(b, r, false)
 	return added, err
+}
+
+// claudeJudgement is what judgeClaude found in Claude Code's settings file.
+type claudeJudgement struct {
+	present  bool   // Claude Code's config folder exists
+	unknown  bool   // the file could not be read or judged
+	why      error  // the reason, without a path; for init only
+	file     string // the settings file's path; for init only
+	anyEntry bool   // the file holds an entry of the list, in any of its lists
+	missing  int    // every entry setup claude would add
+	counted  int    // those among them that status counts
+}
+
+// judged says whether anything was judged: a Claude Code folder, a file that
+// could be read, at least one TopicTree entry in it.
+func (j claudeJudgement) judged() bool { return j.present && !j.unknown && j.anyEntry }
+
+// judgeClaude reads Claude Code's settings.json and counts the permission
+// entries of TopicTree's list that it lacks. The list is that of the stores
+// saved and, when copy is not empty, of that store folder; with neither,
+// nothing is judged. The entries that depend on who runs it (the program
+// file's deny, the short commands' links and their asks) are counted only
+// when topictree on PATH is this program; a missing allow never counts. It
+// takes no lock, writes nothing and cannot stop the command.
+func judgeClaude(copy string) (j claudeJudgement) {
+	defer func() {
+		if recover() != nil {
+			j = claudeJudgement{present: true, unknown: true, why: errors.New("an unexpected failure"), file: j.file}
+		}
+	}()
+	d := claudeDir()
+	if d == "" || !isDir(d) {
+		return j
+	}
+	j.present = true
+	j.file = filepath.Join(d, "settings.json")
+	if copy == "" {
+		stores, _ := registry()
+		if len(stores) == 0 {
+			j.file = ""
+			return j
+		}
+		copy = stores[0].dir
+	}
+	b, err := os.ReadFile(j.file)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		j.unknown, j.why = true, err
+		return j
+	}
+	r := machineRules(copy)
+	_, added, err := editPermissionEntries(b, r, false)
+	if err != nil {
+		j.unknown, j.why = true, err
+		return j
+	}
+	all := append(append(append([]string(nil), r.Allow...), r.Ask...), r.Deny...)
+	_, there, err := editPermissionEntries(b, permissionRules{all, all, all}, true)
+	if err != nil {
+		j.unknown, j.why = true, err
+		return j
+	}
+	j.anyEntry = len(there) > 0
+	j.missing = len(added)
+	byCaller := map[string]bool{}
+	if path, err := exec.LookPath("topictree"); err != nil || !isOurs(path) {
+		if prog := programFile(); prog != "" {
+			byCaller["deny: Edit("+rulePath(prog)+")"] = true
+		}
+		for _, w := range shortCmdWords() {
+			if f, err := filepath.Abs(cmdFile(w)); err == nil {
+				byCaller["deny: Edit("+rulePath(f)+")"] = true
+			}
+			e := shortCmdEntries(w)
+			for _, a := range e.Ask {
+				byCaller["ask: "+a] = true
+			}
+		}
+	}
+	for _, a := range added {
+		if !strings.HasPrefix(a, "allow: ") && !byCaller[a] {
+			j.counted++
+		}
+	}
+	return j
+}
+
+// claudeWaitingNote adds the line about Claude Code's permission entries to a
+// status report: the entries are unknown when the settings file cannot be read
+// or judged, and missing when the file holds TopicTree entries and lacks some
+// the report counts. The judgement is over the saved stores, so a status that
+// then refuses a store still prints it.
+func claudeWaitingNote(report *statusReport) {
+	j := judgeClaude("")
+	switch {
+	case j.present && j.unknown:
+		report.statusLine(statusWaiting, groupSetUp, "%s", "Claude Code's permission entries for TopicTree: unknown (topictree setup claude --check says why)")
+	case j.judged() && j.counted > 0:
+		report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("Claude Code lacks %d of the denials and prompts TopicTree relies on; topictree setup claude adds them (the user approves that command).", j.counted))
+	}
 }
 
 // ---- the merge into settings.json

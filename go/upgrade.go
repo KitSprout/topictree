@@ -826,14 +826,23 @@ func claudeSetupState() (s claudeHolds) {
 			return claudeEntries
 		}
 	}
+	if hasWrittenSkill(d) {
+		return claudeSkillsOnly
+	}
+	return claudeNeither
+}
+
+// hasWrittenSkill says whether Claude Code's folder d holds a skill folder
+// topictree wrote.
+func hasWrittenSkill(d string) bool {
 	root := filepath.Join(d, "skills")
 	ents, _ := os.ReadDir(root)
 	for _, e := range ents {
 		if dir := filepath.Join(root, e.Name()); isDir(dir) && writtenByTopicTree(filepath.Join(dir, "VERSION")) {
-			return claudeSkillsOnly
+			return true
 		}
 	}
-	return claudeNeither
+	return false
 }
 
 // setupClaudeArgs is the setup claude that keeps what Claude Code holds:

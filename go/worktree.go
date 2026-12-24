@@ -568,10 +568,13 @@ func (s *State) keptBranchesNote(report *statusReport, worktrees []wtree, worktr
 		}
 		lines = append(lines, fmt.Sprintf("  %s (%s %s)", b, n, word))
 	}
-	if unknown {
+	const what = " (deleting the store folder loses them; tell the user, who pushes, merges or deletes each)"
+	switch {
+	case unknown && len(lines) == 0:
 		report.statusLine(statusWaiting, groupPush, label+": unknown")
-	}
-	if len(lines) > 0 {
-		report.statusHeading(groupPush, lines, label+": %d (deleting the store folder loses them; tell the user, who pushes, merges or deletes each)", len(lines))
+	case unknown:
+		report.statusHeading(groupPush, lines, label+": unknown"+what)
+	case len(lines) > 0:
+		report.statusHeading(groupPush, lines, label+": %d"+what, len(lines))
 	}
 }

@@ -129,17 +129,22 @@ func (s *State) pagesNote(w io.Writer) {
 }
 
 func (s *State) pagesNoteLine() string {
-	note, _ := s.readPagesNote()
+	note, _ := s.readPagesNote(nil)
 	return note
 }
 
-func (s *State) readPagesNote() (string, error) {
+// readPagesNote words the pages edited but not checked in, leaving out those
+// in left (paths from the store folder).
+func (s *State) readPagesNote(left map[string]bool) (string, error) {
 	paths, pages, err := s.readPagesEdited()
 	if err != nil {
 		return "", err
 	}
 	var names []string
 	for _, p := range paths {
+		if left[p] {
+			continue
+		}
 		names = append(names, strings.TrimSuffix(strings.TrimPrefix(p, pages), ".md"))
 	}
 	if len(names) == 0 {

@@ -252,3 +252,13 @@ func mergeSettings(path string, r permissionRules) (added []string, backup strin
 	defer unlock()
 	return mergeSettingsLocked(path, r)
 }
+
+// hasRules says whether a settings file holds every entry of r.
+func hasRules(path string, r permissionRules) bool {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	_, added, err := editPermissionEntries(b, r, false)
+	return err == nil && len(added) == 0
+}

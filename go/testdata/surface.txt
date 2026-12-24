@@ -476,9 +476,10 @@ State.asideDir:
     aside
 State.asideNote:
     set aside by topictree resolve
-    : unknown
+     (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)
     , 
-    : %d (this store folder's version of a file whose change met a conflict; redo the change, then drop it with topictree resolve --drop <n>)
+    : unknown
+    : %d
 State.asideRedone:
     note: a version of %s is set aside as %d (topictree status lists it). Once everything of it is redone, drop it: topictree resolve --drop %d.
     , 
@@ -508,8 +509,6 @@ State.checkIn:
     %s topictree checkin %s checks in a repaired %s, which the user confirms. Nothing written.
     Nothing written.
     build
-    -
-    HEAD:
     %s changed in the store since this check-in was proposed. Nothing written.
     edit
     %s lies in the records folder %s, whose records are add-only: records are written by their commands (topictree add decision, add note, fix, refile, topic), and one that topictree check lists is repaired with topictree repair <id or path>. Nothing written.
@@ -585,6 +584,8 @@ State.checkIn:
     the commit that normalizes %s was refused: %v. Nothing written.
     note: %s was not normalized in the store (line endings, a byte order mark or NFC); that is committed alone first.
     confirmed\t
+    HEAD:
+    -
     100755
     \t
     \t-\n
@@ -962,14 +963,16 @@ State.prDir:
     pr
 State.prNote:
     pull-request branches waiting for the user's merge
+     (
+    topictree pr drop <branch> forgets one whose pull request was merged another way or closed
+    )
     %s: unknown
     pushed
     NOT pushed yet; topictree sync pushes it
     , 
     ; 
-    : %d (
-    topictree pr drop <branch> forgets one whose pull request was merged another way or closed
-    )
+    : unknown
+    : %d
 State.prPushWaiting3:
     rev-parse
     -q
@@ -1005,10 +1008,11 @@ State.proposalID:
     p
 State.proposalsNote:
     proposals waiting for the user's confirmation
+     (topictree status <id> shows one, with the command that confirms it)
     : unknown
     , by the job 
     , 
-    : %d (topictree status <id> shows one, with the command that confirms it)
+    : %d
 State.pushCheck:
     ..
 State.pushOut:
@@ -1107,6 +1111,7 @@ State.readPagesNote:
     Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told).
      
 State.readProposals:
+    checkin
     command
     topictree
     cannot read proposal %s
@@ -2798,6 +2803,8 @@ claudeConfigFolder:
 claudeDir:
     CLAUDE_CONFIG_DIR
     .claude
+claudeLacksEntries:
+    Claude Code lacks %d of TopicTree's permission entries; topictree setup claude adds them (the user approves that command).
 claudeLeft:
     Claude Code is not set up for TopicTree on this machine, so it is left as it is; topictree setup claude sets it up.
 claudeSessionVar:
@@ -2821,8 +2828,14 @@ claudeSetup:
     A new Claude Code session loads the skill.
 claudeSetupState:
     settings.json
-    skills
-    VERSION
+claudeSkillsDiffer:
+    TopicTree's skills in Claude Code differ from this program's; topictree setup claude updates them (the user approves that command).
+claudeUnreadable:
+    Claude Code: could not read TopicTree's permission entries in %s (%v); once the user has mended it, topictree setup claude adds them (the user approves that command).
+claudeWaitingNote:
+    %s
+    Claude Code's permission entries for TopicTree: unknown (topictree setup claude --check says why)
+    Claude Code lacks %d of the denials and prompts TopicTree relies on; topictree setup claude adds them (the user approves that command).
 cleanEnv:
     GIT_
     GIT_TERMINAL_PROMPT=0
@@ -5516,6 +5529,15 @@ hasRemote:
     remote
     get-url
     origin
+hasWrittenSkill:
+    skills
+    VERSION
+headName:
+    rev-parse
+    -q
+    --verify
+    HEAD:
+    -
 headSettings:
     HEAD
 headSource:
@@ -5877,7 +5899,7 @@ helpTable:
     status <proposal id>
     Show the store folder's state or one proposal.
     Print the store folder's status as JSON.
-    Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, and a short command that is missing, another file, a link elsewhere or another program on the PATH.
+    Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, Claude Code's permission entries that are missing, and a short command that is missing, another file, a link elsewhere or another program on the PATH.
     A line that only states the normal value is left out; when nothing waits, status prints Nothing waits: and the kinds of work that could wait; --json holds the facts left out of the text.
     topictree status
     topictree status --json
@@ -6557,7 +6579,6 @@ init:
     config-before-downgrade
     unknown TT_TEST_UPGRADE_SWAP_FAIL value %q
 initClaude3:
-    settings.json
     %s
 initGH:
     gitlab
@@ -6840,6 +6861,14 @@ jsonString:
     \\u%04x
 jsonText:
     \n
+judgeClaude:
+    an unexpected failure
+    settings.json
+    topictree
+    deny: Edit(
+    )
+    ask: 
+    allow: 
 keepIndex:
     rev-parse
     -q
@@ -11322,6 +11351,9 @@ stateRule:
     an outside party, a result or an event -> monitoring; the user said not now -> deferred; otherwise -> todo.
 stateRuleDeferred:
     Dropped for a stated time ("not this year") is deferred, not dropped.
+statusConfirmCovers:
+    repository
+    topictree: 
 statusJSONDetails:
     json:"store_folder"
     json:"store_folder_from"
@@ -11336,6 +11368,8 @@ statusJSONDetails:
     json:"pr_branches"
     json:"worktrees"
     json:"credential"
+    json:"upgrade_proposal"
+    json:"claude_entries_missing"
     on
     off
     ,%s\n
@@ -11443,6 +11477,9 @@ storeCommands:
 storeDirEnv:
     TT_STORE_DIR
 storeFrom:
+     in 
+    , read as [store "
+    "]
     [store "
     "] in 
 storeHolds:
@@ -12127,6 +12164,8 @@ upgradeVersion:
     topictree %s is the latest; nothing to upgrade.
 upgradeWaitingNote:
     upgrade proposal waiting: unknown
+    upgrade proposal waiting: %s (%s, %s); it can no longer be made: %s %s drops it.
+    topictree discard 
     upgrade proposal waiting: %s (%s, %s); topictree status %s shows it
 usableSettings:
     log
@@ -12945,7 +12984,7 @@ proposal.go: bytes crypto/sha256 encoding/gob encoding/hex fmt io os path/filepa
 record.go: fmt math/rand/v2 path/filepath regexp strconv strings time unicode
 recordfile.go: errors fmt go.yaml.in/yaml/v3 io math/big path regexp sort strconv strings time
 routes.go: fmt os sort strings
-rules.go: bufio bytes embed encoding/json fmt io os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
+rules.go: bufio bytes embed encoding/json errors fmt io io/fs os os/exec path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
 scoped.go: path/filepath sort strconv strings time
 gone2.go: 
 reads3.go: encoding/json errors fmt os path/filepath strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
@@ -13159,7 +13198,7 @@ Show the store folder's state or one proposal.
 Options
   --json  Print the store folder's status as JSON.
 
-Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, and a short command that is missing, another file, a link elsewhere or another program on the PATH.
+Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, Claude Code's permission entries that are missing, and a short command that is missing, another file, a link elsewhere or another program on the PATH.
 
 A line that only states the normal value is left out; when nothing waits, status prints Nothing waits: and the kinds of work that could wait; --json holds the facts left out of the text.
 

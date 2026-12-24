@@ -78,6 +78,15 @@ func decodeKept(text string) []keptFile {
 	return out
 }
 
+// headName is HEAD's name for the file at path, "-" for none (or when git
+// cannot say).
+func headName(path string) string {
+	if out, err := git("rev-parse", "-q", "--verify", "HEAD:"+path); err == nil && out != "" {
+		return out
+	}
+	return "-"
+}
+
 // donePaths reads the paths a check-in names: files of the store folder, as they
 // stand from its top folder, each once, in order.
 func donePaths(args []string) []string {
@@ -396,10 +405,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 	}
 	phase = "build"
 	for i := range kept {
-		b := "-"
-		if out, err := git("rev-parse", "-q", "--verify", "HEAD:"+kept[i].path); err == nil && out != "" {
-			b = out
-		}
+		b := headName(kept[i].path)
 		switch {
 		case replay == nil:
 			kept[i].base = b

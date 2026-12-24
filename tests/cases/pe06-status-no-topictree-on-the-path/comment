@@ -1,0 +1,1 @@
+With no topictree on the PATH, the entries that depend on the caller are not counted: with a short command's allow, its asks and the store's .git deny gone, status counts only the deny.
