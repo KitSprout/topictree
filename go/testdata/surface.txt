@@ -820,17 +820,19 @@ State.leaveBlockers:
     worktree 
     , whose state cannot be read (
     its git folder is not named in the store folder's records
-     has uncommitted changes
     HEAD
     --not
     --remotes
+     has uncommitted changes
      has 
      commit(s) on no branch of the remote
     worktrees that cannot be read (
+    pull-request branches that cannot be read (
+    branches that cannot be read (
+    ignoring broken ref
     for-each-ref
     --format=%(refname:short)
     refs/heads/
-    branches that cannot be read (
     \n
     branch 
 State.lock:
@@ -1611,6 +1613,17 @@ State.undoMove:
     HEAD:
     .md
     warning: %s was edited after an interrupted rename or merge; it is left in place. Tell the user.
+State.unlistedWorktrees:
+    worktrees
+    gitdir
+    .git
+     names no .git
+    worktree 
+    , whose state cannot be read (
+    )
+State.unreadBranchRefs:
+    refs
+    heads
 State.write:
     prepare
     build
@@ -4490,7 +4503,7 @@ deinitClaude:
     %s is a link; the file changed is %s.
 deinitFolder:
     .git
-    -C
+    --git-dir=
     config
     --local
     --get
@@ -9972,6 +9985,8 @@ readForeignRecords:
     /
     \x00
     .md
+readGit:
+    \n
 readKept:
     %s is a folder: name the files to check in. Nothing written.
     %v. Nothing written.
@@ -11961,6 +11976,8 @@ unknownName3:
      Automatic sync is off for this store folder, so the remote was not asked; 
     topictree sync
      takes in what it holds.
+unopened:
+    could not open directory
 unreadFolders3:
     /
     rec-not-plain
@@ -13082,7 +13099,7 @@ stdin.go: fmt os time
 stdin_other.go: os
 stdin_peek.go: os runtime syscall unsafe
 store.go: crypto/sha256 encoding/hex fmt io sort strings
-stores.go: bytes crypto/sha256 encoding/hex encoding/json errors fmt io/fs os os/exec path/filepath regexp runtime slices sort strings time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
+stores.go: bytes crypto/sha256 encoding/hex encoding/json errors fmt io/fs os os/exec path/filepath regexp runtime slices sort strings syscall time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
 sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 term.go: golang.org/x/term golang.org/x/text/width io os reflect strings sync unicode unicode/utf8

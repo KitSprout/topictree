@@ -120,7 +120,7 @@ func TestDeinitStopsOnWhatItCannotRead(t *testing.T) {
 			t.Fatal(err)
 		}
 		out, errOut, code := m.run("", nil, "deinit", "--store", "main")
-		if code != 1 || !strings.Contains(errOut, "stray") || !strings.Contains(errOut, "cannot be read") {
+		if code != 1 || !strings.Contains(errOut, "branch stray, whose state cannot be read (fatal: bad object refs/heads/stray)") {
 			t.Errorf("deinit gave %d:\n%s%s", code, out, errOut)
 		}
 	})
@@ -211,18 +211,14 @@ func TestDeinitCountsTheBranchOfAGoneWorktree(t *testing.T) {
 // An interrupted write's journal, or a sync's mark, that cannot be read stops
 // deinit: whether one is waiting is not known.
 func TestDeinitStopsOnAMarkItCannotRead(t *testing.T) {
-	for _, name := range []string{"journal"} {
-		t.Run(name, func(t *testing.T) {
-			skipNoModes(t)
-			m, dir := deinitMachine(t)
-			p := filepath.Join(dir, ".git", "topictree", name)
-			if err := os.WriteFile(p, []byte("x\n"), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			modeZero(t, p)
-			refusesDeinit(t, m, "an interrupted write or sync that cannot be told (")
-		})
+	skipNoModes(t)
+	m, dir := deinitMachine(t)
+	p := filepath.Join(dir, ".git", "topictree", "journal")
+	if err := os.WriteFile(p, []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
+	modeZero(t, p)
+	refusesDeinit(t, m, "an interrupted write or sync that cannot be told (")
 }
 
 // A store reached through a link, with worktrees that are clean, locked or
@@ -264,5 +260,219 @@ func TestDeinitGoesOnWithWorktreesOfAnyKind(t *testing.T) {
 	t.Logf("git lists:\n%s", listed)
 	if out, errOut, code := m.run("", nil, "deinit", "--store", "main"); code != 0 {
 		t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
+	}
+}
+
+// commitTwiceDroppingTheFirst makes two commits in folder and removes the
+// first one's object, so that walking the history from the second fails.
+func commitTwiceDroppingTheFirst(t *testing.T, m *usageMachine, folder string) {
+	t.Helper()
+	commit := func(msg string) string {
+		m.git("-C", folder, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", msg)
+		out, err := exec.Command("git", "-C", folder, "rev-parse", "HEAD").Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	first := commit("one")
+	commit("two")
+	gd, err := exec.Command("git", "-C", folder, "rev-parse", "--git-common-dir").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := strings.TrimSpace(string(gd))
+	if !filepath.IsAbs(g) {
+		g = filepath.Join(folder, g)
+	}
+	obj := filepath.Join(g, "objects", first[:2], first[2:])
+	if err := os.Chmod(obj, 0o644); err == nil {
+		_ = os.Remove(obj)
+	}
+	if _, err := os.Stat(obj); err == nil {
+		t.Fatalf("object %s stays", obj)
+	}
+}
+
+// What git leaves out with a good exit, and what an error of a call hides,
+// stops deinit too.
+func TestDeinitStopsOnWhatGitLeavesOut(t *testing.T) {
+	t.Run("untracked folder git cannot open", func(t *testing.T) {
+		skipNoModes(t)
+		m, dir := deinitMachine(t)
+		putUsageFile(t, filepath.Join(dir, "notes", "a.md"), "mine\n")
+		modeZero(t, filepath.Join(dir, "notes"))
+		refusesDeinit(t, m, "changes that cannot be looked at (")
+	})
+	t.Run("untracked folder git cannot open in a worktree", func(t *testing.T) {
+		skipNoModes(t)
+		m, dir := deinitMachine(t)
+		if out, errOut, code := m.run("", nil, "worktree", "add", "wip"); code != 0 {
+			t.Fatalf("worktree add gave %d:\n%s%s", code, out, errOut)
+		}
+		putUsageFile(t, filepath.Join(dir+".worktrees", "wip", "notes", "a.md"), "mine\n")
+		modeZero(t, filepath.Join(dir+".worktrees", "wip", "notes"))
+		refusesDeinit(t, m, "worktree wip, whose state cannot be read (")
+	})
+	t.Run("a ref git ignores", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		if err := os.WriteFile(filepath.Join(dir, ".git", "refs", "heads", "stray"), []byte("garbage\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		refusesDeinit(t, m, "branches that cannot be read (")
+	})
+	t.Run("a refs folder that cannot be read", func(t *testing.T) {
+		skipNoModes(t)
+		m, dir := deinitMachine(t)
+		p := filepath.Join(dir, ".git", "refs", "heads", "x")
+		if err := os.MkdirAll(p, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		modeZero(t, p)
+		refusesDeinit(t, m, "branches that cannot be read (")
+	})
+	for name, change := range map[string]func(t *testing.T, gitdir string){
+		"gitdir file mode 000": func(t *testing.T, gd string) { modeZero(t, filepath.Join(gd, "gitdir")) },
+		"gitdir file missing":  func(t *testing.T, gd string) { _ = os.Remove(filepath.Join(gd, "gitdir")) },
+		"gitdir file garbage": func(t *testing.T, gd string) {
+			if err := os.WriteFile(filepath.Join(gd, "gitdir"), []byte("garbage\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"record folder mode 000": func(t *testing.T, gd string) { modeZero(t, gd) },
+	} {
+		t.Run("worktree record, "+name, func(t *testing.T) {
+			skipNoModes(t)
+			m, dir := deinitMachine(t)
+			if out, errOut, code := m.run("", nil, "worktree", "add", "wip"); code != 0 {
+				t.Fatalf("worktree add gave %d:\n%s%s", code, out, errOut)
+			}
+			putUsageFile(t, filepath.Join(dir+".worktrees", "wip", "mine.md"), "mine\n")
+			ents, err := os.ReadDir(filepath.Join(dir, ".git", "worktrees"))
+			if err != nil || len(ents) != 1 {
+				t.Fatalf("records: %v %v", ents, err)
+			}
+			change(t, filepath.Join(dir, ".git", "worktrees", ents[0].Name()))
+			refusesDeinit(t, m, "worktree ")
+		})
+	}
+	t.Run("worktrees folder mode 000", func(t *testing.T) {
+		skipNoModes(t)
+		m, dir := deinitMachine(t)
+		if out, errOut, code := m.run("", nil, "worktree", "add", "wip"); code != 0 {
+			t.Fatalf("worktree add gave %d:\n%s%s", code, out, errOut)
+		}
+		modeZero(t, filepath.Join(dir, ".git", "worktrees"))
+		refusesDeinit(t, m, "worktree")
+	})
+	t.Run("worktree folder cannot be looked at", func(t *testing.T) {
+		skipNoModes(t)
+		m, dir := deinitMachine(t)
+		if out, errOut, code := m.run("", nil, "worktree", "add", "wip"); code != 0 {
+			t.Fatalf("worktree add gave %d:\n%s%s", code, out, errOut)
+		}
+		modeZero(t, dir+".worktrees")
+		refusesDeinit(t, m, "worktree wip, whose state cannot be read (")
+	})
+	t.Run("pull-request records", func(t *testing.T) {
+		skipNoModes(t)
+		m, dir := deinitMachine(t)
+		p := filepath.Join(dir, ".git", "topictree", "pr")
+		if err := os.MkdirAll(p, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		modeZero(t, p)
+		refusesDeinit(t, m, "pull-request branches that cannot be read (")
+	})
+	t.Run("history that cannot be walked", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		commitTwiceDroppingTheFirst(t, m, dir)
+		refusesDeinit(t, m, "commits whose number not pushed is unknown (")
+	})
+	t.Run("history of a worktree that cannot be walked", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		if out, errOut, code := m.run("", nil, "worktree", "add", "wip"); code != 0 {
+			t.Fatalf("worktree add gave %d:\n%s%s", code, out, errOut)
+		}
+		commitTwiceDroppingTheFirst(t, m, dir+".worktrees/wip")
+		refusesDeinit(t, m, "worktree wip, whose state cannot be read (")
+	})
+	t.Run("a folder above the store folder", func(t *testing.T) {
+		skipNoModes(t)
+		m, dir := deinitMachine(t)
+		modeZero(t, filepath.Dir(dir))
+		refusesDeinit(t, m, "its store folder "+dir+" cannot be read (")
+	})
+	t.Run("the store folder inside another repository", func(t *testing.T) {
+		skipNoModes(t)
+		m, dir := deinitMachine(t)
+		m.git("init", "-q", filepath.Join(m.root, "stores"))
+		modeZero(t, filepath.Join(dir, ".git"))
+		refusesDeinit(t, m, "its store folder "+dir+" cannot be read (")
+	})
+	t.Run("the journal's folder", func(t *testing.T) {
+		skipNoModes(t)
+		m, dir := deinitMachine(t)
+		modeZero(t, filepath.Join(dir, ".git", "topictree"))
+		refusesDeinit(t, m, "an interrupted write or sync that cannot be told (")
+	})
+}
+
+// A store path that is a plain file, or lies below one, holds no store folder:
+// deinit goes on as it did.
+func TestDeinitGoesOnWhereAFileStands(t *testing.T) {
+	for _, below := range []bool{false, true} {
+		m, dir := deinitMachine(t)
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
+		file := dir
+		if below {
+			file = filepath.Dir(dir)
+			if err := os.RemoveAll(file); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out, errOut, code := m.run("", nil, "deinit", "--store", "main"); code != 0 {
+			t.Fatalf("deinit (file below: %v) gave %d:\n%s%s", below, code, out, errOut)
+		}
+	}
+}
+
+// A warning on git's standard error that says nothing is left out does not
+// stop deinit.
+func TestDeinitIgnoresOtherGitWarnings(t *testing.T) {
+	m, dir := deinitMachine(t)
+	m.git("-C", dir, "config", "core.safecrlf", "warn")
+	m.git("-C", dir, "config", "advice.statusHints", "true")
+	if out, errOut, code := m.run("", nil, "deinit", "--store", "main"); code != 0 {
+		t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
+	}
+}
+
+// A folder whose .git is a file, or whose repository is no store folder, is
+// taken as it was: deinit goes on.
+func TestDeinitGoesOnWhereNoStoreFolderStands(t *testing.T) {
+	for _, name := range []string{"git file", "repository without the store key"} {
+		t.Run(name, func(t *testing.T) {
+			m, dir := deinitMachine(t)
+			if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+				t.Fatal(err)
+			}
+			if name == "git file" {
+				if err := os.WriteFile(filepath.Join(dir, ".git"), []byte("gitdir: elsewhere\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				m.git("init", "-q", dir)
+			}
+			out, errOut, code := m.run("", nil, "deinit", "--store", "main")
+			if code != 0 || !strings.Contains(out, "is gone already") {
+				t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
+			}
+		})
 	}
 }
