@@ -1502,11 +1502,6 @@ func cmdDeinit(args []string) {
 // from its name's first letter.
 func defaultWordUsed(word, name string, stores []storeEntry) bool {
 	saved := storeCmdsOf()
-	for n, w := range saved {
-		if n != name && w == word {
-			return true
-		}
-	}
 	for _, o := range stores {
 		if o.name == name {
 			continue
