@@ -1580,7 +1580,7 @@ func deinitClaude(dir, name, word string, last bool) {
 	gone, backup, err := editSettingsLocked(f, drop, true)
 	switch {
 	case err != nil:
-		say("note: could not take the store's permission entries out of %s (%v); the user removes them.", f, err)
+		say("note: could not take the store's permission entries out of %s (%v); the user removes them.%s", f, err, keptBackup(backup))
 	case len(gone) > 0:
 		say("Claude Code: took out of the permissions lists of %s:", f)
 		for _, g := range gone {

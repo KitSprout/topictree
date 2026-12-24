@@ -615,3 +615,49 @@ func TestLinkedSettingsGuardsTheWrite(t *testing.T) {
 		t.Errorf("a backup was made: %v", g)
 	}
 }
+
+// A link into a folder that cannot be written fails after the backup would be
+// made: no backup is left behind, however often it is tried, for setup and for
+// deinit alike; a good write keeps its backup.
+func TestLinkedSettingsFailedWriteLeavesNoBackup(t *testing.T) {
+	skipNoModes(t)
+	m := newLinkMachine(t)
+	real := filepath.Join(m.dot, "settings.json")
+	m.write(real, linkedSettings)
+	m.link(filepath.Join("..", "dot", "settings.json"), m.settings)
+	if err := os.Chmod(m.dot, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(m.dot, 0o755) })
+	for i := 0; i < 3; i++ {
+		if out, code := m.run2("setup", "claude"); code == 0 {
+			t.Fatalf("setup claude went through a folder that cannot be written:\n%s", out)
+		}
+	}
+	if b := m.backups(); len(b) != 0 {
+		t.Errorf("setup claude left backups: %v", b)
+	}
+	if m.read(real) != linkedSettings {
+		t.Errorf("the linked file changed:\n%s", m.read(real))
+	}
+	// the entries are there to take out: let one good write put them in
+	if err := os.Chmod(m.dot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, code := m.run2("setup", "claude"); code != 0 || len(m.backups()) != 1 || !strings.Contains(out, "The file as it was is kept in "+m.backups()[0]) {
+		t.Fatalf("a good write (exit %d) keeps and names its backup, got %v:\n%s", code, m.backups(), out)
+	}
+	for _, b := range m.backups() {
+		_ = os.Remove(b)
+	}
+	if err := os.Chmod(m.dot, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	out, code := m.run2("deinit", "--store", "main")
+	if code != 0 || !strings.Contains(out, "could not take the store's permission entries out of") {
+		t.Fatalf("deinit (exit %d) did not say the entries stay:\n%s", code, out)
+	}
+	if b := m.backups(); len(b) != 0 {
+		t.Errorf("deinit left backups: %v", b)
+	}
+}

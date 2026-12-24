@@ -778,7 +778,7 @@ func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) 
 			// Nothing is written; when the skills cannot be set up either, one
 			// message gives both reasons (planSkills writes nothing).
 			if _, skillsErr := planSkills(stores); skillsErr != nil {
-				dieSkillsAndEntries(skillsErr, f, err)
+				dieSkillsAndEntries(skillsErr, f, err, "")
 			}
 			if check {
 				die("could not preview TopicTree's permission entries in %s: %v. Nothing changed.", f, err)
@@ -800,7 +800,7 @@ func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) 
 		switch {
 		case err != nil && check:
 			if skillsErr != nil {
-				dieSkillsAndEntries(skillsErr, f, err)
+				dieSkillsAndEntries(skillsErr, f, err, "")
 			}
 			die("could not preview TopicTree's permission entries in %s: %v. Nothing changed.", f, err)
 		case err != nil:
@@ -818,9 +818,9 @@ func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) 
 		added, backup, err := mergeSettingsLocked(f, r)
 		switch {
 		case err != nil && skillsErr != nil:
-			dieSkillsAndEntries(skillsErr, f, err)
+			dieSkillsAndEntries(skillsErr, f, err, backup)
 		case err != nil:
-			die("could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.", f, err)
+			die("could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.%s", f, err, keptBackup(backup))
 		case len(added) == 0:
 			say("Claude Code: %s already holds TopicTree's permission entries; nothing changed there.", f)
 		default:
@@ -854,8 +854,8 @@ func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) 
 
 // dieSkillsAndEntries ends setup when the skills and the permission entries
 // both failed.
-func dieSkillsAndEntries(skillsErr error, f string, err error) {
-	die("could not set up Claude Code's skills: %v. Nor could TopicTree's permission entries be added to %s: %v.", skillsErr, f, err)
+func dieSkillsAndEntries(skillsErr error, f string, err error, backup string) {
+	die("could not set up Claude Code's skills: %v. Nor could TopicTree's permission entries be added to %s: %v.%s", skillsErr, f, err, keptBackup(backup))
 }
 
 func printPermissionEntries(entries []string) {

@@ -737,7 +737,14 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 			return nil, "", err
 		}
 	}
+	// Write fails only before its rename, so the target is as it was when it
+	// does: the backup of a file nothing changed is then removed, so that none
+	// is left that no message names. One that cannot be removed is returned
+	// with the error, for the caller to name.
 	if err := atomicfile.Write(target, out.Bytes(), mode); err != nil {
+		if backup != "" && os.Remove(backup) == nil {
+			backup = ""
+		}
 		return nil, backup, err
 	}
 	return added, backup, nil

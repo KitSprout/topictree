@@ -2859,7 +2859,7 @@ claudeSetup:
     Claude Code: %s already holds TopicTree's permission entries; nothing changed there.
     Claude Code: would add to the permissions lists of %s:
     Run topictree setup claude to update those permissions.
-    could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.
+    could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.%s
     Claude Code: added to the permissions lists of %s:
     The file as it was is kept in %s; to undo, remove these entries or copy that file back.
     The file is new; to undo, delete it.
@@ -4503,6 +4503,7 @@ deinitClaude:
     )
     settings.json
     note: could not take the store's permission entries out of %s (%v); the user removes them.
+    note: could not take the store's permission entries out of %s (%v); the user removes them.%s
     Claude Code: took out of the permissions lists of %s:
       %s
     The file as it was is kept in %s.
@@ -4532,7 +4533,7 @@ descriptionEscapes:
 dieAt:
     TT_TEST_DIE
 dieSkillsAndEntries:
-    could not set up Claude Code's skills: %v. Nor could TopicTree's permission entries be added to %s: %v.
+    could not set up Claude Code's skills: %v. Nor could TopicTree's permission entries be added to %s: %v.%s
 dirOf:
     /
 discardCommand:
