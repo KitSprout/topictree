@@ -1302,9 +1302,10 @@ func shortCmdEntries(word string) permissionRules {
 
 // leaveBlockers lists what deleting the store folder would lose: what the
 // guide's steps for leaving a machine name, as status and worktree list show
-// it. held is what was counted (work to push, confirm, discard or check in);
-// untold is what could not be told, because something cannot be read. The
-// two are kept apart because the way out differs.
+// it, and a git stash, which neither shows. held is what was counted (work
+// to push, confirm, discard or check in); untold is what could not be told,
+// because something cannot be read. The two are kept apart because the way
+// out differs.
 func (s *State) leaveBlockers() (held, untold []string) {
 	// Whatever cannot be read stops the call like what is found: a folder
 	// deleted past it may hold work that exists nowhere else.
@@ -1365,7 +1366,7 @@ func (s *State) leaveBlockers() (held, untold []string) {
 	} else if l, why := readGit(nil, "stash", "list"); why != "" {
 		untold = append(untold, "a git stash that cannot be read ("+why+")")
 	} else if l != "" {
-		held = append(held, fmt.Sprintf("%d git stash(es) (git -C %s stash list shows them; the user applies and checks in, or drops, each)", len(strings.Split(l, "\n")), shellWords([]string{s.copy})))
+		held = append(held, fmt.Sprintf("%d git stash(es) (git -C %s stash list shows them; the user applies each, checks it in and then drops it, or drops it at once)", len(strings.Split(l, "\n")), shellWords([]string{s.copy})))
 	} else if r != "" {
 		untold = append(untold, "a git stash that cannot be read (git stash list does not show it)")
 	}

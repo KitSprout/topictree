@@ -826,7 +826,7 @@ State.leaveBlockers:
     a git stash that cannot be read (
     stash
     list
-    %d git stash(es) (git -C %s stash list shows them; the user applies and checks in, or drops, each)
+    %d git stash(es) (git -C %s stash list shows them; the user applies each, checks it in and then drops it, or drops it at once)
     \n
     a git stash that cannot be read (git stash list does not show it)
     branches that cannot be read (

@@ -234,7 +234,7 @@ func TestDeinitStopsOnAGitStash(t *testing.T) {
 			}
 			stashIn(t, m, folder)
 			got := deinitMessage(t, m)
-			want := "store main is not taken off this machine yet: its store folder holds 1 git stash(es) (git -C " + shellWords([]string{dir}) + " stash list shows them; the user applies and checks in, or drops, each), which deleting the folder would lose. " + heldEnd + " Nothing changed."
+			want := "store main is not taken off this machine yet: its store folder holds 1 git stash(es) (git -C " + shellWords([]string{dir}) + " stash list shows them; the user applies each, checks it in and then drops it, or drops it at once), which deleting the folder would lose. " + heldEnd + " Nothing changed."
 			if got != want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, want)
 			}
@@ -271,6 +271,29 @@ func TestDeinitClosingLinesSayWhatWasNotLookedAt(t *testing.T) {
 			t.Errorf("want the line:\n%s\nin:\n%s", want, out)
 		}
 	})
+}
+
+// The way out the message names works step by step: git keeps a stash that
+// was applied, so after the apply and the check-in deinit still names it, and
+// only the drop lets the store come off.
+func TestDeinitStashWayOutEndsWithTheDrop(t *testing.T) {
+	m, dir := deinitMachine(t)
+	stashIn(t, m, dir)
+	const way = "stash list shows them; the user applies each, checks it in and then drops it, or drops it at once)"
+	if got := deinitMessage(t, m); !strings.Contains(got, way) {
+		t.Fatalf("got:\n%s", got)
+	}
+	m.git("-C", dir, "stash", "apply", "-q")
+	if out, errOut, code := m.run("", nil, "checkin", "topics/home.md", "--why", "the stashed change"); code != 0 {
+		t.Fatalf("checkin gave %d:\n%s%s", code, out, errOut)
+	}
+	if got := deinitMessage(t, m); !strings.Contains(got, "1 git stash(es) (") {
+		t.Errorf("an applied stash is still there, and deinit should say so:\n%s", got)
+	}
+	m.git("-C", dir, "stash", "drop", "-q")
+	if out, errOut, code := m.run("", nil, "deinit", "--store", "main"); code != 0 {
+		t.Errorf("deinit after the drop gave %d:\n%s%s", code, out, errOut)
+	}
 }
 
 // Two stashes are counted as two.
