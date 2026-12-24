@@ -75,7 +75,7 @@ jobs:
           done
       # the upgrade from each earlier program to a build of this source and
       # back: the latest release, 0.14.0, and this source labelled 0.98.0
-      # (the first two built from their tags; one that is two of them is run
+      # (the first two built from their tags; equal versions are run
       # once). The step fails when no tag is read, when a program does not
       # name the version expected, or when either test fails or is skipped.
       - name: Upgrade from and back to the latest release, 0.14.0 and 0.98.0

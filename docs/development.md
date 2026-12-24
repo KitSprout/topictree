@@ -108,7 +108,7 @@ The macOS workflow (`macos.yml`) runs the unit tests and the case runner's self-
    - both workflows succeeded;
    - the assets: downloaded into an empty folder, all five expected binaries are present and listed in `SHA256SUMS`, `sha256sum -c SHA256SUMS` passes there, and one binary's `version` names the new version;
    - the installer from Pages with `--version v<new>`, in a clean container, installs it;
-   - in a container, from the previous release's own asset: `topictree upgrade --version <new>`, then back with `--version <previous>`. This covers the previous release's own checks, download and swap on Linux, not on macOS or Windows.
+   - in a container with a store set up, from the previous release installed with the installer's `--version v<previous>` (or its own asset): `topictree upgrade --version <new>`, then back with `--version <previous>`. This covers the previous release's own checks, download and swap on Linux, not on macOS or Windows.
 6. The owner then edits the Release to unmark the pre-release and mark it as the latest (this starts neither workflow again), and checks that `topictree upgrade --check` from the previous release's program and the installer without `--version` now offer it, that both page languages load and their links work, and that the README and the repository's About link the page.
 
 ### Release notes

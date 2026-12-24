@@ -108,7 +108,7 @@ macOS workflow（`macos.yml`）在推送到 `main` 時和手動觸發時（Actio
    - 兩個 workflow 都成功；
    - 資產：下載到空資料夾，五個預期的執行檔齊全且都列在 `SHA256SUMS` 中，在該處 `sha256sum -c SHA256SUMS` 通過，且其中一個執行檔的 `version` 回報新版本號；
    - 在乾淨的容器中，用 Pages 上的安裝程式加 `--version v<new>` 安裝它；
-   - 在容器中，用前一個 Release 自己的資產：執行 `topictree upgrade --version <new>`，再用 `--version <previous>` 回退。這涵蓋前一個 Release 自己的檢查、下載和替換（在 Linux 上），不涵蓋 macOS 或 Windows。
+   - 在已設定好資料庫的容器中，用安裝程式加 `--version v<previous>` 安裝前一個 Release（或用它自己的資產）：執行 `topictree upgrade --version <new>`，再用 `--version <previous>` 回退。這涵蓋前一個 Release 自己的檢查、下載和替換（在 Linux 上），不涵蓋 macOS 或 Windows。
 6. 接著由擁有者編輯該 Release，取消 pre-release 標記並標為最新（這不會再次啟動任何 workflow），然後檢查：從前一個 Release 的程式執行 `topictree upgrade --check`，以及不加 `--version` 的安裝程式，現在都提供這個版本；兩種語言的產品頁都能載入且連結可用；README 和 repo 的 About 都連到產品頁。
 
 ### Release 說明
