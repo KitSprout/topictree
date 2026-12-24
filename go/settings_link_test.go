@@ -171,7 +171,11 @@ func TestLinkedSettingsMissingFolder(t *testing.T) {
 	for _, args := range [][]string{{"setup", "claude", "--check"}, {"setup", "claude"}} {
 		out, code := m.run2(args...)
 		want := "it is a link to " + dest + ", whose folder is not there"
-		if code != 1 || !strings.Contains(out, "could not add TopicTree's permission entries to "+m.settings+": "+want) {
+		lead := "could not add TopicTree's permission entries to "
+		if len(args) == 3 {
+			lead = "could not preview TopicTree's permission entries in "
+		}
+		if code != 1 || !strings.Contains(out, lead+m.settings+": "+want) {
 			t.Errorf("%v (exit %d):\n%s", args, code, out)
 		}
 		if _, err := os.Stat(gone); err == nil {

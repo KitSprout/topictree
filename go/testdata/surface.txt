@@ -2816,9 +2816,10 @@ claudeSetup:
     --check
     --skills
     could not lock Claude Code's setup at %s: %v. Nothing was added.
+    could not set up Claude Code's skills: %v. Nor could TopicTree's permission entries be added to %s: %v.
+    could not preview TopicTree's permission entries in %s: %v. Nothing changed.
     could not add TopicTree's permission entries to %s: %v. Nothing was added.
     could not set up Claude Code's skills: %v
-    could not preview TopicTree's permission entries in %s: %v. Nothing changed.
     Claude Code: could not preview permission entries in %s (%v). Run topictree setup claude to update those permissions.
     Claude Code: %s already holds TopicTree's permission entries; nothing changed there.
     Claude Code: would add to the permissions lists of %s:
@@ -2828,6 +2829,7 @@ claudeSetup:
     The file as it was is kept in %s; to undo, remove these entries or copy that file back.
     The file is new; to undo, delete it.
     %s is a link; the file changed is %s.
+    could not set up Claude Code's skills: %v. The permission entries are in place.
     A new Claude Code session loads the skill.
 claudeSetupState:
     settings.json

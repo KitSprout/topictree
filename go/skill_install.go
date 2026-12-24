@@ -744,20 +744,33 @@ func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) 
 	}
 	if !skillsOnly {
 		if err := mergeable(f); err != nil {
+			// Nothing is written. Say so when the skills could not be set up
+			// either; planSkills writes nothing.
+			if _, skillsErr := planSkills(stores); skillsErr != nil {
+				die("could not set up Claude Code's skills: %v. Nor could TopicTree's permission entries be added to %s: %v.", skillsErr, f, err)
+			}
+			if check {
+				die("could not preview TopicTree's permission entries in %s: %v. Nothing changed.", f, err)
+			}
 			die("could not add TopicTree's permission entries to %s: %v. Nothing was added.", f, err)
 		}
 	}
-	plan, err := planSkills(stores)
-	if err == nil {
-		err = updateSkills(d, plan, check)
+	plan, skillsErr := planSkills(stores)
+	if skillsErr == nil {
+		skillsErr = updateSkills(d, plan, check)
 	}
-	if err != nil {
-		die("could not set up Claude Code's skills: %v", err)
+	if skillsErr != nil && skillsOnly {
+		die("could not set up Claude Code's skills: %v", skillsErr)
 	}
+	// The permission entries do not wait for the skills: a skill file that
+	// cannot be used does not keep the denials out.
 	if check || skillsOnly {
 		added, err := previewSettings(f, r)
 		switch {
 		case err != nil && check:
+			if skillsErr != nil {
+				die("could not set up Claude Code's skills: %v", skillsErr)
+			}
 			die("could not preview TopicTree's permission entries in %s: %v. Nothing changed.", f, err)
 		case err != nil:
 			say("Claude Code: could not preview permission entries in %s (%v). Run topictree setup claude to update those permissions.", f, err)
@@ -773,6 +786,8 @@ func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) 
 	} else {
 		added, backup, err := mergeSettingsLocked(f, r)
 		switch {
+		case err != nil && skillsErr != nil:
+			die("could not set up Claude Code's skills: %v. Nor could TopicTree's permission entries be added to %s: %v.", skillsErr, f, err)
 		case err != nil:
 			die("could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.", f, err)
 		case len(added) == 0:
@@ -789,6 +804,12 @@ func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) 
 				say("%s is a link; the file changed is %s.", f, t)
 			}
 		}
+	}
+	if skillsErr != nil {
+		if check {
+			die("could not set up Claude Code's skills: %v", skillsErr)
+		}
+		die("could not set up Claude Code's skills: %v. The permission entries are in place.", skillsErr)
 	}
 	for _, s := range plan.stores {
 		if !s.OwnSkill {

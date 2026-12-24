@@ -124,7 +124,7 @@ sh install.sh --from ./release
   - deny 設定資料夾裡 `upgrade-token` 的 `Read` 和 `Edit`：這是讓新程式完成升級的一次性 token；
   - deny `Edit` 程式檔（`topictree` 或 `topictree.exe`）以及短指令的連結（`tt` 和每個資料庫的短指令，不論是否已建立；那裡不是 TopicTree 的檔案，例如保留下來的字底下你自己的腳本，仍由你自由修改）：Claude Code 的編輯工具絕不修改以 TopicTree 身分執行的檔案。
 
-  Setup 會逐一印出新增的權限項目，以及設定檔的完整路徑。已存在的項目不會重複加入。如果 `settings.json` 是連結，改的是連結指向的檔案，連結本身不動。修改既有檔案前，setup 會先備份到 `settings.json.topictree-backup-<date>-<time>`。要還原權限，移除印出的項目或還原備份。如果設定檔是 setup 新建的，輸出會說明如何復原。新增或搬移資料庫、`status` 提示 skill 過期、`status` 說 Claude Code 缺少拒絕或詢問項目、安裝程式提示權限需要更新，或更新後新增了項目（Release 說明會指出是哪些更新）時，請再執行 setup。
+  Setup 會逐一印出新增的權限項目，以及設定檔的完整路徑。已存在的項目不會重複加入。如果 `settings.json` 是連結，改的是連結指向的檔案，連結本身不動。setup 用不了的 skill 檔不會讓權限項目加不進去：setup 照樣加入，再說明哪個 skill 檔用不了，並以結束碼 1 結束。修改既有檔案前，setup 會先備份到 `settings.json.topictree-backup-<date>-<time>`。要還原權限，移除印出的項目或還原備份。如果設定檔是 setup 新建的，輸出會說明如何復原。新增或搬移資料庫、`status` 提示 skill 過期、`status` 說 Claude Code 缺少拒絕或詢問項目、安裝程式提示權限需要更新，或更新後新增了項目（Release 說明會指出是哪些更新）時，請再執行 setup。
 
 允許規則只涵蓋單獨執行的 `topictree`：前面設了變數的呼叫（`NAME=value topictree …`），或與其他指令串在一起的呼叫，在預設權限模式下都會交給使用者確認。這些規則作用於 Claude Code 自己的工具，不作用於 git 或其他程式：寫入 `proposals` 資料夾或 token 檔的 shell 指令不會被它們擋下。手動修改不能碰的地方（只能新增的紀錄資料夾裡的紀錄、隱藏檔、排除的路徑），由 `topictree checkin` 和 commit 檢查擋下；清單檔的修改會變成提案。
 
