@@ -76,8 +76,10 @@ const (
 // backupPlan lists what a backup holds and what it leaves out: a link, a plain
 // file where a skill folder should be, and in a skill folder what is neither a
 // file nor a folder. A skill folder that cannot be read, and a path of the
-// three files that is there and is no file, are errors naming it: nothing is
-// left out in silence, and no part of a folder is.
+// three files that is there and is no file, are errors naming it. What is
+// left out is always named in a note, never in silence; a link inside a skill
+// folder is one such part: it is left out, and so is what a linked folder
+// holds.
 func backupPlan() (items []backupItem, notes []backupNote, err error) {
 	files := []string{userconf.Path()}
 	if p, err := chatConfigPath(); err == nil {
