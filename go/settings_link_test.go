@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,12 +19,13 @@ type linkMachine struct {
 	*usageMachine
 	settings string // the link's path
 	dot      string // a folder beside the config folder, holding the files
+	storeDir string
 }
 
 func newLinkMachine(t *testing.T) *linkMachine {
 	t.Helper()
 	m := &linkMachine{usageMachine: newUsageMachine(t)}
-	m.store("main", nil)
+	m.storeDir = m.store("main", nil)
 	m.settings = filepath.Join(m.root, "claude", "settings.json")
 	m.dot = filepath.Join(m.root, "dot")
 	if err := os.MkdirAll(m.dot, 0o755); err != nil {
@@ -262,10 +264,11 @@ func TestSettingsPlainFileSaysNothingOfLinks(t *testing.T) {
 	}
 }
 
-// sameFile says whether reading path opens the file at target.
+// sameLinkedFile checks that reading path opens the file at target.
 func sameLinkedFile(t *testing.T, path, target string) {
 	t.Helper()
 	if _, err := os.ReadFile(path); err != nil {
+		t.Errorf("%s cannot be read: %v", path, err)
 		return
 	}
 	a, errA := os.Stat(path)
@@ -294,7 +297,7 @@ func (m *linkMachine) linkedConfig(text string) (settingsInDots string) {
 	return settingsInDots
 }
 
-// both runs setup and deinit and checks what a link in a linked folder has to
+// bothWays runs setup and deinit and checks what a link in a linked folder has to
 // keep: the link, the file changed, no other file.
 func (m *linkMachine) bothWays(inDots, want string, others ...string) {
 	t := m.t
@@ -344,7 +347,9 @@ func TestLinkedSettingsInLinkedConfigFolder(t *testing.T) {
 func TestLinkedSettingsMissingFolderBehindLinkedFolder(t *testing.T) {
 	m := newLinkMachine(t)
 	m.linkedConfig(filepath.Join("..", "shared", "settings.json"))
-	dest := filepath.Join(m.root, "dotfiles", "shared", "settings.json")
+	// The path as the system looks for it: the holder's real folder, then the text.
+	sep := string(filepath.Separator)
+	dest := filepath.Join(m.root, "dotfiles", "claude") + sep + ".." + sep + "shared" + sep + "settings.json"
 	out, code := m.run2("setup", "claude")
 	if code != 1 || !strings.Contains(out, "it is a link to "+dest+", whose folder is not there") {
 		t.Errorf("exit %d:\n%s", code, out)
@@ -361,7 +366,11 @@ func TestLinkedSettingsLinkTextThroughLinkedFolder(t *testing.T) {
 	want := filepath.Join(m.dot, "sub", "x.json")
 	m.write(want, linkedSettings)
 	// Join would clean the ".." away; the link text keeps it.
-	m.link(filepath.Join(m.dot, "linkdir")+string(filepath.Separator)+".."+string(filepath.Separator)+"x.json", m.settings)
+	text := filepath.Join(m.dot, "linkdir") + string(filepath.Separator) + ".." + string(filepath.Separator) + "x.json"
+	m.link(text, m.settings)
+	if got, err := os.Readlink(m.settings); err != nil || got != text {
+		t.Skip("this system takes the .. out of a link text when the link is made")
+	}
 	wrong := filepath.Join(m.dot, "x.json")
 	m.bothWays(m.settings, want, wrong)
 }
@@ -379,5 +388,215 @@ func TestLinkedConfigFolderWithPlainSettings(t *testing.T) {
 	}
 	if got, err := settingsTarget(m.settings); err != nil || got != m.settings {
 		t.Errorf("a plain file gave %q, %v", got, err)
+	}
+}
+
+// The errors reading the file gives are the errors setup gives, whatever a
+// link is on the way.
+func TestLinkedSettingsReadErrorsStay(t *testing.T) {
+	skipOnWindows(t, "modes and folder links")
+	if os.Geteuid() == 0 {
+		t.Skip("root enters any folder")
+	}
+	sep := string(filepath.Separator)
+	lacks := func(t *testing.T, label, out, want string) {
+		t.Helper()
+		if !strings.Contains(out, want) || strings.Contains(out, "whose folder is not there") || strings.Contains(out, "lstat") {
+			t.Errorf("%s: want %q:\n%s", label, want, out)
+		}
+	}
+	t.Run("a folder above the target cannot be entered", func(t *testing.T) {
+		m := newLinkMachine(t)
+		if err := os.MkdirAll(filepath.Join(m.dot, "p", "q"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		m.link(filepath.Join(m.dot, "p", "q", "s.json"), m.settings)
+		if err := os.Chmod(filepath.Join(m.dot, "p"), 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(filepath.Join(m.dot, "p"), 0o755) })
+		for _, args := range [][]string{{"setup", "claude"}, {"setup", "claude", "--check"}} {
+			out, code := m.run2(args...)
+			if code != 1 {
+				t.Errorf("%v: exit %d", args, code)
+			}
+			lacks(t, fmt.Sprint(args), out, "open "+m.settings+": permission denied")
+		}
+	})
+	t.Run("a file where the link text has a folder", func(t *testing.T) {
+		m := newLinkMachine(t)
+		m.write(filepath.Join(m.dot, "file"), "x")
+		m.link(filepath.Join(m.dot, "file", "s.json"), m.settings)
+		out, code := m.run2("setup", "claude")
+		lacks(t, "file", out, "open "+m.settings+": not a directory")
+		if code != 1 {
+			t.Errorf("exit %d", code)
+		}
+	})
+	t.Run("a loop in the folder part", func(t *testing.T) {
+		m := newLinkMachine(t)
+		loop := filepath.Join(m.dot, "loop")
+		m.link("loop", loop)
+		m.link(loop+sep+"s.json", m.settings)
+		_, rerr := os.ReadFile(m.settings)
+		out, code := m.run2("setup", "claude")
+		if rerr == nil || code != 1 {
+			t.Fatalf("read error %v, exit %d", rerr, code)
+		}
+		lacks(t, "loop", out, rerr.Error())
+	})
+	t.Run("a link text ending in a slash", func(t *testing.T) {
+		m := newLinkMachine(t)
+		m.write(filepath.Join(m.dot, "file"), "x")
+		m.link(filepath.Join(m.dot, "file")+sep, m.settings)
+		_, rerr := os.ReadFile(m.settings)
+		out, code := m.run2("setup", "claude")
+		if rerr == nil || code != 1 {
+			t.Fatalf("read error %v, exit %d", rerr, code)
+		}
+		lacks(t, "slash", out, rerr.Error())
+	})
+	t.Run("a plain file in a folder that cannot be entered", func(t *testing.T) {
+		m := newLinkMachine(t)
+		m.write(m.settings, linkedSettings)
+		cfg := filepath.Dir(m.settings)
+		if err := os.Chmod(cfg, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(cfg, 0o755) })
+		out, code := m.run2("setup", "claude", "--check")
+		if code != 1 {
+			t.Errorf("exit %d:\n%s", code, out)
+		}
+		lacks(t, "plain", out, "open "+m.settings+": permission denied")
+	})
+}
+
+// The refusal names the path as the system looks for it, its ".." left in.
+func TestLinkedSettingsMissingFolderKeepsDotDot(t *testing.T) {
+	m := newLinkMachine(t)
+	if err := os.MkdirAll(filepath.Join(m.dot, "a", "b"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m.link(filepath.Join("a", "b"), filepath.Join(m.dot, "l"))
+	sep := string(filepath.Separator)
+	text := ".." + sep + "dot" + sep + "l" + sep + ".." + sep + "gone" + sep + "s.json"
+	m.link(text, m.settings)
+	out, code := m.run2("setup", "claude")
+	want := "it is a link to " + filepath.Join(m.root, "claude") + sep + text + ", whose folder is not there"
+	if code != 1 || !strings.Contains(out, want) || strings.Contains(out, filepath.Join(m.dot, "gone")) {
+		t.Errorf("exit %d, want %q:\n%s", code, want, out)
+	}
+}
+
+// A link to something that is no file (a device) is refused before anything
+// is opened or written, by setup, --check, deinit and the judgement init and
+// status make.
+func TestLinkedSettingsToADevice(t *testing.T) {
+	skipOnWindows(t, "devices")
+	m := newLinkMachine(t)
+	m.link(os.DevNull, m.settings)
+	want := "it is a link to " + os.DevNull + ", which is not a file"
+	for _, args := range [][]string{{"setup", "claude"}, {"setup", "claude", "--check"}, {"deinit", "--store", "main"}} {
+		out, code := m.run2(args...)
+		if !strings.Contains(out, want) || (args[0] == "setup" && code != 1) {
+			t.Errorf("%v (exit %d):\n%s", args, code, out)
+		}
+	}
+	if fi, err := os.Lstat(m.settings); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Error("the link is gone")
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Dir(m.settings))
+	if j := judgeClaude(m.storeDir); !j.unknown || j.why == nil || j.why.Error() != want {
+		t.Errorf("judgeClaude: %+v", j)
+	}
+}
+
+// init asks nobody, and says it cannot read the file, when setup would stop on
+// a link whose folder is not there; status says unknown.
+func TestInitAndStatusOnALinkToNowhere(t *testing.T) {
+	t.Setenv("TT_TEST_NOW", "2026-11-27T01:30:00Z")
+	for _, v := range agentVars {
+		t.Setenv(v, "")
+	}
+	old := stdinTerminal
+	stdinTerminal = func() bool { return true }
+	defer func() { stdinTerminal = old }()
+	store := testSkillStore(t)
+	d := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", d)
+	f := filepath.Join(d, "settings.json")
+	if err := os.Symlink(filepath.Join(d, "nowhere", "s.json"), f); err != nil {
+		t.Skip("no symbolic links here:", err)
+	}
+	j := judgeClaude(store)
+	if !j.unknown || j.why == nil || strings.Contains(j.why.Error(), d+string(filepath.Separator)+"settings.json") {
+		t.Fatalf("judgeClaude: %+v", j)
+	}
+	out := stdoutOf(t, "y\n", func() { initClaude3(store) })
+	if strings.Contains(out, "[y/N]") || !strings.Contains(out, fmt.Sprintf(claudeUnreadable, f, j.why)) {
+		t.Errorf("init:\n%s", out)
+	}
+	if _, err := os.Lstat(filepath.Join(d, "skills")); err == nil {
+		t.Error("something was set up")
+	}
+}
+
+func TestStatusOnALinkToNowhere(t *testing.T) {
+	c := newClaudeStatusMachine(t)
+	if err := os.Remove(c.settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(c.root, "nowhere", "s.json"), c.settings); err != nil {
+		t.Skip("no symbolic links here:", err)
+	}
+	out, errOut, code := c.status()
+	if code != 0 || !strings.Contains(out, claudeUnknownLine) {
+		t.Errorf("status exit %d:\n%s%s", code, out, errOut)
+	}
+}
+
+// A link text rooted without a drive leads to the drive of the folder that
+// holds the link; a pure check that every system can make.
+func TestWithVolume(t *testing.T) {
+	sep := string(filepath.Separator)
+	for _, c := range []struct{ to, vol, want string }{
+		{"/Users/me/s.json", "C:", "C:/Users/me/s.json"},
+		{sep + "Users" + sep + "s.json", "D:", "D:" + sep + "Users" + sep + "s.json"},
+		{"/Users/me/s.json", "", "/Users/me/s.json"},
+		{"rel/s.json", "C:", "rel/s.json"},
+		{"", "C:", ""},
+	} {
+		if got := withVolume(c.to, c.vol); got != c.want {
+			t.Errorf("withVolume(%q, %q) = %q, want %q", c.to, c.vol, got, c.want)
+		}
+	}
+}
+
+// When reading the path and the target could be two files, nothing is written.
+func TestLinkedSettingsGuardsTheWrite(t *testing.T) {
+	isolateConfig(t)
+	d := t.TempDir()
+	real := filepath.Join(d, "real.json")
+	f := filepath.Join(d, "settings.json")
+	if err := os.WriteFile(real, []byte(linkedSettings), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("real.json", f); err != nil {
+		t.Skip("no symbolic links here:", err)
+	}
+	old := sameSettingsFile
+	sameSettingsFile = func(a, b os.FileInfo) bool { return false }
+	defer func() { sameSettingsFile = old }()
+	_, backup, err := editSettingsLocked(f, rulesFor("/data/store"), false)
+	want := "it is a link, and the file it leads to could not be told; nothing was written"
+	if err == nil || err.Error() != want || backup != "" {
+		t.Errorf("err %v, backup %q", err, backup)
+	}
+	if b, _ := os.ReadFile(real); string(b) != linkedSettings {
+		t.Errorf("the file changed:\n%s", b)
+	}
+	if g, _ := filepath.Glob(f + ".topictree-backup-*"); len(g) != 0 {
+		t.Errorf("a backup was made: %v", g)
 	}
 }

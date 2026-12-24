@@ -4609,6 +4609,7 @@ editPermissionEntries:
     its permissions.%s is not a list (%v)
     : 
 editSettingsLocked:
+    it is a link, and the file it leads to could not be told; nothing was written
       
     .topictree-backup-
     20060102-150405
@@ -10962,6 +10963,8 @@ settingsBring:
     \x00
 settingsFile:
     topictree.yaml
+settingsNotFile:
+    it is a link to %s, which is not a file
 settingsShape:
     it is not a JSON object (%v)
     permissions

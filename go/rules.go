@@ -278,8 +278,16 @@ func judgeClaude(copy string) (j claudeJudgement) {
 		}
 		copy = stores[0].dir
 	}
-	b, err := os.ReadFile(j.file)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	var b []byte
+	err := settingsNotFile(j.file)
+	if err == nil {
+		b, err = os.ReadFile(j.file)
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		// a link may lead nowhere: setup would stop on it
+		_, err = settingsTarget(j.file)
+	}
+	if err != nil {
 		var pe *fs.PathError
 		if errors.As(err, &pe) {
 			err = pe.Err
@@ -440,17 +448,21 @@ func newBackup(base string, b []byte, mode os.FileMode) (string, error) {
 // mergeable says whether mergeSettings can take a settings file as it is: a
 // missing or empty file, or one settingsShape accepts.
 func mergeable(path string) error {
-	if _, err := settingsTarget(path); err != nil {
+	if err := settingsNotFile(path); err != nil {
 		return err
 	}
 	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return nil
+		_, err = settingsTarget(path)
+		return err
 	} else if err != nil {
 		return err
 	}
 	return settingsShape(b)
 }
+
+// sameSettingsFile is os.SameFile; a test replaces it.
+var sameSettingsFile = os.SameFile
 
 // maxLinkSteps bounds the links settingsTarget follows; more is a loop.
 const maxLinkSteps = 40
@@ -469,7 +481,11 @@ func settingsTarget(path string) (string, error) {
 			if cur == path {
 				return path, nil
 			}
-			if st, serr := os.Stat(filepath.Dir(cur)); serr != nil || !st.IsDir() {
+			st, serr := os.Stat(filepath.Dir(cur))
+			if serr != nil && !errors.Is(serr, fs.ErrNotExist) {
+				return "", serr
+			}
+			if serr != nil || !st.IsDir() {
 				return "", fmt.Errorf("it is a link to %s, whose folder is not there", cur)
 			}
 			return cur, nil
@@ -500,16 +516,23 @@ func settingsTarget(path string) (string, error) {
 // folder holding the link counting too. A folder that is not there gives the
 // error naming the target.
 func linkEnd(from, to string) (string, error) {
-	folder, name := filepath.Split(to)
-	if !filepath.IsAbs(to) {
+	rel := !filepath.IsAbs(to)
+	var real string
+	if rel {
 		held, _ := filepath.Split(from)
 		if held == "" {
 			held = "."
 		}
-		real, err := filepath.EvalSymlinks(held)
-		if err != nil {
+		var err error
+		if real, err = filepath.EvalSymlinks(held); err != nil {
 			return "", err
 		}
+		// A text rooted without a drive (Windows) is the holder's drive's.
+		to = withVolume(to, filepath.VolumeName(real))
+		rel = !filepath.IsAbs(to)
+	}
+	folder, name := filepath.Split(to)
+	if rel {
 		folder = real + string(filepath.Separator) + folder
 	}
 	if name == "" || name == "." || name == ".." {
@@ -519,10 +542,42 @@ func linkEnd(from, to string) (string, error) {
 		folder = "."
 	}
 	dir, err := filepath.EvalSymlinks(folder)
-	if err != nil {
-		return "", fmt.Errorf("it is a link to %s, whose folder is not there", filepath.Join(folder, name))
+	if errors.Is(err, fs.ErrNotExist) {
+		// The path as the system looks for it, its ".." not taken out by text.
+		return "", fmt.Errorf("it is a link to %s, whose folder is not there", folder+name)
+	} else if err != nil {
+		return "", err
 	}
 	return filepath.Join(dir, name), nil
+}
+
+// withVolume puts the volume vol (a drive such as "C:", or "") in front of a
+// link text that starts with a separator and has no volume of its own: on
+// Windows such a text leads to the drive of the folder holding the link.
+func withVolume(to, vol string) string {
+	if vol == "" || to == "" || filepath.VolumeName(to) != "" || (to[0] != '/' && to[0] != filepath.Separator) {
+		return to
+	}
+	return vol + to
+}
+
+// settingsNotFile refuses a settings file that is a link to something that is
+// neither a regular file nor a folder (a device, a pipe): it is looked at, not
+// opened, since reading a pipe waits for ever. A folder is left to the read,
+// which gives its error.
+func settingsNotFile(path string) error {
+	if fi, err := os.Lstat(path); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		return nil
+	}
+	st, err := os.Stat(path)
+	if err != nil || st.Mode().IsRegular() || st.IsDir() {
+		return nil
+	}
+	t, err := settingsTarget(path)
+	if err != nil {
+		return nil
+	}
+	return fmt.Errorf("it is a link to %s, which is not a file", t)
 }
 
 // linkedTo is the file a write to the settings file at path went to, when
@@ -605,6 +660,9 @@ func mergeSettingsLocked(path string, r permissionRules) (added []string, backup
 // ("allow: …"), and the backup of the file as it was. A file that is not
 // there takes nothing out.
 func editSettingsLocked(path string, r permissionRules, drop bool) (added []string, backup string, err error) {
+	if err := settingsNotFile(path); err != nil {
+		return nil, "", err
+	}
 	orig, rerr := os.ReadFile(path)
 	if drop && os.IsNotExist(rerr) {
 		return nil, "", nil
@@ -620,6 +678,15 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 	target, err := settingsTarget(path)
 	if err != nil {
 		return nil, "", err
+	}
+	if target != path {
+		// What was read must be what is written over: the file reading the
+		// path opens is the target.
+		if st, serr := os.Stat(path); serr == nil {
+			if tt, terr := os.Stat(target); terr != nil || !sameSettingsFile(st, tt) {
+				return nil, "", errors.New("it is a link, and the file it leads to could not be told; nothing was written")
+			}
+		}
 	}
 	var out bytes.Buffer
 	if err := json.Indent(&out, encodeObject(kvs), "", "  "); err != nil {
