@@ -883,3 +883,64 @@ func TestBackupNoteReasons(t *testing.T) {
 		t.Errorf("backup gave %d %q", code, out)
 	}
 }
+
+// A settings path that is a link to a regular file (a dotfiles setup) is
+// copied as the file it names, and nothing is left out; a link to a folder is
+// refused like a folder.
+func TestBackupSettingsLinkIsCopiedAsItsFile(t *testing.T) {
+	skipOnWindows(t, "symbolic links")
+	conf, _ := backupMachine(t)
+	elsewhere := t.TempDir()
+	paths := map[string]string{
+		"config":        userconf.Path(),
+		"chat.yaml":     filepath.Join(conf, "chat.yaml"),
+		"commands.yaml": filepath.Join(conf, "commands.yaml"),
+	}
+	want := map[string]string{}
+	for name, p := range paths {
+		body := "bytes of " + name + "\n"
+		real := filepath.Join(elsewhere, "real-"+name)
+		if err := os.WriteFile(real, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(real, p); err != nil {
+			t.Skip("no symbolic links here")
+		}
+		want[filepath.Base(p)] = body
+	}
+	r, err := backupRun(backupParent(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.notes) != 0 {
+		t.Errorf("notes %v, want none", r.notes)
+	}
+	for name, body := range want {
+		got, err := os.ReadFile(filepath.Join(r.dir, name))
+		if err != nil || string(got) != body {
+			t.Errorf("%s in the backup: %q, %v; want %q", name, got, err, body)
+		}
+	}
+	// a link to a folder is refused like a folder
+	for name, p := range paths {
+		t.Run(name, func(t *testing.T) {
+			saved, err := os.Readlink(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { os.Remove(p); os.Symlink(saved, p) }()
+			os.Remove(p)
+			if err := os.Symlink(elsewhere, p); err != nil {
+				t.Fatal(err)
+			}
+			_, _, err = backupPlan()
+			var nf *notAFileError
+			if !errors.As(err, &nf) {
+				t.Errorf("err %v, want a path that is not a file", err)
+			}
+		})
+	}
+}
