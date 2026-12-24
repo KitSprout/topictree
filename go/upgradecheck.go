@@ -68,7 +68,7 @@ func storeBlockers(name, dir string) []storeBlock {
 	n := 0
 	ents, err := os.ReadDir(filepath.Join(tt, "proposals"))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		add(true, "proposals waiting: unknown (%v)", err)
+		add(true, "proposals waiting: unknown (%v); make that folder readable, then topictree status --store %s lists them", err, name)
 	}
 	for _, e := range ents {
 		if e.Type().IsRegular() && (reProposalID.MatchString(e.Name()) || reCommandProposalID.MatchString(e.Name())) {

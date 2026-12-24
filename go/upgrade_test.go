@@ -392,11 +392,13 @@ func TestUpgradeBlockersUnreadableProposals(t *testing.T) {
 			got = &s
 		}
 	}
-	if got == nil || !got.blocking || !strings.HasPrefix(got.why, "proposals waiting: unknown (") {
+	if got == nil || !got.blocking || !strings.HasPrefix(got.why, "proposals waiting: unknown (") ||
+		!strings.HasSuffix(got.why, "); make that folder readable, then topictree status --store locked lists them") {
 		t.Fatalf("blocker %+v", got)
 	}
 	out, _, code, _ := upgradeCall(t, "upgrade")
-	if code != 1 || !strings.Contains(out, "store locked (") || !strings.Contains(out, "proposals waiting: unknown (") {
+	if code != 1 || !strings.Contains(out, "store locked (") || !strings.Contains(out, "proposals waiting: unknown (") ||
+		!strings.Contains(out, "); make that folder readable, then topictree status --store locked lists them") {
 		t.Errorf("upgrade gave %d %q", code, out)
 	}
 	if b.rel.served() != 0 {

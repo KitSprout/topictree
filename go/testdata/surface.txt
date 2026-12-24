@@ -11412,7 +11412,7 @@ storeBlockers:
     .git
     topictree
     proposals
-    proposals waiting: unknown (%v)
+    proposals waiting: unknown (%v); make that folder readable, then topictree status --store %s lists them
     proposals waiting: %d (topictree status --store %s lists them)
     -C
     config
