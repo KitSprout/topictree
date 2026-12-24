@@ -41,9 +41,10 @@ func andWords(ws []string) string {
 // The options the writing commands take, as a refusal names them. One that is
 // shown with a value takes one.
 var (
-	placeOptions = []string{"--topic <t>", "--also <t>,…", "--detail <d>,…"}
-	topicOptions = []string{"--under <node>", "--also <top-level>,…", "--related <t>,…", "--names <n>,…", "--set <key>=<value>", "--test"}
-	commonWrite  = []string{"--set <key>=<value>", "--test"}
+	placeOptions    = []string{"--topic <t>", "--also <t>,…", "--detail <d>,…"}
+	topicAddOptions = []string{"--under <node>", "--also <top-level>,…", "--related <t>,…", "--names <n>,…", "--set <key>=<value>", "--test"}
+	topicOptions    = []string{"--under <node>", "--also <top-level>,…", "--related <t>,…", "--names <n>,…", "--add-related <t>,…", "--add-names <n>,…", "--set <key>=<value>", "--test"}
+	commonWrite     = []string{"--set <key>=<value>", "--test"}
 )
 
 // parseWrite reads a writing command's arguments. takes lists the options it

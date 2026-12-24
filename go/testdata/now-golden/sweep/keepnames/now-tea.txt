@@ -1,5 +1,5 @@
 #### stdout
-tea  Tea.  [under storage]  [names: café, green tea]
+tea  Tea.  [under storage]  [names: café, green tea]  [related: ghost, vault]
 
 Decisions in force: none
 

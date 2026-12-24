@@ -1,5 +1,5 @@
 #### stdout
-badge-d  Related to a badge and a topic.  [under storage]
+badge-d  Related to a badge and a topic.  [under storage]  [related: bdg-77, ra2]
 
 Decisions in force: none
 

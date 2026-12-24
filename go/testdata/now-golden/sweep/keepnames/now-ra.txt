@@ -1,5 +1,5 @@
 #### stdout
-ra  Relates to the vault.  [under storage]
+ra  Relates to the vault.  [under storage]  [related: vault]
 
 Decisions in force: none
 

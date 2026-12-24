@@ -207,8 +207,22 @@ func fieldValue(sto *Store, name string) {
 	}
 }
 
+// topicUpdateNothing refuses a topic update that gives nothing to change.
+const topicUpdateNothing = "topictree topic update %s changes nothing as given: add --under, --also, --related, --names, --add-related, --add-names or --set, or a new one-line description on stdin. Nothing written."
+
+// addTo gives a list after an --add-… option: the list the call gave whole
+// (given, where whole says it gave one, even an empty one), or the topic's own
+// where it gave none, then the values added, each once.
+func addTo(own, given []string, whole bool, added []string) []string {
+	base := own
+	if whole {
+		base = given
+	}
+	return once(append(append([]string{}, base...), added...))
+}
+
 func cmdTopic(args []string) {
-	const usage = "topictree topic add <slug> --under <node> | topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] | topictree topic rename|merge <from> <to>"
+	const usage = "topictree topic add <slug> --under <node> | topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--add-related <t>,…] [--add-names <n>,…] | topictree topic rename|merge <from> <to>"
 	if len(args) == 0 {
 		die("usage: %s. Nothing written.", usage)
 	}
@@ -223,8 +237,12 @@ func cmdTopic(args []string) {
 	case "retire":
 		die("topictree topic retire is not built. A closed value is renamed, merged or retired, or its definition changed, "+byWorktree, "the tree's list file")
 	case "add", "update":
-		o := parseWrite(cmd, topicOptions, textOnStdin, args[1:])
-		noMore(o, 1, cmd+" <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] <<'EOF' (one-line description) EOF")
+		takes, form := topicAddOptions, " <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] <<'EOF' (one-line description) EOF"
+		if sub == "update" {
+			takes, form = topicOptions, " <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--add-related <t>,…] [--add-names <n>,…] <<'EOF' (one-line description) EOF"
+		}
+		o := parseWrite(cmd, takes, textOnStdin, args[1:])
+		noMore(o, 1, cmd+form)
 		slug := o.pos[0]
 		if !slugOK(slug) {
 			die("'%s' is not a topic name: lowercase letters, digits and hyphens, with hyphens only between them, at most 60 characters, not a name Windows reserves. Nothing written.", slug)
@@ -237,6 +255,24 @@ func cmdTopic(args []string) {
 		listOption(d, o, "--also", "also")
 		listOption(d, o, "--related", "related")
 		listOption(d, o, "--names", "names")
+		// What --add-related and --add-names add stands after the list the call
+		// gives, in the same key, so that the names are settled as the others
+		// are; the rules below put the topic's own list in front where the call
+		// gives none, under the lock. whole counts the values given.
+		type grown struct {
+			opt   string
+			whole int
+		}
+		grows := map[string]grown{}
+		for _, g := range [][3]string{{"--add-related", "--related", "related"}, {"--add-names", "--names", "names"}} {
+			added := splitList(o.val[g[0]])
+			if len(added) == 0 {
+				continue
+			}
+			given := d.many[g[2]]
+			grows[g[2]] = grown{g[1], len(given)}
+			d.many[g[2]] = once(append(append([]string{}, given...), added...))
+		}
 		if sub == "add" {
 			if d.one["under"] == "" {
 				die("topictree topic add needs --under <node>: the topic's home, a value of the tree or another topic (topictree topic list prints the tree). Nothing written.")
@@ -268,7 +304,25 @@ func cmdTopic(args []string) {
 				d.one["slug"] = n.Name
 			}
 			if len(d.one) == 1 && len(d.many) == 0 && len(d.clear) == 0 && d.Body == "" {
-				die("topictree topic update %s changes nothing as given: add --under, --also, --related, --names or --set, or a new one-line description on stdin. Nothing written.", slug)
+				die(topicUpdateNothing, slug)
+			}
+			for key, g := range grows {
+				all := d.many[key]
+				var own []string
+				if n.state != nil {
+					own = n.state.Related
+					if key == "names" {
+						own = n.state.Names
+					}
+				}
+				d.many[key] = addTo(own, all[:g.whole], o.has[g.opt], all[g.whole:])
+				var keep []string
+				for _, c := range d.clear {
+					if c != key {
+						keep = append(keep, c)
+					}
+				}
+				d.clear = keep
 			}
 		}})
 		said(append(more, notes...))

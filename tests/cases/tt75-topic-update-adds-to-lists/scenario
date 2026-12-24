@@ -1,0 +1,94 @@
+scenario_seed
+echo "== S75 topic update adds to the lists of related topics and other names"
+git init -q --bare -b main "$W/c75.git"
+g seed push -q "$W/c75.git" main main:dev
+t W75 init --host vv --remote "$W/c75.git" --branch dev
+tw "A lamp." W75 topic add lamp --under home --names 'reading light'
+tw "A bulb." W75 topic add bulb --under home
+tw "A shade." W75 topic add shade --under home
+tw "A wire." W75 topic add wire --under home
+t W75 topic update lamp --add-related bulb
+r1=$RC
+t W75 topic update lamp --add-related shade --add-names 'desk light'
+r2=$RC
+t W75 topic list
+has "lamp" && has "[names: reading light, desk light]" && has "[related: bulb, shade]" && [ "$r1" = 0 ] && [ "$r2" = 0 ] &&
+	ok "S75a two calls in a row keep both values, and topic list shows the related topics after the names" || no "S75a ($r1 $r2)"
+t W75 now lamp
+has "[names: reading light, desk light]  [related: bulb, shade]" && ok "S75b the header of now shows the mark as well" || no "S75b"
+t W75 topic update lamp --add-related bulb
+has "Updated topic lamp" && [ "$RC" = 0 ] && ok "S75c a value the topic has is accepted" || no "S75c"
+t W75 topic update lamp --related wire --add-related shade,bulb
+t W75 topic list
+has "[related: wire, shade, bulb]" && ok "S75d the list given replaces the topic's own, and the values added follow it" || no "S75d"
+t W75 topic update lamp --related '' --add-related bulb
+r=$(git -C "$W/W75" show --format= --name-only HEAD -- records | head -n 1)
+t W75 topic list
+has "[related: bulb]" && ! has "[related: wire" && ! grep -q '^clear:' "$W/W75/$r" && ok "S75e an empty --related with an addition gives the addition, and the record does not clear the key" || no "S75e"
+t W75 topic update lamp --add-related ''
+[ "$RC" = 1 ] && has "changes nothing as given: add --under, --also, --related, --names, --add-related, --add-names or --set" && has "Nothing written." && ok "S75f an empty addition alone changes nothing: refused, naming both new options" || no "S75f ($RC)"
+tw "A brighter lamp." W75 topic update lamp --add-names '' --add-names 'x'
+[ "$RC" = 1 ] && has "give --add-names once" && ok "S75g an option given twice is refused as the others are" || no "S75g ($RC)"
+tw "A brighter lamp." W75 topic update lamp --add-related ''
+[ "$RC" = 0 ] && has "Updated topic lamp" && ok "S75h an empty addition beside a new description is passed over" || no "S75h ($RC)"
+tw "Another." W75 topic add lamp2 --under home --add-related bulb
+[ "$RC" = 1 ] && has "unknown option --add-related for topictree topic add" && has "--names <n>,…, --set <key>=<value> and --test" && ! has "--add-names" && ok "S75i topic add refuses the new options as any option it does not know, listing its own" || no "S75i ($RC)"
+
+# an earlier name is written as the current one; a retired value is refused
+t W75 topic rename bulb lightbulb
+t W75 topic update wire --add-related bulb
+has "note: 'bulb' is an earlier name of lightbulb; the record names lightbulb." && ok "S75j an earlier name given to --add-related is written as the current name, with the note" || no "S75j"
+t W75 topic update wire --add-related ghost
+[ "$RC" = 1 ] && ok "S75k a topic the store does not have is refused as --related refuses it" || no "S75k ($RC)"
+
+# a batch adds one value after the other
+tw '{"args": ["topic", "update", "shade", "--add-related", "wire"], "text": ""}' W75 batch
+b1=$RC
+tw '{"args": ["topic", "update", "shade", "--add-related", "lamp", "--add-names", "lampshade"], "text": ""}' W75 batch
+b2=$RC
+t W75 topic list
+has "[names: lampshade]  [related: wire, lamp]" && [ "$b1" = 0 ] && [ "$b2" = 0 ] && ok "S75l two batches in a row keep both values" || no "S75l ($b1 $b2)"
+
+# the ask route: two proposals, confirmed one after the other, keep both values
+git init -q --bare -b main "$W/c75b.git"
+g seed push -q "$W/c75b.git" main main:dev
+git clone -q -b dev "$W/c75b.git" "$W/raw75"
+cfg raw75
+sed "s|records/: {kind: record}|records/: {kind: record, route: ask}|" "$W/raw75/topictree.yaml" >"$W/raw75/topictree.yaml.new" && mv "$W/raw75/topictree.yaml.new" "$W/raw75/topictree.yaml"
+g raw75 add -A
+g raw75 commit -q -m "records: ask"
+g raw75 push -q origin dev
+t K75 init --host vv --remote "$W/c75b.git" --branch dev
+tw "A rope." K75 topic add rope --under home
+confirm K75
+tw "A wire." K75 topic add wire --under home
+confirm K75
+t K75 topic update rope --add-related wire
+C1=$OUT
+t K75 topic update rope --add-related office
+C2=$OUT
+OUT=$C1
+confirm K75
+o1=$RC
+OUT=$C2
+confirm K75
+o2=$RC
+# the second proposal was made before the first was confirmed: it is built again on the store as it stands, and the program names the newer command
+cid=$(printf '%s\n' "$C2" | sed -n 's/^proposed \(p[0-9a-f]*\)$/\1/p' | head -n 1)
+has "topictree confirm $cid 'new record (kind: topic, slug: rope, related: wire, office)" && o2n=1
+ctext=$(printf '%s\n' "$OUT" | sed -n "/^topictree confirm $cid '/,/^Nothing written/p" | sed '$d' | sed -e "1s/^topictree confirm $cid '//" -e "\$s/'\$//")
+t K75 confirm "$cid" "$ctext"
+o3=$RC
+t K75 topic list
+has "rope" && has "[related: wire, office]" && [ "$o1" = 0 ] && [ "$o2" = 1 ] && [ "${o2n-}" = 1 ] && [ "$o3" = 0 ] && ok "S75m two proposals on an ask route, confirmed one after the other, keep both values: the second is built again on the store as it stands" || no "S75m ($o1 $o2 ${o2n-} $o3)"
+
+# a value the topic holds that a new record cannot hold is not dropped in silence
+mkdir -p "$W/W75/records/2026-11/11"
+printf -- '---\nid: 20261111-090000-vv-0001\ntime: 2026-11-11T09:00:00\nkind: topic\nhost: vv\nslug: cafe\nunder: home\nnames:\n  - café\n---\nA cafe.\n' >"$W/W75/records/2026-11/11/20261111-090000-vv-0001.md"
+cfg W75
+g W75 add records
+g W75 commit -q --no-verify -m "a topic with a name outside ASCII"
+h0=$(g W75 rev-parse HEAD)
+t W75 topic update cafe --add-names espresso
+[ "$RC" = 1 ] && has "holds characters outside ASCII" && has "Nothing written" && [ "$(g W75 rev-parse HEAD)" = "$h0" ] && ok "S75n a list that holds a value a new record cannot hold is refused, and nothing is written" || no "S75n ($RC)"
+

@@ -223,7 +223,7 @@ The router's admin page is under Network, DHCP.
 `topictree` 會替你做這些事（`topictree now <topic>`、`topictree topic list`、`topictree log <topic>`、`topictree find`）。沒有它時：
 
 - **順序**：「後來」指 `time` 較晚，其次是 id 較大。
-- **主題**：一筆 `topic` 紀錄建立一個主題（`slug`、`under`）。之後有相同 `slug` 的 `topic` 紀錄更新它，每個鍵取自最後一筆寫了它的紀錄。帶有 `from: <old>` 和 `op: rename` 或 `op: merge` 的紀錄，讓 `<old>` 停用：它的紀錄算在新的主題底下。合併的紀錄會在合併改變它們時，帶著兩個主題的其他名稱（`names`）和相關主題（`related`），因為每個鍵取自最後一筆寫了它的紀錄，否則留下來的主題會失去另一個的名稱和相關主題。
+- **主題**：一筆 `topic` 紀錄建立一個主題（`slug`、`under`）。之後有相同 `slug` 的 `topic` 紀錄更新它，每個鍵取自最後一筆寫了它的紀錄。帶有 `from: <old>` 和 `op: rename` 或 `op: merge` 的紀錄，讓 `<old>` 停用：它的紀錄算在新的主題底下。合併的紀錄會在合併改變它們時，帶著兩個主題的其他名稱（`names`）和相關主題（`related`），因為每個鍵取自最後一筆寫了它的紀錄，否則留下來的主題會失去另一個的名稱和相關主題。加入一個值的紀錄（`topictree topic update <topic> --add-related <t>` 或 `--add-names <n>`）會列出完整的清單：主題原有的值，再加上新的值。
 - **一個主題的紀錄和任務**：`git grep -l -E '^topic: <topic>$' -- records tasks`，每個先前的名稱都重複一次，再加上後來被 `refile` 搬到那裡的紀錄；`fix` 紀錄跟著它們的 `ref` 所指名的筆記。
 - **有效的決定**：一個決定持續有效，直到另一個決定在 `replaces` 裡指名它。帶有 `amends: <id>` 的決定補充那個決定，並隨它一起失效。如果兩個決定取代同一個決定，由使用者決定哪一個有效。
 - **未完成的任務**：狀態欄位是未完成狀態的任務頁。`parent` 把一個任務放在另一個任務底下。

@@ -3651,7 +3651,7 @@ cmdTaken:
      is there and is not topictree
      on the PATH is another program
 cmdTopic:
-    topictree topic add <slug> --under <node> | topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] | topictree topic rename|merge <from> <to>
+    topictree topic add <slug> --under <node> | topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--add-related <t>,…] [--add-names <n>,…] | topictree topic rename|merge <from> <to>
     usage: %s. Nothing written.
     list
     topictree topic 
@@ -3661,6 +3661,7 @@ cmdTopic:
     add
     update
      <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] <<'EOF' (one-line description) EOF
+     <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--add-related <t>,…] [--add-names <n>,…] <<'EOF' (one-line description) EOF
     '%s' is not a topic name: lowercase letters, digits and hyphens, with hyphens only between them, at most 60 characters, not a name Windows reserves. Nothing written.
     topic
     slug
@@ -3672,6 +3673,8 @@ cmdTopic:
     related
     --names
     names
+    --add-related
+    --add-names
     topictree topic add needs --under <node>: the topic's home, a value of the tree or another topic (topictree topic list prints the tree). Nothing written.
     topic description (one line)
     topic description
@@ -3679,7 +3682,6 @@ cmdTopic:
     topic '%s' exists; topictree topic update %s changes it. Nothing written.
     '%s' is an earlier name of the topic %s, and a name stays with the topic that had it; choose another name. Nothing written.
     note: '%s' is an earlier name of %s; the record names %s.
-    topictree topic update %s changes nothing as given: add --under, --also, --related, --names or --set, or a new one-line description on stdin. Nothing written.
     Added topic %s (%s)
     Updated topic %s (%s)
     rename
@@ -5774,6 +5776,14 @@ help:
      
 helpAbout:
     About
+helpAddName:
+    --add-names
+    <n>,…
+    Add to the list of other names for this topic.
+helpAddRel:
+    --add-related
+    <t>,…
+    Add to the list of related topics.
 helpAlso:
     --also
     <t>,…
@@ -6091,10 +6101,16 @@ helpTable:
     <top-level>,…
     Give a comma-separated list of other top-level tree values.
     topictree topic add seedlings --under garden <<'EOF'\nStarting and caring for seedlings.\nEOF
-    topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]
+    topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--add-related …] [--add-names …] [--set <key>=<value>]… [--test]
     Update a topic's place, other fields or description.
     Optional new one-line description.
     Replace the list of other top-level tree values. An empty value clears it.
+    --related
+    <t>,…
+    Replace the list of related topics. An empty value clears it.
+    --names
+    <n>,…
+    Replace the list of other names for this topic. An empty value clears it.
     Each option changes only its own key.
     topictree topic update seedlings --names 'plant starts' </dev/null
     topic rename|merge <from> <to> [--set <key>=<value>]… [--test]
@@ -7911,6 +7927,7 @@ nodeMarks:
       [no home]
       [also: 
       [names: 
+      [related: 
       [was: 
       [retired]
 nodeNamed:
@@ -10250,7 +10267,7 @@ recordKindText:
     topic
     slug, under; also, related, names; from and op on a rename or merge
     topictree topic add <slug> --under <node> [--also <top-level>,…] [--related <t>,…] [--names <n>,…]
-    topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…]
+    topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--add-related <t>,…] [--add-names <n>,…]
     topictree topic rename|merge <from> <to>
     change
     topic, page; op: removed when the page is removed
@@ -11882,6 +11899,13 @@ topKeys:
     author
     trailers
     host
+topicAddOptions:
+    --under <node>
+    --also <top-level>,…
+    --related <t>,…
+    --names <n>,…
+    --set <key>=<value>
+    --test
 topicKeys:
     under
     also
@@ -11897,6 +11921,8 @@ topicOptions:
     --also <top-level>,…
     --related <t>,…
     --names <n>,…
+    --add-related <t>,…
+    --add-names <n>,…
     --set <key>=<value>
     --test
 topicRoles:
@@ -11906,6 +11932,8 @@ topicRoles:
 topicSlugIn:
     /
     .md
+topicUpdateNothing:
+    topictree topic update %s changes nothing as given: add --under, --also, --related, --names, --add-related, --add-names or --set, or a new one-line description on stdin. Nothing written.
 topiclessKind:
     the kind '%[1]s' takes no topic (topic: none in topictree.yaml), so
 topictreeProgram:
@@ -13621,7 +13649,7 @@ Starting and caring for seedlings.
 EOF
 
 Usage
-  topictree topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]
+  topictree topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--add-related …] [--add-names …] [--set <key>=<value>]… [--test]
 
 Update a topic's place, other fields or description.
 Stdin: Optional new one-line description.
@@ -13629,8 +13657,10 @@ Stdin: Optional new one-line description.
 Options
   --under <node>                    Set the parent node in the topic tree.
   --also <top-level>,…              Replace the list of other top-level tree values. An empty value clears it.
-  --related <t>,…                   Give a comma-separated list of related topics.
-  --names <n>,…                     Give a comma-separated list of other names for this topic.
+  --related <t>,…                   Replace the list of related topics. An empty value clears it.
+  --names <n>,…                     Replace the list of other names for this topic. An empty value clears it.
+  --add-related <t>,…               Add to the list of related topics.
+  --add-names <n>,…                 Add to the list of other names for this topic.
   --set <key>=<value> (repeatable)  Set a declared field. Give <key>= to clear it.
   --test                            Mark the record as written only for testing.
 

@@ -52,6 +52,8 @@ var (
 	helpTree    = helpOption{Name: "--under", Value: "<node>", Explain: "Set the parent node in the topic tree."}
 	helpRelated = helpOption{Name: "--related", Value: "<t>,…", Explain: "Give a comma-separated list of related topics."}
 	helpNames   = helpOption{Name: "--names", Value: "<n>,…", Explain: "Give a comma-separated list of other names for this topic."}
+	helpAddRel  = helpOption{Name: "--add-related", Value: "<t>,…", Explain: "Add to the list of related topics."}
+	helpAddName = helpOption{Name: "--add-names", Value: "<n>,…", Explain: "Add to the list of other names for this topic."}
 	helpWT      = helpOption{Name: "-w|--worktree", Value: "<worktree>", Explain: "Select a TopicTree worktree by name."}
 )
 
@@ -277,13 +279,15 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree topic add seedlings --under garden <<'EOF'\nStarting and caring for seedlings.\nEOF"},
 	},
 	{
-		Forms: []string{"topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]"}, Group: helpWrite, Exit: exitWrite,
+		Forms: []string{"topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--add-related …] [--add-names …] [--set <key>=<value>]… [--test]"}, Group: helpWrite, Exit: exitWrite,
 		Summary: "Update a topic's place, other fields or description.",
 		Stdin:   "Optional new one-line description.",
 		Options: []helpOption{
 			helpTree,
 			{Name: "--also", Value: "<top-level>,…", Explain: "Replace the list of other top-level tree values. An empty value clears it."},
-			helpRelated, helpNames, helpSet, helpTest,
+			{Name: "--related", Value: "<t>,…", Explain: "Replace the list of related topics. An empty value clears it."},
+			{Name: "--names", Value: "<n>,…", Explain: "Replace the list of other names for this topic. An empty value clears it."},
+			helpAddRel, helpAddName, helpSet, helpTest,
 		},
 		Notes:    []string{"Each option changes only its own key."},
 		Examples: []string{"topictree topic update seedlings --names 'plant starts' </dev/null"},

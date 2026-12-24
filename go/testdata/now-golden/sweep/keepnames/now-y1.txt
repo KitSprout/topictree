@@ -1,5 +1,5 @@
 #### stdout
-y1  Has unreadable values.  [under storage]  [names: 檯燈, café]
+y1  Has unreadable values.  [under storage]  [names: 檯燈, café]  [related: ghost]
 
 Decisions in force: none
 

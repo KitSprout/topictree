@@ -1,5 +1,5 @@
 #### stdout
-badge-a  Related to a badge.  [under storage]
+badge-a  Related to a badge.  [under storage]  [related: bdg-77]
 
 Decisions in force: none
 
