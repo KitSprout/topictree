@@ -5,6 +5,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -1964,5 +1965,38 @@ func TestUpgradeBackupStopsOnAFolderInPlaceOfAFile(t *testing.T) {
 			}
 			b.unchanged(t)
 		})
+	}
+}
+
+// A store whose folder line ends in a slash had entries written for it that
+// name the wrong paths; the finishing run puts the right ones in.
+func TestFinishPutsRightEntriesForAFolderWithASlash(t *testing.T) {
+	claude := finishMachine(t, "0.14.1")
+	dir := finishStore(t, "work")
+	writeConfig(t, "[store \"work\"]\nfolder = "+dir+"/\n")
+	stdoutOf(t, "", func() { setupClaude("") })
+	// the settings file as the older program wrote it: the store's own
+	// entries built from the folder with its slash, and the shared ones
+	p, k, wt := rulePath(dir+"/"), rulePath(dir+"/.key"), rulePath(dir+"/.worktrees")
+	old := rulesFor("")
+	old.Allow = []string{"Bash(topictree *)", "Read(" + p + "/**)", "Edit(" + p + "/**)", "Read(" + wt + "/**)", "Edit(" + wt + "/**)"}
+	old.Deny = append([]string{"Read(" + k + "/**)", "Edit(" + k + "/**)", "Edit(" + p + "/.git/**)", "Edit(" + wt + "/*/.git)"}, sharedRules().Deny...)
+	old.Ask = sharedRules().Ask
+	b, err := json.Marshal(map[string]any{"permissions": map[string]any{"allow": old.Allow, "ask": old.Ask, "deny": old.Deny}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := filepath.Join(claude, "settings.json")
+	putTestFile(t, settings, string(b)+"\n")
+	if hasRules(settings, machineRules(dir)) {
+		t.Fatal("the entries of the older program already hold the right ones")
+	}
+	var code int
+	out := stdoutOf(t, "", func() { code = finishUpgrade() })
+	if code != 0 {
+		t.Fatalf("finish gave %d:\n%s", code, out)
+	}
+	if !hasRules(settings, machineRules(dir)) {
+		t.Errorf("the right entries are not all there:\n%s", out)
 	}
 }

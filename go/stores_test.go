@@ -78,7 +78,7 @@ func TestRegistryUnnamedIsMain(t *testing.T) {
 	isolateConfig(t)
 	writeConfig(t, "store_dir=/a\n")
 	stores, primary := registry()
-	if len(stores) != 1 || stores[0] != (storeEntry{"main", "/a"}) || primary != "" {
+	if len(stores) != 1 || stores[0] != (storeEntry{"main", filepath.Clean("/a")}) || primary != "" {
 		t.Errorf("registry() = %v, %q", stores, primary)
 	}
 	if storeName("") != "main" || storeName("work") != "work" {

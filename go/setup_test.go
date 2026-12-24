@@ -2,12 +2,12 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -822,9 +822,6 @@ func TestConversionNamesTheRollbacksCopy(t *testing.T) {
 // shared entries and the program's stay.
 func TestFolderLineHandWritten(t *testing.T) {
 	isolateConfig(t)
-	if runtime.GOOS == "windows" {
-		t.Skip("rooted paths here are not absolute on Windows")
-	}
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	keepCommandSelection(t)
 	t.Setenv(storeDirEnv, "")
@@ -845,6 +842,9 @@ func TestFolderLineHandWritten(t *testing.T) {
 	}
 	if len(stores) != 1 || stores[0].dir != filepath.Clean(store) {
 		t.Errorf("the registry holds %v, want the cleaned folder", stores)
+	}
+	if got := machineRules(store + "/"); !reflect.DeepEqual(got, clean) {
+		t.Errorf("machineRules with a slash at the end of its argument differs:\n%v\n%v", got, clean)
 	}
 
 	// One store whose folder is relative, given as the argument as setup
@@ -956,7 +956,19 @@ func TestFolderLineSlashThroughCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(sources), dir) || strings.Contains(string(sources), dir+"/") {
+	var recorded map[string]skillSourceRecord
+	if err := json.Unmarshal(sources, &recorded); err != nil {
+		t.Fatal(err)
+	}
+	named := false
+	for _, r := range recorded {
+		if r.Store == dir {
+			named = true
+		} else if r.Store != "" {
+			t.Errorf("the skills record names %q, want %q", r.Store, dir)
+		}
+	}
+	if !named {
 		t.Errorf("the skills record does not name the store without the slash:\n%s", sources)
 	}
 	if out, errOut, code := m.run("", nil, "deinit", "--store", "main"); code != 0 {
@@ -966,7 +978,7 @@ func TestFolderLineSlashThroughCommands(t *testing.T) {
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(left), "topictree") || strings.Contains(string(left), dir) {
+	if strings.Contains(string(left), "topictree") || strings.Contains(string(left), rulePath(dir)) {
 		t.Errorf("deinit left TopicTree's entries in settings.json:\n%s", left)
 	}
 }
