@@ -1762,7 +1762,7 @@ func TestRollbackSwapFailsConfigBackupUnreadable(t *testing.T) {
 	copyPath := filepath.Join(folder, filepath.Base(userconf.Path()))
 	if code != 1 || !strings.Contains(out, "the config file could not be put back (the backup could not be read: ") ||
 		strings.Count(out, missing) != 2 || // said once in the error, once in the first line
-		!strings.Contains(out, "the backup folder of this rollback, "+folder+", holds the config file from before the rollback as "+copyPath+": look at "+userconf.Path()+" before copying that over it") ||
+		!strings.Contains(out, "the backup folder "+folder+" holds the config file from before the rollback as "+copyPath+": look at "+userconf.Path()+" before copying that over it") ||
 		strings.Contains(out, "holds the file from before the rollback") || !strings.Contains(out, "may be in the 0.13 format") {
 		t.Errorf("upgrade gave %d %q", code, out)
 	}
@@ -1771,6 +1771,31 @@ func TestRollbackSwapFailsConfigBackupUnreadable(t *testing.T) {
 	}
 	if configText(t) == before {
 		t.Error("the config file was put back although its backup is missing")
+	}
+	b.unchanged(t)
+}
+
+// When the latest backup already holds the same files, a rollback reuses its
+// folder, and says that one holds the config file from before the rollback.
+func TestRollbackSwapFailsConfigBackupReused(t *testing.T) {
+	b, _, _ := rollbackBench(t, "0.14.1", "0.13.9")
+	before := configText(t)
+	folder, _, err := makeUpgradeBackup()
+	if err != nil || folder == "" {
+		t.Fatalf("backup %q %v", folder, err)
+	}
+	t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "config-backup-missing")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	copyPath := filepath.Join(folder, filepath.Base(userconf.Path()))
+	if got := backupFolders(backupParent()); len(got) != 1 {
+		t.Errorf("backup folders %v, want the one made before", got)
+	}
+	if code != 1 || !strings.Contains(out, "the backup folder "+folder+" holds the config file from before the rollback as "+copyPath+": look at ") ||
+		strings.Contains(out, "of this rollback") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	if kept, err := os.ReadFile(copyPath); err != nil || string(kept) != before {
+		t.Errorf("the copy in the backup folder is %q (%v), want %q", kept, err, before)
 	}
 	b.unchanged(t)
 }

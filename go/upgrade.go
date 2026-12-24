@@ -263,7 +263,7 @@ func (u upgradeRun) run() int {
 			case errors.Is(rerr, userconf.ErrBackupUnread):
 				copyOf := "the rollback made no backup folder, so no copy of the config file from before the rollback is known"
 				if backupDir != "" {
-					copyOf = fmt.Sprintf("the backup folder of this rollback, %s, holds the config file from before the rollback as %s", backupDir, filepath.Join(backupDir, filepath.Base(userconf.Path())))
+					copyOf = fmt.Sprintf("the backup folder %s holds the config file from before the rollback as %s", backupDir, filepath.Join(backupDir, filepath.Base(userconf.Path())))
 				}
 				die("the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s: look at %s before copying that over it.", err, program, rerr, copyOf, userconf.Path())
 			case rerr != nil:
