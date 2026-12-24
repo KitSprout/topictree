@@ -389,7 +389,7 @@ func cmdLog(args []string) {
 		rows = rows[older:]
 	}
 	if len(rows) == 0 {
-		say("No notes, progress, fixes or page check-ins for %s.", escapeDisplayWithTabs(node.Name))
+		say("No notes, fixes, page check-ins or task entries for %s.", escapeDisplayWithTabs(node.Name))
 	}
 	fields := make([][]string, len(rows))
 	for i, row := range rows {

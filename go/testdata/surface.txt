@@ -3328,7 +3328,7 @@ cmdLog:
     entry
     [its closing entry]
     task 
-    No notes, progress, fixes or page check-ins for %s.
+    No notes, fixes, page check-ins or task entries for %s.
         
     \n
     %d older not shown: topictree log %s --all
