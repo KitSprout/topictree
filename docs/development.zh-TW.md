@@ -103,13 +103,13 @@ macOS workflow（`macos.yml`）在推送到 `main` 時和手動觸發時（Actio
    在發布用的 pull request 中，更新英文和繁體中文產品頁的文字，以反映這次 Release 的新增或變更，且只描述該 Release 實際提供的內容。
 2. 打標籤之前，確認 `main` 上合併後的 commit 其 CI、govulncheck workflow 和 macOS workflow 都是綠的，且該處的 `go/main.go` 就是這個版本號。接著由擁有者從 `main` 發布 GitHub Release，標籤是 `v` 加上該版本號，並標為 pre-release。Release 說明依下方的[Release 說明](#release-說明)撰寫，其中也規定了要告訴使用者的權限項目、skill 和 `template/` 變更。設定時會以已知且已儲存的基底為準回報範本變更，複製過的政策會繼續生效，直到資料庫擁有者檢查並編輯它。
 3. 發布 Release（pre-release 也一樣）會啟動兩個 workflow。release workflow 會檢查標籤、建置五個執行檔、檢查各自內含的原始碼校驗和，並檢查 Linux 執行檔回報的是標籤的版本號。這個階段若失敗，會在上傳前停止。`gh release upload --clobber` 會先刪除要替換的資產，且沒有回復機制，因此上傳失敗可能造成資產缺漏或不一致。驗證（第 5 步）發現上傳失敗後資產缺漏或與 `SHA256SUMS` 不符時，擁有者對同一個標籤重跑 release workflow 以替換整組資產，再重新下載並驗證。標籤與 `go/main.go` 的版本號不符，或建置失敗，重跑不能解決：標籤不能移動，所以要修正原因並發布新版本。
-4. Pages workflow 簽出 Release 標籤，並以 Python 3 建置其中的 `site/`。英文版發布到 `index.html`，繁體中文版發布到 `zh-TW/index.html`，兩頁共用資產。標籤中的 `install.sh` 發布到 `https://kitsprout.github.io/topictree/install.sh`，所以在 Release 還是 pre-release 時，新的產品頁和安裝程式就已上線。手動執行時，這個 workflow 建置的是 repo 的最新 Release；新的 Release 還是 pre-release 時，那仍是前一個 Release，會把它的產品頁和安裝程式放回去。若發布時的那次 Pages 執行失敗，請重跑那次失敗的執行（它建置的是當初啟動它的標籤），不要手動啟動 workflow。從 Release 資產安裝執行檔後，`install.sh` 會嘗試用 `topictree setup claude --skills` 只更新 skill，需要一個資料庫和已存在的 Claude Code 設定資料夾。更新失敗時，安裝腳本會回報、保留執行檔，並以成功狀態結束。設定過程可能保留受保護的 skill，包括來自較新版本的 skill。若更新失敗，請解決回報的問題後重試 `topictree setup claude --skills`。以其他方式升級後，用 `topictree status` 檢查 skill 是否有差異，再執行同一個指令更新 skill。
+4. Pages workflow 簽出 Release 標籤，並以 Python 3 建置其中的 `site/`。英文版發布到 `index.html`，繁體中文版發布到 `zh-TW/index.html`，兩頁共用資產。標籤中的 `install.sh` 發布到 `https://kitsprout.github.io/topictree/install.sh`，所以在 Release 還是 pre-release 時，新的產品頁和安裝程式就已上線。手動執行時，這個 workflow 建置的是 repo 的最新 Release；新的 Release 還是 pre-release 時，那仍是前一個 Release，會把它的產品頁和安裝程式放回去。若發布時的那次 Pages 執行失敗，請重跑那次失敗的執行（它建置的是當初啟動它的標籤），不要手動啟動 workflow。
 5. Release 還是 pre-release 時，安裝程式的預設（`releases/latest/download`）和 `topictree upgrade`（讀 `releases/latest` 的轉址）仍然提供前一個 Release，因為兩者讀的都是 repo 的最新 Release，而 GitHub 不會讓它指向 pre-release。擁有者要檢查這一點（`https://github.com/KitSprout/topictree/releases/latest` 仍是前一個 Release），再檢查新的 Release：
    - 兩個 workflow 都成功；
    - 資產：下載到空資料夾，五個預期的執行檔齊全且都列在 `SHA256SUMS` 中，在該處 `sha256sum -c SHA256SUMS` 通過，且其中一個執行檔的 `version` 回報新版本號；
    - 在乾淨的容器中，用 Pages 上的安裝程式加 `--version v<new>` 安裝它；
-   - 在容器中，從標成較舊版本的建置執行 `topictree upgrade --version <new>`：用標籤的原始碼，`cd go && go build -mod=vendor -ldflags "-X main.version=<older>" -o <file> .`（`go/main.go` 的 `version` 是連結器可以設定的字串變數；`build.sh` 不會設它，而較舊的 Release 可能沒有 `upgrade` 可以當起點）。
-6. 接著由擁有者編輯該 Release，取消 pre-release 標記並標為最新（這不會再次啟動任何 workflow），然後檢查：從標成較舊版本的建置執行 `topictree upgrade --check`，以及不加 `--version` 的安裝程式，現在都提供這個版本；兩種語言的產品頁都能載入且連結可用；README 和 repo 的 About 都連到產品頁。
+   - 在容器中，用前一個 Release 自己的資產：執行 `topictree upgrade --version <new>`，再用 `--version <previous>` 回退。這涵蓋前一個 Release 自己的檢查、下載和替換（在 Linux 上），不涵蓋 macOS 或 Windows。
+6. 接著由擁有者編輯該 Release，取消 pre-release 標記並標為最新（這不會再次啟動任何 workflow），然後檢查：從前一個 Release 的程式執行 `topictree upgrade --check`，以及不加 `--version` 的安裝程式，現在都提供這個版本；兩種語言的產品頁都能載入且連結可用；README 和 repo 的 About 都連到產品頁。
 
 ### Release 說明
 
