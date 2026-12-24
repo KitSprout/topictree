@@ -714,11 +714,11 @@ func putSkill(root string, p *skillPlan, files map[string][]byte, old skillSourc
 		local, err = keepLocalSkillFiles(backup, fresh, dir, managed, state.legacyFiles(name), files)
 	}
 	if err == nil {
-		err = os.Rename(fresh, dir)
+		err = atomicfile.Rename(fresh, dir)
 	}
 	if err != nil {
 		if state.exists {
-			if restore := os.Rename(backup, dir); restore != nil {
+			if restore := atomicfile.Rename(backup, dir); restore != nil {
 				keep = true
 				return nil, fmt.Errorf("%w; the previous skill is in %s: %v", err, backup, restore)
 			}

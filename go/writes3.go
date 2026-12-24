@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"topictree/internal/atomicfile"
 	"topictree/internal/gitrun"
 
 	"go.yaml.in/yaml/v3"
@@ -905,7 +906,7 @@ func (h *heldIndex3) install(paths []string) {
 	why := ""
 	if _, err := os.Stat(h.work); err != nil {
 		why = "its copy is gone" // a hook took it: the index stays as it was
-	} else if err := os.Rename(h.work, h.index); err != nil {
+	} else if err := atomicfile.Rename(h.work, h.index); err != nil {
 		_ = os.Remove(h.work)
 		why = err.Error()
 	}

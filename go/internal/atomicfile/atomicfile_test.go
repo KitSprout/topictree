@@ -1,10 +1,13 @@
 package atomicfile
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 )
 
 func TestWriteReplacesAndSetsMode(t *testing.T) {
@@ -76,5 +79,100 @@ func TestWriteDurableModeBeforeSync(t *testing.T) {
 	}
 	if at != 0o640 {
 		t.Errorf("mode at the sync %v, want 0640", at)
+	}
+}
+
+// withRetryHooks sets the system name and the pause for a test, with no real
+// sleeping, and returns the pauses taken.
+func withRetryHooks(t *testing.T, system string) *[]time.Duration {
+	t.Helper()
+	oldOS, oldPause := retryOS, retryPause
+	var pauses []time.Duration
+	retryOS = system
+	retryPause = func(d time.Duration) { pauses = append(pauses, d) }
+	t.Cleanup(func() { retryOS, retryPause = oldOS, oldPause })
+	return &pauses
+}
+
+func TestRetryWindowsSucceedsAfterTwoFailures(t *testing.T) {
+	pauses := withRetryHooks(t, "windows")
+	calls := 0
+	err := Retry(func() error {
+		calls++
+		if calls <= 2 {
+			return errors.New("held")
+		}
+		return nil
+	})
+	if err != nil || calls != 3 {
+		t.Fatalf("err %v after %d calls", err, calls)
+	}
+	if len(*pauses) != 2 || (*pauses)[0] != 100*time.Millisecond {
+		t.Errorf("pauses %v", *pauses)
+	}
+}
+
+func TestRetryWindowsGivesLastErrorAfterFive(t *testing.T) {
+	withRetryHooks(t, "windows")
+	calls := 0
+	var last error
+	err := Retry(func() error {
+		calls++
+		last = fmt.Errorf("try %d", calls)
+		return last
+	})
+	if calls != 5 || err != last {
+		t.Fatalf("err %v (want %v) after %d calls", err, last, calls)
+	}
+}
+
+func TestRetryElsewhereTriesOnce(t *testing.T) {
+	pauses := withRetryHooks(t, "linux")
+	calls := 0
+	want := errors.New("no")
+	if err := Retry(func() error { calls++; return want }); err != want || calls != 1 {
+		t.Fatalf("err %v after %d calls", err, calls)
+	}
+	if len(*pauses) != 0 {
+		t.Errorf("paused %v", *pauses)
+	}
+}
+
+func TestRenameMovesAndKeepsPathError(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	os.WriteFile(a, []byte("x"), 0o644)
+	if err := Rename(a, b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(b); err != nil {
+		t.Error(err)
+	}
+	withRetryHooks(t, "linux")
+	err := Rename(filepath.Join(dir, "missing"), b)
+	var pe *os.LinkError
+	if !errors.As(err, &pe) {
+		t.Errorf("want a link error, got %T %v", err, err)
+	}
+}
+
+func TestWriteRetriesRenameOnWindows(t *testing.T) {
+	withRetryHooks(t, "windows")
+	p := filepath.Join(t.TempDir(), "f")
+	calls := 0
+	old := osRename
+	osRename = func(from, to string) error {
+		calls++
+		if calls < 3 {
+			return errors.New("held")
+		}
+		return old(from, to)
+	}
+	t.Cleanup(func() { osRename = old })
+	if err := Write(p, []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); string(b) != "new" || calls != 3 {
+		t.Errorf("content %q after %d renames", b, calls)
 	}
 }

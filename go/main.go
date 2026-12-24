@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 	"topictree/internal/gitrun"
 	"topictree/internal/userconf"
 )
@@ -1232,7 +1233,7 @@ func placeClone(parent, temp, given string) string {
 	if _, err := os.Lstat(final); err == nil {
 		die("%s is there already, and topictree init does not put a store over it; to use that folder, or another, name it with --dir <folder>. Nothing changed.", final)
 	}
-	if err := os.Rename(temp, final); err != nil {
+	if err := atomicfile.Rename(temp, final); err != nil {
 		die("cannot rename the clone to %s: %v. Nothing changed.", final, err)
 	}
 	return final

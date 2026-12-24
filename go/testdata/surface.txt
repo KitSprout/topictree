@@ -2124,6 +2124,8 @@ assistantText:
     /
 atAssistantDomain:
     @
+atomicfile.Retry:
+    windows
 atomicfile.SyncDir:
     windows
 atomicfile.write:
@@ -10279,8 +10281,6 @@ removedHistory:
     merge-base
     --is-ancestor
     it carries history that was removed from the configured branch (commit %s is no longer on it); make the branch again from the configured branch as it is now
-renameBackup:
-    windows
 renameLine:
     <name>
     now names it 
@@ -12911,7 +12911,7 @@ wtNameOK:
     dev
 
 == format 2 sources: imports
-backup.go: crypto/sha256 errors fmt io io/fs os path/filepath regexp runtime slices strings time topictree/internal/userconf
+backup.go: crypto/sha256 errors fmt io io/fs os path/filepath regexp slices strings time topictree/internal/atomicfile topictree/internal/userconf
 batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 catalog.go: sort strings
 chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings topictree/internal/gitrun topictree/internal/userconf
@@ -12937,7 +12937,7 @@ commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath
 internal/userconf/format.go: fmt path/filepath regexp sort strconv strings
 internal/userconf/io.go: errors fmt os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
-internal/atomicfile/atomicfile.go: os path/filepath runtime
+internal/atomicfile/atomicfile.go: os path/filepath runtime time
 internal/gitrun/gitrun.go: bytes context errors fmt os os/exec runtime strconv strings time unicode/utf8
 help.go: fmt slices strings unicode/utf8
 hooks.go: fmt os path/filepath runtime sort strings topictree/internal/atomicfile
@@ -12948,7 +12948,7 @@ internal/calllog/open_unix.go: errors fmt os syscall
 internal/calllog/open_windows.go: os syscall
 internal/upgrade/upgrade.go: bytes context crypto/sha256 crypto/tls encoding/hex errors fmt io net net/http net/url os path/filepath regexp sort strings time
 internal/upgrade/swap_unix.go: fmt os path/filepath topictree/internal/atomicfile
-internal/upgrade/swap_windows.go: fmt os path/filepath time topictree/internal/atomicfile
+internal/upgrade/swap_windows.go: fmt os path/filepath topictree/internal/atomicfile
 internal/upgrade/hooks_upgradetest.go: os
 upgrade.go: bufio context crypto/rand crypto/subtle encoding/hex errors fmt io io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
 upgradecheck.go: errors fmt io/fs os path/filepath strings
@@ -12970,7 +12970,7 @@ linkcheck.go: fmt io/fs net/url os path path/filepath regexp sort strings
 lists.go: sort strconv strings
 listwrite.go: errors fmt io io/fs os path path/filepath sort strings topictree/internal/atomicfile topictree/internal/gitrun
 lookups.go: sort strconv strings unicode
-main.go: fmt io os os/exec path/filepath runtime strconv strings time topictree/internal/gitrun topictree/internal/userconf
+main.go: fmt io os os/exec path/filepath runtime strconv strings time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
 modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strings
 names.go: regexp strings
 pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp slices sort strconv strings unicode/utf8
@@ -13012,7 +13012,7 @@ term_windows.go: golang.org/x/sys/windows os
 totals.go: fmt io math/big sort strconv strings time
 treecheck.go: fmt regexp sort strings topictree/internal/gitrun
 write.go: fmt golang.org/x/text/unicode/norm os path/filepath sort strings time
-writes3.go: fmt go.yaml.in/yaml/v3 os os/signal path/filepath sort strings sync syscall topictree/internal/gitrun
+writes3.go: fmt go.yaml.in/yaml/v3 os os/signal path/filepath sort strings sync syscall topictree/internal/atomicfile topictree/internal/gitrun
 
 == topictree.yaml: keys by place
 (top): owners format timezone language name rules commands skills skill reminders remove_records about lists tree detail fields kinds kind_key todo states paths operations default_route refuse sync author trailers host

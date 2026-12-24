@@ -9,10 +9,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 	"topictree/internal/userconf"
 )
 
@@ -328,7 +328,7 @@ func backupRunAt(parent string, rotate bool, now func() time.Time) (r backupResu
 		}
 	}
 	final := filepath.Join(parent, name)
-	if err := renameBackup(partial, final); err != nil {
+	if err := atomicfile.Rename(partial, final); err != nil {
 		_ = os.RemoveAll(partial)
 		return r, err
 	}
@@ -361,18 +361,6 @@ func backupRunAt(parent string, rotate bool, now func() time.Time) (r backupResu
 		}
 	}
 	return r, nil
-}
-
-// renameBackup moves the finished copy to its name. On Windows a virus
-// scanner or the search indexer can hold a file just written for a moment,
-// which fails the rename; it is tried up to 5 times there, 100 ms apart.
-func renameBackup(from, to string) error {
-	err := os.Rename(from, to)
-	for try := 2; err != nil && runtime.GOOS == "windows" && try <= 5; try++ {
-		time.Sleep(100 * time.Millisecond)
-		err = os.Rename(from, to)
-	}
-	return err
 }
 
 // insideGitWorkTree says whether p, or a folder above it, holds a .git, as
