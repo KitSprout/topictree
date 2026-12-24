@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -780,5 +781,56 @@ func TestBackupNamePatternMatchesOnlyWhatIsMade(t *testing.T) {
 		if got := backupNamePattern.MatchString(n); got != want {
 			t.Errorf("%s: matches %v, want %v", n, got, want)
 		}
+	}
+}
+
+// A path of the three files that is there and is no file stops the backup
+// with an error cmdBackup can tell, and no dated folder is made.
+func TestBackupFolderInPlaceOfAFileFails(t *testing.T) {
+	for _, name := range []string{"config", "chat.yaml", "commands.yaml"} {
+		t.Run(name, func(t *testing.T) {
+			conf, _ := backupMachine(t)
+			p := filepath.Join(conf, name)
+			if name == "config" {
+				p = userconf.Path()
+			}
+			if err := os.Remove(p); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(p, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			_, _, err := makeBackup(backupParent(), true)
+			var nf *notAFileError
+			if !errors.As(err, &nf) || err.Error() != p+" is not a file" {
+				t.Fatalf("err %v, want %q", err, p+" is not a file")
+			}
+			if n := len(backupFolders(backupParent())); n != 0 {
+				t.Errorf("%d backups made", n)
+			}
+			out, code := runCaptured(t, func() { cmdBackup(nil) })
+			if code != 1 || !strings.Contains(out, "could not back up: "+p+" is not a file. Nothing backed up.") {
+				t.Errorf("backup gave %d %q", code, out)
+			}
+		})
+	}
+}
+
+// Another error of backup does not get the ending of the one for a path that
+// is no file.
+func TestBackupOtherErrorHasNoNothingBackedUpEnding(t *testing.T) {
+	skipOnWindows(t, "directory permissions")
+	_, skills := backupMachine(t)
+	if err := os.Chmod(skills, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(skills, 0o755) })
+	if f, err := os.Open(skills); err == nil {
+		f.Close()
+		t.Skip("permissions are not enforced here")
+	}
+	out, code := runCaptured(t, func() { cmdBackup(nil) })
+	if code != 1 || strings.Contains(out, "Nothing backed up.") || !strings.Contains(out, "could not back up: ") {
+		t.Errorf("backup gave %d %q", code, out)
 	}
 }

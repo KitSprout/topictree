@@ -1934,3 +1934,35 @@ func TestRollbackRenewsLeftOutShortCommand(t *testing.T) {
 		}
 	}
 }
+
+// A path of chat.yaml, commands.yaml or the config file that is there and is
+// no file stops upgrade --backup and a rollback before the swap, with the
+// program unchanged and the upgrade's own ending.
+func TestUpgradeBackupStopsOnAFolderInPlaceOfAFile(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"rollback", []string{"--version", "0.13.9"}},
+		{"backup", []string{"--version", "0.14.2", "--backup"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, _, _ := rollbackBench(t, "0.14.1", "0.13.9", "0.14.2")
+			chat := filepath.Join(userconf.Dir(), "chat.yaml")
+			if err := os.Mkdir(chat, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			out, _, code, _ := upgradeCall(t, "upgrade", tc.args...)
+			if code != 1 || !strings.Contains(out, "could not back up: "+chat+" is not a file. The program is unchanged.") {
+				t.Errorf("upgrade gave %d %q", code, out)
+			}
+			if strings.Contains(out, "Nothing backed up.") {
+				t.Errorf("the ending of backup is in upgrade's message: %q", out)
+			}
+			if n := len(backupFolders(backupParent())); n != 0 {
+				t.Errorf("%d backups made", n)
+			}
+			b.unchanged(t)
+		})
+	}
+}

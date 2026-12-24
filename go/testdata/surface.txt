@@ -2963,6 +2963,7 @@ cmdBackup:
     %s is inside a git work tree: machine settings must not go into a repository. Choose another folder. Nothing backed up.
     usage: %s
     the system names no user config folder (HOME, or on Windows %%AppData%%, is not set); name a folder with --dir. Nothing backed up.
+    could not back up: %v. Nothing backed up.
     could not back up: %v
     Left out %s: a link is not followed.
     There are no TopicTree files on this machine to back up; none made.
@@ -7843,6 +7844,8 @@ normalizeText:
     \r
 normalizedNote:
      (the file is also normalized: line endings, a byte order mark or NFC)
+notAFileError.Error:
+     is not a file
 notFormat3Text:
      has no format: 3; this TopicTree reads format 3 only (a store is converted outside it).
 notSetUp:

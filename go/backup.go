@@ -57,9 +57,16 @@ func backupParent() string {
 // backupItem is one file to copy: its path inside the backup and where it is now.
 type backupItem struct{ rel, src string }
 
+// notAFileError is the error for a path of the config file, chat.yaml or
+// commands.yaml that is there and is no regular file (a folder, a pipe), after
+// links are followed: cmdBackup tells it from the others.
+type notAFileError struct{ path string }
+
+func (e *notAFileError) Error() string { return e.path + " is not a file" }
+
 // backupPlan lists what a backup holds and the links it leaves out. A skill
-// folder that cannot be read is an error naming it: a backup leaves out links
-// only, never part of a folder.
+// folder that cannot be read, and a path of the three files that is there and
+// is no file, are errors naming it.
 func backupPlan() (items []backupItem, notes []string, err error) {
 	files := []string{userconf.Path()}
 	if p, err := chatConfigPath(); err == nil {
@@ -79,9 +86,10 @@ func backupPlan() (items []backupItem, notes []string, err error) {
 			}
 			return nil, nil, fmt.Errorf("a TopicTree file cannot be read: %w", err)
 		}
-		if fi.Mode().IsRegular() {
-			items = append(items, backupItem{filepath.Base(p), p})
+		if !fi.Mode().IsRegular() {
+			return nil, nil, &notAFileError{p}
 		}
+		items = append(items, backupItem{filepath.Base(p), p})
 	}
 	cd := claudeDir()
 	if cd == "" {
@@ -454,6 +462,10 @@ func cmdBackup(args []string) {
 	}
 	r, err := backupRun(parent, rotate)
 	if err != nil {
+		var nf *notAFileError
+		if errors.As(err, &nf) {
+			die("could not back up: %v. Nothing backed up.", err)
+		}
 		die("could not back up: %v", err)
 	}
 	for _, n := range r.notes {
