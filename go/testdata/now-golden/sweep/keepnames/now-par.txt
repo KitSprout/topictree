@@ -1,0 +1,15 @@
+#### stdout
+par  A parent.  [under storage]  [also: network, media]
+
+Decisions in force: none
+
+Open tasks: none
+
+Pages to review: none
+
+(say)
+#### stderr
+7 format problems in 4 files; topictree check lists them.
+#### say
+Page none yet: write <store>/pages/par.md in the shape topictree help checkin shows, then run topictree checkin pages/par.md --why '<one line>'.
+#### exit 0

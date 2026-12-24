@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"reflect"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -318,28 +317,24 @@ func cmdTopic(args []string) {
 				}
 				to = nt.Name
 				d.one["slug"] = to
-				kept := mergeKeeps(sto.Cat.indexed().topicTree(), nt, nf)
-				given := map[string][]string{"names": d.many["names"], "related": d.many["related"]} // what --set gave
-				for _, c := range []struct {
-					key       string
-					now, kept []string
-				}{{"names", nt.state.Names, kept.names}, {"related", nt.state.Related, kept.related}} {
-					delete(d.many, c.key)
-					if contains(d.clear, c.key) {
-						continue
-					}
-					switch vals := once(append(append([]string{}, given[c.key]...), c.kept...)); {
-					case len(vals) > 0 && !reflect.DeepEqual(vals, c.now):
-						d.many[c.key] = vals
-					case len(vals) == 0 && len(c.now) > 0:
-						d.clear = append(d.clear, c.key)
-					}
+				kept := mergeKeeps(sto.Cat.indexed().topicTree(), nt, nf, passes(sto.Settings))
+				if len(kept.names) > 0 {
+					d.many["names"] = kept.names
+				}
+				if len(kept.related) > 0 {
+					d.many["related"] = kept.related
+				}
+				if kept.clearRelated {
+					d.clear = append(d.clear, "related")
+				}
+				if kept.left {
+					mergeNotes = append(mergeNotes, fmt.Sprintf("note: some of %s's other names or related topics are not kept: a new record cannot hold them, or cannot hold what %s has.", from, to))
 				}
 				if len(kept.also) > 0 {
 					note := mergeAlsoNote(from, to, nt.state.Also, kept.also)
-					mergeNotes = []string{note}
-					gateNotes = append(gateNotes, note)
+					mergeNotes = append(mergeNotes, note)
 				}
+				gateNotes = append(gateNotes, mergeNotes...)
 			}
 			if sto.Settings.Pages == "" {
 				return // a format-3 store that gives no topic-pages folder
@@ -502,43 +497,97 @@ func allowKinds(v string) []string {
 	return out
 }
 
-// mergeKept is what a merge keeps of the topic that goes: the values its
-// record writes for the topic that stays, and the top-level values the
-// merged topic had in also: that the other lacks.
+// mergeKept is what a merge changes in the topic that stays: the values its
+// record writes (names and related whole, the key as it will stand), whether
+// related is cleared, whether a value of the merged topic was left out, and
+// the top-level values the merged topic had in also: that the other lacks.
 type mergeKept struct {
 	names, related, also []string
+	clearRelated, left   bool
 }
 
-// mergeKeeps gathers what the merge of nf into nt keeps, so that no name the
-// merged topic answered to is lost: the other names and the related topics of
-// both, each once. In names: only the name of the topic that stays is left out;
-// the merged topic's own name stays where either topic's names: already holds
-// it, so that find still finds it, and is not added where neither does. In
-// related: neither topic is named, and a value that is not in the tree is left
-// out, as is a name the reader would report, so that the record is read as
-// cleanly as the ones it carries from.
-func mergeKeeps(tree *topicTree, nt, nf *TreeNode) (k mergeKept) {
+// mergeKeeps gathers what the merge of nf into nt adds to nt, so that the other
+// names and the related topics of the merged topic are not lost. A key of nt
+// is touched only when the merge changes it for a reason: the merged topic has
+// a value that nt lacks, or related: names one of the two topics. names: is
+// never cleared and leaves out only the name of nt; related: names neither
+// topic. A value can be carried when a new record can hold it (names: ASCII,
+// no link, no personal data or secret by the store's patterns, as pass lets
+// through; related: a node of the tree); what cannot is left out, and where nt
+// itself holds a value that cannot be carried the key is left as it is. left
+// says that a value of nf, which nt lacks, was left out.
+func mergeKeeps(tree *topicTree, nt, nf *TreeNode, pass map[string]bool) (k mergeKept) {
 	if nt.state == nil || nf.state == nil {
 		return k
 	}
-	for _, x := range append(append([]string{}, nt.state.Names...), nf.state.Names...) {
-		if x != nt.Name && asciiText(x) && !contains(k.names, x) {
-			k.names = append(k.names, x)
+	carry := func(x string) bool {
+		return asciiText(x) && !strings.Contains(x, "[[") && !strings.Contains(x, "](") && lineKind("  - "+yamlScalar(x), pass) == ""
+	}
+	// names:
+	have := nt.state.Names
+	var add []string
+	for _, x := range nf.state.Names {
+		if x == nt.Name || contains(have, x) || contains(add, x) {
+			continue
+		}
+		if carry(x) {
+			add = append(add, x)
+		} else {
+			k.left = true
 		}
 	}
-	for _, x := range append(append([]string{}, nt.state.Related...), nf.state.Related...) {
-		if n := tree.resolve(x); n != nil && n != nt && n != nf && !strings.Contains(x, "[[") && !contains(k.related, n.Name) {
-			k.related = append(k.related, n.Name)
+	if len(add) > 0 {
+		clean := true
+		for _, x := range have {
+			clean = clean && carry(x)
+		}
+		if clean {
+			k.names = append(append([]string{}, have...), add...)
+		} else {
+			k.left = true
 		}
 	}
-	// The top level the topic that stays hangs under once the merge is done:
-	// the other topic's, when it hangs below the one that goes.
+	// related:
+	var stay, plus []string
+	taken, clean := false, true
+	for _, x := range nt.state.Related {
+		switch n := tree.resolve(x); {
+		case n == nil:
+			clean = false
+		case n == nt || n == nf:
+			taken = true
+		default:
+			stay = append(stay, x)
+		}
+	}
+	for _, x := range nf.state.Related {
+		switch n := tree.resolve(x); {
+		case n == nil:
+			k.left = k.left || !contains(nt.state.Related, x)
+		case n == nt || n == nf || contains(nt.state.Related, n.Name) || contains(plus, n.Name):
+		default:
+			plus = append(plus, n.Name)
+		}
+	}
+	switch {
+	case !clean:
+		k.left = k.left || len(plus) > 0
+	case len(plus) > 0 || taken:
+		if rel := append(stay, plus...); len(rel) == 0 {
+			k.clearRelated = true
+		} else {
+			k.related = rel
+		}
+	}
+	// also: the top level the topic that stays hangs under once the merge is
+	// done is the other topic's, when it hangs below the one that goes. A
+	// retired value is not offered: a command that gives it is refused.
 	top := levelValue(nt, 1)
 	if under(nt, nf) {
 		top = levelValue(nf, 1)
 	}
 	for _, a := range nf.state.Also {
-		if !contains(nt.state.Also, a) && (top == nil || top.Name != a) {
+		if n := tree.resolve(a); !contains(nt.state.Also, a) && (top == nil || top.Name != a) && (n == nil || !n.Retired) {
 			k.also = append(k.also, a)
 		}
 	}

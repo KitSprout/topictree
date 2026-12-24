@@ -3695,6 +3695,7 @@ cmdTopic:
     '%s' is this topic's name already. Nothing written.
     topic '%s' exists; choose a new name, or put %s into it: topictree topic merge %s %s. Nothing written.
     a topic cannot be merged into itself. Nothing written.
+    note: some of %s's other names or related topics are not kept: a new record cannot hold them, or cannot hold what %s has.
     .md
     %v. Nothing written.
     status
@@ -7763,6 +7764,8 @@ mergeConfirms:
     delete
 mergeKeeps:
     [[
+    ](
+      - 
 mergeTree:
     merge-tree
     --write-tree
@@ -13064,7 +13067,7 @@ cmdread.go: errors fmt io os regexp sort strconv strings
 cmdrun.go: errors fmt maps os os/exec os/signal path/filepath runtime slices strconv strings syscall
 callfacts.go: encoding/json errors fmt os os/exec path/filepath regexp strings sync time topictree/internal/calllog topictree/internal/gitrun topictree/internal/userconf
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
-cmdwrite.go: fmt golang.org/x/text/unicode/norm io os reflect strings
+cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
 commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/gitrun topictree/internal/userconf
 debuglog.go: crypto/rand encoding/hex encoding/json errors fmt os path/filepath regexp runtime slices strconv strings sync time topictree/internal/calllog unicode/utf8
 upgradeprop.go: crypto/rand encoding/hex errors fmt io io/fs os path/filepath regexp runtime sort strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf unicode
