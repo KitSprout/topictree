@@ -458,7 +458,7 @@ func planInit(dir string, withDir bool, yamlName string, nameRead, primary, fres
 	}
 	if !withDir && p.rename == "" {
 		if primary && !isSaved(name, dir) {
-			die("--primary makes a store this machine has saved the primary store, and store %s is not saved here; run topictree init --dir %s --host <name> --primary.%s", name, dir, left)
+			die("--primary makes a store this machine has saved the primary store, and store %s is not saved here; run topictree init --dir %s --host <name> --primary.%s", name, shellWords([]string{dir}), left)
 		}
 		return p
 	}

@@ -665,7 +665,7 @@ func pageReminder(d *draft) {
 	}
 	for _, t := range append([]string{d.one["topic"]}, d.many["also"]...) {
 		if p := pages + t + ".md"; t != "" && slugOK(t) && exists(p) && plainFile(p) == nil {
-			say("Reminder: %s exists; if this record changes what it says, edit it and run topictree checkin %s --why '<one line>'.", p, p)
+			say("Reminder: %s exists; if this record changes what it says, edit it and run topictree checkin %s --why '<one line>'.", p, shellWords([]string{p}))
 		}
 	}
 }

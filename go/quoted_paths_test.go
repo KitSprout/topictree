@@ -151,3 +151,11 @@ func TestPrintedPRRepairsQuoteTheFolder(t *testing.T) {
 	m.git("-C", dir, "config", "remote.origin.pushurl", "http://gitlab.example.com:8929/other.git")
 	check(`git -C (.*) config --unset`)
 }
+
+func TestQuotedFolderKeepsPlainFoldersAsTheyAre(t *testing.T) {
+	for in, want := range map[string]string{"": "", "pages/": "pages/", "my pages/": "'my pages/'", "it's/": `'it'\''s/'`} {
+		if got := quotedFolder(in); got != want {
+			t.Errorf("quotedFolder(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

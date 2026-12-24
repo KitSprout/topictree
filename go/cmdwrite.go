@@ -185,7 +185,7 @@ func openTopic(sto *Store, name string) *TreeNode {
 		fieldValue(sto, name)
 		noTopic(name)
 	case n.Closed:
-		die("'%s' is a value of the tree's list, %s, not an open topic: its line changes by an edit of that file checked in with topictree checkin %s, which the user confirms, or in a worktree (topictree worktree add <name>), which the user's merge of the pull request confirms, or by the user's own edit. Nothing written.", n.Name, sto.Lists.Tree.Path, sto.Lists.Tree.Path)
+		die("'%s' is a value of the tree's list, %s, not an open topic: its line changes by an edit of that file checked in with topictree checkin %s, which the user confirms, or in a worktree (topictree worktree add <name>), which the user's merge of the pull request confirms, or by the user's own edit. Nothing written.", n.Name, sto.Lists.Tree.Path, shellWords([]string{sto.Lists.Tree.Path}))
 	}
 	return n
 }
@@ -202,7 +202,7 @@ func fieldValue(sto *Store, name string) {
 			lf = sto.Lists.Owner
 		}
 		if lf != nil && lf.Lookup(name) != nil {
-			die("'%s' is a value of the field list %s (%s), not a topic: topictree value add %s <value> adds a value there, and any other change of that list is an edit of it checked in with topictree checkin %s, which the user confirms (several changes: one edit, one check-in), or made in a worktree (topictree worktree add <name>) or by the user's own edit. Nothing written.", name, field, lf.Path, field, lf.Path)
+			die("'%s' is a value of the field list %s (%s), not a topic: topictree value add %s <value> adds a value there, and any other change of that list is an edit of it checked in with topictree checkin %s, which the user confirms (several changes: one edit, one check-in), or made in a worktree (topictree worktree add <name>) or by the user's own edit. Nothing written.", name, field, lf.Path, field, shellWords([]string{lf.Path}))
 		}
 	}
 }
@@ -333,7 +333,7 @@ func cmdTopic(args []string) {
 				die("%s has changes not checked in; check it in first. Nothing written.", fromPage)
 			}
 			if exists(toPage) {
-				die("%s and %s both exist: fold the first into the second, remove it and check that in with topictree checkin %s --why '<one line>', then %s again. Nothing written.", fromPage, toPage, fromPage, sub)
+				die("%s and %s both exist: fold the first into the second, remove it and check that in with topictree checkin %s --why '<one line>', then %s again. Nothing written.", fromPage, toPage, shellWords([]string{fromPage}), sub)
 			}
 			moved = true
 			j.paths = []string{fromPage, toPage}

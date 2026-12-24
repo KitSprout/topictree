@@ -577,7 +577,7 @@ func stagedApart3(kept []keptFile) {
 		if idx == now {
 			continue // the change staged is the file as it stands
 		}
-		die("%s holds a change staged by hand (%s) that is neither the committed version nor the file as it stands, and the check-in would drop it: unstage it (git --literal-pathspecs -C %s restore --staged -- %s) or check that version in first. Nothing written.", k.path, stagedWhat(idx, treeEntry3("HEAD", k.path)), st.copy, shellWords([]string{k.path}))
+		die("%s holds a change staged by hand (%s) that is neither the committed version nor the file as it stands, and the check-in would drop it: unstage it (git --literal-pathspecs -C %s restore --staged -- %s) or check that version in first. Nothing written.", k.path, stagedWhat(idx, treeEntry3("HEAD", k.path)), shellWords([]string{st.copy}), shellWords([]string{k.path}))
 	}
 }
 
@@ -631,7 +631,7 @@ func indexHolds3(head string, blobs map[string]string, mode func(string) string,
 		if idx.blob == target.blob && idx.mode != target.mode {
 			what = "a mode " + idx.mode
 		}
-		return fmt.Errorf("%s holds a change staged by hand (%s) that is neither the committed version nor the one this write commits, and the write would drop it: unstage it (git --literal-pathspecs -C %s restore --staged -- %s) or check that version in first", p, what, st.copy, shellWords([]string{p}))
+		return fmt.Errorf("%s holds a change staged by hand (%s) that is neither the committed version nor the one this write commits, and the write would drop it: unstage it (git --literal-pathspecs -C %s restore --staged -- %s) or check that version in first", p, what, shellWords([]string{st.copy}), shellWords([]string{p}))
 	}
 	return nil
 }
