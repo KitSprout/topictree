@@ -11196,6 +11196,17 @@ singleKeys:
     under
     op
     page
+singulars:
+    ss
+    s
+    es
+    x
+    z
+    ch
+    sh
+    o
+    ies
+    y
 skillFileParents:
     .
     /
@@ -13139,6 +13150,7 @@ lookups.go: sort strconv strings unicode
 main.go: fmt io os os/exec path/filepath runtime strconv strings time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
 modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strings
 names.go: regexp strings
+nearname.go: sort strings
 pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp slices sort strconv strings unicode/utf8
 pagewrite.go: fmt golang.org/x/text/unicode/norm reflect regexp strings time unicode/utf8
 pathtrust_unix.go: os path/filepath strings syscall
