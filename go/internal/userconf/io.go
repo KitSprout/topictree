@@ -484,7 +484,7 @@ func LatestDowngradeBackup() string {
 		default:
 			continue
 		}
-		if fi, err := os.Stat(filepath.Join(dir, name)); err != nil || !fi.Mode().IsRegular() {
+		if fi, err := os.Lstat(filepath.Join(dir, name)); err != nil || !fi.Mode().IsRegular() {
 			continue
 		}
 		if n > bestN {

@@ -616,7 +616,50 @@ func TestLatestDowngradeBackup(t *testing.T) {
 		put("config-before-downgrade-" + n)
 	}
 	os.Mkdir(filepath.Join(dir, "config-before-downgrade-11"), 0o700)
+	// a link is no copy the program kept
+	if err := os.Symlink(filepath.Join(dir, "config-before-downgrade"), filepath.Join(dir, "config-before-downgrade-12")); err != nil {
+		t.Log("no symbolic link; that row is skipped:", err)
+	}
 	if got, want := LatestDowngradeBackup(), filepath.Join(dir, "config-before-downgrade-10"); got != want {
 		t.Errorf("after -9: %q, want %q", got, want)
+	}
+}
+
+// A config path that is no link keeps its error as it is: a failed write is
+// the cause itself, with no sentence about a link around it.
+func TestWriteFailureOfPlainFileIsNotWrapped(t *testing.T) {
+	cause := errors.New("disk said no")
+	for _, c := range []struct {
+		name string
+		text string
+		run  func(t *testing.T) error
+	}{
+		{"Update", oldCfg, func(t *testing.T) error {
+			_, err := Update(func(f *File) error { f.Set("log", "usage", "off"); return nil })
+			return err
+		}},
+		{"Downgrade", "[store \"main\"]\nfolder = /x\n", func(t *testing.T) error {
+			_, _, err := Downgrade()
+			return err
+		}},
+		{"UndoDowngrade", "store_dir=/x\n", func(t *testing.T) error {
+			b := filepath.Join(t.TempDir(), "kept")
+			os.WriteFile(b, []byte("[store \"main\"]\nfolder = /x\n"), 0o600)
+			return UndoDowngrade(b)
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := home(t)
+			os.WriteFile(p, []byte(c.text), 0o644)
+			writeHook = func(string, []byte, os.FileMode) error { return cause }
+			defer func() { writeHook = nil }()
+			err := c.run(t)
+			if err != cause {
+				t.Errorf("error %v, want the hook's own error unchanged", err)
+			}
+			if err != nil && strings.Contains(err.Error(), "is a link to") {
+				t.Errorf("a plain file's error speaks of a link: %v", err)
+			}
+		})
 	}
 }
