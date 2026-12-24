@@ -8997,10 +8997,10 @@ printProblems:
 printRows:
     (none)
       
-      %s%s  %*d
-     
+      %*d
       %*s
     %
+     
 printSettingsRows:
       
 printTemplateDiff:

@@ -403,9 +403,6 @@ func printRows(w io.Writer, rows []totalsRow, shares bool) {
 		return escapeDisplayWithTabs(r.Value)
 	}
 	for _, r := range rows {
-		if n := cells(name(r)); n > wide {
-			wide = n
-		}
 		if n := len(strconv.Itoa(r.Count)); n > digits {
 			digits = n
 		}
@@ -413,18 +410,52 @@ func printRows(w io.Writer, rows []totalsRow, shares bool) {
 			marks = n
 		}
 	}
-	for _, r := range rows {
-		line := fmt.Sprintf("  %s%s  %*d", name(r), strings.Repeat(" ", wide-cells(name(r))), digits, r.Count)
+	// The figures of a row, from the two spaces before its count.
+	tail := func(r totalsRow) string {
+		t := fmt.Sprintf("  %*d", digits, r.Count)
 		if shares && !r.None {
-			line += fmt.Sprintf("  %*s", marks, percent(r.Share)+"%")
+			t += fmt.Sprintf("  %*s", marks, percent(r.Share)+"%")
 		}
 		for i, s := range r.Sums {
 			if i == 0 && shares && r.None {
-				line += strings.Repeat(" ", marks+2)
+				t += strings.Repeat(" ", marks+2)
 			}
-			line += "  " + escapeDisplayWithTabs(s.Field) + " " + s.text()
+			t += "  " + escapeDisplayWithTabs(s.Field) + " " + s.text()
 		}
-		fmt.Fprintln(w, l.mainLine(line))
+		return t
+	}
+	// On a terminal the name keeps the room the widest figures leave it, cut
+	// as any title is; where that is less than minTitleCells, every row's
+	// figures go on a line of their own under its name, the whole width left
+	// to the name.
+	names := make([]string, len(rows))
+	widest, room := 0, 0
+	for _, r := range rows {
+		widest = max(widest, cells(tail(r)))
+	}
+	if l.on {
+		room = max(l.width-1, 1) - 2 - widest
+	}
+	stacked := false
+	if l.on && room < minTitleCells {
+		for _, r := range rows {
+			stacked = stacked || cutCells(name(r)) > room // a table whose names all fit whole stays on one line a row
+		}
+	}
+	for i, r := range rows {
+		names[i] = name(r)
+		if l.on && !stacked {
+			names[i], _ = cut(names[i], room)
+		}
+		wide = max(wide, cells(names[i]))
+	}
+	for i, r := range rows {
+		if stacked {
+			fmt.Fprintln(w, l.mainLine("  "+names[i]))
+			fmt.Fprintln(w, "  "+tail(r)) // a line wider than the terminal is left to it
+			continue
+		}
+		fmt.Fprintln(w, "  "+names[i]+strings.Repeat(" ", wide-cells(names[i]))+tail(r))
 	}
 }
 

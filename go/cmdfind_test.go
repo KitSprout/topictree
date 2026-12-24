@@ -866,3 +866,124 @@ func TestSerialNumberKeepsTheSeriesCase(t *testing.T) {
 		t.Error("no serial field should give no number")
 	}
 }
+
+// totalsRowsNarrow are the rows of a table with a long title, a title of wide
+// characters, shares and sums.
+func totalsRowsNarrow() []totalsRow {
+	return []totalsRow{
+		{Value: "P12", Title: "A very long title of a page that goes on and on past any narrow terminal", Count: 120, Share: 600, Sums: []*totalsSum{{Field: "hour", Sum: "1234.5"}}},
+		{Value: "P13", Title: "寬字元的標題，一個很長很長的頁面標題用來測試截斷的行為", Count: 60, Share: 300, Sums: []*totalsSum{{Field: "hour", Sum: "88"}}},
+		{Value: "P14", Title: "Short", Count: 20, Share: 100, Sums: []*totalsSum{{Field: "hour", Sum: "3"}}},
+		{None: true, Count: 2, Sums: []*totalsSum{{Field: "hour", Sum: "0"}}},
+	}
+}
+
+// On a terminal the totals shorten the name and keep the figures: every row's
+// count, share and sum is whole; a name that is cut ends in "..."; where the
+// name would keep less than minTitleCells, every row's figures go on a line
+// of their own under the name.
+func TestPrintRowsNarrow(t *testing.T) {
+	rows := totalsRowsNarrow()
+	old := streams
+	t.Cleanup(func() { streams = old })
+	figures := []string{"120  60.0%  hour 1234.5", "60  30.0%  hour 88", "20  10.0%  hour 3", "hour 0"}
+	for _, width := range []int{100, 80, 60, 45, 30} {
+		t.Run(fmt.Sprintf("width_%d", width), func(t *testing.T) {
+			var b bytes.Buffer
+			streams = []stream{{w: &b, l: layout{on: true, width: width}}}
+			printRows(&b, rows, true)
+			out := b.String()
+			lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+			for i, f := range figures {
+				if !strings.Contains(out, f) {
+					t.Errorf("the figures %q of row %d are not whole in\n%s", f, i, out)
+				}
+			}
+			stacked := strings.HasPrefix(lines[1], "    ")
+			if stacked != (len(lines) == 2*len(rows)) {
+				t.Errorf("the rows are not all laid out the same way:\n%s", out)
+			}
+			for _, line := range lines {
+				if !strings.HasPrefix(line, "    ") && cutCells(line) > width-1 {
+					t.Errorf("%q is %d cells, window %d", line, cutCells(line), width)
+				}
+			}
+			if width == 60 || width == 45 {
+				if stacked || !strings.Contains(lines[0], "...") || !strings.Contains(lines[1], "...") {
+					t.Errorf("at %d columns the long names end in ... beside their figures:\n%s", width, out)
+				}
+				// the columns stay aligned: every count ends where the first one does
+				end := func(line, count string) int {
+					i := strings.Index(line, count+"  ")
+					if i < 0 {
+						return -1
+					}
+					return cells(line[:i]) + len(count)
+				}
+				for i, count := range []string{"120", "60", "20", "2"} {
+					if got := end(lines[i], count); got != end(lines[0], "120") {
+						t.Errorf("row %d: the count ends at cell %d, the first at %d:\n%s", i, got, end(lines[0], "120"), out)
+					}
+				}
+			}
+			if width == 30 {
+				if !stacked {
+					t.Errorf("at 30 columns the figures go under the names:\n%s", out)
+				}
+				if lines[1] != "    120  60.0%  hour 1234.5" || lines[3] != "     60  30.0%  hour 88" || lines[7] != "      2         hour 0" {
+					t.Errorf("the figures lines at 30 columns:\n%s", out)
+				}
+			}
+		})
+	}
+}
+
+// Off a terminal the bytes are the plain layout: the whole names, one line a
+// row.
+func TestPrintRowsPlain(t *testing.T) {
+	rows := totalsRowsNarrow()
+	var b bytes.Buffer
+	printRows(&b, rows, true)
+	want := "  P12  " + rows[0].Title + "  120  60.0%  hour 1234.5\n"
+	if !strings.HasPrefix(b.String(), want) || strings.Count(b.String(), "\n") != 4 || strings.Contains(b.String(), "...") {
+		t.Errorf("plain totals:\n%s", b.String())
+	}
+	old := streams
+	t.Cleanup(func() { streams = old })
+	streams = []stream{{w: &b, l: layout{}}}
+	var c bytes.Buffer
+	printRows(&c, rows, true)
+	if c.String() != b.String() {
+		t.Errorf("a stream without a terminal differs from the plain layout")
+	}
+}
+
+// A table whose names all fit whole stays on one line a row, even where the
+// room for a name is under minTitleCells; one long name among them stacks the
+// whole table.
+func TestPrintRowsShortNamesStayOnOneLine(t *testing.T) {
+	short := []totalsRow{
+		{Value: "home", Count: 12, Share: 750},
+		{Value: "work", Count: 4, Share: 250},
+		{None: true, Count: 1},
+	}
+	old := streams
+	t.Cleanup(func() { streams = old })
+	var plain bytes.Buffer
+	printRows(&plain, short, true)
+	for _, width := range []int{30, 20} {
+		var b bytes.Buffer
+		streams = []stream{{w: &b, l: layout{on: true, width: width}}}
+		printRows(&b, short, true)
+		if b.String() != plain.String() {
+			t.Errorf("at %d columns the short names changed:\n%s\nwant\n%s", width, b.String(), plain.String())
+		}
+	}
+	long := append([]totalsRow{{Value: "P1", Title: "A name much longer than the room left at this width", Count: 3, Share: 100}}, short...)
+	var b bytes.Buffer
+	streams = []stream{{w: &b, l: layout{on: true, width: 20}}}
+	printRows(&b, long, true)
+	if lines := strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n"); len(lines) != 2*len(long) {
+		t.Errorf("one long name should stack the whole table:\n%s", b.String())
+	}
+}
