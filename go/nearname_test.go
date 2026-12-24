@@ -763,6 +763,8 @@ func TestOpenPairsRenameAndClear(t *testing.T) {
 	c := pairStore(
 		topicRec("lampz", "", "A lamp."),
 		topicRec("lamp", "", "A lamp."),
+		topicRec("valve", "", "A valve."),
+		topicRec("valves", "", "Valves."),
 		[3]string{"topic", "slug: lamps\nfrom: [lampz]\nop: rename\n", ""},
 		topicRec("fuse-box", "", "A box."),
 		topicRec("fusebox", "", "A box."),
@@ -778,6 +780,10 @@ func TestOpenPairsRenameAndClear(t *testing.T) {
 		if !contains(got, s) {
 			t.Errorf("missing %q in\n%v", s, got)
 		}
+	}
+	// the rename came after the pair of valves was named, so its pair stands first
+	if i, j := indexOf(got, "lamps and lamp"), indexOf(got, "valves and valve"); i < 0 || j < 0 || i > j {
+		t.Errorf("a rename counts for the order:\n%v", got)
 	}
 	if i, j := indexOf(got, "aaas and aaa"), indexOf(got, "bbbs and bbb"); i < 0 || j < 0 || i > j {
 		t.Errorf("clearing names: counts for the order:\n%v", got)

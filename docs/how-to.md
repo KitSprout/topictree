@@ -136,16 +136,16 @@ More: [Commands](guide.md#commands) (`topic list`), [Hand changes](guide.md#hand
 
 ## Take a merge back
 
-You need this when you merged `<a>` into `<b>` and the two are two things after all. Only you do this, in a terminal of your own: an assistant leaves it to you and does not run these steps.
+You need this when you merged `<a>` into `<b>` and the two are two things after all. Only you decide this: the commit of step 3 is refused to an assistant, and what it proposes in step 2 waits for your confirmation.
 
-1. Find the merge. In the store folder, `git log --stat --grep 'topic merge <a> -> <b>'` lists the commit, and its `records/…/<id>.md` is the merge record (`<id>` is the file's name without `.md`). If the same pair was merged more than once, take the one you want. A page the merge moved shows in the same listing.
-2. Remove that record. Where the store's `topictree.yaml` has `remove_records: true`, run `topictree repair <id> --remove </dev/null`. It prints a proposal with the change; read it: it has to remove only that one file, and the record has to hold `op: merge` and `from:` with `<a>` below it. Then run the `topictree confirm …` command it printed, exactly as it stands (`topictree discard <proposal>` drops it).
-3. Without that setting, `repair` refuses, and the removal is a commit of your own. In the store folder run `git rm records/<path of the record>`, then `git commit -m 'Take back the merge of <a> into <b>'`, then `topictree sync`. Your git e-mail (`git config user.email`) has to be one of the store's `owners:`; the commit hook then lets the commit through with a warning that the removal is yours. With another e-mail the hook refuses the commit; leave the guard as it is and fix the e-mail.
-4. Look: `topictree topic list` shows `<a>` again, with the names it had before the merge.
-5. A page the merge moved is under `<b>`'s name now. Where `<b>` had no page of its own, put it back: `mv pages/<b>.md pages/<a>.md`, then `topictree checkin pages/<b>.md pages/<a>.md --why '<why>'`, then the `topictree confirm …` command it prints (it asks, because a file is removed). Use no `git mv`: the program takes no change staged by hand.
-6. Notes filed on `<b>` since the merge that belong to `<a>`: `topictree refile <id> --topic <a> <<'EOF'`, the reason and `EOF`, as in the recipe above.
-7. Names: those added after the merge stay on `<b>` only. If there were any, `<b>` also still holds the names it took from `<a>`; give its list again without them, `topictree topic update <b> --names '<the names it keeps>' </dev/null`.
-8. Run `topictree check`: it ends `No problems.`
+1. Find the merge. In the store folder, `git log --stat --all-match --grep 'Op: topic merge' --grep '^Topic: <a>$' --grep '^Topic: <b>$'` lists its commit; the `records/…/<id>.md` in it is the merge record (`<id>` is the file name without `.md`), with `slug:` `<b>`, `from:` `<a>` and `op: merge`. Search the trailers, not the title: a title is cut at 72 characters. Two machines that each merged the pair before syncing leave two records, and every one of them goes: do step 2 or 3 for each.
+2. Where the store's `topictree.yaml` has `remove_records: true`, run `topictree repair <id> --remove </dev/null`. Read the proposal: one file removed, `op: merge`, `<a>` under `from:`. Then run the `topictree confirm …` command it prints, as it stands.
+3. Otherwise `repair` refuses, and the removal is a commit of your own: `git rm records/<path of the record>`, then `git commit -m 'Take back the merge of <a> into <b>'`, then `topictree sync`. Your git e-mail has to be one of the store's `owners:`; with another one the hook refuses the commit, so fix the e-mail.
+4. Look: `topictree topic list` shows `<a>` again, with its names. If it does not, another merge record is left: of the pair, or of `<b>` into another topic. Find it as in step 1 and remove it too.
+5. A page the merge moved is under `<b>`'s name now. Where `<b>` had no page, put it back: `mv pages/<b>.md pages/<a>.md`, then `topictree checkin pages/<b>.md pages/<a>.md --why '<why>'`, then the `topictree confirm …` it prints. Use no `git mv`. Where both had a page and `<a>`'s was folded into `<b>`'s before the merge, `<a>` has none: its text is in `git log -p -- pages/<a>.md`, or write it anew.
+6. What was filed on `<b>` since and belongs to `<a>` moves: a note or a decision with `topictree refile <id> --topic <a> <<'EOF'`, the reason and `EOF`; a task with `topictree update <task> --topic <a> </dev/null`.
+7. Names and related topics: those added after the merge stay on `<b>` only, and `<b>` still holds those it took from `<a>`. Give `<b>` its lists again: `topictree topic update <b> --names '<its names>' --related '<its related topics>' </dev/null`.
+8. End it as two things: `topictree topic update <a> --add-related <b> </dev/null`, so that `topic list` no longer names the pair. Then run `topictree check`: it ends `No problems.`
 
 More: [Checks, alerts and repair](guide.md#checks-alerts-and-repair), [Hand changes](guide.md#hand-changes).
 

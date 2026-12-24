@@ -138,16 +138,16 @@ Claude Code（或其他助手）幫你保管紀錄時做。
 
 ## 取消一次合併
 
-當你把 `<a>` 併入 `<b>`，後來發現兩者其實是兩件事時，用這個做法。只有你能做，而且要在你自己的終端機裡：助手會把這件事交給你，不會執行下面的步驟。
+當你把 `<a>` 併入 `<b>`，後來發現兩者其實是兩件事時，用這個做法。只有你能決定：步驟 3 的 commit 會被拒絕給助手，步驟 2 提出的提案要等你確認。
 
-1. 找到那次合併。在資料庫資料夾裡執行 `git log --stat --grep 'topic merge <a> -> <b>'`，會列出那個 commit，其中的 `records/…/<id>.md` 就是合併的紀錄（`<id>` 是檔名去掉 `.md`）。同一組合併過不只一次時，選你要取消的那一次。合併搬走的頁面也會出現在同一份清單裡。
-2. 移除那筆紀錄。資料庫的 `topictree.yaml` 有 `remove_records: true` 時，執行 `topictree repair <id> --remove </dev/null`。它會印出一個提案和變更內容，請看清楚：只能移除那一個檔案，而且紀錄裡要有 `op: merge`，`from:` 底下是 `<a>`。然後原樣執行它印出的 `topictree confirm …` 指令（要放棄就用 `topictree discard <proposal>`）。
-3. 沒有這個設定時，`repair` 會拒絕，移除要靠你自己的 commit。在資料庫資料夾裡執行 `git rm records/<那筆紀錄的路徑>`，再執行 `git commit -m 'Take back the merge of <a> into <b>'`，再執行 `topictree sync`。你的 git e-mail（`git config user.email`）必須是資料庫 `owners:` 裡的一個；commit hook 會讓這個 commit 通過，並警告這次移除是你做的。用別的 e-mail，hook 會拒絕這個 commit；不要繞過這道防護，改正 e-mail 即可。
-4. 確認：`topictree topic list` 又看得到 `<a>`，帶著合併之前它有的名稱。
-5. 合併搬走的頁面，現在在 `<b>` 的名稱下。`<b>` 原本沒有自己的頁面時，把它放回去：`mv pages/<b>.md pages/<a>.md`，再執行 `topictree checkin pages/<b>.md pages/<a>.md --why '<why>'`，再執行它印出的 `topictree confirm …` 指令（因為會移除一個檔案，所以要確認）。不要用 `git mv`：程式不接受手動暫存的變更。
-6. 合併之後歸在 `<b>` 的筆記，屬於 `<a>` 的，用 `topictree refile <id> --topic <a> <<'EOF'`，接著原因與 `EOF`，做法同上一個做法。
-7. 名稱：合併之後加入的名稱只留在 `<b>`。如果有加過，`<b>` 也還留著它從 `<a>` 拿來的名稱；把它的清單重新給一次，不含那些名稱：`topictree topic update <b> --names '<它要留的名稱>' </dev/null`。
-8. 執行 `topictree check`：結尾是 `No problems.`
+1. 找到那次合併。在資料庫資料夾裡執行 `git log --stat --all-match --grep 'Op: topic merge' --grep '^Topic: <a>$' --grep '^Topic: <b>$'`，會列出它的 commit；其中的 `records/…/<id>.md` 就是合併的紀錄（`<id>` 是檔名去掉 `.md`），裡面有 `slug:` `<b>`、`from:` `<a>` 和 `op: merge`。要搜尋 trailer，不要搜尋標題：標題會在 72 個字元處截斷。兩台機器在同步前各自合併過同一組時，會留下兩筆紀錄，每一筆都要移除：每一筆各做一次步驟 2 或 3。
+2. 資料庫的 `topictree.yaml` 有 `remove_records: true` 時，執行 `topictree repair <id> --remove </dev/null`。看清楚提案：只移除一個檔案，有 `op: merge`，`from:` 底下是 `<a>`。然後原樣執行它印出的 `topictree confirm …` 指令。
+3. 沒有這個設定時，`repair` 會拒絕，移除要靠你自己的 commit：`git rm records/<那筆紀錄的路徑>`，再 `git commit -m 'Take back the merge of <a> into <b>'`，再 `topictree sync`。你的 git e-mail 必須是資料庫 `owners:` 裡的一個；用別的 e-mail，hook 會拒絕這個 commit，所以改正 e-mail 即可。
+4. 確認：`topictree topic list` 又看得到 `<a>`，帶著它的名稱。如果沒有，還有別的合併紀錄：同一組的，或 `<b>` 併入另一個主題的。照步驟 1 找出來，也移除。
+5. 合併搬走的頁面，現在在 `<b>` 的名稱下。`<b>` 原本沒有頁面時，把它放回去：`mv pages/<b>.md pages/<a>.md`，再 `topictree checkin pages/<b>.md pages/<a>.md --why '<why>'`，再執行它印出的 `topictree confirm …`。不要用 `git mv`。兩者原本都有頁面，而 `<a>` 的在合併之前已併入 `<b>` 的時，`<a>` 就沒有頁面：它的內容在 `git log -p -- pages/<a>.md` 裡，或重新寫。
+6. 之後歸在 `<b>`、但屬於 `<a>` 的東西要搬回去：筆記或決定用 `topictree refile <id> --topic <a> <<'EOF'`，接著原因與 `EOF`；任務用 `topictree update <task> --topic <a> </dev/null`。
+7. 名稱和相關主題：合併之後加入的只留在 `<b>`，而且 `<b>` 還留著它從 `<a>` 拿來的。把 `<b>` 的清單重新給一次：`topictree topic update <b> --names '<它的名稱>' --related '<它的相關主題>' </dev/null`。
+8. 最後當成兩件事結束：`topictree topic update <a> --add-related <b> </dev/null`，這樣 `topic list` 就不再列出這一組。再執行 `topictree check`：結尾是 `No problems.`
 
 更多：[檢查、警示與修復](guide.zh-TW.md#檢查警示與修復)、[手動修改](guide.zh-TW.md#手動修改)。
 
