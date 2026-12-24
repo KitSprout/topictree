@@ -3132,7 +3132,7 @@ cmdDeinit:
     It was the primary store: a command that names no store is refused until another is made the primary (topictree init --store <name> --host <its host name> --primary).
     Removed the command %s (%s).
     Left for the user to do by hand:
-      look first at what was not looked at: files git ignores, files put in %s.worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C %s worktree list marks it prunable or locked); topictree no longer uses %s, %s.worktrees and %s.key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;
+      look first at what was not looked at: files git ignores, files put in %s.worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C %s worktree list marks it prunable or locked, until git clears its record away; git -C %s fsck then names them as dangling commits); topictree no longer uses %s, %s.worktrees and %s.key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;
       no store folder topictree set up is at %s, so nothing there or in %s.worktrees was looked at: copy out what you want to keep, then delete what is left of the store there, and %s.key where it is there;
       on GitHub, remove the store folder's deploy key from the repository's settings, if it has one;
       %d pull-request branch(es) wait for the user's merge on the host: merge or close each request there.

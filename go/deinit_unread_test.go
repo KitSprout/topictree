@@ -664,9 +664,9 @@ func TestDeinitNamesWhatClearsAWorktreeRecord(t *testing.T) {
 	for name, damage := range states {
 		t.Run(name, func(t *testing.T) {
 			m, dir := deinitMachine(t)
-			// Newer gits delete such a record by themselves after a fetch, and
-			// deinit then names the worktree's folder, as below. What is said of
-			// a record that is still there is tested with that turned off.
+			// Newer gits delete such a record by themselves, in the clean-up
+			// that a commit or a fetch starts; the commit below would start it.
+			// What is said of a record that is still there is tested without it.
 			m.git("-C", dir, "config", "maintenance.auto", "false")
 			addWorktree(t, m, "wip")
 			m.git("-C", dir+".worktrees/wip", "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", "work")

@@ -1630,7 +1630,7 @@ func cmdDeinit(args []string) {
 	deinitClaude(dir, c.name, word, last)
 	say("Left for the user to do by hand:")
 	if present {
-		say("  look first at what was not looked at: files git ignores, files put in %s.worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C %s worktree list marks it prunable or locked); topictree no longer uses %s, %s.worktrees and %s.key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;", dir, shellWords([]string{dir}), dir, dir, dir)
+		say("  look first at what was not looked at: files git ignores, files put in %s.worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C %s worktree list marks it prunable or locked, until git clears its record away; git -C %s fsck then names them as dangling commits); topictree no longer uses %s, %s.worktrees and %s.key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;", dir, shellWords([]string{dir}), shellWords([]string{dir}), dir, dir, dir)
 	} else {
 		say("  no store folder topictree set up is at %s, so nothing there or in %s.worktrees was looked at: copy out what you want to keep, then delete what is left of the store there, and %s.key where it is there;", dir, dir, dir)
 	}

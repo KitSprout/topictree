@@ -252,7 +252,7 @@ func TestDeinitClosingLinesSayWhatWasNotLookedAt(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
 		}
-		want := "  look first at what was not looked at: files git ignores, files put in " + dir + ".worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C " + shellWords([]string{dir}) + " worktree list marks it prunable or locked); topictree no longer uses " + dir + ", " + dir + ".worktrees and " + dir + ".key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;"
+		want := "  look first at what was not looked at: files git ignores, files put in " + dir + ".worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C " + shellWords([]string{dir}) + " worktree list marks it prunable or locked, until git clears its record away; git -C " + shellWords([]string{dir}) + " fsck then names them as dangling commits); topictree no longer uses " + dir + ", " + dir + ".worktrees and " + dir + ".key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;"
 		if !strings.Contains(out, want+"\n") {
 			t.Errorf("want the line:\n%s\nin:\n%s", want, out)
 		}
@@ -345,7 +345,32 @@ func TestDeinitClosingLineFitsALockedWorktree(t *testing.T) {
 		t.Fatalf("git worktree list does not say locked:\n%s", list)
 	}
 	out, errOut, code := m.run("", nil, "deinit", "--store", "main")
-	if code != 0 || !strings.Contains(out, "worktree list marks it prunable or locked)") {
+	if code != 0 || !strings.Contains(out, "worktree list marks it prunable or locked, until git clears its record away;") {
 		t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
+	}
+}
+
+// Once git has cleared the record of such a worktree away (newer gits do it by
+// themselves), its list shows nothing: git fsck, which the closing line names,
+// still names the commit.
+func TestDeinitClosingLineFitsAWorktreeGitForgot(t *testing.T) {
+	m, dir := deinitMachine(t)
+	look := dir + ".worktrees/look"
+	m.git("-C", dir, "worktree", "add", "-q", "--detach", look)
+	m.git("-C", look, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", "lost", "--no-verify")
+	lost := strings.TrimSpace(m.gitOut("-C", look, "rev-parse", "HEAD"))
+	if err := os.RemoveAll(look); err != nil {
+		t.Fatal(err)
+	}
+	m.git("-C", dir, "worktree", "prune", "--expire", "now")
+	if list := m.gitOut("-C", dir, "worktree", "list"); strings.Contains(list, "look") {
+		t.Fatalf("git still lists the worktree:\n%s", list)
+	}
+	out, errOut, code := m.run("", nil, "deinit", "--store", "main")
+	if code != 0 || !strings.Contains(out, "git -C "+shellWords([]string{dir})+" fsck then names them as dangling commits)") {
+		t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
+	}
+	if got := m.gitOut("-C", dir, "fsck"); !strings.Contains(got, "dangling commit "+lost) {
+		t.Errorf("git fsck does not name %s:\n%s", lost, got)
 	}
 }
