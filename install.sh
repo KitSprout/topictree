@@ -114,14 +114,17 @@ main() {
 				*)
 					fetch() {
 						url=$1 hop=0
-						while [ $hop -lt 10 ]; do
+						while [ $hop -le 10 ]; do
 							if head=$(wget --https-only --secure-protocol=TLSv1_2 --max-redirect=0 -q -S -O "$2" "$url" 2>&1); then
 								return 0
 							fi
 							url=$(printf '%s\n' "$head" | tr -d '\r' | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1)
 							case $url in
 							https://*) hop=$((hop + 1)) ;;
-							'') return 1 ;;
+							'')
+								[ -z "$head" ] || printf '%s\n' "$head" >&2
+								return 1
+								;;
 							*) die "the download was sent on to $url, which is not an https:// address; nothing installed" ;;
 							esac
 						done

@@ -129,9 +129,17 @@ for a in "\$@"; do
 	prev=\$a
 	url=\$a
 done
+printf '%s\n' "\$url" >>"$W/wget71u.args"
 case \${WM71:-} in
 nofile) exit 0 ;;
 none) exit 8 ;;
+odd) printf 'wget: odd failure from the stand-in\n' >&2; exit 8 ;;
+evil)
+	case \$url in
+	*/r1/*) url=\$(cat "$W/wget71.asset") ;;
+	*) printf '%s\n' "\${url##*/}" >"$W/wget71.asset"; printf '  Location: %s\n' "\$(cat "$W/wget71.loc")" >&2; exit 8 ;;
+	esac
+	;;
 http | https)
 	case \$url in
 	*/r1/*) ;;
@@ -171,9 +179,9 @@ EOF
 	rm -f "$W/wget71l.args"
 	OUT=$(PATH="$W/bin71k" WM71=chain TMPDIR="$W/tmp71q" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71s" 2>&1 </dev/null)
 	RC=$?
-	[ "$RC" = 1 ] && has "could not download" && [ ! -e "$W/inst71s" ] && [ "$(grep -c . "$W/wget71l.args")" = 10 ] &&
+	[ "$RC" = 1 ] && has "could not download" && [ ! -e "$W/inst71s" ] && [ "$(grep -c . "$W/wget71l.args")" = 11 ] &&
 		[ -z "$(ls -A "$W/tmp71q")" ] &&
-		ok "S71s a chain of more than 10 redirects stops" || no "S71s ($RC)"
+		ok "S71s ten redirects are followed and the eleventh stops" || no "S71s ($RC)"
 	rm -f "$W/wget71l.args"
 	OUT=$(PATH="$W/bin71k" WM71=none TMPDIR="$W/tmp71q" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71t" 2>&1 </dev/null)
 	RC=$?
@@ -188,7 +196,20 @@ EOF
 	OUT=$(PATH="$W/bin71k" WV71="GNU Wget2 2.1.0 - multithreaded metalink/file/website downloader" TMPDIR="$W/tmp71q" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71v" 2>&1 </dev/null)
 	RC=$?
 	[ "$RC" = 0 ] && [ -x "$W/inst71v/topictree" ] && [ "$(grep -c -e --max-redirect "$W/wget71l.args")" = 0 ] &&
+		[ "$(grep -c -e --https-only "$W/wget71l.args")" = "$(grep -c . "$W/wget71l.args")" ] &&
 		ok "S71v a wget2 is called once for each file, without the redirect loop" || no "S71v ($RC)"
+	rm -f "$W/wget71l.args"
+	OUT=$(PATH="$W/bin71k" WM71=odd TMPDIR="$W/tmp71q" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71w" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 1 ] && has "wget: odd failure from the stand-in" && has "could not download" && [ ! -e "$W/inst71w" ] &&
+		ok "S71w a failed wget with no redirect has its own words shown before could not download" || no "S71w ($RC)"
+	rm -f "$W/wget71l.args" "$W/wget71u.args" "$W/pwn71"
+	printf '%s\n' "https://example.invalid/r1/a b'\"\$(touch $W/pwn71)" >"$W/wget71.loc"
+	OUT=$(PATH="$W/bin71k" WM71=evil TMPDIR="$W/tmp71q" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71y" 2>&1 </dev/null)
+	RC=$?
+	[ "$RC" = 0 ] && [ -x "$W/inst71y/topictree" ] && [ ! -e "$W/pwn71" ] &&
+		[ "$(grep -c -F "https://example.invalid/r1/a b'\"\$(touch $W/pwn71)" "$W/wget71u.args")" = 2 ] &&
+		ok "S71y an address with a space, a quote and a command substitution is one word and runs nothing" || no "S71y ($RC)"
 	rm -f "$W/wget71l.args"
 	OUT=$(PATH="$W/bin71k" TT_DOWNLOAD_BASE="http://127.0.0.1:9/x" "$T71" $T71R "$BASE/../install.sh" --dir "$W/inst71o" 2>&1 </dev/null)
 	RC=$?
