@@ -11618,6 +11618,9 @@ storeRules:
     %s's rules for assistants (%s at commit %s), which every write to it follows:\n
     \r\n
     note: %s holds %d lines, more than the %d a store's rules keep to; tell the user, whose store shortens it.\n
+storeTyped:
+    --
+    =
 storeWhere:
      in 
      (primary)
@@ -12684,6 +12687,7 @@ wholeMachineWord:
     backup
     usage
     upgrade
+    --
     --finish
 windowsLinks:
     windows

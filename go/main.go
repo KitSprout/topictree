@@ -109,16 +109,21 @@ func run(args []string) (code int) {
 		callerEnv = os.Environ()
 		gitrun.Unset(gitrun.RepoEnv)
 	}
-	typedStore := false // a --store typed after the command word, which takeStoreOpt took out
+	typedStore := false // a --store typed after the command word, before any --
 	if cmd != "hook" && isBuiltinWord(cmd) {
-		n := len(rest)
-		rest = takeStoreOpt(rest) // after the command word only: the word is always first
-		typedStore = len(rest) != n
+		typedStore = storeTyped(rest)
 	}
-	call.args = append([]string{cmd}, rest...)
+	// The words that work on the whole machine take no --store: asked over
+	// the words as typed, so that a --store given twice or without a name is
+	// refused the same way.
 	if typedStore && wholeMachineWord(cmd, rest) {
+		call.args = append([]string{cmd}, rest...)
 		die("--store is not taken by topictree %s: it works on the whole machine, not on one store; run it without --store. Nothing written.", cmd)
 	}
+	if cmd != "hook" && isBuiltinWord(cmd) {
+		rest = takeStoreOpt(rest) // after the command word only: the word is always first
+	}
+	call.args = append([]string{cmd}, rest...)
 	clearing = cmd == "usage" && len(rest) == 1 && rest[0] == "--clear"
 	if isBuiltinWord(cmd) && callStore.name == "all" && os.Getenv(storeDirEnv) == "" {
 		return runAll(cmd, rest)
@@ -131,13 +136,36 @@ func run(args []string) (code int) {
 }
 
 // wholeMachineWord tells the words that work on the whole machine, not on one
-// store: they take no --store. upgrade --finish is left to its own refusal.
+// store: they take no --store. upgrade --finish is left to its own refusal,
+// wherever it stands before a --.
 func wholeMachineWord(cmd string, rest []string) bool {
 	switch cmd {
 	case "backup", "usage":
 		return true
 	case "upgrade":
-		return len(rest) == 0 || rest[0] != "--finish"
+		for _, a := range rest {
+			if a == "--" {
+				break
+			}
+			if a == "--finish" {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// storeTyped says whether a --store (or --store=<name>) is typed among the
+// words, before a -- that ends the options.
+func storeTyped(rest []string) bool {
+	for _, a := range rest {
+		if a == "--" {
+			return false
+		}
+		if a == storeOpt || strings.HasPrefix(a, storeOpt+"=") {
+			return true
+		}
 	}
 	return false
 }
