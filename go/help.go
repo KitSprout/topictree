@@ -293,7 +293,7 @@ var helpTable = []helpEntry{
 		Summary:  "Rename or merge a topic, keeping its lineage.",
 		Stdin:    "Optional new one-line description.",
 		Options:  []helpOption{helpSet, helpTest},
-		Notes:    []string{"The topic's page moves with it."},
+		Notes:    []string{"The topic's page moves with it.", "A merge keeps the other names and the related topics of both."},
 		Examples: []string{"topictree topic rename seedlings plant-starts </dev/null", "topictree topic merge seedlings garden </dev/null"},
 	},
 	{

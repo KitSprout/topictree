@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"reflect"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -290,6 +291,7 @@ func cmdTopic(args []string) {
 		d.Body = optionalText()
 		oneLine(d.Body, "topic description")
 		moved := false
+		var mergeNotes []string
 		j := &writeJob{d: d, o: o, op: "topic " + sub}
 		// Decided under the lock after the merge, so a page that just arrived
 		// from another machine is seen.
@@ -316,6 +318,28 @@ func cmdTopic(args []string) {
 				}
 				to = nt.Name
 				d.one["slug"] = to
+				kept := mergeKeeps(sto.Cat.indexed().topicTree(), nt, nf)
+				given := map[string][]string{"names": d.many["names"], "related": d.many["related"]} // what --set gave
+				for _, c := range []struct {
+					key       string
+					now, kept []string
+				}{{"names", nt.state.Names, kept.names}, {"related", nt.state.Related, kept.related}} {
+					delete(d.many, c.key)
+					if contains(d.clear, c.key) {
+						continue
+					}
+					switch vals := once(append(append([]string{}, given[c.key]...), c.kept...)); {
+					case len(vals) > 0 && !reflect.DeepEqual(vals, c.now):
+						d.many[c.key] = vals
+					case len(vals) == 0 && len(c.now) > 0:
+						d.clear = append(d.clear, c.key)
+					}
+				}
+				if len(kept.also) > 0 {
+					note := mergeAlsoNote(from, to, nt.state.Also, kept.also)
+					mergeNotes = []string{note}
+					gateNotes = append(gateNotes, note)
+				}
 			}
 			if sto.Settings.Pages == "" {
 				return // a format-3 store that gives no topic-pages folder
@@ -366,7 +390,7 @@ func cmdTopic(args []string) {
 			}
 		}
 		id, _, notes := st.write(j)
-		said(notes)
+		said(append(mergeNotes, notes...))
 		note := ""
 		if moved {
 			note = ", page moved"
@@ -476,4 +500,56 @@ func allowKinds(v string) []string {
 		die("--allow needs the kinds, as topictree named them when it refused. Nothing written.")
 	}
 	return out
+}
+
+// mergeKept is what a merge keeps of the topic that goes: the values its
+// record writes for the topic that stays, and the top-level values the
+// merged topic had in also: that the other lacks.
+type mergeKept struct {
+	names, related, also []string
+}
+
+// mergeKeeps gathers what the merge of nf into nt keeps, so that no name the
+// merged topic answered to is lost: the other names and the related topics of
+// both, each once. In names: only the name of the topic that stays is left out;
+// the merged topic's own name stays where either topic's names: already holds
+// it, so that find still finds it, and is not added where neither does. In
+// related: neither topic is named, and a value that is not in the tree is left
+// out, as is a name the reader would report, so that the record is read as
+// cleanly as the ones it carries from.
+func mergeKeeps(tree *topicTree, nt, nf *TreeNode) (k mergeKept) {
+	if nt.state == nil || nf.state == nil {
+		return k
+	}
+	for _, x := range append(append([]string{}, nt.state.Names...), nf.state.Names...) {
+		if x != nt.Name && asciiText(x) && !contains(k.names, x) {
+			k.names = append(k.names, x)
+		}
+	}
+	for _, x := range append(append([]string{}, nt.state.Related...), nf.state.Related...) {
+		if n := tree.resolve(x); n != nil && n != nt && n != nf && !strings.Contains(x, "[[") && !contains(k.related, n.Name) {
+			k.related = append(k.related, n.Name)
+		}
+	}
+	// The top level the topic that stays hangs under once the merge is done:
+	// the other topic's, when it hangs below the one that goes.
+	top := levelValue(nt, 1)
+	if under(nt, nf) {
+		top = levelValue(nf, 1)
+	}
+	for _, a := range nf.state.Also {
+		if !contains(nt.state.Also, a) && (top == nil || top.Name != a) {
+			k.also = append(k.also, a)
+		}
+	}
+	return k
+}
+
+// mergeAlsoNote says which top-level values the merged topic had in also: that
+// the topic it went into lacks, with the command that gives that topic them
+// too (what it has, then these).
+func mergeAlsoNote(from, to string, have, extra []string) string {
+	all := strings.Join(append(append([]string{}, have...), extra...), ",")
+	return fmt.Sprintf("note: %s also reached %s; if %s does: %s %s --also %s </dev/null.", from, strings.Join(extra, ", "), to,
+		storeCmds("topictree topic update"), to, shellWords([]string{all}))
 }

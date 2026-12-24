@@ -6099,6 +6099,7 @@ helpTable:
     topic rename|merge <from> <to> [--set <key>=<value>]… [--test]
     Rename or merge a topic, keeping its lineage.
     The topic's page moves with it.
+    A merge keeps the other names and the related topics of both.
     topictree topic rename seedlings plant-starts </dev/null
     topictree topic merge seedlings garden </dev/null
     value add <field or list file> <value>
@@ -7747,6 +7748,11 @@ mergeAbort:
     --abort
     git could not undo the merge: %v
     Undid the merge in worktree %s.
+mergeAlsoNote:
+    ,
+    note: %s also reached %s; if %s does: %s %s --also %s </dev/null.
+    , 
+    topictree topic update
 mergeConfirms:
     diff
     --raw
@@ -7755,6 +7761,8 @@ mergeConfirms:
     --ignore-submodules=none
     -z
     delete
+mergeKeeps:
+    [[
 mergeTree:
     merge-tree
     --write-tree
@@ -13056,7 +13064,7 @@ cmdread.go: errors fmt io os regexp sort strconv strings
 cmdrun.go: errors fmt maps os os/exec os/signal path/filepath runtime slices strconv strings syscall
 callfacts.go: encoding/json errors fmt os os/exec path/filepath regexp strings sync time topictree/internal/calllog topictree/internal/gitrun topictree/internal/userconf
 cmdversion.go: crypto/sha256 encoding/hex fmt maps os/exec path/filepath slices strconv strings
-cmdwrite.go: fmt golang.org/x/text/unicode/norm io os strings
+cmdwrite.go: fmt golang.org/x/text/unicode/norm io os reflect strings
 commands.go: errors fmt go.yaml.in/yaml/v3 io os path/filepath reflect regexp runtime slices strconv strings topictree/internal/gitrun topictree/internal/userconf
 debuglog.go: crypto/rand encoding/hex encoding/json errors fmt os path/filepath regexp runtime slices strconv strings sync time topictree/internal/calllog unicode/utf8
 upgradeprop.go: crypto/rand encoding/hex errors fmt io io/fs os path/filepath regexp runtime sort strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf unicode
@@ -13639,6 +13647,8 @@ Options
   --test                            Mark the record as written only for testing.
 
 The topic's page moves with it.
+
+A merge keeps the other names and the related topics of both.
 
 Examples
   topictree topic rename seedlings plant-starts </dev/null

@@ -1,0 +1,54 @@
+scenario_seed
+
+echo "== S73 a topic merge loses no name"
+git init -q --bare -b main "$W/c73.git"
+g seed push -q "$W/c73.git" main main:dev
+t W73 init --host vv --remote "$W/c73.git" --branch dev
+tw "A lamp." W73 topic add lamp --under home --names 'reading light'
+tw "Ceiling lamps." W73 topic add lamps --under home --names 'ceiling light'
+tw "A bulb." W73 topic add bulb --under home
+t W73 topic update lamps --related bulb
+t W73 topic merge lamps lamp
+r1=$RC
+r=$(git -C "$W/W73" show --format= --name-only HEAD -- records | head -n 1)
+t W73 find 'ceiling light'
+f1=$RC
+has "A lamp." && [ "$r1" = 0 ] && [ "$f1" = 0 ] && ok "S73a a name of the merged topic still finds the topic" || no "S73a ($r1 $f1)"
+t W73 find 'reading light'
+has "A lamp." && ok "S73b the name of the topic that stays still finds it" || no "S73b"
+t W73 find --topic lamp --kind topic
+grep -q '  - ceiling light' "$W/W73/$r" && grep -q '  - reading light' "$W/W73/$r" && grep -q '  - bulb' "$W/W73/$r" && ok "S73c the merge record carries the names and the related topics of both" || no "S73c"
+
+# the merged topic's own name, where a names: holds it, stays
+tw "A box." W73 topic add box --under home --names boxes
+tw "Boxes." W73 topic add boxes --under home
+t W73 topic update box --related boxes
+t W73 topic merge boxes box
+r=$(git -C "$W/W73" show --format= --name-only HEAD -- records | head -n 1)
+t W73 find boxes
+has "A box." && ! grep -q '^names:' "$W/W73/$r" && ! grep -q '^related:' "$W/W73/$r" && grep -q '^clear:' "$W/W73/$r" &&
+	ok "S73d a name the merged topic had in names: still finds it, and a related: that named it is cleared" || no "S73d"
+
+# the note on also: and its command
+tw "Chairs." W73 topic add chair --under home
+tw "Desks." W73 topic add desk --under home --also office
+t W73 topic merge desk chair
+cmd=$(printf '%s\n' "$OUT" | sed -n 's/^note: desk also reached office; if chair does: \(.*\) <\/dev\/null\.$/\1/p')
+[ "$cmd" = "topictree topic update chair --also office" ] && ok "S73e a merged topic's also: is named in a note with the command" || no "S73e ($cmd)"
+t W73 topic update chair --also office
+t W73 topic list
+has "[also: office]" && ok "S73f the printed command does what it says" || no "S73f"
+
+# a merge in a batch keeps the names; a chain of merges keeps all three
+tw "Rugs." W73 topic add rug --under home --names 'floor mat'
+tw "Mats." W73 topic add mat --under home --names 'door mat'
+tw "Carpets." W73 topic add carpet --under home
+tw '{"args": ["topic", "merge", "mat", "rug"], "text": ""}' W73 batch
+b1=$RC
+t W73 find 'door mat'
+has "Rugs." && [ "$b1" = 0 ] && ok "S73g a merge in a batch keeps the names" || no "S73g ($b1)"
+t W73 topic merge rug carpet
+t W73 find 'floor mat'
+a=$OUT
+t W73 find 'door mat'
+has "Carpets." && printf '%s\n' "$a" | grep -q "Carpets." && ok "S73h a topic merged into before keeps the names of all three" || no "S73h"

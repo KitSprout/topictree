@@ -223,7 +223,7 @@ The router's admin page is under Network, DHCP.
 `topictree` 會替你做這些事（`topictree now <topic>`、`topictree topic list`、`topictree log <topic>`、`topictree find`）。沒有它時：
 
 - **順序**：「後來」指 `time` 較晚，其次是 id 較大。
-- **主題**：一筆 `topic` 紀錄建立一個主題（`slug`、`under`）。之後有相同 `slug` 的 `topic` 紀錄更新它，每個鍵取自最後一筆寫了它的紀錄。帶有 `from: <old>` 和 `op: rename` 或 `op: merge` 的紀錄，讓 `<old>` 停用：它的紀錄算在新的主題底下。
+- **主題**：一筆 `topic` 紀錄建立一個主題（`slug`、`under`）。之後有相同 `slug` 的 `topic` 紀錄更新它，每個鍵取自最後一筆寫了它的紀錄。帶有 `from: <old>` 和 `op: rename` 或 `op: merge` 的紀錄，讓 `<old>` 停用：它的紀錄算在新的主題底下。合併的紀錄會帶著兩個主題的 `names` 和 `related`，因為每個鍵取自最後一筆寫了它的紀錄，否則留下來的主題會失去另一個的名稱。
 - **一個主題的紀錄和任務**：`git grep -l -E '^topic: <topic>$' -- records tasks`，每個先前的名稱都重複一次，再加上後來被 `refile` 搬到那裡的紀錄；`fix` 紀錄跟著它們的 `ref` 所指名的筆記。
 - **有效的決定**：一個決定持續有效，直到另一個決定在 `replaces` 裡指名它。帶有 `amends: <id>` 的決定補充那個決定，並隨它一起失效。如果兩個決定取代同一個決定，由使用者決定哪一個有效。
 - **未完成的任務**：狀態欄位是未完成狀態的任務頁。`parent` 把一個任務放在另一個任務底下。
@@ -259,7 +259,7 @@ The router's admin page is under Network, DHCP.
 
 - 新的開放主題：一筆 `topic` 紀錄，帶新的 `slug`、`under: <its home>` 和一行說明。
 - 變更它的說明或鍵：一筆有相同 `slug` 的 `topic` 紀錄，只放有變的部分。
-- 把 `<old>` 改名為 `<new>`：一筆 `topic` 紀錄 `slug: <new>`、`from: <old>`、`op: rename`；在同一個 commit 裡，主題頁 `<old>.md`（如果有）搬到 `pages/<new>.md`，它的指標行改指名 `<new>`。把 `<old>` 合併到既有的 `<new>`：`op: merge`；兩者都有頁面時，先把它們整理成一個。
+- 把 `<old>` 改名為 `<new>`：一筆 `topic` 紀錄 `slug: <new>`、`from: <old>`、`op: rename`；在同一個 commit 裡，主題頁 `<old>.md`（如果有）搬到 `pages/<new>.md`，它的指標行改指名 `<new>`。把 `<old>` 合併到既有的 `<new>`：`op: merge`；它的紀錄也要列出兩個主題的 `names` 和 `related`（每個值一次，主題不指名自己），因為鍵取自最後一筆寫了它的紀錄；兩者都有頁面時，先把它們整理成一個。
 - 封閉值的變更，靠編輯樹的清單檔。
 
 ### 修正
