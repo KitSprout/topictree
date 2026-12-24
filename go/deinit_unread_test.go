@@ -760,7 +760,7 @@ func TestDeinitRefusesAMovedWorktreeLeftALink(t *testing.T) {
 
 // A git stash that git cannot show stops deinit as one that cannot be told:
 // its ref is there and the list is empty (the log is gone), or the ref is
-// broken. A stash made in a worktree is the same.
+// broken.
 func TestDeinitStopsOnAGitStashItCannotRead(t *testing.T) {
 	t.Run("log gone", func(t *testing.T) {
 		m, dir := deinitMachine(t)
@@ -799,6 +799,19 @@ func TestDeinitGoesIntoASubfolderOfTheWorktreesFolder(t *testing.T) {
 		_, errOut, code := m.run("", nil, "deinit", "--store", "main")
 		note := "the folder " + filepath.Join(dir+".worktrees", "group", "notes") + ", which git does not list as a worktree of this store"
 		if code != 1 || !strings.Contains(errOut, note) || strings.Contains(errOut, filepath.Join(dir+".worktrees", "group", "wip")+",") {
+			t.Fatalf("deinit gave %d:\n%s", code, errOut)
+		}
+	})
+	t.Run("two folders deep", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		addWorktree(t, m, "wip")
+		if err := os.MkdirAll(dir+".worktrees/group/deeper", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		m.git("-C", dir, "worktree", "move", dir+".worktrees/wip", dir+".worktrees/group/deeper/wip")
+		putUsageFile(t, filepath.Join(dir+".worktrees", "group", "deeper", "notes", "a.md"), "mine\n")
+		_, errOut, code := m.run("", nil, "deinit", "--store", "main")
+		if code != 1 || !strings.Contains(errOut, "the folder "+filepath.Join(dir+".worktrees", "group", "deeper", "notes")+", which git does not list") {
 			t.Fatalf("deinit gave %d:\n%s", code, errOut)
 		}
 	})
@@ -934,4 +947,49 @@ func TestDeinitGoesThroughWhatHoldsNoWork(t *testing.T) {
 		}
 		goesThrough(t, m)
 	})
+}
+
+// A stash that git stash list shows is held although for-each-ref prints no
+// ref: the refs folder is searchable but not readable.
+func TestDeinitAsksForTheStashListWhateverTheRefsFolderSays(t *testing.T) {
+	skipNoModes(t)
+	m, dir := deinitMachine(t)
+	stashIn(t, m, dir)
+	refs := filepath.Join(dir, ".git", "refs")
+	if err := os.Chmod(refs, 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(refs, 0o755) })
+	if m.gitOut("-C", dir, "stash", "list") == "" {
+		t.Skip("this git does not show the stash through a refs folder of mode 311")
+	}
+	if got := deinitMessage(t, m); !strings.Contains(got, "1 git stash(es) (") {
+		t.Errorf("got:\n%s", got)
+	}
+}
+
+// A git stash list that fails is said, with or without a stash ref.
+func TestDeinitSaysAGitStashListThatFails(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sh")
+	}
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := t.TempDir()
+	script := "#!/bin/sh\ncase \"$*\" in\n*\"stash list\"*) echo 'fatal: stash list broke' >&2; exit 1;;\nesac\nexec " + real + " \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(fake, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, withStash := range []bool{false, true} {
+		m, dir := deinitMachine(t)
+		if withStash {
+			stashIn(t, m, dir)
+		}
+		_, errOut, code := m.run("", []string{"PATH=" + fake + string(os.PathListSeparator) + os.Getenv("PATH")}, "deinit", "--store", "main")
+		if code != 1 || !strings.Contains(errOut, "a git stash that cannot be read (") || !strings.Contains(errOut, "stash list broke") {
+			t.Errorf("with a stash %v: deinit gave %d:\n%s", withStash, code, errOut)
+		}
+	}
 }

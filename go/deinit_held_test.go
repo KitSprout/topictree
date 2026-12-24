@@ -209,9 +209,13 @@ func TestDeinitStopsOnAFolderGitDoesNotListAsAWorktree(t *testing.T) {
 
 // stashIn puts a change of a tracked file into a git stash of the repository
 // that folder belongs to.
-func stashIn(t *testing.T, m *usageMachine, folder string) {
+func stashIn(t *testing.T, m *usageMachine, folder string, change ...string) {
 	t.Helper()
-	putUsageFile(t, filepath.Join(folder, "topics", "home.md"), "# Home\nchanged\n")
+	text := "changed"
+	if len(change) > 0 {
+		text = change[0]
+	}
+	putUsageFile(t, filepath.Join(folder, "topics", "home.md"), "# Home\n"+text+"\n")
 	m.git("-C", folder, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "stash", "push", "-q")
 }
 
@@ -248,7 +252,7 @@ func TestDeinitClosingLinesSayWhatWasNotLookedAt(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
 		}
-		want := "  look first at what was not looked at: files git ignores, files put in " + dir + ".worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C " + shellWords([]string{dir}) + " worktree list calls it prunable); topictree no longer uses " + dir + ", " + dir + ".worktrees and " + dir + ".key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;"
+		want := "  look first at what was not looked at: files git ignores, files put in " + dir + ".worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C " + shellWords([]string{dir}) + " worktree list marks it prunable or locked); topictree no longer uses " + dir + ", " + dir + ".worktrees and " + dir + ".key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;"
 		if !strings.Contains(out, want+"\n") {
 			t.Errorf("want the line:\n%s\nin:\n%s", want, out)
 		}
@@ -267,4 +271,58 @@ func TestDeinitClosingLinesSayWhatWasNotLookedAt(t *testing.T) {
 			t.Errorf("want the line:\n%s\nin:\n%s", want, out)
 		}
 	})
+}
+
+// Two stashes are counted as two.
+func TestDeinitCountsEachGitStash(t *testing.T) {
+	m, dir := deinitMachine(t)
+	stashIn(t, m, dir, "first")
+	stashIn(t, m, dir, "second")
+	if got := deinitMessage(t, m); !strings.Contains(got, "holds 2 git stash(es) (") {
+		t.Errorf("got:\n%s", got)
+	}
+}
+
+// A store folder whose path holds a space and a quote has it quoted in the
+// command the message names.
+func TestDeinitQuotesTheStoreFolderOfAStash(t *testing.T) {
+	m := newUsageMachine(t)
+	bare := filepath.Join(m.root, "remotes", "q.git")
+	seed := filepath.Join(m.root, "remotes", "q.seed")
+	m.git("init", "-q", "--bare", "-b", "dev", bare)
+	m.git("init", "-q", "-b", "dev", seed)
+	putUsageFile(t, filepath.Join(seed, "topictree.yaml"), "format: 3\nowners: [owner@example.com]\nname: main\npaths:\n  'records/': {kind: record}\n")
+	putUsageFile(t, filepath.Join(seed, "topics/home.md"), "# Home\n")
+	m.git("-C", seed, "add", "-A")
+	m.git("-C", seed, "-c", "user.name=seed", "-c", "user.email=seed@example.invalid", "commit", "-q", "-m", "seed")
+	m.git("-C", seed, "push", "-q", bare, "dev")
+	dir := filepath.Join(m.root, "my stores", "it's")
+	if out, errOut, code := m.run("", nil, "init", "--dir", dir, "--host", "nas", "--remote", bare, "--branch", "dev"); code != 0 {
+		t.Fatalf("init gave %d:\n%s%s", code, out, errOut)
+	}
+	stashIn(t, m, dir)
+	want := "git -C '" + strings.ReplaceAll(dir, "'", `'\''`) + "' stash list shows them"
+	if got := deinitMessage(t, m); !strings.Contains(got, want) {
+		t.Errorf("want %q in:\n%s", want, got)
+	}
+}
+
+// A gone worktree that was locked is shown by git as locked, not prunable: the
+// closing line names both words, and git's list holds the one it names.
+func TestDeinitClosingLineFitsALockedWorktree(t *testing.T) {
+	m, dir := deinitMachine(t)
+	look := dir + ".worktrees/look"
+	m.git("-C", dir, "worktree", "add", "-q", "--lock", "--detach", look)
+	putUsageFile(t, filepath.Join(look, "topics", "home.md"), "# Home\nlost\n")
+	m.git("-C", look, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "-a", "-m", "lost", "--no-verify")
+	if err := os.RemoveAll(look); err != nil {
+		t.Fatal(err)
+	}
+	if list := m.gitOut("-C", dir, "worktree", "list"); !strings.Contains(list, "locked") {
+		t.Fatalf("git worktree list does not say locked:\n%s", list)
+	}
+	out, errOut, code := m.run("", nil, "deinit", "--store", "main")
+	if code != 0 || !strings.Contains(out, "worktree list marks it prunable or locked)") {
+		t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
+	}
 }

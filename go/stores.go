@@ -1357,17 +1357,17 @@ func (s *State) leaveBlockers() (held, untold []string) {
 		untold = append(untold, "pull-request branches that cannot be read ("+err.Error()+")")
 	}
 	// a stash belongs to the whole repository: one made in a worktree is here
-	// too. Its ref can be there while the list is empty (the log is gone).
+	// too. The list is asked whatever the ref listing says (a refs folder that
+	// cannot be read lists nothing); a ref printed with an empty list means the
+	// log is gone.
 	if r, why := readGit([]string{"ignoring broken ref"}, "for-each-ref", "refs/stash"); why != "" {
 		untold = append(untold, "a git stash that cannot be read ("+why+")")
+	} else if l, why := readGit(nil, "stash", "list"); why != "" {
+		untold = append(untold, "a git stash that cannot be read ("+why+")")
+	} else if l != "" {
+		held = append(held, fmt.Sprintf("%d git stash(es) (git -C %s stash list shows them; the user applies and checks in, or drops, each)", len(strings.Split(l, "\n")), shellWords([]string{s.copy})))
 	} else if r != "" {
-		if l, why := readGit(nil, "stash", "list"); why != "" {
-			untold = append(untold, "a git stash that cannot be read ("+why+")")
-		} else if l == "" {
-			untold = append(untold, "a git stash that cannot be read (git stash list does not show it)")
-		} else {
-			held = append(held, fmt.Sprintf("%d git stash(es) (git -C %s stash list shows them; the user applies and checks in, or drops, each)", len(strings.Split(l, "\n")), shellWords([]string{s.copy})))
-		}
+		untold = append(untold, "a git stash that cannot be read (git stash list does not show it)")
 	}
 	if why := s.unreadBranchRefs(); why != "" {
 		untold = append(untold, "branches that cannot be read ("+why+")")
@@ -1629,7 +1629,7 @@ func cmdDeinit(args []string) {
 	deinitClaude(dir, c.name, word, last)
 	say("Left for the user to do by hand:")
 	if present {
-		say("  look first at what was not looked at: files git ignores, files put in %s.worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C %s worktree list calls it prunable); topictree no longer uses %s, %s.worktrees and %s.key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;", dir, shellWords([]string{dir}), dir, dir, dir)
+		say("  look first at what was not looked at: files git ignores, files put in %s.worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C %s worktree list marks it prunable or locked); topictree no longer uses %s, %s.worktrees and %s.key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;", dir, shellWords([]string{dir}), dir, dir, dir)
 	} else {
 		say("  no store folder topictree set up is at %s, so nothing there or in %s.worktrees was looked at: copy out what you want to keep, then delete what is left of the store there, and %s.key where it is there;", dir, dir, dir)
 	}
