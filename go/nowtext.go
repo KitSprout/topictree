@@ -441,6 +441,7 @@ func renderNowTopicText(w io.Writer, v nowTopic, budget int, say func(format str
 	}
 	fits := o.plainBytes+len(head)+len(pg) <= budget
 	out := pg
+	var kept []string // the sections shown whole besides the headings
 	if !fits {
 		// Over the budget: the headings, then Rules and limits and Pitfalls.
 		var short []string
@@ -453,6 +454,7 @@ func renderNowTopicText(w io.Writer, v nowTopic, budget int, say func(format str
 		for _, h := range []string{"Rules and limits", "Pitfalls"} {
 			if sec := section(pg, h); sec != "" {
 				short = append(short, sec)
+				kept = append(kept, h)
 			}
 		}
 		out = strings.Join(short, "\n") + "\n"
@@ -462,7 +464,7 @@ func renderNowTopicText(w io.Writer, v nowTopic, budget int, say func(format str
 		if n := strings.Count(out, "  [!! "); n == marked {
 			head += "; each is marked [!! ...] below.\n"
 		} else {
-			head += fmt.Sprintf("; %d of them are in the parts shown below, marked [!! ...]; read the others in the page.\n", n)
+			head += fmt.Sprintf("; %d of them %s in the parts shown below, marked [!! ...]; read the others in the page.\n", n, nowIs(n))
 		}
 	}
 	if old > 0 {
@@ -474,15 +476,35 @@ func renderNowTopicText(w io.Writer, v nowTopic, budget int, say func(format str
 		if n := strings.Count(out, "  [old: as of "); n == old {
 			head += ", marked [old ...] below: check those values"
 		} else {
-			head += fmt.Sprintf("; %d of them are in the parts shown below, marked [old ...]; read the others in the page. Check those values", n)
+			head += fmt.Sprintf("; %d of them %s in the parts shown below, marked [old ...]; read the others in the page. Check those values", n, nowIs(n))
 		}
 		head += " where they are read, then update the page and check it in.\n"
 	}
 	fmt.Fprint(w, head+"\n")
 	if !fits {
-		say("(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)", pageAbs)
+		say("(The whole page would make this output too long: %s follow; read the rest at %s.)", nowKept(kept), pageAbs)
 	}
 	fmt.Fprint(w, out)
+}
+
+// nowIs is the verb that goes with a count: "1 of them is", "2 of them are".
+func nowIs(n int) string {
+	if n == 1 {
+		return "is"
+	}
+	return "are"
+}
+
+// nowKept names what a cut page still shows: its headings and the sections
+// kept whole.
+func nowKept(sections []string) string {
+	switch len(sections) {
+	case 0:
+		return "its headings"
+	case 1:
+		return "its headings and " + sections[0]
+	}
+	return "its headings, " + strings.Join(sections[:len(sections)-1], ", ") + " and " + sections[len(sections)-1]
 }
 
 func nowPlural(n int, noun string) string {

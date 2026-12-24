@@ -921,3 +921,70 @@ func TestNowTopicJSONNotPlain(t *testing.T) {
 		t.Errorf("a page with no error: %v", page)
 	}
 }
+
+// nowPageOutput renders a topic view that holds only the given page, under a
+// budget of one byte, so that the page is always cut.
+func nowPageOutput(t *testing.T, pv nowPage, budget int) string {
+	t.Helper()
+	var out bytes.Buffer
+	renderNowTopicText(&out, nowTopic{Page: pv}, budget, func(format string, a ...any) {
+		fmt.Fprintf(&out, format+"\n", a...)
+	})
+	return out.String()
+}
+
+func TestNowPageCutNote(t *testing.T) {
+	page := func(sections ...string) nowPage {
+		text := "# home\n\n## Overview\nText.\n"
+		for _, s := range sections {
+			text += "\n## " + s + "\nA line.\n"
+		}
+		return nowPage{Kind: "shown", Abs: "/s/pages/home.md", Text: text}
+	}
+	for _, c := range []struct {
+		sections []string
+		want     string
+	}{
+		{nil, "(The whole page would make this output too long: its headings follow; read the rest at /s/pages/home.md.)"},
+		{[]string{"Rules and limits"}, "(The whole page would make this output too long: its headings and Rules and limits follow; read the rest at /s/pages/home.md.)"},
+		{[]string{"Pitfalls"}, "(The whole page would make this output too long: its headings and Pitfalls follow; read the rest at /s/pages/home.md.)"},
+		{[]string{"Rules and limits", "Pitfalls"}, "(The whole page would make this output too long: its headings, Rules and limits and Pitfalls follow; read the rest at /s/pages/home.md.)"},
+	} {
+		if got := nowPageOutput(t, page(c.sections...), 1); !strings.Contains(got, c.want+"\n") {
+			t.Errorf("sections %v: got %q, want the note %q", c.sections, got, c.want)
+		}
+	}
+}
+
+func TestNowPageMarkedCountWording(t *testing.T) {
+	text := "# home\n\n## Overview\nOld one (as of 2020-01-01).\nOld two (as of 2020-01-02).\n\n## Pitfalls\nOld three (as of 2020-01-03).\n"
+	marks := func(lines ...int) []nowMark {
+		var ms []nowMark
+		for _, l := range lines {
+			ms = append(ms, nowMark{Line: l, Kind: "old_as_of", Date: "2020-01-0" + fmt.Sprint(l), Days: 900})
+		}
+		return ms
+	}
+	one := nowPage{Kind: "shown", Abs: "/s/home.md", Text: text, Marks: marks(7, 4)}
+	// Lines 4 and 7 are marked; with a one-byte budget only Pitfalls is shown.
+	got := nowPageOutput(t, one, 1)
+	if !strings.Contains(got, "; 1 of them is in the parts shown below, marked [old ...]") {
+		t.Errorf("old marks: %q", got)
+	}
+	cite := nowPage{Kind: "shown", Abs: "/s/home.md", Text: text, Marks: []nowMark{
+		{Line: 4, Kind: "replaced_citation", Cites: []nowCite{{ID: "x", Problem: "replaced"}}},
+		{Line: 7, Kind: "replaced_citation", Cites: []nowCite{{ID: "y", Problem: "replaced"}}},
+	}}
+	if got = nowPageOutput(t, cite, 1); !strings.Contains(got, "; 1 of them is in the parts shown below, marked [!! ...]") {
+		t.Errorf("citation marks: %q", got)
+	}
+	// Two of three shown: the plural.
+	pl := nowPage{Kind: "shown", Abs: "/s/home.md", Text: "# h\n\n## Rules and limits\nA (as of 2020-01-01).\nB (as of 2020-01-02).\n\n## Overview\nC (as of 2020-01-03).\n", Marks: []nowMark{
+		{Line: 4, Kind: "old_as_of", Date: "2020-01-01", Days: 900},
+		{Line: 5, Kind: "old_as_of", Date: "2020-01-02", Days: 900},
+		{Line: 8, Kind: "old_as_of", Date: "2020-01-03", Days: 900},
+	}}
+	if got = nowPageOutput(t, pl, 1); !strings.Contains(got, "; 2 of them are in the parts shown below, marked [old ...]") {
+		t.Errorf("two of three shown: %q", got)
+	}
+}

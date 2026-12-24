@@ -7909,6 +7909,15 @@ nothingWaitsSentence:
     , 
      or 
     .
+nowIs:
+    is
+    are
+nowKept:
+    its headings
+    its headings and 
+    its headings, 
+    , 
+     and 
 nowMatch.mark:
     (no topic)
     below
@@ -10467,15 +10476,15 @@ renderNowTopicText:
     !! %d line(s) of the page cite a decision that was replaced or is no longer in force, or an id that is not a record
       [!! 
     ; each is marked [!! ...] below.\n
-    ; %d of them are in the parts shown below, marked [!! ...]; read the others in the page.\n
+    ; %d of them %s in the parts shown below, marked [!! ...]; read the others in the page.\n
     lines carry
     line carries
     !! %d %s an "as of" date over %d days old
       [old: as of 
     , marked [old ...] below: check those values
-    ; %d of them are in the parts shown below, marked [old ...]; read the others in the page. Check those values
+    ; %d of them %s in the parts shown below, marked [old ...]; read the others in the page. Check those values
      where they are read, then update the page and check it in.\n
-    (The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)
+    (The whole page would make this output too long: %s follow; read the rest at %s.)
 renewShortCommands:
     <command> … works in the primary store
     <command> … works in store 

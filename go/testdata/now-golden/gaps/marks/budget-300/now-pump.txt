@@ -38,5 +38,5 @@ Page <store>/pages/pump.md (checked in 2026-11-15; since then 1 decision and 1 n
 
 #### stderr
 #### say
-(The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at <store>/pages/pump.md.)
+(The whole page would make this output too long: its headings, Rules and limits and Pitfalls follow; read the rest at <store>/pages/pump.md.)
 #### exit 0
