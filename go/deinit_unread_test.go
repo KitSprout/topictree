@@ -593,7 +593,14 @@ func TestDeinitDoesNotTakeAnErrorOfGitForAMissingKey(t *testing.T) {
 func TestDeinitTakesOffAWorktreeWithARelativeGitdir(t *testing.T) {
 	m, dir := deinitMachine(t)
 	addWorktree(t, m, "wip")
-	m.git("-C", dir, "worktree", "repair", "--relative-paths")
+	repair := exec.Command("git", "-C", dir, "worktree", "repair", "--relative-paths")
+	repair.Env = m.env
+	if out, err := repair.CombinedOutput(); err != nil {
+		if strings.Contains(string(out), "unknown option") {
+			t.Skip("git before 2.48 has no relative gitdir")
+		}
+		t.Fatalf("git worktree repair: %v\n%s", err, out)
+	}
 	ents, _ := os.ReadDir(filepath.Join(dir, ".git", "worktrees"))
 	b, err := os.ReadFile(filepath.Join(dir, ".git", "worktrees", ents[0].Name(), "gitdir"))
 	if err != nil || filepath.IsAbs(strings.TrimSpace(string(b))) {
