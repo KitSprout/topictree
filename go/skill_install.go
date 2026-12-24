@@ -165,7 +165,7 @@ type keptSkill struct {
 
 // newer says that a newer topictree wrote the folder, which only informs.
 func (k keptSkill) newer() bool {
-	return k.state.ours && !k.state.pinned && versionLess(version, k.state.version)
+	return protectedSkillStatusKind(k.state) == statusInforming
 }
 
 // skillsState says what setup would do with Claude Code's skills: whether it
@@ -483,6 +483,13 @@ func keepLocalSkillFiles(from, fresh, installed string, managed map[string]strin
 		if !entry.IsDir() {
 			if _, ok := managed[rel]; ok || entry.Type().IsRegular() && (rel == "VERSION" || rel == skillSources || contains(legacy, rel)) {
 				return nil
+			}
+			// What setup would write, byte for byte, is no person's file: it is
+			// written again, so nothing is lost.
+			if want, ok := incoming[rel]; ok && entry.Type().IsRegular() {
+				if have, err := os.ReadFile(file); err == nil && bytes.Equal(have, want) {
+					return nil
+				}
 			}
 			if incomingDirs[rel] {
 				return conflict()

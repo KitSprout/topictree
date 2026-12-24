@@ -197,6 +197,9 @@ const (
 // differing. A person's terminal is asked before the last three, and a yes runs
 // the setup; run by an agent (whatever its standard input is) or by a script,
 // or after a no, it changes nothing and prints the sentence of the state found.
+// When the skills differ, it then names, with setup's own message, each skill
+// folder setup leaves as it is. When only such folders are left, it names them
+// without a question; a folder a newer topictree wrote is not named at all.
 func initClaude3(copy string) {
 	d := claudeDir()
 	if d == "" || !isDir(d) {

@@ -1085,6 +1085,9 @@ func TestInitClaude3NamesTheSkillFoldersSetupKeeps(t *testing.T) {
 // come first, then the kept folder's message; a newer topictree's stays
 // unsaid.
 func TestInitClaude3KeptAndUpdate(t *testing.T) {
+	old := stdinTerminal
+	stdinTerminal = func() bool { return true }
+	defer func() { stdinTerminal = old }()
 	for _, c := range keptSkillStates() {
 		t.Run(c.name, func(t *testing.T) {
 			store, claude, skill := keptSkillMachine(t)
@@ -1099,7 +1102,10 @@ func TestInitClaude3KeptAndUpdate(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			out := stdoutOf(t, "", func() { initClaude3(store) })
+			out := stdoutOf(t, "n\n", func() { initClaude3(store) })
+			if !strings.Contains(out, "[y/N]") {
+				t.Errorf("an update was not asked about: %q", out)
+			}
 			first := strings.Index(out, claudeSkillsDiffer)
 			if first < 0 {
 				t.Fatalf("the sentence for an update is missing: %q", out)
@@ -1237,7 +1243,164 @@ func TestRecordedSkillOfAnotherProgramIsKept(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(rec, "VERSION"), []byte("other-tool 1.0\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if text := strings.Join(skillStatus(store), "\n"); !strings.Contains(text, rec) || !strings.Contains(text, "did not write it") {
+	if text := strings.Join(skillStatus(store), "\n"); !strings.Contains(text, rec) || !strings.Contains(text, "did not write it") || strings.Contains(text, "skills differ") {
 		t.Errorf("the recorded folder is not named as kept: %q", text)
+	}
+}
+
+// twoStoreSkillMachine sets Claude Code up for two saved stores and returns
+// Claude Code's folder; the shared skill and one folder for each store are
+// written.
+func twoStoreSkillMachine(t *testing.T) (claude string) {
+	t.Helper()
+	t.Setenv("TT_TEST_NOW", "2026-11-27T01:30:00Z")
+	for _, v := range agentVars {
+		t.Setenv(v, "")
+	}
+	first := testSkillStore(t)
+	second := t.TempDir()
+	if err := os.WriteFile(filepath.Join(second, settingsFile), []byte("format: 3\nowners: [owner@example.invalid]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeConfig(t, "[store \"home\"]\nfolder = "+first+"\n[store \"work\"]\nfolder = "+second+"\n")
+	claude = t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	if _, err := runSetupClaude(t, claude); err != nil {
+		t.Fatalf("the first setup: %v", err)
+	}
+	for _, n := range []string{"topictree", "topictree-home", "topictree-work"} {
+		if !isDir(filepath.Join(claude, "skills", n)) {
+			t.Fatalf("setup did not write %s", n)
+		}
+	}
+	return claude
+}
+
+// runSetupClaude runs setup claude in this process and returns what it said;
+// err is what it stopped with.
+func runSetupClaude(t *testing.T, claude string) (out string, err any) {
+	t.Helper()
+	out = stdoutOf(t, "", func() {
+		defer func() { err = recover() }()
+		claudeSetup(claude, skillStores(""), machineRules(""), "")
+	})
+	return out, err
+}
+
+// With two stores, a shared skill folder that setup leaves as it is (or one
+// moved aside) does not make setup fail on TopicTree's own files in the
+// folders of the stores: setup ends well, and then only the kept folder's
+// line is left, or none when it was moved aside. A file a person edited
+// still stops setup and is not touched.
+func TestTwoStoresSharedSkillKeptOrMovedAside(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		prepare func(t *testing.T, claude, skill string)
+		line    bool // a line about the kept folder is left
+	}{
+		{"a link", func(t *testing.T, claude, skill string) {
+			other := filepath.Join(claude, "elsewhere")
+			if err := os.Rename(skill, other); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(other, skill); err != nil {
+				t.Skipf("no links here: %v", err)
+			}
+		}, true},
+		{"hand-pinned", func(t *testing.T, claude, skill string) {
+			if err := os.WriteFile(filepath.Join(skill, "VERSION"), []byte("other-tool 1.0\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(filepath.Join(skill, skillSources)); err != nil {
+				t.Fatal(err)
+			}
+		}, true},
+		{"moved aside", func(t *testing.T, claude, skill string) {
+			if err := os.Rename(skill, skill+"-aside"); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			claude := twoStoreSkillMachine(t)
+			skill := filepath.Join(claude, "skills", sharedSkill)
+			c.prepare(t, claude, skill)
+			if out, err := runSetupClaude(t, claude); err != nil {
+				t.Fatalf("setup stopped: %v\n%s", err, out)
+			}
+			text := strings.Join(skillStatus(""), "\n")
+			init := stdoutOf(t, "", func() { initClaude3("") })
+			for _, got := range []string{text, init} {
+				if strings.Contains(got, "differ") {
+					t.Errorf("a line about differing skills is left: %q", got)
+				}
+				if has := strings.Contains(got, "Claude Code: left"); has != c.line {
+					t.Errorf("kept folder's line present = %v, want %v: %q", has, c.line, got)
+				}
+			}
+		})
+	}
+	t.Run("an edited file still stops setup", func(t *testing.T) {
+		claude := twoStoreSkillMachine(t)
+		skill := filepath.Join(claude, "skills", sharedSkill)
+		if err := os.Rename(skill, skill+"-aside"); err != nil {
+			t.Fatal(err)
+		}
+		edited := filepath.Join(claude, "skills", sharedSkill+"-home", "SKILL.md")
+		if err := os.WriteFile(edited, []byte("my own words\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := runSetupClaude(t, claude); err == nil {
+			t.Fatal("setup went over a file a person edited")
+		}
+		if b, _ := os.ReadFile(edited); string(b) != "my own words\n" {
+			t.Errorf("the edited file was touched: %q", b)
+		}
+	})
+}
+
+// Where a store file was edited since the last setup, a folder that lost its
+// record (the shared skill moved aside) still stops setup with the usual
+// message: the installed file is an older text of TopicTree's, which cannot
+// be told from a person's, and nothing is overwritten.
+func TestTwoStoresEditedStoreFileAfterTheSharedSkillMovedAside(t *testing.T) {
+	claude := twoStoreSkillMachine(t)
+	stores := skillStores("")
+	if err := os.MkdirAll(filepath.Join(stores[0].dir, "skills"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stores[0].dir, "skills", "extra.md"), []byte("when: always\n\nNote.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	skill := filepath.Join(claude, "skills", sharedSkill)
+	if err := os.Rename(skill, skill+"-aside"); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(filepath.Join(claude, "skills", sharedSkill+"-"+stores[0].name, "SKILL.md"))
+	_, err := runSetupClaude(t, claude)
+	if err == nil || !strings.Contains(fmt.Sprint(err), "would be overwritten") {
+		t.Fatalf("setup = %v, want it stopped by the usual message", err)
+	}
+	if after, _ := os.ReadFile(filepath.Join(claude, "skills", sharedSkill+"-"+stores[0].name, "SKILL.md")); !bytes.Equal(before, after) {
+		t.Error("the installed file was changed")
+	}
+}
+
+// Skills that cannot be looked at (skills is a file, not a folder) count as
+// differing, and nothing is kept.
+func TestSkillsStateUnreadableFolderDiffers(t *testing.T) {
+	store, claude, _ := keptSkillMachine(t)
+	if err := os.RemoveAll(filepath.Join(claude, "skills")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(claude, "skills"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := planSkills(skillStores(store))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if update, kept := skillsState(claude, plan); !update || len(kept) != 0 {
+		t.Errorf("update = %v, kept = %v; want an update and none kept", update, kept)
 	}
 }
