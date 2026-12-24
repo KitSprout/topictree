@@ -86,6 +86,9 @@
 #   skips        optional: ids allowed to skip, one a line; a SKIP <id> line
 #                stands for PASS <id> only when the id is listed here and
 #                SCENARIO_NO_SKIP is not 1, and fails the case otherwise
+# A scenario case's name must hold no word that one of its has checks looks
+# for: a path under its run folder would satisfy the check, and
+# tests/cases-selftest.sh fails on such a name.
 # A failed scenario's report names the first line that differs, the ids that
 # failed, did not run, were not expected or skipped where they may not, the
 # side log from the line of the last passed check before the first failed one
