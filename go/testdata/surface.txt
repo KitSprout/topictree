@@ -24,10 +24,10 @@ Catalog.countUnder:
      --add-related 
      </dev/null
     file with --topic 
-     --detail 
     ; move what was filed: 
     topictree refile <id> --topic 
      <<'EOF' (why) EOF
+     --detail 
 Catalog.findEntries:
     date
     time
@@ -63,10 +63,11 @@ Catalog.names:
 Catalog.nearNotes:
     's other name "
     "
+    .
      (
     )
      is nearly the same name as 
-     is nearly the same name as the topic 
+    the topic 
      is nearly the same as 
     's earlier name "
     , a value of the tree's list
@@ -82,7 +83,6 @@ Catalog.nearNotes:
      ends this note.
      If they are one, file under 
     , and: 
-    .
     note: 
     . If they are two things: 
 Catalog.openTopics:

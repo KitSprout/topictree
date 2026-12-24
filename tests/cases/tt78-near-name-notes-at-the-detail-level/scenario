@@ -15,7 +15,7 @@ probe() {
 tw "Lamps" E topic add lamp --under home
 [ "$RC" = 0 ] && ! has "note:" && ok "S78a the tree takes a topic near nothing" || no "S78a ($RC)"
 tw "Plugs" E topic add plugs --under home
-CMD="note: plugs is nearly the same name as plug (Plugs.), a value of the tree's list. If they are two things: topictree topic update plugs --add-related plug </dev/null ends this note. If they are one, file with --topic kitchen --detail plug; move what was filed: topictree refile <id> --topic kitchen --detail plug <<'EOF' (why) EOF; then topictree topic update plugs --add-related plug </dev/null ends this note."
+CMD="note: plugs is nearly the same name as plug (Plugs), a value of the tree's list. If they are two things: topictree topic update plugs --add-related plug </dev/null ends this note. If they are one, file with --topic kitchen --detail plug; move what was filed: topictree refile <id> --topic kitchen --detail plug <<'EOF' (why) EOF; then topictree topic update plugs --add-related plug </dev/null ends this note."
 has "$CMD" && ok "S78b a value of the detail level" || no "S78b"
 tw "A reading." E add note --topic plugs
 NOTE=$(idof)
@@ -35,3 +35,45 @@ tw "Homes" E topic add homes --under office
 has "If they are one, file under home, and: topictree topic update homes --under home --add-related home </dev/null." && ok "S78g a value above the detail level" || no "S78g"
 tw "A lamp, filed by the value." E add note --topic kitchen --detail light
 [ "$RC" = 0 ] && ok "S78h the filing the refusal prints runs" || no "S78h ($RC)"
+
+# a value just above the detail level takes no topic that records can name, so
+# the topic is counted under it by filing
+tw "Cooking" E topic add cooking --under home
+tw "A meal." E add note --topic cooking
+NOTE=$(idof)
+tw "" E topic rename cooking kitchens
+has "note: kitchens is nearly the same name as kitchen (The kitchen), a value of the tree's list. If they are two things: topictree topic update kitchens --add-related kitchen </dev/null ends this note. If they are one, file with --topic kitchen; move what was filed: topictree refile <id> --topic kitchen <<'EOF' (why) EOF; then topictree topic update kitchens --add-related kitchen </dev/null ends this note." && ok "S78i a rename near a value just above the detail level" || no "S78i"
+probe kitchens kitchen
+has "nearly" && ok "S78j the probe sees it" || no "S78j"
+tw "Moved to the value." E refile "$NOTE" --topic kitchen
+[ "$RC" = 0 ] && ok "S78k the refile the note prints runs" || no "S78k ($RC)"
+t E topic update kitchens --add-related kitchen
+[ "$RC" = 0 ] && ok "S78l the command that ends the note runs" || no "S78l ($RC)"
+probe kitchens kitchen
+! has "nearly" && ok "S78m the note is ended" || no "S78m"
+tw "Pans" E topic add pans --under home
+tw "A pan." E add note --topic pans
+NOTE=$(idof)
+tw "" E topic merge pans kitchen
+[ "$RC" != 0 ] && has "'kitchen' is a value of the tree's list, and a topic is not merged into a value. To count pans under it: file with --topic kitchen; move what was filed: topictree refile <id> --topic kitchen <<'EOF' (why) EOF. Nothing written." && ok "S78n the refusal of a merge into it" || no "S78n ($RC)"
+tw "Moved to the value." E refile "$NOTE" --topic kitchen
+[ "$RC" = 0 ] && ok "S78o the refile the refusal prints runs" || no "S78o ($RC)"
+
+# with two levels every top-level value is such a value
+printf -- '- home: The house and its systems.\n\t- light: Lights.\n- office: The work room.\n' >"$W/seed/lists/area.md"
+sed 's|levels: \[area, room, part\]|levels: [area, part]|' "$W/seed/topictree.yaml" >"$W/seed/topictree.yaml.new" && mv "$W/seed/topictree.yaml.new" "$W/seed/topictree.yaml"
+g seed commit -q -am "two levels"
+git init -q --bare -b main "$W/c78b.git"
+g seed push -q "$W/c78b.git" main main:dev
+t F init --host vv --remote "$W/c78b.git" --branch dev
+tw "Cosy" F topic add cosy --under office
+tw "A seat." F add note --topic office
+NOTE=$(idof)
+tw "" F topic rename cosy homes
+has "note: homes is nearly the same name as home (The house and its systems), a value of the tree's list. If they are two things: topictree topic update homes --add-related home </dev/null ends this note. If they are one, file with --topic home; move what was filed: topictree refile <id> --topic home <<'EOF' (why) EOF; then topictree topic update homes --add-related home </dev/null ends this note." && ok "S78p two levels, a top-level value" || no "S78p"
+tw "Moved." F refile "$NOTE" --topic home
+[ "$RC" = 0 ] && ok "S78q the refile runs" || no "S78q ($RC)"
+t F topic update homes --add-related home
+[ "$RC" = 0 ] && ok "S78r the command that ends the note runs" || no "S78r ($RC)"
+tw "$(printf '{"args": ["topic", "update", "homes", "--add-names", "home"]}')" F batch --dry-run
+! has "nearly" && ok "S78s the note is ended" || no "S78s"

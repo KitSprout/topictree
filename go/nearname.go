@@ -347,6 +347,9 @@ func (c *Catalog) nearNotes(tree *topicTree, a nearAsk) (out []string) {
 		return nil
 	}
 	self := canon(a.node)
+	if self != nil && self.state != nil && topicIsTest(self.state) {
+		return nil // a topic written for testing is told nothing
+	}
 	for _, h := range tree.nameIndex().near(a.asked...) {
 		n := h.Node
 		if n == self || tree.joins(a, n) {
@@ -358,15 +361,17 @@ func (c *Catalog) nearNotes(tree *topicTree, a nearAsk) (out []string) {
 			subject += `'s other name "` + escapeDisplay(m.By) + `"`
 		}
 		desc := ""
-		if d := c.described(n); d != "" {
+		if d := strings.TrimSuffix(c.described(n), "."); d != "" {
 			desc = " (" + escapeDisplay(d) + ")"
 		}
 		var first string
 		switch m.Kind {
 		case nameCurrent:
-			first = subject + " is nearly the same name as " + escapeDisplay(n.Name)
-			if !n.Closed {
-				first = subject + " is nearly the same name as the topic " + n.Name
+			first = subject + " is nearly the same name as "
+			if n.Closed {
+				first += escapeDisplay(n.Name)
+			} else {
+				first += "the topic " + n.Name
 			}
 		case nameEarlier:
 			first = subject + " is nearly the same as " + escapeDisplay(n.Name) + `'s earlier name "` + escapeDisplay(m.Spelling) + `"`
@@ -382,8 +387,8 @@ func (c *Catalog) nearNotes(tree *topicTree, a nearAsk) (out []string) {
 		switch {
 		case !n.Closed:
 			rest = " If they are one, ask the user, then: " + storeCmds("topictree topic merge "+a.self+" "+n.Name+" </dev/null") + " (only the user can have a merge undone)."
-		case c.atDetail(n):
-			rest = " If they are one, " + c.countUnder(n, a.self) + "; then " + storeCmds("topictree topic update "+a.self+" --add-related "+shellWords([]string{n.Name})+" </dev/null") + " ends this note."
+		case c.fileBy(n):
+			rest = " If they are one, " + c.countUnder(n, a.self) + "; then " + two + " ends this note."
 		default:
 			rest = " If they are one, file under " + shellWords([]string{n.Name}) + ", and: " + c.countUnder(n, a.self) + "."
 		}
@@ -397,14 +402,26 @@ func (c *Catalog) atDetail(n *TreeNode) bool {
 	return n.Closed && c.S.Detail && n.Depth == len(c.S.Levels)
 }
 
+// fileBy says whether a topic is counted under a value by filing, not by
+// hanging it there: a value of the detail level takes no topic under it, and a
+// topic hung under the value just above it would sit at the detail level,
+// where no record can name it as its topic.
+func (c *Catalog) fileBy(n *TreeNode) bool {
+	return n.Closed && c.S.Detail && n.Depth+1 >= len(c.S.Levels)
+}
+
 // countUnder gives the command that counts a topic under a value of the tree's
-// list: the topic hung under it where a topic may hang there; at the detail
-// level, where none does, what is filed gets the value as its detail under the
-// value's parent.
+// list: the topic hung under it, or where that cannot be, what is filed gets
+// the value as its detail under the value's parent (a value of the detail
+// level), or the value as its topic (the value above that level).
 func (c *Catalog) countUnder(v *TreeNode, topic string) string {
 	val := shellWords([]string{v.Name})
-	if !c.atDetail(v) {
+	switch {
+	case !c.fileBy(v):
 		return storeCmds("topictree topic update " + topic + " --under " + val + " --add-related " + val + " </dev/null")
+	case !c.atDetail(v):
+		return "file with --topic " + val + "; move what was filed: " +
+			storeCmds("topictree refile <id> --topic "+val+" <<'EOF' (why) EOF")
 	}
 	parent := ""
 	if v.Parent != nil {

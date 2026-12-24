@@ -339,26 +339,25 @@ func cmdTopic(args []string) {
 				}
 				d.clear = keep
 			}
-			if !o.has["--test"] {
-				// Only the names the topic did not have are asked.
-				var fresh, had, rel []string
-				if n.state != nil {
-					had, rel = n.state.Names, n.state.Related
-				}
-				for _, x := range d.many["names"] {
-					if !contains(had, x) {
-						fresh = append(fresh, x)
-					}
-				}
-				if r, ok := d.many["related"]; ok {
-					rel = r
-				} else if contains(d.clear, "related") {
-					rel = nil
-				}
-				near := sto.Cat.nearNotes(sto.Cat.indexed().topicTree(), nearAsk{self: n.Name, node: n, asked: fresh, related: rel})
-				more = append(more, near...)
-				gateNotes = append(gateNotes, near...)
+			// Only the names the topic did not have are asked. A topic written for
+			// testing is told nothing, with --test or without.
+			var fresh, had, rel []string
+			if n.state != nil {
+				had, rel = n.state.Names, n.state.Related
 			}
+			for _, x := range d.many["names"] {
+				if !contains(had, x) {
+					fresh = append(fresh, x)
+				}
+			}
+			if r, ok := d.many["related"]; ok {
+				rel = r
+			} else if contains(d.clear, "related") {
+				rel = nil
+			}
+			near := sto.Cat.nearNotes(sto.Cat.indexed().topicTree(), nearAsk{self: n.Name, node: n, asked: fresh, related: rel})
+			more = append(more, near...)
+			gateNotes = append(gateNotes, near...)
 		}})
 		said(append(more, notes...))
 		if sub == "add" {
@@ -399,15 +398,13 @@ func cmdTopic(args []string) {
 				default:
 					die("'%s' is an earlier name of the topic %s, and a name stays with the topic that had it; choose another name. Nothing written.", to, nt.Name)
 				}
-				if !o.has["--test"] {
-					var rel []string
-					if nf.state != nil {
-						rel = nf.state.Related
-					}
-					near := sto.Cat.nearNotes(sto.Cat.indexed().topicTree(), nearAsk{self: to, node: nf, slug: true, asked: []string{to}, related: rel})
-					cmdNotes = append(cmdNotes, near...)
-					gateNotes = append(gateNotes, near...)
+				var rel []string
+				if nf.state != nil {
+					rel = nf.state.Related
 				}
+				near := sto.Cat.nearNotes(sto.Cat.indexed().topicTree(), nearAsk{self: to, node: nf, slug: true, asked: []string{to}, related: rel})
+				cmdNotes = append(cmdNotes, near...)
+				gateNotes = append(gateNotes, near...)
 			} else {
 				if v := sto.Cat.indexed().topicTree().resolve(to); v != nil && v.Closed && !v.Retired {
 					die("'%s' is a value of the tree's list, and a topic is not merged into a value. To count %s under it: %s. Nothing written.", v.Name, nf.Name, sto.Cat.countUnder(v, nf.Name))
