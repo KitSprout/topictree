@@ -411,7 +411,7 @@ func TestIndexMovesWithCommits(t *testing.T) {
 		t.Errorf("the index was built from every file %d times; once was expected, then moved forward", n)
 	}
 	var none []string
-	for _, name := range []string{"holders", "pageAt", "highest", "numbered", "children", "twins", "refsTo", "users", "ofKind", "recent"} {
+	for _, name := range []string{"holders", "pageAt", "highest", "numbered", "children", "twins", "refsTo", "ofKind", "recent"} {
 		if found[name] == 0 {
 			none = append(none, name)
 		}
@@ -443,11 +443,6 @@ func sameAnswers(t *testing.T, name string, sto *Store, l lookups) {
 	for _, pg := range c.Pages {
 		if l.pageAt(pg.Path) != pg {
 			t.Errorf("%s: pageAt %s differs", name, pg.Path)
-		}
-	}
-	for _, v := range k.values {
-		if fmt.Sprint(l.users(v[0], v[1])) != fmt.Sprint(r.users(v[0], v[1])) {
-			t.Errorf("%s: users %v differ", name, v)
 		}
 	}
 	if l.topicTree() != r.topicTree() {

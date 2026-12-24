@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -239,98 +238,6 @@ func loopRefsTo(c *Catalog, id string) []string {
 	return out
 }
 
-// loopUsers reads the files that hold a list value from the items: the
-// fields of each record, page, entry and checkbox, a task's owners.
-func loopUsers(c *Catalog, list, value string) []string {
-	if c.L.Tree != nil && c.L.Tree.Path == list {
-		return loopNamers(c, value)
-	}
-	seen := map[string]bool{}
-	var out []string
-	add := func(p string) {
-		if !seen[p] {
-			seen[p] = true
-			out = append(out, p)
-		}
-	}
-	holds := func(fvs []*FieldValue) bool {
-		for _, fv := range fvs {
-			if fv != nil && fv.Field != nil && fv.Field.Type == "list" && fv.State == "value" && c.L.Fields[fv.Field.Name] != nil &&
-				c.L.Fields[fv.Field.Name].Path == list && (fv.One == value || contains(fv.Many, value)) {
-				return true
-			}
-		}
-		return false
-	}
-	values := func(r *RecordFile) []*FieldValue {
-		var fvs []*FieldValue
-		for _, fv := range r.fields {
-			fvs = append(fvs, fv)
-		}
-		return fvs
-	}
-	for _, it := range c.Items {
-		switch {
-		case it.Topic != nil:
-			for _, r := range it.Topic.Records {
-				if holds(values(r)) {
-					add(r.Path)
-				}
-			}
-		case it.Part == "record":
-			if holds(values(it.Rec)) {
-				add(it.Path)
-			}
-		case it.Part == "page":
-			if holds(values(it.Page.FM)) || (it.Todo && c.L.Owner != nil && c.L.Owner.Path == list && contains(it.Owner, value)) {
-				add(it.Path)
-			}
-		default:
-			if holds(it.Fields) {
-				add(it.Path)
-			}
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-// loopNamers reads the files that write a name of the tree by reading each
-// file's frontmatter again with YAML.
-func loopNamers(c *Catalog, name string) []string {
-	var out []string
-	writes := func(p string, keys ...string) bool {
-		m, ok := frontmatterTexts3(normalizeText(fileBytes(p)))
-		if !ok {
-			return false
-		}
-		for _, key := range keys {
-			if contains(m[key], name) {
-				return true
-			}
-		}
-		return false
-	}
-	for _, pg := range c.Pages {
-		if writes(pg.Path, "topic", "also", "detail") {
-			out = append(out, pg.Path)
-		}
-	}
-	for _, r := range c.Records {
-		if writes(r.Path, "topic", "also", "detail", "slug", "under", "from", "related") {
-			out = append(out, r.Path)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-// fileBytes reads a file of the store the process is in.
-func fileBytes(p string) []byte {
-	b, _ := os.ReadFile(p)
-	return b
-}
-
 // paths writes out a list of pages.
 func paths(ps []*PageFile) string {
 	var out []string
@@ -354,7 +261,6 @@ func itemNames(its []*Item) string {
 type storeKeys struct {
 	ids, numbers []string
 	twins        [][2]string
-	values       [][2]string // list file, value
 }
 
 func keysOf(sto *Store) storeKeys {
@@ -420,36 +326,6 @@ func keysOf(sto *Store) storeKeys {
 	}
 	k.numbers = append(k.numbers, "", "Q1")
 	k.twins = append(k.twins, [2]string{"", ""}, [2]string{"no-such-topic", "No such title"})
-	if c.L != nil {
-		var files []*ListFile
-		for _, lf := range c.L.Fields {
-			files = append(files, lf)
-		}
-		files = append(files, c.L.Owner, c.L.Tree)
-		for _, lf := range files {
-			if lf == nil {
-				continue
-			}
-			for _, v := range lf.Values {
-				k.values = append(k.values, [2]string{lf.Path, v.Name})
-				for _, w := range v.Was {
-					k.values = append(k.values, [2]string{lf.Path, w})
-				}
-			}
-			if lf == c.L.Tree {
-				for name := range c.nodes {
-					k.values = append(k.values, [2]string{lf.Path, name})
-				}
-				for name := range c.alias {
-					k.values = append(k.values, [2]string{lf.Path, name})
-				}
-			}
-			k.values = append(k.values, [2]string{lf.Path, "no-such-value"})
-		}
-		sort.Slice(k.values, func(i, j int) bool {
-			return k.values[i][0]+"\x00"+k.values[i][1] < k.values[j][0]+"\x00"+k.values[j][1]
-		})
-	}
 	return k
 }
 
@@ -487,7 +363,7 @@ func TestLookupsAreTheLoops(t *testing.T) {
 		}
 		compareLookups(t, d+" (index)", sto, l, asked, found)
 	}
-	for _, name := range []string{"holders", "pageAt", "highest", "numbered", "children", "twins", "refsTo", "users", "topicTree", "ofKind", "recent"} {
+	for _, name := range []string{"holders", "pageAt", "highest", "numbered", "children", "twins", "refsTo", "topicTree", "ofKind", "recent"} {
 		if found[name] == 0 {
 			t.Errorf("%s never found anything in %d questions", name, asked[name])
 		}
@@ -656,22 +532,6 @@ func compareLookups(t *testing.T, d string, sto *Store, l lookups, asked, found 
 			sort.Strings(refs)
 			if g, w := strings.Join(refs, ", "), strings.Join(loopRefsTo(c, id), ", "); g != w {
 				fail("refsTo", id, g, w)
-			}
-		}
-
-		// users: the files that hold a list value.
-		for _, v := range k.values {
-			asked["users"]++
-			if len(l.users(v[0], v[1])) > 0 {
-				found["users"]++
-			}
-			var got []string
-			for _, ref := range l.users(v[0], v[1]) {
-				got = append(got, ref.rec.Path)
-			}
-			sort.Strings(got)
-			if g, w := strings.Join(got, " "), strings.Join(loopUsers(c, v[0], v[1]), " "); g != w {
-				fail("users", v[0]+" "+v[1], g, w)
 			}
 		}
 

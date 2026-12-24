@@ -6601,8 +6601,6 @@ indexLookups.refsToIx:
     r
 indexLookups.twinsIx:
     t
-indexLookups.usersIx:
-    u
 indexSource:
     ls-files
     -s
@@ -10033,16 +10031,6 @@ readLocalCommands:
     local
 readLocalCommandsFile:
     /
-readLookups.namers:
-    a single value
-    a list
-    topic
-    also
-    detail
-    slug
-    under
-    from
-    related
 readLookups.numbered:
     value
 readLookups.recent:
@@ -10054,11 +10042,6 @@ readLookups.refsTo:
     replaces
     amends
     ref
-readLookups.users:
-    list
-    value
-    page
-    owner
 readMetadataDir:
     %s is not a directory
 readPlainLimited:
