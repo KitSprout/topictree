@@ -1523,6 +1523,11 @@ State.storeFolders:
     3
     record
     page
+State.strayWorktreeFolders:
+    the folder 
+    , which cannot be read (
+    )
+    , which git does not list as a worktree of this store (it was moved or renamed, say): copy out what you want to keep, then delete it
 State.sweepScratches:
     .lock
 State.switchAutoSync:

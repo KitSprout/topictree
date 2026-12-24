@@ -671,6 +671,11 @@ func TestDeinitNamesWhatClearsAWorktreeRecord(t *testing.T) {
 			if err := os.RemoveAll(gd); err != nil {
 				t.Fatal(err)
 			}
+			// git lists nothing now: the worktree's folder is named next
+			refusesDeinit(t, m, "the folder "+filepath.Join(dir+".worktrees", "wip")+", which git does not list as a worktree of this store")
+			if err := os.RemoveAll(filepath.Join(dir+".worktrees", "wip")); err != nil {
+				t.Fatal(err)
+			}
 			refusesDeinit(t, m, "branch nas/wip has 1 commit(s) on no branch of the remote")
 			m.git("-C", dir, "branch", "-D", "nas/wip")
 			takesOff(t, m)

@@ -1376,11 +1376,13 @@ func (s *State) leaveBlockers() (held, untold []string) {
 }
 
 // worktreeBlockers looks at each worktree git lists for the store, then at
-// the worktree records git leaves out. It adds the branch of each worktree whose
-// folder is there to inWorktree. A worktree whose folder is gone is not looked
-// at: its branch is counted with the others.
+// what git leaves out: the worktree records it does not list and the folders
+// in <store folder>.worktrees it names no worktree for. It adds the branch of
+// each worktree whose folder is there to inWorktree. A worktree whose folder is
+// gone is not looked at: its branch is counted with the others.
 func (s *State) worktreeBlockers(inWorktree map[string]bool) (held, untold []string) {
 	worktrees, listErr := s.readWorktrees(true)
+	var looked []string
 	blind := false // a worktree's folder or git folder could not be found
 	for _, w := range worktrees {
 		if w.gitdir == "" && s.isStoreItself(w) {
@@ -1391,6 +1393,7 @@ func (s *State) worktreeBlockers(inWorktree map[string]bool) (held, untold []str
 			continue
 		}
 		inWorktree[w.branch] = true
+		looked = append(looked, w.path)
 		h, why := s.worktreeHeld(w, statErr, listErr)
 		held = append(held, h...)
 		if why != "" {
@@ -1404,7 +1407,11 @@ func (s *State) worktreeBlockers(inWorktree map[string]bool) (held, untold []str
 	case listErr != nil:
 		untold = append(untold, "worktrees that cannot be read ("+listErr.Error()+")")
 	default:
-		untold = append(untold, s.unlistedWorktrees()...)
+		unlisted := s.unlistedWorktrees()
+		if len(unlisted) == 0 {
+			unlisted = s.strayWorktreeFolders(looked)
+		}
+		untold = append(untold, unlisted...)
 	}
 	return held, untold
 }
@@ -1443,6 +1450,59 @@ func (s *State) worktreeHeld(w wtree, statErr, listErr error) (held []string, wh
 		held = append(held, "worktree "+w.name+" has "+count+" commit(s) on no branch of the remote")
 	}
 	return held, ""
+}
+
+// strayWorktreeFolders names each folder directly in <store folder>.worktrees
+// that holds anything, is not the folder of a worktree git lists (looked at),
+// and holds none below it: it may hold work that only it has, as when the store
+// and its worktrees were moved or a worktree's folder renamed by hand. A plain
+// file such as .DS_Store, an empty folder and an absent worktrees folder are
+// nothing.
+func (s *State) strayWorktreeFolders(looked []string) []string {
+	root := s.worktreesDir()
+	ents, err := os.ReadDir(root)
+	switch {
+	case notThere(err):
+		return nil
+	case err != nil:
+		return []string{"the folder " + root + ", which cannot be read (" + err.Error() + ")"}
+	}
+	var out []string
+	for _, e := range ents {
+		folder := filepath.Join(root, e.Name())
+		fi, err := os.Stat(folder)
+		if err != nil && !notThere(err) {
+			out = append(out, "the folder "+folder+", which cannot be read ("+err.Error()+")")
+			continue
+		}
+		if err != nil || !fi.IsDir() {
+			continue // a file, or a link leading nowhere
+		}
+		inside, err := os.ReadDir(folder)
+		switch {
+		case err != nil:
+			out = append(out, "the folder "+folder+", which cannot be read ("+err.Error()+")")
+		case len(inside) == 0, holdsWorktree(folder, looked):
+		default:
+			out = append(out, "the folder "+folder+", which git does not list as a worktree of this store (it was moved or renamed, say): copy out what you want to keep, then delete it")
+		}
+	}
+	return out
+}
+
+// holdsWorktree says whether folder is, or lies above, one of the paths.
+func holdsWorktree(folder string, paths []string) bool {
+	for _, p := range paths {
+		for a := filepath.Clean(p); ; a = filepath.Dir(a) {
+			if samePlace(a, folder) {
+				return true
+			}
+			if filepath.Dir(a) == a {
+				break
+			}
+		}
+	}
+	return false
 }
 
 // leaveRefusal is deinit's message for a store folder that holds work (held)
