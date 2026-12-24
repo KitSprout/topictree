@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const heldEnd = "topictree status and topictree worktree list show them: push, confirm or discard, redo and drop, or check in each first."
+const heldEnd = "topictree status and topictree worktree list show all but a stash: push, confirm or discard, redo and drop, or check in each first."
 
 // untoldEnd is what the message says to do about the parts that cannot be told.
 func untoldEnd(dir string) string {
@@ -204,5 +204,67 @@ func TestDeinitStopsOnAFolderGitDoesNotListAsAWorktree(t *testing.T) {
 		putUsageFile(t, filepath.Join(dir+".worktrees", "odd", "a"), "x")
 		modeZero(t, filepath.Join(dir+".worktrees", "odd"))
 		refusesDeinit(t, m, "the folder "+filepath.Join(dir+".worktrees", "odd")+", which cannot be read (")
+	})
+}
+
+// stashIn puts a change of a tracked file into a git stash of the repository
+// that folder belongs to.
+func stashIn(t *testing.T, m *usageMachine, folder string) {
+	t.Helper()
+	putUsageFile(t, filepath.Join(folder, "topics", "home.md"), "# Home\nchanged\n")
+	m.git("-C", folder, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "stash", "push", "-q")
+}
+
+// A git stash holds work nowhere else has, and deleting the store folder loses
+// it: one made in the store folder and one made in a worktree each stop
+// deinit, counted with the others, and the closing advice says it is not
+// shown by status or worktree list.
+func TestDeinitStopsOnAGitStash(t *testing.T) {
+	for _, where := range []string{"store folder", "worktree"} {
+		t.Run(where, func(t *testing.T) {
+			m, dir := deinitMachine(t)
+			folder := dir
+			if where == "worktree" {
+				addWorktree(t, m, "wip")
+				folder = dir + ".worktrees/wip"
+			}
+			stashIn(t, m, folder)
+			got := deinitMessage(t, m)
+			want := "store main is not taken off this machine yet: its store folder holds 1 git stash(es) (git -C " + shellWords([]string{dir}) + " stash list shows them; the user applies and checks in, or drops, each), which deleting the folder would lose. " + heldEnd + " Nothing changed."
+			if got != want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, want)
+			}
+		})
+	}
+}
+
+// The two lines deinit ends with say what it did not look at, and which
+// folders are left: one where the store folder is there, one where none that
+// topictree set up is.
+func TestDeinitClosingLinesSayWhatWasNotLookedAt(t *testing.T) {
+	t.Run("store folder there", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		out, errOut, code := m.run("", nil, "deinit", "--store", "main")
+		if code != 0 {
+			t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
+		}
+		want := "  look first at what was not looked at: files git ignores, files put in " + dir + ".worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C " + shellWords([]string{dir}) + " worktree list calls it prunable); topictree no longer uses " + dir + ", " + dir + ".worktrees and " + dir + ".key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;"
+		if !strings.Contains(out, want+"\n") {
+			t.Errorf("want the line:\n%s\nin:\n%s", want, out)
+		}
+	})
+	t.Run("no store folder", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
+		out, errOut, code := m.run("", nil, "deinit", "--store", "main")
+		if code != 0 {
+			t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
+		}
+		want := "  no store folder topictree set up is at " + dir + ", so nothing there or in " + dir + ".worktrees was looked at: copy out what you want to keep, then delete what is left of the store there, and " + dir + ".key where it is there;"
+		if !strings.Contains(out, want+"\n") {
+			t.Errorf("want the line:\n%s\nin:\n%s", want, out)
+		}
 	})
 }

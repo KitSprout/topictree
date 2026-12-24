@@ -176,7 +176,7 @@ func TestDeinitGoesOnWhenNothingIsUnread(t *testing.T) {
 			t.Fatal(err)
 		}
 		out, errOut, code := m.run("", nil, "deinit", "--store", "main")
-		if code != 0 || !strings.Contains(out, "is gone already") {
+		if code != 0 || !strings.Contains(out, "no store folder topictree set up is at ") {
 			t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
 		}
 	})
@@ -186,7 +186,7 @@ func TestDeinitGoesOnWhenNothingIsUnread(t *testing.T) {
 			t.Fatal(err)
 		}
 		out, errOut, code := m.run("", nil, "deinit", "--store", "main")
-		if code != 0 || !strings.Contains(out, "is gone already") {
+		if code != 0 || !strings.Contains(out, "no store folder topictree set up is at ") {
 			t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
 		}
 	})
@@ -459,7 +459,7 @@ func TestDeinitGoesOnWhereNoStoreFolderStands(t *testing.T) {
 				m.git("init", "-q", dir)
 			}
 			out, errOut, code := m.run("", nil, "deinit", "--store", "main")
-			if code != 0 || !strings.Contains(out, "is gone already") {
+			if code != 0 || !strings.Contains(out, "no store folder topictree set up is at ") {
 				t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
 			}
 		})
@@ -756,4 +756,182 @@ func TestDeinitRefusesAMovedWorktreeLeftALink(t *testing.T) {
 	if code != 1 {
 		t.Errorf("deinit gave %d:\n%s", code, errOut)
 	}
+}
+
+// A git stash that git cannot show stops deinit as one that cannot be told:
+// its ref is there and the list is empty (the log is gone), or the ref is
+// broken. A stash made in a worktree is the same.
+func TestDeinitStopsOnAGitStashItCannotRead(t *testing.T) {
+	t.Run("log gone", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		stashIn(t, m, dir)
+		if err := os.Remove(filepath.Join(dir, ".git", "logs", "refs", "stash")); err != nil {
+			t.Fatal(err)
+		}
+		refusesDeinit(t, m, "a git stash that cannot be read (git stash list does not show it)")
+	})
+	t.Run("broken ref", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		stashIn(t, m, dir)
+		if err := os.WriteFile(filepath.Join(dir, ".git", "refs", "stash"), []byte("garbage\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		refusesDeinit(t, m, "a git stash that cannot be read (")
+	})
+}
+
+// A subfolder of <store>.worktrees that holds a listed worktree is gone into
+// by the rule for the folders directly in it: a folder beside the worktree
+// that git does not list stops deinit, and the worktree's own is not named.
+func TestDeinitGoesIntoASubfolderOfTheWorktreesFolder(t *testing.T) {
+	setup := func(t *testing.T) (m *usageMachine, dir string) {
+		m, dir = deinitMachine(t)
+		addWorktree(t, m, "wip")
+		if err := os.MkdirAll(dir+".worktrees/group", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		m.git("-C", dir, "worktree", "move", dir+".worktrees/wip", dir+".worktrees/group/wip")
+		return m, dir
+	}
+	t.Run("a folder git does not list stops it", func(t *testing.T) {
+		m, dir := setup(t)
+		putUsageFile(t, filepath.Join(dir+".worktrees", "group", "notes", "a.md"), "mine\n")
+		_, errOut, code := m.run("", nil, "deinit", "--store", "main")
+		note := "the folder " + filepath.Join(dir+".worktrees", "group", "notes") + ", which git does not list as a worktree of this store"
+		if code != 1 || !strings.Contains(errOut, note) || strings.Contains(errOut, filepath.Join(dir+".worktrees", "group", "wip")+",") {
+			t.Fatalf("deinit gave %d:\n%s", code, errOut)
+		}
+	})
+	t.Run("the worktree alone goes on", func(t *testing.T) {
+		m, _ := setup(t)
+		takesOff(t, m)
+	})
+	t.Run("a worktree whose folder is gone is not looked at", func(t *testing.T) {
+		m, dir := setup(t)
+		putUsageFile(t, filepath.Join(dir+".worktrees", "group", "notes", "a.md"), "mine\n")
+		if err := os.RemoveAll(filepath.Join(dir+".worktrees", "group", "wip")); err != nil {
+			t.Fatal(err)
+		}
+		_, errOut, code := m.run("", nil, "deinit", "--store", "main")
+		if code != 1 || !strings.Contains(errOut, "the folder "+filepath.Join(dir+".worktrees", "group")+", which git does not list") {
+			t.Fatalf("deinit gave %d:\n%s", code, errOut)
+		}
+	})
+}
+
+// A worktree whose folder cannot be read is named once, as a worktree that
+// cannot be read, and not again as a folder git does not list.
+func TestDeinitNamesAWorktreeItCannotReadOnce(t *testing.T) {
+	skipNoModes(t)
+	m, dir := deinitMachine(t)
+	addWorktree(t, m, "wip")
+	modeZero(t, filepath.Join(dir+".worktrees", "wip"))
+	_, errOut, code := m.run("", nil, "deinit", "--store", "main")
+	if code != 1 || strings.Count(errOut, "wip") != 1 || !strings.Contains(errOut, "worktree wip, whose state cannot be read (") {
+		t.Fatalf("deinit gave %d:\n%s", code, errOut)
+	}
+}
+
+// goesThrough runs deinit of the store main, wanting it taken off: exit 0 and
+// the store out of the config file.
+func goesThrough(t *testing.T, m *usageMachine) {
+	t.Helper()
+	out, errOut, code := m.run("", nil, "deinit", "--store", "main")
+	if code != 0 {
+		t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
+	}
+	cfg, err := os.ReadFile(filepath.Join(m.configDir(), "config"))
+	if err == nil && strings.Contains(string(cfg), `[store "main"]`) {
+		t.Errorf("the store is still in the config file:\n%s", cfg)
+	}
+	if strings.Contains(out+errOut, "blog") {
+		t.Errorf("another project's folder is named:\n%s%s", out, errOut)
+	}
+}
+
+// seedCommit puts a commit on branch dev of the store's remote, from the seed
+// repository init was fed by.
+func seedCommit(t *testing.T, m *usageMachine, msg string) (seed, bare string) {
+	t.Helper()
+	seed = filepath.Join(m.root, "remotes", "main.seed")
+	bare = filepath.Join(m.root, "remotes", "main.git")
+	m.git("-C", seed, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", msg)
+	m.git("-C", seed, "push", "-q", bare, "dev")
+	return seed, bare
+}
+
+// States git or the program leaves that hold no work of the user's: deinit
+// goes through each. A ref no branch has is not work (a prefetch, a fetched
+// pull request), nor is a scratch worktree a killed batch left, nor a clean
+// detached worktree whose folder is gone after the remote's history was
+// rewritten; and a link in <store>.worktrees is not gone into.
+func TestDeinitGoesThroughWhatHoldsNoWork(t *testing.T) {
+	t.Run("git maintenance's prefetch ref", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		seedCommit(t, m, "other")
+		m.git("-C", dir, "maintenance", "run", "--task=prefetch")
+		if m.gitOut("-C", dir, "for-each-ref", "refs/prefetch") == "" {
+			t.Skip("this git leaves no prefetch ref")
+		}
+		goesThrough(t, m)
+	})
+	t.Run("a fetched pull-request ref", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		seed, bare := seedCommit(t, m, "other")
+		m.git("-C", seed, "checkout", "-q", "-b", "f")
+		m.git("-C", seed, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", "pr")
+		m.git("-C", seed, "push", "-q", bare, "f:refs/pull/1/head")
+		m.git("-C", dir, "fetch", "-q", bare, "refs/pull/1/head:refs/pull/1/head")
+		if m.gitOut("-C", dir, "for-each-ref", "refs/pull") == "" {
+			t.Fatal("no pull ref made")
+		}
+		goesThrough(t, m)
+	})
+	t.Run("what a killed batch leaves", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		scratch := filepath.Join(dir, ".git", "topictree", "batch", "b1")
+		if err := os.MkdirAll(filepath.Dir(scratch), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		m.git("-C", dir, "worktree", "add", "-q", "--detach", scratch)
+		putUsageFile(t, filepath.Join(scratch, "topics", "home.md"), "# Home\nbatch\n")
+		m.git("-C", scratch, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "-a", "-m", "b", "--no-verify")
+		goesThrough(t, m)
+	})
+	t.Run("a clean detached worktree gone after the remote was rewritten", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		look := dir + ".worktrees/look"
+		m.git("-C", dir, "worktree", "add", "-q", "--detach", look)
+		if err := os.RemoveAll(look); err != nil {
+			t.Fatal(err)
+		}
+		seed, bare := seedCommit(t, m, "other")
+		m.git("-C", seed, "checkout", "-q", "--orphan", "fresh")
+		m.git("-C", seed, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", "rewritten")
+		m.git("-C", seed, "push", "-q", "-f", bare, "fresh:dev")
+		m.git("-C", dir, "fetch", "-q", "origin")
+		m.git("-C", dir, "reset", "-q", "--hard", "origin/dev")
+		goesThrough(t, m)
+	})
+	t.Run("a link to a folder with a listed worktree beside another project", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		projects := filepath.Join(m.root, "projects")
+		putUsageFile(t, filepath.Join(projects, "blog", "post.md"), "p\n")
+		m.git("-C", dir, "worktree", "add", "-q", "-b", "look", filepath.Join(projects, "look"))
+		if err := os.MkdirAll(dir+".worktrees", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(projects, dir+".worktrees/projects"); err != nil {
+			t.Skip("no symbolic link here")
+		}
+		goesThrough(t, m)
+	})
+	t.Run("a link to the worktrees folder itself", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		addWorktree(t, m, "wip")
+		if err := os.Symlink(".", dir+".worktrees/loop"); err != nil {
+			t.Skip("no symbolic link here")
+		}
+		goesThrough(t, m)
+	})
 }
