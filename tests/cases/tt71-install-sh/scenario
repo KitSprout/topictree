@@ -267,6 +267,8 @@ else
 	skip S71t "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
 	skip S71u "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
 	skip S71v "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71w "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
+	skip S71y "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
 	skip S71m "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
 	skip S71p "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
 	skip S71n "neither sha256sum nor shasum here (SHA256SUMS cannot be written)"
