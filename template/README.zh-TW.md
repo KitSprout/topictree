@@ -36,7 +36,7 @@
 | `rules` | 資料庫裡一個檔案的路徑，放資料庫給助手的規則（最多約 200 行），`topictree rules` 會印出它；變更這個檔案需要使用者確認，和變更設定一樣 | 沒有規則檔 |
 | `commands` | 相對於資料庫根目錄的可見路徑，位於排除路徑和紀錄資料夾之外，指向一個最大 256 KiB 的一般 YAML 檔 | 資料庫根目錄的 `commands.yaml`（如果有的話） |
 | `skills` | 資料庫裡一個資料夾的路徑（相對路徑，不含 `..`，也不是 `.git` 或 `topictree.yaml`），放資料庫自己的政策檔、`description.md` 和額外的 skill，由 `topictree setup claude` 安裝到 Claude Code | `skills/` |
-| `skill` | `shared` 或 `own`：`own` 會安裝 skill 資料夾裡的 `SKILL.md`，取代 TopicTree 替這個資料庫組出來的 skill | `shared` |
+| `skill` | `shared` 或 `own`：`own` 會整個安裝資料庫的 skill 資料夾（其中的 `SKILL.md` 和旁邊的檔案），但不含 `base/` 資料夾和規則檔，取代 TopicTree 替這個資料庫組出來的 skill | `shared` |
 | `reminders` | `topic_page`：`true` 或 `false`；`false` 會省略寫入紀錄後印出的提醒（該主題有頁面，可以 check in） | `true` |
 | `remove_records` | `true` 讓 `topictree repair <id> --remove` 可以移除一筆有效的紀錄（例如歸檔到錯誤資料庫的那一筆），以使用者確認的提案進行；git 的歷史會留著它 | `false`：沒有任何 TopicTree 指令會移除有效的紀錄 |
 | `paths` | 每個資料夾（以 `/` 結尾）或檔案：`kind`（`record`、`page`、`list`、`task`、`asset`、`excluded`，或 `kinds` 底下的頁面種類）、`write`（`edit`、`append`、`add-only`、`frozen`）和 `route`（`main`、`ask`、`pr`、`refused`）；較深的一項沒寫的部分取自它上一層的那一項 | 無：`topictree init` 寫入上面那四項 |
