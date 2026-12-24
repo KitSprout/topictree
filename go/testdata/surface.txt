@@ -2816,7 +2816,6 @@ claudeSetup:
     --check
     --skills
     could not lock Claude Code's setup at %s: %v. Nothing was added.
-    could not set up Claude Code's skills: %v. Nor could TopicTree's permission entries be added to %s: %v.
     could not preview TopicTree's permission entries in %s: %v. Nothing changed.
     could not add TopicTree's permission entries to %s: %v. Nothing was added.
     could not set up Claude Code's skills: %v
@@ -4483,6 +4482,8 @@ descriptionEscapes:
     &gt;
 dieAt:
     TT_TEST_DIE
+dieSkillsAndEntries:
+    could not set up Claude Code's skills: %v. Nor could TopicTree's permission entries be added to %s: %v.
 dirOf:
     /
 discardCommand:

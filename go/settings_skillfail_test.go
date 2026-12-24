@@ -94,3 +94,69 @@ func TestSetupClaudeBadSettingsOnly(t *testing.T) {
 		t.Error("something was written")
 	}
 }
+
+// ownSkillMachine has a store with a skill of its own, set up once, then a
+// local file in the installed skill's references folder while the store's
+// references folder becomes a file: updateSkills then fails.
+func ownSkillMachine(t *testing.T) *linkMachine {
+	m := &linkMachine{usageMachine: newUsageMachine(t)}
+	dir := m.store("main", map[string]string{
+		"topictree.yaml":               "format: 3\nowners: [owner@example.com]\nname: main\nskill: own\npaths:\n  'Guides/': {route: ask}\n  'records/': {kind: record}\n  'lists/': {kind: list}\n",
+		"skills/SKILL.md":              "# Store skill\n",
+		"skills/references/managed.md": "Managed reference.\n",
+	})
+	m.settings = filepath.Join(m.root, "claude", "settings.json")
+	m.dot = filepath.Join(m.root, "dot")
+	if err := os.MkdirAll(m.dot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, errOut, code := m.run("", nil, "setup", "claude", "--skills"); code != 0 {
+		t.Fatalf("setup claude --skills: %d\n%s%s", code, out, errOut)
+	}
+	m.write(filepath.Join(m.root, "claude", "skills", "topictree", "references", "local.md"), "Local reference.\n")
+	refs := filepath.Join(dir, "skills", "references")
+	if err := os.RemoveAll(refs); err != nil {
+		t.Fatal(err)
+	}
+	m.write(refs, "Replacement file.\n")
+	os.Remove(m.settings)
+	for _, b := range m.backups() {
+		os.Remove(b)
+	}
+	return m
+}
+
+func TestSetupClaudeEntriesBeforeFailedSkillUpdate(t *testing.T) {
+	m := ownSkillMachine(t)
+	out, errOut, code := m.run("", nil, "setup", "claude")
+	if code != 1 || !strings.Contains(errOut, skillsFailed+"local skill file ") || !strings.HasSuffix(errOut, ". The permission entries are in place.\n") {
+		t.Errorf("setup (exit %d):\n%s%s", code, out, errOut)
+	}
+	if got := m.read(m.settings); !strings.Contains(got, "Bash(topictree *)") || strings.Contains(out, "A new Claude Code session") {
+		t.Errorf("entries or output:\n%s\n%s", got, out)
+	}
+}
+
+// The settings write fails after the skills failed: both are said, and the
+// file the link leads to is as it was.
+func TestSetupClaudeSettingsWriteFailsAfterSkills(t *testing.T) {
+	skipOnWindows(t, "modes")
+	if os.Geteuid() == 0 {
+		t.Skip("root writes into any folder")
+	}
+	m := ownSkillMachine(t)
+	real := filepath.Join(m.dot, "settings.json")
+	m.write(real, linkedSettings)
+	m.link(real, m.settings)
+	if err := os.Chmod(m.dot, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(m.dot, 0o755) })
+	out, errOut, code := m.run("", nil, "setup", "claude")
+	if code != 1 || !strings.Contains(errOut, skillsFailed+"local skill file ") || !strings.Contains(errOut, ". Nor could TopicTree's permission entries be added to "+m.settings+": ") || strings.Contains(errOut, "The skill is written") {
+		t.Errorf("setup (exit %d):\n%s%s", code, out, errOut)
+	}
+	if m.read(real) != linkedSettings || !m.isLink(m.settings) {
+		t.Error("the linked file changed")
+	}
+}
