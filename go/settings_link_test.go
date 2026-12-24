@@ -186,6 +186,17 @@ func TestLinkedSettingsMissingFolder(t *testing.T) {
 	}
 }
 
+func TestLinkedSettingsMissingFolderSkillsOnly(t *testing.T) {
+	m := newLinkMachine(t)
+	dest := filepath.Join(m.root, "nowhere", "settings.json")
+	m.link(dest, m.settings)
+	out, code := m.run2("setup", "claude", "--skills")
+	want := "could not preview permission entries in " + m.settings + " (it is a link to " + dest + ", whose folder is not there)"
+	if code != 0 || !strings.Contains(out, want) || strings.Contains(out, "would add") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}
+
 func TestLinkedSettingsLoopAndFolder(t *testing.T) {
 	m := newLinkMachine(t)
 	other := filepath.Join(m.dot, "other.json")
@@ -497,6 +508,10 @@ func TestLinkedSettingsToADevice(t *testing.T) {
 	m := newLinkMachine(t)
 	m.link(os.DevNull, m.settings)
 	want := "it is a link to " + os.DevNull + ", which is not a file"
+	out, code := m.run2("setup", "claude", "--skills")
+	if code != 0 || !strings.Contains(out, "could not preview permission entries in "+m.settings+" ("+want+")") || strings.Contains(out, "would add") {
+		t.Errorf("--skills (exit %d):\n%s", code, out)
+	}
 	for _, args := range [][]string{{"setup", "claude"}, {"setup", "claude", "--check"}, {"deinit", "--store", "main"}} {
 		out, code := m.run2(args...)
 		if !strings.Contains(out, want) || (args[0] == "setup" && code != 1) {

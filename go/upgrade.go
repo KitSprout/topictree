@@ -819,7 +819,13 @@ func claudeSetupState() (s claudeHolds) {
 	if d == "" || !isDir(d) {
 		return claudeUnknown
 	}
-	if b, err := os.ReadFile(filepath.Join(d, "settings.json")); err == nil {
+	f := filepath.Join(d, "settings.json")
+	var b []byte
+	err := settingsNotFile(f) // a pipe is never opened: it would wait for ever
+	if err == nil {
+		b, err = os.ReadFile(f)
+	}
+	if err == nil {
 		r := sharedRules()
 		all := append(append(append([]string(nil), r.Allow...), r.Ask...), r.Deny...)
 		if _, there, err := editPermissionEntries(b, permissionRules{all, all, all}, true); err == nil && len(there) > 0 {

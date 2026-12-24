@@ -245,8 +245,16 @@ func initClaude3(copy string) {
 }
 
 func previewSettings(path string, r permissionRules) ([]string, error) {
+	if err := settingsNotFile(path); err != nil {
+		return nil, err
+	}
 	b, err := os.ReadFile(path)
-	if err != nil && !os.IsNotExist(err) {
+	if os.IsNotExist(err) {
+		// a link may lead nowhere: setup would stop on it
+		if _, err := settingsTarget(path); err != nil {
+			return nil, err
+		}
+	} else if err != nil {
 		return nil, err
 	}
 	_, added, err := editPermissionEntries(b, r, false)
@@ -592,7 +600,7 @@ func settingsNotFile(path string) error {
 	}
 	t, err := settingsTarget(path)
 	if err != nil {
-		return nil
+		return err
 	}
 	return fmt.Errorf("it is a link to %s, which is not a file", t)
 }
