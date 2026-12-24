@@ -26,7 +26,8 @@ func renameIn(from, target string) error {
 // copy, is skipped and kept), then the staged file is renamed in. When that
 // fails the aside is put back, retried as the move in is, so target holds a
 // complete program at every moment but the one between the renames. The
-// returned aside holds the old program; the caller removes it when it can.
+// returned aside holds the old program; a later Swap, or `topictree status`,
+// removes it once nothing holds it open.
 // When the aside cannot be put back, the error wraps ErrNotPutBack and the
 // aside is returned with it: target is missing, and the aside is the old
 // program. Folder sync is best effort: folders cannot be opened for it.
