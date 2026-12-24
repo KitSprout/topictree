@@ -8429,6 +8429,9 @@ pairCheck:
     .md
     slug
     %s: commit %s changes it without the change record that checks it in
+pairName:
+    ;
+    \\;
 pairOps:
     D
     A
@@ -12013,6 +12016,19 @@ topicRoles:
 topicSlugIn:
     /
     .md
+topicTree.openPairs:
+     ("
+    ")
+     and 
+topicTree.pairsNote:
+    %d more
+    note: nearly the same names: 
+    ; 
+    . File under the one that fits. When it is plain that two are two things: 
+    topictree topic update <a> --add-related <b> </dev/null
+     ends the note on them. When they are one, ask the user, then: 
+    topictree topic merge <a> <b> </dev/null
+     (only the user can have a merge undone).
 topicUpdateNothing:
     topictree topic update %s changes nothing as given: add --under, --also, --related, --names, --add-related, --add-names or --set, or a new one-line description on stdin. Nothing written.
 topiclessKind:
@@ -13220,7 +13236,7 @@ lookups.go: sort strconv strings unicode
 main.go: fmt io os os/exec path/filepath runtime strconv strings time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
 modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strings
 names.go: regexp strings
-nearname.go: sort strings
+nearname.go: fmt sort strings
 pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp slices sort strconv strings unicode/utf8
 pagewrite.go: fmt golang.org/x/text/unicode/norm reflect regexp strings time unicode/utf8
 pathtrust_unix.go: os path/filepath strings syscall

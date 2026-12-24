@@ -218,6 +218,9 @@ func printTree(args []string, name string) {
 		}
 	}
 	printSiblings(roots, "", 0)
+	if note := c.indexed().topicTree().pairsNote(); note != "" {
+		fmt.Fprintln(w, note)
+	}
 	st.pagesNote(std.out)
 }
 

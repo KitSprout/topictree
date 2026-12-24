@@ -1,0 +1,73 @@
+scenario_seed
+echo "== S79 topic list names the topics whose names are nearly the same"
+git init -q --bare -b main "$W/c76.git"
+g seed push -q "$W/c76.git" main main:dev
+t W76A init --host aa --remote "$W/c76.git" --branch dev
+t W76B init --host bb --remote "$W/c76.git" --branch dev
+t W76A topic list
+! has "nearly the same names" && ok "S79a a tree with no such pair has no line" || no "S79a"
+
+# two machines, each offline, each add one name of a pair
+mv "$W/c76.git" "$W/c76.off"
+tw "A light." W76A topic add light --under home
+r1=$RC
+tw "Several lights." W76B topic add lights --under home
+r2=$RC
+mv "$W/c76.off" "$W/c76.git"
+t W76A sync
+t W76B sync
+t W76A sync
+t W76A topic list
+la=$(printf '%s\n' "$OUT" | grep '^note: nearly the same names: ')
+t W76B topic list
+lb=$(printf '%s\n' "$OUT" | grep '^note: nearly the same names: ')
+case "$la" in
+"note: nearly the same names: light and lights. File under the one that fits."* | "note: nearly the same names: lights and light. File under the one that fits."*) pair=1 ;;
+*) pair=0 ;;
+esac
+[ "$r1" = 3 ] && [ "$r2" = 3 ] && [ "$pair" = 1 ] && [ "$la" = "$lb" ] && ok "S79b after the sync both machines show the pair, the same line" || no "S79b ($r1 $r2 $pair)"
+printf '%s\n' "$la" | grep -q -F "ends the note on them. When they are one, ask the user, then: topictree topic merge <a> <b> </dev/null (only the user can have a merge undone)." &&
+	printf '%s\n' "$la" | grep -q -F "When it is plain that two are two things: topictree topic update <a> --add-related <b> </dev/null ends the note on them." &&
+	ok "S79c the line says how each case ends" || no "S79c"
+last=$(printf '%s\n' "$OUT" | tail -n 1)
+[ "$last" = "$lb" ] && ok "S79d the note is the last line of the list" || no "S79d"
+
+# a merge on one machine ends it on both
+a=$(printf '%s\n' "$la" | sed -n 's/^note: nearly the same names: \([a-z]*\) and \([a-z]*\)\..*/\1/p')
+b=$(printf '%s\n' "$la" | sed -n 's/^note: nearly the same names: \([a-z]*\) and \([a-z]*\)\..*/\2/p')
+t W76A topic merge "$a" "$b"
+m1=$RC
+t W76A topic list
+n1=$(printf '%s\n' "$OUT" | grep -c 'nearly the same names')
+t W76B topic list
+n2=$(printf '%s\n' "$OUT" | grep -c 'nearly the same names')
+[ "$m1" = 0 ] && [ "$n1" = 0 ] && [ "$n2" = 0 ] && ok "S79e a merge on one machine ends the note on both" || no "S79e ($m1 $n1 $n2)"
+
+# the command for two things ends the note on that pair
+tw "A pump." W76A topic add pump --under home
+tw "Pumps." W76A topic add pumps --under home
+t W76B topic list
+l=$(printf '%s\n' "$OUT" | grep '^note: nearly the same names: ')
+a=$(printf '%s\n' "$l" | sed -n 's/^note: nearly the same names: \([a-z]*\) and \([a-z]*\)\..*/\1/p')
+b=$(printf '%s\n' "$l" | sed -n 's/^note: nearly the same names: \([a-z]*\) and \([a-z]*\)\..*/\2/p')
+case "$a $b" in "pump pumps" | "pumps pump") ok "S79f the other pair is named" ;; *) no "S79f ($l)" ;; esac
+t W76B topic update "$a" --add-related "$b"
+x1=$RC
+t W76B topic list
+! has "nearly the same names" && [ "$x1" = 0 ] && ok "S79g the command for two things ends the note" || no "S79g ($x1)"
+t W76A topic list
+! has "nearly the same names" && ok "S79h and on the other machine" || no "S79h"
+
+# a value of the tree's list: the merge is refused with the command that does it
+tw "Houses." W76A topic add homes --under office
+t W76A topic list
+has "homes and home" && ok "S79i a topic and a value of the list are a pair" || no "S79i"
+t W76A topic merge homes home
+r=$RC
+cmd=$(printf '%s\n' "$OUT" | sed -n 's/.*To count homes under it: topictree \(.*\) <\/dev\/null\. Nothing written\.$/\1/p')
+[ "$r" = 1 ] && [ "$cmd" = "topic update homes --under home --add-related home" ] && ok "S79j a merge into a value is refused with the command that does it" || no "S79j ($r $cmd)"
+# shellcheck disable=SC2086
+t W76A $cmd
+c1=$RC
+t W76A topic list
+! has "nearly the same names" && [ "$c1" = 0 ] && ok "S79k that command ends the note" || no "S79k ($c1)"

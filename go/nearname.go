@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 )
@@ -411,4 +412,109 @@ func (c *Catalog) countUnder(v *TreeNode, topic string) string {
 	}
 	return "file with --topic " + parent + " --detail " + val + "; move what was filed: " +
 		storeCmds("topictree refile <id> --topic "+parent+" --detail "+val+" <<'EOF' (why) EOF")
+}
+
+// namePair is two nodes that have nearly the same names and that no related:
+// tells apart. a is an open topic, the newer of the two where both are open
+// topics, so that topic merge a b puts the newer into the older; b is the
+// other topic, or a value of the tree's list.
+type namePair struct {
+	a, b *TreeNode
+	at   string // the latest time either topic was named, or had names: written
+	text string // the pair as the note writes it
+}
+
+// pairName writes a name for the note, with what would break the note's
+// sentence escaped.
+func pairName(s string) string {
+	return strings.ReplaceAll(escapeDisplay(s), ";", `\;`)
+}
+
+// openPairs gives the pairs of open topics, and of an open topic and a value,
+// whose names are nearly the same and that no related: of either joins: the
+// newest first, by the latest record that gave either its name or wrote its
+// names:, then by name. A value has no time. Each pair is once, found from its
+// a; a pair is written by its first match: the current names when they match,
+// else the spelling that matched, behind the name, on each side that it
+// differs from.
+func (t *topicTree) openPairs() []namePair {
+	was := map[*TreeNode][]string{}
+	for name, n := range t.alias {
+		if n = canon(n); n != nil {
+			was[n] = append(was[n], name)
+		}
+	}
+	live := func(n *TreeNode) bool {
+		return n != nil && !n.Closed && n.state != nil && !n.state.merged && n.state.Last != nil && !topicIsTest(n.state)
+	}
+	ix := t.nameIndex()
+	var out []namePair
+	for _, s := range t.topics {
+		x := s.Node
+		if !live(x) || canon(x) != x {
+			continue
+		}
+		earlier := append([]string(nil), was[x]...)
+		sort.Strings(earlier)
+		asked := append(append([]string{x.Name}, s.Names...), earlier...)
+		ask := nearAsk{self: x.Name, node: x, related: s.Related}
+		for _, h := range ix.near(asked...) {
+			y := h.Node
+			if y == x || t.joins(ask, y) {
+				continue
+			}
+			if live(y) && (y.state.namedAt > s.namedAt || y.state.namedAt == s.namedAt && y.Name < x.Name) {
+				continue // the pair is found from the newer, or the earlier by name
+			}
+			p := namePair{a: x, b: y, at: s.namedAt}
+			if live(y) && y.state.namedAt > p.at {
+				p.at = y.state.namedAt
+			}
+			m := h.Matches[0]
+			p.text = pairName(x.Name)
+			if m.By != x.Name {
+				p.text += ` ("` + pairName(m.By) + `")`
+			}
+			p.text += " and " + pairName(y.Name)
+			if m.Spelling != y.Name {
+				p.text += ` ("` + pairName(m.Spelling) + `")`
+			}
+			out = append(out, p)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		p, q := out[i], out[j]
+		switch {
+		case p.at != q.at:
+			return p.at > q.at
+		case p.a.Name != q.a.Name:
+			return p.a.Name < q.a.Name
+		}
+		return p.b.Name < q.b.Name
+	})
+	return out
+}
+
+// maxPairs is how many pairs the note on a list names.
+const maxPairs = 10
+
+// pairsNote is the line that ends a topic list: the pairs of names that are
+// nearly the same, at most maxPairs, and how a pair is settled. It is "" when
+// there is no pair.
+func (t *topicTree) pairsNote() string {
+	ps := t.openPairs()
+	if len(ps) == 0 {
+		return ""
+	}
+	var s []string
+	for i, p := range ps {
+		if i == maxPairs {
+			s = append(s, fmt.Sprintf("%d more", len(ps)-maxPairs))
+			break
+		}
+		s = append(s, p.text)
+	}
+	return "note: nearly the same names: " + strings.Join(s, "; ") + ". File under the one that fits. When it is plain that two are two things: " +
+		storeCmds("topictree topic update <a> --add-related <b> </dev/null") + " ends the note on them. When they are one, ask the user, then: " +
+		storeCmds("topictree topic merge <a> <b> </dev/null") + " (only the user can have a merge undone)."
 }

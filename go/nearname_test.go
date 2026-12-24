@@ -547,3 +547,167 @@ func TestHintAsksTheWholeName(t *testing.T) {
 		}
 	}
 }
+
+// pairStore is a store whose records are given by minute: id -> kind, the
+// header's other lines, the text; its list has the values ports and sockets
+// (the second retired).
+func pairStore(recs ...[3]string) *Catalog {
+	m := map[string][3]string{}
+	for i, r := range recs {
+		m[fmt.Sprintf("20261110-%02d%02d00-nas-%04x", 9+i/50, i%50, i+1)] = r
+	}
+	return loadStore(mem(withRecords(map[string]string{
+		settingsFile:    head3 + folders3,
+		"lists/area.md": "- storage: Disks.\n- ports: Sockets.\n- jacks: Old. (retired)\n",
+	}, m))).Cat
+}
+
+func topicRec(slug, extra, desc string) [3]string {
+	return [3]string{"topic", "slug: " + slug + "\nunder: storage\n" + extra, desc}
+}
+
+func pairsText(c *Catalog) string {
+	var out []string
+	for _, p := range c.indexed().topicTree().openPairs() {
+		out = append(out, p.text)
+	}
+	return strings.Join(out, "\n")
+}
+
+// The pairs are the open topics, and a topic and a value, whose names are
+// nearly the same and that no related: tells apart, the newest first, each
+// pair once, written with its a first.
+func TestOpenPairs(t *testing.T) {
+	c := pairStore(
+		topicRec("lamp", "names: [ceiling light, big lights]\n", "A lamp."),          // 1
+		topicRec("ceiling-light", "names: [big light]\n", "A light."),                // 2
+		topicRec("wall-switch", "names: [light switch]\n", "A switch."),              // 3
+		topicRec("wall-switches", "", "Switches."),                                   // 4
+		topicRec("port", "", "A port."),                                              // 5: near the value ports
+		topicRec("jack", "", "A jack."),                                              // 6: the value jacks is retired
+		topicRec("plug", "related: [plugs]\n", "A plug."),                            // 7
+		topicRec("plugs", "", "Plugs."),                                              // 8: told apart by plug
+		topicRec("lamps", "test: yes\n", "Only a test."),                             // 9: a test topic
+		topicRec("old-fan", "", "A fan."),                                            // 10
+		topicRec("fan", "", "A fan."),                                                // 11
+		[3]string{"topic", "slug: fan\nfrom: [old-fan]\nop: merge\n", ""},            // 12: a merge keeps no pair of its own
+		topicRec("old-fans", "", "More fans."),                                       // 13: near the earlier name old-fan, so near fan
+		[3]string{"topic", "slug: wall-switch\nnames: [light switch, lights]\n", ""}, // 14: wall-switch names again, now newer
+	)
+	got := pairsText(c)
+	lines := strings.Split(got, "\n")
+	has := func(s string) bool { return contains(lines, s) }
+	for _, s := range []string{
+		"wall-switch and wall-switches",
+		`old-fans and fan ("old-fan")`,
+		"port and ports",
+		`ceiling-light and lamp ("ceiling light")`,
+	} {
+		if !has(s) {
+			t.Errorf("missing %q in\n%s", s, got)
+		}
+	}
+	for _, s := range lines {
+		for _, bad := range []string{"jack", "plug", "lamps"} {
+			if strings.Contains(s, bad) {
+				t.Errorf("%q should not be a pair: %s", bad, s)
+			}
+		}
+	}
+	if len(lines) != 4 {
+		t.Fatalf("pairs:\n%s", got)
+	}
+	// newest first: the later names: of wall-switch (record 14) put its pair first
+	if lines[0] != "wall-switch and wall-switches" {
+		t.Errorf("the pair whose topic was named last is first:\n%s", got)
+	}
+	if lines[1] != `old-fans and fan ("old-fan")` || lines[2] != "port and ports" || lines[3] != `ceiling-light and lamp ("ceiling light")` {
+		t.Errorf("order:\n%s", got)
+	}
+}
+
+// Of two topics, a is the one named last, so that merge a b puts the newer
+// into the older; at one time, the first by name is a.
+func TestOpenPairsNewerFirst(t *testing.T) {
+	c := pairStore(topicRec("beam", "", "A beam."), topicRec("beams", "", "Beams."))
+	if got := pairsText(c); got != "beams and beam" {
+		t.Errorf("newer first: %q", got)
+	}
+	tr := c.indexed().topicTree()
+	tr.nodes["beam"].state.namedAt = tr.nodes["beams"].state.namedAt
+	if got := pairsText(c); got != "beam and beams" {
+		t.Errorf("at one time the first by name: %q", got)
+	}
+}
+
+// Both sides show the spelling that matched when it is not the name; an
+// earlier name is a spelling; what would break the sentence is escaped.
+func TestOpenPairsSpellings(t *testing.T) {
+	c := pairStore(
+		topicRec("lamp", "names: [\"a;bs\"]\n", "A lamp."),
+		topicRec("ceiling-light", "names: [\"a;b\"]\n", "A light."),
+		topicRec("old-bulb", "", "A bulb."),
+		topicRec("bulb", "", "A bulb."),
+		[3]string{"topic", "slug: bulb\nfrom: [old-bulb]\nop: merge\n", ""},
+		topicRec("old-bulbs", "", "Bulbs."),
+	)
+	got := pairsText(c)
+	for _, s := range []string{
+		`ceiling-light ("a\;b") and lamp ("a\;bs")`,
+		`old-bulbs and bulb ("old-bulb")`,
+	} {
+		if !strings.Contains(got, s) {
+			t.Errorf("missing %q in\n%s", s, got)
+		}
+	}
+}
+
+// At most ten pairs are named, then how many more.
+func TestPairsNote(t *testing.T) {
+	var recs [][3]string
+	for i := 0; i < 12; i++ {
+		recs = append(recs, topicRec(fmt.Sprintf("thing-%c", 'a'+i), "", "A thing."), topicRec(fmt.Sprintf("thing-%cs", 'a'+i), "", "Things."))
+	}
+	c := pairStore(recs...)
+	note := c.indexed().topicTree().pairsNote()
+	if !strings.HasPrefix(note, "note: nearly the same names: thing-ls and thing-l; ") || strings.Count(note, " and thing-") != 10 || !strings.Contains(note, "; 2 more. File under the one that fits. When it is plain that two are two things: topictree topic update <a> --add-related <b> </dev/null ends the note on them. When they are one, ask the user, then: topictree topic merge <a> <b> </dev/null (only the user can have a merge undone).") || strings.Contains(note, "\n") {
+		t.Errorf("note:\n%s", note)
+	}
+	if got := pairStore(topicRec("lamp", "", "A lamp.")).indexed().topicTree().pairsNote(); got != "" {
+		t.Errorf("no pair, no line: %q", got)
+	}
+	defer func(s string) { printStore = s }(printStore)
+	printStore = "shop"
+	if note := c.indexed().topicTree().pairsNote(); !strings.Contains(note, "topictree topic update --store shop <a> --add-related <b> </dev/null") || !strings.Contains(note, "topictree topic merge --store shop <a> <b> </dev/null") {
+		t.Errorf("with several stores:\n%s", note)
+	}
+}
+
+// 3,000 topics, without a pair and with 60, in the time a list takes.
+func TestPairsAreFast(t *testing.T) {
+	tr := keyTree()
+	for i := 0; i < 3000; i++ {
+		name := fmt.Sprintf("topic-%d-name", i)
+		n := &TreeNode{Name: name}
+		n.state = &TopicState{Node: n, Last: &RecordFile{}, namedAt: fmt.Sprint(i)}
+		tr.nodes[name] = n
+		tr.topics = append(tr.topics, n.state)
+	}
+	start := time.Now()
+	if ps := tr.openPairs(); len(ps) != 0 {
+		t.Fatalf("pairs: %d", len(ps))
+	}
+	for i := 0; i < 60; i++ {
+		name := fmt.Sprintf("topic-%d-names", i)
+		n := &TreeNode{Name: name}
+		n.state = &TopicState{Node: n, Last: &RecordFile{}, namedAt: fmt.Sprint(5000 + i)}
+		tr.nodes[name] = n
+		tr.topics = append(tr.topics, n.state)
+	}
+	if ps := tr.openPairs(); len(ps) != 60 {
+		t.Fatalf("pairs: %d", len(ps))
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("3,060 topics took %v", d)
+	}
+}
