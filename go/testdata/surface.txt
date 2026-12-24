@@ -5940,7 +5940,7 @@ helpTable:
     settings
     Show the store's kinds, fields, tree, states and paths.
     For each folder, show its kind, write mode, route and the paths entry that declares it.
-    About this store comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.
+    About this store, when the settings say something of it, comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.
     topictree settings
     rules
     Show the store's rules for assistants and its about lines.
@@ -13275,7 +13275,7 @@ Show the store's kinds, fields, tree, states and paths.
 
 For each folder, show its kind, write mode, route and the paths entry that declares it.
 
-About this store comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.
+About this store, when the settings say something of it, comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.
 
 Examples
   topictree settings

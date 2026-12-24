@@ -107,7 +107,7 @@ var helpTable = []helpEntry{
 		Summary: "Show the store's kinds, fields, tree, states and paths.",
 		Notes: []string{
 			"For each folder, show its kind, write mode, route and the paths entry that declares it.",
-			"About this store comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.",
+			"About this store, when the settings say something of it, comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.",
 		},
 		Examples: []string{"topictree settings"},
 	},
