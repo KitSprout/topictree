@@ -520,9 +520,12 @@ func mergeKeeps(tree *topicTree, nt, nf *TreeNode, pass map[string]bool) (k merg
 	if nt.state == nil || nf.state == nil {
 		return k
 	}
-	carry := func(x string) bool {
-		return asciiText(x) && !strings.Contains(x, "[[") && !strings.Contains(x, "](") && lineKind("  - "+yamlScalar(x), pass) == ""
+	// What a new record can hold as a line of a list: the store's patterns ask
+	// the same of a name and of the name of a related topic.
+	line := func(x string) bool {
+		return !strings.Contains(x, "[[") && !strings.Contains(x, "](") && lineKind("  - "+yamlScalar(x), pass) == ""
 	}
+	carry := func(x string) bool { return asciiText(x) && line(x) }
 	// names:
 	have := nt.state.Names
 	var add []string
@@ -542,7 +545,11 @@ func mergeKeeps(tree *topicTree, nt, nf *TreeNode, pass map[string]bool) (k merg
 			clean = clean && carry(x)
 		}
 		if clean {
-			k.names = append(append([]string{}, have...), add...)
+			for _, x := range once(append(append([]string{}, have...), add...)) {
+				if x != nt.Name {
+					k.names = append(k.names, x)
+				}
+			}
 		} else {
 			k.left = true
 		}
@@ -552,7 +559,7 @@ func mergeKeeps(tree *topicTree, nt, nf *TreeNode, pass map[string]bool) (k merg
 	taken, clean := false, true
 	for _, x := range nt.state.Related {
 		switch n := tree.resolve(x); {
-		case n == nil:
+		case n == nil || !line(n.Name):
 			clean = false
 		case n == nt || n == nf:
 			taken = true
@@ -565,6 +572,8 @@ func mergeKeeps(tree *topicTree, nt, nf *TreeNode, pass map[string]bool) (k merg
 		case n == nil:
 			k.left = k.left || !contains(nt.state.Related, x)
 		case n == nt || n == nf || contains(nt.state.Related, n.Name) || contains(plus, n.Name):
+		case !line(n.Name):
+			k.left = true
 		default:
 			plus = append(plus, n.Name)
 		}
@@ -573,19 +582,15 @@ func mergeKeeps(tree *topicTree, nt, nf *TreeNode, pass map[string]bool) (k merg
 	case !clean:
 		k.left = k.left || len(plus) > 0
 	case len(plus) > 0 || taken:
-		if rel := append(stay, plus...); len(rel) == 0 {
+		if rel := once(append(stay, plus...)); len(rel) == 0 {
 			k.clearRelated = true
 		} else {
 			k.related = rel
 		}
 	}
-	// also: the top level the topic that stays hangs under once the merge is
-	// done is the other topic's, when it hangs below the one that goes. A
-	// retired value is not offered: a command that gives it is refused.
+	// also: the top level the topic that stays hangs under is not offered, nor
+	// a retired value: a command that gives it is refused.
 	top := levelValue(nt, 1)
-	if under(nt, nf) {
-		top = levelValue(nf, 1)
-	}
 	for _, a := range nf.state.Also {
 		if n := tree.resolve(a); !contains(nt.state.Also, a) && (top == nil || top.Name != a) && (n == nil || !n.Retired) {
 			k.also = append(k.also, a)

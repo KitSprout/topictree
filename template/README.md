@@ -257,7 +257,7 @@ Where `topictree` is installed, use its commands: they write the files below and
 
 - A new open topic: a `topic` record with a new `slug`, `under: <its home>` and the one-line description.
 - Changing its description or keys: a `topic` record with the same `slug`, holding only what changes.
-- Renaming `<old>` to `<new>`: a `topic` record `slug: <new>`, `from: <old>`, `op: rename`; in the same commit the topic page `<old>.md`, if any, moves to `pages/<new>.md` and its pointer line names `<new>`. Merging `<old>` into an existing `<new>`: `op: merge`; where that adds a value to the topic that stays, or `related` named one of the two topics, its record also lists the `names` and `related` of both topics (each value once; `related` names neither of the two topics, and `names` leaves out the name of the topic that stays), since a key is read from the latest record that writes it; when both have pages, first fold them into one.
+- Renaming `<old>` to `<new>`: a `topic` record `slug: <new>`, `from: <old>`, `op: rename`; in the same commit the topic page `<old>.md`, if any, moves to `pages/<new>.md` and its pointer line names `<new>`. Merging `<old>` into an existing `<new>`: `op: merge`; where that adds a value to the topic that stays, or `related` named one of the two topics, its record also lists the `names` and `related` of both topics (each value once; `related` names neither of the two topics, and where nothing is left in it the record says `clear: [related]`; `names` leaves out the name of the topic that stays), since a key is read from the latest record that writes it; when both have pages, first fold them into one.
 - A closed value changes by an edit of the tree's list file.
 
 ### Corrections

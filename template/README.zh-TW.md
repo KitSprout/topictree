@@ -259,7 +259,7 @@ The router's admin page is under Network, DHCP.
 
 - 新的開放主題：一筆 `topic` 紀錄，帶新的 `slug`、`under: <its home>` 和一行說明。
 - 變更它的說明或鍵：一筆有相同 `slug` 的 `topic` 紀錄，只放有變的部分。
-- 把 `<old>` 改名為 `<new>`：一筆 `topic` 紀錄 `slug: <new>`、`from: <old>`、`op: rename`；在同一個 commit 裡，主題頁 `<old>.md`（如果有）搬到 `pages/<new>.md`，它的指標行改指名 `<new>`。把 `<old>` 合併到既有的 `<new>`：`op: merge`；合併讓留下來的主題多了一個值，或 `related` 指名了這兩個主題之一時，它的紀錄也要列出兩個主題的 `names` 和 `related`（每個值一次；`related` 不指名這兩個主題，`names` 不含留下來的主題的名稱），因為鍵取自最後一筆寫了它的紀錄；兩者都有頁面時，先把它們整理成一個。
+- 把 `<old>` 改名為 `<new>`：一筆 `topic` 紀錄 `slug: <new>`、`from: <old>`、`op: rename`；在同一個 commit 裡，主題頁 `<old>.md`（如果有）搬到 `pages/<new>.md`，它的指標行改指名 `<new>`。把 `<old>` 合併到既有的 `<new>`：`op: merge`；合併讓留下來的主題多了一個值，或 `related` 指名了這兩個主題之一時，它的紀錄也要列出兩個主題的 `names` 和 `related`（每個值一次；`related` 不指名這兩個主題，其中沒有剩下任何值時，紀錄寫 `clear: [related]`；`names` 不含留下來的主題的名稱），因為鍵取自最後一筆寫了它的紀錄；兩者都有頁面時，先把它們整理成一個。
 - 封閉值的變更，靠編輯樹的清單檔。
 
 ### 修正

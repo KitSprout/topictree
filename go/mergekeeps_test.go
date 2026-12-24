@@ -20,6 +20,11 @@ func TestMergeKeeps(t *testing.T) {
 		b2:                         {"topic", "slug: bad\nunder: storage\nnames: [café, ok]\nrelated: [ghost]\n", "Unreadable values."},
 		"20261111-090200-nas-00b3": {"topic", "slug: plain\nunder: storage\n", "No keys."},
 		"20261111-090300-nas-00b4": {"topic", "slug: kid\nunder: old\n", "A child."},
+		"20261111-090400-nas-00b5": {"topic", "slug: gone\nunder: storage\nrelated: [ghost]\n", "Related to nothing."},
+		"20261111-090500-nas-00b6": {"topic", "slug: link\nunder: storage\nnames: ['a](b)']\n", "A name with a link."},
+		"20261111-090600-nas-00b7": {"topic", "slug: cafe1\nunder: storage\nnames: [café]\n", "Holds an unreadable name."},
+		"20261111-090700-nas-00b8": {"topic", "slug: cafe2\nunder: storage\nnames: [café]\n", "Holds the same one."},
+		"20261111-090800-nas-00b9": {"topic", "slug: twice\nunder: storage\nnames: [twice, k, k]\nrelated: [raid, raid]\n", "Repeats."},
 	}, nil)
 	tree := c.indexed().topicTree()
 	pass := passes(c.S)
@@ -61,6 +66,32 @@ func TestMergeKeeps(t *testing.T) {
 	// related: that named the merged topic, and nothing else: cleared.
 	if k = mergeKeeps(tree, node("box"), node("boxes"), pass); !k.clearRelated || k.related != nil || k.left {
 		t.Errorf("box with boxes merged into it: %+v", k)
+	}
+	// An unreadable value both topics hold is not said.
+	if k = mergeKeeps(tree, node("cafe1"), node("cafe2"), pass); k.left {
+		t.Errorf("the same unreadable name on both sides: %+v", k)
+	}
+	// A related value gone from the tree is the only thing left out: said.
+	if k = mergeKeeps(tree, node("plain"), node("gone"), pass); !k.left || k.related != nil || k.clearRelated || k.names != nil {
+		t.Errorf("a related value gone from the tree: %+v", k)
+	}
+	// The topic that stays holds one: the merged topic's related is not
+	// added, and it is said.
+	if k = mergeKeeps(tree, node("gone"), node("old"), pass); !k.left || k.related != nil || k.clearRelated {
+		t.Errorf("an unreadable related value of the topic that stays: %+v", k)
+	}
+	// A name with a link is left out.
+	if k = mergeKeeps(tree, node("plain"), node("link"), pass); !k.left || k.names != nil {
+		t.Errorf("a name with a link: %+v", k)
+	}
+	// Written, a key holds each value once, and not the name of the topic
+	// that stays.
+	k = mergeKeeps(tree, node("twice"), node("old"), pass)
+	if want := []string{"k", "NAS", "spare", "nas", "b@example.com"}; !reflect.DeepEqual(k.names, want) {
+		t.Errorf("names written: %v, want %v", k.names, want)
+	}
+	if want := []string{"raid", "nas", "vault"}; !reflect.DeepEqual(k.related, want) {
+		t.Errorf("related written: %v, want %v", k.related, want)
 	}
 	// Two topics without the keys: nothing.
 	if k = mergeKeeps(tree, node("plain"), node("raid"), pass); !reflect.DeepEqual(k, mergeKept{}) {

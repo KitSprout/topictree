@@ -1,0 +1,1 @@
+awk '/^refuse:/ { skip = 1; next } /^paths:/ { skip = 0 } !skip' "$1/topictree.yaml" >"$1/topictree.yaml.new" && mv "$1/topictree.yaml.new" "$1/topictree.yaml"
