@@ -95,7 +95,7 @@ On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil
 
 ## Quick start
 
-**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder (it is in a clone of this repository and in the "Source code" archive GitHub attaches to each Release; the installer does not put it on your machine): the store's README and its translation, which describe the format, the procedures they link to, and `.gitattributes`. The one `git commit` below is yours: if `git config user.email` prints nothing on this machine, set an identity first (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`, with your own values).
+**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder (it is in a clone of this repository and in the "Source code" archive GitHub attaches to each Release; the installer does not put it on your machine): the store's README and its translation, which describe the format, the procedures they link to, and `.gitattributes`. The one `git commit` below is yours: if `git config user.name` or `git config user.email` prints nothing on this machine, set an identity first (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`, with your own values).
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed

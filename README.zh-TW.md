@@ -97,7 +97,7 @@ install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
 
 ## 快速開始
 
-**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去（它在本 repo 的 clone 裡，也在 GitHub 附在每個 Release 的「Source code」壓縮檔裡；安裝程式不會把它放到你的機器上）：資料庫 README 和它的繁體中文翻譯（說明格式）、它們連結的維護程序，以及 `.gitattributes`。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.email` 什麼都沒印出來，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
+**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去（它在本 repo 的 clone 裡，也在 GitHub 附在每個 Release 的「Source code」壓縮檔裡；安裝程式不會把它放到你的機器上）：資料庫 README 和它的繁體中文翻譯（說明格式）、它們連結的維護程序，以及 `.gitattributes`。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.name` 或 `git config user.email` 沒有印出任何東西，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
