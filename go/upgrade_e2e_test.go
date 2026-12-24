@@ -701,3 +701,33 @@ func (m *e2eMachine) repairLinesRun(real013 string, lines []string) {
 		}
 	}
 }
+
+// upgrade --force goes past a config file that cannot be read: the program is
+// replaced, the finish cannot tell the stores, so it is no "finished" and
+// exits 1, and the steps to finish by hand give the general step for the
+// stores, not one line per store.
+func TestE2EUpgradeForceUnreadableConfig(t *testing.T) {
+	m := newE2E(t, "0.14.1", "0.14.1")
+	m.install("0.14.0")
+	work := m.store("work")
+	cfg := filepath.Join(m.configDir(), "config")
+	if err := os.Remove(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(cfg, 0o755); err != nil { // a folder where the file goes
+		t.Fatal(err)
+	}
+	out, code := m.run(m.prog, nil, "upgrade", "--force")
+	m.holds("0.14.1")
+	if code != 1 || strings.Contains(out, "is finished") || !strings.Contains(out, "cannot read "+cfg) {
+		t.Errorf("upgrade --force gave %d:\n%s", code, out)
+	}
+	if strings.Count(out, "To finish the upgrade, run with the new program:") != 1 ||
+		!strings.Contains(out, "  topictree init --store <name> --host <name>, for each store this machine saves") ||
+		strings.Contains(out, "topictree init --store work --host nas") {
+		t.Errorf("the steps to finish by hand:\n%s", out)
+	}
+	if !strings.HasPrefix(m.stamp(work), "0.14.0 ") {
+		t.Errorf("a store's hooks were refreshed anyway: %q", m.stamp(work))
+	}
+}

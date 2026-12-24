@@ -1969,7 +1969,11 @@ func TestUpgradeBackupStopsOnAFolderInPlaceOfAFile(t *testing.T) {
 }
 
 // A store whose folder line ends in a slash had entries written for it that
-// name the wrong paths; the finishing run puts the right ones in.
+// name the wrong paths; the finishing run puts the right ones in. The test
+// covers the whole path of that run, where the folder is cleaned in several
+// places (the registry, the copy's path, the entries); it fails only when all
+// of them lose the slash's cleaning, so no one of them is pinned here: the
+// registry's own is held by the two TestFolderLine tests in setup_test.go.
 func TestFinishPutsRightEntriesForAFolderWithASlash(t *testing.T) {
 	claude := finishMachine(t, "0.14.1")
 	dir := finishStore(t, "work")

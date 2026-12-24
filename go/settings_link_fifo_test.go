@@ -27,7 +27,7 @@ func (m *linkMachine) runLimited(args ...string) (string, int) {
 	cmd.Stdout, cmd.Stderr = &o, &o
 	err := cmd.Run()
 	if ctx.Err() != nil {
-		m.t.Errorf("%v waits on the pipe", args)
+		m.t.Errorf("%v waits on the pipe:\n%s", args, o.String())
 		return o.String(), -1
 	}
 	code := 0
@@ -47,11 +47,15 @@ func TestLinkedSettingsToAPipe(t *testing.T) {
 	}
 	m.link(pipe, m.settings)
 	want := "it is a link to " + pipe + ", which is not a file"
+	// init and deinit are only run: runLimited fails the test when one waits
 	for _, args := range [][]string{
 		{"setup", "claude"}, {"setup", "claude", "--check"}, {"setup", "claude", "--skills"},
 		{"status"}, {"init", "--store", "main", "--host", "nas"}, {"deinit", "--store", "main"},
 	} {
 		out, code := m.runLimited(args...)
+		if code == -1 {
+			continue // runLimited has reported the wait
+		}
 		switch args[len(args)-1] {
 		case "status":
 			if code != 0 || !strings.Contains(out, claudeUnknownLine) {
@@ -64,10 +68,6 @@ func TestLinkedSettingsToAPipe(t *testing.T) {
 		case "claude", "--check":
 			if code != 1 || !strings.Contains(out, want) {
 				t.Errorf("%v (exit %d):\n%s", args, code, out)
-			}
-		default:
-			if strings.Contains(out, "waits on the pipe") {
-				t.Errorf("%v:\n%s", args, out)
 			}
 		}
 	}

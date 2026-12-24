@@ -113,7 +113,7 @@ func TestRetryWindowsSucceedsAfterTwoFailures(t *testing.T) {
 }
 
 func TestRetryWindowsGivesLastErrorAfterFive(t *testing.T) {
-	withRetryHooks(t, "windows")
+	pauses := withRetryHooks(t, "windows")
 	calls := 0
 	var last error
 	err := Retry(func() error {
@@ -123,6 +123,16 @@ func TestRetryWindowsGivesLastErrorAfterFive(t *testing.T) {
 	})
 	if calls != 5 || err != last {
 		t.Fatalf("err %v (want %v) after %d calls", err, last, calls)
+	}
+	// a pause between two tries, none after the last
+	if len(*pauses) != 4 {
+		t.Fatalf("pauses %v, want 4", *pauses)
+	}
+	for _, d := range *pauses {
+		if d != 100*time.Millisecond {
+			t.Errorf("pauses %v, want 100ms each", *pauses)
+			break
+		}
 	}
 }
 
@@ -174,5 +184,38 @@ func TestWriteRetriesRenameOnWindows(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(p); string(b) != "new" || calls != 3 {
 		t.Errorf("content %q after %d renames", b, calls)
+	}
+}
+
+// A rename that fails on every one of its five tries leaves no temporary file
+// and gives the last try's error.
+func TestWriteGivesLastRenameErrorAndLeavesNoTemp(t *testing.T) {
+	pauses := withRetryHooks(t, "windows")
+	dir := t.TempDir()
+	p := filepath.Join(dir, "f")
+	if err := os.WriteFile(p, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	var last error
+	old := osRename
+	osRename = func(from, to string) error {
+		calls++
+		last = fmt.Errorf("held %d", calls)
+		return last
+	}
+	t.Cleanup(func() { osRename = old })
+	err := Write(p, []byte("new"), 0o600)
+	if calls != 5 || err != last {
+		t.Fatalf("err %v (want %v) after %d renames", err, last, calls)
+	}
+	if len(*pauses) != 4 {
+		t.Errorf("pauses %v, want 4", *pauses)
+	}
+	if b, _ := os.ReadFile(p); string(b) != "old" {
+		t.Errorf("the file holds %q after a failed write", b)
+	}
+	if es, _ := os.ReadDir(dir); len(es) != 1 {
+		t.Errorf("folder holds %d entries, want 1: %v", len(es), es)
 	}
 }

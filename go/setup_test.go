@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -1357,6 +1358,61 @@ func TestTwoStoresSharedSkillKeptOrMovedAside(t *testing.T) {
 			t.Errorf("the edited file was touched: %q", b)
 		}
 	})
+}
+
+// A file in a store's skill folder that setup would write byte for byte is
+// written again, but only when it is a plain file that was read: a file that
+// cannot be read, or a link to a file with the same bytes, is a person's, and
+// stops setup with the usual message.
+func TestTwoStoresEqualLookingFileThatIsNotPlainStopsSetup(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		prepare func(t *testing.T, file string)
+	}{
+		{"a file that cannot be read", func(t *testing.T, file string) {
+			if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+				t.Skip("a mode 000 file is read here")
+			}
+			if err := os.Chmod(file, 0o000); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { os.Chmod(file, 0o644) })
+		}},
+		{"a link to a file with the same bytes", func(t *testing.T, file string) {
+			b, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			same := filepath.Join(filepath.Dir(filepath.Dir(file)), "same-bytes")
+			if err := os.WriteFile(same, b, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(file); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(same, file); err != nil {
+				t.Skipf("no links here: %v", err)
+			}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			claude := twoStoreSkillMachine(t)
+			skill := filepath.Join(claude, "skills", sharedSkill)
+			if err := os.Rename(skill, skill+"-aside"); err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(claude, "skills", sharedSkill+"-home", "SKILL.md")
+			c.prepare(t, file)
+			before, _ := os.Lstat(file)
+			if out, err := runSetupClaude(t, claude); err == nil || !strings.Contains(fmt.Sprint(err), "would be overwritten") {
+				t.Fatalf("setup = %v, want it stopped by the usual message\n%s", err, out)
+			}
+			after, lerr := os.Lstat(file)
+			if lerr != nil || !os.SameFile(before, after) || before.Mode() != after.Mode() {
+				t.Errorf("the file was replaced (%v)", lerr)
+			}
+		})
+	}
 }
 
 // Where a store file was edited since the last setup, a folder that lost its
