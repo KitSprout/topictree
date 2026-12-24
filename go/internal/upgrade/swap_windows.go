@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 
 	"topictree/internal/atomicfile"
 )
@@ -15,16 +14,9 @@ const stagedSuffix = ".exe"
 var rename = os.Rename
 
 // renameIn moves a file onto target: the staged file, or the old program put
-// back. A virus scanner or the search indexer can hold a file just written or
-// run for a moment, which fails the rename; it is tried up to 5 times, 100 ms
-// apart.
+// back, tried again as atomicfile.Retry does.
 func renameIn(from, target string) error {
-	err := rename(from, target)
-	for try := 2; err != nil && try <= 5; try++ {
-		time.Sleep(100 * time.Millisecond)
-		err = rename(from, target)
-	}
-	return err
+	return atomicfile.Retry(func() error { return rename(from, target) })
 }
 
 // Swap puts the staged file in place of target. A running program cannot be
@@ -34,7 +26,8 @@ func renameIn(from, target string) error {
 // copy, is skipped and kept), then the staged file is renamed in. When that
 // fails the aside is put back, retried as the move in is, so target holds a
 // complete program at every moment but the one between the renames. The
-// returned aside holds the old program; the caller removes it when it can.
+// returned aside holds the old program; a later Swap, or `topictree status`,
+// removes it once nothing holds it open.
 // When the aside cannot be put back, the error wraps ErrNotPutBack and the
 // aside is returned with it: target is missing, and the aside is the old
 // program. Folder sync is best effort: folders cannot be opened for it.

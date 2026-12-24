@@ -107,7 +107,7 @@ var helpTable = []helpEntry{
 		Summary: "Show the store's kinds, fields, tree, states and paths.",
 		Notes: []string{
 			"For each folder, show its kind, write mode, route and the paths entry that declares it.",
-			"About this store comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.",
+			"About this store, when the settings say something of it, comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.",
 		},
 		Examples: []string{"topictree settings"},
 	},
@@ -442,6 +442,7 @@ var helpTable = []helpEntry{
 		Options: []helpOption{{Name: "--store", Value: "<name>", Explain: "Name the store to take off. The default is the primary or only store."}},
 		Notes: []string{
 			"Refused while the store folder holds work the remote lacks.",
+			"Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or <store folder>.worktrees holds a folder git does not list as a worktree. The message names each and the way out.",
 			"Removes the store from the config file, its short command, skill and permission entries, and any shared setup if this is the last store. Prints what to delete by hand.",
 		},
 		Examples: []string{"topictree deinit", "topictree deinit --store garden"},
@@ -463,7 +464,7 @@ var helpTable = []helpEntry{
 			{Name: "--dir", Value: "<folder>", Explain: "Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included."},
 		},
 		Notes: []string{
-			"Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.",
+			"Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made; so does a settings path (the config file, chat.yaml, commands.yaml) that is there and is not a file.",
 			"Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Run from an assistant's shell or a job, it deletes nothing. Folders and files are private to the user.",
 			"A backup is written as <name>.partial and renamed when complete; a .partial an interrupted run left in the default place is removed by the next backup there once it is an hour old.",
 			"To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.",
@@ -490,12 +491,12 @@ var helpTable = []helpEntry{
 		Options: []helpOption{
 			{Name: "--check", Explain: "Only say whether a newer release is out. Nothing is downloaded or written."},
 			{Name: "--version", Value: "<X.Y.Z>", Explain: "Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first)."},
-			{Name: "--force", Explain: "Go on past the before-upgrade checks; what they found is still printed."},
+			{Name: "--force", Explain: "Go on past the before-upgrade checks; what they found is still printed. A rollback does not go on past a config file that cannot be read, which it backs up first."},
 			{Name: "--backup", Explain: "Back up this machine's TopicTree files first, as topictree backup does."},
 		},
 		Notes: []string{
 			"Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.",
-			"Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each; --force goes on. A store folder that is missing is named and does not stop it.",
+			"Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each, and when the config file cannot be read; --force goes on. A store folder that is missing is named and does not stop it.",
 			"From an assistant's shell or a job it makes a proposal instead: confirming it downloads that version again and checks it against the checksum kept in the proposal. Inside a user-defined command only --check runs.",
 			"An older --version is a rollback: a backup is made first, the skills topictree wrote in Claude Code are removed so that the older version writes its own, and for 0.13.x the config file is first written in that version's format (the file as it was is kept in backups/config-before-downgrade).",
 			"Nothing checks for releases on its own: the network is used only when upgrade runs.",

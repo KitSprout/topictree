@@ -763,7 +763,7 @@ func (s *State) finishPlacing() string {
 	old, next := f[0], f[1]
 	head, _ := git("rev-parse", "HEAD")
 	paths := changedPaths(old, next)
-	stuck := "an interrupted sync left the store folder part-way between its commit and the remote's (" + strings.Join(paths, ", ") + "); git -C " + s.copy + " status shows what differs"
+	stuck := "an interrupted sync left the store folder part-way between its commit and the remote's (" + strings.Join(paths, ", ") + "); git -C " + shellWords([]string{s.copy}) + " status shows what differs"
 	switch {
 	case head == next:
 	case head == old:

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,8 +16,10 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 	"topictree/internal/atomicfile"
+	"topictree/internal/gitrun"
 	"topictree/internal/userconf"
 )
 
@@ -70,7 +73,7 @@ func storesOf(f *userconf.File) []storeEntry {
 	var stores []storeEntry
 	for _, s := range f.Stores() {
 		if s.Folder != "" {
-			stores = append(stores, storeEntry{s.Name, s.Folder})
+			stores = append(stores, storeEntry{s.Name, filepath.Clean(s.Folder)})
 		}
 	}
 	return stores
@@ -455,7 +458,7 @@ func planInit(dir string, withDir bool, yamlName string, nameRead, primary, fres
 	}
 	if !withDir && p.rename == "" {
 		if primary && !isSaved(name, dir) {
-			die("--primary makes a store this machine has saved the primary store, and store %s is not saved here; run topictree init --dir %s --host <name> --primary.%s", name, dir, left)
+			die("--primary makes a store this machine has saved the primary store, and store %s is not saved here; run topictree init --dir %s --host <name> --primary.%s", name, shellWords([]string{dir}), left)
 		}
 		return p
 	}
@@ -942,6 +945,9 @@ func (s *State) rulesGate() {
 // machineRules are the permission entries for every store folder of the
 // machine, the given one among them, each entry once.
 func machineRules(copy string) permissionRules {
+	if copy != "" {
+		copy = filepath.Clean(copy)
+	}
 	dirs := []string{copy}
 	stores, _ := registry()
 	for _, s := range stores {
@@ -1296,51 +1302,225 @@ func shortCmdEntries(word string) permissionRules {
 
 // leaveBlockers lists what deleting the store folder would lose: what the
 // guide's steps for leaving a machine name, as status and worktree list show
-// it.
-func (s *State) leaveBlockers() []string {
-	var out []string
-	if n := pendingCount(s.remoteRef()); n != "0" && n != "" {
-		out = append(out, n+" commit(s) not pushed")
+// it. held is what was counted (work to push, confirm, discard or check in);
+// untold is what could not be told, because something cannot be read. The
+// two are kept apart because the way out differs.
+func (s *State) leaveBlockers() (held, untold []string) {
+	// Whatever cannot be read stops the call like what is found: a folder
+	// deleted past it may hold work that exists nowhere else.
+	if n, why := readGit(nil, "rev-list", "--count", s.remoteRef()+"..HEAD"); why != "" {
+		if !gitOK("rev-parse", "-q", "--verify", s.remoteRef()+"^{commit}") {
+			untold = append(untold, "commits whose number not pushed is unknown (no origin/"+s.branch+")")
+		} else {
+			untold = append(untold, "commits whose number not pushed is unknown ("+why+")")
+		}
+	} else if n != "0" && n != "" {
+		held = append(held, n+" commit(s) not pushed")
 	}
-	if n := len(s.proposals()); n > 0 {
-		out = append(out, fmt.Sprintf("%d proposal(s) waiting", n))
+	ps, err := s.readProposals()
+	if err != nil {
+		untold = append(untold, "proposals that cannot be read ("+err.Error()+")")
 	}
-	if n := len(s.asides()); n > 0 {
-		out = append(out, fmt.Sprintf("%d version(s) set aside by resolve", n))
+	if n := len(ps); n > 0 {
+		held = append(held, fmt.Sprintf("%d proposal(s) waiting", n))
 	}
-	if _, ok := s.readJournal(); ok || exists(s.tt("placing")) {
-		out = append(out, "an interrupted write or sync to finish")
+	as, unread, err := s.readAsides()
+	if err == nil && len(unread) > 0 {
+		err = fmt.Errorf("%s is not a folder", filepath.Join(s.asideDir(), unread[0]))
 	}
-	if st, _ := git("-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=all"); st != "" {
-		out = append(out, "uncommitted changes in the store folder")
+	if err != nil {
+		untold = append(untold, "versions set aside that cannot be read ("+err.Error()+")")
+	}
+	if n := len(as); n > 0 {
+		held = append(held, fmt.Sprintf("%d version(s) set aside by resolve", n))
+	}
+	if _, ok, err := s.readStatusJournal(); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		untold = append(untold, "an interrupted write or sync that cannot be told ("+err.Error()+")")
+	} else if ok {
+		held = append(held, "an interrupted write or sync to finish")
+	} else if _, err := os.Lstat(s.tt("placing")); err == nil {
+		held = append(held, "an interrupted write or sync to finish")
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		untold = append(untold, "an interrupted write or sync that cannot be told ("+err.Error()+")")
+	}
+	if o, why := readGit(unopened, "-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=all"); why != "" {
+		untold = append(untold, "changes that cannot be looked at ("+why+")")
+	} else if o != "" {
+		held = append(held, "uncommitted changes in the store folder")
 	}
 	// a pull-request branch pushed waits on the host, and holds nothing back;
 	// one not pushed yet is counted with the other branches
-	held := map[string]bool{s.branch: true}
-	for _, w := range s.worktrees() {
-		held[w.branch] = true
-		switch {
-		case !exists(w.path) || w.gitdir == "":
-		default:
-			if o, _ := w.git("status", "--porcelain"); o != "" {
-				out = append(out, "worktree "+w.name+" has uncommitted changes")
+	inWorktree := map[string]bool{s.branch: true}
+	wh, wu := s.worktreeBlockers(inWorktree)
+	held, untold = append(held, wh...), append(untold, wu...)
+	if _, err := s.readPRBranches(); err != nil {
+		untold = append(untold, "pull-request branches that cannot be read ("+err.Error()+")")
+	}
+	if why := s.unreadBranchRefs(); why != "" {
+		untold = append(untold, "branches that cannot be read ("+why+")")
+	} else if refs, why := readGit([]string{"ignoring broken ref", "ignoring ref with broken name"}, "for-each-ref", "--format=%(refname:short)", "refs/heads/"); why != "" {
+		untold = append(untold, "branches that cannot be read ("+why+")")
+	} else {
+		for _, b := range strings.Split(refs, "\n") {
+			if b == "" || inWorktree[b] {
+				continue
 			}
-			if n, err := w.git("rev-list", "--count", "HEAD", "--not", "--remotes"); err == nil && n != "0" {
-				out = append(out, "worktree "+w.name+" has "+n+" commit(s) on no branch of the remote")
+			if n, why := readGit(nil, "rev-list", "--count", "refs/heads/"+b, "--not", "--remotes"); why != "" {
+				untold = append(untold, "branch "+b+", whose state cannot be read ("+why+")")
+			} else if n != "0" {
+				held = append(held, "branch "+b+" has "+n+" commit(s) on no branch of the remote")
 			}
 		}
 	}
-	if refs, err := git("for-each-ref", "--format=%(refname:short)", "refs/heads/"); err == nil {
-		for _, b := range strings.Split(refs, "\n") {
-			if b == "" || held[b] {
-				continue
-			}
-			if n, err := git("rev-list", "--count", "refs/heads/"+b, "--not", "--remotes"); err == nil && n != "0" {
-				out = append(out, "branch "+b+" has "+n+" commit(s) on no branch of the remote")
-			}
+	return held, untold
+}
+
+// worktreeBlockers looks at each worktree git lists for the store, then at
+// what git leaves out: the worktree records it does not list and the folders
+// in <store folder>.worktrees it names no worktree for. It adds the branch of
+// each worktree whose folder is there to inWorktree. A worktree whose folder is
+// gone is not looked at: its branch is counted with the others.
+func (s *State) worktreeBlockers(inWorktree map[string]bool) (held, untold []string) {
+	worktrees, listErr := s.readWorktrees(true)
+	var looked []string
+	blind := false // a worktree's folder or git folder could not be found
+	for _, w := range worktrees {
+		if w.gitdir == "" && s.isStoreItself(w) {
+			continue // git names the store folder as the disk spells it
+		}
+		_, statErr := os.Lstat(w.path)
+		if notThere(statErr) {
+			continue
+		}
+		inWorktree[w.branch] = true
+		looked = append(looked, w.path)
+		h, why := s.worktreeHeld(w, statErr, listErr)
+		held = append(held, h...)
+		if why != "" {
+			untold = append(untold, "worktree "+w.name+", whose state cannot be read ("+why+")")
+		}
+		blind = blind || statErr != nil || w.gitdir == ""
+	}
+	switch {
+	case blind:
+		// what is left out would only repeat it
+	case listErr != nil:
+		untold = append(untold, "worktrees that cannot be read ("+listErr.Error()+")")
+	default:
+		unlisted := s.unlistedWorktrees()
+		if len(unlisted) == 0 {
+			unlisted = s.strayWorktreeFolders(looked)
+		}
+		untold = append(untold, unlisted...)
+	}
+	return held, untold
+}
+
+// isStoreItself says whether w is the store folder, which git lists among its
+// worktrees and may spell otherwise than the disk does.
+func (s *State) isStoreItself(w wtree) bool {
+	return samePlace(w.path, s.copy) || samePlace(w.path, s.gitDir) || samePlace(filepath.Join(w.path, ".git"), s.gitDir)
+}
+
+// worktreeHeld reads what the worktree w holds: statErr is what looking at its
+// folder gave, listErr what reading the git folder's worktree records gave.
+// why says what cannot be read, and is empty when all could be.
+func (s *State) worktreeHeld(w wtree, statErr, listErr error) (held []string, why string) {
+	switch {
+	case statErr != nil:
+		return nil, statErr.Error()
+	case w.gitdir != "":
+	case listErr != nil:
+		return nil, listErr.Error()
+	default:
+		return nil, "its git folder is not named in the store folder's records"
+	}
+	status, why := readGit(unopened, append(w.gitDirArgs(), "status", "--porcelain", "--untracked-files=all")...)
+	if why != "" {
+		return nil, why
+	}
+	count, why := readGit(nil, append(w.gitDirArgs(), "rev-list", "--count", "HEAD", "--not", "--remotes")...)
+	if why != "" {
+		return nil, why
+	}
+	if status != "" {
+		held = append(held, "worktree "+w.name+" has uncommitted changes")
+	}
+	if count != "0" {
+		held = append(held, "worktree "+w.name+" has "+count+" commit(s) on no branch of the remote")
+	}
+	return held, ""
+}
+
+// strayWorktreeFolders names each folder directly in <store folder>.worktrees
+// that holds anything, is not the folder of a worktree git lists (looked at),
+// and holds none below it: it may hold work that only it has, as when the store
+// and its worktrees were moved or a worktree's folder renamed by hand. A plain
+// file such as .DS_Store, an empty folder and an absent worktrees folder are
+// nothing.
+func (s *State) strayWorktreeFolders(looked []string) []string {
+	root := s.worktreesDir()
+	ents, err := os.ReadDir(root)
+	switch {
+	case notThere(err):
+		return nil
+	case err != nil:
+		return []string{"the folder " + root + ", which cannot be read (" + err.Error() + ")"}
+	}
+	var out []string
+	for _, e := range ents {
+		folder := filepath.Join(root, e.Name())
+		fi, err := os.Stat(folder)
+		if err != nil && !notThere(err) {
+			out = append(out, "the folder "+folder+", which cannot be read ("+err.Error()+")")
+			continue
+		}
+		if err != nil || !fi.IsDir() {
+			continue // a file, or a link leading nowhere
+		}
+		inside, err := os.ReadDir(folder)
+		switch {
+		case err != nil:
+			out = append(out, "the folder "+folder+", which cannot be read ("+err.Error()+")")
+		case len(inside) == 0, holdsWorktree(folder, looked):
+		default:
+			out = append(out, "the folder "+folder+", which git does not list as a worktree of this store (it was moved or renamed, say): copy out what you want to keep, then delete it")
 		}
 	}
 	return out
+}
+
+// holdsWorktree says whether folder is, or lies above, one of the paths.
+func holdsWorktree(folder string, paths []string) bool {
+	for _, p := range paths {
+		for a := filepath.Clean(p); ; a = filepath.Dir(a) {
+			if samePlace(a, folder) {
+				return true
+			}
+			if filepath.Dir(a) == a {
+				break
+			}
+		}
+	}
+	return false
+}
+
+// leaveRefusal is deinit's message for a store folder that holds work (held)
+// or whose contents cannot be told (untold): the way out differs, so each list
+// ends with its own advice.
+func leaveRefusal(what, dir string, held, untold []string) string {
+	// the fixed sentences name commands, which a machine with several stores
+	// prints with --store; the store folder's own words are left as they are
+	heldEnd := storeCmds("topictree status and topictree worktree list show them: push, confirm or discard, redo and drop, or check in each first.")
+	untoldEnd := storeCmds("Make each readable, or copy out what you want to keep from the store folder and from ") + dir + storeCmds(".worktrees and move the store folder aside; then run topictree deinit again. Nothing changed.")
+	msg := what + " is not taken off this machine yet: "
+	switch {
+	case len(untold) == 0:
+		return msg + "its store folder holds " + strings.Join(held, "; ") + ", which deleting the folder would lose. " + heldEnd + " Nothing changed."
+	case len(held) == 0:
+		return msg + "what deleting its folders would lose cannot be told because of " + strings.Join(untold, "; ") + ". " + untoldEnd
+	}
+	return msg + "its store folder holds " + strings.Join(held, "; ") + ", which deleting the folder would lose. " + heldEnd + " What else would be lost cannot be told because of " + strings.Join(untold, "; ") + ". " + untoldEnd
 }
 
 // cmdDeinit is topictree deinit [--store <name>]: it takes a store off this
@@ -1366,14 +1546,17 @@ func cmdDeinit(args []string) {
 	}
 	dir := filepath.Clean(c.dir)
 	what := "store " + c.name
-	present := isStoreFolder(dir)
+	present, unreadable := deinitFolder(dir)
+	if unreadable != nil {
+		die("%s is not taken off this machine yet: its store folder %s cannot be read (%v), so what it holds is not known. Make it readable first, or, where that cannot be done, copy out what you want to keep, move the folder aside and run topictree deinit again. Nothing changed.", what, dir, unreadable)
+	}
 	var prs []*prBranchInfo
 	if present {
 		needGit()
 		st.copy = dir
 		st.setup()
-		if b := st.leaveBlockers(); len(b) > 0 {
-			die("%s is not taken off this machine yet: its store folder holds %s, which deleting the folder would lose. topictree status and topictree worktree list show them: push, confirm or discard, redo and drop, or check in each first. Nothing changed.", what, strings.Join(b, "; "))
+		if held, untold := st.leaveBlockers(); len(held)+len(untold) > 0 {
+			die("%s", leaveRefusal(what, dir, held, untold))
 		}
 		prs = st.prBranches()
 		st.cleanup()
@@ -1437,11 +1620,6 @@ func cmdDeinit(args []string) {
 // from its name's first letter.
 func defaultWordUsed(word, name string, stores []storeEntry) bool {
 	saved := storeCmdsOf()
-	for n, w := range saved {
-		if n != name && w == word {
-			return true
-		}
-	}
 	for _, o := range stores {
 		if o.name == name {
 			continue
@@ -1505,7 +1683,7 @@ func deinitClaude(dir, name, word string, last bool) {
 	gone, backup, err := editSettingsLocked(f, drop, true)
 	switch {
 	case err != nil:
-		say("note: could not take the store's permission entries out of %s (%v); the user removes them.", f, err)
+		say("note: could not take the store's permission entries out of %s (%v); the user removes them.%s", f, err, keptBackup(backup))
 	case len(gone) > 0:
 		say("Claude Code: took out of the permissions lists of %s:", f)
 		for _, g := range gone {
@@ -1513,6 +1691,9 @@ func deinitClaude(dir, name, word string, last bool) {
 		}
 		if backup != "" {
 			say("The file as it was is kept in %s.", backup)
+		}
+		if t := linkedTo(f); t != "" {
+			say("%s is a link; the file changed is %s.", f, t)
 		}
 	}
 }
@@ -1621,6 +1802,9 @@ func saidConverted(backup string) {
 		return
 	}
 	say("Converted %s to the sectioned format; the file before is kept at %s.", userconf.Path(), backup)
+	if kept := userconf.LatestDowngradeBackup(); kept != "" {
+		say("A rollback left settings out of that file; the file from before it is %s: copy back by hand what you want, for example [log] usage.", kept)
+	}
 	warnConfig(func() *userconf.File {
 		b, err := os.ReadFile(backup)
 		if err != nil {
@@ -1720,4 +1904,134 @@ func initPlacement(remote string) (dir string, deflt bool) {
 		}
 	}
 	return "", true
+}
+
+// unopened are the lines on git's standard error that say it left something
+// out of what it listed, and still ended without an error.
+var unopened = []string{"could not open directory"}
+
+// readGit runs git for deinit. It gives why git could not read, in git's own
+// words: the call failed, or a line on standard error names one of marks (git
+// skips a folder or a ref it cannot open and still exits 0). Any other
+// warning, a line-ending notice or an advice, is not a reason.
+func readGit(marks []string, args ...string) (out, why string) {
+	o, errOut, err := gitCmd(0, nil, args...)
+	if err != nil {
+		return "", gitrun.FirstLine(errOut, err)
+	}
+	for _, l := range strings.Split(errOut, "\n") {
+		for _, m := range marks {
+			if strings.Contains(l, m) {
+				return "", strings.TrimSpace(l)
+			}
+		}
+	}
+	return strings.TrimRight(o, "\n"), ""
+}
+
+// unreadBranchRefs walks the folder git keeps its branches in: a folder in it
+// that cannot be read is left out by git's own listing without a word.
+func (s *State) unreadBranchRefs() string {
+	root := filepath.Join(s.gitDir, "refs", "heads")
+	var why string
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil && !notThere(err) {
+			why = err.Error()
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return why
+}
+
+// unlistedWorktrees names each worktree record in the git folder that git does
+// not list because its gitdir file cannot be read or names no .git: the
+// worktree may hold work, and nothing else looks at it.
+func (s *State) unlistedWorktrees() []string {
+	dir := filepath.Join(s.gitDir, "worktrees")
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil // an absent folder holds none; one that cannot be read is said by the listing
+	}
+	var out []string
+	for _, e := range ents {
+		if !e.IsDir() {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dir, e.Name(), "gitdir"))
+		var why string
+		switch {
+		case err != nil:
+			why = err.Error()
+		case filepath.Base(filepath.FromSlash(strings.TrimSpace(string(b)))) != ".git":
+			why = filepath.Join(dir, e.Name(), "gitdir") + " names no .git"
+		default:
+			continue
+		}
+		// the worktree folder may hold work that only this record points to, so
+		// the advice is to copy that folder out and delete the record, naming both
+		// because the record has the worktree's name too; it is left out where
+		// the record folder itself cannot be read, which deleting by hand may not
+		// clear either
+		record := filepath.Join(dir, e.Name())
+		if _, err := os.ReadDir(record); err == nil {
+			why += "; the worktree's own folder (in " + shellWords([]string{s.worktreesDir()}) + ", unless it was made elsewhere) may hold work: copy that out first, then delete git's record of it, " + shellWords([]string{record})
+		}
+		out = append(out, "worktree "+e.Name()+", whose state cannot be read ("+why+")")
+	}
+	return out
+}
+
+// notThere says whether err means nothing is at the path (or a file stands
+// where a folder above it should).
+func notThere(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
+}
+
+// deinitFolder says whether dir holds a store folder topictree init set up,
+// and, when that cannot be told because something there cannot be read, why.
+// A folder that is not there, or is there and holds no store folder, is not an
+// error: deinit goes on without it.
+func deinitFolder(dir string) (present bool, unreadable error) {
+	if _, err := os.Lstat(dir); err != nil {
+		if notThere(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	fi, err := os.Stat(filepath.Join(dir, ".git"))
+	switch {
+	case err != nil && notThere(err):
+		return false, nil
+	case err != nil:
+		return false, err
+	case !fi.IsDir():
+		return false, nil
+	}
+	// the git folder is named, so that git never goes up to a repository
+	// around this one when it cannot read this one
+	h, errOut, err := gitCmd(0, nil, "--git-dir="+filepath.Join(dir, ".git"), "config", "--local", "--get", "topictree.host")
+	if err != nil {
+		if gitExited(err, 1) && strings.TrimSpace(errOut) == "" {
+			return false, nil // the key is not set: no store folder
+		}
+		return false, fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
+	}
+	if strings.TrimSpace(h) == "" {
+		return false, nil
+	}
+	// git names the git folder above, so it does not check who owns the store
+	// folder: ask once with the folder itself
+	if _, errOut, err := gitCmd(0, nil, "-C", dir, "rev-parse", "--git-dir"); err != nil {
+		return false, fmt.Errorf("%s", gitrun.FirstLine(errOut, err))
+	}
+	return true, nil
+}
+
+// samePlace says whether two paths lead to one file or folder, whatever way
+// each is spelled.
+func samePlace(a, b string) bool {
+	fa, err1 := os.Stat(a)
+	fb, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(fa, fb)
 }

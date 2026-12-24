@@ -9,7 +9,7 @@ Short recipes for the common jobs: what to type, in order. Each ends with links 
 You need this once, when you begin with TopicTree.
 
 1. Install `topictree` with the one command in the README's [Install](../README.md#install) section.
-2. Create the store's repository on your git host and commit the files of `template/` to it, as in the README's [Quick start](../README.md#quick-start), step 1 (set your git name and e-mail first if `git config user.email` prints nothing).
+2. Create the store's repository on your git host and commit the files of `template/` to it, as in the README's [Quick start](../README.md#quick-start), step 1 (set your git name and e-mail first if `git config user.name` or `git config user.email` prints nothing).
 3. Make the store folder, with this machine's name and the e-mail your own git commits use: `topictree init --host laptop --remote git@github.com:you/notes.git --branch main --name notes --owner you@example.com`. It clones the repository into `~/topictree/notes`, away from your project folders, writes the store's `topictree.yaml` and pushes it.
 4. If it ends with exit 3 and a warning that a push does not work without a prompt, give the store folder a credential of its own (on GitHub, `topictree setup key`, then run it again as it says), then run `topictree sync`.
 5. Add the first topic: `echo 'The UPS and its shutdown rules.' | topictree value add area ups`. A new top-level value is a proposal: it exits 1, writes nothing and prints the `topictree confirm …` command that adds it.

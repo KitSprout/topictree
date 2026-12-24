@@ -157,23 +157,47 @@ func sameSkill(root string, p *skillPlan, current skillSourceRecord) bool {
 	return true
 }
 
-func skillsDiffer(d string, plan skillLayout) bool {
+// keptSkill is a skill folder that setup leaves as it is.
+type keptSkill struct {
+	name  string
+	state installedSkill
+}
+
+// newer says that a newer topictree wrote the folder, which only informs.
+func (k keptSkill) newer() bool {
+	return protectedSkillStatusKind(k.state) == statusInforming
+}
+
+// skillsState says what setup would do with Claude Code's skills: whether it
+// would write or remove a folder (update), and which folders it leaves as they
+// are (kept, in the order setup names them). A folder setup leaves as it is
+// never counts as an update.
+func skillsState(d string, plan skillLayout) (update bool, kept []keptSkill) {
 	root, err := skillPath(d, "skills", true)
 	if err != nil {
-		return true
+		return true, nil
 	}
 	prior := priorSkills(root)
-	for name, p := range plan.folders {
-		if !sameSkill(root, p, prior[name]) {
-			return true
+	for _, name := range slices.Sorted(maps.Keys(plan.folders)) {
+		if state := inspectInstalledSkill(root, name); state.protected() {
+			kept = append(kept, keptSkill{name, state})
+		} else if !sameSkill(root, plan.folders[name], prior[name]) {
+			update = true
 		}
 	}
-	for name, known := range obsoleteSkills(root, prior, plan.folders) {
-		if known && inspectInstalledSkill(root, name).exists {
-			return true
+	old := obsoleteSkills(root, prior, plan.folders)
+	for _, name := range slices.Sorted(maps.Keys(old)) {
+		state := inspectInstalledSkill(root, name)
+		// A folder setup neither recorded nor recognizes is nobody's business here.
+		switch {
+		case !state.exists || !old[name]:
+		case state.protected():
+			kept = append(kept, keptSkill{name, state})
+		default:
+			update = true
 		}
 	}
-	return false
+	return update, kept
 }
 
 // Older TopicTree releases wrote a two-file skill for each named store,
@@ -460,6 +484,13 @@ func keepLocalSkillFiles(from, fresh, installed string, managed map[string]strin
 			if _, ok := managed[rel]; ok || entry.Type().IsRegular() && (rel == "VERSION" || rel == skillSources || contains(legacy, rel)) {
 				return nil
 			}
+			// What setup would write, byte for byte, is no person's file: it is
+			// written again, so nothing is lost.
+			if want, ok := incoming[rel]; ok && entry.Type().IsRegular() {
+				if have, err := os.ReadFile(file); err == nil && bytes.Equal(have, want) {
+					return nil
+				}
+			}
 			if incomingDirs[rel] {
 				return conflict()
 			}
@@ -714,11 +745,11 @@ func putSkill(root string, p *skillPlan, files map[string][]byte, old skillSourc
 		local, err = keepLocalSkillFiles(backup, fresh, dir, managed, state.legacyFiles(name), files)
 	}
 	if err == nil {
-		err = os.Rename(fresh, dir)
+		err = atomicfile.Rename(fresh, dir)
 	}
 	if err != nil {
 		if state.exists {
-			if restore := os.Rename(backup, dir); restore != nil {
+			if restore := atomicfile.Rename(backup, dir); restore != nil {
 				keep = true
 				return nil, fmt.Errorf("%w; the previous skill is in %s: %v", err, backup, restore)
 			}
@@ -744,20 +775,33 @@ func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) 
 	}
 	if !skillsOnly {
 		if err := mergeable(f); err != nil {
+			// Nothing is written; when the skills cannot be set up either, one
+			// message gives both reasons (planSkills writes nothing).
+			if _, skillsErr := planSkills(stores); skillsErr != nil {
+				dieSkillsAndEntries(skillsErr, f, err, "")
+			}
+			if check {
+				die("could not preview TopicTree's permission entries in %s: %v. Nothing changed.", f, err)
+			}
 			die("could not add TopicTree's permission entries to %s: %v. Nothing was added.", f, err)
 		}
 	}
-	plan, err := planSkills(stores)
-	if err == nil {
-		err = updateSkills(d, plan, check)
+	plan, skillsErr := planSkills(stores)
+	if skillsErr == nil {
+		skillsErr = updateSkills(d, plan, check)
 	}
-	if err != nil {
-		die("could not set up Claude Code's skills: %v", err)
+	if skillsErr != nil && skillsOnly {
+		die("could not set up Claude Code's skills: %v", skillsErr)
 	}
+	// The permission entries do not wait for the skills: a skill file that
+	// cannot be used does not keep the denials out.
 	if check || skillsOnly {
 		added, err := previewSettings(f, r)
 		switch {
 		case err != nil && check:
+			if skillsErr != nil {
+				dieSkillsAndEntries(skillsErr, f, err, "")
+			}
 			die("could not preview TopicTree's permission entries in %s: %v. Nothing changed.", f, err)
 		case err != nil:
 			say("Claude Code: could not preview permission entries in %s (%v). Run topictree setup claude to update those permissions.", f, err)
@@ -773,8 +817,10 @@ func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) 
 	} else {
 		added, backup, err := mergeSettingsLocked(f, r)
 		switch {
+		case err != nil && skillsErr != nil:
+			dieSkillsAndEntries(skillsErr, f, err, backup)
 		case err != nil:
-			die("could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.", f, err)
+			die("could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.%s", f, err, keptBackup(backup))
 		case len(added) == 0:
 			say("Claude Code: %s already holds TopicTree's permission entries; nothing changed there.", f)
 		default:
@@ -785,7 +831,16 @@ func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) 
 			} else {
 				say("The file is new; to undo, delete it.")
 			}
+			if t := linkedTo(f); t != "" {
+				say("%s is a link; the file changed is %s.", f, t)
+			}
 		}
+	}
+	if skillsErr != nil {
+		if check {
+			die("could not set up Claude Code's skills: %v", skillsErr)
+		}
+		die("could not set up Claude Code's skills: %v. The permission entries are in place.", skillsErr)
 	}
 	for _, s := range plan.stores {
 		if !s.OwnSkill {
@@ -795,6 +850,12 @@ func claudeSetup(d string, stores []storeEntry, r permissionRules, mode string) 
 	if !check {
 		say("A new Claude Code session loads the skill.")
 	}
+}
+
+// dieSkillsAndEntries ends setup when the skills and the permission entries
+// both failed.
+func dieSkillsAndEntries(skillsErr error, f string, err error, backup string) {
+	die("could not set up Claude Code's skills: %v. Nor could TopicTree's permission entries be added to %s: %v.%s", skillsErr, f, err, keptBackup(backup))
 }
 
 func printPermissionEntries(entries []string) {
@@ -850,7 +911,22 @@ func collectSkillStatus(copy string, includeUnread bool, add func(statusKind, ..
 			}
 		}
 	}
-	if hasClaude && (err != nil || skillsDiffer(d, plan)) {
+	if !hasClaude {
+		return
+	}
+	update, kept := true, []keptSkill(nil)
+	if err == nil {
+		update, kept = skillsState(d, plan)
+	}
+	// The hand-pinned shared skill was named before the templates.
+	if root, rootErr := skillPath(d, "skills", true); rootErr == nil {
+		for _, k := range kept {
+			if k.name != sharedSkill || !k.state.pinned {
+				add(protectedSkillStatusKind(k.state), protectedSkillMessages(root, k.name, k.state, plan.stores)...)
+			}
+		}
+	}
+	if update {
 		add(statusWaiting, "Claude Code: skills differ from the store files or this binary; run topictree setup claude.")
 	}
 }

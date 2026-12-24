@@ -1,0 +1,2 @@
+topictree check: warning: topictree.yaml: the change takes away the paths entry of topics/, the topic-pages folder, while it still holds files: its files would no longer be read as what they are; move them out first, or keep the entry; the commit is the user's, so it is not refused, but no command shows those files until the entry is back or they are moved
+exit 0

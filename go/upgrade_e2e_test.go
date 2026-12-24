@@ -445,6 +445,11 @@ func TestE2ERollbackFakeOld(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(m.configDir(), "backups", "config-before-downgrade")); err != nil || !strings.Contains(string(b), `[store "work"]`) {
 		t.Errorf("the sectioned file was not kept: %v\n%s", err, b)
 	}
+	// the program the rollback installed converts the file again, and names the copy the rollback kept
+	kept := filepath.Join(m.configDir(), "backups", "config-before-downgrade")
+	if n := strings.Count(out, "A rollback left settings out of that file; the file from before it is "+kept+": copy back by hand what you want, for example [log] usage.\n"); n != 1 {
+		t.Errorf("the rollback's copy was named %d times:\n%s", n, out)
+	}
 	if !strings.Contains(out, "The rollback to topictree 0.13.9 is finished.") {
 		t.Errorf("the rollback said:\n%s", out)
 	}
@@ -694,5 +699,35 @@ func (m *e2eMachine) repairLinesRun(real013 string, lines []string) {
 		if out, code := m.run(m.prog, nil, f[1:]...); code != 0 {
 			m.t.Errorf("%s gave %d with %d store(s) on the machine (0.13.x binary %s):\n%s", line, code, len(lines), real013, out)
 		}
+	}
+}
+
+// upgrade --force goes past a config file that cannot be read: the program is
+// replaced, the finish cannot tell the stores, so it is no "finished" and
+// exits 1, and the steps to finish by hand give the general step for the
+// stores, not one line per store.
+func TestE2EUpgradeForceUnreadableConfig(t *testing.T) {
+	m := newE2E(t, "0.14.1", "0.14.1")
+	m.install("0.14.0")
+	work := m.store("work")
+	cfg := filepath.Join(m.configDir(), "config")
+	if err := os.Remove(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(cfg, 0o755); err != nil { // a folder where the file goes
+		t.Fatal(err)
+	}
+	out, code := m.run(m.prog, nil, "upgrade", "--force")
+	m.holds("0.14.1")
+	if code != 1 || strings.Contains(out, "is finished") || !strings.Contains(out, "cannot read "+cfg) {
+		t.Errorf("upgrade --force gave %d:\n%s", code, out)
+	}
+	if strings.Count(out, "To finish the upgrade, run with the new program:") != 1 ||
+		!strings.Contains(out, "  topictree init --store <name> --host <name>, for each store this machine saves") ||
+		strings.Contains(out, "topictree init --store work --host nas") {
+		t.Errorf("the steps to finish by hand:\n%s", out)
+	}
+	if !strings.HasPrefix(m.stamp(work), "0.14.0 ") {
+		t.Errorf("a store's hooks were refreshed anyway: %q", m.stamp(work))
 	}
 }

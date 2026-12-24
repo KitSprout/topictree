@@ -742,6 +742,8 @@ State.installHooks:
     %s
     cannot make the hook folder %s: %v
     cannot write the %s hook: %v
+State.isStoreItself:
+    .git
 State.land:
     rev-parse
     HEAD
@@ -790,32 +792,47 @@ State.leaksNote:
       %s line %d: %s, brought by commit %s
     leaks that arrived and are still in the files: %d (each one's ALERT named the step that takes the line out)
 State.leaveBlockers:
+    rev-list
+    --count
+    ..HEAD
+    rev-parse
+    -q
+    --verify
+    ^{commit}
+    commits whose number not pushed is unknown (no origin/
+    )
+    commits whose number not pushed is unknown (
     0
      commit(s) not pushed
+    proposals that cannot be read (
     %d proposal(s) waiting
+    %s is not a folder
+    versions set aside that cannot be read (
     %d version(s) set aside by resolve
-    placing
+    an interrupted write or sync that cannot be told (
     an interrupted write or sync to finish
+    placing
     -c
     core.fsmonitor=false
     status
     --porcelain
     --untracked-files=all
+    changes that cannot be looked at (
     uncommitted changes in the store folder
-    worktree 
-     has uncommitted changes
-    rev-list
-    --count
-    HEAD
-    --not
-    --remotes
-     has 
-     commit(s) on no branch of the remote
+    pull-request branches that cannot be read (
+    branches that cannot be read (
+    ignoring broken ref
+    ignoring ref with broken name
     for-each-ref
     --format=%(refname:short)
     refs/heads/
     \n
+    --not
+    --remotes
     branch 
+    , whose state cannot be read (
+     has 
+     commit(s) on no branch of the remote
 State.lock:
     lock
 State.lockOrDie:
@@ -1506,6 +1523,11 @@ State.storeFolders:
     3
     record
     page
+State.strayWorktreeFolders:
+    the folder 
+    , which cannot be read (
+    )
+    , which git does not list as a worktree of this store (it was moved or renamed, say): copy out what you want to keep, then delete it
 State.sweepScratches:
     .lock
 State.switchAutoSync:
@@ -1594,6 +1616,39 @@ State.undoMove:
     HEAD:
     .md
     warning: %s was edited after an interrupted rename or merge; it is left in place. Tell the user.
+State.unlistedWorktrees:
+    worktrees
+    gitdir
+    .git
+     names no .git
+    ; the worktree's own folder (in 
+    , unless it was made elsewhere) may hold work: copy that out first, then delete git's record of it, 
+    worktree 
+    , whose state cannot be read (
+    )
+State.unreadBranchRefs:
+    refs
+    heads
+State.worktreeBlockers:
+    worktree 
+    , whose state cannot be read (
+    )
+    worktrees that cannot be read (
+State.worktreeHeld:
+    its git folder is not named in the store folder's records
+    status
+    --porcelain
+    --untracked-files=all
+    rev-list
+    --count
+    HEAD
+    --not
+    --remotes
+    worktree 
+     has uncommitted changes
+    0
+     has 
+     commit(s) on no branch of the remote
 State.write:
     prepare
     build
@@ -2124,6 +2179,8 @@ assistantText:
     /
 atAssistantDomain:
     @
+atomicfile.Retry:
+    windows
 atomicfile.SyncDir:
     windows
 atomicfile.write:
@@ -2493,6 +2550,8 @@ change.fileChange:
 change.judge:
     add-only
     task-close
+    builtin-dropped
+    ; the commit is the user's, so it is not refused, but no command shows those files until the entry is back or they are moved
     ; the commit is the user's, so it is not refused; topictree check lists it
     %s: the change touches the protected section '%s': only the user changes a protected section
     delete
@@ -2626,7 +2685,7 @@ changesList:
     %s.
     change
     fix record: topictree repair <path>, the earlier content on stdin, puts an unintended change back.
-    fix body: topictree checkin <path>, which the user confirms, or a worktree (topictree worktree add <name>), for a pull request the user merges, checks the earlier text in; the user's own edit also puts it back.
+    fix body: check the earlier text in with topictree checkin <path>, which the user confirms, or in a worktree (topictree worktree add <name>) for a pull request the user merges; the user's own edit also puts it back.
     fix add-only: only the user's own edit puts the file back; an assistant tells the user rather than editing it.
     fix task: topictree update <task> --set state=<the state it has>, a text that names where the close came from on stdin, gives the task its closing entry.
 chatAssistantVars:
@@ -2814,22 +2873,24 @@ claudeSetup:
     --check
     --skills
     could not lock Claude Code's setup at %s: %v. Nothing was added.
+    could not preview TopicTree's permission entries in %s: %v. Nothing changed.
     could not add TopicTree's permission entries to %s: %v. Nothing was added.
     could not set up Claude Code's skills: %v
-    could not preview TopicTree's permission entries in %s: %v. Nothing changed.
     Claude Code: could not preview permission entries in %s (%v). Run topictree setup claude to update those permissions.
     Claude Code: %s already holds TopicTree's permission entries; nothing changed there.
     Claude Code: would add to the permissions lists of %s:
     Run topictree setup claude to update those permissions.
-    could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.
+    could not add TopicTree's permission entries to %s: %v. The skill is written; nothing changed in that file.%s
     Claude Code: added to the permissions lists of %s:
     The file as it was is kept in %s; to undo, remove these entries or copy that file back.
     The file is new; to undo, delete it.
+    %s is a link; the file changed is %s.
+    could not set up Claude Code's skills: %v. The permission entries are in place.
     A new Claude Code session loads the skill.
 claudeSetupState:
     settings.json
 claudeSkillsDiffer:
-    TopicTree's skills in Claude Code differ from this program's; topictree setup claude updates them (the user approves that command).
+    TopicTree's skills in Claude Code differ from the store files or this program; topictree setup claude updates them (the user approves that command).
 claudeUnreadable:
     Claude Code: could not read TopicTree's permission entries in %s (%v); once the user has mended it, topictree setup claude adds them (the user approves that command).
 claudeWaitingNote:
@@ -2961,8 +3022,9 @@ cmdBackup:
     %s is inside a git work tree: machine settings must not go into a repository. Choose another folder. Nothing backed up.
     usage: %s
     the system names no user config folder (HOME, or on Windows %%AppData%%, is not set); name a folder with --dir. Nothing backed up.
+    could not back up: %v. Nothing backed up.
     could not back up: %v
-    Left out %s: a link is not followed.
+    Left out %s: %s.
     There are no TopicTree files on this machine to back up; none made.
     The latest backup, %s, holds the same files; none made.
     files
@@ -3062,8 +3124,7 @@ cmdDeinit:
     no store is saved on this machine, so there is none to take off. Nothing changed.
     deinit takes off a store this machine saves in TopicTree's config file. Nothing changed.
     store 
-    %s is not taken off this machine yet: its store folder holds %s, which deleting the folder would lose. topictree status and topictree worktree list show them: push, confirm or discard, redo and drop, or check in each first. Nothing changed.
-    ; 
+    %s is not taken off this machine yet: its store folder %s cannot be read (%v), so what it holds is not known. Make it readable first, or, where that cannot be done, copy out what you want to keep, move the folder aside and run topictree deinit again. Nothing changed.
     could not take %s out of %s: %v. Nothing changed.%s
     %s is no longer saved at %s in %s: the file changed since this call read it. Nothing taken off; run topictree deinit again.
     Took %s out of %s.
@@ -3266,6 +3327,7 @@ cmdInit:
     cannot switch the store folder to '%s': %v
     :
     note: could not fetch now (%v); the remote is checked again at the next write
+    the remote branch '%s' was rewritten since this store folder last saw it; topictree init does not reuse such a store folder. Move the folder aside and run topictree init into a new or empty folder. The folder's files are as they were.
     \n
     last-fetch
     TopicTree store folder %s: host %s, branch %s.
@@ -3304,7 +3366,7 @@ cmdLog:
     entry
     [its closing entry]
     task 
-    No notes, progress, fixes or page check-ins for %s.
+    No notes, fixes, page check-ins or task entries for %s.
         
     \n
     %d older not shown: topictree log %s --all
@@ -4460,9 +4522,22 @@ deinitClaude:
     )
     settings.json
     note: could not take the store's permission entries out of %s (%v); the user removes them.
+    note: could not take the store's permission entries out of %s (%v); the user removes them.%s
     Claude Code: took out of the permissions lists of %s:
       %s
     The file as it was is kept in %s.
+    %s is a link; the file changed is %s.
+deinitFolder:
+    .git
+    --git-dir=
+    config
+    --local
+    --get
+    topictree.host
+    %s
+    -C
+    rev-parse
+    --git-dir
 describeSkillUpdate:
     added
     changed
@@ -4476,6 +4551,8 @@ descriptionEscapes:
     &gt;
 dieAt:
     TT_TEST_DIE
+dieSkillsAndEntries:
+    could not set up Claude Code's skills: %v. Nor could TopicTree's permission entries be added to %s: %v.%s
 dirOf:
     /
 discardCommand:
@@ -4602,6 +4679,7 @@ editPermissionEntries:
     its permissions.%s is not a list (%v)
     : 
 editSettingsLocked:
+    it is a link, and the file it leads to could not be told; nothing was written
       
     .topictree-backup-
     20060102-150405
@@ -5154,6 +5232,8 @@ folderPhrase:
     asset
     asset folder
     folder of the kind 
+folderUsable:
+    /
 folderWritable:
     .
     .new-probe-*
@@ -5889,7 +5969,7 @@ helpTable:
     settings
     Show the store's kinds, fields, tree, states and paths.
     For each folder, show its kind, write mode, route and the paths entry that declares it.
-    About this store comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.
+    About this store, when the settings say something of it, comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.
     topictree settings
     rules
     Show the store's rules for assistants and its about lines.
@@ -6151,6 +6231,7 @@ helpTable:
     --store
     Name the store to take off. The default is the primary or only store.
     Refused while the store folder holds work the remote lacks.
+    Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or <store folder>.worktrees holds a folder git does not list as a worktree. The message names each and the way out.
     Removes the store from the config file, its short command, skill and permission entries, and any shared setup if this is the last store. Prints what to delete by hand.
     topictree deinit
     topictree deinit --store garden
@@ -6165,7 +6246,7 @@ helpTable:
     backup [--dir <folder>]
     Copy this machine's TopicTree files to a dated folder; the default place keeps three.
     Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included.
-    Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.
+    Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made; so does a settings path (the config file, chat.yaml, commands.yaml) that is there and is not a file.
     Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Run from an assistant's shell or a job, it deletes nothing. Folders and files are private to the user.
     A backup is written as <name>.partial and renamed when complete; a .partial an interrupted run left in the default place is removed by the next backup there once it is an hour old.
     To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.
@@ -6192,11 +6273,11 @@ helpTable:
     <X.Y.Z>
     Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first).
     --force
-    Go on past the before-upgrade checks; what they found is still printed.
+    Go on past the before-upgrade checks; what they found is still printed. A rollback does not go on past a config file that cannot be read, which it backs up first.
     --backup
     Back up this machine's TopicTree files first, as topictree backup does.
     Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.
-    Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each; --force goes on. A store folder that is missing is named and does not stop it.
+    Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each, and when the config file cannot be read; --force goes on. A store folder that is missing is named and does not stop it.
     From an assistant's shell or a job it makes a proposal instead: confirming it downloads that version again and checks it against the checksum kept in the proposal. Inside a user-defined command only --check runs.
     An older --version is a rollback: a backup is made first, the skills topictree wrote in Claude Code are removed so that the older version writes its own, and for 0.13.x the config file is first written in that version's format (the file as it was is kept in backups/config-before-downgrade).
     Nothing checks for releases on its own: the network is used only when upgrade runs.
@@ -6543,8 +6624,6 @@ indexLookups.refsToIx:
     r
 indexLookups.twinsIx:
     t
-indexLookups.usersIx:
-    u
 indexSource:
     ls-files
     -s
@@ -7062,6 +7141,18 @@ leakLines:
     Words
 leakProcedure:
      See the Procedures section of the store's README. Tell the user.
+leaveRefusal:
+    topictree status and topictree worktree list show them: push, confirm or discard, redo and drop, or check in each first.
+    Make each readable, or copy out what you want to keep from the store folder and from 
+    .worktrees and move the store folder aside; then run topictree deinit again. Nothing changed.
+     is not taken off this machine yet: 
+    its store folder holds 
+    ; 
+    , which deleting the folder would lose. 
+     Nothing changed.
+    what deleting its folders would lose cannot be told because of 
+    . 
+     What else would be lost cannot be told because of 
 leftOut:
      pending
      invalid
@@ -7111,6 +7202,10 @@ linkCheck:
     \n  
 linkDir:
     TT_TEST_LINK_DIR
+linkEnd:
+    .
+    ..
+    it is a link to %s, whose folder is not there
 linkEscape:
     \\[]()<>`
 linkFiles.fromDisk:
@@ -7841,6 +7936,8 @@ normalizeText:
     \r
 normalizedNote:
      (the file is also normalized: line endings, a byte order mark or NFC)
+notAFileError.Error:
+     is not a file
 notFormat3Text:
      has no format: 3; this TopicTree reads format 3 only (a store is converted outside it).
 notSetUp:
@@ -7850,6 +7947,12 @@ noteCmd:
     note
     note (what was done and why)
     Recorded note %s (%s)
+noteLink:
+    a link is not followed
+noteNoDir:
+    it is not a folder
+noteNoThing:
+    it is neither a file nor a folder
 noteSilentStdin:
     topictree: note: stdin is open with nothing on it, so no text is read; pass </dev/null when there is no text, or the text through a quoted heredoc.\n
 noteStore:
@@ -7859,6 +7962,15 @@ nothingWaitsSentence:
     , 
      or 
     .
+nowIs:
+    is
+    are
+nowKept:
+    its headings
+    its headings and 
+    its headings, 
+    , 
+     and 
 nowMatch.mark:
     (no topic)
     below
@@ -8925,10 +9037,10 @@ printProblems:
 printRows:
     (none)
       
-      %s%s  %*d
-     
+      %*d
       %*s
     %
+     
 printSettingsRows:
       
 printTemplateDiff:
@@ -9913,6 +10025,8 @@ readForeignRecords:
     /
     \x00
     .md
+readGit:
+    \n
 readKept:
     %s is a folder: name the files to check in. Nothing written.
     %v. Nothing written.
@@ -9952,16 +10066,6 @@ readLocalCommands:
     local
 readLocalCommandsFile:
     /
-readLookups.namers:
-    a single value
-    a list
-    topic
-    also
-    detail
-    slug
-    under
-    from
-    related
 readLookups.numbered:
     value
 readLookups.recent:
@@ -9973,11 +10077,6 @@ readLookups.refsTo:
     replaces
     amends
     ref
-readLookups.users:
-    list
-    value
-    page
-    owner
 readMetadataDir:
     %s is not a directory
 readPlainLimited:
@@ -10279,8 +10378,6 @@ removedHistory:
     merge-base
     --is-ancestor
     it carries history that was removed from the configured branch (commit %s is no longer on it); make the branch again from the configured branch as it is now
-renameBackup:
-    windows
 renameLine:
     <name>
     now names it 
@@ -10419,15 +10516,15 @@ renderNowTopicText:
     !! %d line(s) of the page cite a decision that was replaced or is no longer in force, or an id that is not a record
       [!! 
     ; each is marked [!! ...] below.\n
-    ; %d of them are in the parts shown below, marked [!! ...]; read the others in the page.\n
+    ; %d of them %s in the parts shown below, marked [!! ...]; read the others in the page.\n
     lines carry
     line carries
     !! %d %s an "as of" date over %d days old
       [old: as of 
     , marked [old ...] below: check those values
-    ; %d of them are in the parts shown below, marked [old ...]; read the others in the page. Check those values
+    ; %d of them %s in the parts shown below, marked [old ...]; read the others in the page. Check those values
      where they are read, then update the page and check it in.\n
-    (The whole page would make this output too long: headings, Rules and limits and Pitfalls follow; read the rest at %s.)
+    (The whole page would make this output too long: %s follow; read the rest at %s.)
 renewShortCommands:
     <command> … works in the primary store
     <command> … works in store 
@@ -10472,13 +10569,20 @@ replaceEntryField:
     }
 reportUpgradeBlocks:
       store %s (%s): %s
+      
     \nNoted, not in the way:\n
     \n
     Settle it and run topictree upgrade again, or run topictree upgrade --force to upgrade past the checks.
     The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard 
      and propose topictree upgrade --force.
-    the before-upgrade checks found work in progress, so nothing is upgraded:\n%s%s\n%s The program is unchanged.
-    The before-upgrade checks found work in progress; going on past it (--force):\n%s%s
+    Settle it and run the command again; --force does not pass this for a rollback, which backs the config file up first.
+    The proposal stays: settle it and confirm the proposal again.
+    the before-upgrade checks found work in progress, so nothing is upgraded:
+    the before-upgrade checks could not be made, so nothing is upgraded:
+    %s\n%s%s\n%s The program is unchanged.
+    The before-upgrade checks found work in progress; going on past it (--force):
+    The before-upgrade checks could not be made; going on past them (--force):
+    %s\n%s%s
     The before-upgrade checks noted, not in the way:\n%s
 requiredKeys:
     decision
@@ -10661,9 +10765,9 @@ rulePath:
     \\
     //
 rulesFor:
+    Bash(topictree *)
     .key
     .worktrees
-    Bash(topictree *)
     Read(
     /**)
     Edit(
@@ -10728,6 +10832,7 @@ said:
     %s
 saidConverted:
     Converted %s to the sectioned format; the file before is kept at %s.
+    A rollback left settings out of that file; the file from before it is %s: copy back by hand what you want, for example [log] usage.
 sameAt:
     diff
     --quiet
@@ -10777,6 +10882,8 @@ saveUpgradeProposal:
     job
 say:
     \n
+sayKeptSkills:
+    skills
 sayMergeConfirms:
     On %s each of these would need the user's confirmation; on this branch it passes, and the user's merge of the pull request confirms it:
       %s
@@ -10937,6 +11044,8 @@ settingsBring:
     \x00
 settingsFile:
     topictree.yaml
+settingsNotFile:
+    it is a link to %s, which is not a file
 settingsShape:
     it is not a JSON object (%v)
     permissions
@@ -10947,6 +11056,9 @@ settingsShape:
     deny
     its permissions holds the member %s twice
     its permissions.%s is not a list (%v)
+settingsTarget:
+    it is a link to %s, whose folder is not there
+    open
 settingsTrouble:
     .
     there is no 
@@ -11209,7 +11321,7 @@ skillVersion:
     \n
 skillWhen:
     when:
-skillsDiffer:
+skillsState:
     skills
 sourceKey:
     %s\x00%s\x00%s\n
@@ -11400,13 +11512,14 @@ storeBlob:
     --stdin
     cannot store the new content: %s. Nothing written.
 storeBlockers:
+    its path is not a folder
     its folder is missing
     its folder cannot be read: %v
     its folder is not a store folder topictree init set up
     .git
     topictree
     proposals
-    proposals waiting: unknown (%v)
+    proposals waiting: unknown (%v); make that folder readable, then topictree status --store %s lists them
     proposals waiting: %d (topictree status --store %s lists them)
     -C
     config
@@ -11532,6 +11645,9 @@ storeRules:
     %s's rules for assistants (%s at commit %s), which every write to it follows:\n
     \r\n
     note: %s holds %d lines, more than the %d a store's rules keep to; tell the user, whose store shortens it.\n
+storeTyped:
+    --
+    =
 storeWhere:
      in 
      (primary)
@@ -11890,6 +12006,8 @@ unknownName3:
      Automatic sync is off for this store folder, so the remote was not asked; 
     topictree sync
      takes in what it holds.
+unopened:
+    could not open directory
 unreadFolders3:
     /
     rec-not-plain
@@ -12075,6 +12193,8 @@ upgradeBackup:
     No backup needed: there are no TopicTree files on this machine to copy.
     The latest backup, %s, holds the same files; none made.
     Backed up this machine's TopicTree files to %s.
+upgradeBlockers:
+    the config file %s cannot be read (%v), so the stores it names are not checked; mend it first
 upgradeCheck:
     cannot find the latest release at %s: %v. Nothing written.
     topictree %s is out (this is %s); topictree upgrade installs it
@@ -12139,7 +12259,7 @@ upgradeRun.run:
     %s is missing now: the old program is %s; rename it back to %s (in cmd or PowerShell: move "%s" "%s"), or run the installer in Git Bash: %s
     the program was not replaced: %v. %s; the config file was written again since, in the format this topictree reads, and is left as it is (%s holds the file from before the rollback).
     the rollback made no backup folder, so no copy of the config file from before the rollback is known
-    the backup folder of this rollback, %s, holds the config file from before the rollback as %s
+    the backup folder %s holds the config file from before the rollback as %s
     the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s: look at %s before copying that over it.
     the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s holds the file from before the rollback: look at %s before copying that over it.
     the program was not replaced: %v. %s; the config file is as it was (%s holds a copy).
@@ -12304,6 +12424,10 @@ userconf.File.newOldStore:
     on
 userconf.File.setItem:
     %s is set twice in [%s]; the last value is used
+userconf.LatestDowngradeBackup:
+    config-before-downgrade
+    backups
+    -
 userconf.Parse:
     ﻿
     \r\n
@@ -12424,6 +12548,8 @@ userconf.secUnknown:
     unknown
 userconf.storeNameOK:
     all
+userconf.writeConfig:
+    the file is a link to %s, and it could not be written there: %w
 userconf.writeTarget:
     the config file %s is a link to %s, which cannot be followed (%v); nothing was written
 uses:
@@ -12588,6 +12714,7 @@ wholeMachineWord:
     backup
     usage
     upgrade
+    --
     --finish
 windowsLinks:
     windows
@@ -12911,7 +13038,7 @@ wtNameOK:
     dev
 
 == format 2 sources: imports
-backup.go: crypto/sha256 errors fmt io io/fs os path/filepath regexp runtime slices strings time topictree/internal/userconf
+backup.go: crypto/sha256 errors fmt io io/fs os path/filepath regexp slices strings time topictree/internal/atomicfile topictree/internal/userconf
 batch.go: bytes encoding/json errors fmt io os os/exec path/filepath sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 catalog.go: sort strings
 chat.go: bytes errors fmt go.yaml.in/yaml/v3 io os os/exec path/filepath runtime strings topictree/internal/gitrun topictree/internal/userconf
@@ -12936,8 +13063,8 @@ upgradeprop.go: crypto/rand encoding/hex errors fmt io io/fs os path/filepath re
 commit.go: fmt os regexp strings
 internal/userconf/userconf.go: os path/filepath
 internal/userconf/format.go: fmt path/filepath regexp sort strconv strings
-internal/userconf/io.go: errors fmt os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
-internal/atomicfile/atomicfile.go: os path/filepath runtime
+internal/userconf/io.go: errors fmt io/fs os path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock
+internal/atomicfile/atomicfile.go: os path/filepath runtime time
 internal/gitrun/gitrun.go: bytes context errors fmt os os/exec runtime strconv strings time unicode/utf8
 help.go: fmt slices strings unicode/utf8
 hooks.go: fmt os path/filepath runtime sort strings topictree/internal/atomicfile
@@ -12948,10 +13075,10 @@ internal/calllog/open_unix.go: errors fmt os syscall
 internal/calllog/open_windows.go: os syscall
 internal/upgrade/upgrade.go: bytes context crypto/sha256 crypto/tls encoding/hex errors fmt io net net/http net/url os path/filepath regexp sort strings time
 internal/upgrade/swap_unix.go: fmt os path/filepath topictree/internal/atomicfile
-internal/upgrade/swap_windows.go: fmt os path/filepath time topictree/internal/atomicfile
+internal/upgrade/swap_windows.go: fmt os path/filepath topictree/internal/atomicfile
 internal/upgrade/hooks_upgradetest.go: os
 upgrade.go: bufio context crypto/rand crypto/subtle encoding/hex errors fmt io io/fs os os/exec path/filepath runtime strings time topictree/internal/filelock topictree/internal/upgrade topictree/internal/userconf
-upgradecheck.go: errors fmt io/fs os path/filepath strings
+upgradecheck.go: errors fmt io/fs os path/filepath strings topictree/internal/userconf
 usage.go: encoding/json fmt os path/filepath slices strings time topictree/internal/calllog topictree/internal/userconf unicode/utf8
 upgrade_hooks_upgradetest.go: errors fmt os path/filepath topictree/internal/upgrade topictree/internal/userconf
 copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
@@ -12970,7 +13097,7 @@ linkcheck.go: fmt io/fs net/url os path path/filepath regexp sort strings
 lists.go: sort strconv strings
 listwrite.go: errors fmt io io/fs os path path/filepath sort strings topictree/internal/atomicfile topictree/internal/gitrun
 lookups.go: sort strconv strings unicode
-main.go: fmt io os os/exec path/filepath runtime strconv strings time topictree/internal/gitrun topictree/internal/userconf
+main.go: fmt io os os/exec path/filepath runtime strconv strings time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
 modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strings
 names.go: regexp strings
 pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp slices sort strconv strings unicode/utf8
@@ -12984,7 +13111,7 @@ proposal.go: bytes crypto/sha256 encoding/gob encoding/hex fmt io os path/filepa
 record.go: fmt math/rand/v2 path/filepath regexp strconv strings time unicode
 recordfile.go: errors fmt go.yaml.in/yaml/v3 io math/big path regexp sort strconv strings time
 routes.go: fmt os sort strings
-rules.go: bufio bytes embed encoding/json errors fmt io io/fs os os/exec path/filepath strconv strings topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
+rules.go: bufio bytes embed encoding/json errors fmt io io/fs os os/exec path/filepath strconv strings syscall topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
 scoped.go: path/filepath sort strconv strings time
 gone2.go: 
 reads3.go: encoding/json errors fmt os path/filepath strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
@@ -13003,7 +13130,7 @@ stdin.go: fmt os time
 stdin_other.go: os
 stdin_peek.go: os runtime syscall unsafe
 store.go: crypto/sha256 encoding/hex fmt io sort strings
-stores.go: bytes crypto/sha256 encoding/hex encoding/json errors fmt os os/exec path/filepath regexp runtime slices sort strings time topictree/internal/atomicfile topictree/internal/userconf
+stores.go: bytes crypto/sha256 encoding/hex encoding/json errors fmt io/fs os os/exec path/filepath regexp runtime slices sort strings syscall time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
 sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 term.go: golang.org/x/term golang.org/x/text/width io os reflect strings sync unicode unicode/utf8
@@ -13012,7 +13139,7 @@ term_windows.go: golang.org/x/sys/windows os
 totals.go: fmt io math/big sort strconv strings time
 treecheck.go: fmt regexp sort strings topictree/internal/gitrun
 write.go: fmt golang.org/x/text/unicode/norm os path/filepath sort strings time
-writes3.go: fmt go.yaml.in/yaml/v3 os os/signal path/filepath sort strings sync syscall topictree/internal/gitrun
+writes3.go: fmt go.yaml.in/yaml/v3 os os/signal path/filepath sort strings sync syscall topictree/internal/atomicfile topictree/internal/gitrun
 
 == topictree.yaml: keys by place
 (top): owners format timezone language name rules commands skills skill reminders remove_records about lists tree detail fields kinds kind_key todo states paths operations default_route refuse sync author trailers host
@@ -13175,7 +13302,7 @@ Show the store's kinds, fields, tree, states and paths.
 
 For each folder, show its kind, write mode, route and the paths entry that declares it.
 
-About this store comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.
+About this store, when the settings say something of it, comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.
 
 Examples
   topictree settings
@@ -13757,6 +13884,8 @@ Options
 
 Refused while the store folder holds work the remote lacks.
 
+Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or <store folder>.worktrees holds a folder git does not list as a worktree. The message names each and the way out.
+
 Removes the store from the config file, its short command, skill and permission entries, and any shared setup if this is the last store. Prints what to delete by hand.
 
 Examples
@@ -13786,7 +13915,7 @@ Copy this machine's TopicTree files to a dated folder; the default place keeps t
 Options
   --dir <folder>  Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included.
 
-Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.
+Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made; so does a settings path (the config file, chat.yaml, commands.yaml) that is there and is not a file.
 
 Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Run from an assistant's shell or a job, it deletes nothing. Folders and files are private to the user.
 
@@ -13825,12 +13954,12 @@ Replace this program with the latest release, or say whether one is out.
 Options
   --check            Only say whether a newer release is out. Nothing is downloaded or written.
   --version <X.Y.Z>  Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first).
-  --force            Go on past the before-upgrade checks; what they found is still printed.
+  --force            Go on past the before-upgrade checks; what they found is still printed. A rollback does not go on past a config file that cannot be read, which it backs up first.
   --backup           Back up this machine's TopicTree files first, as topictree backup does.
 
 Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.
 
-Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each; --force goes on. A store folder that is missing is named and does not stop it.
+Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each, and when the config file cannot be read; --force goes on. A store folder that is missing is named and does not stop it.
 
 From an assistant's shell or a job it makes a proposal instead: confirming it downloads that version again and checks it against the checksum kept in the proposal. Inside a user-defined command only --check runs.
 

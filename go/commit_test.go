@@ -63,11 +63,11 @@ func TestVersionLess(t *testing.T) {
 // Permission entries include the store paths and the shared rules.
 func TestRulesFor(t *testing.T) {
 	isolateConfig(t)
-	r := rulesFor("/boot/topictree")
+	r := rulesFor("/srv/topictree")
 	got := strings.Join(r.Allow, " ") + " | " + strings.Join(r.Ask, " ") + " | " + strings.Join(r.Deny, " ")
-	want := "Bash(topictree *) Read(//boot/topictree/**) Edit(//boot/topictree/**) Read(//boot/topictree.worktrees/**) Edit(//boot/topictree.worktrees/**)" +
+	want := "Bash(topictree *) Read(//srv/topictree/**) Edit(//srv/topictree/**) Read(//srv/topictree.worktrees/**) Edit(//srv/topictree.worktrees/**)" +
 		" | Bash(topictree confirm *) Bash(topictree init *) Bash(topictree setup *) Bash(topictree identity *) Bash(topictree deinit *) Bash(topictree upgrade --finish) Bash(topictree upgrade --finish *) Edit(" + rulePath(localCommandsFile()) + ") Edit(" + rulePath(userconf.Path()) + ") Edit(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), chatFile)) + ")" +
-		" | Read(//boot/topictree.key/**) Edit(//boot/topictree.key/**) Edit(//boot/topictree/.git/**) Edit(//boot/topictree.worktrees/*/.git) Edit(" + rulePath(filepath.Dir(userconf.Path())) + "/proposals/**)" +
+		" | Read(//srv/topictree.key/**) Edit(//srv/topictree.key/**) Edit(//srv/topictree/.git/**) Edit(//srv/topictree.worktrees/*/.git) Edit(" + rulePath(filepath.Dir(userconf.Path())) + "/proposals/**)" +
 		" Read(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), "upgrade-token")) + ") Edit(" + rulePath(filepath.Join(filepath.Dir(userconf.Path()), "upgrade-token")) + ")" +
 		" Edit(" + rulePath(selfPath()) + ") Edit(" + rulePath(cmdFile(primaryCmd)) + ")"
 	if got != want {
@@ -76,7 +76,7 @@ func TestRulesFor(t *testing.T) {
 	for in, want := range map[string]string{
 		`C:\Users\alice\tt`: "//c/Users/alice/tt",
 		"C:/Users/alice/tt": "//c/Users/alice/tt",
-		"/boot/topictree":   "//boot/topictree",
+		"/srv/topictree":    "//srv/topictree",
 	} {
 		if g := rulePath(in); g != want {
 			t.Errorf("rulePath(%q) = %q, want %q", in, g, want)

@@ -3,6 +3,7 @@ package userconf
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -215,18 +216,18 @@ func Update(fn func(f *File) error) (backup string, err error) {
 	if err != nil {
 		return "", err
 	}
+	mode, err := targetMode(target)
+	if err != nil {
+		return "", err
+	}
 	if old {
 		if backup, err = backupFile(text, "config-before-0.14.0"); err != nil {
 			return "", err
 		}
 	}
-	write := atomicfile.WriteDurable
-	if writeHook != nil {
-		write = writeHook
-	}
 	// A failed write keeps the backup: the rename may have happened before
 	// the error (a folder sync), and a stray copy of the old bytes is harmless.
-	if err := write(target, []byte(out), targetMode(target)); err != nil {
+	if err := writeConfig(path, target, []byte(out), mode); err != nil {
 		return backup, err
 	}
 	return backup, nil
@@ -251,12 +252,17 @@ func writeTarget(path string) (string, error) {
 
 // targetMode is the permission bits a config write gives the file at target:
 // those it already has, so a file kept private stays private, or 0644 when
-// there is none yet.
-func targetMode(target string) os.FileMode {
-	if fi, err := os.Stat(target); err == nil {
-		return fi.Mode().Perm()
+// there is none yet. A file that cannot be looked at is an error: its mode is
+// not known, so nothing is written over it.
+func targetMode(target string) (os.FileMode, error) {
+	fi, err := os.Stat(target)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0o644, nil
 	}
-	return 0o644
+	if err != nil {
+		return 0, err
+	}
+	return fi.Mode().Perm(), nil
 }
 
 // Convert writes the config file in the sectioned format when it is in the
@@ -313,14 +319,14 @@ func Downgrade() (backup string, dropped []string, err error) {
 	if d := firstDiff(oldPairs(f), oldPairs(back)); d != "" {
 		return "", nil, fmt.Errorf("the config file could not be written in the 0.13 format safely: %s", d)
 	}
+	mode, err := targetMode(target)
+	if err != nil {
+		return "", nil, err
+	}
 	if backup, err = backupFile(text, "config-before-downgrade"); err != nil {
 		return "", nil, err
 	}
-	write := atomicfile.WriteDurable
-	if writeHook != nil {
-		write = writeHook
-	}
-	if err := write(target, []byte(out), targetMode(target)); err != nil {
+	if err := writeConfig(path, target, []byte(out), mode); err != nil {
 		return backup, nil, err
 	}
 	return backup, dropped, nil
@@ -356,11 +362,11 @@ func UndoDowngrade(backup string) error {
 	if _, old := Parse(text); !old {
 		return ErrRewritten
 	}
-	write := atomicfile.WriteDurable
-	if writeHook != nil {
-		write = writeHook
+	mode, err := targetMode(target)
+	if err != nil {
+		return err
 	}
-	return write(target, kept, targetMode(target))
+	return writeConfig(path, target, kept, mode)
 }
 
 // droppedComments counts the comment lines of text that out does not hold;
@@ -433,4 +439,60 @@ func Value(env, section, key string) (value, from string) {
 func Get(env, section, key string) string {
 	v, _ := Value(env, section, key)
 	return v
+}
+
+// writeConfig puts data in the file at target, the file the config path leads
+// to. When that is not the config path itself (a link), a failure says where
+// the link leads, so that the error does not name a file the user never made;
+// the cause is wrapped.
+func writeConfig(path, target string, data []byte, mode os.FileMode) error {
+	write := atomicfile.WriteDurable
+	if writeHook != nil {
+		write = writeHook
+	}
+	err := write(target, data, mode)
+	if err != nil && target != path {
+		return fmt.Errorf("the file is a link to %s, and it could not be written there: %w", target, err)
+	}
+	return err
+}
+
+// LatestDowngradeBackup is the path of the newest copy a Downgrade kept:
+// backups/config-before-downgrade (the first) or config-before-downgrade-N
+// with the highest N (a whole number of 2 or more); "" when there is none.
+func LatestDowngradeBackup() string {
+	const base = "config-before-downgrade"
+	dir := filepath.Join(Dir(), "backups")
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return ""
+	}
+	best, bestN := "", 0
+	for _, e := range ents {
+		name := e.Name()
+		n := 0
+		switch {
+		case name == base:
+			n = 1
+		case strings.HasPrefix(name, base+"-"):
+			s := strings.TrimPrefix(name, base+"-")
+			v, err := strconv.Atoi(s)
+			if err != nil || v < 2 || s != strconv.Itoa(v) {
+				continue
+			}
+			n = v
+		default:
+			continue
+		}
+		if fi, err := os.Lstat(filepath.Join(dir, name)); err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		if n > bestN {
+			best, bestN = name, n
+		}
+	}
+	if best == "" {
+		return ""
+	}
+	return filepath.Join(dir, best)
 }

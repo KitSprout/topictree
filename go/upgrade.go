@@ -160,7 +160,7 @@ func lockUpgrade() func() {
 func proposeUpgrade(want string, explicit, force, backup bool) int {
 	job := jobName()
 	mustUpgradeTarget()
-	reportUpgradeBlocks(upgradeBlockers(), force, "")
+	reportUpgradeBlocks(upgradeBlockers(), force, "", want)
 	ctx := context.Background()
 	rel := upgradeRelease()
 	to, ok := upgradeVersion(ctx, rel, want, explicit)
@@ -205,7 +205,7 @@ func (u upgradeRun) run() int {
 	target := mustUpgradeTarget()
 	removeLeftovers(target)
 	removeFinishToken("")
-	reportUpgradeBlocks(upgradeBlockers(), u.force, u.proposal)
+	reportUpgradeBlocks(upgradeBlockers(), u.force, u.proposal, u.to)
 	ctx := context.Background()
 	rel := upgradeRelease()
 	to, ok := upgradeVersion(ctx, rel, u.to, u.explicit)
@@ -263,7 +263,7 @@ func (u upgradeRun) run() int {
 			case errors.Is(rerr, userconf.ErrBackupUnread):
 				copyOf := "the rollback made no backup folder, so no copy of the config file from before the rollback is known"
 				if backupDir != "" {
-					copyOf = fmt.Sprintf("the backup folder of this rollback, %s, holds the config file from before the rollback as %s", backupDir, filepath.Join(backupDir, filepath.Base(userconf.Path())))
+					copyOf = fmt.Sprintf("the backup folder %s holds the config file from before the rollback as %s", backupDir, filepath.Join(backupDir, filepath.Base(userconf.Path())))
 				}
 				die("the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s: look at %s before copying that over it.", err, program, rerr, copyOf, userconf.Path())
 			case rerr != nil:
@@ -819,7 +819,13 @@ func claudeSetupState() (s claudeHolds) {
 	if d == "" || !isDir(d) {
 		return claudeUnknown
 	}
-	if b, err := os.ReadFile(filepath.Join(d, "settings.json")); err == nil {
+	f := filepath.Join(d, "settings.json")
+	var b []byte
+	err := settingsNotFile(f) // a link to a pipe or a device is not opened: it would wait for ever
+	if err == nil {
+		b, err = os.ReadFile(f)
+	}
+	if err == nil {
 		r := sharedRules()
 		all := append(append(append([]string(nil), r.Allow...), r.Ask...), r.Deny...)
 		if _, there, err := editPermissionEntries(b, permissionRules{all, all, all}, true); err == nil && len(there) > 0 {
@@ -929,21 +935,16 @@ func upgradeManualSteps() string {
 	if l := setupClaudeLine(claudeSetupState()); l != "" {
 		lines = append(lines, "  "+l)
 	}
-	var stores []string
-	func() {
-		defer func() {
-			if recover() != nil {
-				stores = []string{"  topictree init --store <name> --host <name>, for each store this machine saves"}
-			}
-		}()
+	if _, err := userconf.LoadStrict(); err != nil {
+		lines = append(lines, "  topictree init --store <name> --host <name>, for each store this machine saves")
+	} else {
 		saved, _ := registry()
 		for _, s := range saved {
 			if isStoreFolder(s.dir) {
-				stores = append(stores, "  "+initStoreLine(s))
+				lines = append(lines, "  "+initStoreLine(s))
 			}
 		}
-	}()
-	lines = append(lines, stores...)
+	}
 	lines = append(lines, "Should the new program not run, the installer puts a release in place: "+installerCmd)
 	return strings.Join(lines, "\n")
 }
@@ -1103,7 +1104,7 @@ func rollbackInitLine(s storeEntry, stores int) string {
 		host = "<name>"
 	}
 	if s.name == "main" && stores == 1 {
-		return "topictree init --dir " + s.dir + " --host " + host
+		return "topictree init --dir " + shellWords([]string{s.dir}) + " --host " + host
 	}
 	return "topictree init --store " + s.name + " --host " + host
 }
@@ -1234,21 +1235,16 @@ func rollbackManualSteps(to string, state claudeHolds) string {
 	if l := setupClaudeLine(state); l != "" {
 		lines = append(lines, "  "+l)
 	}
-	var stores []string
-	func() {
-		defer func() {
-			if recover() != nil {
-				stores = []string{"  for each store this machine saves: topictree init --store <name> --host <name>, or topictree init --dir <folder> --host <name> when store main is the only store"}
-			}
-		}()
+	if _, err := userconf.LoadStrict(); err != nil {
+		lines = append(lines, "  for each store this machine saves: topictree init --store <name> --host <name>, or topictree init --dir <folder> --host <name> when store main is the only store")
+	} else {
 		saved, _ := registry()
 		for _, s := range saved {
 			if isStoreFolder(s.dir) {
-				stores = append(stores, "  "+rollbackInitLine(s, len(saved)))
+				lines = append(lines, "  "+rollbackInitLine(s, len(saved)))
 			}
 		}
-	}()
-	lines = append(lines, stores...)
+	}
 	lines = append(lines, "Should topictree "+to+" not run, the installer puts that release in place: "+installerCmd+" -s -- --version v"+to)
 	return strings.Join(lines, "\n")
 }

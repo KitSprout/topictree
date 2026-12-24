@@ -150,7 +150,7 @@ func (s *State) readPagesNote(left map[string]bool) (string, error) {
 	if len(names) == 0 {
 		return "", nil
 	}
-	return fmt.Sprintf(storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told)."), escapeDisplayWithTabs(strings.Join(names, " ")), escapeDisplayWithTabs(pages)), nil
+	return fmt.Sprintf(storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told)."), escapeDisplayWithTabs(strings.Join(names, " ")), escapeDisplayWithTabs(quotedFolder(pages))), nil
 }
 
 // pagesEdited gives the pages edited but not checked in, as paths from the
@@ -369,7 +369,7 @@ func (s *State) setup() {
 			die("%s is a batch's scratch worktree, which takes only the writes its batch runs there. Nothing written.", s.copy)
 		}
 	} else if cur != s.branch {
-		die("this store folder is on '%s', but topictree works only on its configured branch '%s'. Other branch work belongs in a separate clone; to come back: git -C %s switch %s", cur, s.branch, s.copy, s.branch)
+		die("this store folder is on '%s', but topictree works only on its configured branch '%s'. Other branch work belongs in a separate clone; to come back: git -C %s switch %s", cur, s.branch, shellWords([]string{s.copy}), s.branch)
 	}
 	s.ready = true
 }
@@ -1128,4 +1128,14 @@ func waitWord(n int) string {
 		return "1 proposal waits"
 	}
 	return fmt.Sprintf("%d proposals wait", n)
+}
+
+// quotedFolder is a folder name as a shell reads it before more is written
+// against it (`<folder><name>.md`); a folder that needs no quotes, and none at
+// all, stay as they are.
+func quotedFolder(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	return shellWords([]string{dir})
 }

@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 //go:embed assistant/core/*.md assistant/templates/*.md
@@ -52,17 +53,27 @@ func rulePath(copy string) string {
 	return "//" + strings.TrimPrefix(p, "/")
 }
 
+// folderUsable says whether a store folder can name entries: an absolute path,
+// or one written from the root as Go's tests do on Windows. A relative one
+// would name the folder of whatever Claude Code runs in, so it gets none.
+func folderUsable(p string) bool {
+	return p != "" && (filepath.IsAbs(p) || strings.HasPrefix(filepath.ToSlash(p), "/"))
+}
+
 // rulesFor gives the entries for a store folder and the shared entries.
+// A folder that is not usable gets no entries of its own: the program's entry
+// and the shared ones are given always.
 // A change of the store's settings needs no new setup. The checkin and
 // commit checks enforce the store's editing rules.
 func rulesFor(copy string) permissionRules {
-	p, k, wt := rulePath(copy), rulePath(copy+".key"), rulePath(copy+".worktrees")
-	r := permissionRules{
-		Allow: []string{"Bash(topictree *)", "Read(" + p + "/**)", "Edit(" + p + "/**)", "Read(" + wt + "/**)", "Edit(" + wt + "/**)"},
+	r := permissionRules{Allow: []string{"Bash(topictree *)"}}
+	if folderUsable(copy) {
+		p, k, wt := rulePath(copy), rulePath(copy+".key"), rulePath(copy+".worktrees")
+		r.Allow = append(r.Allow, "Read("+p+"/**)", "Edit("+p+"/**)", "Read("+wt+"/**)", "Edit("+wt+"/**)")
 		// The store folder's key is neither read nor edited by Claude's tools;
 		// nor are the store's git folder (its configuration, hooks,
 		// confirmations and scan results) and the .git file of each worktree.
-		Deny: []string{"Read(" + k + "/**)", "Edit(" + k + "/**)", "Edit(" + p + "/.git/**)", "Edit(" + wt + "/*/.git)"},
+		r.Deny = []string{"Read(" + k + "/**)", "Edit(" + k + "/**)", "Edit(" + p + "/.git/**)", "Edit(" + wt + "/*/.git)"}
 	}
 	s := sharedRules()
 	r.Ask = append(r.Ask, s.Ask...)
@@ -175,7 +186,7 @@ const notSetUp = "Claude Code is not set up for TopicTree on this machine; topic
 // only the skills differing, the settings file unreadable.
 const (
 	claudeLacksEntries = "Claude Code lacks %d of TopicTree's permission entries; topictree setup claude adds them (the user approves that command)."
-	claudeSkillsDiffer = "TopicTree's skills in Claude Code differ from this program's; topictree setup claude updates them (the user approves that command)."
+	claudeSkillsDiffer = "TopicTree's skills in Claude Code differ from the store files or this program; topictree setup claude updates them (the user approves that command)."
 	claudeUnreadable   = "Claude Code: could not read TopicTree's permission entries in %s (%v); once the user has mended it, topictree setup claude adds them (the user approves that command)."
 )
 
@@ -186,6 +197,9 @@ const (
 // differing. A person's terminal is asked before the last three, and a yes runs
 // the setup; run by an agent (whatever its standard input is) or by a script,
 // or after a no, it changes nothing and prints the sentence of the state found.
+// When the skills differ, it then names, with setup's own message, each skill
+// folder setup leaves as it is. When only such folders are left, it names them
+// without a question; a folder a newer topictree wrote is not named at all.
 func initClaude3(copy string) {
 	d := claudeDir()
 	if d == "" || !isDir(d) {
@@ -194,6 +208,8 @@ func initClaude3(copy string) {
 	stores := skillStores(copy)
 	j := judgeClaude(copy)
 	var sentence string
+	var plan skillLayout
+	var kept []keptSkill // folders setup leaves as they are; a newer topictree's are not said
 	switch {
 	case j.unknown:
 		// setup would stop on that file: nobody is asked
@@ -204,7 +220,21 @@ func initClaude3(copy string) {
 	case j.missing > 0:
 		sentence = fmt.Sprintf(claudeLacksEntries, j.missing)
 	default:
-		if plan, err := planSkills(stores); err == nil && !skillsDiffer(d, plan) {
+		p, err := planSkills(stores)
+		update := true
+		if err == nil {
+			plan = p
+			var all []keptSkill
+			update, all = skillsState(d, plan)
+			for _, k := range all {
+				if !k.newer() {
+					kept = append(kept, k)
+				}
+			}
+		}
+		if !update {
+			// setup would only leave them as they are: nobody is asked
+			sayKeptSkills(d, plan, kept)
 			return
 		}
 		sentence = claudeSkillsDiffer
@@ -214,11 +244,20 @@ func initClaude3(copy string) {
 		return
 	}
 	say("%s", sentence)
+	sayKeptSkills(d, plan, kept)
 }
 
 func previewSettings(path string, r permissionRules) ([]string, error) {
+	if err := settingsNotFile(path); err != nil {
+		return nil, err
+	}
 	b, err := os.ReadFile(path)
-	if err != nil && !os.IsNotExist(err) {
+	if os.IsNotExist(err) {
+		// a link may lead nowhere: setup would stop on it
+		if _, err := settingsTarget(path); err != nil {
+			return nil, err
+		}
+	} else if err != nil {
 		return nil, err
 	}
 	_, added, err := editPermissionEntries(b, r, false)
@@ -267,8 +306,16 @@ func judgeClaude(copy string) (j claudeJudgement) {
 		}
 		copy = stores[0].dir
 	}
-	b, err := os.ReadFile(j.file)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	var b []byte
+	err := settingsNotFile(j.file)
+	if err == nil {
+		b, err = os.ReadFile(j.file)
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		// a link may lead nowhere: setup would stop on it
+		_, err = settingsTarget(j.file)
+	}
+	if err != nil {
 		var pe *fs.PathError
 		if errors.As(err, &pe) {
 			err = pe.Err
@@ -429,13 +476,145 @@ func newBackup(base string, b []byte, mode os.FileMode) (string, error) {
 // mergeable says whether mergeSettings can take a settings file as it is: a
 // missing or empty file, or one settingsShape accepts.
 func mergeable(path string) error {
+	if err := settingsNotFile(path); err != nil {
+		return err
+	}
 	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return nil
+		_, err = settingsTarget(path)
+		return err
 	} else if err != nil {
 		return err
 	}
 	return settingsShape(b)
+}
+
+// sameSettingsFile is os.SameFile; a test replaces it.
+var sameSettingsFile = os.SameFile
+
+// maxLinkSteps bounds the links settingsTarget follows; more is a loop.
+const maxLinkSteps = 40
+
+// settingsTarget is the file a write to the settings file at path goes to: the
+// path itself when it is no link, else the end of the whole chain of links
+// (a relative link is taken from the folder of the link that holds it), so
+// that every link stays a link. The end may be missing, when its folder is
+// there. A loop of links gives the error that reading the file gives.
+func settingsTarget(path string) (string, error) {
+	cur := path
+	for steps := 0; ; steps++ {
+		fi, err := os.Lstat(cur)
+		switch {
+		case err != nil && os.IsNotExist(err):
+			if cur == path {
+				return path, nil
+			}
+			st, serr := os.Stat(filepath.Dir(cur))
+			if serr != nil && !errors.Is(serr, fs.ErrNotExist) {
+				return "", serr
+			}
+			if serr != nil || !st.IsDir() {
+				return "", fmt.Errorf("it is a link to %s, whose folder is not there", cur)
+			}
+			return cur, nil
+		case err != nil:
+			return "", err
+		case fi.Mode()&os.ModeSymlink == 0:
+			return cur, nil
+		}
+		if steps >= maxLinkSteps {
+			if _, rerr := os.ReadFile(path); rerr != nil {
+				return "", rerr
+			}
+			return "", &fs.PathError{Op: "open", Path: path, Err: syscall.ELOOP}
+		}
+		to, err := os.Readlink(cur)
+		if err != nil {
+			return "", err
+		}
+		if cur, err = linkEnd(cur, to); err != nil {
+			return "", err
+		}
+	}
+}
+
+// linkEnd is where the link at from, whose text is to, leads, worked out as
+// the system does: the folder part of the text is resolved with the links on
+// its way (a ".." after a linked folder goes to the folder's real parent), the
+// folder holding the link counting too. A folder that is not there gives the
+// error naming the target.
+func linkEnd(from, to string) (string, error) {
+	rel := !filepath.IsAbs(to)
+	var real string
+	if rel {
+		held, _ := filepath.Split(from)
+		if held == "" {
+			held = "."
+		}
+		var err error
+		if real, err = filepath.EvalSymlinks(held); err != nil {
+			return "", err
+		}
+		// A text rooted without a drive (Windows) is the holder's drive's.
+		to = withVolume(to, filepath.VolumeName(real))
+		rel = !filepath.IsAbs(to)
+	}
+	folder, name := filepath.Split(to)
+	if rel {
+		folder = real + string(filepath.Separator) + folder
+	}
+	if name == "" || name == "." || name == ".." {
+		return filepath.EvalSymlinks(folder + name)
+	}
+	if folder == "" {
+		folder = "."
+	}
+	dir, err := filepath.EvalSymlinks(folder)
+	if errors.Is(err, fs.ErrNotExist) {
+		// The path as the system looks for it, its ".." not taken out by text.
+		return "", fmt.Errorf("it is a link to %s, whose folder is not there", folder+name)
+	} else if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, name), nil
+}
+
+// withVolume puts the volume vol (a drive such as "C:", or "") in front of a
+// link text that starts with a separator and has no volume of its own: on
+// Windows such a text leads to the drive of the folder holding the link.
+func withVolume(to, vol string) string {
+	if vol == "" || to == "" || filepath.VolumeName(to) != "" || (to[0] != '/' && to[0] != filepath.Separator) {
+		return to
+	}
+	return vol + to
+}
+
+// settingsNotFile refuses a settings file that is a link to something that is
+// neither a regular file nor a folder (a device, a pipe): it is looked at, not
+// opened, since reading a pipe waits for ever. A folder is left to the read,
+// which gives its error.
+func settingsNotFile(path string) error {
+	if fi, err := os.Lstat(path); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		return nil
+	}
+	st, err := os.Stat(path)
+	if err != nil || st.Mode().IsRegular() || st.IsDir() {
+		return nil
+	}
+	t, err := settingsTarget(path)
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("it is a link to %s, which is not a file", t)
+}
+
+// linkedTo is the file a write to the settings file at path went to, when
+// that is not the path itself, else "".
+func linkedTo(path string) string {
+	if t, err := settingsTarget(path); err == nil && t != path {
+		return t
+	}
+	return ""
 }
 
 // settingsShape checks a settings file before anything is written: a JSON
@@ -509,6 +688,9 @@ func mergeSettingsLocked(path string, r permissionRules) (added []string, backup
 // ("allow: …"), and the backup of the file as it was. A file that is not
 // there takes nothing out.
 func editSettingsLocked(path string, r permissionRules, drop bool) (added []string, backup string, err error) {
+	if err := settingsNotFile(path); err != nil {
+		return nil, "", err
+	}
 	orig, rerr := os.ReadFile(path)
 	if drop && os.IsNotExist(rerr) {
 		return nil, "", nil
@@ -521,6 +703,19 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 	if err != nil || len(added) == 0 {
 		return nil, "", err
 	}
+	target, err := settingsTarget(path)
+	if err != nil {
+		return nil, "", err
+	}
+	if target != path {
+		// What was read must be what is written over: the file reading the
+		// path opens is the target.
+		if st, serr := os.Stat(path); serr == nil {
+			if tt, terr := os.Stat(target); terr != nil || !sameSettingsFile(st, tt) {
+				return nil, "", errors.New("it is a link, and the file it leads to could not be told; nothing was written")
+			}
+		}
+	}
 	var out bytes.Buffer
 	if err := json.Indent(&out, encodeObject(kvs), "", "  "); err != nil {
 		return nil, "", err
@@ -528,7 +723,7 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 	out.WriteByte('\n')
 	mode := os.FileMode(0o644)
 	if existed {
-		if fi, err := os.Stat(path); err == nil {
+		if fi, err := os.Stat(target); err == nil {
 			mode = fi.Mode().Perm()
 		}
 		now, _ := clock()
@@ -537,10 +732,19 @@ func editSettingsLocked(path string, r permissionRules, drop bool) (added []stri
 		if backup, err = newBackup(path+".topictree-backup-"+now.Format("20060102-150405"), orig, mode); err != nil {
 			return nil, "", fmt.Errorf("could not back it up (%v)", err)
 		}
-	} else if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, "", err
+	} else if target == path {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return nil, "", err
+		}
 	}
-	if err := atomicfile.Write(path, out.Bytes(), mode); err != nil {
+	// Write fails only before its rename, so the target is as it was when it
+	// does: the backup of a file nothing changed is then removed, so that none
+	// is left that no message names. One that cannot be removed is returned
+	// with the error, for the caller to name.
+	if err := atomicfile.Write(target, out.Bytes(), mode); err != nil {
+		if backup != "" && os.Remove(backup) == nil {
+			backup = ""
+		}
 		return nil, backup, err
 	}
 	return added, backup, nil
@@ -653,4 +857,16 @@ func jsonString(s string) string {
 	}
 	b.WriteByte('"')
 	return b.String()
+}
+
+// sayKeptSkills prints setup's own message for each skill folder it leaves as
+// it is.
+func sayKeptSkills(d string, plan skillLayout, kept []keptSkill) {
+	root, err := skillPath(d, "skills", true)
+	if err != nil {
+		return
+	}
+	for _, k := range kept {
+		said(protectedSkillMessages(root, k.name, k.state, plan.stores))
+	}
 }

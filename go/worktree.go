@@ -223,7 +223,7 @@ func within(dir, top string) bool {
 func (w wtree) enter() {
 	if w.linked {
 		if w.gitdir == "" || !exists(filepath.Join(w.gitdir, "HEAD")) {
-			die("worktree %s has no git folder in this store folder's records; tell the user (git -C %s worktree list shows it)", w.name, st.copy)
+			die("worktree %s has no git folder in this store folder's records; tell the user (git -C %s worktree list shows it)", w.name, shellWords([]string{st.copy}))
 		}
 		wtArgs = w.gitDirArgs()
 	} else {

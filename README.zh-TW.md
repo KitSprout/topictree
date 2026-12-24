@@ -63,7 +63,7 @@
 
 Windows 只有部分支援。單元測試在 CI 的 Windows 上執行，`topictree upgrade` 在 Windows 上盡力而為。終端機版面、`chat` 的 Ctrl-C、短指令（`tt` 和每個資料庫自己的，例如 `tth`；見[一台機器上的多個資料庫](docs/guide.zh-TW.md#一台機器上的多個資料庫)）的更新，以及採用你指定的除錯紀錄檔（`TOPICTREE_DEBUG=<檔案>`）的條件，還沒有在 Windows 機器上手動檢查過。
 
-**一條指令。** 下載這個系統用的程式和 Release 的 `SHA256SUMS`，校驗檔案後放進 `~/.local/bin`（`--dir <資料夾>` 指定其他資料夾，`--version <標籤>` 指定其他 Release）。需要 `curl` 或可限定只用 HTTPS 的 `wget`（GNU wget），以及 `sha256sum` 或 `shasum`；下載一律從 HTTPS 與 TLS 1.2 以上開始；curl 的轉址也只走 HTTPS（wget 會依伺服器的轉址走）；替換執行檔後，如果已設定資料庫和 Claude Code，會嘗試更新個人 skill；沒有 Claude Code 時會說明並略過這一步。之後要更新時，執行 `topictree upgrade`（再執行一次安裝程式也可以）；請看[升級](docs/guide.zh-TW.md#升級)。[離線安裝](docs/guide.zh-TW.md#離線安裝)
+**一條指令。** 下載這個系統用的程式和 Release 的 `SHA256SUMS`，校驗檔案後放進 `~/.local/bin`（`--dir <資料夾>` 指定其他資料夾，`--version <標籤>` 指定其他 Release）。需要 `curl` 或可限定只用 HTTPS 的 `wget`（GNU wget），以及 `sha256sum` 或 `shasum`；下載一律從 HTTPS 與 TLS 1.2 以上開始；轉址也只走 HTTPS；替換執行檔後，如果已設定資料庫和 Claude Code，會嘗試更新個人 skill；沒有 Claude Code 時會說明並略過這一步。之後要更新時，執行 `topictree upgrade`（再執行一次安裝程式也可以）；請看[升級](docs/guide.zh-TW.md#升級)。[離線安裝](docs/guide.zh-TW.md#離線安裝)
 
 ```
 curl -fsSL https://kitsprout.github.io/topictree/install.sh | sh
@@ -97,7 +97,7 @@ install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
 
 ## 快速開始
 
-**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去（它在本 repo 的 clone 裡，也在 GitHub 附在每個 Release 的「Source code」壓縮檔裡；安裝程式不會把它放到你的機器上）：資料庫 README 和它的繁體中文翻譯（說明格式）、它們連結的維護程序，以及 `.gitattributes`。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.email` 什麼都沒印出來，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
+**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去（它在本 repo 的 clone 裡，也在 GitHub 附在每個 Release 的「Source code」壓縮檔裡；安裝程式不會把它放到你的機器上）：資料庫 README 和它的繁體中文翻譯（說明格式）、它們連結的維護程序，以及 `.gitattributes`。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.name` 或 `git config user.email` 沒有印出任何東西，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed

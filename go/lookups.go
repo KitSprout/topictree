@@ -33,12 +33,6 @@ type lookups interface {
 	// refsTo gives the files that name an id: a record's replaces, amends or
 	// ref; a task page's parent or blocked_by; a page line that cites it.
 	refsTo(id string) []fileRef
-	// users gives the files that hold a value of a list file: in a list
-	// field of a record, of a page's frontmatter or of its entries and
-	// checkboxes, or among a task page's owners; for the tree's list file, a
-	// name as written in a topic, also or detail, and in a topic record's
-	// slug, under, from or related.
-	users(list, value string) []fileRef
 	// topicTree gives the tree as its list file and the topic records fold
 	// it: nodes, names, earlier names, open topics.
 	topicTree() *topicTree
@@ -78,7 +72,7 @@ type numberHeld struct {
 
 // fileRef is one file a lookup names, and the key it names it by.
 type fileRef struct {
-	key  string      // replaces, amends, ref, parent, blocked_by, cites; a field's name for a list value
+	key  string      // replaces, amends, ref, parent, blocked_by, cites
 	rec  *RecordFile // the record, or the page's frontmatter
 	page *PageFile   // nil for a record
 }
@@ -236,100 +230,6 @@ func (l readLookups) refsTo(id string) []fileRef {
 			if r.one[key] == id {
 				out = append(out, fileRef{key: key, rec: r})
 			}
-		}
-	}
-	return out
-}
-
-func (l readLookups) users(list, value string) []fileRef {
-	c := l.c
-	var out []fileRef
-	if c.L == nil || list == "" {
-		return out
-	}
-	// The name of the first field of a set of values that reads the list
-	// file and holds the value, "" for none.
-	inFields := func(fvs []*FieldValue) string {
-		for _, fv := range fvs {
-			if fv == nil || fv.Field == nil || fv.Field.Type != "list" || fv.State != "value" {
-				continue
-			}
-			if lf := c.L.Fields[fv.Field.Name]; lf == nil || lf.Path != list {
-				continue
-			}
-			if fv.One == value || contains(fv.Many, value) {
-				return fv.Field.Name
-			}
-		}
-		return ""
-	}
-	own := func(r *RecordFile) []*FieldValue {
-		var names []string
-		for n := range r.fields {
-			names = append(names, n)
-		}
-		sort.Strings(names)
-		var fvs []*FieldValue
-		for _, n := range names {
-			fvs = append(fvs, r.fields[n])
-		}
-		return fvs
-	}
-	if c.L.Tree != nil && c.L.Tree.Path == list {
-		return l.namers(value)
-	}
-	for _, pg := range c.Pages {
-		if pg.FM == nil {
-			continue
-		}
-		key := inFields(own(pg.FM))
-		for _, it := range pg.items {
-			if key == "" && it.Part != "page" {
-				key = inFields(it.Fields)
-			}
-		}
-		if key == "" && c.L.Owner != nil && c.L.Owner.Path == list && pg.Kind.Name == c.S.TodoKind && contains(pg.Owner, value) {
-			key = "owner"
-		}
-		if key != "" {
-			out = append(out, fileRef{key: key, rec: pg.FM, page: pg})
-		}
-	}
-	for _, r := range c.Records {
-		if key := inFields(own(r)); key != "" {
-			out = append(out, fileRef{key: key, rec: r})
-		}
-	}
-	return out
-}
-
-// namers gives the files that write a name of the tree, as written: a
-// value of a key, or an item of a list.
-func (l readLookups) namers(name string) []fileRef {
-	var out []fileRef
-	names := func(r *RecordFile, keys []string) string {
-		for _, key := range keys {
-			hv := r.Header[key]
-			if hv == nil || hv.Empty {
-				continue
-			}
-			if (hv.Shape == "a single value" && hv.Text == name) || (hv.Shape == "a list" && contains(hv.Items, name)) {
-				return key
-			}
-		}
-		return ""
-	}
-	for _, pg := range l.c.Pages {
-		if pg.FM == nil {
-			continue
-		}
-		if key := names(pg.FM, []string{"topic", "also", "detail"}); key != "" {
-			out = append(out, fileRef{key: key, rec: pg.FM, page: pg})
-		}
-	}
-	for _, r := range l.c.Records {
-		if key := names(r, []string{"topic", "also", "detail", "slug", "under", "from", "related"}); key != "" {
-			out = append(out, fileRef{key: key, rec: r})
 		}
 	}
 	return out

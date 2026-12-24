@@ -1,7 +1,9 @@
 package userconf
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -490,6 +492,173 @@ func TestFirstEqualsSplitKept(t *testing.T) {
 			f2, _ := Parse(f.Render())
 			if v := f2.Get(c.section, c.key); v != c.val {
 				t.Errorf("after render and reparse %q, want %q", v, c.val)
+			}
+		})
+	}
+}
+
+// A file that is not there gets 0644; a file that is there keeps its mode; a
+// Stat that fails for another reason is an error, so nothing is written over
+// a file whose mode is not known.
+func TestTargetMode(t *testing.T) {
+	d := t.TempDir()
+	if m, err := targetMode(filepath.Join(d, "none")); err != nil || m != 0o644 {
+		t.Errorf("a missing file: %v %v", m, err)
+	}
+	if runtime.GOOS != "windows" {
+		p := filepath.Join(d, "private")
+		os.WriteFile(p, nil, 0o600)
+		os.Chmod(p, 0o600)
+		if m, err := targetMode(p); err != nil || m != 0o600 {
+			t.Errorf("a private file: %v %v", m, err)
+		}
+	}
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a folder this user cannot look into")
+	}
+	locked := filepath.Join(d, "locked")
+	os.Mkdir(locked, 0o755)
+	p := filepath.Join(locked, "config")
+	os.WriteFile(p, nil, 0o600)
+	os.Chmod(locked, 0)
+	defer os.Chmod(locked, 0o755)
+	if m, err := targetMode(p); err == nil || !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("a file in a folder that cannot be looked into: %v %v", m, err)
+	}
+}
+
+// A config file that is a link to a file in a folder that cannot be written:
+// the error says where the link leads and keeps the system's own error, so
+// that a refusal for permission can still be told.
+func TestWriteThroughLinkFailureNamesTheTarget(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a symbolic link and a folder this user cannot write")
+	}
+	for _, c := range []struct {
+		name string
+		text string
+		run  func(t *testing.T) error
+	}{
+		{"Update", oldCfg, func(t *testing.T) error {
+			_, err := Update(func(f *File) error { f.Set("log", "usage", "off"); return nil })
+			return err
+		}},
+		{"Downgrade", "[store \"main\"]\nfolder = /x\n", func(t *testing.T) error {
+			_, _, err := Downgrade()
+			return err
+		}},
+		{"UndoDowngrade", "store_dir=/x\n", func(t *testing.T) error {
+			b := filepath.Join(t.TempDir(), "kept")
+			os.WriteFile(b, []byte("[store \"main\"]\nfolder = /x\n"), 0o600)
+			return UndoDowngrade(b)
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := home(t)
+			dir := filepath.Join(t.TempDir(), "dotfiles")
+			os.Mkdir(dir, 0o755)
+			target := filepath.Join(dir, "topictree-config")
+			os.WriteFile(target, []byte(c.text), 0o644)
+			if err := os.Symlink(target, p); err != nil {
+				t.Skip("no symbolic link:", err)
+			}
+			os.Chmod(dir, 0o555)
+			defer os.Chmod(dir, 0o755)
+			err := c.run(t)
+			if err == nil {
+				t.Fatal("no error")
+			}
+			// the target as the program names it is the resolved one
+			real, _ := filepath.EvalSymlinks(target)
+			want := "the file is a link to " + real + ", and it could not be written there: "
+			if !strings.HasPrefix(err.Error(), want) {
+				t.Errorf("error %q, want it to start %q", err, want)
+			}
+			if !errors.Is(err, fs.ErrPermission) {
+				t.Errorf("the cause is lost: %v", err)
+			}
+			if b, _ := os.ReadFile(target); string(b) != c.text {
+				t.Errorf("the target was changed:\n%s", b)
+			}
+		})
+	}
+}
+
+// The newest copy a rollback kept is the highest number, by value: -10 comes
+// after -9; the bare name is the first; other names and folders are ignored.
+func TestLatestDowngradeBackup(t *testing.T) {
+	p := home(t)
+	dir := filepath.Join(filepath.Dir(p), "backups")
+	if got := LatestDowngradeBackup(); got != "" {
+		t.Errorf("no backups folder: %q", got)
+	}
+	os.MkdirAll(dir, 0o700)
+	put := func(name string) {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := LatestDowngradeBackup(); got != "" {
+		t.Errorf("empty folder: %q", got)
+	}
+	put("config-before-0.14.0-3")
+	put("config-before-downgrade-x")
+	put("config-before-downgrade-1")
+	put("config-before-downgrade-02")
+	if got := LatestDowngradeBackup(); got != "" {
+		t.Errorf("only other names: %q", got)
+	}
+	put("config-before-downgrade")
+	if got, want := LatestDowngradeBackup(), filepath.Join(dir, "config-before-downgrade"); got != want {
+		t.Errorf("the bare name: %q, want %q", got, want)
+	}
+	for _, n := range []string{"2", "9", "10"} {
+		put("config-before-downgrade-" + n)
+	}
+	os.Mkdir(filepath.Join(dir, "config-before-downgrade-11"), 0o700)
+	// a link is no copy the program kept
+	if err := os.Symlink(filepath.Join(dir, "config-before-downgrade"), filepath.Join(dir, "config-before-downgrade-12")); err != nil {
+		t.Log("no symbolic link; that row is skipped:", err)
+	}
+	if got, want := LatestDowngradeBackup(), filepath.Join(dir, "config-before-downgrade-10"); got != want {
+		t.Errorf("after -9: %q, want %q", got, want)
+	}
+}
+
+// A config path that is no link keeps its error as it is: a failed write is
+// the cause itself, with no sentence about a link around it.
+func TestWriteFailureOfPlainFileIsNotWrapped(t *testing.T) {
+	cause := errors.New("disk said no")
+	for _, c := range []struct {
+		name string
+		text string
+		run  func(t *testing.T) error
+	}{
+		{"Update", oldCfg, func(t *testing.T) error {
+			_, err := Update(func(f *File) error { f.Set("log", "usage", "off"); return nil })
+			return err
+		}},
+		{"Downgrade", "[store \"main\"]\nfolder = /x\n", func(t *testing.T) error {
+			_, _, err := Downgrade()
+			return err
+		}},
+		{"UndoDowngrade", "store_dir=/x\n", func(t *testing.T) error {
+			b := filepath.Join(t.TempDir(), "kept")
+			os.WriteFile(b, []byte("[store \"main\"]\nfolder = /x\n"), 0o600)
+			return UndoDowngrade(b)
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := home(t)
+			os.WriteFile(p, []byte(c.text), 0o644)
+			writeHook = func(string, []byte, os.FileMode) error { return cause }
+			defer func() { writeHook = nil }()
+			err := c.run(t)
+			if err != cause {
+				t.Errorf("error %v, want the hook's own error unchanged", err)
+			}
+			if err != nil && strings.Contains(err.Error(), "is a link to") {
+				t.Errorf("a plain file's error speaks of a link: %v", err)
 			}
 		})
 	}

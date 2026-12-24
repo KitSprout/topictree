@@ -371,3 +371,42 @@ topic: site
 		})
 	}
 }
+
+func TestLogMarksTaskEntryReachedByAlso(t *testing.T) {
+	dir := t.TempDir()
+	if err := copyTree(filepath.Join("..", "tests", "stores", "home"), dir); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "tasks/2026-11-10 Choose the pool for the nightly backup.md")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Replace(string(data), "topic: nas-backup\n", "topic: nas-backup\nalso: [wifi]\n", 1)
+	if text == string(data) {
+		t.Fatal("fixture lacks the topic line")
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	nowGoldenEnv(t, dir)
+	out, _ := captureStd(t)
+	oldState, oldStreams := st, streams
+	t.Cleanup(func() { st, streams = oldState, oldStreams })
+	st = &State{copy: dir, ready: true}
+	streams = []stream{{w: out, l: layout{}}}
+	if stop := stopsWith(func() { cmdLog([]string{"wifi"}) }); stop != "" {
+		t.Fatalf("log stopped: %s", stop)
+	}
+	var entry string
+	for _, l := range strings.Split(out.String(), "\n") {
+		if strings.Contains(l, "  entry  ") {
+			entry = l
+			break
+		}
+	}
+	if !strings.Contains(entry, "  [also: nas-backup]  20261110-110000-nas-c001/") {
+		t.Errorf("the task entry's row lacks its mark; log wifi:\n%s", out)
+	}
+}

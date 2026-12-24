@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -222,7 +223,10 @@ func TestBackupSkipsLinks(t *testing.T) {
 			t.Errorf("copied %s", f)
 		}
 	}
-	if !slices.Equal(r.notes, []string{dirlink, link}) && !slices.Equal(r.notes, []string{link, dirlink}) {
+	const why = "a link is not followed"
+	want1 := []backupNote{{dirlink, why}, {link, why}}
+	want2 := []backupNote{{link, why}, {dirlink, why}}
+	if !slices.Equal(r.notes, want1) && !slices.Equal(r.notes, want2) {
 		t.Errorf("notes %v", r.notes)
 	}
 }
@@ -512,7 +516,7 @@ func TestBackupFolderRecordLinkIsANote(t *testing.T) {
 		t.Error("no items")
 	}
 	for _, name := range []string{".sources", "VERSION"} {
-		if !slices.Contains(notes, filepath.Join(skills, "topictree-main", name)) {
+		if !slices.Contains(notes, backupNote{filepath.Join(skills, "topictree-main", name), "a link is not followed"}) {
 			t.Errorf("notes %v lack the %s link", notes, name)
 		}
 	}
@@ -780,5 +784,163 @@ func TestBackupNamePatternMatchesOnlyWhatIsMade(t *testing.T) {
 		if got := backupNamePattern.MatchString(n); got != want {
 			t.Errorf("%s: matches %v, want %v", n, got, want)
 		}
+	}
+}
+
+// A path of the three files that is there and is no file stops the backup
+// with an error cmdBackup can tell, and no dated folder is made.
+func TestBackupFolderInPlaceOfAFileFails(t *testing.T) {
+	for _, name := range []string{"config", "chat.yaml", "commands.yaml"} {
+		t.Run(name, func(t *testing.T) {
+			conf, _ := backupMachine(t)
+			p := filepath.Join(conf, name)
+			if name == "config" {
+				p = userconf.Path()
+			}
+			if err := os.Remove(p); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(p, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			_, _, err := makeBackup(backupParent(), true)
+			var nf *notAFileError
+			if !errors.As(err, &nf) || err.Error() != p+" is not a file" {
+				t.Fatalf("err %v, want %q", err, p+" is not a file")
+			}
+			if n := len(backupFolders(backupParent())); n != 0 {
+				t.Errorf("%d backups made", n)
+			}
+			out, code := runCaptured(t, func() { cmdBackup(nil) })
+			if code != 1 || !strings.Contains(out, "could not back up: "+p+" is not a file. Nothing backed up.") {
+				t.Errorf("backup gave %d %q", code, out)
+			}
+		})
+	}
+}
+
+// Another error of backup does not get the ending of the one for a path that
+// is no file.
+func TestBackupOtherErrorHasNoNothingBackedUpEnding(t *testing.T) {
+	skipOnWindows(t, "directory permissions")
+	_, skills := backupMachine(t)
+	if err := os.Chmod(skills, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(skills, 0o755) })
+	if f, err := os.Open(skills); err == nil {
+		f.Close()
+		t.Skip("permissions are not enforced here")
+	}
+	out, code := runCaptured(t, func() { cmdBackup(nil) })
+	if code != 1 || strings.Contains(out, "Nothing backed up.") || !strings.Contains(out, "could not back up: ") {
+		t.Errorf("backup gave %d %q", code, out)
+	}
+}
+
+// The reasons of the notes: a link anywhere (also where a skill folder
+// should be), a plain file where a skill folder should be, and, inside a skill
+// folder, what is neither a file nor a folder.
+func TestBackupNoteReasons(t *testing.T) {
+	skipOnWindows(t, "symbolic links and FIFOs")
+	_, skills := backupMachine(t)
+	main := filepath.Join(skills, "topictree-main")
+	outside := filepath.Join(t.TempDir(), "x")
+	os.WriteFile(outside, []byte("x"), 0o644)
+	link := filepath.Join(main, "link.md")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skip("no symbolic links here")
+	}
+	fifo := filepath.Join(main, "pipe")
+	if !makeFIFO(t, fifo) {
+		t.Skip("no FIFOs here")
+	}
+	// a plain file and a link where skill folders should be
+	rec := filepath.Join(skills, "topictree", ".sources")
+	if err := os.WriteFile(rec, []byte(`{"topictree":{"files":{}},"topictree-main":{"files":{}},"asfile":{"files":{}},"aslink":{"files":{}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	asfile := filepath.Join(skills, "asfile")
+	os.WriteFile(asfile, []byte("x"), 0o644)
+	aslink := filepath.Join(skills, "aslink")
+	os.Symlink(filepath.Dir(outside), aslink)
+	_, notes, err := backupPlan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []backupNote{
+		{link, "a link is not followed"},
+		{fifo, "it is neither a file nor a folder"},
+		{asfile, "it is not a folder"},
+		{aslink, "a link is not followed"},
+	} {
+		if !slices.Contains(notes, w) {
+			t.Errorf("notes %v lack %v", notes, w)
+		}
+	}
+	out, code := runCaptured(t, func() { cmdBackup(nil) })
+	if code != 0 || !strings.Contains(out, "Left out "+fifo+": it is neither a file nor a folder.\n") || !strings.Contains(out, "Left out "+asfile+": it is not a folder.\n") || !strings.Contains(out, "Left out "+link+": a link is not followed.\n") {
+		t.Errorf("backup gave %d %q", code, out)
+	}
+}
+
+// A settings path that is a link to a regular file (a dotfiles setup) is
+// copied as the file it names, and nothing is left out; a link to a folder is
+// refused like a folder.
+func TestBackupSettingsLinkIsCopiedAsItsFile(t *testing.T) {
+	skipOnWindows(t, "symbolic links")
+	conf, _ := backupMachine(t)
+	elsewhere := t.TempDir()
+	paths := map[string]string{
+		"config":        userconf.Path(),
+		"chat.yaml":     filepath.Join(conf, "chat.yaml"),
+		"commands.yaml": filepath.Join(conf, "commands.yaml"),
+	}
+	want := map[string]string{}
+	for name, p := range paths {
+		body := "bytes of " + name + "\n"
+		real := filepath.Join(elsewhere, "real-"+name)
+		if err := os.WriteFile(real, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(real, p); err != nil {
+			t.Skip("no symbolic links here")
+		}
+		want[filepath.Base(p)] = body
+	}
+	r, err := backupRun(backupParent(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.notes) != 0 {
+		t.Errorf("notes %v, want none", r.notes)
+	}
+	for name, body := range want {
+		got, err := os.ReadFile(filepath.Join(r.dir, name))
+		if err != nil || string(got) != body {
+			t.Errorf("%s in the backup: %q, %v; want %q", name, got, err, body)
+		}
+	}
+	// a link to a folder is refused like a folder
+	for name, p := range paths {
+		t.Run(name, func(t *testing.T) {
+			saved, err := os.Readlink(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { os.Remove(p); os.Symlink(saved, p) }()
+			os.Remove(p)
+			if err := os.Symlink(elsewhere, p); err != nil {
+				t.Fatal(err)
+			}
+			_, _, err = backupPlan()
+			var nf *notAFileError
+			if !errors.As(err, &nf) {
+				t.Errorf("err %v, want a path that is not a file", err)
+			}
+		})
 	}
 }

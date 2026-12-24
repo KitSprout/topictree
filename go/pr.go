@@ -185,10 +185,10 @@ func gitlabOneRemote() {
 		}
 	}
 	if len(others) > 0 {
-		die("topictree pr stops: this store folder has a remote besides origin (%s), and the GitLab CLI reads the project from the store folder's remotes by rules of its own, so the request could land on another project than the store's. Take it out (git -C %s remote remove <name>), or open the request by hand.", strings.Join(others, ", "), st.copy)
+		die("topictree pr stops: this store folder has a remote besides origin (%s), and the GitLab CLI reads the project from the store folder's remotes by rules of its own, so the request could land on another project than the store's. Take it out (git -C %s remote remove <name>), or open the request by hand.", strings.Join(others, ", "), shellWords([]string{st.copy}))
 	}
 	if p, _ := git("-C", st.copy, "config", "--get", "remote.origin.pushurl"); p != "" {
-		die("topictree pr stops: this store folder's remote origin has a push URL of its own, so the branch is pushed to one place and the GitLab CLI, which reads the remote's URL, would open the request on another. Take the push URL out (git -C %s config --unset remote.origin.pushurl), or open the request by hand.", st.copy)
+		die("topictree pr stops: this store folder's remote origin has a push URL of its own, so the branch is pushed to one place and the GitLab CLI, which reads the remote's URL, would open the request on another. Take the push URL out (git -C %s config --unset remote.origin.pushurl), or open the request by hand.", shellWords([]string{st.copy}))
 	}
 }
 

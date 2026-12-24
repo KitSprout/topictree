@@ -11,7 +11,7 @@
 開始使用 TopicTree 時做一次。
 
 1. 用 README [安裝](../README.zh-TW.md#安裝)一節的那一條指令，安裝 `topictree`。
-2. 在你的 git 主機上建立資料庫的 repo，並把 `template/` 的檔案 commit 進去，做法和 README [快速開始](../README.zh-TW.md#快速開始)的第 1 步一樣（如果 `git config user.email` 什麼都沒印出來，先設定 git 的名字和 e-mail）。
+2. 在你的 git 主機上建立資料庫的 repo，並把 `template/` 的檔案 commit 進去，做法和 README [快速開始](../README.zh-TW.md#快速開始)的第 1 步一樣（如果 `git config user.name` 或 `git config user.email` 沒有印出任何東西，先設定 git 的名字和 e-mail）。
 3. 建立資料庫資料夾，給這台機器取名字，並填入你自己 git commit 用的 e-mail：`topictree init --host laptop --remote git@github.com:you/notes.git --branch main --name notes --owner you@example.com`。它會把 repo clone 到 `~/topictree/notes`（遠離你的專案資料夾），寫入資料庫的 `topictree.yaml` 並 push。
 4. 如果它以 3 結束，並警告不需要提示就能 push 的條件還沒成立，就給資料庫資料夾一個自己的憑證（在 GitHub 上用 `topictree setup key`，照它說的再執行一次），然後執行 `topictree sync`。
 5. 加入第一個主題：`echo 'The UPS and its shutdown rules.' | topictree value add area ups`。新增頂層值會成為提案：它以 1 結束、什麼都不寫，並印出加入它的 `topictree confirm …` 指令。

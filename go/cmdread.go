@@ -364,9 +364,12 @@ func cmdLog(args []string) {
 					continue
 				}
 				var details []string
-				marks := ""
+				var marks []string
 				if closing == x {
-					marks = "[its closing entry]"
+					marks = append(marks, "[its closing entry]")
+				}
+				if mark != "" {
+					marks = append(marks, mark)
 				}
 				if head := shownText(findEntryHead(x.Head, x.entryStart, x.Invalid)); head != "" {
 					details = append(details, head)
@@ -374,7 +377,7 @@ func cmdLog(args []string) {
 				if number == "" && it.ID != "" {
 					details = append(details, "task "+it.ID)
 				}
-				rows = append(rows, logRow{[]string{datedText(x.Date), "entry", title}, "", marks, shownID(x), details})
+				rows = append(rows, logRow{[]string{datedText(x.Date), "entry", title}, "", strings.Join(marks, "  "), shownID(x), details})
 			}
 		}
 	}
@@ -386,7 +389,7 @@ func cmdLog(args []string) {
 		rows = rows[older:]
 	}
 	if len(rows) == 0 {
-		say("No notes, progress, fixes or page check-ins for %s.", escapeDisplayWithTabs(node.Name))
+		say("No notes, fixes, page check-ins or task entries for %s.", escapeDisplayWithTabs(node.Name))
 	}
 	fields := make([][]string, len(rows))
 	for i, row := range rows {

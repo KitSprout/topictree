@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 	"topictree/internal/gitrun"
 	"topictree/internal/userconf"
 )
@@ -108,16 +109,19 @@ func run(args []string) (code int) {
 		callerEnv = os.Environ()
 		gitrun.Unset(gitrun.RepoEnv)
 	}
-	typedStore := false // a --store typed after the command word, which takeStoreOpt took out
-	if cmd != "hook" && isBuiltinWord(cmd) {
-		n := len(rest)
-		rest = takeStoreOpt(rest) // after the command word only: the word is always first
-		typedStore = len(rest) != n
-	}
-	call.args = append([]string{cmd}, rest...)
+	takesStore := cmd != "hook" && isBuiltinWord(cmd) // takeStoreOpt reads --store for these
+	typedStore := takesStore && storeTyped(rest)      // a --store typed after the command word, before any --
+	// The words that work on the whole machine take no --store: asked over
+	// the words as typed, so that a --store given twice or without a name is
+	// refused the same way.
 	if typedStore && wholeMachineWord(cmd, rest) {
+		call.args = append([]string{cmd}, rest...)
 		die("--store is not taken by topictree %s: it works on the whole machine, not on one store; run it without --store. Nothing written.", cmd)
 	}
+	if takesStore {
+		rest = takeStoreOpt(rest) // after the command word only: the word is always first
+	}
+	call.args = append([]string{cmd}, rest...)
 	clearing = cmd == "usage" && len(rest) == 1 && rest[0] == "--clear"
 	if isBuiltinWord(cmd) && callStore.name == "all" && os.Getenv(storeDirEnv) == "" {
 		return runAll(cmd, rest)
@@ -130,13 +134,38 @@ func run(args []string) (code int) {
 }
 
 // wholeMachineWord tells the words that work on the whole machine, not on one
-// store: they take no --store. upgrade --finish is left to its own refusal.
+// store: they take no --store. upgrade --finish is left to its own refusal,
+// wherever it stands as an option before a --.
 func wholeMachineWord(cmd string, rest []string) bool {
 	switch cmd {
 	case "backup", "usage":
 		return true
 	case "upgrade":
-		return len(rest) == 0 || rest[0] != "--finish"
+		for i := 0; i < len(rest); i++ {
+			switch rest[i] {
+			case "--":
+				return true
+			case storeOpt:
+				i++ // the word after --store is its value, whatever it reads
+			case "--finish":
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// storeTyped says whether a --store (or --store=<name>) is typed among the
+// words, before a -- that ends the options.
+func storeTyped(rest []string) bool {
+	for _, a := range rest {
+		if a == "--" {
+			return false
+		}
+		if a == storeOpt || strings.HasPrefix(a, storeOpt+"=") {
+			return true
+		}
 	}
 	return false
 }
@@ -1148,7 +1177,7 @@ func cmdInit(args []string) {
 			st.sawRemote(r, start) // for the reads (reads3.go)
 			base := st.baseOr("")
 			if !fresh && base != "" && !gitOK("merge-base", "--is-ancestor", base, r) {
-				die("the remote branch '%s' was rewritten since this store folder last saw it; topictree init does not reuse such a store folder. Move the folder aside and run topictree init into a new or empty folder. Nothing changed.", st.branch)
+				die("the remote branch '%s' was rewritten since this store folder last saw it; topictree init does not reuse such a store folder. Move the folder aside and run topictree init into a new or empty folder. The folder's files are as they were.", st.branch)
 			}
 			if base == "" || fresh {
 				_ = os.WriteFile(st.basePath(), []byte(r+"\n"), 0o644)
@@ -1232,7 +1261,7 @@ func placeClone(parent, temp, given string) string {
 	if _, err := os.Lstat(final); err == nil {
 		die("%s is there already, and topictree init does not put a store over it; to use that folder, or another, name it with --dir <folder>. Nothing changed.", final)
 	}
-	if err := os.Rename(temp, final); err != nil {
+	if err := atomicfile.Rename(temp, final); err != nil {
 		die("cannot rename the clone to %s: %v. Nothing changed.", final, err)
 	}
 	return final

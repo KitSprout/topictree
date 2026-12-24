@@ -652,7 +652,7 @@ func withEntry(sto *Store, base source, pg *PageFile, si int, in entryInput) (co
 			}
 		}
 		if lo < 0 {
-			return "", 0, "", fmt.Sprintf("%s has no line '%s', which starts that entry section; add the line by hand and check the page in with topictree checkin %s", pg.Path, sec.Upper, pg.Path)
+			return "", 0, "", fmt.Sprintf("%s has no line '%s', which starts that entry section; add the line by hand and check the page in with topictree checkin %s", pg.Path, sec.Upper, shellWords([]string{pg.Path}))
 		}
 	}
 	if sec.Lower != "" {
@@ -811,7 +811,7 @@ func withBox(base source, pg *PageFile, heading, text string) (content string, a
 		}
 	}
 	if head < 0 {
-		return "", 0, fmt.Sprintf("%s has no line '%s', the heading of that checkbox section; add the line by hand and check the page in with topictree checkin %s", pg.Path, heading, pg.Path)
+		return "", 0, fmt.Sprintf("%s has no line '%s', the heading of that checkbox section; add the line by hand and check the page in with topictree checkin %s", pg.Path, heading, shellWords([]string{pg.Path}))
 	}
 	end := head + 1
 	for end < n && (bm.level[end] == 0 || bm.level[end] > bm.level[head]) {

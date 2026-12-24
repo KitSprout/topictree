@@ -944,6 +944,21 @@ func TestStoreRefusedOnWholeMachineWords(t *testing.T) {
 			}
 		}
 	}
+	// A typed --store given twice, or without a name, or after other options, is
+	// the same refusal: the question is asked over the words as typed.
+	for _, args := range [][]string{
+		{"backup", "--store", "a", "--store", "b"},
+		{"backup", "--store"},
+		{"backup", "--store=a", "--store", "home"},
+		{"usage", "--store", "a", "--store=b"},
+		{"upgrade", "--check", "--store", "a", "--store", "b"},
+		{"upgrade", "--store"},
+	} {
+		out, errOut, code := m.run("", offline, args...)
+		if want := fmt.Sprintf(wholeMachineRefusal, args[0]); code != 1 || errOut != want || out != "" {
+			t.Errorf("topictree %q: exit %d, stdout %q, stderr %q; want exit 1, %q", args, code, out, errOut, want)
+		}
+	}
 	if _, err := os.Stat(filepath.Join(m.configDir(), "backups")); err == nil {
 		t.Errorf("a refused backup made a backup folder")
 	}
@@ -976,6 +991,22 @@ func TestStoreRefusedWholeMachineLeavesOthers(t *testing.T) {
 	_, errOut, code := m.run("", nil, "upgrade", "--finish", "--store", "x")
 	if code != 4 || !strings.Contains(errOut, "--finish takes no other option. Nothing done.") || strings.Contains(errOut, "whole machine") {
 		t.Errorf("upgrade --finish --store x: exit %d, stderr %q", code, errOut)
+	}
+	_, errOut, code = m.run("", nil, "upgrade", "--store", "x", "--finish")
+	if code != 4 || strings.Contains(errOut, "whole machine") {
+		t.Errorf("upgrade --store x --finish: exit %d, stderr %q", code, errOut)
+	}
+	// the word after --store is its value, so here --finish is a store's name
+	for _, args := range [][]string{{"upgrade", "--store", "--finish"}, {"upgrade", "--store", "--finish", "--check"}, {"upgrade", "--store", "x", "--", "--finish"}} {
+		out, errOut, code := m.run("", []string{"HTTPS_PROXY=http://127.0.0.1:1"}, args...)
+		if want := fmt.Sprintf(wholeMachineRefusal, "upgrade"); code != 1 || errOut != want || out != "" {
+			t.Errorf("topictree %q: exit %d, stdout %q, stderr %q; want exit 1, %q", args, code, out, errOut, want)
+		}
+	}
+	// after a --, the words are not options: usage keeps its own refusal
+	_, errOut, code = m.run("", nil, "usage", "--", "--store", "x")
+	if strings.Contains(errOut, "whole machine") {
+		t.Errorf("usage -- --store x: stderr %q", errOut)
 	}
 	for _, word := range []string{"version", "help"} {
 		_, errOut, code := m.run("", nil, word, "--store", "nosuch")
@@ -1012,6 +1043,16 @@ func TestStoreRefusedShortCommand(t *testing.T) {
 	}
 	for _, args := range [][]string{{"backup", "--dir", filepath.Join(m.root, "bk")}, {"usage"}} {
 		if errOut, code := runLink(args...); code != 0 || strings.Contains(errOut, "whole machine") {
+			t.Errorf("tth %q: exit %d, stderr %q", args, code, errOut)
+		}
+	}
+	// upgrade --check needs the network, which is not there; it is not refused.
+	if errOut, _ := runLink("upgrade", "--check"); strings.Contains(errOut, "whole machine") {
+		t.Errorf("tth upgrade --check: stderr %q", errOut)
+	}
+	for _, args := range [][]string{{"backup", "--store", "work2"}, {"upgrade", "--check", "--store", "home"}, {"upgrade", "--check", "--store", "work2"}, {"usage", "--store", "a", "--store", "b"}} {
+		errOut, code := runLink(args...)
+		if want := fmt.Sprintf(wholeMachineRefusal, args[0]); code != 1 || errOut != want {
 			t.Errorf("tth %q: exit %d, stderr %q", args, code, errOut)
 		}
 	}
