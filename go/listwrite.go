@@ -203,7 +203,7 @@ func (s *State) writeFiles(j *fileJob) {
 		}
 	}
 	if len(bad) > 0 {
-		refuseWriteProblem(sto, bad[0], false)
+		refuseWriteProblem(func() *Store { return loadStore(over) }, paths, bad[0], false)
 	}
 	// Format 3: a file of an add-only folder takes no write of TopicTree's
 	// own, so it is refused before anything is proposed; a record is
@@ -843,7 +843,13 @@ func cmdRepair(args []string) {
 		}
 		after := afterFor(over)
 		if ps := problemsAt(after, dest); len(ps) > 0 {
-			die("the corrected file still has a problem: %s:%d: %s Nothing written.", ps[0].Path, ps[0].Line, ps[0].Msg)
+			hint := ""
+			if after != nil && after.Cat != nil {
+				if s := after.Cat.hintFor(ps[0]); s != "" {
+					hint = " " + s
+				}
+			}
+			die("the corrected file still has a problem: %s:%d: %s%s Nothing written.", ps[0].Path, ps[0].Line, ps[0].Msg, hint)
 		}
 		old := normalizeText(cur)
 		switch part, line := repairBreak(had, old, corrected); part {

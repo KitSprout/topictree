@@ -296,7 +296,11 @@ func TestLikelyName(t *testing.T) {
 func TestRefusalNamesTheLikelyTopic(t *testing.T) {
 	sto := likelyStore()
 	rel := recPath(a1)
-	node := func(key, v string) Problem { return newProblem(rel, 1, "rec-node", fixed(key), v) }
+	node := func(key, v string) Problem {
+		p := newProblem(rel, 1, "rec-node", fixed(key), v)
+		p.Name, p.Key, p.rec = v, key, &RecordFile{Kind: "note"}
+		return p
+	}
 	got := refusalLines(sto, []Problem{node("topic", "wall-switches"), node("topic", "router")}, rel)
 	want := "topic: 'wall-switches' is not in the store's tree. The tree has wall-switch, nearly the same name: use it if it is the same thing. Otherwise: " +
 		storeCmds(node("topic", "x").Fix) + "\n" +
@@ -343,11 +347,27 @@ func TestTakes(t *testing.T) {
 		if n == nil {
 			t.Fatalf("no node %s", tc.node)
 		}
-		if got := c.takes(tc.key, tc.topic)(n); got != tc.wanted {
+		if got := c.takes(tc.key, tc.topic, nil)(n); got != tc.wanted {
 			t.Errorf("%s of a topic record %v takes %s: %v, want %v", tc.key, tc.topic, tc.node, got, tc.wanted)
 		}
 	}
-	if c.takes("also", false) != nil || c.takes("related", true) != nil {
+	// a detail with the record's topic known is a child of that topic, open or closed
+	for _, tc := range []struct {
+		top, node string
+		wanted    bool
+	}{
+		{"sensor", "imu", true},
+		{"sensor", "board", true},
+		{"sensor", "sensor", false},
+		{"hardware", "sensor", true},
+		{"hardware", "imu", false},
+		{"software", "sensor", false},
+	} {
+		if got := c.takes("detail", false, node(tc.top))(node(tc.node)); got != tc.wanted {
+			t.Errorf("detail of %s takes %s: %v, want %v", tc.top, tc.node, got, tc.wanted)
+		}
+	}
+	if c.takes("also", false, nil) != nil || c.takes("related", true, nil) != nil {
 		t.Error("also of another record and related take every node")
 	}
 }
@@ -469,5 +489,61 @@ func TestNearNotesOfValues(t *testing.T) {
 	}
 	if got := c.countUnder(tree.resolve("sensor"), "x"); !strings.Contains(got, "topic update --store shop x --under sensor") {
 		t.Errorf("with several stores: %s", got)
+	}
+}
+
+// A node whose own name has the same key comes before one that holds the name
+// in names:.
+func TestLikelyNameOwnNameFirst(t *testing.T) {
+	tr := keyTree("light-switch", "wall-switch")
+	w := tr.nodes["wall-switch"]
+	w.state = &TopicState{Node: w, Names: []string{"light switch"}}
+	want := "The tree has light-switch, nearly the same name: use it if it is the same thing."
+	if got := likelyName(tr.nameIndex(), "Light Switch", nil); got != want {
+		t.Errorf("own name first:\n%s\nwant\n%s", got, want)
+	}
+	if got := likelyName(keyTree("wall-switch").nameIndex(), "x", nil); got != "" {
+		t.Errorf("nothing near: %q", got)
+	}
+}
+
+// The name a refusal asks about is the one the record gives, whole: a name
+// with an apostrophe is not cut at it.
+func TestHintAsksTheWholeName(t *testing.T) {
+	const (
+		a6 = "20261110-090500-nas-00a6"
+		a7 = "20261110-090600-nas-00a7"
+		a8 = "20261110-090700-nas-00a8"
+	)
+	sto := loadStore(mem(withRecords(map[string]string{
+		settingsFile:    head3 + folders3,
+		"lists/area.md": "- home: The house.\n",
+	}, map[string][3]string{
+		a1: {"topic", "slug: kids\nunder: home\n", "Kids."},
+		a2: {"topic", "slug: parents\nunder: home\nnames: [mom]\n", "Parents."},
+		a3: {"note", "topic: kid's room\n", "A note."},
+		a4: {"note", "topic: mom's car\n", "A note."},
+		a5: {"note", "topic: kidz\n", "A note."},
+		a6: {"topic", "slug: tools\nunder: home\n", "Tools."},
+		a7: {"note", "topic: tool\n", "A note."},
+		a8: {"note", "topic: tool's\n", "A note."},
+	})))
+	got := map[string]string{}
+	for _, p := range sto.Problems {
+		if p.Code == "rec-node" {
+			got[p.Name] = sto.Cat.hintFor(p)
+		}
+	}
+	want := map[string]string{
+		"kid's room": "",
+		"mom's car":  "",
+		"kidz":       "",
+		"tool":       "The tree has tools, nearly the same name: use it if it is the same thing.",
+		"tool's":     "",
+	}
+	for name, w := range want {
+		if g, ok := got[name]; !ok || g != w {
+			t.Errorf("hint for %q: %q (found %v), want %q", name, g, ok, w)
+		}
 	}
 }

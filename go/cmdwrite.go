@@ -172,19 +172,18 @@ func optionalText() string {
 }
 
 // noTopic says that a name is no open topic of the store.
-func noTopic(sto *Store, name string) {
-	die("no topic '%s'; topictree topic list prints the tree, and topictree topic add makes a topic.%s Nothing written.", name,
-		likelyAfter(sto.Cat, name, func(n *TreeNode) bool { return !n.Closed }))
+func noTopic(sto *Store, name string, ok func(*TreeNode) bool) {
+	die("no topic '%s'; topictree topic list prints the tree, and topictree topic add makes a topic.%s Nothing written.", name, likelyAfter(sto.Cat, name, ok))
 }
 
 // openTopic gives the open topic a name stands for; it refuses a name that is
 // none, and a closed value, which the topic verbs do not change.
-func openTopic(sto *Store, name string) *TreeNode {
+func openTopic(sto *Store, name string, not *TreeNode) *TreeNode {
 	n := sto.Cat.indexed().topicTree().resolve(name)
 	switch {
 	case n == nil:
 		fieldValue(sto, name)
-		noTopic(sto, name)
+		noTopic(sto, name, func(n *TreeNode) bool { return !n.Closed && n != not })
 	case n.Closed:
 		die("'%s' is a value of the tree's list, %s, not an open topic: its line changes by an edit of that file checked in with topictree checkin %s, which the user confirms, or in a worktree (topictree worktree add <name>), which the user's merge of the pull request confirms, or by the user's own edit. Nothing written.", n.Name, sto.Lists.Tree.Path, shellWords([]string{sto.Lists.Tree.Path}))
 	}
@@ -304,7 +303,7 @@ func cmdTopic(args []string) {
 				}
 				return
 			}
-			n = openTopic(sto, slug)
+			n = openTopic(sto, slug, nil)
 			if n.Name != slug {
 				more = append(more, fmt.Sprintf("note: '%s' is an earlier name of %s; the record names %s.", slug, n.Name, n.Name))
 				d.one["slug"] = n.Name
@@ -385,7 +384,7 @@ func cmdTopic(args []string) {
 		// Decided under the lock after the merge, so a page that just arrived
 		// from another machine is seen.
 		j.rules = func(sto *Store, j *writeJob) {
-			nf := openTopic(sto, from)
+			nf := openTopic(sto, from, nil)
 			from = nf.Name
 			d.many["from"] = []string{from}
 			nt := sto.Cat.indexed().topicTree().resolve(to)
@@ -413,7 +412,7 @@ func cmdTopic(args []string) {
 				if v := sto.Cat.indexed().topicTree().resolve(to); v != nil && v.Closed && !v.Retired {
 					die("'%s' is a value of the tree's list, and a topic is not merged into a value. To count %s under it: %s. Nothing written.", v.Name, nf.Name, sto.Cat.countUnder(v, nf.Name))
 				}
-				nt = openTopic(sto, to)
+				nt = openTopic(sto, to, nf)
 				if nt == nf {
 					die("a topic cannot be merged into itself. Nothing written.")
 				}

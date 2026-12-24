@@ -200,23 +200,52 @@ func (ix *nameIndex) near(names ...string) []nameHit {
 }
 
 // takes says which nodes a key of a record may name, so that a refusal points
-// only at one the key would have taken: a topic's main topic is above the
-// detail level, a detail is a value of that level, the also of a topic record
-// is a top-level value, an under is a place a topic may hang.
-func (c *Catalog) takes(key string, topicRecord bool) func(*TreeNode) bool {
+// only at one the key would take: a record's topic and an under lie above the
+// detail level, a detail is a child of the record's topic (top, when that is
+// known; else a value of the detail level), the also of a topic record is a
+// top-level value.
+func (c *Catalog) takes(key string, topicRecord bool, top *TreeNode) func(*TreeNode) bool {
 	switch key {
-	case "topic":
-		return func(n *TreeNode) bool { return !(c.S.Detail && depthOf(n) >= len(c.S.Levels)) }
+	case "topic", "under":
+		return func(n *TreeNode) bool { return !c.belowDetail(n) }
 	case "detail":
+		if top != nil {
+			return func(n *TreeNode) bool { return parentOf(n) == top }
+		}
 		return func(n *TreeNode) bool { return c.S.Detail && n.Closed && n.Depth == len(c.S.Levels) }
 	case "also":
 		if topicRecord {
 			return func(n *TreeNode) bool { return n.Closed && n.Depth == 1 }
 		}
-	case "under":
-		return func(n *TreeNode) bool { return !c.belowDetail(n) }
 	}
 	return nil
+}
+
+// hintFor is the sentence for a problem of an unknown name in a record, asked
+// of the tree as the write leaves it, or "": the name is the one the record
+// gives, and the nodes are those the key takes, but for the topic the record
+// is about, which is never named to itself.
+func (c *Catalog) hintFor(p Problem) string {
+	if p.Code != "rec-node" || p.Name == "" || p.rec == nil {
+		return ""
+	}
+	tr := c.indexed().topicTree()
+	topicRec := p.rec.Kind == "topic"
+	var self, top *TreeNode
+	if topicRec {
+		self = tr.resolve(p.rec.one["slug"])
+	}
+	if p.Key == "detail" {
+		top = tr.resolve(p.rec.one["topic"])
+	}
+	base := c.takes(p.Key, topicRec, top)
+	ok := func(n *TreeNode) bool {
+		if self != nil && (p.Key == "related" && n == self || p.Key == "under" && under(n, self)) {
+			return false
+		}
+		return base == nil || base(n)
+	}
+	return likelyName(tr.nameIndex(), p.Name, ok)
 }
 
 // likelyName gives, for a name the tree does not have, the sentence that says
@@ -231,9 +260,20 @@ func likelyName(ix *nameIndex, name string, ok func(*TreeNode) bool) string {
 			hits = append(hits, h)
 		}
 	}
+	// a node whose own name has the same key comes before one that holds the
+	// name in names:
+	var same []nameHit
+	for _, h := range hits {
+		if _, found := h.Match(nameCurrent, true); found {
+			same = append(same, h)
+		}
+	}
+	if len(same) > 0 {
+		hits = same
+	}
 	var of []string
 	for _, h := range hits {
-		if _, found := h.Match(nameOther, true); found {
+		if _, found := h.Match(nameOther, true); found && len(same) == 0 {
 			of = append(of, "of "+h.Node.Name)
 		}
 	}

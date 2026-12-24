@@ -464,11 +464,12 @@ func writeProblems(before, after []Problem, changed []string, handEdit bool) []P
 	return introduced(previous, after)
 }
 
-func refuseWriteProblem(sto *Store, p Problem, handEdit bool) {
+func refuseWriteProblem(after func() *Store, changed []string, p Problem, handEdit bool) {
 	line := p.plain()
-	if p.Code == "rec-node" && p.Path != "" && sto != nil && sto.Cat != nil {
-		// the topic the store has under a nearly equal name, before the advice
-		if s := likelyName(sto.Cat.indexed().topicTree().nameIndex(), quoted(p.Msg), sto.Cat.takes(p.Key, p.rec != nil && p.rec.Kind == "topic")); s != "" {
+	// the topic the tree has under a nearly equal name, asked of the tree as the
+	// write leaves it, and only for a file this write changes
+	if p.Code == "rec-node" && contains(changed, p.Path) {
+		if s := after().Cat.hintFor(p); s != "" {
 			line = fmt.Sprintf("%s:%d: %s %s Otherwise: %s", p.Path, p.Line, p.Msg, s, storeCmds(p.Fix))
 		}
 	}

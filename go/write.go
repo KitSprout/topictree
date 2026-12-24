@@ -356,7 +356,6 @@ func introduced(before, after []Problem) []Problem {
 // file, the file and what would be wrong with it.
 func refusalLines(sto *Store, ps []Problem, rel string) string {
 	var lines []string
-	var ix *nameIndex // built when a topic is unknown, never for a write that goes through
 	for _, p := range ps {
 		switch {
 		case p.Path == rel:
@@ -368,13 +367,11 @@ func refusalLines(sto *Store, ps []Problem, rel string) string {
 			// this store under a new topic
 			what := map[string]string{"rec-node": "topic", "rec-ref": "id"}[p.Code]
 			// the topic this store has under a nearly equal name is said
-			// before what another store holds
+			// before what another store holds; sto is the store as the write
+			// leaves it, and the index is built for a refusal only
 			likely := ""
-			if p.Code == "rec-node" && sto != nil && sto.Cat != nil {
-				if ix == nil {
-					ix = sto.Cat.indexed().topicTree().nameIndex()
-				}
-				likely = likelyName(ix, quoted(p.Msg), sto.Cat.takes(p.Key, p.rec != nil && p.rec.Kind == "topic"))
+			if sto != nil && sto.Cat != nil {
+				likely = sto.Cat.hintFor(p)
 			}
 			if likely != "" {
 				likely = " " + likely
@@ -580,7 +577,7 @@ func (s *State) write(j *writeJob) (id, rel string, notes []string) {
 		if ahead != "" {
 			fmt.Fprintln(std.err, "topictree: "+ahead)
 		}
-		die("%s", refusalLines(sto, bad, rel))
+		die("%s", refusalLines(after, bad, rel))
 	}
 	if ahead != "" {
 		notes = append(notes, ahead)

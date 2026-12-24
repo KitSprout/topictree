@@ -1,0 +1,49 @@
+scenario_seed
+
+echo "== N7 where the hint is said"
+git init -q --bare -b main "$W/imp.git"
+g seed push -q "$W/imp.git" main:dev
+t E init --host ee --remote "$W/imp.git" --branch dev
+tw "A switch." E topic add wall-switch --under home --names "light switch"
+tw "Kids." E topic add kids --under home
+tw "Parents." E topic add parents --under home --names mom
+tw "A note." E add note --topic office
+h0=$(g E rev-parse HEAD)
+
+tw "One." E add note --topic "kid's room"
+[ "$RC" != 0 ] && has "'kid's room' is not in the store's tree." && ! has "nearly" && ! has "another name" && ok "N7a a name with an apostrophe is asked whole" || no "N7a"
+tw "One." E add note --topic "mom's car"
+[ "$RC" != 0 ] && ! has "another name" && ! has "nearly" && ok "N7b the same, where a piece of it is another name" || no "N7b"
+
+tw "" E topic update wall-switch --under wall-switches
+[ "$RC" != 0 ] && ! has "The tree has wall-switch" && ok "N7c a topic is not offered as its own home" || no "N7c"
+tw "" E topic update wall-switch --related wall-switches
+[ "$RC" != 0 ] && ! has "The tree has wall-switch" && ok "N7d nor as its own related topic" || no "N7d"
+tw "" E topic merge wall-switch wall-switches
+[ "$RC" != 0 ] && ! has "The tree has wall-switch" && ok "N7e nor as the topic it is merged into" || no "N7e"
+tw "" E topic update kids --related wall-switches
+has "The tree has wall-switch, nearly the same name" && ok "N7f another topic is offered" || no "N7f"
+
+# a list edit that takes away a value in use: today's words, no hint
+sed '/^- office:/d' "$W/E/lists/area.md" >"$W/E/lists/area.new" && mv "$W/E/lists/area.new" "$W/E/lists/area.md"
+t E checkin lists/area.md
+[ "$RC" != 0 ] && has "is not in the store's tree" && ! has "nearly the same name" && ok "N7g a removed value in use: no hint for a record the write does not change" || no "N7g ($RC)"
+g E checkout -- lists/area.md
+# a value renamed to its plural
+sed 's/^- office:/- offices:/' "$W/E/lists/area.md" >"$W/E/lists/area.new" && mv "$W/E/lists/area.new" "$W/E/lists/area.md"
+t E checkin lists/area.md
+[ "$RC" != 0 ] && ! has "nearly the same name" && ok "N7h a renamed value in use: no hint" || no "N7h ($RC)"
+g E checkout -- lists/area.md
+# a new value and a page that names its plural, checked in together
+printf -- '- kitchen: The kitchen.\n' >>"$W/E/lists/area.md"
+mkdir -p "$W/E/tasks"
+printf -- '---\nid: 20261201-120000-ee-0a0c\nstate: todo\ntopic: kitchens\n---\n# Cook\n\n## Log\n' >"$W/E/tasks/2026-12-01 Cook.md"
+t E checkin lists/area.md "tasks/2026-12-01 Cook.md" --why "both"
+[ "$RC" != 0 ] && has "The tree has kitchen, nearly the same name: use it if it is the same thing. Otherwise: " && ok "N7i a list and a page together: the tree as the write leaves it" || no "N7i ($RC)"
+g E checkout -- lists/area.md
+rm -f "$W/E/tasks/2026-12-01 Cook.md"
+# the page of a value is checked in too
+mkdir -p "$W/E/pages"
+printf '# Homes\n\nThe house.\n' >"$W/E/pages/homes.md"
+t E checkin pages/homes.md --why "the page"
+[ "$RC" != 0 ] && has "The tree has home, nearly the same name: use it if it is the same thing. Nothing written." && ok "N7j checkin of the page of a value" || no "N7j ($RC)"

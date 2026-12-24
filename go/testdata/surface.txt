@@ -35,6 +35,13 @@ Catalog.follows:
     .
 Catalog.formerLines:
     page-entry-former
+Catalog.hintFor:
+    rec-node
+    topic
+    slug
+    detail
+    related
+    under
 Catalog.inForce:
     decision
 Catalog.items:
@@ -259,9 +266,9 @@ Catalog.serialTwice:
     page-serial-twice
 Catalog.takes:
     topic
+    under
     detail
     also
-    under
 Catalog.template:
     date
     time
@@ -305,6 +312,8 @@ Problem.route:
     file
     ref
     slug
+RecordFile.add:
+    rec-node
 RecordFile.clearing:
     detail
     clear
@@ -3480,7 +3489,8 @@ cmdRepair:
      (an earlier version put back)
     Repaired %s (an earlier version put back)
     the file given is %s as it stands: nothing in it is corrected. Nothing written.
-    the corrected file still has a problem: %s:%d: %s Nothing written.
+     
+    the corrected file still has a problem: %s:%d: %s%s Nothing written.
     words
     the corrected file changes the decision's ## Words, which no repair changes. Nothing written.
     text
@@ -10418,7 +10428,6 @@ refuseSettingsNeeds:
     \n
 refuseWriteProblem:
     rec-node
-    topic
     %s:%d: %s %s Otherwise: %s
     the change would leave a problem: %s Nothing written.
     the change would bring a problem: %s Nothing written.
