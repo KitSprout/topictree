@@ -817,6 +817,7 @@ State.leaveBlockers:
     --untracked-files=all
     changes that cannot be looked at (
     uncommitted changes in the store folder
+    .git
     worktree 
     , whose state cannot be read (
     its git folder is not named in the store folder's records
@@ -1619,7 +1620,7 @@ State.unlistedWorktrees:
     gitdir
     .git
      names no .git
-    ; look at its folder first, then git worktree repair or git worktree prune settles it
+    ; its folder may hold work: copy that out first, then delete 
     worktree 
     , whose state cannot be read (
     )

@@ -442,17 +442,6 @@ func TestDeinitGoesOnWhereAFileStands(t *testing.T) {
 	}
 }
 
-// A warning on git's standard error that says nothing is left out does not
-// stop deinit.
-func TestDeinitIgnoresOtherGitWarnings(t *testing.T) {
-	m, dir := deinitMachine(t)
-	m.git("-C", dir, "config", "core.safecrlf", "warn")
-	m.git("-C", dir, "config", "advice.statusHints", "true")
-	if out, errOut, code := m.run("", nil, "deinit", "--store", "main"); code != 0 {
-		t.Fatalf("deinit gave %d:\n%s%s", code, out, errOut)
-	}
-}
-
 // A folder whose .git is a file, or whose repository is no store folder, is
 // taken as it was: deinit goes on.
 func TestDeinitGoesOnWhereNoStoreFolderStands(t *testing.T) {
@@ -563,40 +552,6 @@ func TestDeinitNamesGitsOwnershipReason(t *testing.T) {
 	}
 }
 
-// A record that git lists no worktree for names what settles it, where that
-// does.
-func TestDeinitHintsAtWorktreeRepairWhereItHelps(t *testing.T) {
-	const hint = "look at its folder first, then git worktree repair or git worktree prune settles it"
-	for name, wantHint := range map[string]bool{"gitdir missing": true, "gitdir empty": true, "record folder mode 000": false} {
-		t.Run(name, func(t *testing.T) {
-			if !wantHint {
-				skipNoModes(t)
-			}
-			m, dir := deinitMachine(t)
-			addWorktree(t, m, "wip")
-			ents, _ := os.ReadDir(filepath.Join(dir, ".git", "worktrees"))
-			gd := filepath.Join(dir, ".git", "worktrees", ents[0].Name())
-			switch name {
-			case "gitdir missing":
-				_ = os.Remove(filepath.Join(gd, "gitdir"))
-			case "gitdir empty":
-				_ = os.WriteFile(filepath.Join(gd, "gitdir"), nil, 0o644)
-			default:
-				modeZero(t, gd)
-			}
-			_, errOut, code := m.run("", nil, "deinit", "--store", "main")
-			if code != 1 || strings.Contains(errOut, hint) != wantHint {
-				t.Errorf("deinit gave %d, hint wanted %v:\n%s", code, wantHint, errOut)
-			}
-			if wantHint {
-				// the hint is true: pruning clears the record, and deinit goes on
-				m.git("-C", dir, "worktree", "prune")
-				takesOff(t, m)
-			}
-		})
-	}
-}
-
 // What git says about something that is not a part of what deinit looks at
 // does not stop it; what it says of a part left out does.
 func TestDeinitIgnoresAWarningThatLeavesNothingOut(t *testing.T) {
@@ -667,4 +622,126 @@ func TestDeinitSeesUntrackedFilesWhateverTheSetting(t *testing.T) {
 	m.git("-C", dir, "config", "status.showUntrackedFiles", "no")
 	putUsageFile(t, filepath.Join(dir+".worktrees", "wip", "mine.md"), "mine\n")
 	refusesDeinit(t, m, "worktree wip has uncommitted changes")
+}
+
+// A record git lists no worktree for says what to do: copy the work out, then
+// delete the record. Deleting it lets deinit go on, and a branch with commits
+// on no branch of the remote is still refused.
+func TestDeinitNamesWhatClearsAWorktreeRecord(t *testing.T) {
+	states := map[string]func(t *testing.T, gd string){
+		"gitdir missing": func(t *testing.T, gd string) { _ = os.Remove(filepath.Join(gd, "gitdir")) },
+		"gitdir empty":   func(t *testing.T, gd string) { _ = os.WriteFile(filepath.Join(gd, "gitdir"), nil, 0o644) },
+		"gitdir garbage": func(t *testing.T, gd string) {
+			_ = os.WriteFile(filepath.Join(gd, "gitdir"), []byte("garbage\n"), 0o644)
+		},
+		"gitdir mode 000": func(t *testing.T, gd string) {
+			skipNoModes(t)
+			if err := os.Chmod(filepath.Join(gd, "gitdir"), 0); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a locked file and no gitdir": func(t *testing.T, gd string) {
+			_ = os.Remove(filepath.Join(gd, "gitdir"))
+			_ = os.WriteFile(filepath.Join(gd, "locked"), nil, 0o644)
+		},
+		"only a locked file": func(t *testing.T, gd string) {
+			_ = os.RemoveAll(gd)
+			_ = os.MkdirAll(gd, 0o755)
+			_ = os.WriteFile(filepath.Join(gd, "locked"), nil, 0o644)
+		},
+		"only logs": func(t *testing.T, gd string) {
+			_ = os.RemoveAll(gd)
+			_ = os.MkdirAll(filepath.Join(gd, "logs"), 0o755)
+		},
+	}
+	for name, damage := range states {
+		t.Run(name, func(t *testing.T) {
+			m, dir := deinitMachine(t)
+			addWorktree(t, m, "wip")
+			m.git("-C", dir+".worktrees/wip", "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", "work")
+			putUsageFile(t, filepath.Join(dir+".worktrees", "wip", "mine.md"), "mine\n")
+			ents, _ := os.ReadDir(filepath.Join(dir, ".git", "worktrees"))
+			gd := filepath.Join(dir, ".git", "worktrees", ents[0].Name())
+			damage(t, gd)
+			_, errOut, code := m.run("", nil, "deinit", "--store", "main")
+			want := "; its folder may hold work: copy that out first, then delete " + shellWords([]string{gd}) + ")"
+			if code != 1 || !strings.Contains(errOut, want) {
+				t.Fatalf("deinit gave %d, want %q:\n%s", code, want, errOut)
+			}
+			if err := os.RemoveAll(gd); err != nil {
+				t.Fatal(err)
+			}
+			refusesDeinit(t, m, "branch nas/wip has 1 commit(s) on no branch of the remote")
+			m.git("-C", dir, "branch", "-D", "nas/wip")
+			takesOff(t, m)
+		})
+	}
+}
+
+// A record folder that cannot be read gets no advice.
+func TestDeinitGivesNoAdviceForARecordItCannotRead(t *testing.T) {
+	skipNoModes(t)
+	m, dir := deinitMachine(t)
+	addWorktree(t, m, "wip")
+	ents, _ := os.ReadDir(filepath.Join(dir, ".git", "worktrees"))
+	modeZero(t, filepath.Join(dir, ".git", "worktrees", ents[0].Name()))
+	_, errOut, code := m.run("", nil, "deinit", "--store", "main")
+	if code != 1 || strings.Contains(errOut, "its folder may hold work") {
+		t.Errorf("deinit gave %d:\n%s", code, errOut)
+	}
+}
+
+// .git a link to a folder that is itself named .git: the store folder is not
+// a worktree with no record, and what a worktree holds still stops deinit.
+func TestDeinitWithAGitLinkNamedDotGit(t *testing.T) {
+	link := func(t *testing.T, dir string) {
+		t.Helper()
+		parent := dir + ".n"
+		if err := os.MkdirAll(parent, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(filepath.Join(dir, ".git"), filepath.Join(parent, ".git")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(parent, ".git"), filepath.Join(dir, ".git")); err != nil {
+			t.Skip("no symbolic link here")
+		}
+	}
+	t.Run("clean", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		link(t, dir)
+		takesOff(t, m)
+	})
+	t.Run("a clean worktree", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		addWorktree(t, m, "wip")
+		link(t, dir)
+		takesOff(t, m)
+	})
+	t.Run("a dirty worktree", func(t *testing.T) {
+		m, dir := deinitMachine(t)
+		addWorktree(t, m, "wip")
+		putUsageFile(t, filepath.Join(dir+".worktrees", "wip", "mine.md"), "mine\n")
+		link(t, dir)
+		refusesDeinit(t, m, "worktree wip has uncommitted changes")
+	})
+}
+
+// A dirty worktree moved by hand, with a link to the store's git folder left
+// in its place, is not taken for the store folder.
+func TestDeinitRefusesAMovedWorktreeLeftALink(t *testing.T) {
+	m, dir := deinitMachine(t)
+	addWorktree(t, m, "wip")
+	putUsageFile(t, filepath.Join(dir+".worktrees", "wip", "mine.md"), "mine\n")
+	wt := filepath.Join(dir+".worktrees", "wip")
+	if err := os.Rename(wt, filepath.Join(dir+".worktrees", "other")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(dir, ".git"), wt); err != nil {
+		t.Skip("no symbolic link here")
+	}
+	_, errOut, code := m.run("", nil, "deinit", "--store", "main")
+	if code != 1 {
+		t.Errorf("deinit gave %d:\n%s", code, errOut)
+	}
 }

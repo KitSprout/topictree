@@ -1353,7 +1353,7 @@ func (s *State) leaveBlockers() []string {
 	worktrees, werr := s.readWorktrees(true)
 	unreadWorktree := false
 	for _, w := range worktrees {
-		if samePlace(w.path, s.copy) || samePlace(w.path, s.gitDir) {
+		if w.gitdir == "" && (samePlace(w.path, s.copy) || samePlace(w.path, s.gitDir) || samePlace(filepath.Join(w.path, ".git"), s.gitDir)) {
 			continue // the store folder itself, which git names as the disk spells it
 		}
 		if _, err := os.Lstat(w.path); err != nil {
@@ -1865,11 +1865,13 @@ func (s *State) unlistedWorktrees() []string {
 		default:
 			continue
 		}
-		// git worktree prune and repair clear a record whose gitdir is missing,
-		// empty, wrong or unreadable; neither helps when the record folder itself
-		// cannot be read
-		if _, err := os.ReadDir(filepath.Join(dir, e.Name())); err == nil {
-			why += "; look at its folder first, then git worktree repair or git worktree prune settles it"
+		// the worktree folder may hold work that only this record points to, so
+		// the advice is to copy it out and delete the record; it is left out where
+		// the record folder itself cannot be read, which deleting by hand may not
+		// clear either
+		record := filepath.Join(dir, e.Name())
+		if _, err := os.ReadDir(record); err == nil {
+			why += "; its folder may hold work: copy that out first, then delete " + shellWords([]string{record})
 		}
 		out = append(out, "worktree "+e.Name()+", whose state cannot be read ("+why+")")
 	}
