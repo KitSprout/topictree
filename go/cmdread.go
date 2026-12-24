@@ -89,7 +89,7 @@ func (c *Catalog) nodeOf(n *TreeNode) nowNode {
 	}
 	if t != nil {
 		v.Also, v.Names = append([]string(nil), t.Also...), append([]string(nil), t.Names...)
-		v.Related = append([]string(nil), t.Related...)
+		v.Related = once(t.Related)
 	}
 	v.Was = c.earlierNames(n)
 	return v

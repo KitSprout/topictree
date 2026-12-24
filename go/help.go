@@ -289,7 +289,7 @@ var helpTable = []helpEntry{
 			{Name: "--names", Value: "<n>,…", Explain: "Replace the list of other names for this topic. An empty value clears it."},
 			helpAddRel, helpAddName, helpSet, helpTest,
 		},
-		Notes:    []string{"Each option changes only its own key."},
+		Notes:    []string{"Each option changes only its own key; --add-related and --add-names change the keys of --related and --names."},
 		Examples: []string{"topictree topic update seedlings --names 'plant starts' </dev/null"},
 	},
 	{

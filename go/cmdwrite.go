@@ -315,6 +315,16 @@ func cmdTopic(args []string) {
 						own = n.state.Names
 					}
 				}
+				// A value of the topic's own list that the store's patterns refuse is
+				// said to be the topic's, not the call's.
+				for _, x := range own {
+					if o.has[g.opt] {
+						break // the list given replaces the topic's own
+					}
+					if k := lineKind("  - "+yamlScalar(x), passes(sto.Settings)); k != "" && !contains(all, x) {
+						die("the topic's own list holds a value that looks like %s; give the whole list without it, with --related or --names. Nothing written.", aKind(k))
+					}
+				}
 				d.many[key] = addTo(own, all[:g.whole], o.has[g.opt], all[g.whole:])
 				var keep []string
 				for _, c := range d.clear {

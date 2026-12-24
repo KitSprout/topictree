@@ -3682,6 +3682,8 @@ cmdTopic:
     topic '%s' exists; topictree topic update %s changes it. Nothing written.
     '%s' is an earlier name of the topic %s, and a name stays with the topic that had it; choose another name. Nothing written.
     note: '%s' is an earlier name of %s; the record names %s.
+      - 
+    the topic's own list holds a value that looks like %s; give the whole list without it, with --related or --names. Nothing written.
     Added topic %s (%s)
     Updated topic %s (%s)
     rename
@@ -6111,7 +6113,7 @@ helpTable:
     --names
     <n>,…
     Replace the list of other names for this topic. An empty value clears it.
-    Each option changes only its own key.
+    Each option changes only its own key; --add-related and --add-names change the keys of --related and --names.
     topictree topic update seedlings --names 'plant starts' </dev/null
     topic rename|merge <from> <to> [--set <key>=<value>]… [--test]
     Rename or merge a topic, keeping its lineage.
@@ -13676,7 +13678,7 @@ Options
   --set <key>=<value> (repeatable)  Set a declared field. Give <key>= to clear it.
   --test                            Mark the record as written only for testing.
 
-Each option changes only its own key.
+Each option changes only its own key; --add-related and --add-names change the keys of --related and --names.
 
 Examples
   topictree topic update seedlings --names 'plant starts' </dev/null

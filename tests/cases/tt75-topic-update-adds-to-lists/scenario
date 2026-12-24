@@ -34,12 +34,15 @@ tw "A brighter lamp." W75 topic update lamp --add-related ''
 tw "Another." W75 topic add lamp2 --under home --add-related bulb
 [ "$RC" = 1 ] && has "unknown option --add-related for topictree topic add" && has "--names <n>,…, --set <key>=<value> and --test" && ! has "--add-names" && ok "S75i topic add refuses the new options as any option it does not know, listing its own" || no "S75i ($RC)"
 
-# an earlier name is written as the current one; a retired value is refused
+# an earlier name is written as the current one
 t W75 topic rename bulb lightbulb
 t W75 topic update wire --add-related bulb
 has "note: 'bulb' is an earlier name of lightbulb; the record names lightbulb." && ok "S75j an earlier name given to --add-related is written as the current name, with the note" || no "S75j"
+# a name the store does not have is refused as --related refuses it
 t W75 topic update wire --add-related ghost
-[ "$RC" = 1 ] && ok "S75k a topic the store does not have is refused as --related refuses it" || no "S75k ($RC)"
+k1=$OUT
+t W75 topic update wire --related ghost
+[ "$RC" = 1 ] && has "related: 'ghost' is not in the store's tree" && [ "$k1" = "$OUT" ] && ok "S75k a topic the store does not have is refused as --related refuses it" || no "S75k ($RC)"
 
 # a batch adds one value after the other
 tw '{"args": ["topic", "update", "shade", "--add-related", "wire"], "text": ""}' W75 batch
@@ -54,6 +57,7 @@ git init -q --bare -b main "$W/c75b.git"
 g seed push -q "$W/c75b.git" main main:dev
 git clone -q -b dev "$W/c75b.git" "$W/raw75"
 cfg raw75
+printf -- '- attic: The loft. (retired)\n' >>"$W/raw75/lists/area.md"
 sed "s|records/: {kind: record}|records/: {kind: record, route: ask}|" "$W/raw75/topictree.yaml" >"$W/raw75/topictree.yaml.new" && mv "$W/raw75/topictree.yaml.new" "$W/raw75/topictree.yaml"
 g raw75 add -A
 g raw75 commit -q -m "records: ask"
@@ -82,6 +86,22 @@ o3=$RC
 t K75 topic list
 has "rope" && has "[related: wire, office]" && [ "$o1" = 0 ] && [ "$o2" = 1 ] && [ "${o2n-}" = 1 ] && [ "$o3" = 0 ] && ok "S75m two proposals on an ask route, confirmed one after the other, keep both values: the second is built again on the store as it stands" || no "S75m ($o1 $o2 ${o2n-} $o3)"
 
+# a retired value of the tree's list is refused as --related refuses it
+t K75 topic update rope --add-related attic
+r1=$RC
+a1=$OUT
+t K75 topic update rope --related attic
+has "related: 'attic' is retired in lists/area.md" && [ "$r1" = 1 ] && [ "$a1" = "$OUT" ] && ok "S75o a retired value given to --add-related is refused as --related refuses it" || no "S75o ($r1)"
+
+# a related topic that two merged topics both held shows once
+tw "A rack." W75 topic add rack --under home
+tw "A pin." W75 topic add pin --under home
+tw "A peg." W75 topic add peg --under home
+t W75 topic update rack --add-related pin,peg
+t W75 topic merge pin peg
+t W75 topic list
+has "[related: peg]" && ! has "peg, peg" && ok "S75p a related topic that a merge made the same as another shows once" || no "S75p"
+
 # a value the topic holds that a new record cannot hold is not dropped in silence
 mkdir -p "$W/W75/records/2026-11/11"
 printf -- '---\nid: 20261111-090000-vv-0001\ntime: 2026-11-11T09:00:00\nkind: topic\nhost: vv\nslug: cafe\nunder: home\nnames:\n  - café\n---\nA cafe.\n' >"$W/W75/records/2026-11/11/20261111-090000-vv-0001.md"
@@ -92,3 +112,16 @@ h0=$(g W75 rev-parse HEAD)
 t W75 topic update cafe --add-names espresso
 [ "$RC" = 1 ] && has "holds characters outside ASCII" && has "Nothing written" && [ "$(g W75 rev-parse HEAD)" = "$h0" ] && ok "S75n a list that holds a value a new record cannot hold is refused, and nothing is written" || no "S75n ($RC)"
 
+# a value of the topic's own list that looks like personal data: the refusal says whose it is; a value the call gave keeps the old sentence
+printf -- '---\nid: 20261111-090100-vv-0002\ntime: 2026-11-11T09:01:00\nkind: topic\nhost: vv\nslug: mail\nunder: home\nnames:\n  - post@example.com\n---\nA mailbox.\n' >"$W/W75/records/2026-11/11/20261111-090100-vv-0002.md"
+g W75 add records
+g W75 commit -q --no-verify -m "a topic with a name that looks like an e-mail address"
+h1=$(g W75 rev-parse HEAD)
+t W75 topic update mail --add-names post
+[ "$RC" = 1 ] && has "the topic's own list holds a value that looks like an e-mail address; give the whole list without it, with --related or --names. Nothing written." && [ "$(g W75 rev-parse HEAD)" = "$h1" ] && ok "S75q a value of the topic's own list that looks like personal data is named as the topic's own" || no "S75q ($RC)"
+t W75 topic update lamp --add-names box@example.com
+[ "$RC" = 1 ] && has "a value given on the command line looks like an e-mail address" && ! has "the topic's own list" && ok "S75r a value the call gave keeps the sentence that says so" || no "S75r ($RC)"
+t W75 topic update mail --names letters --add-names post
+# the hand-made record with the address still stands in the history, so the push is stopped (exit 3): the record is what counts
+r=$(git -C "$W/W75" show --format= --name-only HEAD -- records | head -n 1)
+has "Updated topic mail" && grep -q '^  - letters$' "$W/W75/$r" && grep -q '^  - post$' "$W/W75/$r" && ! grep -q 'post@' "$W/W75/$r" && ok "S75s the whole list given with --names replaces the topic's own, so its value is not asked of" || no "S75s ($RC)"
