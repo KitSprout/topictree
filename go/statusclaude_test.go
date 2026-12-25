@@ -15,6 +15,8 @@ var reClaudeLack = regexp.MustCompile(`(?m)^Claude Code lacks (\d+) of the denia
 
 const claudeUnknownLine = "Claude Code's permission entries for TopicTree: unknown (topictree setup claude --check says why)\n"
 
+const claudeConfigUnknownLine = "Claude Code's permission entries for TopicTree: unknown (TopicTree's config file cannot be read)\n"
+
 // claudeStatusMachine is a usageMachine with store "work", a link topictree
 // to the program first on PATH, and the full permission entries in place.
 type claudeStatusMachine struct {
@@ -453,7 +455,7 @@ func TestStatusClaudeConfigUnreadable(t *testing.T) {
 	}()
 	env := append(append([]string(nil), c.env...), "TT_STORE_DIR="+filepath.Join(c.root, "stores", "work"))
 	out, errOut, code := c.run("", env, "status")
-	if !strings.Contains(out, claudeUnknownLine) || strings.Contains(out, wantNothingWaits) {
+	if !strings.Contains(out, claudeConfigUnknownLine) || strings.Contains(out, wantNothingWaits) {
 		t.Errorf("status exit %d, want the unknown line and no Nothing waits:\n%s%s", code, out, errOut)
 	}
 }

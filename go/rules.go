@@ -268,6 +268,7 @@ func previewSettings(path string, r permissionRules) ([]string, error) {
 type claudeJudgement struct {
 	present  bool   // Claude Code's config folder exists
 	unknown  bool   // the file could not be read or judged
+	config   bool   // ... because TopicTree's own config file cannot be read
 	why      error  // the reason, without a path; for init only
 	file     string // the settings file's path; for init only
 	anyEntry bool   // the file holds an entry of the list, in any of its lists
@@ -300,7 +301,7 @@ func judgeClaude(copy string) (j claudeJudgement) {
 	j.file = filepath.Join(d, "settings.json")
 	if copy == "" {
 		if _, err := userconf.LoadStrict(); err != nil {
-			j.unknown, j.why = true, err // the stores saved cannot be told
+			j.unknown, j.config, j.why = true, true, err // the stores saved cannot be told
 			return j
 		}
 		stores, _ := registry()
@@ -373,6 +374,10 @@ func claudeWaitingNote(report *statusReport) {
 	j := judgeClaude("")
 	switch {
 	case j.present && j.unknown:
+		if j.config {
+			report.statusLine(statusWaiting, groupSetUp, "%s", "Claude Code's permission entries for TopicTree: unknown (TopicTree's config file cannot be read)")
+			break
+		}
 		report.statusLine(statusWaiting, groupSetUp, "%s", "Claude Code's permission entries for TopicTree: unknown (topictree setup claude --check says why)")
 	case j.judged() && j.counted > 0:
 		report.statusLine(statusWaiting, groupSetUp, "%s", fmt.Sprintf("Claude Code lacks %d of the denials and prompts TopicTree relies on; topictree setup claude adds them (the user approves that command).", j.counted))
