@@ -1,0 +1,15 @@
+#### stdout
+z1  Has an unreadable name.  [under storage]  [names: café]
+
+Decisions in force: none
+
+Open tasks: none
+
+Pages to review: none
+
+(say)
+#### stderr
+11 format problems in 8 files; topictree check lists them.
+#### say
+Page none yet: write <store>/pages/z1.md in the shape topictree help checkin shows, then run topictree checkin pages/z1.md --why '<one line>'.
+#### exit 0

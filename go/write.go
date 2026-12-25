@@ -41,9 +41,10 @@ func andWords(ws []string) string {
 // The options the writing commands take, as a refusal names them. One that is
 // shown with a value takes one.
 var (
-	placeOptions = []string{"--topic <t>", "--also <t>,…", "--detail <d>,…"}
-	topicOptions = []string{"--under <node>", "--also <top-level>,…", "--related <t>,…", "--names <n>,…", "--set <key>=<value>", "--test"}
-	commonWrite  = []string{"--set <key>=<value>", "--test"}
+	placeOptions    = []string{"--topic <t>", "--also <t>,…", "--detail <d>,…"}
+	topicAddOptions = []string{"--under <node>", "--also <top-level>,…", "--related <t>,…", "--names <n>,…", "--set <key>=<value>", "--test"}
+	topicOptions    = []string{"--under <node>", "--also <top-level>,…", "--related <t>,…", "--names <n>,…", "--add-related <t>,…", "--add-names <n>,…", "--set <key>=<value>", "--test"}
+	commonWrite     = []string{"--set <key>=<value>", "--test"}
 )
 
 // parseWrite reads a writing command's arguments. takes lists the options it
@@ -353,7 +354,7 @@ func introduced(before, after []Problem) []Problem {
 // refusalLines words the problems a write would bring: on the record being
 // written, what is wrong and how the command takes the repair; on another
 // file, the file and what would be wrong with it.
-func refusalLines(ps []Problem, rel string) string {
+func refusalLines(sto *Store, ps []Problem, rel string) string {
 	var lines []string
 	for _, p := range ps {
 		switch {
@@ -365,8 +366,28 @@ func refusalLines(ps []Problem, rel string) string {
 			// what another store of the machine holds goes there, never into
 			// this store under a new topic
 			what := map[string]string{"rec-node": "topic", "rec-ref": "id"}[p.Code]
-			if note := elsewhereNote(what, quoted(p.Msg)); what != "" && note != "" {
-				lines = append(lines, p.Msg+note)
+			// the topic this store has under a nearly equal name is said
+			// before what another store holds; sto is the store as the write
+			// leaves it, and the index is built for a refusal only
+			likely := ""
+			if sto != nil && sto.Cat != nil {
+				likely = sto.Cat.hintFor(p)
+			}
+			if likely != "" {
+				likely = " " + likely
+			}
+			// the whole name where the problem carries it: the message quotes
+			// it, and a name with an apostrophe would be cut there
+			value := quoted(p.Msg)
+			if p.Name != "" {
+				value = p.Name
+			}
+			if note := elsewhereNote(what, value); what != "" && note != "" {
+				lines = append(lines, p.Msg+likely+note)
+				continue
+			}
+			if likely != "" {
+				lines = append(lines, p.Msg+likely+" Otherwise: "+storeCmds(fix))
 				continue
 			}
 			lines = append(lines, p.Msg+" Fix: "+storeCmds(fix))
@@ -562,7 +583,7 @@ func (s *State) write(j *writeJob) (id, rel string, notes []string) {
 		if ahead != "" {
 			fmt.Fprintln(std.err, "topictree: "+ahead)
 		}
-		die("%s", refusalLines(bad, rel))
+		die("%s", refusalLines(after, bad, rel))
 	}
 	if ahead != "" {
 		notes = append(notes, ahead)

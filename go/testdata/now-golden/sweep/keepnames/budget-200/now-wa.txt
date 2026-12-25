@@ -1,0 +1,19 @@
+#### stdout
+wa  The wa topic.  [under storage]  [names: [[wa]], wa-two]
+
+Decisions in force: none
+
+Open tasks: none
+
+Pages to review: none
+
+Page <store>/pages/wa.md (not checked in yet; the decisions above override it)
+
+(say)
+# wa
+
+#### stderr
+11 format problems in 8 files; topictree check lists them.
+#### say
+(The whole page would make this output too long: its headings follow; read the rest at <store>/pages/wa.md.)
+#### exit 0

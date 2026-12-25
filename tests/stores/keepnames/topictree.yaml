@@ -1,0 +1,12 @@
+format: 3
+owners: [owner@example.com]
+timezone: Asia/Taipei
+refuse:
+  personal_data: true
+  add:
+    - {label: badge, match: 'bdg-[0-9]+'}
+paths:
+  'records/': {kind: record}
+  'pages/': {kind: page}
+  'lists/': {kind: list}
+  'tasks/': {kind: task}

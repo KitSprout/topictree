@@ -1,0 +1,143 @@
+scenario_seed
+echo "== S77 a topic whose name is nearly the same as another's"
+printf -- '- attic: The loft. (retired)\n' >>"$W/seed/lists/area.md"
+g seed commit -q -am "an old value"
+git init -q --bare -b main "$W/c77.git"
+g seed push -q "$W/c77.git" main main:dev
+t E init --host vv --remote "$W/c77.git" --branch dev
+git init -q --bare -b main "$W/c77k.git"
+git clone -q -b dev "$W/c77.git" "$W/raw77"
+cfg raw77
+sed "s|records/: {kind: record}|records/: {kind: record, route: ask}|" "$W/raw77/topictree.yaml" >"$W/raw77/topictree.yaml.new" && mv "$W/raw77/topictree.yaml.new" "$W/raw77/topictree.yaml"
+g raw77 add -A
+g raw77 commit -q -m "records: ask"
+g raw77 push -q "$W/c77k.git" dev:main dev:dev
+t K init --host vv --remote "$W/c77k.git" --branch dev
+
+# probe <topic> <name>: whether giving the topic the name would raise a note,
+# asked in a dry run that writes nothing
+probe() {
+	tw "$(printf '{"args": ["topic", "update", "%s", "--add-names", "%s"]}' "$1" "$2")" E batch --dry-run
+}
+
+tw "Lamps" E topic add lamp --under home --names "ceiling light"
+! has "note:" && ok "S77a a topic near nothing says nothing" || no "S77a"
+tw "Lamps again" E topic add lamps --under home
+has "note: lamps is nearly the same name as the topic lamp (Lamps). If they are two things: topictree topic update lamps --add-related lamp </dev/null ends this note. If they are one, ask the user, then: topictree topic merge lamps lamp </dev/null (only the user can have a merge undone)." && [ "$RC" = 0 ] && ok "S77b a plural of a topic" || no "S77b ($RC)"
+probe lamps lamp
+has "note: lamps's other name \"lamp\" is nearly the same name as the topic lamp (Lamps)." && ok "S77c a name asked raises the note" || no "S77c"
+t E topic update lamps --add-related lamp
+! has "note:" && [ "$RC" = 0 ] && ok "S77d the two-things command" || no "S77d ($RC)"
+probe lamps lamp
+! has "nearly" && ok "S77e a related: ends the note" || no "S77e"
+tw "Wheel" E topic add wheel --under home
+tw "Wheels" E topic add wheels --under home
+has "note: wheels is nearly the same name as the topic wheel (Wheel)." && ok "S77f a second pair" || no "S77f"
+probe wheels wheel
+has "nearly" && ok "S77f2 the probe sees the pair before the merge" || no "S77f2"
+tw "" E topic merge wheels wheel
+[ "$RC" = 0 ] && has "Merged topic wheels into wheel" && ok "S77g the merge command" || no "S77g ($RC)"
+probe wheel wheels
+! has "nearly" && ok "S77h the merge ends the note" || no "S77h"
+
+# a name that is another spelling of one of the topic's other names
+tw "Light" E topic add ceiling-light --under home
+has "note: ceiling-light is nearly the same as lamp's other name \"ceiling light\" (Lamps). If they are two things: topictree topic update ceiling-light --add-related lamp </dev/null ends this note. If they are one, ask the user, then: topictree topic merge ceiling-light lamp </dev/null (only the user can have a merge undone)." && ok "S77i the other name of a topic" || no "S77i"
+probe ceiling-light "ceiling light"
+has "note: ceiling-light's other name \"ceiling light\" is nearly the same as lamp's other name \"ceiling light\" (Lamps)." && ok "S77j one of the topic's other names, near another's" || no "S77j"
+t E topic update lamp --add-related ceiling-light
+probe ceiling-light "ceiling light"
+! has "nearly" && ok "S77k a related: in the other topic ends the note" || no "S77k"
+# an earlier name, a name it had
+tw "Gear" E topic add gear --under home
+tw "" E topic rename gear cog
+! has "note:" && ok "S77l a rename to a name near nothing says nothing" || no "S77l"
+tw "Gears" E topic add gears --under home
+has "note: gears is nearly the same as cog's earlier name \"gear\" (Gear). If they are two things: topictree topic update gears --add-related cog </dev/null ends this note. If they are one, ask the user, then: topictree topic merge gears cog </dev/null (only the user can have a merge undone)." && ok "S77m an earlier name" || no "S77m"
+# the topic itself, under any name it has or had, is not told
+tw "Pump" E topic add pump --under home
+tw "" E topic rename pump pumps
+! has "note:" && ok "S77n pump to pumps says nothing" || no "S77n"
+tw "" E topic rename pumps pump
+! has "note:" && [ "$RC" = 0 ] && ok "S77o back to the name it had says nothing" || no "S77o ($RC)"
+tw "Valve" E topic add valve --under home
+tw "Motor" E topic add motor --under home
+tw "" E topic rename motor valves
+has "note: valves is nearly the same name as the topic valve (Valve). If they are two things: topictree topic update valves --add-related valve </dev/null ends this note. If they are one, ask the user, then: topictree topic merge valves valve </dev/null (only the user can have a merge undone)." && [ "$RC" = 0 ] && ok "S77p a rename beside a topic" || no "S77p ($RC)"
+# a value of the tree's list
+tw "Homes" E topic add homes --under office
+has "note: homes is nearly the same name as home (The house and its systems), a value of the tree's list. If they are two things: topictree topic update homes --add-related home </dev/null ends this note. If they are one, file under home, and: topictree topic update homes --under home --add-related home </dev/null." && ok "S77q a value of the tree's list" || no "S77q"
+probe homes home
+has "nearly" && ok "S77q2 the probe sees the value before" || no "S77q2"
+t E topic update homes --add-related home
+probe homes home
+! has "nearly" && ok "S77r the two-things command ends it for a value" || no "S77r"
+tw "Offices" E topic add offices --under home
+has "note: offices is nearly the same name as office (The work room), a value of the tree's list." && ok "S77s a second value" || no "S77s"
+probe offices office
+has "nearly" && ok "S77s2 the probe sees the value before" || no "S77s2"
+t E topic update offices --under office --add-related office
+[ "$RC" = 0 ] && ok "S77t the one-thing command runs" || no "S77t ($RC)"
+probe offices office
+! has "nearly" && ok "S77u the one-thing command ends it" || no "S77u"
+# a topic is not merged into a value
+tw "" E topic merge lamp home
+[ "$RC" != 0 ] && has "'home' is a value of the tree's list, and a topic is not merged into a value. To count lamp under it: topictree topic update lamp --under home --add-related home </dev/null. Nothing written." && ok "S77v merge into a value" || no "S77v ($RC)"
+t E topic update lamp --under home --add-related home </dev/null
+[ "$RC" = 0 ] && ok "S77v2 the command the refusal prints runs" || no "S77v2 ($RC)"
+tw "" E topic merge lamp attic
+has "'attic' is a value of the tree's list, " && has "not an open topic" && ok "S77w a retired value keeps its sentence" || no "S77w"
+tw "" E topic merge home lamp
+has "'home' is a value of the tree's list, " && has "not an open topic" && ok "S77x a value merged into a topic keeps its sentence" || no "S77x"
+# --test, the batch, a proposal
+tw "Test" E topic add lamp-t --under home --test
+! has "note:" && ok "S77y --test says nothing" || no "S77y"
+h1=$(g E rev-parse HEAD)
+tw "$(printf '%s\n' '{"args": ["topic", "add", "pumpz", "--under", "home"], "text": "Pumpz"}' '{"args": ["topic", "add", "pumpzs", "--under", "home"], "text": "Pumpzs"}')" E batch
+has "line 2, topictree topic add pumpzs --under home:" && has "note: pumpzs is nearly the same name as the topic pumpz (Pumpz). If they are two things:" && [ "$RC" = 0 ] && ok "S77z a batch, under its own line" || no "S77z ($RC)"
+tw "Lampy" K topic add lampy --under home
+confirm K
+tw "Lampys" K topic add lampys --under home
+has "proposed p" && has "note: lampys is nearly the same name as the topic lampy (Lampy). If they are two things:" && ok "S77za a proposal says it before the diff" || no "S77za"
+
+# what each call site asks, and whom it tells
+tw "Vase" E topic add vase --under home
+tw "Other vase" E topic add other-vase --under home --names "vases"
+has "note: other-vase's other name \"vases\" is nearly the same name as the topic vase (Vase)." && ok "S77zb topic add asks the names it is given" || no "S77zb"
+tw "Cask" E topic add cask --under home
+tw "Casks" E topic add casks --under home --related cask
+! has "note:" && ok "S77zc topic add does not tell what its own related: joins" || no "S77zc"
+tw "Bolt" E topic add bolt --under home
+tw "Latch" E topic add latch --under home --names bolts
+has "note: latch's other name \"bolts\" is nearly the same name as the topic bolt (Bolt)." && ok "S77zd the pair that the next checks leave unsettled" || no "S77zd"
+tw "" E topic update latch --names bolts --add-names catch
+! has "note:" && [ "$RC" = 0 ] && ok "S77ze topic update asks only the names the topic did not have" || no "S77ze ($RC)"
+tw "" E topic update latch --related bolt
+tw "" E topic update latch --related "" --names Bolt
+has "note: latch's other name \"Bolt\" is nearly the same name as the topic bolt (Bolt)." && ok "S77zf topic update that clears related: tells again" || no "S77zf"
+tw "" E topic update latch --names Bolt --related bolt
+! has "note:" && ok "S77zg topic update's own related: joins" || no "S77zg"
+tw "Ski" E topic add ski --under home
+tw "Snow" E topic add snow --under home --related ski
+tw "" E topic rename snow skis
+! has "note:" && [ "$RC" = 0 ] && ok "S77zh topic rename does not tell what the topic's related: joins" || no "S77zh ($RC)"
+tw "Cup" E topic add cup --under home
+tw "Jar" E topic add jar --under home --test
+tw "" E topic rename jar cups --test
+[ "$RC" = 0 ] && ! has "note:" && ok "S77zi topic rename --test says nothing" || no "S77zi ($RC)"
+tw "A test" E topic add vasez --under home --test
+tw "" E topic update vasez --add-names Cask --test
+[ "$RC" = 0 ] && ! has "note:" && ok "S77zj topic update --test says nothing" || no "S77zj ($RC)"
+tw "Fan" E topic add fan --under home
+tw "A test" E topic add fanz --under home --test
+tw "A test" E topic add fanw --under home --test
+tw "" E topic update fanw --names Fan
+! has "note:" && ok "S77zl a topic written for testing is told nothing on topic update" || no "S77zl"
+tw "" E topic rename fanz fans
+! has "note:" && [ "$RC" = 0 ] && ok "S77zk a topic written for testing is told nothing on a rename" || no "S77zk ($RC)"
+tw "Buzz" K topic add buzz --under home
+confirm K
+tw "" K topic update buzz --names Lampys
+has "proposed p" && has "note: buzz's other name \"Lampys\" is nearly the same name as the topic lampy (Lampy). If they are two things:" && ok "S77zm a proposal of topic update says it" || no "S77zm"
+tw "" K topic rename buzz lampys
+has "proposed p" && has "note: lampys is nearly the same name as the topic lampy (Lampy). If they are two things:" && ok "S77zn a proposal of topic rename says it" || no "S77zn"

@@ -1,0 +1,13 @@
+home   the home  [area]
+  lamp           A lamp.  [names: ceiling light, big lights]
+  ceiling-light  A light over the table.  [names: big light]
+  wall-switch    A switch.  [names: light switch]
+  wall-switches  Several switches.
+  plug           A plug.  [related: plugs]
+  plugs          Plugs.
+  fan            A fan.  [was: old-fan]
+  old-fans       Fans.
+  port           A port.
+ports  the sockets  [area]
+note: nearly the same names: port and ports; old-fans and fan ("old-fan"); wall-switches and wall-switch; ceiling-light and lamp ("ceiling light"). File under the one that fits. When it is plain that two are two things: topictree topic update <a> --add-related <b> </dev/null ends the note on them. When they are one, ask the user, then: topictree topic merge <a> <b> </dev/null (only the user can have a merge undone).
+Pages edited but not checked in: home (an edit of yours is checked in with topictree checkin topics/<topic>.md --why '<one line>'; one that is not yours is left, and the user told).

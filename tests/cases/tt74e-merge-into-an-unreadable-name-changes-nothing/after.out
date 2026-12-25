@@ -1,0 +1,20 @@
+---
+id: 20261116-093000-nas-0000
+time: 2026-11-16T09:30:00
+kind: topic
+host: nas
+slug: z1
+from:
+  - z2
+op: merge
+---
+--- the commit's message
+topic merge z2 -> z1
+
+Record: records/2026-11/16/20261116-093000-nas-0000.md
+Op: topic merge
+Topic: z2
+Topic: z1
+Written-by: topictree
+--- the remote
+the remote holds the commit
