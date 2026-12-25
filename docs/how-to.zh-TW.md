@@ -104,7 +104,7 @@ Claude Code（或其他助手）幫你保管紀錄時做。
 5. 升級：`topictree upgrade`。有提案在等待或有 commit 尚未 push 時，它會點名每個資料庫並停止；在助手的 shell 裡，它會改為留下一個升級提案讓你確認。
 6. 執行 `topictree version`。它會寫出新的版本；其他每台機器也照同樣方式做。
 7. 再執行一次 `topictree check`，並照 Release 說明裡其餘的升級步驟做。
-8. 要回退，用較舊的版本執行 `topictree upgrade --version <X.Y.Z>`，最多回到 0.13.0。它會先做備份，並為停在另一個版本的資料庫印出要執行的那一行指令。回退之後再安裝 0.14，不會把回退時略去的設定帶回來；它們在 TopicTree 設定資料夾的 `backups/config-before-downgrade` 裡，要的就手動複製回去。
+8. 要回退，用較舊的版本執行 `topictree upgrade --version <X.Y.Z>`，最多回到 0.13.0。它會先做備份，並為停在另一個版本的資料庫印出要執行的那一行指令。回退之後再安裝 0.14.0 或更新的版本，不會把回退時略去的設定帶回來；它們在 TopicTree 設定資料夾的 `backups/config-before-downgrade` 裡，要的就手動複製回去。
 
 更多：[升級](guide.zh-TW.md#升級)、[備份](guide.zh-TW.md#備份)、[離線安裝](guide.zh-TW.md#離線安裝)。
 
@@ -130,7 +130,7 @@ Claude Code（或其他助手）幫你保管紀錄時做。
 1. 先看有哪些：`topictree topic list`。接近結尾的一行（有未簽入頁面時，在那一行之前）列出幾組名稱（最多十組，最近才命名或才有其他名稱的那組排最前面），寫成 `<a> and <b>`：`<a>` 是名稱較新的主題，`<b>` 是另一個主題，或封閉樹的一個值。括號裡的名稱，例如 `ceiling-light and lamp ("ceiling light")` 的 `"ceiling light"`，是對上的那個其他名稱。
 2. 每一組先判斷：兩者是兩件事，還是同一件事。合併之後，只有你能決定復原（見[取消一次合併](#取消一次合併)），所以助手合併之前要先問你。
 3. 是兩件事：`topictree topic update <a> --add-related <b> </dev/null`。從此這一組不再出現在提示裡，同步之後每台機器都是如此。
-4. 是同一件事：`topictree topic merge <a> <b> </dev/null`。`<a>` 併入 `<b>`，`<b>` 會保留兩者的其他名稱和相關主題，`<a>` 的名稱也會帶到 `<b>`。如果 `<b>` 是封閉樹的值，合併會被拒絕，拒絕訊息會說明如何把 `<a>` 算在該值之下。
+4. 是同一件事：`topictree topic merge <a> <b> </dev/null`。`<a>` 併入 `<b>`，`<b>` 會保留兩者的其他名稱和相關主題（新紀錄放不下的除外；有東西沒保留時，會有一則提示說明），`<a>` 的名稱也會帶到 `<b>`。如果 `<b>` 是封閉樹的值，合併會被拒絕，拒絕訊息會說明如何把 `<a>` 算在該值之下。
 5. 把主題放到樹中別的位置：`topictree topic update <topic> --under <node>`。
 6. 把一個主題拆成兩個：先建立新主題，`echo 'One line about it.' | topictree topic add <new> --under <node>`；用 `topictree find --topic <topic>` 列出舊主題的紀錄；再把屬於新主題的紀錄逐一搬過去，原因從標準輸入給：`topictree refile <id> --topic <new> <<'EOF'`，接著 `Why it belongs here.` 與 `EOF` 各自成一行。
 
@@ -140,9 +140,11 @@ Claude Code（或其他助手）幫你保管紀錄時做。
 
 當你把 `<a>` 併入 `<b>`，後來發現兩者其實是兩件事時，用這個做法。只有你能決定：助手執行步驟 3 的 commit 會被拒絕，它在步驟 2 提出的提案也要等你確認。
 
-1. 找到那次合併。在資料庫資料夾裡執行 `git grep -l -E --all-match -e '^op: merge' -e '^(from:|  -) "?<a>"?$' -- records`，會列出可能是它的紀錄，寫成 `records/…/<id>.md`（`<id>` 是檔名去掉 `.md`）；`slug:` 是 `<b>`、`from:` 底下是 `<a>` 的，就是合併的紀錄。兩台機器在同步前各自合併過同一組時，會留下兩筆紀錄，每一筆都要移除：每一筆各做一次步驟 2 或 3。
+下面的 `pages/` 是主題頁的資料夾；`topictree settings` 的 Folders 表格若列出別的資料夾，就用那一個。
+
+1. 找到那次合併。在資料庫資料夾裡執行 `git grep -l -E --all-match -e '^op: merge' -e '^(from:|  -) "?<a>"?$'`，會列出可能是它的檔案的路徑（`<id>` 是檔名去掉 `.md`）；`slug:` 是 `<b>`、`from:` 底下是 `<a>` 的，就是合併的紀錄。兩台機器在同步前各自合併過同一組時，會留下兩筆紀錄，每一筆都要移除：每一筆各做一次步驟 2 或 3。
 2. 資料庫的 `topictree.yaml` 有 `remove_records: true` 時，執行 `topictree repair <id> --remove </dev/null`。看清楚提案：只移除一個檔案，有 `op: merge`，`from:` 底下是 `<a>`。然後原樣執行它印出的 `topictree confirm …` 指令。
-3. 沒有這個設定時，`repair` 會拒絕，移除要靠你自己的 commit：`git rm records/<那筆紀錄的路徑>`，再 `git commit -m 'Take back the merge of <a> into <b>'`，再 `topictree sync`。你的 git e-mail 必須是資料庫 `owners:` 裡的一個；用別的 e-mail，hook 會拒絕這個 commit，所以改正 e-mail 即可。
+3. 沒有這個設定時，`repair` 會拒絕，移除要靠你自己的 commit：`git rm <步驟 1 列出的路徑>`，再 `git commit -m 'Take back the merge of <a> into <b>'`，再 `topictree sync`。你的 git e-mail 必須是資料庫 `owners:` 裡的一個；用別的 e-mail，hook 會拒絕這個 commit，所以改正 e-mail 即可。
 4. 確認：`topictree topic list` 看得到 `<a>` 和 `<b>`，各自一行。如果沒有，還有別的合併紀錄：同一組的（`<a>` 旁顯示 `[was: <b>]` 時，是反方向合併的，步驟 1 改搜尋 `<b>`），或 `<a>` 併入另一個主題的（清單會在那個主題旁顯示 `[was: <a>]`）。照步驟 1 找出來，也移除。
 5. 合併搬走的頁面，現在在 `<b>` 的名稱下。`<b>` 原本沒有頁面時，把它放回去：`mv pages/<b>.md pages/<a>.md`，再 `topictree checkin pages/<b>.md pages/<a>.md --why '<why>'`，再執行它印出的 `topictree confirm …`。不要用 `git mv`。兩者原本都有頁面，而 `<a>` 的在合併之前已併入 `<b>` 的時，`<a>` 就沒有頁面：它的內容在 `git log -p -- pages/<a>.md` 裡，或重新寫。
 6. 之後歸在 `<b>`、但屬於 `<a>` 的東西要搬回去：筆記或決定用 `topictree refile <id> --topic <a> <<'EOF'`，接著原因與 `EOF`；任務用 `topictree update <task> --topic <a> </dev/null`。

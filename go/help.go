@@ -495,7 +495,7 @@ var helpTable = []helpEntry{
 		Options: []helpOption{
 			{Name: "--check", Explain: "Only say whether a newer release is out. Nothing is downloaded or written."},
 			{Name: "--version", Value: "<X.Y.Z>", Explain: "Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first)."},
-			{Name: "--force", Explain: "Go on past the before-upgrade checks; what they found is still printed. A rollback does not go on past a config file that cannot be read, which it backs up first."},
+			{Name: "--force", Explain: "Go on past the before-upgrade checks; what they found is still printed. A rollback, or an upgrade with --backup, does not go on past a config file that cannot be read, which it backs up first."},
 			{Name: "--backup", Explain: "Back up this machine's TopicTree files first, as topictree backup does."},
 		},
 		Notes: []string{
@@ -505,7 +505,7 @@ var helpTable = []helpEntry{
 			"An older --version is a rollback: a backup is made first, the skills topictree wrote in Claude Code are removed so that the older version writes its own, and for 0.13.x the config file is first written in that version's format (the file as it was is kept in backups/config-before-downgrade).",
 			"Nothing checks for releases on its own: the network is used only when upgrade runs.",
 		},
-		Examples: []string{"topictree upgrade --check", "topictree upgrade --version 0.14.1 --backup"},
+		Examples: []string{"topictree upgrade --check", "topictree upgrade --version 0.15.0 --backup"},
 	},
 	{
 		Forms: []string{"setup claude [--check | --skills]"}, Group: helpSetup, Exit: exitSetup,

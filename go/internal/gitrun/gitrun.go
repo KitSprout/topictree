@@ -34,7 +34,8 @@ var Observe func(args []string, d time.Duration, exit int, stderr string)
 // Run runs git in the current folder, with prefix before args unless args
 // start with -C (in a worktree, through its git folder) and env added to git's
 // environment (TopicTree's identity on the commits it makes, a temporary
-// index). Every call runs with core.fsmonitor off. timeout 0 means none.
+// index). Every call runs with core.fsmonitor off and untracked files shown.
+// timeout 0 means none.
 func Run(prefix []string, timeout time.Duration, stdin []byte, env []string, args ...string) (stdout, stderr string, err error) {
 	ctx := context.Background()
 	if timeout > 0 {
@@ -45,8 +46,12 @@ func Run(prefix []string, timeout time.Duration, stdin []byte, env []string, arg
 	if len(prefix) > 0 && (len(args) == 0 || args[0] != "-C") {
 		args = append(append([]string{}, prefix...), args...)
 	}
-	// -c comes before -C; no program of core.fsmonitor runs in any call.
-	args = append([]string{"-c", "core.fsmonitor=false"}, args...)
+	// -c comes before -C; no program of core.fsmonitor runs in any call, and a
+	// user's status.showUntrackedFiles=no does not hide a file from a status or from
+	// git's own check in worktree remove. A call that names --untracked-files keeps
+	// its own. The setting goes by -c, not by GIT_CONFIG_COUNT, which would replace
+	// the settings a caller gives git that way.
+	args = append([]string{"-c", "core.fsmonitor=false", "-c", "status.showUntrackedFiles=normal"}, args...)
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "LC_ALL=C", "LANGUAGE=C"), env...)
 	cmd.WaitDelay = 5 * time.Second

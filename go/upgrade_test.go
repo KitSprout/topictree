@@ -131,11 +131,13 @@ type fakeRelease struct {
 	latest    string
 	assets    map[string][]byte // by version
 	downloads int               // program files served
+	requests  int               // every request, the release's own pages included
 }
 
 func (r *fakeRelease) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.requests++
 	asset, _ := upgrade.AssetName(runtime.GOOS, runtime.GOARCH)
 	p := strings.TrimPrefix(q.URL.Path, "/rel")
 	if p == "/latest" {
@@ -167,6 +169,12 @@ func (r *fakeRelease) setLatest(ver string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.latest = ver
+}
+
+func (r *fakeRelease) asked() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.requests
 }
 
 func (r *fakeRelease) served() int {
@@ -2022,7 +2030,7 @@ func TestUpgradeRollbackConfigUnreadableOffersNoForce(t *testing.T) {
 		b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.13.9")
 		unreadable(t)
 		out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
-		if code != 1 || !strings.HasSuffix(out, "\n"+rollbackEnd) || strings.Contains(out, "upgrade past the checks") {
+		if code != 1 || !strings.HasSuffix(out, "\n"+rollbackEnd) || strings.Contains(out, "go past the checks") {
 			t.Errorf("upgrade gave %d %q", code, out)
 		}
 		b.unchanged(t)
@@ -2031,7 +2039,7 @@ func TestUpgradeRollbackConfigUnreadableOffersNoForce(t *testing.T) {
 		newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
 		unreadable(t)
 		out, _, code, _ := upgradeCall(t, "upgrade")
-		if code != 1 || !strings.HasSuffix(out, "\nSettle it and run topictree upgrade again, or run topictree upgrade --force to upgrade past the checks. The program is unchanged.") {
+		if code != 1 || !strings.HasSuffix(out, "\nSettle it and run topictree upgrade again, or run topictree upgrade --force to go past the checks. The program is unchanged.") {
 			t.Errorf("upgrade gave %d %q", code, out)
 		}
 	})
@@ -2058,7 +2066,7 @@ func TestUpgradeRollbackWaitingWorkOffersForce(t *testing.T) {
 	gitIn(t, ahead, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "two")
 	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
 	if code != 1 || !strings.HasPrefix(out, "the before-upgrade checks found work in progress, so nothing is upgraded:\n") ||
-		!strings.HasSuffix(out, "\nSettle it and run topictree upgrade again, or run topictree upgrade --force to upgrade past the checks. The program is unchanged.") ||
+		!strings.HasSuffix(out, "\nSettle it and run topictree upgrade --version 0.13.9 again, or run topictree upgrade --version 0.13.9 --force to go past the checks. The program is unchanged.") ||
 		strings.Contains(out, "does not pass this for a rollback") {
 		t.Errorf("rollback gave %d %q", code, out)
 	}

@@ -9,9 +9,9 @@ for d in $PATH; do
 	[ -x "$d/git" ] && { real="$d/git"; break; }
 done
 unset IFS
-# topictree calls git with -c core.fsmonitor=false first: the subcommand is $3
+# topictree calls git with two -c settings first: the subcommand is $5
 sub=$1
-[ "$1" = -c ] && sub=$3
+[ "$1" = -c ] && sub=$5
 [ "$sub" = hash-object ] || exec "$real" "$@"
 out=$("$real" "$@") || exit $?
 gd=$("$real" rev-parse --absolute-git-dir 2>/dev/null)

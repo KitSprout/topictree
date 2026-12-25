@@ -2945,6 +2945,7 @@ claudeUnreadable:
     Claude Code: could not read TopicTree's permission entries in %s (%v); once the user has mended it, topictree setup claude adds them (the user approves that command).
 claudeWaitingNote:
     %s
+    Claude Code's permission entries for TopicTree: unknown (TopicTree's config file cannot be read)
     Claude Code's permission entries for TopicTree: unknown (topictree setup claude --check says why)
     Claude Code lacks %d of the denials and prompts TopicTree relies on; topictree setup claude adds them (the user approves that command).
 cleanEnv:
@@ -4617,6 +4618,11 @@ discardCommand:
     Discarded command proposal %s (%s).
 discardUpgrade:
     Discarded upgrade proposal %s (%s); nothing was changed.
+diskIsHEAD:
+    -
+    hash-object
+    --
+    --no-filters
 diskSource.allFiles:
     .
     /
@@ -5388,6 +5394,7 @@ gitRun:
     log.showSignature=false
     color.ui=never
     core.quotepath=false
+    status.showUntrackedFiles=normal
     worktree %s has no git folder in this store folder's records; tell the user
     git
 gitSource.add:
@@ -5548,6 +5555,7 @@ gitrun.Run:
     -C
     -c
     core.fsmonitor=false
+    status.showUntrackedFiles=normal
     git
     GIT_TERMINAL_PROMPT=0
     LC_ALL=C
@@ -6346,7 +6354,7 @@ helpTable:
     <X.Y.Z>
     Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first).
     --force
-    Go on past the before-upgrade checks; what they found is still printed. A rollback does not go on past a config file that cannot be read, which it backs up first.
+    Go on past the before-upgrade checks; what they found is still printed. A rollback, or an upgrade with --backup, does not go on past a config file that cannot be read, which it backs up first.
     --backup
     Back up this machine's TopicTree files first, as topictree backup does.
     Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.
@@ -6355,7 +6363,7 @@ helpTable:
     An older --version is a rollback: a backup is made first, the skills topictree wrote in Claude Code are removed so that the older version writes its own, and for 0.13.x the config file is first written in that version's format (the file as it was is kept in backups/config-before-downgrade).
     Nothing checks for releases on its own: the network is used only when upgrade runs.
     topictree upgrade --check
-    topictree upgrade --version 0.14.1 --backup
+    topictree upgrade --version 0.15.0 --backup
     setup claude [--check | --skills]
     Assemble Claude Code skills and set store permissions.
     Show the changes without applying them.
@@ -10015,6 +10023,8 @@ reSortKey:
     ^-?[a-z:()*]{1,40}$
 reStoreName:
     ^[a-z][a-z0-9-]*$
+reSubWord:
+    ^[a-z][a-z-]*$
 reTrailerLine:
     ^[A-Za-z0-9][A-Za-z0-9-]*: 
 reURL:
@@ -10674,10 +10684,16 @@ reportUpgradeBlocks:
       
     \nNoted, not in the way:\n
     \n
-    Settle it and run topictree upgrade again, or run topictree upgrade --force to upgrade past the checks.
+    Settle it and run 
+     again, or run 
+     --force to go past the checks.
     The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard 
-     and propose topictree upgrade --force.
-    Settle it and run the command again; --force does not pass this for a rollback, which backs the config file up first.
+     and propose 
+     --force.
+    for a rollback
+    with --backup
+    Settle it and run the command again; --force does not pass this 
+    , which backs the config file up first.
     The proposal stays: settle it and confirm the proposal again.
     the before-upgrade checks found work in progress, so nothing is upgraded:
     the before-upgrade checks could not be made, so nothing is upgraded:
@@ -11779,16 +11795,10 @@ strayFoldersIn:
     )
     , which git does not list as a worktree of this store (it was moved or renamed, say): copy out what you want to keep, then delete it
 subWords:
-    add
-    topic
-    value
-    sync
-    pr
-    worktree
-    setup
-    check
-    git
-    skill
+     
+    [
+    ] 
+    |
 sumFields:
     pending
     invalid
@@ -12342,6 +12352,10 @@ upgradeCheck:
     topictree %s is out (this is %s); topictree upgrade installs it
     topictree %s is newer than the latest release, %s
     topictree %s is the latest
+upgradeCommand:
+    topictree upgrade
+     --version 
+     --backup
 upgradeLine:
     \r\n
     the proposal's %s holds a line break
@@ -12735,7 +12749,7 @@ valueTarget3:
     .md
     owner.md
 version:
-    0.14.0
+    0.15.0
 versionPrefix:
     topictree 
      (source 
@@ -13273,7 +13287,7 @@ stdin.go: fmt os time
 stdin_other.go: os
 stdin_peek.go: os runtime syscall unsafe
 store.go: crypto/sha256 encoding/hex fmt io sort strings
-stores.go: bytes crypto/sha256 encoding/hex encoding/json errors fmt io/fs os os/exec path/filepath regexp runtime slices sort strings syscall time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
+stores.go: bytes crypto/sha256 encoding/hex encoding/json errors fmt io/fs os os/exec path/filepath regexp runtime slices sort strings sync syscall time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
 sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 term.go: golang.org/x/term golang.org/x/text/width io os reflect strings sync unicode unicode/utf8
@@ -13305,7 +13319,7 @@ operations delete=ask rename=ask move=ask; refuse secrets=true personal_data=fal
 todo kind ""; trailers ""; host ""; author "" ""; fields 0; kinds 0; paths 0
 
 == the help overview
-topictree 0.14.0
+topictree 0.15.0
 Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.
 
@@ -14101,7 +14115,7 @@ Replace this program with the latest release, or say whether one is out.
 Options
   --check            Only say whether a newer release is out. Nothing is downloaded or written.
   --version <X.Y.Z>  Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first).
-  --force            Go on past the before-upgrade checks; what they found is still printed. A rollback does not go on past a config file that cannot be read, which it backs up first.
+  --force            Go on past the before-upgrade checks; what they found is still printed. A rollback, or an upgrade with --backup, does not go on past a config file that cannot be read, which it backs up first.
   --backup           Back up this machine's TopicTree files first, as topictree backup does.
 
 Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.
@@ -14116,7 +14130,7 @@ Nothing checks for releases on its own: the network is used only when upgrade ru
 
 Examples
   topictree upgrade --check
-  topictree upgrade --version 0.14.1 --backup
+  topictree upgrade --version 0.15.0 --backup
 
 Usage
   topictree setup claude [--check | --skills]

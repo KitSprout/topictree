@@ -1,0 +1,18 @@
+scenario_seed
+
+echo "== S1 a new file in a worktree, git hiding untracked files"
+git init -q --bare -b main "$W/c1.git"
+g seed push -q "$W/c1.git" main main:dev
+t W1 init --host vv --remote "$W/c1.git" --branch dev
+must git config --global status.showUntrackedFiles no
+t W1 worktree add w2
+must mkdir -p "$W/W1.worktrees/w2/pages"
+must scenario_write "$W/W1.worktrees/w2/pages/only.md" '# Only here\n'
+t W1 worktree list
+has "uncommitted changes" && ok "S1a worktree list counts the new file" || no "S1a"
+t W1 git -w w2 status --short
+has "?? pages/" && ok "S1b topictree git status shows the new file" || no "S1b"
+t W1 worktree remove w2
+r=$RC
+has "has uncommitted changes" && [ "$r" = 1 ] && [ -f "$W/W1.worktrees/w2/pages/only.md" ] &&
+	ok "S1c worktree remove stops and leaves the file" || no "S1c ($r)"

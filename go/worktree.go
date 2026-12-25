@@ -405,7 +405,9 @@ func worktreeList() {
 			state = append(state, "folder missing")
 		} else if w.gitdir == "" {
 			state = append(state, "no git folder in the records")
-		} else if out, _ := w.git("status", "--porcelain"); out != "" {
+		} else if out, why := readGit(unopened, append(w.gitDirArgs(), "status", "--porcelain")...); why != "" {
+			state = append(state, "uncommitted changes: unknown ("+why+")")
+		} else if out != "" {
 			state = append(state, "uncommitted changes")
 		}
 		if w.branch == "" {

@@ -1,6 +1,6 @@
 # Skill triggering evaluation
 
-Checks whether a fresh Claude Code session loads the assembled `topictree` skill for requests that should load it, and leaves it for near misses. Run it by hand before a release and after a change to the skill's description. It is not part of CI: it needs a logged-in `claude` and `jq`, and costs model usage.
+Checks whether a fresh Claude Code session loads the assembled `topictree` skill for requests that should load it, and leaves it for near misses. Run it by hand after a change to the skill's description. It is not part of CI: it needs a logged-in `claude` and `jq`, and costs model usage.
 
 ```
 sh tests/skill-eval/run.sh <topictree binary> [runs]
