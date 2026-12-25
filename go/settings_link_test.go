@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -660,4 +661,73 @@ func TestLinkedSettingsFailedWriteLeavesNoBackup(t *testing.T) {
 	if b := m.backups(); len(b) != 0 {
 		t.Errorf("deinit left backups: %v", b)
 	}
+}
+
+// appendOnly flags a folder so that files can be made in it and none renamed
+// or removed, for the test only, and takes the flag off before the temporary
+// folder is removed. It skips where the flag cannot be set.
+func appendOnly(t *testing.T, dir string) {
+	t.Helper()
+	if _, err := exec.LookPath("chflags"); err != nil {
+		t.Skip("no chflags here: a folder that takes files and gives none back cannot be made")
+	}
+	t.Cleanup(func() { _ = exec.Command("chflags", "nouappnd", dir).Run() })
+	if out, err := exec.Command("chflags", "uappnd", dir).CombinedOutput(); err != nil {
+		t.Skip("chflags uappnd cannot be set here:", err, string(out))
+	}
+}
+
+// A failed write whose backup cannot be removed names the backup: it is the
+// only copy of the file as it was that the message can point at.
+func TestLinkedSettingsFailedWriteNamesABackupThatStays(t *testing.T) {
+	skipNoModes(t)
+	setup := func(t *testing.T) *linkMachine {
+		m := newLinkMachine(t)
+		real := filepath.Join(m.dot, "settings.json")
+		m.write(real, linkedSettings)
+		m.link(filepath.Join("..", "dot", "settings.json"), m.settings)
+		return m
+	}
+	lock := func(t *testing.T, m *linkMachine) {
+		t.Helper()
+		t.Cleanup(func() { _ = os.Chmod(m.dot, 0o755) })
+		if err := os.Chmod(m.dot, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		appendOnly(t, filepath.Dir(m.settings))
+	}
+	check := func(t *testing.T, m *linkMachine, out string, code int, what string) {
+		t.Helper()
+		b := m.backups()
+		if code == 0 || len(b) != 1 {
+			t.Fatalf("%s (exit %d) left %v:\n%s", what, code, b, out)
+		}
+		if !strings.Contains(out, "The file before is kept at "+b[0]) {
+			t.Errorf("%s does not name the backup %s that stays:\n%s", what, b[0], out)
+		}
+	}
+	t.Run("setup claude", func(t *testing.T) {
+		m := setup(t)
+		lock(t, m)
+		out, code := m.run2("setup", "claude")
+		check(t, m, out, code, "setup claude")
+	})
+	t.Run("deinit", func(t *testing.T) {
+		m := setup(t)
+		if out, code := m.run2("setup", "claude"); code != 0 {
+			t.Fatalf("setup claude (exit %d):\n%s", code, out)
+		}
+		for _, b := range m.backups() {
+			_ = os.Remove(b)
+		}
+		lock(t, m)
+		out, code := m.run2("deinit", "--store", "main")
+		if !strings.Contains(out, "could not take the store's permission entries out of") {
+			t.Fatalf("deinit (exit %d) did not say the entries stay:\n%s", code, out)
+		}
+		b := m.backups()
+		if len(b) != 1 || !strings.Contains(out, "The file before is kept at "+b[0]) {
+			t.Errorf("deinit does not name the backup that stays, %v:\n%s", b, out)
+		}
+	})
 }

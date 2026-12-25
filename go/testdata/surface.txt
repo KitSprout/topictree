@@ -820,13 +820,19 @@ State.leaveBlockers:
     changes that cannot be looked at (
     uncommitted changes in the store folder
     pull-request branches that cannot be read (
-    branches that cannot be read (
     ignoring broken ref
-    ignoring ref with broken name
     for-each-ref
+    refs/stash
+    a git stash that cannot be read (
+    stash
+    list
+    %d git stash(es) (git -C %s stash list shows them; the user applies each, checks it in and then drops it, or drops it at once)
+    \n
+    a git stash that cannot be read (git stash list does not show it)
+    branches that cannot be read (
+    ignoring ref with broken name
     --format=%(refname:short)
     refs/heads/
-    \n
     --not
     --remotes
     branch 
@@ -1523,11 +1529,6 @@ State.storeFolders:
     3
     record
     page
-State.strayWorktreeFolders:
-    the folder 
-    , which cannot be read (
-    )
-    , which git does not list as a worktree of this store (it was moved or renamed, say): copy out what you want to keep, then delete it
 State.sweepScratches:
     .lock
 State.switchAutoSync:
@@ -3131,8 +3132,8 @@ cmdDeinit:
     It was the primary store: a command that names no store is refused until another is made the primary (topictree init --store <name> --host <its host name> --primary).
     Removed the command %s (%s).
     Left for the user to do by hand:
-      delete the store folder %s, and %s.worktrees and %s.key where they are there;
-      the store folder %s is gone already; delete %s.worktrees and %s.key where they are there;
+      look first at what was not looked at: files git ignores, files put in %s.worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C %s worktree list marks it prunable or locked, until git clears its record away; git -C %s fsck then names them as dangling commits); topictree no longer uses %s, %s.worktrees and %s.key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;
+      no store folder topictree set up is at %s, so nothing there or in %s.worktrees was looked at: copy out what you want to keep, then delete what is left of the store there, and %s.key where it is there;
       on GitHub, remove the store folder's deploy key from the repository's settings, if it has one;
       %d pull-request branch(es) wait for the user's merge on the host: merge or close each request there.
       a pull request it made that waits on the host is merged or closed there.
@@ -6230,8 +6231,8 @@ helpTable:
     Remove a store's setup from this machine.
     --store
     Name the store to take off. The default is the primary or only store.
-    Refused while the store folder holds work the remote lacks.
-    Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or <store folder>.worktrees holds a folder git does not list as a worktree. The message names each and the way out.
+    Refused while the store folder holds work the remote lacks, a git stash among it.
+    Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or a folder git does not list as a worktree is in <store folder>.worktrees or a folder in it that holds a worktree. The message names each and the way out.
     Removes the store from the config file, its short command, skill and permission entries, and any shared setup if this is the last store. Prints what to delete by hand.
     topictree deinit
     topictree deinit --store garden
@@ -7142,7 +7143,7 @@ leakLines:
 leakProcedure:
      See the Procedures section of the store's README. Tell the user.
 leaveRefusal:
-    topictree status and topictree worktree list show them: push, confirm or discard, redo and drop, or check in each first.
+    topictree status and topictree worktree list show all but a stash: push, confirm or discard, redo and drop, or check in each first.
     Make each readable, or copy out what you want to keep from the store folder and from 
     .worktrees and move the store folder aside; then run topictree deinit again. Nothing changed.
      is not taken off this machine yet: 
@@ -11660,6 +11661,11 @@ storedPlaces:
 storesLine:
      (primary)
     store: %s; the other stores on this machine: %s (a command names one with --store <name> after its word)
+strayFoldersIn:
+    the folder 
+    , which cannot be read (
+    )
+    , which git does not list as a worktree of this store (it was moved or renamed, say): copy out what you want to keep, then delete it
 subWords:
     add
     topic
@@ -13882,9 +13888,9 @@ Remove a store's setup from this machine.
 Options
   --store <name>  Name the store to take off. The default is the primary or only store.
 
-Refused while the store folder holds work the remote lacks.
+Refused while the store folder holds work the remote lacks, a git stash among it.
 
-Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or <store folder>.worktrees holds a folder git does not list as a worktree. The message names each and the way out.
+Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or a folder git does not list as a worktree is in <store folder>.worktrees or a folder in it that holds a worktree. The message names each and the way out.
 
 Removes the store from the config file, its short command, skill and permission entries, and any shared setup if this is the last store. Prints what to delete by hand.
 

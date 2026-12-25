@@ -1,0 +1,2 @@
+# a format-3 store whose records and pages folders have a space, and which refuses personal data
+printf 'format: 3\nowners: [owner@example.com]\ntimezone: Asia/Taipei\nrefuse:\n  personal_data: true\npaths:\n  my records/: {kind: record}\n  my pages/: {kind: page}\n  lists/: {kind: list}\n  tasks/: {kind: task}\n' >"$1/topictree.yaml"

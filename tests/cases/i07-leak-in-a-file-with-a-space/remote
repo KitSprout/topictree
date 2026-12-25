@@ -1,0 +1,5 @@
+git -C "$1" pull -q "$2" dev &&
+	git -C "$1" mv Guides/howto.md "Guides/how to.md" &&
+	printf "\nOr write to vendor.person@example.com.\n" >>"$1/Guides/how to.md" &&
+	git -C "$1" -c user.name=other -c user.email=other@example.invalid commit -q -a -m 'the guide, by hand' &&
+	git -C "$1" push -q "$2" dev
