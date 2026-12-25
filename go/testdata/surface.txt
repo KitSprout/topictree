@@ -4619,9 +4619,10 @@ discardCommand:
 discardUpgrade:
     Discarded upgrade proposal %s (%s); nothing was changed.
 diskIsHEAD:
+    -
     hash-object
     --
-    -
+    --no-filters
 diskSource.allFiles:
     .
     /

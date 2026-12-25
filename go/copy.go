@@ -507,11 +507,21 @@ func inHEAD(path string) bool { return gitOK("cat-file", "-e", "HEAD:"+path) }
 // blob; a file HEAD lacks, or a hash git cannot give, is not. Status alone does
 // not tell: it can hide an edit to a path whose index entry carries the flag
 // skip-worktree or assume-unchanged, and a move that then fails would put
-// HEAD's version back over the edit.
+// HEAD's version back over the edit. The bytes as they are count too: git leaves
+// CRLF alone in a blob that holds it, under a text attribute, where status is
+// clean and the hash with conversions differs; bytes equal to HEAD's cannot be
+// lost.
 func diskIsHEAD(path string) bool {
 	in := headName(path)
-	h, err := git("hash-object", "--", path)
-	return in != "-" && err == nil && h == in
+	if in == "-" {
+		return false
+	}
+	for _, args := range [][]string{{"hash-object", "--", path}, {"hash-object", "--no-filters", "--", path}} {
+		if h, err := git(args...); err == nil && h == in {
+			return true
+		}
+	}
+	return false
 }
 
 // inIndex: does the index hold an entry at this path? A generated write's new

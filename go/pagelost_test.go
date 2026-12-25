@@ -133,7 +133,6 @@ func TestTopicMoveRefusesAnEditStatusHides(t *testing.T) {
 				if b, err := os.ReadFile(page); err != nil || string(b) != edited {
 					t.Errorf("the page is %q, %v; want the edit kept", b, err)
 				}
-				m.git("-C", dir, "update-index", "--no-"+strings.TrimPrefix(flag, "--"), "pages/aaa.md")
 				if out, errOut, code := m.run("", nil, "checkin", "pages/aaa.md", "--why", "the edit"); code != 0 {
 					t.Fatalf("checkin gave %d:\n%s%s", code, out, errOut)
 				}
@@ -213,6 +212,71 @@ func TestTopicRenameRefusesWhenGitCannotSayAboutThePage(t *testing.T) {
 		t.Errorf("rename gave %d:\n%s%s", code, out, errOut)
 	}
 	if b, err := os.ReadFile(page); err != nil || string(b) != string(before) {
+		t.Errorf("the page is %q, %v", b, err)
+	}
+}
+
+// crlfPageMachine is a store with the template's .gitattributes (text=auto) and
+// a topic page committed with CRLF bytes, which git keeps as they are.
+func crlfPageMachine(t *testing.T) (*usageMachine, string, string) {
+	t.Helper()
+	m := newUsageMachine(t)
+	dir := m.store("main", map[string]string{
+		"topictree.yaml": "format: 3\nowners: [owner@example.com]\nname: main\npaths:\n  'records/': {kind: record}\n  'lists/': {kind: list}\n  'pages/': {kind: page}\n",
+		".gitattributes": "* text=auto eol=lf\n",
+	})
+	for _, n := range []string{"aaa", "bbb"} {
+		if _, errOut, code := m.run("About "+n+".\n", nil, "topic", "add", n, "--under", "home"); code != 0 {
+			t.Fatalf("topic add %s gave %d: %s", n, code, errOut)
+		}
+	}
+	page := filepath.Join(dir, "pages", "aaa.md")
+	putUsageFile(t, page, "# Aaa\r\n\r\nChecked in with CRLF.\r\n")
+	blob := strings.TrimSpace(m.gitOut("-C", dir, "hash-object", "-w", "--no-filters", "pages/aaa.md"))
+	m.git("-C", dir, "update-index", "--add", "--cacheinfo", "100644,"+blob+",pages/aaa.md")
+	m.git("-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--no-verify", "-m", "a page with CRLF")
+	return m, dir, page
+}
+
+// A page that HEAD holds with CRLF under a text=auto attribute is HEAD's: git's
+// status is clean, only the hash with conversions differs, and the bytes equal
+// to HEAD's cannot be lost. Rename and merge go through, with the page's text.
+func TestTopicMoveKeepsACRLFPageUnderTextAuto(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		to   string
+	}{
+		{"rename", []string{"topic", "rename", "aaa", "ccc"}, "ccc"},
+		{"merge", []string{"topic", "merge", "aaa", "bbb"}, "bbb"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, dir, page := crlfPageMachine(t)
+			if out, errOut, code := m.run("", nil, tc.args...); code != 0 {
+				t.Fatalf("%s gave %d:\n%s%s", tc.name, code, out, errOut)
+			}
+			b, err := os.ReadFile(filepath.Join(dir, "pages", tc.to+".md"))
+			if err != nil || !strings.Contains(string(b), "Checked in with CRLF.") {
+				t.Errorf("pages/%s.md: %q, %v", tc.to, b, err)
+			}
+			if _, err := os.Stat(page); err == nil {
+				t.Errorf("pages/aaa.md is still there")
+			}
+		})
+	}
+}
+
+// An edit that an index flag hides on such a page still stops the move.
+func TestTopicMoveRefusesAnEditStatusHidesOnACRLFPage(t *testing.T) {
+	m, dir, page := crlfPageMachine(t)
+	m.git("-C", dir, "update-index", "--skip-worktree", "pages/aaa.md")
+	const edited = "# Aaa\r\n\r\nChecked in with CRLF.\r\nAn edit.\r\n"
+	putUsageFile(t, page, edited)
+	out, errOut, code := m.run("", nil, "topic", "rename", "aaa", "ccc")
+	if code != 1 || !strings.Contains(errOut, "has changes not checked in") {
+		t.Errorf("gave %d:\n%s%s", code, out, errOut)
+	}
+	if b, err := os.ReadFile(page); err != nil || string(b) != edited {
 		t.Errorf("the page is %q, %v", b, err)
 	}
 }
