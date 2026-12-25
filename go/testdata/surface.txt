@@ -10017,6 +10017,8 @@ reSortKey:
     ^-?[a-z:()*]{1,40}$
 reStoreName:
     ^[a-z][a-z0-9-]*$
+reSubWord:
+    ^[a-z][a-z-]*$
 reTrailerLine:
     ^[A-Za-z0-9][A-Za-z0-9-]*: 
 reURL:
@@ -11781,16 +11783,10 @@ strayFoldersIn:
     )
     , which git does not list as a worktree of this store (it was moved or renamed, say): copy out what you want to keep, then delete it
 subWords:
-    add
-    topic
-    value
-    sync
-    pr
-    worktree
-    setup
-    check
-    git
-    skill
+     
+    [
+    ] 
+    |
 sumFields:
     pending
     invalid
@@ -13275,7 +13271,7 @@ stdin.go: fmt os time
 stdin_other.go: os
 stdin_peek.go: os runtime syscall unsafe
 store.go: crypto/sha256 encoding/hex fmt io sort strings
-stores.go: bytes crypto/sha256 encoding/hex encoding/json errors fmt io/fs os os/exec path/filepath regexp runtime slices sort strings syscall time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
+stores.go: bytes crypto/sha256 encoding/hex encoding/json errors fmt io/fs os os/exec path/filepath regexp runtime slices sort strings sync syscall time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
 sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 term.go: golang.org/x/term golang.org/x/text/width io os reflect strings sync unicode unicode/utf8

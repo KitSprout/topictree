@@ -2,10 +2,15 @@ package main
 
 import (
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -730,5 +735,82 @@ func TestStoreFromNamesTheOldKey(t *testing.T) {
 		if got := chooseStore().from; got != tc.want {
 			t.Errorf("%s: from = %q, want %q", tc.name, got, tc.want)
 		}
+	}
+}
+
+// A printed command keeps --store after its command word, or after the next
+// word only when the help's forms take that word (a sub-command or a kind);
+// any other word belongs to the sentence around the command.
+func TestStoreCmdsLeavesTheSentenceItsWords(t *testing.T) {
+	defer func(s string) { printStore = s }(printStore)
+	printStore = "shop"
+	for in, want := range map[string]string{
+		"topictree sync pushes it.":                          "topictree sync --store shop pushes it.",
+		"topictree check lists them.":                        "topictree check --store shop lists them.",
+		"topictree add does not make its pages":              "topictree add --store shop does not make its pages",
+		"topictree add recipe":                               "topictree add --store shop recipe",
+		"topictree add incident --topic <t>":                 "topictree add --store shop incident --topic <t>",
+		"topictree add note --topic <t>":                     "topictree add note --store shop --topic <t>",
+		"topictree sync off":                                 "topictree sync off --store shop",
+		"topictree topic update <a> --add-related <b>":       "topictree topic update --store shop <a> --add-related <b>",
+		"topictree topic rename a b":                         "topictree topic rename --store shop a b",
+		"topictree value add area x":                         "topictree value add --store shop area x",
+		"run topictree sync, then topictree check file <p>.": "run topictree sync --store shop, then topictree check file --store shop <p>.",
+		"topictree sync --store home pushes it":              "topictree sync --store home pushes it",
+	} {
+		if got := storeCmds(in); got != want {
+			t.Errorf("%q\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
+
+// Every text of the program that names a command goes through storeCmds when
+// it is printed; none may take --store after a word the help gives its command
+// no form for, which would print "topictree add does --store shop not ...".
+func TestStoreCmdsPutsTheOptionAfterAWordOfTheHelpOnly(t *testing.T) {
+	defer func(s string) { printStore = s }(printStore)
+	printStore = "shop"
+	words := map[string]map[string]bool{} // command -> every bare word its forms hold
+	for _, e := range helpTable {
+		for _, form := range e.Forms {
+			f := strings.FieldsFunc(form, func(r rune) bool { return r == ' ' || r == '|' || r == '[' || r == ']' })
+			if len(f) == 0 {
+				continue
+			}
+			if words[f[0]] == nil {
+				words[f[0]] = map[string]bool{}
+			}
+			for _, w := range f[1:] {
+				words[f[0]][w] = true
+			}
+		}
+	}
+	placed := regexp.MustCompile(`topictree ([a-z][a-z-]*) ([a-z][a-z-]*) --store shop`)
+	n := 0
+	for _, src := range goSources(t) {
+		file, err := parser.ParseFile(token.NewFileSet(), src, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(file, func(node ast.Node) bool {
+			lit, ok := node.(*ast.BasicLit)
+			if !ok || lit.Kind != token.STRING {
+				return true
+			}
+			s, err := strconv.Unquote(lit.Value)
+			if err != nil || !strings.Contains(s, "topictree ") {
+				return true
+			}
+			for _, m := range placed.FindAllStringSubmatch(storeCmds(s), -1) {
+				n++
+				if !words[m[1]][m[2]] {
+					t.Errorf("%s: --store lands after %q, which is no word of %q in the help:\n%s", src, m[2], m[1], storeCmds(s))
+				}
+			}
+			return true
+		})
+	}
+	if n == 0 {
+		t.Error("no text of the program holds a sub-command to check")
 	}
 }

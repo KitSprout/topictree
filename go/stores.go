@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"topictree/internal/atomicfile"
@@ -296,9 +297,37 @@ var storeCommands = map[string]bool{
 	"deinit": true, "skill": true, "commands": true,
 }
 
-// subWords are the commands whose next word, a sub-command or a kind, a
-// printed command keeps before --store.
-var subWords = map[string]bool{"add": true, "topic": true, "value": true, "sync": true, "pr": true, "worktree": true, "setup": true, "check": true, "git": true, "skill": true}
+// subWords are the words each command's forms in help take next, which a
+// printed command keeps before --store. Any other word after a command belongs
+// to the sentence around it ("topictree sync pushes it").
+var subWords = sync.OnceValue(func() map[string]map[string]bool {
+	words := map[string]map[string]bool{}
+	for _, e := range helpTable {
+		for _, form := range e.Forms {
+			cmd, rest, _ := strings.Cut(form, " ")
+			for strings.HasPrefix(rest, "[") {
+				_, after, ok := strings.Cut(rest, "] ")
+				if !ok {
+					break
+				}
+				rest = after
+			}
+			next, _, _ := strings.Cut(rest, " ")
+			for _, w := range strings.Split(next, "|") {
+				if !reSubWord.MatchString(w) {
+					continue
+				}
+				if words[cmd] == nil {
+					words[cmd] = map[string]bool{}
+				}
+				words[cmd][w] = true
+			}
+		}
+	}
+	return words
+})
+
+var reSubWord = regexp.MustCompile("^[a-z][a-z-]*$")
 
 var rePrinted = regexp.MustCompile("(^|[\\s'\"`(])topictree ([a-z][a-z-]*)( [a-z][a-z-]*)?")
 
@@ -327,8 +356,8 @@ func storeCmds(format string) string {
 			continue
 		}
 		at := m[5] // after the command word
-		if subWords[cmd] && next != "" {
-			at = m[7] // after its sub-command or kind
+		if next != "" && subWords()[cmd][next[1:]] {
+			at = m[7] // after its sub-command or built-in kind
 		}
 		b.WriteString(format[last:at])
 		b.WriteString(" " + storeOpt + " " + printStore)
