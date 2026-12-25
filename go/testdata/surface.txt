@@ -10678,9 +10678,12 @@ reportUpgradeBlocks:
       
     \nNoted, not in the way:\n
     \n
-    Settle it and run topictree upgrade again, or run topictree upgrade --force to upgrade past the checks.
+    Settle it and run 
+     again, or run 
+     --force to go past the checks.
     The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard 
-     and propose topictree upgrade --force.
+     and propose 
+     --force.
     Settle it and run the command again; --force does not pass this for a rollback, which backs the config file up first.
     The proposal stays: settle it and confirm the proposal again.
     the before-upgrade checks found work in progress, so nothing is upgraded:
@@ -12340,6 +12343,10 @@ upgradeCheck:
     topictree %s is out (this is %s); topictree upgrade installs it
     topictree %s is newer than the latest release, %s
     topictree %s is the latest
+upgradeCommand:
+    topictree upgrade
+     --version 
+     --backup
 upgradeLine:
     \r\n
     the proposal's %s holds a line break

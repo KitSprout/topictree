@@ -153,6 +153,19 @@ func lockUpgrade() func() {
 	return unlock
 }
 
+// upgradeCommand is the call as it was typed, without --force: a text that
+// says to run it again names the version and the backup asked for.
+func upgradeCommand(to string, explicit, backup bool) string {
+	c := "topictree upgrade"
+	if explicit {
+		c += " --version " + to
+	}
+	if backup {
+		c += " --backup"
+	}
+	return c
+}
+
 // proposeUpgrade keeps an assistant's or a job's upgrade as a proposal for
 // the user to confirm. It checks what the run will check first, and reads the
 // checksum the confirm holds the download to; the program file itself is not
@@ -160,7 +173,7 @@ func lockUpgrade() func() {
 func proposeUpgrade(want string, explicit, force, backup bool) int {
 	job := jobName()
 	mustUpgradeTarget()
-	reportUpgradeBlocks(upgradeBlockers(), force, "", want)
+	reportUpgradeBlocks(upgradeBlockers(), force, "", want, upgradeCommand(want, explicit, backup))
 	ctx := context.Background()
 	rel := upgradeRelease()
 	to, ok := upgradeVersion(ctx, rel, want, explicit)
@@ -205,7 +218,7 @@ func (u upgradeRun) run() int {
 	target := mustUpgradeTarget()
 	removeLeftovers(target)
 	removeFinishToken("")
-	reportUpgradeBlocks(upgradeBlockers(), u.force, u.proposal, u.to)
+	reportUpgradeBlocks(upgradeBlockers(), u.force, u.proposal, u.to, upgradeCommand(u.to, u.explicit, u.backup))
 	ctx := context.Background()
 	rel := upgradeRelease()
 	to, ok := upgradeVersion(ctx, rel, u.to, u.explicit)
