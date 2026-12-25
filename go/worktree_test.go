@@ -88,3 +88,16 @@ func TestWorktreeSeesUntrackedFilesWhenGitHidesThem(t *testing.T) {
 		t.Errorf("the file is %q, %v", b, err)
 	}
 }
+
+// A worktree folder git cannot read is not listed as unchanged: its state is
+// told as unknown, with git's reason.
+func TestWorktreeListSaysUnknownForAnUnreadableFolder(t *testing.T) {
+	skipNoModes(t)
+	m, dir := deinitMachine(t)
+	addWorktree(t, m, "w2")
+	modeZero(t, filepath.Join(dir+".worktrees", "w2"))
+	out, errOut, code := m.run("", nil, "worktree", "list")
+	if code != 0 || !strings.Contains(out, "uncommitted changes: unknown (") {
+		t.Errorf("worktree list gave %d:\n%s%s", code, out, errOut)
+	}
+}
