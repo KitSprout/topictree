@@ -1023,3 +1023,32 @@ func TestFindUnknownTopicStopsBeforeTheSyncSentence(t *testing.T) {
 		t.Errorf("find gave %d:\n%s\nwant it to hold %q", code, errOut, want)
 	}
 }
+
+// The full stop before the sync sentence is added only where nothing else
+// ends the sentence: not after a suggestion, which has its own, and not when
+// no sync sentence follows.
+func TestFindUnknownTopicAddsNoStrayStop(t *testing.T) {
+	m := newUsageMachine(t)
+	m.store("work", nil)
+	ask := func(name string) string {
+		t.Helper()
+		_, errOut, code := m.run("", nil, "find", "--topic", name)
+		if code != 1 {
+			t.Fatalf("find --topic %s gave %d: %s", name, code, errOut)
+		}
+		return errOut
+	}
+	if got := ask("nowhere"); !strings.HasSuffix(got, "lists the open topics\n") {
+		t.Errorf("sync on, no suggestion: %q", got)
+	}
+	if got := ask("homes"); !strings.HasSuffix(got, "use it if it is the same thing.\n") {
+		t.Errorf("sync on, a suggestion: %q", got)
+	}
+	if out, errOut, code := m.run("", nil, "sync", "off"); code != 0 {
+		t.Fatalf("sync off gave %d:\n%s%s", code, out, errOut)
+	}
+	got := ask("homes")
+	if !strings.Contains(got, "use it if it is the same thing. Automatic sync is off") || strings.Contains(got, "..") {
+		t.Errorf("sync off, a suggestion: %q", got)
+	}
+}

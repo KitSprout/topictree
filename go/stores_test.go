@@ -751,6 +751,8 @@ func TestStoreCmdsLeavesTheSentenceItsWords(t *testing.T) {
 		"topictree add recipe":                               "topictree add --store shop recipe",
 		"topictree add incident --topic <t>":                 "topictree add --store shop incident --topic <t>",
 		"topictree add note --topic <t>":                     "topictree add note --store shop --topic <t>",
+		"topictree git status":                               "topictree git status --store shop",
+		"topictree git -w w2 status":                         "topictree git --store shop -w w2 status",
 		"topictree sync off":                                 "topictree sync off --store shop",
 		"topictree topic update <a> --add-related <b>":       "topictree topic update --store shop <a> --add-related <b>",
 		"topictree topic rename a b":                         "topictree topic rename --store shop a b",

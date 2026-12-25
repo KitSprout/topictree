@@ -101,3 +101,18 @@ func TestWorktreeListSaysUnknownForAnUnreadableFolder(t *testing.T) {
 		t.Errorf("worktree list gave %d:\n%s%s", code, out, errOut)
 	}
 }
+
+// A folder git cannot read below the top of a worktree is told as unknown too:
+// git then warns on its standard error and still exits 0.
+func TestWorktreeListSaysUnknownForAFolderUnreadableBelowTheTop(t *testing.T) {
+	skipNoModes(t)
+	m, dir := deinitMachine(t)
+	addWorktree(t, m, "w2")
+	sub := filepath.Join(dir+".worktrees", "w2", "sub")
+	putUsageFile(t, filepath.Join(sub, "f.txt"), "x\n")
+	modeZero(t, sub)
+	out, errOut, code := m.run("", nil, "worktree", "list")
+	if code != 0 || !strings.Contains(out, "uncommitted changes: unknown (") {
+		t.Errorf("worktree list gave %d:\n%s%s", code, out, errOut)
+	}
+}

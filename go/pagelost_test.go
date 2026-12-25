@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -176,5 +177,42 @@ func TestDiskIsHEADByTheHashGitWouldGive(t *testing.T) {
 	putUsageFile(t, filepath.Join(repo, "new.md"), "x\n")
 	if diskIsHEAD("new.md") {
 		t.Error("a file HEAD lacks is HEAD's")
+	}
+}
+
+// When git cannot be asked whether the page has changes, the page is not moved.
+func TestTopicRenameRefusesWhenGitCannotSayAboutThePage(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script stands in for git")
+	}
+	m, dir := pageMachine(t)
+	if _, errOut, code := m.run("About a.\n", nil, "topic", "add", "aaa", "--under", "home"); code != 0 {
+		t.Fatalf("topic add gave %d: %s", code, errOut)
+	}
+	page := filepath.Join(dir, "pages", "aaa.md")
+	putUsageFile(t, page, "# Aaa\n\nChecked in.\n")
+	if out, errOut, code := m.run("", nil, "checkin", "pages/aaa.md", "--why", "first page"); code != 0 {
+		t.Fatalf("checkin gave %d:\n%s%s", code, out, errOut)
+	}
+	before, err := os.ReadFile(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("no git")
+	}
+	wrap := filepath.Join(t.TempDir(), "wrap")
+	putUsageFile(t, filepath.Join(wrap, "git"), "#!/bin/sh\ncase \"$*\" in *' status --porcelain -- pages/aaa.md') echo 'injected failure' >&2; exit 128;; esac\nexec '"+realGit+"' \"$@\"\n")
+	if err := os.Chmod(filepath.Join(wrap, "git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := "PATH=" + wrap + string(os.PathListSeparator) + os.Getenv("PATH")
+	out, errOut, code := m.run("", []string{path}, "topic", "rename", "aaa", "ccc")
+	if code != 1 || !strings.Contains(errOut, "has changes not checked in") {
+		t.Errorf("rename gave %d:\n%s%s", code, out, errOut)
+	}
+	if b, err := os.ReadFile(page); err != nil || string(b) != string(before) {
+		t.Errorf("the page is %q, %v", b, err)
 	}
 }
