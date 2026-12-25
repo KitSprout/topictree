@@ -364,7 +364,7 @@ A folder's write mode holds back what its route lets through ("Write modes" abov
 - A folder's write mode `edit` takes any change; `append` and `frozen` turn other changes into proposals.
 - Changes to `topictree.yaml`, list files, and the repository commands file take the confirmation route or a stricter route.
 
-Several changes can share one confirmation. Values added to one list file, or files renamed, are made in one edit and checked in with one `topictree checkin <path>…` (a rename names both paths): one proposal, one confirmation. Separate `topictree value add` proposals for one list file can be confirmed one after another. Two check-ins of the same file cannot: once one is confirmed, the other is dropped, since its file has changed.
+Several changes can share one confirmation. Values added to one list file, or files renamed, are made in one edit and checked in with one `topictree checkin <path>…` (a rename names both paths): one proposal, one confirmation. Separate `topictree value add` proposals for one list file can be confirmed one after another. Two check-ins of the same file cannot: once one is confirmed, the other can no longer be made: discard it (`topictree discard <id>`), since its file has changed.
 
 **A job with nobody present.** A write that gives a field a value its list does not hold yet is refused, and the refusal names `topictree value add`. The job writes the item without that field and proposes the value. The proposal waits for the user (`topictree status` lists it); once they confirm it, `topictree update <id> --set <field>=<value>` sets the field on the page or task. Where the field is required, the job leaves the item for the user and reports it.
 
