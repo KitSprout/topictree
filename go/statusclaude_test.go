@@ -429,3 +429,49 @@ func TestStatusJSONUpgradeProposal(t *testing.T) {
 		want(t, "null")
 	})
 }
+
+// A config file that cannot be read leaves the stores saved unknown, so the
+// entries Claude Code lacks cannot be counted: status says unknown and does not
+// say Nothing waits.
+func TestStatusClaudeConfigUnreadable(t *testing.T) {
+	c := newClaudeStatusMachine(t)
+	c.drop("deny", "/.git/**)")
+	cfg := filepath.Join(c.configDir(), "config")
+	saved, err := os.ReadFile(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(cfg, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		os.RemoveAll(cfg)
+		os.WriteFile(cfg, saved, 0o600)
+	}()
+	env := append(append([]string(nil), c.env...), "TT_STORE_DIR="+filepath.Join(c.root, "stores", "work"))
+	out, errOut, code := c.run("", env, "status")
+	if !strings.Contains(out, claudeUnknownLine) || strings.Contains(out, wantNothingWaits) {
+		t.Errorf("status exit %d, want the unknown line and no Nothing waits:\n%s%s", code, out, errOut)
+	}
+}
+
+// init does not blame Claude Code's settings.json for a config file it cannot
+// read: what it prints is what it printed before the status judged that case.
+func TestInitConfigUnreadableBlamesNoSettingsFile(t *testing.T) {
+	c := newClaudeStatusMachine(t)
+	cfg := filepath.Join(c.configDir(), "config")
+	if err := os.Remove(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(cfg, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, errOut, _ := c.run("", c.env, "init", "--dir", filepath.Join(c.root, "stores", "work"), "--host", "nas")
+	if strings.Contains(out+errOut, "settings.json") {
+		t.Errorf("init names settings.json:\n%s%s", out, errOut)
+	}
+	t.Logf("init printed:\n%s%s", out, errOut)
+}

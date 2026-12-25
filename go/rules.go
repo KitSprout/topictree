@@ -299,6 +299,10 @@ func judgeClaude(copy string) (j claudeJudgement) {
 	j.present = true
 	j.file = filepath.Join(d, "settings.json")
 	if copy == "" {
+		if _, err := userconf.LoadStrict(); err != nil {
+			j.unknown, j.why = true, err // the stores saved cannot be told
+			return j
+		}
 		stores, _ := registry()
 		if len(stores) == 0 {
 			j.file = ""
