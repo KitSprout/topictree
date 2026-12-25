@@ -44,7 +44,7 @@
 | 使用者看到或要做的事 | 更新 `docs/guide.md` 和 `docs/guide.zh-TW.md`。安裝或初次使用有變時，也更新 `README.md` 和 `README.zh-TW.md`；某個操作範例的步驟有變時，也更新 `docs/how-to.md` 和 `docs/how-to.zh-TW.md`。 |
 | 資料庫設定、預設值或檔案格式 | 更新 `template/README.md` 和 `template/README.zh-TW.md` 的資料庫參考說明。 |
 | 警示或復原程序 | 視情況更新 `template/docs/procedures.md`，並檢查 `go/copy.go`、`go/assistant/core/` 和兩份使用指南中的相關指引。 |
-| skill（`go/assistant/`） | 助手在多數工作階段都需要的內容放在 `SKILL.md`；其餘放在 `SKILL.md` 指名的參考檔。要看安裝後的結果，請把 `HOME`、`XDG_CONFIG_HOME` 和 `CLAUDE_CONFIG_DIR` 設成暫存資料夾再執行 `setup claude`，不要用自己的。新增或重新命名隨程式提供的檔案時，更新適用的清單（`go/skills.go` 中的 `templates` 或 `addCore`）、安裝後的連結和測試資料。每個 core 和範本檔案都須小於 12,300 位元組（`TestSkillFileBudgets`），且每個政策範本都要保留 `when:` 那一行。確認組合後的 `description` 和 `when_to_use` 合計不超過 1,024 個字元（`<` 和 `>` 依 `&lt;`、`&gt;` 計算），並記下範本變更，供 Release 說明使用。描述的觸發句有變更時，執行 skill 觸發評估（見「測試」）。 |
+| skill（`go/assistant/`） | 助手在多數工作階段都需要的內容放在 `SKILL.md`；其餘放在 `SKILL.md` 指名的參考檔。要看安裝後的結果，請把 `HOME`、`XDG_CONFIG_HOME` 和 `CLAUDE_CONFIG_DIR` 設成暫存資料夾，不要用自己的，在那裡用 `topictree init` 建立一個資料庫（設定需要它），再執行 `topictree setup claude`。新增或重新命名隨程式提供的檔案時，更新適用的清單（`go/skills.go` 中的 `templates` 或 `addCore`）、安裝後的連結和測試資料。每個 core 和範本檔案都須小於 12,300 位元組（`TestSkillFileBudgets`），且每個政策範本都要保留 `when:` 那一行。確認組合後的 `description` 和 `when_to_use` 合計不超過 1,024 個字元（`<` 和 `>` 依 `&lt;`、`&gt;` 計算），並記下範本變更，供 Release 說明使用。描述的觸發句有變更時，執行 skill 觸發評估（見「測試」）。 |
 | Claude 權限項目 | `topictree setup claude` 會補上缺少的項目並保留既有項目。新增時，請使用者執行該指令。移除或替換時，在 Release 說明中列出 `settings.json` 裡要清理的確切清單和項目，並在舊項目仍存在的情況下測試升級步驟。 |
 | `template/` | 在 Release 說明中記載變更，並在發布後開 pull request 更新各資料 repo 的副本。 |
 | `install.sh` | 更新 `tests/cases/tt71-install-sh` 的安裝檢查並以 `TSH=dash sh tests/cases.sh tt71-install-sh` 執行。視需要更新根目錄兩份 README 的安裝段落。 |
