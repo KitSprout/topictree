@@ -2,6 +2,8 @@ package main
 
 import (
 	"reflect"
+	"regexp"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -57,5 +59,42 @@ func TestTopicAddRefusesTheAddOptions(t *testing.T) {
 	got := strings.Join(topicOptions, " ")
 	if !strings.Contains(got, "--names <n>,… --add-related <t>,… --add-names <n>,… --set") {
 		t.Errorf("topic update's options: %s", got)
+	}
+}
+
+// The forms of topic add and topic update that topictree settings prints name
+// the options that help names, --set and --test apart: one list that did not
+// follow the other would tell half of what the command takes.
+func TestSettingsTopicFormsHoldTheOptionsOfHelp(t *testing.T) {
+	option := regexp.MustCompile(`--[a-z][a-z-]*`)
+	options := func(form string) string {
+		var out []string
+		for _, o := range option.FindAllString(form, -1) {
+			if o != "--set" && o != "--test" {
+				out = append(out, o)
+			}
+		}
+		sort.Strings(out)
+		return strings.Join(out, " ")
+	}
+	for _, cmd := range []string{"topic add ", "topic update "} {
+		var help, settings string
+		for _, e := range helpTable {
+			for _, f := range e.Forms {
+				if strings.HasPrefix(f, cmd) {
+					help = f
+				}
+			}
+		}
+		for _, k := range recordKindText {
+			for _, f := range k {
+				if strings.HasPrefix(f, "topictree "+cmd) {
+					settings = f
+				}
+			}
+		}
+		if help == "" || options(help) == "" || options(help) != options(settings) {
+			t.Errorf("%s: help has %q, settings %q", cmd, options(help), options(settings))
+		}
 	}
 }
