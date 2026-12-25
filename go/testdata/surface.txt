@@ -5388,6 +5388,7 @@ gitRun:
     log.showSignature=false
     color.ui=never
     core.quotepath=false
+    status.showUntrackedFiles=normal
     worktree %s has no git folder in this store folder's records; tell the user
     git
 gitSource.add:
@@ -5548,6 +5549,7 @@ gitrun.Run:
     -C
     -c
     core.fsmonitor=false
+    status.showUntrackedFiles=normal
     git
     GIT_TERMINAL_PROMPT=0
     LC_ALL=C

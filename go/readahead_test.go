@@ -43,8 +43,8 @@ func TestGitBlobPrefetchBatchesUniqueIDs(t *testing.T) {
 	requests := filepath.Join(wrapper, "requests")
 	const script = `#!/bin/sh
 set -eu
-# git is called with -c core.fsmonitor=false first
-if [ "$3" = cat-file ] && [ "$4" = --batch ]; then
+# git is called with two -c settings first
+if [ "$5" = cat-file ] && [ "$6" = --batch ]; then
 	printf 'batch\n' >>"$TT_TEST_BATCH_REQUESTS"
 	tee -a "$TT_TEST_BATCH_REQUESTS" | "$TT_TEST_REAL_GIT" "$@"
 else

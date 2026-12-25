@@ -251,10 +251,11 @@ func cleanEnv() []string {
 
 // gitRun runs git in a worktree (or the folder) with the clean environment,
 // its output passed through; a linked worktree through its git folder as the
-// folder's records name it.
+// folder's records name it. Untracked files show whatever the user's setting,
+// as in the status lines TopicTree itself reads.
 func gitRun(w wtree, args ...string) int {
 	full := []string{"--no-pager", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false",
-		"-c", "color.ui=never", "-c", "core.quotepath=false"}
+		"-c", "color.ui=never", "-c", "core.quotepath=false", "-c", "status.showUntrackedFiles=normal"}
 	if w.linked {
 		if w.gitdir == "" {
 			die("worktree %s has no git folder in this store folder's records; tell the user", w.name)
