@@ -46,6 +46,6 @@ Claude Code: took out of the permissions lists of <run>/claude/settings.json:
   deny: Edit(/<run>/links/ttm)
 The file as it was is kept in <run>/claude/settings.json.topictree-backup-20261127-013000.
 Left for the user to do by hand:
-  delete the store folder <store>, and <store>.worktrees and <store>.key where they are there;
+  look first at what was not looked at: files git ignores, files put in <store>.worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C <store> worktree list marks it prunable or locked, until git clears its record away; git -C <store> fsck then names them as dangling commits); topictree no longer uses <store>, <store>.worktrees and <store>.key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;
   on GitHub, remove the store folder's deploy key from the repository's settings, if it has one;
   a pull request it made that waits on the host is merged or closed there.

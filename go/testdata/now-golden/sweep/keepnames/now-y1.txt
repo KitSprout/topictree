@@ -1,0 +1,15 @@
+#### stdout
+y1  Has unreadable values.  [under storage]  [names: 檯燈, café]  [related: ghost]
+
+Decisions in force: none
+
+Open tasks: none
+
+Pages to review: none
+
+(say)
+#### stderr
+11 format problems in 8 files; topictree check lists them.
+#### say
+Page none yet: write <store>/pages/y1.md in the shape topictree help checkin shows, then run topictree checkin pages/y1.md --why '<one line>'.
+#### exit 0

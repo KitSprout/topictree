@@ -1,0 +1,1 @@
+sed "s|'records/': {kind: record}|'records/': {kind: record, route: ask}|" "$1/topictree.yaml" >"$1/topictree.yaml.new" && mv "$1/topictree.yaml.new" "$1/topictree.yaml"

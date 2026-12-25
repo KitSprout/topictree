@@ -552,7 +552,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		d.Test = o.has["--test"]
 		switch {
 		case n == nil:
-			noTopic(slug)
+			noTopic(sto, slug, sto.Cat.takes("topic", false, nil))
 		case n.Name != slug:
 			die("'%s' is an earlier name of %s; its page is %s%s.md. Nothing written.", slug, n.Name, set.Pages, n.Name)
 		case d.Test && (n.Closed || n.state == nil || !topicIsTest(n.state)):
@@ -675,7 +675,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		if over.put[settingsFile] != nil {
 			refuseSettingsNeeds(after, bad)
 		}
-		refuseWriteProblem(bad[0], true)
+		refuseWriteProblem(func() *Store { return after }, filePaths(files), bad[0], true)
 	}
 	var changes []nameStatus
 	touchesSettings := false
@@ -927,4 +927,13 @@ func doneLine(files []*doneFile) string {
 		return "Checked in " + andWords(in)
 	}
 	return "Checked in " + andWords(in) + "; removed " + andWords(out)
+}
+
+// filePaths lists the files a check-in changes.
+func filePaths(files []*doneFile) []string {
+	var out []string
+	for _, f := range files {
+		out = append(out, f.path)
+	}
+	return out
 }

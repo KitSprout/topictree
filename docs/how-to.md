@@ -121,6 +121,34 @@ You need this when `topictree sync` or a write stops and commits wait to be push
 
 More: [Sync, and when two machines change the same file](guide.md#sync-and-when-two-machines-change-the-same-file), [Checks, alerts and repair](guide.md#checks-alerts-and-repair), [Hand changes](guide.md#hand-changes).
 
+## Tidy the topics
+
+You need this when `topictree topic list` ends with a line that starts `note: nearly the same names:`, or when the tree has grown untidy. A name is nearly the same as another when it differs only in letter case, spaces, hyphens or underscores (but for one between two digits: `x-1-2` is not `x-12`), or a plural ending.
+
+1. See them: `topictree topic list`. A line near the end (before the line on pages not checked in, where there is one) names the pairs, at most ten, the pair whose topic was last named or given other names first, as `<a> and <b>`: `<a>` is the topic with the newer name, and `<b>` the other topic or a value of the tree's list. A name in brackets, as in `ceiling-light and lamp ("ceiling light")`, is the other name that matched.
+2. Decide for each pair whether the two are two things or one. Only you can have a merge undone ([Take a merge back](#take-a-merge-back)), so an assistant asks you before it merges.
+3. Two things: `topictree topic update <a> --add-related <b> </dev/null`. The pair is left out of the note from then on, on every machine once it has synced.
+4. One: `topictree topic merge <a> <b> </dev/null`. `<a>` goes into `<b>`, which keeps the names and the related topics of both, and the name of `<a>` leads to `<b>`. Where `<b>` is a value of the tree's list, the merge is refused, and the refusal says how to count `<a>` under the value.
+5. Put a topic elsewhere in the tree: `topictree topic update <topic> --under <node>`.
+6. Split one topic in two: make the new topic, `echo 'One line about it.' | topictree topic add <new> --under <node>`; list the records of the old one with `topictree find --topic <topic>`; then move each record that belongs to the new one, with the reason on stdin: `topictree refile <id> --topic <new> <<'EOF'` then `Why it belongs here.` and `EOF` on their own lines.
+
+More: [Commands](guide.md#commands) (`topic list`), [Hand changes](guide.md#hand-changes).
+
+## Take a merge back
+
+You need this when you merged `<a>` into `<b>` and the two are two things after all. Only you decide this: the commit of step 3 is refused to an assistant, and what it proposes in step 2 waits for your confirmation.
+
+1. Find the merge. In the store folder, `git grep -l -E --all-match -e '^op: merge' -e '^(from:|  -) "?<a>"?$' -- records` lists the records that may be it, as `records/…/<id>.md` (`<id>` is the file name without `.md`); the merge record is the one with `slug:` `<b>` and `<a>` under `from:`. Two machines that each merged the pair before syncing leave two records, and every one of them goes: do step 2 or 3 for each.
+2. Where the store's `topictree.yaml` has `remove_records: true`, run `topictree repair <id> --remove </dev/null`. Read the proposal: one file removed, `op: merge`, `<a>` under `from:`. Then run the `topictree confirm …` command it prints, as it stands.
+3. Otherwise `repair` refuses, and the removal is a commit of your own: `git rm records/<path of the record>`, then `git commit -m 'Take back the merge of <a> into <b>'`, then `topictree sync`. Your git e-mail has to be one of the store's `owners:`; with another one the hook refuses the commit, so fix the e-mail.
+4. Look: `topictree topic list` shows `<a>` and `<b>`, each on a line of its own. If it does not, another merge record is left: of the pair (where `<a>` shows `[was: <b>]`, it was merged the other way round: search for `<b>` in step 1), or of `<a>` into another topic, where the list shows `[was: <a>]`. Find it as in step 1 and remove it too.
+5. A page the merge moved is under `<b>`'s name now. Where `<b>` had no page, put it back: `mv pages/<b>.md pages/<a>.md`, then `topictree checkin pages/<b>.md pages/<a>.md --why '<why>'`, then the `topictree confirm …` it prints. Use no `git mv`. Where both had a page and `<a>`'s was folded into `<b>`'s before the merge, `<a>` has none: its text is in `git log -p -- pages/<a>.md`, or write it anew.
+6. What was filed on `<b>` since and belongs to `<a>` moves: a note or a decision with `topictree refile <id> --topic <a> <<'EOF'`, the reason and `EOF`; a task with `topictree update <task> --topic <a> </dev/null`.
+7. Only if names or related topics were added to `<b>` after the merge: the added ones stay on `<b>`, which then also keeps what it took from `<a>` in that list. Give `<b>` its lists again: `topictree topic update <b> --names '<its names>' --related '<its related topics>' </dev/null`.
+8. End it as two things: `topictree topic update <a> --add-related <b> </dev/null`, so that `topic list` no longer names the pair. Then run `topictree check`: it ends `No problems.`
+
+More: [Checks, alerts and repair](guide.md#checks-alerts-and-repair), [Hand changes](guide.md#hand-changes).
+
 ## More in the guide
 
 - A command of your own: [User-defined commands](guide.md#user-defined-commands).

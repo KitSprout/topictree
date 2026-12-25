@@ -52,6 +52,8 @@ var (
 	helpTree    = helpOption{Name: "--under", Value: "<node>", Explain: "Set the parent node in the topic tree."}
 	helpRelated = helpOption{Name: "--related", Value: "<t>,…", Explain: "Give a comma-separated list of related topics."}
 	helpNames   = helpOption{Name: "--names", Value: "<n>,…", Explain: "Give a comma-separated list of other names for this topic."}
+	helpAddRel  = helpOption{Name: "--add-related", Value: "<t>,…", Explain: "Add to the list of related topics."}
+	helpAddName = helpOption{Name: "--add-names", Value: "<n>,…", Explain: "Add to the list of other names for this topic."}
 	helpWT      = helpOption{Name: "-w|--worktree", Value: "<worktree>", Explain: "Select a TopicTree worktree by name."}
 )
 
@@ -277,15 +279,17 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree topic add seedlings --under garden <<'EOF'\nStarting and caring for seedlings.\nEOF"},
 	},
 	{
-		Forms: []string{"topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]"}, Group: helpWrite, Exit: exitWrite,
+		Forms: []string{"topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--add-related …] [--add-names …] [--set <key>=<value>]… [--test]"}, Group: helpWrite, Exit: exitWrite,
 		Summary: "Update a topic's place, other fields or description.",
 		Stdin:   "Optional new one-line description.",
 		Options: []helpOption{
 			helpTree,
 			{Name: "--also", Value: "<top-level>,…", Explain: "Replace the list of other top-level tree values. An empty value clears it."},
-			helpRelated, helpNames, helpSet, helpTest,
+			{Name: "--related", Value: "<t>,…", Explain: "Replace the list of related topics. An empty value clears it."},
+			{Name: "--names", Value: "<n>,…", Explain: "Replace the list of other names for this topic. An empty value clears it."},
+			helpAddRel, helpAddName, helpSet, helpTest,
 		},
-		Notes:    []string{"Each option changes only its own key."},
+		Notes:    []string{"Each option changes only its own key; --add-related and --add-names change the keys of --related and --names."},
 		Examples: []string{"topictree topic update seedlings --names 'plant starts' </dev/null"},
 	},
 	{
@@ -293,7 +297,7 @@ var helpTable = []helpEntry{
 		Summary:  "Rename or merge a topic, keeping its lineage.",
 		Stdin:    "Optional new one-line description.",
 		Options:  []helpOption{helpSet, helpTest},
-		Notes:    []string{"The topic's page moves with it."},
+		Notes:    []string{"The topic's page moves with it.", "A merge keeps the other names and the related topics of both."},
 		Examples: []string{"topictree topic rename seedlings plant-starts </dev/null", "topictree topic merge seedlings garden </dev/null"},
 	},
 	{
@@ -441,8 +445,8 @@ var helpTable = []helpEntry{
 		Summary: "Remove a store's setup from this machine.",
 		Options: []helpOption{{Name: "--store", Value: "<name>", Explain: "Name the store to take off. The default is the primary or only store."}},
 		Notes: []string{
-			"Refused while the store folder holds work the remote lacks.",
-			"Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or <store folder>.worktrees holds a folder git does not list as a worktree. The message names each and the way out.",
+			"Refused while the store folder holds work the remote lacks, a git stash among it.",
+			"Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or a folder git does not list as a worktree is in <store folder>.worktrees or a folder in it that holds a worktree. The message names each and the way out.",
 			"Removes the store from the config file, its short command, skill and permission entries, and any shared setup if this is the last store. Prints what to delete by hand.",
 		},
 		Examples: []string{"topictree deinit", "topictree deinit --store garden"},

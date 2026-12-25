@@ -19,6 +19,7 @@ type Problem struct {
 	WriteFix string      // how a writing command takes the repair, where Fix is worded for a stored file
 	Stops    bool        // a settings problem: writing commands stop until it is fixed
 	Key      string      // a record's problem: the key it is about; "" when it is the file's
+	Name     string      // rec-node: the name the record gives that the tree lacks, as written
 	rec      *RecordFile // the record it stands in, once that could be read
 	recDir   string      // format 3: the store's records folder, "" for none; set with recSet by loadStore
 	recSet   bool

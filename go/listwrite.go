@@ -203,7 +203,7 @@ func (s *State) writeFiles(j *fileJob) {
 		}
 	}
 	if len(bad) > 0 {
-		refuseWriteProblem(bad[0], false)
+		refuseWriteProblem(func() *Store { return loadStore(over) }, paths, bad[0], false)
 	}
 	// Format 3: a file of an add-only folder takes no write of TopicTree's
 	// own, so it is refused before anything is proposed; a record is
@@ -539,7 +539,7 @@ func closedAdd(name, under string) {
 			pn := c.indexed().topicTree().resolve(under)
 			switch {
 			case pn == nil:
-				die("--under: '%s' is not in the store's tree (topictree topic list prints it). Nothing written.", under)
+				die("--under: '%s' is not in the store's tree (topictree topic list prints it).%s Nothing written.", under, likelyAfter(c, under, func(n *TreeNode) bool { return n.Closed && n.Depth < len(levels) }))
 			case !pn.Closed:
 				die("--under: '%s' is an open topic, and a closed value hangs under a value of the tree; topictree topic add <slug> --under %s makes an open topic under it. Nothing written.", pn.Name, pn.Name)
 			case pn.Retired:
@@ -843,7 +843,13 @@ func cmdRepair(args []string) {
 		}
 		after := afterFor(over)
 		if ps := problemsAt(after, dest); len(ps) > 0 {
-			die("the corrected file still has a problem: %s:%d: %s Nothing written.", ps[0].Path, ps[0].Line, ps[0].Msg)
+			hint := ""
+			if after != nil && after.Cat != nil {
+				if s := after.Cat.hintFor(ps[0]); s != "" {
+					hint = " " + s
+				}
+			}
+			die("the corrected file still has a problem: %s:%d: %s%s Nothing written.", ps[0].Path, ps[0].Line, ps[0].Msg, hint)
 		}
 		old := normalizeText(cur)
 		switch part, line := repairBreak(had, old, corrected); part {

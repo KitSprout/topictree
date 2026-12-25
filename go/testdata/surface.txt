@@ -18,6 +18,16 @@ Catalog.citeOf:
     decision
     replaced
     not_in_force
+Catalog.countUnder:
+    topictree topic update 
+     --under 
+     --add-related 
+     </dev/null
+    file with --topic 
+    ; move what was filed: 
+    topictree refile <id> --topic 
+     <<'EOF' (why) EOF
+     --detail 
 Catalog.findEntries:
     date
     time
@@ -25,6 +35,13 @@ Catalog.follows:
     .
 Catalog.formerLines:
     page-entry-former
+Catalog.hintFor:
+    rec-node
+    topic
+    slug
+    detail
+    related
+    under
 Catalog.inForce:
     decision
 Catalog.items:
@@ -43,6 +60,31 @@ Catalog.names:
     [[
     rec-link
     rec-node
+Catalog.nearNotes:
+    's other name "
+    "
+    .
+     (
+    )
+     is nearly the same name as 
+    the topic 
+     is nearly the same as 
+    's earlier name "
+    , a value of the tree's list
+    topictree topic update 
+     --add-related 
+     </dev/null
+     If they are one, ask the user, then: 
+    topictree topic merge 
+     
+     (only the user can have a merge undone).
+     If they are one, 
+    ; then 
+     ends this note.
+     If they are one, file under 
+    , and: 
+    note: 
+    . If they are two things: 
 Catalog.openTopics:
     topic
     slug
@@ -222,6 +264,11 @@ Catalog.serialTwice:
     value
     rec-serial-twice
     page-serial-twice
+Catalog.takes:
+    topic
+    under
+    detail
+    also
 Catalog.template:
     date
     time
@@ -265,6 +312,8 @@ Problem.route:
     file
     ref
     slug
+RecordFile.add:
+    rec-node
 RecordFile.clearing:
     detail
     clear
@@ -537,9 +586,9 @@ State.checkIn:
     %s is a topic page: its check-in needs --why '<one line>', the reason its change record keeps. Nothing written.
     change
     --test
+    topic
     '%s' is an earlier name of %s; its page is %s%s.md. Nothing written.
     --test: this check-in changes %s%s.md, the page of %s, which is not written for testing; leave --test out. Nothing written.
-    topic
     page
     op
     removed
@@ -820,13 +869,19 @@ State.leaveBlockers:
     changes that cannot be looked at (
     uncommitted changes in the store folder
     pull-request branches that cannot be read (
-    branches that cannot be read (
     ignoring broken ref
-    ignoring ref with broken name
     for-each-ref
+    refs/stash
+    a git stash that cannot be read (
+    stash
+    list
+    %d git stash(es) (git -C %s stash list shows them; the user applies each, checks it in and then drops it, or drops it at once)
+    \n
+    a git stash that cannot be read (git stash list does not show it)
+    branches that cannot be read (
+    ignoring ref with broken name
     --format=%(refname:short)
     refs/heads/
-    \n
     --not
     --remotes
     branch 
@@ -1523,11 +1578,6 @@ State.storeFolders:
     3
     record
     page
-State.strayWorktreeFolders:
-    the folder 
-    , which cannot be read (
-    )
-    , which git does not list as a worktree of this store (it was moved or renamed, say): copy out what you want to keep, then delete it
 State.sweepScratches:
     .lock
 State.switchAutoSync:
@@ -2928,7 +2978,7 @@ closedAdd:
     '%s' is an open topic already; a name the tree has or had is not added again. Nothing written.
     '%s' is an earlier name of %s, and a name stays with the one that had it; choose another name. Nothing written.
     this store's tree has one closed level (%s), so a closed value takes no --under; topictree topic add <slug> --under %s makes an open topic under it. Nothing written.
-    --under: '%s' is not in the store's tree (topictree topic list prints it). Nothing written.
+    --under: '%s' is not in the store's tree (topictree topic list prints it).%s Nothing written.
     --under: '%s' is an open topic, and a closed value hangs under a value of the tree; topictree topic add <slug> --under %s makes an open topic under it. Nothing written.
     --under: '%s' is retired in %s: it takes no new values. Nothing written.
     --under: '%s' is a value of the tree's last closed level (%s); a closed value hangs under a value of a level above it; topictree topic add <slug> --under %s makes an open topic under it. Nothing written.
@@ -3131,8 +3181,8 @@ cmdDeinit:
     It was the primary store: a command that names no store is refused until another is made the primary (topictree init --store <name> --host <its host name> --primary).
     Removed the command %s (%s).
     Left for the user to do by hand:
-      delete the store folder %s, and %s.worktrees and %s.key where they are there;
-      the store folder %s is gone already; delete %s.worktrees and %s.key where they are there;
+      look first at what was not looked at: files git ignores, files put in %s.worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C %s worktree list marks it prunable or locked, until git clears its record away; git -C %s fsck then names them as dangling commits); topictree no longer uses %s, %s.worktrees and %s.key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;
+      no store folder topictree set up is at %s, so nothing there or in %s.worktrees was looked at: copy out what you want to keep, then delete what is left of the store there, and %s.key where it is there;
       on GitHub, remove the store folder's deploy key from the repository's settings, if it has one;
       %d pull-request branch(es) wait for the user's merge on the host: merge or close each request there.
       a pull request it made that waits on the host is merged or closed there.
@@ -3150,7 +3200,8 @@ cmdFile:
     windows
     .exe
 cmdFind:
-    find: --topic '%s' is not in this store's tree; topictree settings prints the tree's values, and topictree find --kind topic lists the open topics%s
+    .
+    find: --topic '%s' is not in this store's tree; topictree settings prints the tree's values, and topictree find --kind topic lists the open topics%s%s
     topictree: 
     topictree: find: --where %s left out: %s\n
 cmdFinish:
@@ -3439,7 +3490,8 @@ cmdRepair:
      (an earlier version put back)
     Repaired %s (an earlier version put back)
     the file given is %s as it stands: nothing in it is corrected. Nothing written.
-    the corrected file still has a problem: %s:%d: %s Nothing written.
+     
+    the corrected file still has a problem: %s:%d: %s%s Nothing written.
     words
     the corrected file changes the decision's ## Words, which no repair changes. Nothing written.
     text
@@ -3651,7 +3703,7 @@ cmdTaken:
      is there and is not topictree
      on the PATH is another program
 cmdTopic:
-    topictree topic add <slug> --under <node> | topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] | topictree topic rename|merge <from> <to>
+    topictree topic add <slug> --under <node> | topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--add-related <t>,…] [--add-names <n>,…] | topictree topic rename|merge <from> <to>
     usage: %s. Nothing written.
     list
     topictree topic 
@@ -3661,6 +3713,7 @@ cmdTopic:
     add
     update
      <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] <<'EOF' (one-line description) EOF
+     <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--add-related <t>,…] [--add-names <n>,…] <<'EOF' (one-line description) EOF
     '%s' is not a topic name: lowercase letters, digits and hyphens, with hyphens only between them, at most 60 characters, not a name Windows reserves. Nothing written.
     topic
     slug
@@ -3672,20 +3725,23 @@ cmdTopic:
     related
     --names
     names
+    --add-related
+    --add-names
     topictree topic add needs --under <node>: the topic's home, a value of the tree or another topic (topictree topic list prints the tree). Nothing written.
     topic description (one line)
     topic description
     topictree 
     topic '%s' exists; topictree topic update %s changes it. Nothing written.
     '%s' is an earlier name of the topic %s, and a name stays with the topic that had it; choose another name. Nothing written.
+    --test
     note: '%s' is an earlier name of %s; the record names %s.
-    topictree topic update %s changes nothing as given: add --under, --also, --related, --names or --set, or a new one-line description on stdin. Nothing written.
+      - 
+    the topic's own list holds a value that looks like %s; give the whole list without it, with --related or --names. Nothing written.
     Added topic %s (%s)
     Updated topic %s (%s)
     rename
     merge
     --set <key>=<value>
-    --test
     , and an optional one-line description on stdin
      <from> <to> [--set <key>=<value>]…, with an optional one-line description on stdin
     topic names are lowercase letters, digits and hyphens, with hyphens only between them, not names Windows reserves. Nothing written.
@@ -3694,7 +3750,9 @@ cmdTopic:
     topic 
     '%s' is this topic's name already. Nothing written.
     topic '%s' exists; choose a new name, or put %s into it: topictree topic merge %s %s. Nothing written.
+    '%s' is a value of the tree's list, and a topic is not merged into a value. To count %s under it: %s. Nothing written.
     a topic cannot be merged into itself. Nothing written.
+    note: some of %s's other names or related topics are not kept: a new record cannot hold them, or cannot hold what %s has.
     .md
     %v. Nothing written.
     status
@@ -5773,6 +5831,14 @@ help:
      
 helpAbout:
     About
+helpAddName:
+    --add-names
+    <n>,…
+    Add to the list of other names for this topic.
+helpAddRel:
+    --add-related
+    <t>,…
+    Add to the list of related topics.
 helpAlso:
     --also
     <t>,…
@@ -6090,15 +6156,22 @@ helpTable:
     <top-level>,…
     Give a comma-separated list of other top-level tree values.
     topictree topic add seedlings --under garden <<'EOF'\nStarting and caring for seedlings.\nEOF
-    topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]
+    topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--add-related …] [--add-names …] [--set <key>=<value>]… [--test]
     Update a topic's place, other fields or description.
     Optional new one-line description.
     Replace the list of other top-level tree values. An empty value clears it.
-    Each option changes only its own key.
+    --related
+    <t>,…
+    Replace the list of related topics. An empty value clears it.
+    --names
+    <n>,…
+    Replace the list of other names for this topic. An empty value clears it.
+    Each option changes only its own key; --add-related and --add-names change the keys of --related and --names.
     topictree topic update seedlings --names 'plant starts' </dev/null
     topic rename|merge <from> <to> [--set <key>=<value>]… [--test]
     Rename or merge a topic, keeping its lineage.
     The topic's page moves with it.
+    A merge keeps the other names and the related topics of both.
     topictree topic rename seedlings plant-starts </dev/null
     topictree topic merge seedlings garden </dev/null
     value add <field or list file> <value>
@@ -6230,8 +6303,8 @@ helpTable:
     Remove a store's setup from this machine.
     --store
     Name the store to take off. The default is the primary or only store.
-    Refused while the store folder holds work the remote lacks.
-    Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or <store folder>.worktrees holds a folder git does not list as a worktree. The message names each and the way out.
+    Refused while the store folder holds work the remote lacks, a git stash among it.
+    Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or a folder git does not list as a worktree is in <store folder>.worktrees or a folder in it that holds a worktree. The message names each and the way out.
     Removes the store from the config file, its short command, skill and permission entries, and any shared setup if this is the last store. Prints what to delete by hand.
     topictree deinit
     topictree deinit --store garden
@@ -7142,7 +7215,7 @@ leakLines:
 leakProcedure:
      See the Procedures section of the store's README. Tell the user.
 leaveRefusal:
-    topictree status and topictree worktree list show them: push, confirm or discard, redo and drop, or check in each first.
+    topictree status and topictree worktree list show all but a stash: push, confirm or discard, redo and drop, or check in each first.
     Make each readable, or copy out what you want to keep from the store folder and from 
     .worktrees and move the store folder aside; then run topictree deinit again. Nothing changed.
      is not taken off this machine yet: 
@@ -7160,6 +7233,18 @@ leftOut:
 legacyStoreSkill:
     SKILL.md
     VERSION
+likelyAfter:
+     
+likelyName:
+    of 
+    It is another name 
+    : use that.
+    : use the one that fits.
+     ("
+    ")
+    The tree has 
+    , nearly the same name: use it if it is the same thing.
+    , nearly the same names: use one of them if it is the same thing.
 lineBreakChars:
     
      
@@ -7747,6 +7832,11 @@ mergeAbort:
     --abort
     git could not undo the merge: %v
     Undid the merge in worktree %s.
+mergeAlsoNote:
+    ,
+    note: %s also reached %s; if %s does: %s %s --also %s </dev/null.
+    , 
+    topictree topic update
 mergeConfirms:
     diff
     --raw
@@ -7755,6 +7845,10 @@ mergeConfirms:
     --ignore-submodules=none
     -z
     delete
+mergeKeeps:
+    [[
+    ](
+      - 
 mergeTree:
     merge-tree
     --write-tree
@@ -7886,7 +7980,7 @@ noProposalHere:
 noRecords3:
     this store has no records folder, so it holds no records: give one a line in %s's paths ('records/': {kind: record}) and check it in with topictree checkin %s, which the user confirms. Nothing written.
 noTopic:
-    no topic '%s'; topictree topic list prints the tree, and topictree topic add makes a topic. Nothing written.
+    no topic '%s'; topictree topic list prints the tree, and topictree topic add makes a topic.%s Nothing written.
 noTrailers:
     false
 noUpgradeProposal:
@@ -7900,10 +7994,11 @@ nodeMarks:
       [no home]
       [also: 
       [names: 
+      [related: 
       [was: 
       [retired]
 nodeNamed:
-    '%s' is not in the store's tree; topictree topic list prints the tree.%s
+    '%s' is not in the store's tree; topictree topic list prints the tree.%s%s
     renamed
     merged into
     merged
@@ -8335,6 +8430,9 @@ pairCheck:
     .md
     slug
     %s: commit %s changes it without the change record that checks it in
+pairName:
+    ;
+    \\;
 pairOps:
     D
     A
@@ -10239,7 +10337,7 @@ recordKindText:
     topic
     slug, under; also, related, names; from and op on a rename or merge
     topictree topic add <slug> --under <node> [--also <top-level>,…] [--related <t>,…] [--names <n>,…]
-    topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…]
+    topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--add-related <t>,…] [--add-names <n>,…]
     topictree topic rename|merge <from> <to>
     change
     topic, page; op: removed when the page is removed
@@ -10294,6 +10392,8 @@ refusalLines:
     topic
     rec-ref
     id
+     
+     Otherwise: 
      Fix: 
     it would bring a problem to 
     : 
@@ -10331,6 +10431,8 @@ refuseSettingsNeeds:
     the change would leave %s. Supply the missing values in the same checkin as topictree.yaml. Nothing written.
     \n
 refuseWriteProblem:
+    rec-node
+    %s:%d: %s %s Otherwise: %s
     the change would leave a problem: %s Nothing written.
     the change would bring a problem: %s Nothing written.
 refused:
@@ -11168,6 +11270,17 @@ singleKeys:
     under
     op
     page
+singulars:
+    ss
+    s
+    es
+    x
+    z
+    ch
+    sh
+    o
+    ies
+    y
 skillFileParents:
     .
     /
@@ -11660,6 +11773,11 @@ storedPlaces:
 storesLine:
      (primary)
     store: %s; the other stores on this machine: %s (a command names one with --store <name> after its word)
+strayFoldersIn:
+    the folder 
+    , which cannot be read (
+    )
+    , which git does not list as a worktree of this store (it was moved or renamed, say): copy out what you want to keep, then delete it
 subWords:
     add
     topic
@@ -11871,6 +11989,13 @@ topKeys:
     author
     trailers
     host
+topicAddOptions:
+    --under <node>
+    --also <top-level>,…
+    --related <t>,…
+    --names <n>,…
+    --set <key>=<value>
+    --test
 topicKeys:
     under
     also
@@ -11886,6 +12011,8 @@ topicOptions:
     --also <top-level>,…
     --related <t>,…
     --names <n>,…
+    --add-related <t>,…
+    --add-names <n>,…
     --set <key>=<value>
     --test
 topicRoles:
@@ -11895,6 +12022,21 @@ topicRoles:
 topicSlugIn:
     /
     .md
+topicTree.openPairs:
+     ("
+    ")
+     and 
+topicTree.pairsNote:
+    %d more
+    note: nearly the same names: 
+    ; 
+    . File under the one that fits. When it is plain that two are two things: 
+    topictree topic update <a> --add-related <b> </dev/null
+     ends the note on them. When they are one, ask the user, then: 
+    topictree topic merge <a> <b> </dev/null
+     (only the user can have a merge undone).
+topicUpdateNothing:
+    topictree topic update %s changes nothing as given: add --under, --also, --related, --names, --add-related, --add-names or --set, or a new one-line description on stdin. Nothing written.
 topiclessKind:
     the kind '%[1]s' takes no topic (topic: none in topictree.yaml), so
 topictreeProgram:
@@ -13100,6 +13242,7 @@ lookups.go: sort strconv strings unicode
 main.go: fmt io os os/exec path/filepath runtime strconv strings time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
 modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strings
 names.go: regexp strings
+nearname.go: fmt sort strings
 pages.go: crypto/sha256 encoding/hex golang.org/x/text/unicode/norm path regexp slices sort strconv strings unicode/utf8
 pagewrite.go: fmt golang.org/x/text/unicode/norm reflect regexp strings time unicode/utf8
 pathtrust_unix.go: os path/filepath strings syscall
@@ -13112,7 +13255,7 @@ record.go: fmt math/rand/v2 path/filepath regexp strconv strings time unicode
 recordfile.go: errors fmt go.yaml.in/yaml/v3 io math/big path regexp sort strconv strings time
 routes.go: fmt os sort strings
 rules.go: bufio bytes embed encoding/json errors fmt io io/fs os os/exec path/filepath strconv strings syscall topictree/internal/atomicfile topictree/internal/filelock topictree/internal/userconf
-scoped.go: path/filepath sort strconv strings time
+scoped.go: fmt path/filepath sort strconv strings time
 gone2.go: 
 reads3.go: encoding/json errors fmt os path/filepath strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 refuse.go: go.yaml.in/yaml/v3 regexp sort strings
@@ -13610,7 +13753,7 @@ Starting and caring for seedlings.
 EOF
 
 Usage
-  topictree topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]
+  topictree topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--add-related …] [--add-names …] [--set <key>=<value>]… [--test]
 
 Update a topic's place, other fields or description.
 Stdin: Optional new one-line description.
@@ -13618,12 +13761,14 @@ Stdin: Optional new one-line description.
 Options
   --under <node>                    Set the parent node in the topic tree.
   --also <top-level>,…              Replace the list of other top-level tree values. An empty value clears it.
-  --related <t>,…                   Give a comma-separated list of related topics.
-  --names <n>,…                     Give a comma-separated list of other names for this topic.
+  --related <t>,…                   Replace the list of related topics. An empty value clears it.
+  --names <n>,…                     Replace the list of other names for this topic. An empty value clears it.
+  --add-related <t>,…               Add to the list of related topics.
+  --add-names <n>,…                 Add to the list of other names for this topic.
   --set <key>=<value> (repeatable)  Set a declared field. Give <key>= to clear it.
   --test                            Mark the record as written only for testing.
 
-Each option changes only its own key.
+Each option changes only its own key; --add-related and --add-names change the keys of --related and --names.
 
 Examples
   topictree topic update seedlings --names 'plant starts' </dev/null
@@ -13639,6 +13784,8 @@ Options
   --test                            Mark the record as written only for testing.
 
 The topic's page moves with it.
+
+A merge keeps the other names and the related topics of both.
 
 Examples
   topictree topic rename seedlings plant-starts </dev/null
@@ -13882,9 +14029,9 @@ Remove a store's setup from this machine.
 Options
   --store <name>  Name the store to take off. The default is the primary or only store.
 
-Refused while the store folder holds work the remote lacks.
+Refused while the store folder holds work the remote lacks, a git stash among it.
 
-Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or <store folder>.worktrees holds a folder git does not list as a worktree. The message names each and the way out.
+Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or a folder git does not list as a worktree is in <store folder>.worktrees or a folder in it that holds a worktree. The message names each and the way out.
 
 Removes the store from the config file, its short command, skill and permission entries, and any shared setup if this is the last store. Prints what to delete by hand.
 

@@ -1,0 +1,3 @@
+note: some of wa's other names or related topics are not kept: a new record cannot hold them, or cannot hold what wb has.
+warning: records/2026-11/10/20261110-090003-nas-0003.md line 9: [[wa]] pointed to pages/wa.md, which this change moves to pages/wb.md; that file is not changed in place, so its link stays broken
+Merged topic wa into wb (20261116-093000-nas-0000), page moved; pushed.

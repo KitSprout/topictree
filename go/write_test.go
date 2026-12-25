@@ -196,7 +196,7 @@ func TestIntroduced(t *testing.T) {
 	other := newProblem(recPath(a2), 6, "rec-topic-level", "viewer")
 	want := "the required field room is missing or empty. Fix: give it: --set room=<value>.\n" +
 		"it would bring a problem to " + recPath(a2) + ": topic: 'viewer' sits at the detail level or below it.\nNothing written."
-	if got := refusalLines([]Problem{own, other}, rel); got != want {
+	if got := refusalLines(nil, []Problem{own, other}, rel); got != want {
 		t.Errorf("refusal:\n%s\nwant:\n%s", got, want)
 	}
 }

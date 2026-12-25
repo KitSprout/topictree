@@ -151,7 +151,7 @@ It installs personal skills and adds TopicTree's permission entries to Claude Co
 ## Documentation
 
 - [Guide](docs/guide.md): setting up a machine, every command, tasks, confirmations, sync, checks, and what TopicTree guarantees.
-- [How-to](docs/how-to.md): short recipes for the common jobs: starting a store, adding a machine, working with an assistant, confirming a proposal, upgrading and recovering after a stop.
+- [How-to](docs/how-to.md): short recipes for the common jobs: starting a store, adding a machine, working with an assistant, confirming a proposal, upgrading, recovering after a stop and tidying the topics.
 - [Data format](template/README.md): the store's layout, its records (decisions, notes and the rest) and how to read or write a store by hand. Each store keeps a copy (Quick start, step 1).
 - [Development](docs/development.md): building, testing and releasing.
 - [Contributing](CONTRIBUTING.md): how to propose a change and the checks before a pull request.

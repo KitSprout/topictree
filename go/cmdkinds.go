@@ -18,7 +18,7 @@ var recordKindText = [][]string{
 		"topictree fix <id>"},
 	{"topic", "slug, under; also, related, names; from and op on a rename or merge",
 		"topictree topic add <slug> --under <node> [--also <top-level>,…] [--related <t>,…] [--names <n>,…]",
-		"topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…]",
+		"topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--add-related <t>,…] [--add-names <n>,…]",
 		"topictree topic rename|merge <from> <to>"},
 	{"change", "topic, page; op: removed when the page is removed",
 		"topictree checkin pages/<topic>.md --why '<one line>'"},
@@ -291,7 +291,7 @@ func printKinds(w io.Writer, st *Store) {
 				if s.Pages == "" {
 					form = "(no topic-pages folder: a paths entry such as " + folderKindLine["page"] + " gives one)"
 				}
-				form = strings.ReplaceAll(form, "checkin pages/", "checkin "+s.Pages)
+				form = strings.ReplaceAll(form, "checkin pages/", "checkin "+quotedFolder(s.Pages))
 			}
 			rows = append(rows, []string{"", fill(form, []any{key, opt})})
 		}

@@ -1,0 +1,2 @@
+- home: the home
+- ports: the sockets

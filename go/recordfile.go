@@ -149,7 +149,12 @@ func (r *RecordFile) add(line int, code string, args ...any) {
 	if alt, ok := pageCodes[code]; ok && r.page {
 		code = alt
 	}
+	name := ""
+	if code == "rec-node" && len(args) > 1 {
+		name, _ = args[1].(string) // before newProblem words it
+	}
 	p := newProblem(r.Path, line, code, args...)
+	p.Name = name
 	p.Key, p.rec = problemKey(code, args), r
 	r.Problems = append(r.Problems, p)
 }

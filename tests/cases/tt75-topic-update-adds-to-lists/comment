@@ -1,0 +1,1 @@
+topic update --add-related and --add-names add to the lists the topic has, read under the write's lock, so that calls in a row keep every value, on the ask route and in a batch too; topic list and now show [related: ...]; an empty value adds nothing; topic add does not take the options.

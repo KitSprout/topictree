@@ -471,6 +471,7 @@ type nowNode struct {
 	NoHome      bool   // a topic that hangs under nothing
 	UnderRaw    string // NoHome: the home it names that is not in the tree, as written
 	Also, Names []string
+	Related     []string
 	Was         []string // the names it had before
 }
 

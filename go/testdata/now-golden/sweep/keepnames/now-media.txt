@@ -1,0 +1,12 @@
+#### stdout
+media  Screens and speakers.  [area]  [retired]
+
+Decisions in force: none
+
+Open tasks: none
+
+Pages to review: none
+#### stderr
+11 format problems in 8 files; topictree check lists them.
+#### say
+#### exit 0
