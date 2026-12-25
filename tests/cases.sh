@@ -32,7 +32,7 @@
 #             runner's default user config folder in the local commands path
 #             is written <user-config>; it stands for the config path in the usage
 #             line as well
-#   code      the exit status expected
+#   code      the exit status expected, on a line of its own
 # Every command needs a copy that topictree init set up, so the runner makes one
 # of the store: its files are committed on a seed clone and pushed to a bare
 # repository's branch dev, and topictree init --host <host> --remote <that>
@@ -62,9 +62,9 @@
 #                (scenario_seed makes the seed store; the helpers are described
 #                in scenario-lib.sh); the runner runs it with sh from this
 #                folder, with scenario-lib.sh sourced and its scenario_home
-#                called first: W
-#                is the case's run folder, which holds the scenario's own HOME,
-#                git identity and config (scenario-lib.sh), TT the launcher,
+#                called first: W is the case's run folder, which holds the
+#                scenario's own HOME, git identity and config
+#                (scenario-lib.sh), TT the launcher,
 #                BASE this folder. Its checks are ok "<id> <words>" (passed),
 #                no "<id> <words>" (failed) and skip <id> [<reason>] (cannot
 #                run here, for example a tool it lacks); each writes PASS
@@ -84,10 +84,9 @@
 #                check a job prints late counts), also when the script stops
 #                early (must, exit, a set -u error); not for a job's
 #                detached child (( cmd & )) or a job started inside $( ). A
-#                scenario must not leave a job that
-#                never ends, or its run hangs (in CI, until the job's
-#                timeout), and must not set an EXIT trap of its own, which
-#                would replace the runner's wait
+#                scenario must not leave a job that never ends, or its run
+#                hangs (in CI, until the job's timeout), and must not set an
+#                EXIT trap of its own, which would replace the runner's wait
 #   skips        optional: ids allowed to skip, one a line; a SKIP <id> line
 #                stands for PASS <id> only when the id is listed here and
 #                SCENARIO_NO_SKIP is not 1, and fails the case otherwise
