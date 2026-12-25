@@ -640,6 +640,7 @@ State.checkIn:
     \t-\n
     files
     cannot write in the store folder's git folder: %v. Nothing written.
+    before-commit
     the commit was refused: %v. The change is not written; the normalization of %s, committed first, stays.
     the commit was refused: %v. Nothing written.
     after-commit
@@ -921,7 +922,7 @@ State.notes3:
     note: nothing is pushed from this store folder since %s: %s. Tell the user.
     note: an interrupted write (%s) waits; the next write commits it.
     files
-    note: an interrupted write left files to put in place; the next write puts them.
+    note: an interrupted write waits; the next write finishes it, or leaves the files as they are when it was not committed.
     unplaced
     note: files committed but not yet written in the store folder wait; the next write tries again (%s names them).
     topictree status

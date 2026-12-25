@@ -574,7 +574,7 @@ The debug log is private. It holds your arguments, paths, page names and message
 - Records are add-only (unless the store sets its records folder `write: edit`): one is changed only by a repair the user confirms, and removed only when it is marked as a test. A task write that would change nothing writes nothing.
 - Ids and times are taken in the store's time zone, under the store folder's lock; an id that a record or a page holds is never given again.
 - A lock per store folder that the operating system releases when the process ends, so it is never left behind and never taken from a live holder.
-- A call killed midway is finished or undone by the next write, from a journal that names the write in progress.
+- A call killed midway is finished or undone by the next write, from a journal that names the write in progress. A check-in killed before its commit leaves the files as you edited them, still to be checked in.
 - Every commit says, readable from `git log` alone, what was done and to what, as the data repository's README, "Commit messages", describes (unless the store sets `trailers: false`).
 - TopicTree's store writes work only on the store folder's configured branch and its own branches. TopicTree never rewrites a pushed commit, never forces a push, and stops when the remote branch has been rewritten.
 - No downgrade: a call from an older version (a session that started before an update) leaves a newer version's program in the store folder alone.

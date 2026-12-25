@@ -332,7 +332,7 @@ func (s *State) notes3() {
 		once("note: an interrupted write (%s) waits; the next write commits it.", j.record)
 	}
 	if exists(s.tt("files")) {
-		once("note: an interrupted write left files to put in place; the next write puts them.")
+		once("note: an interrupted write waits; the next write finishes it, or leaves the files as they are when it was not committed.")
 	}
 	if exists(s.tt("unplaced")) {
 		once("note: files committed but not yet written in the store folder wait; the next write tries again (%s names them).", storeCmds("topictree status"))
