@@ -495,7 +495,7 @@ var helpTable = []helpEntry{
 		Options: []helpOption{
 			{Name: "--check", Explain: "Only say whether a newer release is out. Nothing is downloaded or written."},
 			{Name: "--version", Value: "<X.Y.Z>", Explain: "Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first)."},
-			{Name: "--force", Explain: "Go on past the before-upgrade checks; what they found is still printed. A rollback does not go on past a config file that cannot be read, which it backs up first."},
+			{Name: "--force", Explain: "Go on past the before-upgrade checks; what they found is still printed. A rollback, or an upgrade with --backup, does not go on past a config file that cannot be read, which it backs up first."},
 			{Name: "--backup", Explain: "Back up this machine's TopicTree files first, as topictree backup does."},
 		},
 		Notes: []string{

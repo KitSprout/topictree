@@ -173,7 +173,7 @@ func upgradeCommand(to string, explicit, backup bool) string {
 func proposeUpgrade(want string, explicit, force, backup bool) int {
 	job := jobName()
 	mustUpgradeTarget()
-	reportUpgradeBlocks(upgradeBlockers(), force, "", want, upgradeCommand(want, explicit, backup))
+	reportUpgradeBlocks(upgradeBlockers(), force, backup, "", want, upgradeCommand(want, explicit, backup))
 	ctx := context.Background()
 	rel := upgradeRelease()
 	to, ok := upgradeVersion(ctx, rel, want, explicit)
@@ -218,7 +218,7 @@ func (u upgradeRun) run() int {
 	target := mustUpgradeTarget()
 	removeLeftovers(target)
 	removeFinishToken("")
-	reportUpgradeBlocks(upgradeBlockers(), u.force, u.proposal, u.to, upgradeCommand(u.to, u.explicit, u.backup))
+	reportUpgradeBlocks(upgradeBlockers(), u.force, u.backup, u.proposal, u.to, upgradeCommand(u.to, u.explicit, u.backup))
 	ctx := context.Background()
 	rel := upgradeRelease()
 	to, ok := upgradeVersion(ctx, rel, u.to, u.explicit)

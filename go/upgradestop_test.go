@@ -93,3 +93,69 @@ func TestForcedRollbackStopsAtAnUnreadableConfig(t *testing.T) {
 	}
 	b.unchanged(t)
 }
+
+// unreadableConfig makes the config file a folder, which nothing can read or
+// back up.
+func unreadableConfig(t *testing.T) {
+	t.Helper()
+	if err := os.Remove(userconf.Path()); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(userconf.Path(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An upgrade with --backup backs the config file up first, as a rollback does,
+// so --force does not pass a config file that cannot be read for it either:
+// the stop offers no --force, makes no request, and a proposal stays.
+func TestUpgradeBackupStopsAtAnUnreadableConfig(t *testing.T) {
+	const backupEnd = "Settle it and run the command again; --force does not pass this with --backup, which backs the config file up first. The program is unchanged."
+	const rollbackEnd = "Settle it and run the command again; --force does not pass this for a rollback, which backs the config file up first. The program is unchanged."
+	for _, tc := range []struct {
+		name string
+		args []string
+		end  string
+	}{
+		{"upgrade", []string{"--backup"}, backupEnd},
+		{"upgrade, forced", []string{"--backup", "--force"}, backupEnd},
+		{"rollback", []string{"--version", "0.13.9", "--backup"}, rollbackEnd},
+		{"rollback, forced", []string{"--version", "0.13.9", "--backup", "--force"}, rollbackEnd},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1", "0.13.9")
+			unreadableConfig(t)
+			out, _, code, _ := upgradeCall(t, "upgrade", tc.args...)
+			if code != 1 || !strings.HasSuffix(out, "\n"+tc.end) || strings.Contains(out, "going on past") || strings.Contains(out, "--backup --force") {
+				t.Errorf("upgrade %v gave %d %q", tc.args, code, out)
+			}
+			if n := b.rel.asked(); n != 0 {
+				t.Errorf("%d requests to the release host", n)
+			}
+			b.unchanged(t)
+		})
+	}
+	t.Run("an assistant's proposal", func(t *testing.T) {
+		b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+		unreadableConfig(t)
+		t.Setenv("CLAUDECODE", "1")
+		out, _, code, _ := upgradeCall(t, "upgrade", "--backup")
+		if code != 1 || !strings.HasSuffix(out, "\n"+backupEnd) || waitingUpgrade() != nil {
+			t.Errorf("gave %d %q", code, out)
+		}
+		b.unchanged(t)
+	})
+	t.Run("a confirmed proposal", func(t *testing.T) {
+		b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+		p := proposeAsAssistant(t, "--backup")
+		unreadableConfig(t)
+		out, _, code, _ := upgradeCall(t, "confirm", p.ID, p.text())
+		if code != 1 || !strings.HasSuffix(out, "\nThe proposal stays: settle it and confirm the proposal again. The program is unchanged.") {
+			t.Errorf("confirm gave %d %q", code, out)
+		}
+		if gone(t, upgradeFile(p)) {
+			t.Error("the proposal was dropped")
+		}
+		b.unchanged(t)
+	})
+}

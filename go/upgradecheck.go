@@ -105,9 +105,10 @@ func storeBlockers(name, dir string) []storeBlock {
 
 // reportUpgradeBlocks says what the checks found. Work in progress stops the
 // upgrade, unless force; a confirmed proposal it stops stays. A rollback (to
-// names a version older than this program) backs the config file up first, so
-// force does not help it where that file is why the checks could not be made.
-func reportUpgradeBlocks(blocks []storeBlock, force bool, proposal, to, again string) {
+// names a version older than this program) and an upgrade with --backup back
+// the config file up first, so force does not help them where that file is why
+// the checks could not be made.
+func reportUpgradeBlocks(blocks []storeBlock, force, backup bool, proposal, to, again string) {
 	var stops, notes []string
 	unmade := false // the checks themselves could not be made: no store is named
 	for _, b := range blocks {
@@ -128,13 +129,17 @@ func reportUpgradeBlocks(blocks []storeBlock, force bool, proposal, to, again st
 	}
 	rollback := to != "" && versionLess(to, version)
 	switch {
-	case len(stops) > 0 && (!force || unmade && rollback):
+	case len(stops) > 0 && (!force || unmade && (rollback || backup)):
 		next := "Settle it and run " + again + " again, or run " + again + " --force to go past the checks."
 		if proposal != "" {
 			next = "The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard " + proposal + " and propose " + again + " --force."
 		}
-		if unmade && rollback {
-			next = "Settle it and run the command again; --force does not pass this for a rollback, which backs the config file up first."
+		if unmade && (rollback || backup) {
+			what := "for a rollback"
+			if !rollback {
+				what = "with --backup"
+			}
+			next = "Settle it and run the command again; --force does not pass this " + what + ", which backs the config file up first."
 			if proposal != "" {
 				next = "The proposal stays: settle it and confirm the proposal again."
 			}

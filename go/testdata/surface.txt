@@ -6352,7 +6352,7 @@ helpTable:
     <X.Y.Z>
     Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first).
     --force
-    Go on past the before-upgrade checks; what they found is still printed. A rollback does not go on past a config file that cannot be read, which it backs up first.
+    Go on past the before-upgrade checks; what they found is still printed. A rollback, or an upgrade with --backup, does not go on past a config file that cannot be read, which it backs up first.
     --backup
     Back up this machine's TopicTree files first, as topictree backup does.
     Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.
@@ -10688,7 +10688,10 @@ reportUpgradeBlocks:
     The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard 
      and propose 
      --force.
-    Settle it and run the command again; --force does not pass this for a rollback, which backs the config file up first.
+    for a rollback
+    with --backup
+    Settle it and run the command again; --force does not pass this 
+    , which backs the config file up first.
     The proposal stays: settle it and confirm the proposal again.
     the before-upgrade checks found work in progress, so nothing is upgraded:
     the before-upgrade checks could not be made, so nothing is upgraded:
@@ -14110,7 +14113,7 @@ Replace this program with the latest release, or say whether one is out.
 Options
   --check            Only say whether a newer release is out. Nothing is downloaded or written.
   --version <X.Y.Z>  Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first).
-  --force            Go on past the before-upgrade checks; what they found is still printed. A rollback does not go on past a config file that cannot be read, which it backs up first.
+  --force            Go on past the before-upgrade checks; what they found is still printed. A rollback, or an upgrade with --backup, does not go on past a config file that cannot be read, which it backs up first.
   --backup           Back up this machine's TopicTree files first, as topictree backup does.
 
 Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.
