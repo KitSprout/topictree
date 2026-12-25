@@ -364,7 +364,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 - 寫入模式 `edit` 接受任何變更；`append` 和 `frozen` 會把其他變更變成提案。
 - `topictree.yaml`、清單檔和資料庫指令檔的變更走確認路由，或更嚴格的路由。
 
-幾個變更可以共用一次確認。加進同一個清單檔的幾個值，或幾個檔案的改名，在一次編輯裡做完，用一個 `topictree checkin <path>…` check in（改名要列出新舊兩個路徑）：一個提案，一次確認。同一個清單檔的幾個 `topictree value add` 提案，可以一個接一個確認。同一個檔案的兩次 check-in 則不行：其中一個確認之後，另一個就無法再做了：請丟棄它（`topictree discard <id>`），因為它的檔案已經變了。
+幾個變更可以共用一次確認。加進同一個清單檔的幾個值，或幾個檔案的改名，在一次編輯裡做完，用一個 `topictree checkin <path>…` check in（改名要列出新舊兩個路徑）：一個提案，一次確認。同一個清單檔的幾個 `topictree value add` 提案，可以一個接一個確認。同一個檔案的兩次 check-in 則不行：其中一個確認之後，另一個因為檔案已經變了，就無法再做：請丟棄它（`topictree discard <id>`），檔案裡還有沒 check in 的變更時，再 check in 一次。
 
 **沒有人在場的排程工作。** 寫入時給某個欄位一個清單裡還沒有的值，會被拒絕，拒絕訊息會指出 `topictree value add`。排程工作先寫入這一項但不帶那個欄位，並提議這個新值。提案會等使用者處理（`topictree status` 列出它）；使用者確認後，用 `topictree update <id> --set <field>=<value>` 在頁面或任務上補上這個欄位。那個欄位是必填時，排程工作把這一項留給使用者，並回報它。
 
