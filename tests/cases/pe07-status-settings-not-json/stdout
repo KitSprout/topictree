@@ -1,2 +1,2 @@
-topictree 0.14.0 (source <source>); store folder: <store> (from [store "main"] in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
+topictree 0.15.0 (source <source>); store folder: <store> (from [store "main"] in <run>/home/Library/Application Support/topictree/config); host: nas; branch: dev
 Claude Code's permission entries for TopicTree: unknown (topictree setup claude --check says why)
