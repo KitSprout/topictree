@@ -505,7 +505,7 @@ var helpTable = []helpEntry{
 			"An older --version is a rollback: a backup is made first, the skills topictree wrote in Claude Code are removed so that the older version writes its own, and for 0.13.x the config file is first written in that version's format (the file as it was is kept in backups/config-before-downgrade).",
 			"Nothing checks for releases on its own: the network is used only when upgrade runs.",
 		},
-		Examples: []string{"topictree upgrade --check", "topictree upgrade --version 0.14.1 --backup"},
+		Examples: []string{"topictree upgrade --check", "topictree upgrade --version 0.15.0 --backup"},
 	},
 	{
 		Forms: []string{"setup claude [--check | --skills]"}, Group: helpSetup, Exit: exitSetup,
