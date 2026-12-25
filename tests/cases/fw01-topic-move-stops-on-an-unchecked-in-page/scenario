@@ -1,0 +1,33 @@
+scenario_seed
+
+echo "== S1 a page git hides is not moved away"
+git init -q --bare -b main "$W/c1.git"
+g seed push -q "$W/c1.git" main main:dev
+t W1 init --host vv --remote "$W/c1.git" --branch dev
+must git config --global status.showUntrackedFiles no
+tw "About a." W1 topic add aaa --under home
+tw "About b." W1 topic add bbb --under home
+must mkdir -p "$W/W1/pages"
+must scenario_write "$W/W1/pages/aaa.md" '# Aaa\n\nText nobody checked in.\n'
+head=$(g W1 rev-parse HEAD)
+t W1 topic rename aaa ccc
+r1=$RC
+has "has changes not checked in" && has "Nothing written." && [ "$r1" = 1 ] && [ -f "$W/W1/pages/aaa.md" ] && [ ! -e "$W/W1/pages/ccc.md" ] &&
+	ok "S1a rename stops on a page the setting hides, and leaves it" || no "S1a ($r1)"
+t W1 topic merge aaa bbb
+r2=$RC
+has "has changes not checked in" && [ "$r2" = 1 ] && grep -q 'Text nobody checked in' "$W/W1/pages/aaa.md" && [ "$(g W1 rev-parse HEAD)" = "$head" ] &&
+	ok "S1b merge stops the same way, and writes nothing" || no "S1b ($r2)"
+
+echo "== S2 a page an ignore rule covers, then checked in"
+must git config --global --unset status.showUntrackedFiles
+must scenario_write "$W/W1/.git/info/exclude" 'aaa.md\n'
+t W1 topic rename aaa ccc
+r3=$RC
+has "has changes not checked in" && [ "$r3" = 1 ] && [ -f "$W/W1/pages/aaa.md" ] &&
+	ok "S2a rename stops on a page an ignore rule covers" || no "S2a ($r3)"
+t W1 checkin pages/aaa.md --why "first page"
+t W1 topic rename aaa ccc
+r4=$RC
+grep -q 'Text nobody checked in' "$W/W1/pages/ccc.md" && [ ! -e "$W/W1/pages/aaa.md" ] && [ "$r4" = 0 ] &&
+	ok "S2b after checkin the rename goes through" || no "S2b ($r4)"

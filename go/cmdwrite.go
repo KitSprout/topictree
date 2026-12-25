@@ -446,7 +446,7 @@ func cmdTopic(args []string) {
 			if !exists(fromPage) {
 				return
 			}
-			if out, _ := git("status", "--porcelain", "--", fromPage); out != "" {
+			if out, err := git("status", "--porcelain", "--", fromPage); err != nil || out != "" || !inHEAD(fromPage) {
 				die("%s has changes not checked in; check it in first. Nothing written.", fromPage)
 			}
 			if exists(toPage) {
