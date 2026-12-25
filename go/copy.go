@@ -502,6 +502,18 @@ func (s *State) readStatusJournal() (journal, bool, error) {
 
 func inHEAD(path string) bool { return gitOK("cat-file", "-e", "HEAD:"+path) }
 
+// diskIsHEAD says whether the file on disk is what HEAD holds, by the hash git
+// would give it on a commit (line-ending conversion included) against HEAD's
+// blob; a file HEAD lacks, or a hash git cannot give, is not. Status alone does
+// not tell: it can hide an edit to a path whose index entry carries the flag
+// skip-worktree or assume-unchanged, and a move that then fails would put
+// HEAD's version back over the edit.
+func diskIsHEAD(path string) bool {
+	in := headName(path)
+	h, err := git("hash-object", "--", path)
+	return in != "-" && err == nil && h == in
+}
+
 // inIndex: does the index hold an entry at this path? A generated write's new
 // file must be in neither HEAD, the index nor the working tree.
 func inIndex(path string) bool {

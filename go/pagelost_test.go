@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -90,5 +91,90 @@ func TestTopicRenameAfterCheckinOfAHiddenPage(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "pages", "aaa.md")); err == nil {
 		t.Errorf("pages/aaa.md is still there")
+	}
+}
+
+// A page that is in HEAD but whose edit git's status cannot show (the index
+// flag skip-worktree or assume-unchanged) is not moved either: the edit would
+// be lost with the old file. Checking it in is the way out.
+func TestTopicMoveRefusesAnEditStatusHides(t *testing.T) {
+	for _, flag := range []string{"--skip-worktree", "--assume-unchanged"} {
+		for _, tc := range []struct {
+			name string
+			args []string
+		}{
+			{"rename", []string{"topic", "rename", "aaa", "ccc"}},
+			{"merge", []string{"topic", "merge", "aaa", "bbb"}},
+		} {
+			t.Run(tc.name+" with "+flag, func(t *testing.T) {
+				m, dir := pageMachine(t)
+				for _, n := range []string{"aaa", "bbb"} {
+					if _, errOut, code := m.run("About "+n+".\n", nil, "topic", "add", n, "--under", "home"); code != 0 {
+						t.Fatalf("topic add %s gave %d: %s", n, code, errOut)
+					}
+				}
+				page := filepath.Join(dir, "pages", "aaa.md")
+				putUsageFile(t, page, "# Aaa\n\nChecked in.\n")
+				if out, errOut, code := m.run("", nil, "checkin", "pages/aaa.md", "--why", "first page"); code != 0 {
+					t.Fatalf("checkin gave %d:\n%s%s", code, out, errOut)
+				}
+				m.git("-C", dir, "update-index", flag, "pages/aaa.md")
+				committed, err := os.ReadFile(page)
+				if err != nil {
+					t.Fatal(err)
+				}
+				edited := string(committed) + "\nAn edit status cannot see.\n"
+				putUsageFile(t, page, edited)
+				out, errOut, code := m.run("", nil, tc.args...)
+				if code != 1 || !strings.Contains(errOut, "has changes not checked in") || !strings.Contains(errOut, "Nothing written.") {
+					t.Errorf("gave %d:\n%s%s", code, out, errOut)
+				}
+				if b, err := os.ReadFile(page); err != nil || string(b) != edited {
+					t.Errorf("the page is %q, %v; want the edit kept", b, err)
+				}
+				m.git("-C", dir, "update-index", "--no-"+strings.TrimPrefix(flag, "--"), "pages/aaa.md")
+				if out, errOut, code := m.run("", nil, "checkin", "pages/aaa.md", "--why", "the edit"); code != 0 {
+					t.Fatalf("checkin gave %d:\n%s%s", code, out, errOut)
+				}
+				if out, errOut, code := m.run("", nil, tc.args...); code != 0 {
+					t.Fatalf("%s after checkin gave %d:\n%s%s", tc.name, code, out, errOut)
+				}
+			})
+		}
+	}
+}
+
+// A file whose committed bytes differ from the disk only by line endings that
+// git converts on a commit (core.autocrlf) is what HEAD holds; one that differs
+// otherwise, or that HEAD lacks, is not.
+func TestDiskIsHEADByTheHashGitWouldGive(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	dir := t.TempDir()
+	conf := filepath.Join(dir, "gitconfig")
+	putUsageFile(t, conf, "[core]\n\tautocrlf = true\n[user]\n\tname = t\n\temail = t@example.invalid\n")
+	t.Setenv("GIT_CONFIG_GLOBAL", conf)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	repo := filepath.Join(dir, "repo")
+	putUsageFile(t, filepath.Join(repo, "page.md"), "one\r\ntwo\r\n") // committed as LF
+	for _, a := range [][]string{{"init", "-q"}, {"add", "page.md"}, {"commit", "-q", "-m", "page"}} {
+		c := exec.Command("git", a...)
+		c.Dir = repo
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", a, err, out)
+		}
+	}
+	t.Chdir(repo)
+	if !diskIsHEAD("page.md") {
+		t.Error("a page that differs by line endings only is not HEAD's")
+	}
+	putUsageFile(t, filepath.Join(repo, "page.md"), "one\r\ntwo\r\nthree\r\n")
+	if diskIsHEAD("page.md") {
+		t.Error("an edited page is HEAD's")
+	}
+	putUsageFile(t, filepath.Join(repo, "new.md"), "x\n")
+	if diskIsHEAD("new.md") {
+		t.Error("a file HEAD lacks is HEAD's")
 	}
 }
