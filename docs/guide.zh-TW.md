@@ -6,7 +6,7 @@
 
 ## 設定一台機器
 
-每台機器需要 git 2.38 以上、一個 POSIX shell（Windows 上用 Git for Windows 附的 Git Bash），以及一個能讓非互動式的 `git push` 推到資料 repo 的憑證。TopicTree 自己的 git 會捨棄那些把它導向別的 repo、設定或程式的變數（如 `GIT_DIR`、`GIT_CONFIG_GLOBAL`、`GIT_SSH_COMMAND`、`GIT_ASKPASS`、`SSH_ASKPASS`）、會削弱或洩漏其網路呼叫的變數（`GIT_SSL_NO_VERIFY`、`GIT_CURL_VERBOSE`、`GIT_TRACE` 系列），以及 Git for Windows 的 `GIT_REDIRECT` 系列變數，會從 `GIT_ALLOW_PROTOCOL` 中移除 `ext`（限制 git 的清單其餘部分保留），也從不執行 `core.fsmonitor` 程式，這樣任何 session 都無法透過 git 自己的變數把它導向別的設定或程式：憑證必須來自資料庫資料夾自己的金鑰（步驟 3）、資料庫資料夾自己的 git 設定，或使用者或系統的 git 設定檔。它照單全收 `HOME` 與 `XDG_CONFIG_HOME`（使用者 git 設定檔的所在；改動它們的 session 可以決定 git 讀哪個使用者設定檔）以及環境中的 TLS 與 proxy 設定（`GIT_SSL_CAINFO`、`SSL_CERT_FILE` 等 CA 檔，與 `HTTPS_PROXY`）。
+每台機器需要 git 2.38 以上、一個 POSIX shell（Windows 上用 Git for Windows 附的 Git Bash），以及一個能讓非互動式的 `git push` 推到資料 repo 的憑證。TopicTree 自己的 git 會捨棄那些把它導向別的 repo、設定或程式的變數（如 `GIT_DIR`、`GIT_CONFIG_GLOBAL`、`GIT_SSH_COMMAND`、`GIT_ASKPASS`、`SSH_ASKPASS`）、會削弱或洩漏其網路呼叫的變數（`GIT_SSL_NO_VERIFY`、`GIT_CURL_VERBOSE`、`GIT_TRACE` 系列），以及 Git for Windows 的 `GIT_REDIRECT` 系列變數，會從 `GIT_ALLOW_PROTOCOL` 中移除 `ext`（限制 git 的清單其餘部分保留），也從不執行 `core.fsmonitor` 程式，這樣任何 session 都無法透過 git 自己的變數把它導向別的設定或程式：憑證必須來自資料庫資料夾自己的金鑰（步驟 3）、資料庫資料夾自己的 git 設定，或使用者或系統的 git 設定檔。它一律顯示未追蹤的檔案，不論使用者的 `status.showUntrackedFiles` 為何，`topictree git` 也一樣。它照單全收 `HOME` 與 `XDG_CONFIG_HOME`（使用者 git 設定檔的所在；改動它們的 session 可以決定 git 讀哪個使用者設定檔）以及環境中的 TLS 與 proxy 設定（`GIT_SSL_CAINFO`、`SSL_CERT_FILE` 等 CA 檔，與 `HTTPS_PROXY`）。
 
 **新的資料庫。** 在還沒有 `topictree.yaml` 的 repo 裡，加上 `--owner` 執行 `init`，它會加入寫有 `format: 3` 的 `topictree.yaml`，以及四個起始的 `paths` 項目：`records/`、`pages/`（主題頁）、`lists/` 和 `tasks/`（資料夾本身要等放入第一個檔案時才會出現），並 push。在全新的空資料 repo 上，分支還沒有任何 commit，這就是分支的第一個 commit。程式 repo 的 `template/` 資料夾包含資料庫自己的 README 和它的繁體中文翻譯、README 連結的程序和 `.gitattributes`。由使用者在 `init` 之前或之後 commit 這些檔案。主題樹還沒有任何值：第一次使用 `--topic` 之前，用 `topictree value add area <value>` 加入最上層的值（`area` 是新資料庫的最上層；一行定義從 stdin 傳入），由使用者確認。
 
@@ -103,7 +103,7 @@ sh install.sh --from ./release
 
 ## 搭配 Claude Code
 
-`topictree setup claude` 為機器上存下的所有資料庫安裝個人 skill 並加入權限項目。請先啟動 Claude Code 一次，建立它的設定資料夾（`CLAUDE_CONFIG_DIR` 或 `~/.claude`）。在終端機執行 `init` 時，它會詢問是否一併設定。助手執行 `init` 時，會印出要由使用者核准的設定指令。不需要安裝 plugin。助手 session 做的寫入會帶上那個 session 的標記（commit 裡的 `Session:` 一行；`log` 會顯示）。
+`topictree setup claude` 為機器上存下的所有資料庫安裝個人 skill 並加入權限項目。請先啟動 Claude Code 一次，建立它的設定資料夾（`CLAUDE_CONFIG_DIR` 或 `~/.claude`）。在終端機執行 `init` 時，它會詢問是否一併設定。助手執行 `init` 時，會印出要由使用者核准的設定指令。`init` 會說明是哪一種情況：Claude Code 還沒為 TopicTree 設定；缺少權限項目，並說明數量（和 `status` 不同，這裡缺少的 `allow` 也算）；只有 skill 不同；或讀不到 `settings.json`，並說明原因，這時不會詢問是否設定。不需要安裝 plugin。助手 session 做的寫入會帶上那個 session 的標記（commit 裡的 `Session:` 一行；`log` 會顯示）。
 
 - 只有一個資料庫時，`skills/topictree/` 放共用的核心說明、該資料庫的政策，以及連到各政策檔的情境表。有多個資料庫時，核心說明放在 `skills/topictree/`，各資料庫的描述、政策與情境表分別放在 `skills/topictree-<name>/`。
 - Setup 會印出每個 skill 資料夾的完整路徑，標示新安裝的資料夾或 TopicTree 的版本變動，並逐一列出新增、修改、移除及保留的檔案。有範本或資料庫檔案作為來源時，也會一併列出。移除資料夾時會說明原因，未變更的 skill 則各列一行。
@@ -205,11 +205,11 @@ run: [claude]       # 程式與固定放在前面的參數
 - 決定、筆記、修正或重新歸檔，如果與過去 24 小時內（依資料庫的當地時間）在同一個主題上寫入的同種類、同文字的紀錄重複（修正或重新歸檔：針對同一筆紀錄），會以 `already recorded as <id>` 拒絕（exit 1），這樣重複的呼叫不會寫入兩次。用同樣的字描述的新事件，要在文字裡寫出區別它的地方，例如時間或不同之處。
 - `topic list` 會列出每個節點的名稱、說明和方括號標記。同一上層的節點會將名稱對齊。封閉樹的值會標出層級，例如 `[area]`，舊名稱放在 `[was: …]` 裡。主題的其他頂層值、其他名稱和相關主題，分別放在 `[also: …]`、`[names: …]` 和 `[related: …]` 裡；`now <topic>` 的標頭也顯示同樣的標記。在終端機上，列可能會依視窗寬度截短。當兩個主題，或一個主題和封閉樹的一個值，名稱幾乎相同，而且兩者的 `related:` 都沒有指名對方時，指令最後會印出一行 `note:`：最多十組，以及處理一組的兩個指令。操作範例的[整理主題](how-to.zh-TW.md#整理主題)會一步步說明。
 - `topic update` 用 `--also`、`--names` 和 `--related` 取代這些清單（給空值就清空），只有後兩個清單能用 `--add-names` 和 `--add-related` 加入值；這兩個選項在寫入時才讀主題原有的清單，所以連續呼叫兩次，兩個值都會留下；`topic add` 不接受這兩個加入用的選項。兩台機器在彼此同步前各自寫入這些清單之一時（合併也算），以較晚的那筆紀錄的清單為準。
-- `topic merge <from> <to>` 會保留兩個主題的其他名稱（`names`）和相關主題，所以用其中任何一個其他名稱搜尋，仍然找得到這個主題；被合併主題自己的名稱和它的舊名稱，則用 `now`、`log` 和 `find --topic` 找到它。新紀錄放不進去的，例如 ASCII 以外的名稱，或帶有資料庫拒絕的個資的名稱，會被略過，並用一則提示說明；留下來的主題已有的內容不會為此被改動，所以它自己有這類值時，被合併主題這一類的值不會加進去。
+- `topic merge <from> <to>` 會保留兩個主題的其他名稱（`names`）和相關主題，所以用其中任何一個其他名稱搜尋，仍然找得到這個主題；被合併主題自己的名稱和它的舊名稱，則用 `now`、`log` 和 `find --topic` 找到它。新紀錄放不進去的，例如 ASCII 以外的名稱，或帶有資料庫拒絕的個資的名稱，會被略過，並用一則提示說明；留下來的主題已有的內容不會為此被改動，所以它自己有這類值時，被合併主題這一類的值不會加進去。`topic rename` 和 `topic merge` 會把主題頁一起移動；那一頁有尚未簽入的變更，或從未簽入（包括被 git 隱藏的）時，指令會停下來，並說明要先簽入。
 - 主題的名稱和另一個主題、或封閉樹的某個值幾乎相同時，在給出名稱的地方就會告知：`topic add`、`topic rename`，以及給主題一個它原本沒有的名稱的 `topic update`，在 `batch` 和提案裡也一樣。幾乎相同是指只差大小寫、空格、連字號和底線（兩個數字之間的除外：`x-1-2` 和 `x-12` 不同），或只差複數字尾；比對的是主題的名稱、其他名稱和舊名稱，以及值的名稱和舊名稱。帶 `--test` 的寫入不會告知，以 `--test` 寫成的主題也不會被告知。`note:` 會點出另一個節點，並給兩種做法：
   - 兩者是不同的東西：`topic update <新名稱> --add-related <另一個>`。這會讓提示結束，兩個主題任一方的 `related:` 列出對方也會。
   - 兩者是同一個：若是主題，用 `topic merge <新名稱> <另一個>`，要先問使用者，因為合併之後，只有使用者能決定復原。若是封閉樹的值，用 `topic update <新名稱> --under <值> --add-related <值>` 把主題歸在它之下。細項層的值不接受主題掛在它底下，而掛在細項層上一層的值之下的主題會落在細項層，沒有任何紀錄能以它作為主要主題；這兩種情況，提示會要你用 `--topic <值>` 歸檔（細項層的值則用 `--topic <上層> --detail <值>`），用 `refile` 移動已歸的紀錄，再執行 `topic update <新名稱> --add-related <值>`。`topic merge <主題> <值>` 會被拒絕，不會寫入任何東西，拒絕訊息會說明上面哪一種做法適用。
-- `log <topic>` 會將日期和種類對齊。任務條目顯示任務標題，有編號時放在標題前。頁面簽入顯示路徑，移除頁面時加上 `[removed]`。結束任務的條目標為 `[its closing entry]`。紀錄會顯示適用的主題比對、測試、session 和 job 標記。純文字輸出的主行以完整的項目 id 或路徑結尾。內文和相關 id 列在主行下方，縮排四格。在終端機上，列太寬時會截短標題，以騰出空間給標記和 id。如果標題只剩不到 12 格，標記和 id 會移到該列正下方、內文之上，縮排四格（見下方關於終端機的段落）。預設按日期列出最新的 30 筆。省略較舊的項目時，會印出加上 `--all` 的指令。在有多個資料庫的機器上，該指令會指定資料庫。
+- `log <topic>` 會將日期和種類對齊。任務條目顯示任務標題，有編號時放在標題前。頁面簽入顯示路徑，移除頁面時加上 `[removed]`。結束任務的條目標為 `[its closing entry]`。這個主題不是主要主題時，紀錄和任務條目會標示經由哪裡相符：下層主題是 `[<topic>]`，其他是 `[also: <topic>]` 或 `[detail: <topic>]`，寫的是它們歸在的主題。紀錄另外會顯示適用的測試、session 和 job 標記。純文字輸出的主行以完整的項目 id 或路徑結尾。內文和相關 id 列在主行下方，縮排四格。在終端機上，列太寬時會截短標題，以騰出空間給標記和 id。如果標題只剩不到 12 格，標記和 id 會移到該列正下方、內文之上，縮排四格（見下方關於終端機的段落）。預設按日期列出最新的 30 筆。省略較舊的項目時，會印出加上 `--all` 的指令。在有多個資料庫的機器上，該指令會指定資料庫。
 - 如果只給 `topictree find` 完整的項目 id 或任務編號，指令會列出指定的項目，每個只列一次。仍指向現行主題的舊 id 會找到該主題。找不到的 id 或編號，以及多個頁面共用的編號，都會寫到 stderr。找到的項目在文字和 `--json` 輸出中都照常篩選及總計。
 - 查詢含其他搜尋詞，或使用 `--all-words` 時，每個字都必須符合同一個項目。這時任務編號也會找到用 id 指向該任務的項目，例如欄位裡寫著該 id 的筆記。用 `topictree find --all-words T12 T15` 找出同時提到兩個任務的項目。
 - `find` 會將日期、種類和主題對齊，接著顯示標題和適用的標記。純文字輸出的每列都以完整的 id 或路徑結尾。在終端機上，列太寬時會截短標題，以騰出空間給標記和 id。如果標題只剩不到 12 格，標記和 id 會移到該列正下方，縮排四格（見下方關於終端機的段落）。使用 `--text` 時，它們在內文之前，內文也縮排同樣四格。有編號的任務會把編號放在標題前。使用 `--kind task` 時，任務的條目會以 `entry` 列顯示。摘要會省略日期欄已顯示的條目日期，文字超過 200 個字元時會截斷並加上 `...`。用 `--text` 查看全文。找不到符合的項目時，`find` 會印出 `No items.`，結束碼為 0。指令稿應執行 `find --json` 並檢查 `items` 陣列是否為空。
@@ -217,7 +217,7 @@ run: [claude]       # 程式與固定放在前面的參數
 - `Totals` 會在項目列表之前顯示，只列出非零的計數，包括納入統計的項目、沒有主題的項目、主題不在主題樹中的項目，以及排除的測試紀錄。在終端機上，表格的列太寬時，名稱會截短並以 `...` 結尾，數字則完整保留；如果有名稱放不下，且只剩不到 12 格，該表每一列的數字會移到名稱下方自成一行，縮排四格。不在終端機上時不截短。
 - `--test` 把一筆紀錄標記為只為測試而寫；`topictree find --test` 列出這類紀錄。
 - `now` 依狀態列出未完成的任務。每個任務的主行以完整 id 結尾，未完成的核取方塊縮排列在該行下方。在終端機上，列太寬時會截短標題，以騰出空間給標記和 id。如果標題只剩不到 12 格，它們會移到該列下方，縮排在任務之下（見下方關於終端機的段落）。含有未完成核取方塊而沒有任務列的頁面，也會列在第一個狀態群組。在主題小標下，每列省略主題，有負責人時會加上負責人標記。等待中的任務有多位負責人時，會在這些負責人的共同小標下列出一次。標題計算任務數。尚未到複查日期的延後任務會合計，並附上列出它們的指令。
-- `now <topic>` 顯示有效的決定、未完成的任務、到期要複查的頁面，以及主題頁。各節標題顯示數量或 `: none`。決定的陳述與標題不同，或標題在終端機上被截短時，完整的陳述會列在主行下方。修訂連結也列在主行下方。適用時，主行會標示任務狀態、複查日期及經由其他主題相符的原因。還沒有主題頁時，會顯示頁面路徑及簽入指令。
+- `now <topic>` 顯示有效的決定、未完成的任務、到期要複查的頁面，以及主題頁。各節標題顯示數量或 `: none`。決定的陳述與標題不同，或標題在終端機上被截短時，完整的陳述會列在主行下方。修訂連結也列在主行下方。適用時，主行會標示任務狀態、複查日期及經由其他主題相符的原因。頁面那一行說明頁面何時簽入，以及之後記錄了多少決定和筆記；上層主題的決定也算在內。整頁會讓輸出太長時，內容上方會有一行說明，並指出接下來顯示什麼：頁面的各個標題，以及頁面有的 Rules and limits 和 Pitfalls 兩節。還沒有主題頁時，會顯示頁面路徑及簽入指令。
 - `now <topic>` 會標出主題頁裡最舊的 `as of <yyyy>-<mm>-<dd>` 日期超過 90 天的每一行，標記為 `[old: as of <date>, <n> days]`，並在上方加一行說明有幾行；只有輸出帶這些標記，不會因為日期而拒絕或詢問。
 - **頁面的複查日期。** 資料庫為頁面宣告 `next_review` 日期欄位後，`now <topic>` 會在「Pages to review」下列出該主題中已到期的頁面，最早到期的排在前面，並標出各自已到期多久。已列在「Open tasks」下的到期頁面只在該處出現一次，並加上 `[review <date>, due]` 標記。`topictree find --where 'next_review<=today'` 會列出整個資料庫裡已到期的頁面。複查完後，用 `topictree update <page id> --set next_review=<yyyy>-<mm>-<dd>` 設定下次複查日期，用 `--set next_review=` 清除。
 
@@ -342,7 +342,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 `topictree git` 在資料庫資料夾或 worktree 裡執行一小組 git 指令（`status`、`log`、`show`、`diff`、`branch`、`worktree list`、`fetch`、`commit`、`push`、`pull`、`merge`），參數依每個指令的清單重新組成；其他任何指令都會被拒絕。
 
-`topictree worktree list` 顯示連結的 worktree 數量，每個 worktree 各佔一行，依序顯示名稱、方括號裡的狀態、分支和路徑。處於 detached HEAD 的 worktree 將分支欄留空。如果資料列超過終端機寬度，將輸出重新導向檔案即可保留完整路徑。沒有連結的 worktree 時，指令只印一行，並附上新增 worktree 的指令。
+`topictree worktree list` 顯示連結的 worktree 數量，每個 worktree 各佔一行，依序顯示名稱、方括號裡的狀態、分支和路徑。處於 detached HEAD 的 worktree 將分支欄留空。讀不到的 worktree 會顯示 `uncommitted changes: unknown`，並附上 git 的原因。如果資料列超過終端機寬度，將輸出重新導向檔案即可保留完整路徑。沒有連結的 worktree 時，指令只印一行，並附上新增 worktree 的指令。
 
 ## 路由、提案與確認
 
@@ -399,7 +399,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 - **在資料庫資料夾裡**：頁面、任務頁、`topictree.yaml`、清單檔、指令檔或資料庫自己的檔案直接修改，再用 `topictree checkin <path>…` check in（主題頁要加 `--why '<one line>'`）。多個路徑合成一個 commit，依其中最嚴格的路由處理。`topictree.yaml`、清單檔和指令檔要等使用者確認，除非更嚴格的路由把它們送去 pull request 或拒絕它們。`checkin` 拒絕只能新增的紀錄資料夾裡的紀錄，那裡的紀錄只能透過各自的指令變更。
 - 任務資料夾或自訂頁面種類的資料夾可以包含 `asset` 資料夾。每個資產資料夾都要用實際路徑各寫一個 `paths` 項目。未指定的 `write` 和 `route` 會沿用上層設定。用 `topictree checkin` 納入資產檔案。裡面的 Markdown 會當成資產，更深一層的種類只能指定為 `excluded`。
-- **在 worktree 裡**，處理較大的修改，或資料庫資料夾的路由擋下的內容：`topictree worktree add <name>` 從遠端上設定的分支建立一個分支，放在 `<store folder>.worktrees/<name>`；`topictree git -w <name> commit` 和 `push` 用來 commit 和 push（整個訊息都放在 `-m` 裡：摘要、一個空行，然後是內文，trailer 放在最後，可用加引號的 heredoc 傳入：`-m "$(cat <<'EOF'`、訊息各行，然後 `EOF` 和 `)"` 各自獨立一行，也就是 commit 被拒絕時印出的寫法；多個 `-m` 會以段落相接；以 TopicTree 自己的鍵（例如 `Topic:` 或 `Session:`）開頭的行會被拒絕；不讀 stdin，放在 stdin 的文字會被拒絕）；`topictree check -w <name>` 檢查整個分支；`topictree pr create <name>` 開出 pull request，標題、一個空行和說明從 stdin 傳入；使用者合併後，`topictree worktree remove <name>` 移除 worktree 和已合併的分支，遠端上的也一起移除。`topictree pr view <number>` 會附上 TopicTree 對該 pull request 各個 commit 的檢查結果，作為給使用者在合併前參考的建議判斷。
+- **在 worktree 裡**，處理較大的修改，或資料庫資料夾的路由擋下的內容：`topictree worktree add <name>` 從遠端上設定的分支建立一個分支，放在 `<store folder>.worktrees/<name>`；`topictree git -w <name> commit` 和 `push` 用來 commit 和 push（整個訊息都放在 `-m` 裡：摘要、一個空行，然後是內文，trailer 放在最後，可用加引號的 heredoc 傳入：`-m "$(cat <<'EOF'`、訊息各行，然後 `EOF` 和 `)"` 各自獨立一行，也就是 commit 被拒絕時印出的寫法；多個 `-m` 會以段落相接；以 TopicTree 自己的鍵（例如 `Topic:` 或 `Session:`）開頭的行會被拒絕；不讀 stdin，放在 stdin 的文字會被拒絕）；`topictree check -w <name>` 檢查整個分支；`topictree pr create <name>` 開出 pull request，標題、一個空行和說明從 stdin 傳入；使用者合併後，`topictree worktree remove <name>` 移除 worktree 和已合併的分支，遠端上的也一起移除；那個 worktree 裡 git 忽略的檔案也會一併刪除，不需要 `--force`，所以要留的先複製出來。`topictree pr view <number>` 會附上 TopicTree 對該 pull request 各個 commit 的檢查結果，作為給使用者在合併前參考的建議判斷。
 
 ## 檢查、警示與修復
 
