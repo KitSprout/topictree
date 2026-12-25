@@ -1302,9 +1302,10 @@ func shortCmdEntries(word string) permissionRules {
 
 // leaveBlockers lists what deleting the store folder would lose: what the
 // guide's steps for leaving a machine name, as status and worktree list show
-// it. held is what was counted (work to push, confirm, discard or check in);
-// untold is what could not be told, because something cannot be read. The
-// two are kept apart because the way out differs.
+// it, and a git stash, which neither shows. held is what was counted (work
+// to push, confirm, discard or check in); untold is what could not be told,
+// because something cannot be read. The two are kept apart because the way
+// out differs.
 func (s *State) leaveBlockers() (held, untold []string) {
 	// Whatever cannot be read stops the call like what is found: a folder
 	// deleted past it may hold work that exists nowhere else.
@@ -1355,6 +1356,19 @@ func (s *State) leaveBlockers() (held, untold []string) {
 	held, untold = append(held, wh...), append(untold, wu...)
 	if _, err := s.readPRBranches(); err != nil {
 		untold = append(untold, "pull-request branches that cannot be read ("+err.Error()+")")
+	}
+	// a stash belongs to the whole repository: one made in a worktree is here
+	// too. The list is asked whatever the ref listing says (a refs folder that
+	// cannot be read lists nothing); a ref printed with an empty list means the
+	// log is gone.
+	if r, why := readGit([]string{"ignoring broken ref"}, "for-each-ref", "refs/stash"); why != "" {
+		untold = append(untold, "a git stash that cannot be read ("+why+")")
+	} else if l, why := readGit(nil, "stash", "list"); why != "" {
+		untold = append(untold, "a git stash that cannot be read ("+why+")")
+	} else if l != "" {
+		held = append(held, fmt.Sprintf("%d git stash(es) (git -C %s stash list shows them; the user applies each, checks it in and then drops it, or drops it at once)", len(strings.Split(l, "\n")), shellWords([]string{s.copy})))
+	} else if r != "" {
+		untold = append(untold, "a git stash that cannot be read (git stash list does not show it)")
 	}
 	if why := s.unreadBranchRefs(); why != "" {
 		untold = append(untold, "branches that cannot be read ("+why+")")
@@ -1459,7 +1473,13 @@ func (s *State) worktreeHeld(w wtree, statErr, listErr error) (held []string, wh
 // file such as .DS_Store, an empty folder and an absent worktrees folder are
 // nothing.
 func (s *State) strayWorktreeFolders(looked []string) []string {
-	root := s.worktreesDir()
+	return strayFoldersIn(s.worktreesDir(), looked)
+}
+
+// strayFoldersIn is that rule for the folders directly in root. A folder that
+// holds a looked-at worktree below it is gone into by the same rule, where it
+// is a real folder; a link is not gone into, so the rule cannot go round.
+func strayFoldersIn(root string, looked []string) []string {
 	ents, err := os.ReadDir(root)
 	switch {
 	case notThere(err):
@@ -1470,6 +1490,9 @@ func (s *State) strayWorktreeFolders(looked []string) []string {
 	var out []string
 	for _, e := range ents {
 		folder := filepath.Join(root, e.Name())
+		if slices.ContainsFunc(looked, func(p string) bool { return samePlace(p, folder) }) {
+			continue // a worktree already looked at: not read again
+		}
 		fi, err := os.Stat(folder)
 		if err != nil && !notThere(err) {
 			out = append(out, "the folder "+folder+", which cannot be read ("+err.Error()+")")
@@ -1482,7 +1505,11 @@ func (s *State) strayWorktreeFolders(looked []string) []string {
 		switch {
 		case err != nil:
 			out = append(out, "the folder "+folder+", which cannot be read ("+err.Error()+")")
-		case len(inside) == 0, holdsWorktree(folder, looked):
+		case len(inside) == 0:
+		case holdsWorktree(folder, looked):
+			if li, err := os.Lstat(folder); err == nil && li.IsDir() {
+				out = append(out, strayFoldersIn(folder, looked)...)
+			}
 		default:
 			out = append(out, "the folder "+folder+", which git does not list as a worktree of this store (it was moved or renamed, say): copy out what you want to keep, then delete it")
 		}
@@ -1511,7 +1538,7 @@ func holdsWorktree(folder string, paths []string) bool {
 func leaveRefusal(what, dir string, held, untold []string) string {
 	// the fixed sentences name commands, which a machine with several stores
 	// prints with --store; the store folder's own words are left as they are
-	heldEnd := storeCmds("topictree status and topictree worktree list show them: push, confirm or discard, redo and drop, or check in each first.")
+	heldEnd := storeCmds("topictree status and topictree worktree list show all but a stash: push, confirm or discard, redo and drop, or check in each first.")
 	untoldEnd := storeCmds("Make each readable, or copy out what you want to keep from the store folder and from ") + dir + storeCmds(".worktrees and move the store folder aside; then run topictree deinit again. Nothing changed.")
 	msg := what + " is not taken off this machine yet: "
 	switch {
@@ -1603,9 +1630,9 @@ func cmdDeinit(args []string) {
 	deinitClaude(dir, c.name, word, last)
 	say("Left for the user to do by hand:")
 	if present {
-		say("  delete the store folder %s, and %s.worktrees and %s.key where they are there;", dir, dir, dir)
+		say("  look first at what was not looked at: files git ignores, files put in %s.worktrees by hand, and commits made on no branch in a worktree whose folder is gone (git -C %s worktree list marks it prunable or locked, until git clears its record away; git -C %s fsck then names them as dangling commits); topictree no longer uses %s, %s.worktrees and %s.key: delete them, where they are there, once nothing in them is missed, and before this machine leaves your hands;", dir, shellWords([]string{dir}), shellWords([]string{dir}), dir, dir, dir)
 	} else {
-		say("  the store folder %s is gone already; delete %s.worktrees and %s.key where they are there;", dir, dir, dir)
+		say("  no store folder topictree set up is at %s, so nothing there or in %s.worktrees was looked at: copy out what you want to keep, then delete what is left of the store there, and %s.key where it is there;", dir, dir, dir)
 	}
 	say("  on GitHub, remove the store folder's deploy key from the repository's settings, if it has one;")
 	if len(prs) > 0 {

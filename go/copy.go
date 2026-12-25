@@ -596,11 +596,11 @@ func (s *State) alertLeak(l leak, rev string) {
 		case hs.inRecords(l.path) && words:
 			text += "It stands in a decision's Words, which no repair changes: only taking it out of the history removes it, which is the user's decision." + leakProcedure
 		case hs.inRecords(l.path):
-			text += "Take the line out with topictree repair " + l.path + ", the whole corrected file on stdin (a proposal the user confirms). " + leakHistory
+			text += "Take the line out with topictree repair " + shellWords([]string{l.path}) + ", the whole corrected file on stdin (a proposal the user confirms). " + leakHistory
 		case hs.Pages != "" && strings.HasPrefix(l.path, hs.Pages) && strings.HasSuffix(l.path, ".md") && slugOK(slug):
-			text += "Take the line out by editing the page and checking it in: " + done + " " + l.path + " --why '<one line>'. " + leakHistory
+			text += "Take the line out by editing the page and checking it in: " + done + " " + shellWords([]string{l.path}) + " --why '<one line>'. " + leakHistory
 		case !hs.listPath(l.path):
-			text += "Take the line out by editing the file and checking it in: " + done + " " + l.path + " (by the path's route that is committed, kept as a proposal for the user, or put on a pull-request branch). " + leakHistory
+			text += "Take the line out by editing the file and checking it in: " + done + " " + shellWords([]string{l.path}) + " (by the path's route that is committed, kept as a proposal for the user, or put on a pull-request branch). " + leakHistory
 		default:
 			text += "Take the line out in a worktree (topictree worktree add <name>), for a pull request the user merges, or leave it to the user's own edit. " + leakHistory
 		}

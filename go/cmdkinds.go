@@ -291,7 +291,7 @@ func printKinds(w io.Writer, st *Store) {
 				if s.Pages == "" {
 					form = "(no topic-pages folder: a paths entry such as " + folderKindLine["page"] + " gives one)"
 				}
-				form = strings.ReplaceAll(form, "checkin pages/", "checkin "+s.Pages)
+				form = strings.ReplaceAll(form, "checkin pages/", "checkin "+quotedFolder(s.Pages))
 			}
 			rows = append(rows, []string{"", fill(form, []any{key, opt})})
 		}

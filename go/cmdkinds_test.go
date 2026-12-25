@@ -399,3 +399,17 @@ paths:
 		t.Errorf("the control is not shown escaped:\n%s", out)
 	}
 }
+
+// The example of a page's check-in names the pages folder as a shell reads it:
+// a folder with a space is quoted, with the topic's file name outside the quotes.
+func TestSettingsPagesFolderExampleIsQuoted(t *testing.T) {
+	for folder, want := range map[string]string{
+		"pages/":    "topictree checkin pages/<topic>.md --why '<one line>'",
+		"my pages/": "topictree checkin 'my pages/'<topic>.md --why '<one line>'",
+	} {
+		out := kindsOf(t, map[string]string{settingsFile: head + "format: 3\npaths:\n  '" + folder + "': {kind: page}\n"})
+		if !strings.Contains(out, " "+want+"\n") {
+			t.Errorf("settings does not print %q in\n%s", want, out)
+		}
+	}
+}

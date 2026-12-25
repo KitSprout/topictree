@@ -445,8 +445,8 @@ var helpTable = []helpEntry{
 		Summary: "Remove a store's setup from this machine.",
 		Options: []helpOption{{Name: "--store", Value: "<name>", Explain: "Name the store to take off. The default is the primary or only store."}},
 		Notes: []string{
-			"Refused while the store folder holds work the remote lacks.",
-			"Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or <store folder>.worktrees holds a folder git does not list as a worktree. The message names each and the way out.",
+			"Refused while the store folder holds work the remote lacks, a git stash among it.",
+			"Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or a folder git does not list as a worktree is in <store folder>.worktrees or a folder in it that holds a worktree. The message names each and the way out.",
 			"Removes the store from the config file, its short command, skill and permission entries, and any shared setup if this is the last store. Prints what to delete by hand.",
 		},
 		Examples: []string{"topictree deinit", "topictree deinit --store garden"},

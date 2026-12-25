@@ -2049,3 +2049,18 @@ func TestUpgradeRollbackConfigUnreadableOffersNoForce(t *testing.T) {
 		b.unchanged(t)
 	})
 }
+
+// A rollback stopped by work in progress (not by the config file) is still
+// passed by --force: only a config file that cannot be read takes it away.
+func TestUpgradeRollbackWaitingWorkOffersForce(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.13.9")
+	ahead := blockerStore(t, "work")
+	gitIn(t, ahead, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "two")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	if code != 1 || !strings.HasPrefix(out, "the before-upgrade checks found work in progress, so nothing is upgraded:\n") ||
+		!strings.HasSuffix(out, "\nSettle it and run topictree upgrade again, or run topictree upgrade --force to upgrade past the checks. The program is unchanged.") ||
+		strings.Contains(out, "does not pass this for a rollback") {
+		t.Errorf("rollback gave %d %q", code, out)
+	}
+	b.unchanged(t)
+}
