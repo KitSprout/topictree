@@ -1008,3 +1008,18 @@ func TestPrintRowsStackingLimit(t *testing.T) {
 		}
 	}
 }
+
+// With sync off the refusal for a topic that is not in the tree ends its first
+// sentence before the sentence about the remote not having been asked.
+func TestFindUnknownTopicStopsBeforeTheSyncSentence(t *testing.T) {
+	m := newUsageMachine(t)
+	m.store("work", nil)
+	if out, errOut, code := m.run("", nil, "sync", "off"); code != 0 {
+		t.Fatalf("sync off gave %d:\n%s%s", code, out, errOut)
+	}
+	_, errOut, code := m.run("", nil, "find", "--topic", "nowhere")
+	const want = "and topictree find --kind topic lists the open topics. Automatic sync is off for this store folder, so the remote was not asked; topictree sync takes in what it holds."
+	if code != 1 || !strings.Contains(errOut, want) {
+		t.Errorf("find gave %d:\n%s\nwant it to hold %q", code, errOut, want)
+	}
+}

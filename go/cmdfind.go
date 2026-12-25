@@ -422,7 +422,11 @@ func cmdFind(args []string) {
 			if s := likelyAfter(c, q.topic, nil); s != "" {
 				stop = "." + s
 			}
-			die("find: --topic '%s' is not in this store's tree; topictree settings prints the tree's values, and topictree find --kind topic lists the open topics%s%s", q.topic, stop, unknownName3())
+			asked := unknownName3()
+			if stop == "" && asked != "" {
+				stop = "." // the sync sentence follows
+			}
+			die("find: --topic '%s' is not in this store's tree; topictree settings prints the tree's values, and topictree find --kind topic lists the open topics%s%s", q.topic, stop, asked)
 		}
 	}
 	for _, n := range q.notes {
