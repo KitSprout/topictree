@@ -1,5 +1,7 @@
 # Procedures for a TopicTree store
 
+TopicTree's text, as of TopicTree 0.15.0. A newer text replaces the whole file; what this store does differently stands in its README.
+
 These procedures need only git, plus `topictree` where a step names it. Each one starts with the user's yes. "The store folder" is a machine's TopicTree folder; "the configured branch" is the branch every machine's store folder writes to (`git -C <store folder> config topictree.branch` prints it). Work that rewrites history is done in a separate clone made for it, never in a machine's store folder or its worktrees.
 
 ## Taking a leaked key, password or someone's personal data out of history

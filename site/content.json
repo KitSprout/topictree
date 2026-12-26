@@ -119,9 +119,9 @@
     "guide": "https://github.com/KitSprout/topictree/blob/main/docs/guide.md",
     "github": "https://github.com/KitSprout/topictree",
     "releases": "https://github.com/KitSprout/topictree/releases",
-    "settings": "https://github.com/KitSprout/topictree/blob/main/template/README.md#settings",
+    "settings": "https://github.com/KitSprout/topictree/blob/main/template/docs/topictree-format.md#settings",
     "routes": "https://github.com/KitSprout/topictree/blob/main/docs/guide.md#routes-proposals-and-confirmations",
-    "format": "https://github.com/KitSprout/topictree/blob/main/template/README.md",
+    "format": "https://github.com/KitSprout/topictree/blob/main/template/docs/topictree-format.md",
     "offline": "https://github.com/KitSprout/topictree/blob/main/docs/guide.md#installing-without-network-access"
   }
 }

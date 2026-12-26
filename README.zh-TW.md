@@ -26,7 +26,7 @@
   📦 <a href="https://github.com/KitSprout/topictree/releases/latest">下載</a> ·
   📖 <a href="docs/guide.zh-TW.md">使用指南</a> ·
   🧭 <a href="docs/how-to.zh-TW.md">操作範例</a> ·
-  🗂️ <a href="template/README.zh-TW.md">資料格式</a> ·
+  🗂️ <a href="template/docs/topictree-format.zh-TW.md">資料格式</a> ·
   🛠️ <a href="docs/development.zh-TW.md">開發</a>
 </p>
 
@@ -38,7 +38,7 @@
 
 ## 特色
 
-- **你的檔案，你的 repo。** 筆記、決定、任務和主題頁都是一般的 Markdown，放在你自己託管的 git repo 裡；只用 git 和文字編輯器就能讀（見[資料格式](template/README.zh-TW.md)）。
+- **你的檔案，你的 repo。** 筆記、決定、任務和主題頁都是一般的 Markdown，放在你自己託管的 git repo 裡；只用 git 和文字編輯器就能讀（見[資料格式](template/docs/topictree-format.zh-TW.md)）。
 - **每次寫入都會檢查。** commit 之前，TopicTree 會依資料庫的格式和規則檢查，並拒收金鑰、token 和密碼（資料庫開啟這項設定時，個人資料也會拒收）；被拒絕的寫入什麼都不會 commit。資料庫的 git hook 會讓手動做的 commit 也通過同樣的檢查。
 - **重要的變更由你確認。** 主題樹新增的頂層值、清單或設定的任何修改，以及預設情況下的刪除、改名或搬移，都會先成為提案，等你確認。
 - **一個資料庫，多台機器。** 每次寫入都會馬上 commit 和 push。兩台機器的寫入會在不改寫已 push 的 commit、也不強制 push 的前提下合併；真正的衝突會停下來等待，不會自行猜測。
@@ -97,11 +97,11 @@ install -m 755 topictree-linux-amd64 ~/.local/bin/topictree
 
 ## 快速開始
 
-**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去（它在本 repo 的 clone 裡，也在 GitHub 附在每個 Release 的「Source code」壓縮檔裡；安裝程式不會把它放到你的機器上）：資料庫 README 和它的繁體中文翻譯（說明格式）、它們連結的維護程序，以及 `.gitattributes`。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.name` 或 `git config user.email` 沒有印出任何東西，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
+**1. 資料庫的 repo。** 在 GitHub、GitLab 或任何 git 主機上建一個 repo，並把本 repo [`template/`](template/) 資料夾裡的檔案 commit 進去（它在本 repo 的 clone 裡，也在 GitHub 附在每個 Release 的「Source code」壓縮檔裡；安裝程式不會把它放到你的機器上）：一份簡短、由你填寫的 README 和它的繁體中文翻譯，`docs/` 裡 TopicTree 的格式說明和維護程序，以及 `.gitattributes`。下面那一次 `git commit` 是你自己做的：如果這台機器上 `git config user.name` 或 `git config user.email` 沒有印出任何東西，先設定身分（`git config --global user.name 'Your Name'` 和 `git config --global user.email you@example.com`，換成你自己的值）。
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
-cp -R <this repository>/template/. /tmp/notes-seed/      # 資料庫 README 和它的繁體中文翻譯、它連結的程序和 .gitattributes
+cp -R <this repository>/template/. /tmp/notes-seed/      # 由你填寫的 README、docs/ 裡的格式說明和程序，以及 .gitattributes
 git -C /tmp/notes-seed add -A
 git -C /tmp/notes-seed commit -m 'The store format files'
 git -C /tmp/notes-seed push
@@ -138,7 +138,7 @@ topictree now ups      # 目前有效的決定、未完成的任務和主題頁
 topictree log ups      # 這個主題的筆記和任務紀錄
 ```
 
-`topictree status` 顯示等待中的事項。`topictree help` 依類別列出內建指令，並附上所選資料庫的自訂指令摘要；`topictree help <command>` 顯示完整寫法、選項和範例，`topictree help options` 顯示通用選項和環境變數。[操作範例](docs/how-to.zh-TW.md)有接下來常見工作的步驟。[使用指南](docs/guide.zh-TW.md)涵蓋結束代碼、任務狀態、主題頁、確認、同步和衝突，以及各項檢查。[資料格式](template/README.zh-TW.md)說明每一種紀錄。
+`topictree status` 顯示等待中的事項。`topictree help` 依類別列出內建指令，並附上所選資料庫的自訂指令摘要；`topictree help <command>` 顯示完整寫法、選項和範例，`topictree help options` 顯示通用選項和環境變數。[操作範例](docs/how-to.zh-TW.md)有接下來常見工作的步驟。[使用指南](docs/guide.zh-TW.md)涵蓋結束代碼、任務狀態、主題頁、確認、同步和衝突，以及各項檢查。[資料格式](template/docs/topictree-format.zh-TW.md)說明每一種紀錄。
 
 ## 搭配 Claude Code
 
@@ -154,7 +154,7 @@ topictree setup claude
 
 - [使用指南](docs/guide.zh-TW.md)：設定機器、每個指令、任務、確認、同步、檢查，以及 TopicTree 保證什麼。
 - [操作範例](docs/how-to.zh-TW.md)：常見工作的簡短做法：建立資料庫、加入機器、搭配助手使用、確認提案、升級、停止之後的復原，以及整理主題。
-- [資料格式](template/README.zh-TW.md)：資料庫的結構、它的紀錄（決定、筆記等）的寫法，以及如何手動讀寫資料庫。每個資料庫都會保留一份（見快速開始第 1 步）。
+- [資料格式](template/docs/topictree-format.zh-TW.md)：資料庫的結構、它的紀錄（決定、筆記等）的寫法，以及如何手動讀寫資料庫。每個資料庫都會保留一份（見快速開始第 1 步）。
 - [開發](docs/development.zh-TW.md)：建置、測試與發布。
 - [參與貢獻](CONTRIBUTING.zh-TW.md)：如何提出變更，以及發 pull request 前的檢查。
 - [安全政策（英文）](SECURITY.md)：哪些版本會收到修正，以及如何私下回報安全漏洞。
