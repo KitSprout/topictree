@@ -1,0 +1,18 @@
+proposed p6a4765
+Nothing is written yet: this change needs the user's confirmation (the route of records/2026-11/16/20261116-093000-nas-0000.md is ask).
+note: par also reached network; if kid does: topictree topic update kid --also network </dev/null.
+records/2026-11/16/20261116-093000-nas-0000.md (new record)
++---
++id: 20261116-093000-nas-0000
++time: 2026-11-16T09:30:00
++kind: topic
++host: nas
++slug: kid
++from:
++  - par
++op: merge
++---
+Show the user this change and ask them. When they agree, run this command alone and exactly as it stands (the permission prompt shows them its text; topictree builds the change again on the store as it is then, and names a newer command if the change differs by then):
+topictree confirm p6a4765 'new record (kind: topic, slug: kid, from: par, op: merge)
++'
+If they decline: topictree discard p6a4765. With nobody present, leave it waiting: topictree status lists the proposals of this store folder.

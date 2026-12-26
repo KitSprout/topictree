@@ -35,6 +35,9 @@
 | `name` | 資料庫的名稱，每台機器都相同，給放了好幾個資料庫的機器用：小寫字母、數字和連字號，以字母開頭，最長 30 個字元（`--store <name>` 指名資料庫） | 資料庫沒有名稱：一台機器只放它一個 |
 | `rules` | 資料庫裡一個檔案的路徑，放資料庫給助手的規則（最多約 200 行），`topictree rules` 會印出它；變更這個檔案需要使用者確認，和變更設定一樣 | 沒有規則檔 |
 | `commands` | 相對於資料庫根目錄的可見路徑，位於排除路徑和紀錄資料夾之外，指向一個最大 256 KiB 的一般 YAML 檔 | 資料庫根目錄的 `commands.yaml`（如果有的話） |
+| `skills` | 資料庫裡一個資料夾的路徑（相對路徑，不含 `..`，也不是 `.git` 或 `topictree.yaml`），放資料庫自己的政策檔、`description.md` 和額外的 skill，由 `topictree setup claude` 安裝到 Claude Code | `skills/` |
+| `skill` | `shared` 或 `own`：`own` 會整個安裝資料庫的 skill 資料夾（其中的 `SKILL.md` 和旁邊的檔案），但不含 `base/` 資料夾和規則檔，取代 TopicTree 替這個資料庫組出來的 skill | `shared` |
+| `reminders` | `topic_page`：`true` 或 `false`；`false` 會省略寫入紀錄後印出的提醒（該主題有頁面，可以 check in） | `true` |
 | `remove_records` | `true` 讓 `topictree repair <id> --remove` 可以移除一筆有效的紀錄（例如歸檔到錯誤資料庫的那一筆），以使用者確認的提案進行；git 的歷史會留著它 | `false`：沒有任何 TopicTree 指令會移除有效的紀錄 |
 | `paths` | 每個資料夾（以 `/` 結尾）或檔案：`kind`（`record`、`page`、`list`、`task`、`asset`、`excluded`，或 `kinds` 底下的頁面種類）、`write`（`edit`、`append`、`add-only`、`frozen`）和 `route`（`main`、`ask`、`pr`、`refused`）；較深的一項沒寫的部分取自它上一層的那一項 | 無：`topictree init` 寫入上面那四項 |
 | `tree` | `levels`：主題樹最上面的封閉層級，最上層在前 | `levels: [area]` |
@@ -220,7 +223,7 @@ The router's admin page is under Network, DHCP.
 `topictree` 會替你做這些事（`topictree now <topic>`、`topictree topic list`、`topictree log <topic>`、`topictree find`）。沒有它時：
 
 - **順序**：「後來」指 `time` 較晚，其次是 id 較大。
-- **主題**：一筆 `topic` 紀錄建立一個主題（`slug`、`under`）。之後有相同 `slug` 的 `topic` 紀錄更新它，每個鍵取自最後一筆寫了它的紀錄。帶有 `from: <old>` 和 `op: rename` 或 `op: merge` 的紀錄，讓 `<old>` 停用：它的紀錄算在新的主題底下。
+- **主題**：一筆 `topic` 紀錄建立一個主題（`slug`、`under`）。之後有相同 `slug` 的 `topic` 紀錄更新它，每個鍵取自最後一筆寫了它的紀錄。帶有 `from: <old>` 和 `op: rename` 或 `op: merge` 的紀錄，讓 `<old>` 停用：它的紀錄算在新的主題底下。合併的紀錄會在合併改變它們時，帶著兩個主題的其他名稱（`names`）和相關主題（`related`），因為每個鍵取自最後一筆寫了它的紀錄，否則留下來的主題會失去另一個的名稱和相關主題。加入一個值的紀錄（`topictree topic update <topic> --add-related <t>` 或 `--add-names <n>`）會列出完整的清單：主題原有的值，再加上新的值。
 - **一個主題的紀錄和任務**：`git grep -l -E '^topic: <topic>$' -- records tasks`，每個先前的名稱都重複一次，再加上後來被 `refile` 搬到那裡的紀錄；`fix` 紀錄跟著它們的 `ref` 所指名的筆記。
 - **有效的決定**：一個決定持續有效，直到另一個決定在 `replaces` 裡指名它。帶有 `amends: <id>` 的決定補充那個決定，並隨它一起失效。如果兩個決定取代同一個決定，由使用者決定哪一個有效。
 - **未完成的任務**：狀態欄位是未完成狀態的任務頁。`parent` 把一個任務放在另一個任務底下。
@@ -256,7 +259,7 @@ The router's admin page is under Network, DHCP.
 
 - 新的開放主題：一筆 `topic` 紀錄，帶新的 `slug`、`under: <its home>` 和一行說明。
 - 變更它的說明或鍵：一筆有相同 `slug` 的 `topic` 紀錄，只放有變的部分。
-- 把 `<old>` 改名為 `<new>`：一筆 `topic` 紀錄 `slug: <new>`、`from: <old>`、`op: rename`；在同一個 commit 裡，主題頁 `<old>.md`（如果有）搬到 `pages/<new>.md`，它的指標行改指名 `<new>`。把 `<old>` 合併到既有的 `<new>`：`op: merge`；兩者都有頁面時，先把它們整理成一個。
+- 把 `<old>` 改名為 `<new>`：一筆 `topic` 紀錄 `slug: <new>`、`from: <old>`、`op: rename`；在同一個 commit 裡，主題頁 `<old>.md`（如果有）搬到 `pages/<new>.md`，它的指標行改指名 `<new>`。把 `<old>` 合併到既有的 `<new>`：`op: merge`；合併讓留下來的主題多了一個值，或 `related` 指名了這兩個主題之一時，它的紀錄也要列出兩個主題的 `names` 和 `related`（每個值一次；`related` 不指名這兩個主題，其中沒有剩下任何值時，紀錄寫 `clear: [related]`；`names` 不含留下來的主題的名稱），因為鍵取自最後一筆寫了它的紀錄；兩者都有頁面時，先把它們整理成一個。
 - 封閉值的變更，靠編輯樹的清單檔。
 
 ### 修正

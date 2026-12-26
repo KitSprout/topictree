@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -60,5 +61,58 @@ func TestWorktreeRowsLayout(t *testing.T) {
 				check(t, layout{on: true, width: width, bold: bold}, title+"\n"+first+cutPath+"\n"+second+"\n")
 			})
 		}
+	}
+}
+
+// A person whose git hides untracked files (status.showUntrackedFiles no) still
+// sees a worktree's new file as uncommitted work: worktree list says so, worktree
+// remove stops and leaves the file, and topictree git status shows it.
+func TestWorktreeSeesUntrackedFilesWhenGitHidesThem(t *testing.T) {
+	m, dir := pageMachine(t)
+	addWorktree(t, m, "w2")
+	file := filepath.Join(dir+".worktrees", "w2", "pages", "only.md")
+	putUsageFile(t, file, "# Only here\n")
+	out, errOut, code := m.run("", nil, "worktree", "list")
+	if code != 0 || !strings.Contains(out, "uncommitted changes") {
+		t.Errorf("worktree list gave %d:\n%s%s", code, out, errOut)
+	}
+	out, errOut, code = m.run("", nil, "git", "-w", "w2", "status", "--short")
+	if code != 0 || !strings.Contains(out, "?? pages/") {
+		t.Errorf("topictree git status gave %d:\n%s%s", code, out, errOut)
+	}
+	out, errOut, code = m.run("", nil, "worktree", "remove", "w2")
+	if code != 1 || !strings.Contains(errOut, "has uncommitted changes") {
+		t.Errorf("worktree remove gave %d:\n%s%s", code, out, errOut)
+	}
+	if b, err := os.ReadFile(file); err != nil || string(b) != "# Only here\n" {
+		t.Errorf("the file is %q, %v", b, err)
+	}
+}
+
+// A worktree folder git cannot read is not listed as unchanged: its state is
+// told as unknown, with git's reason.
+func TestWorktreeListSaysUnknownForAnUnreadableFolder(t *testing.T) {
+	skipNoModes(t)
+	m, dir := deinitMachine(t)
+	addWorktree(t, m, "w2")
+	modeZero(t, filepath.Join(dir+".worktrees", "w2"))
+	out, errOut, code := m.run("", nil, "worktree", "list")
+	if code != 0 || !strings.Contains(out, "uncommitted changes: unknown (") {
+		t.Errorf("worktree list gave %d:\n%s%s", code, out, errOut)
+	}
+}
+
+// A folder git cannot read below the top of a worktree is told as unknown too:
+// git then warns on its standard error and still exits 0.
+func TestWorktreeListSaysUnknownForAFolderUnreadableBelowTheTop(t *testing.T) {
+	skipNoModes(t)
+	m, dir := deinitMachine(t)
+	addWorktree(t, m, "w2")
+	sub := filepath.Join(dir+".worktrees", "w2", "sub")
+	putUsageFile(t, filepath.Join(sub, "f.txt"), "x\n")
+	modeZero(t, sub)
+	out, errOut, code := m.run("", nil, "worktree", "list")
+	if code != 0 || !strings.Contains(out, "uncommitted changes: unknown (") {
+		t.Errorf("worktree list gave %d:\n%s%s", code, out, errOut)
 	}
 }

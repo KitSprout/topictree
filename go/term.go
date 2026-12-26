@@ -298,12 +298,13 @@ func wrap(text string, cols, indent int) string {
 	return b.String()
 }
 
-// columns lays out rows whose last field is free: the fields before it are
-// padded by cells to the widest in their column, two spaces apart (a row with
-// fewer as if the missing ones were empty), and the free field follows two
-// spaces after them, left as it is. No line ends in spaces, and a row holding
-// only its free field prints it alone.
-func columns(rows [][]string) []string {
+// rowParts is a row split for fitting: prefix holds its fixed fields, each
+// padded as columns pads it and followed by two spaces; free is the last
+// field, left as it is.
+type rowParts struct{ prefix, free string }
+
+// columnsParts is columns without the join: the parts of each row.
+func columnsParts(rows [][]string) []rowParts {
 	var widths []int
 	for _, r := range rows {
 		for i := 0; i < len(r)-1; i++ {
@@ -313,10 +314,10 @@ func columns(rows [][]string) []string {
 			widths[i] = max(widths[i], cells(r[i]))
 		}
 	}
-	var out []string
+	var out []rowParts
 	for _, r := range rows {
 		if len(r) <= 1 {
-			out = append(out, strings.TrimRight(strings.Join(r, ""), " "))
+			out = append(out, rowParts{free: strings.Join(r, "")})
 			continue
 		}
 		var b strings.Builder
@@ -327,7 +328,104 @@ func columns(rows [][]string) []string {
 			}
 			b.WriteString(f + strings.Repeat(" ", w-cells(f)) + "  ")
 		}
-		out = append(out, strings.TrimRight(b.String()+r[len(r)-1], " "))
+		out = append(out, rowParts{prefix: b.String(), free: r[len(r)-1]})
 	}
 	return out
+}
+
+// columns lays out rows whose last field is free: the fields before it are
+// padded by cells to the widest in their column, two spaces apart (a row with
+// fewer as if the missing ones were empty), and the free field follows two
+// spaces after them, left as it is. No line ends in spaces, and a row holding
+// only its free field prints it alone.
+func columns(rows [][]string) []string {
+	var out []string
+	for _, p := range columnsParts(rows) {
+		out = append(out, strings.TrimRight(p.prefix+p.free, " "))
+	}
+	return out
+}
+
+// minTitleCells is the least room a cut title gets, its three dots included.
+const minTitleCells = 15
+
+// joinGap joins the parts that are not empty, two spaces apart.
+func joinGap(parts ...string) string {
+	var kept []string
+	for _, s := range parts {
+		if s != "" {
+			kept = append(kept, s)
+		}
+	}
+	return strings.Join(kept, "  ")
+}
+
+// fitRow fits a row of prefix, free text, marks (each in brackets, two spaces
+// apart) and id. Off a terminal it is the plain line. On a terminal a line that
+// is too wide keeps its marks and its id: the free text is cut to the room left
+// when that is at least minTitleCells, else the marks and id go on a line of
+// their own after next (the indent of that line), the free text keeping the
+// whole width. When the marks and id together would not fit on that line, the
+// marks stay beside the free text if both fit whole, else they go above the id.
+// Only a mark too wide for a line of its own, after next, is cut; an id wider
+// than the window is printed whole and left to the terminal. The lines have no
+// trailing newline; titleCut says the free text was cut, not a mark.
+func (l layout) fitRow(p rowParts, marks, id, next string) (lines []string, titleCut bool) {
+	plain := func(prefix, free, marks, id string) string {
+		return strings.TrimRight(prefix+joinGap(free, marks, id), " ")
+	}
+	if !l.on {
+		return []string{plain(p.prefix, p.free, marks, id)}, false
+	}
+	tabs := func(s string) string { return strings.ReplaceAll(s, "\t", " ") }
+	prefix, free, marks, id, next := tabs(p.prefix), tabs(p.free), tabs(marks), tabs(id), tabs(next)
+	lim := max(l.width-1, 1)
+	line := plain(prefix, free, marks, id)
+	if cutCells(line) <= lim {
+		return []string{line}, false
+	}
+	tail := joinGap(marks, id)
+	if tail == "" {
+		line, cutDone := cut(line, lim)
+		return []string{line}, cutDone
+	}
+	if free != "" {
+		room := lim - cutCells(prefix) - 2 - cutCells(tail)
+		if room >= minTitleCells {
+			title, cutDone := cut(free, room)
+			return []string{prefix + title + "  " + tail}, cutDone
+		}
+	}
+	if cutCells(next+tail) <= lim || marks == "" {
+		head := strings.TrimRight(prefix+free, " ")
+		if head == "" {
+			return []string{next + tail}, false
+		}
+		first, cutDone := cut(head, lim)
+		return []string{first, next + tail}, cutDone
+	}
+	// The marks and id are too wide for one line: the marks stay beside the
+	// title where both fit whole, else go above the id, as many to a line as fit.
+	if line = plain(prefix, free, marks, ""); cutCells(line) <= lim {
+		return []string{line, next + id}, false
+	}
+	line, titleCut = cut(strings.TrimRight(prefix+free, " "), lim)
+	if line != "" {
+		lines = append(lines, line)
+	}
+	line = ""
+	for i, mark := range strings.Split(marks, "  [") {
+		if i > 0 {
+			mark = "[" + mark
+		}
+		if line != "" && cutCells(next+line+"  "+mark) > lim {
+			lines, line = append(lines, l.mainLine(next+line)), ""
+		}
+		line = joinGap(line, mark)
+	}
+	lines = append(lines, l.mainLine(next+line))
+	if id != "" {
+		lines = append(lines, next+id)
+	}
+	return lines, titleCut
 }

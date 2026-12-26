@@ -228,16 +228,40 @@ func TestUsageNoNames(t *testing.T) {
 		ul(at(4), "help", "user", "", "", 0, 5, "", false, 0),
 		ul(at(5), "nightly-sync", "job", "sess-private-3", "phoenix", 0, 5, "", false, 0),
 	}
-	text := summarise(lines, true).text()
-	for _, hidden := range []string{"phoenix", "deploy-site", "nightly-sync", "sess-private"} {
-		if strings.Contains(text, hidden) {
-			t.Errorf("--no-names output holds %q:\n%s", hidden, text)
-		}
-	}
-	for _, shown := range []string{"store-1", "store-2", "command-1", "command-2", "session-1", "session-2", "session-3", "add", "unknown", "help", "all"} {
-		if !strings.Contains(text, shown) {
-			t.Errorf("--no-names output lacks %q:\n%s", shown, text)
-		}
+	want := `6 calls, 2026-12-01T09:00:00Z to 2026-12-01T09:05:00Z
+
+Commands
+  command    calls  median ms  slowest ms  avg git
+  command-1      2          5           5      0.0
+  add            1          5           5      0.0
+  command-2      1          5           5      0.0
+  help           1          5           5      0.0
+  unknown        1          5           5      0.0
+
+Refusals by kind and caller
+  kind     caller  calls
+  refused    user      1
+
+Non-zero exits by caller
+  caller  calls
+  user        1
+
+Calls by store
+  store    calls
+  store-1      3
+  all          1
+  store-2      1
+
+Sessions, newest first (at most 10)
+  session    calls  proposals  refusals  repeated  help
+  session-3      1          0         0         0     0
+  session-1      2          0         0         0     0
+  session-2      1          0         0         0     0
+
+A call that is killed leaves no line, so it is not counted here.
+`
+	if text := summarise(lines, true).text(); text != want {
+		t.Errorf("--no-names summary:\n%s\nwant:\n%s", text, want)
 	}
 	s := summarise(lines, true)
 	// labels by first appearance: the same name is the same label

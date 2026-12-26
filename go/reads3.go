@@ -332,7 +332,7 @@ func (s *State) notes3() {
 		once("note: an interrupted write (%s) waits; the next write commits it.", j.record)
 	}
 	if exists(s.tt("files")) {
-		once("note: an interrupted write left files to put in place; the next write puts them.")
+		once("note: an interrupted write waits; the next write finishes it, or leaves the files as they are when it was not committed.")
 	}
 	if exists(s.tt("unplaced")) {
 		once("note: files committed but not yet written in the store folder wait; the next write tries again (%s names them).", storeCmds("topictree status"))
@@ -588,19 +588,21 @@ func statusJSONDetails() {
 	confirm, _ := confirmFor(c)
 	logUsage, _ := usageSwitch()
 	details := struct {
-		StoreFolder       string   `json:"store_folder"`
-		StoreFolderFrom   string   `json:"store_folder_from"`
-		Host              *string  `json:"host"`
-		StoreName         string   `json:"store_name"`
-		OtherStores       []string `json:"other_stores"`
-		Remote            bool     `json:"remote"`
-		ConfirmCommands   string   `json:"confirm_commands"`
-		UsageLog          string   `json:"usage_log"`
-		FilesNotCheckedIn []string `json:"files_not_checked_in"`
-		Proposals         []string `json:"proposals"`
-		PRBranches        []string `json:"pr_branches"`
-		Worktrees         int      `json:"worktrees"`
-		Credential        *string  `json:"credential"`
+		StoreFolder          string   `json:"store_folder"`
+		StoreFolderFrom      string   `json:"store_folder_from"`
+		Host                 *string  `json:"host"`
+		StoreName            string   `json:"store_name"`
+		OtherStores          []string `json:"other_stores"`
+		Remote               bool     `json:"remote"`
+		ConfirmCommands      string   `json:"confirm_commands"`
+		UsageLog             string   `json:"usage_log"`
+		FilesNotCheckedIn    []string `json:"files_not_checked_in"`
+		Proposals            []string `json:"proposals"`
+		PRBranches           []string `json:"pr_branches"`
+		Worktrees            int      `json:"worktrees"`
+		Credential           *string  `json:"credential"`
+		UpgradeProposal      *string  `json:"upgrade_proposal"`
+		ClaudeEntriesMissing *int     `json:"claude_entries_missing"`
 	}{
 		StoreFolder:       st.copy,
 		StoreFolderFrom:   c.from,
@@ -619,6 +621,12 @@ func statusJSONDetails() {
 	}
 	if credential := st.statusCredential(); credential != "" {
 		details.Credential = &credential
+	}
+	if p := waitingUpgrade(); p != nil {
+		details.UpgradeProposal = &p.ID
+	}
+	if j := judgeClaude(""); j.judged() {
+		details.ClaudeEntriesMissing = &j.counted
 	}
 	if !confirm {
 		details.ConfirmCommands = "off"

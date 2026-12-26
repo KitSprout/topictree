@@ -1,0 +1,1 @@
+backup works on the whole machine: a typed --store is refused with its own sentence, and no backup folder is made.

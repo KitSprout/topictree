@@ -28,7 +28,7 @@
 - **以英文為準，繁體中文跟著英文。** `README`、`docs/guide`、`docs/how-to`、`docs/development`、`template/README` 和本文件旁邊都有 `.zh-TW.md`。改其中一個時，同一個 pull request 也要在同樣的位置改另一個，指令、選項和路徑都一致。不會寫中文的話，改英文檔並在 pull request 裡註明，由擁有者在合併前補上翻譯。
 - **公開文件只描述目前的狀態。** 不寫「新增於」、不寫歷史、不寫計畫。README 不寫版本號。
 - **名稱。** 「TopicTree」是產品名，`topictree` 是指令；指令、選項、鍵和路徑用程式碼格式，不翻譯。
-- `TestHelpComplete` 檢查說明表是否有指令條目，以及有限的原始碼掃描找到的選項在說明中是否附有解釋。部分選項有例外。`TestDocsNameKnownCommands` 檢查行內程式碼及程式碼區塊中 `topictree` 後的第一個指令詞，也會在一般文字中查找特定的停用寫法。它會掃描根目錄的 README，以及 `docs/`、`template/`、`template/docs/`、`go/assistant/core/` 和 `go/assistant/templates/` 裡的 Markdown 檔案。請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例。
+- `TestHelpComplete` 與 `TestDocsNameKnownCommands` 只檢查說明和文件的一部分；請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例（它們檢查的範圍見 [docs/development.zh-TW.md](docs/development.zh-TW.md#測試)）。
 
 ### Commit 與 pull request
 
@@ -57,7 +57,7 @@
 
 測試主腳本有變更時，直接用另一種 shell 執行（`dash tests/cases.sh`）。案例輔助腳本有變更時，用同一種 shell 搭配該腳本平時收到的引數直接執行。`TSH` 選擇執行啟動程式和安裝腳本的 shell。案例測試主腳本用 `sh` 執行輔助腳本與平行執行程式。
 
-修改本來就要改變許多案例的輸出時，`UPDATE=1 sh tests/cases.sh [<case>…]` 會把新的輸出寫進它們的預期檔案；變更的結束碼、失敗的 `after` 腳本、真實路徑，以及每次執行都不同的輸出，它都拒絕寫入；對情境案例，它只在 `scenario.out` 新增 id，絕不刪除（細節見 `docs/development.zh-TW.md`）。要在乾淨的工作目錄上執行，絕不用來掩蓋還沒弄清楚原因的失敗。用 `git diff -U0 tests/cases | grep '^[-+][^-+]' | sort | uniq -c | sort -rn` 檢查差異，它把相同的變更行分組，讓例外的變更顯露出來，最後交給 CI 確認。
+修改本來就要改變許多案例的輸出時，`UPDATE=1 sh tests/cases.sh [<case>…]` 會把新的輸出寫進它們的預期檔案；變更的結束碼、失敗的 `after` 腳本、真實路徑，以及每次執行都不同的輸出，它都拒絕寫入；對情境案例，它只在 `scenario.out` 新增 id，絕不刪除（細節見 `tests/cases.sh` 開頭，該處的說明是英文）。要在乾淨的工作目錄上執行，絕不用來掩蓋還沒弄清楚原因的失敗。用 `git diff -U0 tests/cases | grep '^[-+][^-+]' | sort | uniq -c | sort -rn` 檢查差異，它把相同的變更行分組，讓例外的變更顯露出來，最後交給 CI 確認。
 
 跑完所有案例需要一段時間。開發時跑受影響的案例，發 pull request 前跑一次全部案例。擁有者在發布前也會執行 `sh tests/matrix.sh`。
 

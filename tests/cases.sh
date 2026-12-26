@@ -32,7 +32,7 @@
 #             runner's default user config folder in the local commands path
 #             is written <user-config>; it stands for the config path in the usage
 #             line as well
-#   code      the exit status expected
+#   code      the exit status expected, on a line of its own
 # Every command needs a copy that topictree init set up, so the runner makes one
 # of the store: its files are committed on a seed clone and pushed to a bare
 # repository's branch dev, and topictree init --host <host> --remote <that>
@@ -58,14 +58,18 @@
 # A scenario case holds a file scenario instead: a shell script of several
 # commands and checks, for what one command cannot show. It holds none of the
 # files above but comment, and:
-#   scenario     the script; the runner runs it with sh from this folder, with
-#                scenario-lib.sh sourced and its scenario_home called first: W
-#                is the case's run folder, which holds the scenario's own HOME,
-#                git identity and config (scenario-lib.sh), TT the launcher,
+#   scenario     the script, which sets up the stores it uses itself
+#                (scenario_seed makes the seed store; the helpers are described
+#                in scenario-lib.sh); the runner runs it with sh from this
+#                folder, with scenario-lib.sh sourced and its scenario_home
+#                called first: W is the case's run folder, which holds the
+#                scenario's own HOME, git identity and config
+#                (scenario-lib.sh), TT the launcher,
 #                BASE this folder. Its checks are ok "<id> <words>" (passed),
 #                no "<id> <words>" (failed) and skip <id> [<reason>] (cannot
-#                run here); each writes PASS <id>, FAIL <id> or SKIP <id>, <id>
-#                being the label's first word, to the transcript (descriptor 3).
+#                run here, for example a tool it lacks); each writes PASS
+#                <id>, FAIL <id> or SKIP <id>, <id> being the label's first
+#                word, to the transcript (descriptor 3).
 #                Everything else it prints, its standard error and the full
 #                labels go to the side log, side.log in the run folder; a step
 #                that only builds the state the checks need is run through must,
@@ -78,14 +82,17 @@
 #                waits for the background jobs the script started with & in
 #                its own shell (it reads the transcript once they end, so a
 #                check a job prints late counts), also when the script stops
-#                early; not for a job's detached child (( cmd & )) or a job
-#                started inside $( ). A scenario must not leave a job that
-#                never ends, or its run hangs (in CI, until the job's
-#                timeout), and must not set an EXIT trap of its own, which
-#                would replace the runner's wait
+#                early (must, exit, a set -u error); not for a job's
+#                detached child (( cmd & )) or a job started inside $( ). A
+#                scenario must not leave a job that never ends, or its run
+#                hangs (in CI, until the job's timeout), and must not set an
+#                EXIT trap of its own, which would replace the runner's wait
 #   skips        optional: ids allowed to skip, one a line; a SKIP <id> line
 #                stands for PASS <id> only when the id is listed here and
 #                SCENARIO_NO_SKIP is not 1, and fails the case otherwise
+# A scenario case's name must hold no word that one of its checks (has, mhas,
+# grep) looks for: a path under its run folder would satisfy the check, and
+# tests/cases-selftest.sh fails on such a name.
 # A failed scenario's report names the first line that differs, the ids that
 # failed, did not run, were not expected or skipped where they may not, the
 # side log from the line of the last passed check before the first failed one

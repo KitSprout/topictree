@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
 
 func TestSyncOutcomeLine(t *testing.T) {
 	cases := []struct {
@@ -57,5 +61,29 @@ func TestTookCount(t *testing.T) {
 		if got := tookCount(k.before, k.upto); got != k.want {
 			t.Errorf("tookCount(%.7s, %.7s) = %d, want %d", k.before, k.upto, got, k.want)
 		}
+	}
+}
+
+// The sync command's own line says how many commits it took in: a remote
+// that gained two commits since the store folder last looked.
+func TestSyncCommandSaysTookIn(t *testing.T) {
+	m := newUsageMachine(t)
+	dir := m.store("work", nil)
+	bare := filepath.Join(m.root, "remotes", "work.git")
+	other := filepath.Join(m.root, "other")
+	m.git("clone", "-q", "-b", "dev", bare, other)
+	for _, n := range []string{"one", "two"} {
+		putUsageFile(t, filepath.Join(other, "topics", n+".md"), "# "+n+"\n")
+		m.git("-C", other, "add", "-A")
+		m.git("-C", other, "-c", "user.name=other", "-c", "user.email=other@example.invalid", "commit", "-q", "-m", n)
+	}
+	m.git("-C", other, "push", "-q", "origin", "dev")
+	out, errOut, code := m.run("", nil, "sync", "--store", "work")
+	if code != 0 {
+		t.Fatalf("sync exit %d:\n%s%s", code, out, errOut)
+	}
+	first, _, _ := strings.Cut(out, "\n")
+	if want := "sync: nothing to push; took in 2 commits"; first != want {
+		t.Errorf("first line of sync %q, want %q\nstore %s\n%s%s", first, want, dir, out, errOut)
 	}
 }

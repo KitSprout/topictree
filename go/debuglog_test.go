@@ -447,7 +447,7 @@ func TestDebugFailedGitHasStderr(t *testing.T) {
 	if len(gits) != 1 {
 		t.Fatalf("git lines: %+v", gits)
 	}
-	if !regexp.MustCompile(`^\["-c","core.fsmonitor=false","-C",".*","rev-parse","HEAD"\] ms=\d+ exit=128 stderr="fatal: not a git repository[^"\\]*"$`).MatchString(gits[0].rest) {
+	if !regexp.MustCompile(`^\["-c","core.fsmonitor=false","-c","status.showUntrackedFiles=normal","-C",".*","rev-parse","HEAD"\] ms=\d+ exit=128 stderr="fatal: not a git repository[^"\\]*"$`).MatchString(gits[0].rest) {
 		t.Errorf("the failed git line: %q", gits[0].rest)
 	}
 }

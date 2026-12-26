@@ -128,6 +128,69 @@ func TestUpgradeProposalOneAtATime(t *testing.T) {
 	}
 }
 
+// Should two valid proposal files be present at once (saving keeps one, but
+// a file can be put there), the one made last waits, whatever the order of
+// their ids.
+func TestUpgradeProposalNewestMadeWaits(t *testing.T) {
+	upgradeMachine(t, "0.14.0")
+	dir := upgradeProposalDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	body := func(made, to string) string {
+		return "made " + made + "\nfrom 0.14.0\nto " + to + "\nsha256 " + testSum + "\nexplicit no\nbackup no\nforce no\n"
+	}
+	// the newer one has the id that sorts last, so an order by id would pick the older
+	for id, b := range map[string]string{
+		"uffffffffffff": body("2026-12-11T11:00:00", "0.14.2"),
+		"u000000000001": body("2026-12-11T10:00:00", "0.14.1"),
+	} {
+		if err := os.WriteFile(filepath.Join(dir, id), []byte(b), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if w := waitingUpgrade(); w == nil || w.ID != "uffffffffffff" || w.To != "0.14.2" {
+		t.Errorf("waiting %+v, want uffffffffffff (made 11:00, to 0.14.2)", w)
+	}
+}
+
+// A proposal file that is a link, or has a second name, is refused at confirm
+// as no proposal, and never reaches the run.
+func TestConfirmUpgradeRefusesLinkedProposal(t *testing.T) {
+	needSymlink(t)
+	for _, kind := range []string{"symbolic link", "second name"} {
+		upgradeMachine(t, "0.14.0")
+		got := stubUpgradeRun(t)
+		p := saveTestUpgrade(t, upgradeProposal{From: "0.14.0", To: "0.14.1"})
+		b, err := os.ReadFile(upgradeFile(p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		elsewhere := filepath.Join(t.TempDir(), "elsewhere")
+		if err := os.WriteFile(elsewhere, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(upgradeFile(p)); err != nil {
+			t.Fatal(err)
+		}
+		if kind == "symbolic link" {
+			err = os.Symlink(elsewhere, upgradeFile(p))
+		} else {
+			err = os.Link(elsewhere, upgradeFile(p))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, code, _ := dispatchCaptured(t, "confirm", p.ID, p.text())
+		if code != 1 || !strings.Contains(out, "no upgrade proposal "+p.ID+" waits on this machine") {
+			t.Errorf("%s: confirm gave %d %q", kind, code, out)
+		}
+		if len(*got) != 0 {
+			t.Errorf("%s: the run was reached with %+v", kind, *got)
+		}
+	}
+}
+
 // A proposal file changed behind TopicTree's back is no proposal.
 func TestUpgradeProposalTampered(t *testing.T) {
 	upgradeMachine(t, "0.14.0")
@@ -442,6 +505,47 @@ func TestStatusListsUpgrade(t *testing.T) {
 	}
 	if gone(t, upgradeFile(p)) {
 		t.Error("status dropped the proposal")
+	}
+
+	// plain status says so too, and names the command that drops it; the
+	// line is the machine's, so no store is named, however many stores there
+	// are or which one is chosen
+	staleLine := func(p *upgradeProposal, why string) string {
+		return "upgrade proposal waiting: " + p.ID + " (" + p.text() + ", " + p.madeLine(true) + "); it can no longer be made: " + why + " topictree discard " + p.ID + " drops it."
+	}
+	for _, store := range []string{"", "a"} {
+		printStore = store
+		st, chosenCache = &State{}, nil
+		out, _, _ = dispatchCaptured(t, "status")
+		want := staleLine(p, "it was made by topictree 0.14.0, and this is topictree 0.14.1.")
+		if line(out) != want {
+			t.Errorf("stale line (store %q): %q, want %q", store, line(out), want)
+		}
+	}
+	printStore = ""
+
+	// the other two reasons, each with a proposal that reaches it
+	for _, row := range []struct {
+		name, running string
+		p             upgradeProposal
+		why           string
+	}{
+		{"at or past", "0.14.1", upgradeProposal{From: "0.14.1", To: "0.14.1"}, "topictree 0.14.1 is at or past 0.14.1."},
+		{"too old", "0.14.1", upgradeProposal{From: "0.14.1", To: "0.12.0", Explicit: true}, "topictree 0.12.0 is older than " + oldestRollback + ", the oldest version topictree upgrade goes back to."},
+	} {
+		if err := os.Remove(upgradeFile(p)); err != nil && !gone(t, upgradeFile(p)) {
+			t.Fatal(err)
+		}
+		q := saveTestUpgrade(t, row.p)
+		st, chosenCache = &State{}, nil
+		out, _, _ = dispatchCaptured(t, "status")
+		if line(out) != staleLine(q, row.why) {
+			t.Errorf("%s: %q, want %q", row.name, line(out), staleLine(q, row.why))
+		}
+		if err := os.Remove(upgradeFile(q)); err != nil {
+			t.Fatal(err)
+		}
+		p = q
 	}
 }
 

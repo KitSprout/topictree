@@ -347,9 +347,9 @@ const ProgramMarker = "topictree init does not take %s; usage:"
 // maxProgram is the largest file read for the marker.
 const maxProgram = 64 << 20
 
-// isOldProgram says whether p is a regular file, not a link, that holds the
+// IsOldProgram says whether p is a regular file, not a link, that holds the
 // marker: an old copy of topictree, which Swap may remove.
-func isOldProgram(p string) bool {
+func IsOldProgram(p string) bool {
 	if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() {
 		return false
 	}

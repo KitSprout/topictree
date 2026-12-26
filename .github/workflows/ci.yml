@@ -73,6 +73,52 @@ jobs:
           for t in TestE2ERollbackReal013 TestE2ERollbackReal013OneStore TestE2ERollbackReal013NamedStore; do
             grep -q "^--- PASS: $t " "$RUNNER_TEMP/real013.log" || { echo "$t did not pass" >&2; exit 1; }
           done
+      # the upgrade from each earlier program to a build of this source and
+      # back: the latest release, 0.14.0, and this source labelled 0.98.0
+      # (the first two built from their tags; equal versions are run
+      # once). The step fails when no tag is read, when a program does not
+      # name the version expected, or when either test fails or is skipped.
+      - name: Upgrade from and back to the latest release, 0.14.0 and 0.98.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu -o pipefail
+          root=$(pwd)
+          tag=$(gh release view --json tagName --jq .tagName) || { echo "could not read the latest release's tag" >&2; exit 1; }
+          if [ -z "$tag" ]; then
+            echo "the latest release has no tag" >&2
+            exit 1
+          fi
+          printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "the latest release's tag is $tag, not v<number>.<number>.<number>" >&2; exit 1; }
+          versions="${tag#v}"
+          for v in 0.14.0 0.98.0; do
+            case " $versions " in
+            *" $v "*) ;;
+            *) versions="$versions $v" ;;
+            esac
+          done
+          for v in $versions; do
+            scratch="$RUNNER_TEMP/topictree-$v"
+            mkdir -p "$scratch/bin"
+            if [ "$v" = 0.98.0 ]; then
+              sum=$(sh "$root/go/build.sh" --sum)
+              (cd "$root/go" && CGO_ENABLED=0 go build -mod=vendor -buildvcs=false -trimpath -tags upgradetest -ldflags "-X main.srcsum=$sum -X main.version=$v" -o "$scratch/bin/topictree" .)
+            else
+              git rev-parse -q --verify "refs/tags/v$v" >/dev/null || git fetch --depth=1 origin tag "v$v"
+              git archive "v$v" go | tar -x -C "$scratch"
+              sum=$(sh "$scratch/go/build.sh" --sum)
+              (cd "$scratch/go" && CGO_ENABLED=0 go build -mod=vendor -buildvcs=false -trimpath -tags upgradetest -ldflags "-X main.srcsum=$sum" -o "$scratch/bin/topictree" .)
+            fi
+            "$scratch/bin/topictree" version | grep -q "^topictree $v (source " || { echo "the program built for $v does not name version $v: $("$scratch/bin/topictree" version)" >&2; exit 1; }
+            (
+              cd "$root/go"
+              TT_TEST_PREV_BINARY="$scratch/bin/topictree" go test -tags upgradetest -count=1 -run RealPrev -v . | tee "$RUNNER_TEMP/realprev-$v.log"
+            )
+            for t in TestE2EUpgradeRealPrev TestE2ERollbackToRealPrev; do
+              grep -q "^--- PASS: $t " "$RUNNER_TEMP/realprev-$v.log" || { echo "$t did not pass against $v" >&2; exit 1; }
+            done
+          done
 
   # the case runner's own checks (tests/cases-selftest.sh), on small cases
   # they make in a temporary folder

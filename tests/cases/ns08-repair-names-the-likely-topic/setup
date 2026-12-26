@@ -1,0 +1,11 @@
+mkdir -p "$1/records/2026-11/12" && cat >"$1/records/2026-11/12/20261112-090000-nas-e001.md" <<'REC'
+---
+id: 20261112-090000-nas-e001
+time: 2026-11-12T09:00:00
+kind: note
+host: nas
+topic: ups
+colour: red
+---
+Cleaned the UPS fan.
+REC

@@ -20,15 +20,20 @@ var ErrLocked = errors.New("locked")
 // file is refused, so that the lock never writes through it.
 func Beside(lock string) (func(), error) { return BesideWait(lock, 10*time.Second) }
 
+// errNotPlain is the refusal of a lock path that is a link or has another name.
+func errNotPlain(lock string) error {
+	return fmt.Errorf("%s is not a plain file of its own (a link, or a file with another name); move it aside", lock)
+}
+
 // BesideWait is Beside waiting as long as wait: 0 tries once.
 func BesideWait(lock string, wait time.Duration) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(lock), 0o755); err != nil {
 		return nil, err
 	}
 	if fi, err := os.Lstat(lock); err == nil && (!fi.Mode().IsRegular() || HardLinked(lock, fi)) {
-		return nil, fmt.Errorf("%s is not a plain file of its own (a link, or a file with another name); move it aside", lock)
+		return nil, errNotPlain(lock)
 	}
-	return File(lock, wait)
+	return besideFile(lock, wait)
 }
 
 // BesideGone is Beside for a lock file in a folder that is not
@@ -38,7 +43,7 @@ func BesideGone(lock string) (func(), error) {
 		return nil, err
 	}
 	if fi, err := os.Lstat(lock); err == nil && (!fi.Mode().IsRegular() || HardLinked(lock, fi)) {
-		return nil, fmt.Errorf("%s is not a plain file of its own (a link, or a file with another name); move it aside", lock)
+		return nil, errNotPlain(lock)
 	}
-	return FileGone(lock, 10*time.Second)
+	return besideGone(lock, 10*time.Second)
 }

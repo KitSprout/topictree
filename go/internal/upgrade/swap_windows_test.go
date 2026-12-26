@@ -10,9 +10,9 @@ import (
 func TestSwapWindowsAsideTaken(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "topictree.exe")
-	os.WriteFile(target, []byte("old"), 0o755)
+	mustWrite(t, target, []byte("old"), 0o755)
 	// an old copy of the program that a running program still holds open
-	os.WriteFile(target+".old", []byte("older "+ProgramMarker), 0o755)
+	mustWrite(t, target+".old", []byte("older "+ProgramMarker), 0o755)
 	held, err := os.Open(target + ".old")
 	if err != nil {
 		t.Fatal(err)
@@ -39,8 +39,8 @@ func TestSwapWindowsAsideTaken(t *testing.T) {
 func TestSwapWindowsKeepsUsersFile(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "topictree.exe")
-	os.WriteFile(target, []byte("old"), 0o755)
-	os.WriteFile(target+".old", []byte("my own notes"), 0o644)
+	mustWrite(t, target, []byte("old"), 0o755)
+	mustWrite(t, target+".old", []byte("my own notes"), 0o644)
 	staged, err := Stage(target, []byte("new"))
 	if err != nil {
 		t.Fatal(err)
@@ -65,9 +65,9 @@ func TestSwapWindowsKeepsUsersFile(t *testing.T) {
 func TestSwapWindowsAsideNamesBounded(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "topictree.exe")
-	os.WriteFile(target, []byte("old"), 0o755)
+	mustWrite(t, target, []byte("old"), 0o755)
 	for _, a := range AsideNames(target) {
-		os.WriteFile(a, []byte("my own notes"), 0o644)
+		mustWrite(t, a, []byte("my own notes"), 0o644)
 	}
 	staged, err := Stage(target, []byte("new"))
 	if err != nil {
@@ -111,7 +111,7 @@ func failRename(t *testing.T, staged, target string, n, back int) (in, putBack *
 func TestSwapWindowsRetriesRenameIn(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "topictree.exe")
-	os.WriteFile(target, []byte("old"), 0o755)
+	mustWrite(t, target, []byte("old"), 0o755)
 	staged, err := Stage(target, []byte("new"))
 	if err != nil {
 		t.Fatal(err)
@@ -132,7 +132,7 @@ func TestSwapWindowsRetriesRenameIn(t *testing.T) {
 func TestSwapWindowsNotPutBack(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "topictree.exe")
-	os.WriteFile(target, []byte("old"), 0o755)
+	mustWrite(t, target, []byte("old"), 0o755)
 	staged, err := Stage(target, []byte("new"))
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +155,7 @@ func TestSwapWindowsNotPutBack(t *testing.T) {
 func TestSwapWindowsPutBack(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "topictree.exe")
-	os.WriteFile(target, []byte("old"), 0o755)
+	mustWrite(t, target, []byte("old"), 0o755)
 	staged, err := Stage(target, []byte("new"))
 	if err != nil {
 		t.Fatal(err)
@@ -175,7 +175,7 @@ func TestSwapWindowsPutBack(t *testing.T) {
 func TestSwapWindowsRetriesPutBack(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "topictree.exe")
-	os.WriteFile(target, []byte("old"), 0o755)
+	mustWrite(t, target, []byte("old"), 0o755)
 	staged, err := Stage(target, []byte("new"))
 	if err != nil {
 		t.Fatal(err)

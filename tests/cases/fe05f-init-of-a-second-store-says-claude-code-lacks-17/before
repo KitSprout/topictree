@@ -1,0 +1,6 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+claude_machine "$1" || exit 1
+new_store home "$R/home-store"
+rm -rf "$R/home-store"
+unregister_store home
+rm -f "$R/links/tth"

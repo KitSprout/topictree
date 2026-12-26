@@ -1,0 +1,2 @@
+topictree: topic: 'boilers' is not in the store's tree. The tree has boiler, nearly the same name: use it if it is the same thing. Otherwise: use a value of the tree (topictree topic list --store home prints them) or an open topic (topictree find --store home --kind topic lists them), or add it first: topictree topic add --store home <slug> --under <node> makes an open topic, topictree value add --store home <the tree's list file> <value> proposes a value of the tree.
+Nothing written.

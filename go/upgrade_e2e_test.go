@@ -314,6 +314,9 @@ func TestE2EAssistantProposalThenConfirm(t *testing.T) {
 	if out, _ := m.run(m.prog, nil, "status"); !strings.Contains(out, "upgrade proposal waiting: "+match[1]) {
 		t.Errorf("status does not list the proposal:\n%s", out)
 	}
+	if out, code := m.run(m.prog, nil, "status", "--json", "--store", "work"); code != 0 || !strings.Contains(out, `"upgrade_proposal":"`+match[1]+`"`) {
+		t.Errorf("status --json does not name the proposal (exit %d):\n%s", code, out)
+	}
 	out, code = m.run(m.prog, nil, "confirm", match[1], match[2])
 	if code != 0 {
 		t.Fatalf("confirm gave %d:\n%s", code, out)
@@ -442,6 +445,11 @@ func TestE2ERollbackFakeOld(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(m.configDir(), "backups", "config-before-downgrade")); err != nil || !strings.Contains(string(b), `[store "work"]`) {
 		t.Errorf("the sectioned file was not kept: %v\n%s", err, b)
 	}
+	// the program the rollback installed converts the file again, and names the copy the rollback kept
+	kept := filepath.Join(m.configDir(), "backups", "config-before-downgrade")
+	if n := strings.Count(out, "A rollback left settings out of that file; the file from before it is "+kept+": copy back by hand what you want, for example [log] usage.\n"); n != 1 {
+		t.Errorf("the rollback's copy was named %d times:\n%s", n, out)
+	}
 	if !strings.Contains(out, "The rollback to topictree 0.13.9 is finished.") {
 		t.Errorf("the rollback said:\n%s", out)
 	}
@@ -476,7 +484,9 @@ var reE2EVersion = regexp.MustCompile(`^topictree (0\.13\.[0-9]+) \(source `)
 // 0.14.1 back to a real 0.13.x, named by TT_TEST_013_BINARY: that program
 // finds both stores in the config file, store main (whose topictree.yaml
 // gives no name) among them by its name and as the primary store, and
-// installs its own skill.
+// installs its own skill. A clean rollback exits 0 and writes the stamps
+// itself; on a second machine, both stores' hooks are blocked, and the init
+// lines the rollback prints are run by the real 0.13.x.
 func TestE2ERollbackReal013(t *testing.T) {
 	real013 := os.Getenv("TT_TEST_013_BINARY")
 	if real013 == "" {
@@ -492,22 +502,36 @@ func TestE2ERollbackReal013(t *testing.T) {
 		t.Fatalf("%s is no 0.13.x topictree: %v %q", real013, err, vout)
 	}
 	old := match[1]
-	m := newE2E(t, "0.14.1")
-	m.rel.set(old, data)
-	m.install("0.14.1")
-	work, main := m.store("work"), m.store("main")
-	if out, code := m.run(m.prog, nil, "init", "--store", "main", "--host", "nas", "--primary"); code != 0 {
-		t.Fatalf("making store main the primary store gave %d:\n%s", code, out)
+	twoStores := func() (m *e2eMachine, work, main string) {
+		m = newE2E(t, "0.14.1")
+		m.rel.set(old, data)
+		m.install("0.14.1")
+		work, main = m.store("work"), m.store("main")
+		if out, code := m.run(m.prog, nil, "init", "--store", "main", "--host", "nas", "--primary"); code != 0 {
+			t.Fatalf("making store main the primary store gave %d:\n%s", code, out)
+		}
+		if out, code := m.run(m.prog, nil, "setup", "claude"); code != 0 {
+			t.Fatalf("setup claude gave %d:\n%s", code, out)
+		}
+		return m, work, main
 	}
-	if out, code := m.run(m.prog, nil, "setup", "claude"); code != 0 {
-		t.Fatalf("setup claude gave %d:\n%s", code, out)
-	}
+
+	// a clean rollback
+	m, work, main := twoStores()
 	out, code := m.run(m.prog, nil, "upgrade", "--version", old)
 	if code != 0 {
 		t.Fatalf("the rollback to %s gave %d:\n%s", old, code, out)
 	}
+	if !strings.Contains(out, fmt.Sprintf("The rollback to topictree %s is finished.", old)) {
+		t.Errorf("the rollback said:\n%s", out)
+	}
 	if b, _ := os.ReadFile(m.prog); string(b) != string(data) {
 		t.Error("the program file is not the 0.13.x program")
+	}
+	for _, d := range []string{work, main} {
+		if s := m.stamp(d); !strings.HasPrefix(s, old+" ") {
+			t.Errorf("the rollback left %s's hooks on %q", d, s)
+		}
 	}
 	for name, dir := range map[string]string{"work": work, "main": main} {
 		st, code := m.run(m.prog, nil, "status", "--store", name)
@@ -521,12 +545,22 @@ func TestE2ERollbackReal013(t *testing.T) {
 	if m.skillVersion() != fmt.Sprintf("topictree %s\n", old) {
 		t.Errorf("the skill is %q:\n%s", m.skillVersion(), out)
 	}
+
+	// both stores' hooks cannot be given their program: the printed lines
+	m, work, main = twoStores()
+	blockHooks(t, work, main)
+	out, code = m.run(m.prog, nil, "upgrade", "--version", old)
+	if code != 1 {
+		t.Fatalf("the rollback to %s, which cannot give the hooks their program, gave %d, want 1:\n%s", old, code, out)
+	}
+	lines := printedInitLines(t, out, 2)
+	unblockHooks(t, work, main)
+	m.repairLinesRun(real013, lines)
 	for _, d := range []string{work, main} {
 		if s := m.stamp(d); !strings.HasPrefix(s, old+" ") {
-			t.Errorf("%s's hooks run %q", d, s)
+			t.Errorf("after the repair lines, %s's hooks run %q", d, s)
 		}
 	}
-	m.repairLinesRun(real013, storeEntry{name: "work", dir: work}, storeEntry{name: "main", dir: main})
 }
 
 // the rollback to 0.13.x of a machine with one store, store main, which the
@@ -550,10 +584,17 @@ func TestE2ERollbackReal013OneStore(t *testing.T) {
 	m.rel.set(old, data)
 	m.install("0.14.1")
 	main := m.store("main")
-	if out, code := m.run(m.prog, nil, "upgrade", "--version", old); code != 0 {
-		t.Fatalf("the rollback to %s gave %d:\n%s", old, code, out)
+	blockHooks(t, main)
+	out, code := m.run(m.prog, nil, "upgrade", "--version", old)
+	if code != 1 {
+		t.Fatalf("the rollback to %s, which cannot give the hooks their program, gave %d, want 1:\n%s", old, code, out)
 	}
-	m.repairLinesRun(real013, storeEntry{name: "main", dir: main})
+	lines := printedInitLines(t, out, 1)
+	unblockHooks(t, main)
+	m.repairLinesRun(real013, lines)
+	if st := m.stamp(main); !strings.HasPrefix(st, old+" ") {
+		t.Errorf("after the repair line, %s's hooks run %q", main, st)
+	}
 }
 
 // the rollback to 0.13.x of a machine whose only store is a named one, and of
@@ -578,33 +619,115 @@ func TestE2ERollbackReal013NamedStore(t *testing.T) {
 	m.rel.set(old, data)
 	m.install("0.14.1")
 	work := m.store("work")
-	if out, code := m.run(m.prog, nil, "upgrade", "--version", old); code != 0 {
-		t.Fatalf("the rollback to %s gave %d:\n%s", old, code, out)
+	blockHooks(t, work)
+	out, code := m.run(m.prog, nil, "upgrade", "--version", old)
+	if code != 1 {
+		t.Fatalf("the rollback to %s, which cannot give the hooks their program, gave %d, want 1:\n%s", old, code, out)
 	}
-	s := storeEntry{name: "work", dir: work}
-	m.repairLinesRun(real013, s)
+	lines := printedInitLines(t, out, 1)
+	unblockHooks(t, work)
+	m.repairLinesRun(real013, lines)
+	if st := m.stamp(work); !strings.HasPrefix(st, old+" ") {
+		t.Errorf("after the repair line, %s's hooks run %q", work, st)
+	}
 	putTestFile(t, filepath.Join(work, "topictree.yaml"), "format: 3\nowners: [owner@example.com]\nname: renamed\n")
 	m.git("-C", work, "add", "topictree.yaml")
 	m.git("-C", work, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "--no-verify", "-m", "rename")
 	m.git("-C", work, "push", "-q", "--no-verify", "origin", "dev")
-	if out, code := m.run(m.prog, nil, "init", "--dir", work, "--host", "nas"); code == 0 {
-		t.Errorf("init --dir of a store whose topictree.yaml names another store gave 0, want a refusal:\n%s", out)
+	if out, code := m.run(m.prog, nil, "init", "--dir", work, "--host", "nas"); code != 1 || !strings.Contains(out, "is saved on this machine as store work") || !strings.Contains(out, "take it off first (topictree deinit --store work)") {
+		t.Errorf("init --dir of a store whose topictree.yaml names another store gave %d, want the refusal with exit 1:\n%s", code, out)
 	}
-	m.repairLinesRun(real013, s)
+	m.repairLinesRun(real013, lines)
+}
+
+// blockHooks puts a folder where the program a store's hooks run belongs, so
+// that giving the hooks their program fails and the rollback prints the init
+// line that does it.
+func blockHooks(t *testing.T, dirs ...string) {
+	t.Helper()
+	for _, d := range dirs {
+		p := filepath.Join(d, ".git", "topictree", binaryName())
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(p, "in-the-way"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func unblockHooks(t *testing.T, dirs ...string) {
+	t.Helper()
+	for _, d := range dirs {
+		if err := os.RemoveAll(filepath.Join(d, ".git", "topictree", binaryName())); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// reRollbackInitLine takes the whole command a "Store ..." line names, up to
+// the words that end the line.
+var reRollbackInitLine = regexp.MustCompile(`; (topictree init .+) does it\.$`)
+
+// printedInitLines takes from the rollback's output the init lines it names
+// for the stores whose hooks it could not refresh, one per store.
+func printedInitLines(t *testing.T, out string, want int) []string {
+	t.Helper()
+	var lines []string
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(l, "Store ") && strings.Contains(l, "could not give its hooks") {
+			if m := reRollbackInitLine.FindStringSubmatch(l); m != nil {
+				lines = append(lines, m[1])
+			}
+		}
+	}
+	if len(lines) != want {
+		t.Fatalf("the rollback printed %d init line(s), want %d:\n%s", len(lines), want, out)
+	}
+	return lines
 }
 
 // repairLinesRun runs, with the 0.13.x program installed on the machine, the
-// init the rollback names for each of the machine's stores; each must exit 0.
-func (m *e2eMachine) repairLinesRun(real013 string, stores ...storeEntry) {
+// init lines the rollback printed; each must exit 0.
+func (m *e2eMachine) repairLinesRun(real013 string, lines []string) {
 	m.t.Helper()
-	for _, s := range stores {
-		line := rollbackInitLine(s, len(stores))
+	for _, line := range lines {
 		f := strings.Fields(line)
 		if len(f) < 2 || f[0] != "topictree" {
 			m.t.Fatalf("the repair line is %q", line)
 		}
 		if out, code := m.run(m.prog, nil, f[1:]...); code != 0 {
-			m.t.Errorf("%s gave %d with %d store(s) on the machine (0.13.x binary %s):\n%s", line, code, len(stores), real013, out)
+			m.t.Errorf("%s gave %d with %d store(s) on the machine (0.13.x binary %s):\n%s", line, code, len(lines), real013, out)
 		}
+	}
+}
+
+// upgrade --force goes past a config file that cannot be read: the program is
+// replaced, the finish cannot tell the stores, so it is no "finished" and
+// exits 1, and the steps to finish by hand give the general step for the
+// stores, not one line per store.
+func TestE2EUpgradeForceUnreadableConfig(t *testing.T) {
+	m := newE2E(t, "0.14.1", "0.14.1")
+	m.install("0.14.0")
+	work := m.store("work")
+	cfg := filepath.Join(m.configDir(), "config")
+	if err := os.Remove(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(cfg, 0o755); err != nil { // a folder where the file goes
+		t.Fatal(err)
+	}
+	out, code := m.run(m.prog, nil, "upgrade", "--force")
+	m.holds("0.14.1")
+	if code != 1 || strings.Contains(out, "is finished") || !strings.Contains(out, "cannot read "+cfg) {
+		t.Errorf("upgrade --force gave %d:\n%s", code, out)
+	}
+	if strings.Count(out, "To finish the upgrade, run with the new program:") != 1 ||
+		!strings.Contains(out, "  topictree init --store <name> --host <name>, for each store this machine saves") ||
+		strings.Contains(out, "topictree init --store work --host nas") {
+		t.Errorf("the steps to finish by hand:\n%s", out)
+	}
+	if !strings.HasPrefix(m.stamp(work), "0.14.0 ") {
+		t.Errorf("a store's hooks were refreshed anyway: %q", m.stamp(work))
 	}
 }

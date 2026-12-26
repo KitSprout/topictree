@@ -78,6 +78,15 @@ func decodeKept(text string) []keptFile {
 	return out
 }
 
+// headName is HEAD's name for the file at path, "-" for none (or when git
+// cannot say).
+func headName(path string) string {
+	if out, err := git("rev-parse", "-q", "--verify", "HEAD:"+path); err == nil && out != "" {
+		return out
+	}
+	return "-"
+}
+
 // donePaths reads the paths a check-in names: files of the store folder, as they
 // stand from its top folder, each once, in order.
 func donePaths(args []string) []string {
@@ -396,10 +405,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 	}
 	phase = "build"
 	for i := range kept {
-		b := "-"
-		if out, err := git("rev-parse", "-q", "--verify", "HEAD:"+kept[i].path); err == nil && out != "" {
-			b = out
-		}
+		b := headName(kept[i].path)
 		switch {
 		case replay == nil:
 			kept[i].base = b
@@ -546,7 +552,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		d.Test = o.has["--test"]
 		switch {
 		case n == nil:
-			noTopic(slug)
+			noTopic(sto, slug, sto.Cat.takes("topic", false, nil))
 		case n.Name != slug:
 			die("'%s' is an earlier name of %s; its page is %s%s.md. Nothing written.", slug, n.Name, set.Pages, n.Name)
 		case d.Test && (n.Closed || n.state == nil || !topicIsTest(n.state)):
@@ -669,7 +675,7 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		if over.put[settingsFile] != nil {
 			refuseSettingsNeeds(after, bad)
 		}
-		refuseWriteProblem(bad[0], true)
+		refuseWriteProblem(func() *Store { return after }, filePaths(files), bad[0], true)
 	}
 	var changes []nameStatus
 	touchesSettings := false
@@ -819,7 +825,11 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		if f.given != nil {
 			given = storeBlob(f.given)
 		}
-		mark.WriteString(f.path + "\t" + stood(f.path) + "\t" + given + "\n")
+		commits := "-"
+		if f.new != nil {
+			commits = shas[f.path]
+		}
+		mark.WriteString(f.path + "\t" + stood(f.path) + "\t" + given + "\t" + commits + "\n")
 	}
 	for _, op := range recOps {
 		shas[op.path] = storeBlob(op.new)
@@ -837,9 +847,12 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 	installs = installs || touchesSettings && skillSettingsChanged(set, after.Settings)
 	// The mark lets a later call finish this one when it is killed between its
 	// commit and what follows: the files a record of it needs, and its proposal.
+	// It also says what the commit holds for each file checked in, by which that
+	// call tells whether the commit was made.
 	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
 		die("cannot write in the store folder's git folder: %v. Nothing written.", err)
 	}
+	dieAt("before-commit")
 	if err := commitOnHead(idSet, msg, shas, modes); err != nil {
 		_ = os.Remove(s.tt("files"))
 		if len(normalized) > 0 {
@@ -921,4 +934,13 @@ func doneLine(files []*doneFile) string {
 		return "Checked in " + andWords(in)
 	}
 	return "Checked in " + andWords(in) + "; removed " + andWords(out)
+}
+
+// filePaths lists the files a check-in changes.
+func filePaths(files []*doneFile) []string {
+	var out []string
+	for _, f := range files {
+		out = append(out, f.path)
+	}
+	return out
 }

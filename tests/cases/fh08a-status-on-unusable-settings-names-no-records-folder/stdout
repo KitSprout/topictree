@@ -1,4 +1,4 @@
-topictree 0.14.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
+topictree 0.15.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
 files not checked in: records/draft.md (yours: topictree checkin <path>…; another's: tell the user)
 the store cannot be used: topictree.yaml has no format: 3; this TopicTree reads format 3 only (a store is converted outside it).
 repair list: 1 problem in 1 file; topictree check lists them. The first:

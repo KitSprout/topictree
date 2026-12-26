@@ -1,0 +1,1 @@
+With the user's git set to hide untracked files (status.showUntrackedFiles no), a worktree's new file still counts: worktree list says uncommitted changes, topictree git status shows it, and worktree remove stops and leaves it.

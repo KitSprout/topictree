@@ -1,0 +1,3 @@
+- storage: Disks, pools and backups.
+- network: Routers, switches, Wi-Fi and VPN.
+- media: Screens and speakers. (retired)

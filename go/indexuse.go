@@ -587,13 +587,6 @@ func (l indexLookups) refsToIx(id string) []fileRef {
 	return l.on(l.v.values(ixKey("r", id))).refsTo(id)
 }
 
-func (l indexLookups) usersIx(list, value string) []fileRef {
-	if l.read.c.L == nil || list == "" {
-		return nil
-	}
-	return l.on(l.v.values(ixKey("u", list, value))).users(list, value)
-}
-
 // Each answer comes from the index; when a shard it names could not be read
 // (another process's save may have removed it meanwhile), from the store as
 // read.
@@ -650,14 +643,6 @@ func (l indexLookups) refsTo(id string) []fileRef {
 	out := l.refsToIx(id)
 	if l.v.x.err != nil {
 		return l.read.refsTo(id)
-	}
-	return out
-}
-
-func (l indexLookups) users(list, value string) []fileRef {
-	out := l.usersIx(list, value)
-	if l.v.x.err != nil {
-		return l.read.users(list, value)
 	}
 	return out
 }

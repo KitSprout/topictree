@@ -27,11 +27,11 @@ func fakeGit(t *testing.T, script string) {
 func TestRunAddsPrefixUnlessDashC(t *testing.T) {
 	fakeGit(t, `for a; do echo "$a"; done`)
 	out, _, err := Run([]string{"--git-dir=/x"}, 0, nil, nil, "status")
-	if err != nil || out != "-c\ncore.fsmonitor=false\n--git-dir=/x\nstatus\n" {
+	if err != nil || out != "-c\ncore.fsmonitor=false\n-c\nstatus.showUntrackedFiles=normal\n--git-dir=/x\nstatus\n" {
 		t.Errorf("with prefix: %q %v", out, err)
 	}
 	out, _, err = Run([]string{"--git-dir=/x"}, 0, nil, nil, "-C", "/y", "status")
-	if err != nil || out != "-c\ncore.fsmonitor=false\n-C\n/y\nstatus\n" {
+	if err != nil || out != "-c\ncore.fsmonitor=false\n-c\nstatus.showUntrackedFiles=normal\n-C\n/y\nstatus\n" {
 		t.Errorf("with -C: %q %v", out, err)
 	}
 }
@@ -190,5 +190,72 @@ func TestNameCase(t *testing.T) {
 		if got := namePrefix(c.goos, c.a, c.b); got != c.prefix {
 			t.Errorf("namePrefix(%s,%s,%s)=%v", c.goos, c.a, c.b, got)
 		}
+	}
+}
+
+// realRepo makes a repository with one file git has not been told of, under a
+// global git configuration that hides such files.
+func realRepo(t *testing.T) string {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	tmp := t.TempDir()
+	conf := filepath.Join(tmp, "gitconfig")
+	if err := os.WriteFile(conf, []byte("[status]\n\tshowUntrackedFiles = no\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", conf)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	repo := filepath.Join(tmp, "repo")
+	if err := os.Mkdir(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "new.md"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, e, err := Run(nil, 0, nil, nil, "-C", repo, "init", "-q"); err != nil {
+		t.Fatalf("init: %v %s", err, e)
+	}
+	return repo
+}
+
+// A user's status.showUntrackedFiles=no must not hide a file from a status
+// TopicTree reads: every call runs with it at normal.
+func TestRunShowsUntrackedFilesWhateverTheUsersSetting(t *testing.T) {
+	repo := realRepo(t)
+	out, _, err := Run(nil, 0, nil, nil, "-C", repo, "config", "status.showUntrackedFiles")
+	if err != nil || out != "normal\n" {
+		t.Errorf("the setting under Run: %q %v", out, err)
+	}
+	out, _, err = Run(nil, 0, nil, nil, "-C", repo, "status", "--porcelain")
+	if err != nil || out != "?? new.md\n" {
+		t.Errorf("status under Run: %q %v", out, err)
+	}
+	// A call that asks for its own kind keeps it.
+	out, _, err = Run(nil, 0, nil, nil, "-C", repo, "status", "--porcelain", "--untracked-files=no")
+	if err != nil || out != "" {
+		t.Errorf("status --untracked-files=no under Run: %q %v", out, err)
+	}
+}
+
+// A setting the caller hands git through GIT_CONFIG_COUNT (a hook keeps one on
+// purpose) still reaches git, and a commit still carries its author.
+func TestRunKeepsTheCallersGitSettingsAndTheCommitAuthor(t *testing.T) {
+	repo := realRepo(t)
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "zz.mine")
+	t.Setenv("GIT_CONFIG_VALUE_0", "kept")
+	if out, _, err := Run(nil, 0, nil, nil, "-C", repo, "config", "zz.mine"); err != nil || out != "kept\n" {
+		t.Errorf("the caller's setting: %q %v", out, err)
+	}
+	author := []string{"GIT_AUTHOR_NAME=An Author", "GIT_AUTHOR_EMAIL=author@example.invalid",
+		"GIT_COMMITTER_NAME=A Committer", "GIT_COMMITTER_EMAIL=committer@example.invalid"}
+	if _, e, err := Run(nil, 0, nil, author, "-C", repo, "commit", "-q", "--allow-empty", "-m", "one"); err != nil {
+		t.Fatalf("commit: %v %s", err, e)
+	}
+	out, _, err := Run(nil, 0, nil, nil, "-C", repo, "log", "-1", "--format=%an <%ae>")
+	if err != nil || out != "An Author <author@example.invalid>\n" {
+		t.Errorf("the commit's author: %q %v", out, err)
 	}
 }

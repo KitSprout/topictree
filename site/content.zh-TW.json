@@ -44,7 +44,7 @@
     "handles_it": "處理",
     "history": "歷史",
     "home": "家庭",
-    "how_store_link": "資料格式（英文）",
+    "how_store_link": "資料格式",
     "install_topictree": "安裝 TopicTree",
     "just_you": "只有你",
     "lists": "清單",
@@ -84,7 +84,7 @@
     "start_with_the_defaults": "先用預設，需要時再調整每個資料庫",
     "store": "資料庫",
     "store_problems_and_how": "資料庫的問題和修正方法",
-    "store_settings": "資料庫的設定（英文）",
+    "store_settings": "資料庫的設定",
     "tasks": "編號",
     "tasks_2": "任務",
     "template": "範本",
@@ -119,9 +119,9 @@
     "guide": "https://github.com/KitSprout/topictree/blob/main/docs/guide.zh-TW.md",
     "github": "https://github.com/KitSprout/topictree",
     "releases": "https://github.com/KitSprout/topictree/releases",
-    "settings": "https://github.com/KitSprout/topictree/blob/main/template/README.md#settings",
+    "settings": "https://github.com/KitSprout/topictree/blob/main/template/README.zh-TW.md#設定",
     "routes": "https://github.com/KitSprout/topictree/blob/main/docs/guide.zh-TW.md#路由提案與確認",
-    "format": "https://github.com/KitSprout/topictree/blob/main/template/README.md",
+    "format": "https://github.com/KitSprout/topictree/blob/main/template/README.zh-TW.md",
     "offline": "https://github.com/KitSprout/topictree/blob/main/docs/guide.zh-TW.md#離線安裝"
   }
 }

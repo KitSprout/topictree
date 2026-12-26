@@ -223,7 +223,7 @@ func within(dir, top string) bool {
 func (w wtree) enter() {
 	if w.linked {
 		if w.gitdir == "" || !exists(filepath.Join(w.gitdir, "HEAD")) {
-			die("worktree %s has no git folder in this store folder's records; tell the user (git -C %s worktree list shows it)", w.name, st.copy)
+			die("worktree %s has no git folder in this store folder's records; tell the user (git -C %s worktree list shows it)", w.name, shellWords([]string{st.copy}))
 		}
 		wtArgs = w.gitDirArgs()
 	} else {
@@ -405,7 +405,9 @@ func worktreeList() {
 			state = append(state, "folder missing")
 		} else if w.gitdir == "" {
 			state = append(state, "no git folder in the records")
-		} else if out, _ := w.git("status", "--porcelain"); out != "" {
+		} else if out, why := readGit(unopened, append(w.gitDirArgs(), "status", "--porcelain")...); why != "" {
+			state = append(state, "uncommitted changes: unknown ("+why+")")
+		} else if out != "" {
 			state = append(state, "uncommitted changes")
 		}
 		if w.branch == "" {
@@ -568,10 +570,13 @@ func (s *State) keptBranchesNote(report *statusReport, worktrees []wtree, worktr
 		}
 		lines = append(lines, fmt.Sprintf("  %s (%s %s)", b, n, word))
 	}
-	if unknown {
+	const what = " (deleting the store folder loses them; tell the user, who pushes, merges or deletes each)"
+	switch {
+	case unknown && len(lines) == 0:
 		report.statusLine(statusWaiting, groupPush, label+": unknown")
-	}
-	if len(lines) > 0 {
-		report.statusHeading(groupPush, lines, label+": %d (deleting the store folder loses them; tell the user, who pushes, merges or deletes each)", len(lines))
+	case unknown:
+		report.statusHeading(groupPush, lines, label+": unknown"+what)
+	case len(lines) > 0:
+		report.statusHeading(groupPush, lines, label+": %d"+what, len(lines))
 	}
 }

@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+claude_machine "$1" || exit 1
+new_store work "$R/work" || exit 1
+sh "$TT" setup claude </dev/null >/dev/null 2>&1 || exit 1
+claude_drop "Bash(topictree confirm *)" || exit 1

@@ -10,11 +10,56 @@ import (
 	"time"
 )
 
-// File takes the store folder's lock: an exclusive flock on a file in .git, which
-// the kernel releases when the process ends, however it ends. So a lock can
-// never be left behind, and a live holder's lock is never taken away.
+// File takes an exclusive lock on path, created if missing, which the system
+// releases when the process ends, however it ends. So a lock can never be left
+// behind, and a live holder's lock is never taken away.
 func File(path string, wait time.Duration) (func(), error) {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
+	return lockFile(path, wait, openPlain)
+}
+
+// openPlain opens a lock file as it is, following a link at the path.
+func openPlain(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
+}
+
+// openBeside opens the lock file beside a file TopicTree rewrites without
+// following a link at the path, and requires a regular file with no second
+// name, so that a link put at the path after the caller's check can never make
+// the program create, truncate or write another file. A count of 0 is not a
+// second name: a holder that removes the file before it unlocks leaves a
+// waiter that already has it open with no name at all.
+func openBeside(path string) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o644)
+	if err != nil {
+		if fi, lerr := os.Lstat(path); lerr == nil && !fi.Mode().IsRegular() {
+			return nil, errNotPlain(path)
+		}
+		return nil, err
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() || HardLinked(path, fi) {
+		f.Close()
+		return nil, errNotPlain(path)
+	}
+	return f, nil
+}
+
+// besideFile is File for a lock beside a file, opened by openBeside.
+func besideFile(path string, wait time.Duration) (func(), error) {
+	return lockFile(path, wait, openBeside)
+}
+
+// besideGone is FileGone for a lock beside a file, opened by openBeside.
+func besideGone(path string, wait time.Duration) (func(), error) {
+	return lockFileGone(path, wait, openBeside)
+}
+
+func lockFile(path string, wait time.Duration, open func(string) (*os.File, error)) (func(), error) {
+	f, err := open(path)
 	if err != nil {
 		return nil, err
 	}
@@ -55,9 +100,13 @@ func HardLinked(path string, fi os.FileInfo) bool {
 // another file or none, and opens the path again; so two callers never hold
 // locks on different files of the same name.
 func FileGone(path string, wait time.Duration) (func(), error) {
+	return lockFileGone(path, wait, openPlain)
+}
+
+func lockFileGone(path string, wait time.Duration, open func(string) (*os.File, error)) (func(), error) {
 	deadline := time.Now().Add(wait)
 	for {
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
+		f, err := open(path)
 		if err != nil {
 			return nil, err
 		}

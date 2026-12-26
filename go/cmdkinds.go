@@ -18,7 +18,7 @@ var recordKindText = [][]string{
 		"topictree fix <id>"},
 	{"topic", "slug, under; also, related, names; from and op on a rename or merge",
 		"topictree topic add <slug> --under <node> [--also <top-level>,…] [--related <t>,…] [--names <n>,…]",
-		"topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…]",
+		"topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--add-related <t>,…] [--add-names <n>,…]",
 		"topictree topic rename|merge <from> <to>"},
 	{"change", "topic, page; op: removed when the page is removed",
 		"topictree checkin pages/<topic>.md --why '<one line>'"},
@@ -291,7 +291,7 @@ func printKinds(w io.Writer, st *Store) {
 				if s.Pages == "" {
 					form = "(no topic-pages folder: a paths entry such as " + folderKindLine["page"] + " gives one)"
 				}
-				form = strings.ReplaceAll(form, "checkin pages/", "checkin "+s.Pages)
+				form = strings.ReplaceAll(form, "checkin pages/", "checkin "+quotedFolder(s.Pages))
 			}
 			rows = append(rows, []string{"", fill(form, []any{key, opt})})
 		}
@@ -368,21 +368,11 @@ func printKinds(w io.Writer, st *Store) {
 	default:
 		section(fmt.Sprintf("States (task pages in %s, state field %s)", s.Tasks, s.TodoState))
 	}
-	var groups []string
 	has := map[string]bool{}
-	for _, c := range categories {
-		var vs []string
-		for _, sv := range s.States {
-			has[sv.Value] = true
-			if sv.Category == c {
-				vs = append(vs, sv.Value)
-			}
-		}
-		if len(vs) > 0 {
-			groups = append(groups, c+": "+strings.Join(vs, ", "))
-		}
+	for _, sv := range s.States {
+		has[sv.Value] = true
 	}
-	line("  " + strings.Join(groups, "; "))
+	line("  " + strings.Join(stateGroups(s), "; "))
 	if has["todo"] && has["waiting"] && has["monitoring"] && has["deferred"] {
 		for _, rule := range stateRule {
 			prose(rule)
@@ -465,19 +455,7 @@ func printKindHelp(w io.Writer, l layout, st *Store, name string) bool {
 		more("fields (--set <key>=<value>): " + strings.Join(fields, "; "))
 	}
 	if k.Name == s.TodoKind && s.TodoKind != "" {
-		var groups []string
-		for _, c := range categories {
-			var vs []string
-			for _, sv := range s.States {
-				if sv.Category == c {
-					vs = append(vs, sv.Value)
-				}
-			}
-			if len(vs) > 0 {
-				groups = append(groups, c+": "+strings.Join(vs, ", "))
-			}
-		}
-		more("states (state field " + s.TodoState + "): " + strings.Join(groups, "; "))
+		more("states (state field " + s.TodoState + "): " + strings.Join(stateGroups(s), "; "))
 		more("a state: topictree update <task> --set state=<s>, its text on stdin; an entry without a state change: topictree entry <task>; on a closed task: topictree entry <task> --after-close")
 	} else if len(k.Entries) > 0 {
 		more("an entry: topictree entry <page id>, its text on stdin; a field: topictree update <page id> --set <key>=<value>")
@@ -497,4 +475,22 @@ func printKindHelp(w io.Writer, l layout, st *Store, name string) bool {
 		fmt.Fprintln(w, line)
 	}
 	return true
+}
+
+// stateGroups lists the states by category, one "category: a, b" entry for
+// each category that has any, in the order of categories.
+func stateGroups(s *Settings) []string {
+	var groups []string
+	for _, c := range categories {
+		var vs []string
+		for _, sv := range s.States {
+			if sv.Category == c {
+				vs = append(vs, sv.Value)
+			}
+		}
+		if len(vs) > 0 {
+			groups = append(groups, c+": "+strings.Join(vs, ", "))
+		}
+	}
+	return groups
 }

@@ -1,0 +1,3 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+claude_machine "$1" || exit 1
+printf '{"permissions": {"allow": [\n' >"$CLAUDE_CONFIG_DIR/settings.json"

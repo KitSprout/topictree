@@ -88,7 +88,7 @@ var skillMarkers = []skillMarker{
 	{id: "find-json-path", re: `"path":"[^"]+"`, stream: "stdout", codes: []int{0},
 		skill: "core/SKILL.md", phrase: "`topictree find <id>… --json` gives each item's `path`"},
 	{id: "usage-clear-refused", re: `^topictree: topictree usage --clear is for the user to run; it is refused in an assistant's shell`, stream: "stderr", codes: []int{1},
-		skill: "core/SKILL.md", phrase: "`topictree usage --clear` is the user's: it is refused in your shell"},
+		skill: "core/stops.md", phrase: "`topictree usage --clear` is the user's: it is refused in your shell"},
 	{id: "settings-language", re: `^Store [^\n]*, prose \S+`, stream: "stdout", codes: []int{0},
 		skill: "core/SKILL.md", phrase: "the `Store …` line of `topictree settings`"},
 	{id: "settings-about", re: `^About this store\b`, stream: "stdout", codes: []int{0},
@@ -125,9 +125,9 @@ var goPinnedPromises = []goPromise{
 	{id: "rewritten", skill: "core/stops.md", phrase: "a remote that was rewritten",
 		test: "TestRewrittenRemoteMessage", file: "contract_test.go"},
 	// Only the upgradetest build can point upgrade at a release host of a test's own.
-	{id: "upgrade-proposed", skill: "core/SKILL.md", phrase: "it prints `proposed u…` with the upgrade",
+	{id: "upgrade-proposed", skill: "core/stops.md", phrase: "it prints `proposed u…` with the upgrade",
 		test: "TestUpgradeAssistantProposes", file: "upgrade_test.go"},
-	{id: "upgrade-proposed-e2e", skill: "core/SKILL.md", phrase: "it prints `proposed u…` with the upgrade",
+	{id: "upgrade-proposed-e2e", skill: "core/stops.md", phrase: "it prints `proposed u…` with the upgrade",
 		test: "TestE2EAssistantProposalThenConfirm", file: "upgrade_e2e_test.go"},
 }
 

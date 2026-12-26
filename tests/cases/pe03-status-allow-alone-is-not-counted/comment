@@ -1,0 +1,1 @@
+A missing allow alone is not counted: with Bash(tt *) gone from allow, status prints no line and says Nothing waits.

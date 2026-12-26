@@ -35,6 +35,7 @@ type sstore struct {
 	hdr, fpre, cpre, ccpre []string
 	folders                []string // every distinct folder the file gave
 	cmdKey                 string   // the old key a command came from
+	folderKey              string   // the old key that gave the folder, "" for a section's own folder line
 }
 
 type sect struct {
@@ -460,6 +461,7 @@ func (p *parser) finish() {
 			s.cpre = append(s.cpre, o.pre...)
 		} else {
 			s.Folder, s.folders = o.val, []string{o.val}
+			s.folderKey = o.key
 			s.fpre = append(s.fpre, o.pre...)
 		}
 	}
@@ -494,12 +496,14 @@ func (p *parser) finish() {
 		case m == nil || m.Folder == "":
 			s := f.newOldStore("main")
 			s.Folder, s.folders = p.storeDir, []string{p.storeDir}
+			s.folderKey = "store_dir"
 			s.fpre = append(s.fpre, p.sdPre...)
 		case p.old:
 			f.warn("store_dir differs from store.main; kept under [unknown]")
 			f.setItem(secUnknown, "store_dir", p.storeDir, p.sdPre)
 		default:
 			m.Folder, m.folders = p.storeDir, []string{p.storeDir}
+			m.folderKey = "store_dir"
 		}
 	}
 	if p.old {
@@ -549,6 +553,16 @@ func (f *File) storeNames() []string {
 	}
 	sort.Strings(ns)
 	return ns
+}
+
+// FolderKey is the old-format key that named a store's folder (store_dir,
+// store.<name>), "" when the folder came from the store's own section or the
+// store is unknown.
+func (f *File) FolderKey(name string) string {
+	if s := f.stores[name]; s != nil {
+		return s.folderKey
+	}
+	return ""
 }
 
 func (f *File) Store(name string) (Store, bool) {
@@ -602,6 +616,7 @@ func (f *File) PutStore(s Store) {
 	s.ConfirmLine = cur.ConfirmLine
 	cur.Store = s
 	cur.folders = nil
+	cur.folderKey = ""
 	if s.Folder != "" {
 		cur.folders = []string{s.Folder}
 	}

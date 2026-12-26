@@ -921,3 +921,158 @@ func TestNowTopicJSONNotPlain(t *testing.T) {
 		t.Errorf("a page with no error: %v", page)
 	}
 }
+
+// nowPageOutput renders a topic view that holds only the given page, under a
+// budget of one byte, so that the page is always cut.
+func nowPageOutput(t *testing.T, pv nowPage, budget int) string {
+	t.Helper()
+	var out bytes.Buffer
+	renderNowTopicText(&out, nowTopic{Page: pv}, budget, func(format string, a ...any) {
+		fmt.Fprintf(&out, format+"\n", a...)
+	})
+	return out.String()
+}
+
+func TestNowPageCutNote(t *testing.T) {
+	page := func(sections ...string) nowPage {
+		text := "# home\n\n## Overview\nText.\n"
+		for _, s := range sections {
+			text += "\n## " + s + "\nA line.\n"
+		}
+		return nowPage{Kind: "shown", Abs: "/s/pages/home.md", Text: text}
+	}
+	for _, c := range []struct {
+		sections []string
+		want     string
+	}{
+		{nil, "(The whole page would make this output too long: its headings follow; read the rest at /s/pages/home.md.)"},
+		{[]string{"Rules and limits"}, "(The whole page would make this output too long: its headings and Rules and limits follow; read the rest at /s/pages/home.md.)"},
+		{[]string{"Pitfalls"}, "(The whole page would make this output too long: its headings and Pitfalls follow; read the rest at /s/pages/home.md.)"},
+		{[]string{"Rules and limits", "Pitfalls"}, "(The whole page would make this output too long: its headings, Rules and limits and Pitfalls follow; read the rest at /s/pages/home.md.)"},
+	} {
+		if got := nowPageOutput(t, page(c.sections...), 1); !strings.Contains(got, c.want+"\n") {
+			t.Errorf("sections %v: got %q, want the note %q", c.sections, got, c.want)
+		}
+	}
+}
+
+func TestNowPageMarkedCountWording(t *testing.T) {
+	text := "# home\n\n## Overview\nOld one (as of 2020-01-01).\nOld two (as of 2020-01-02).\n\n## Pitfalls\nOld three (as of 2020-01-03).\n"
+	marks := func(lines ...int) []nowMark {
+		var ms []nowMark
+		for _, l := range lines {
+			ms = append(ms, nowMark{Line: l, Kind: "old_as_of", Date: "2020-01-0" + fmt.Sprint(l), Days: 900})
+		}
+		return ms
+	}
+	one := nowPage{Kind: "shown", Abs: "/s/home.md", Text: text, Marks: marks(7, 4)}
+	// Lines 4 and 7 are marked; with a one-byte budget only Pitfalls is shown.
+	got := nowPageOutput(t, one, 1)
+	if !strings.Contains(got, "; 1 of them is in the parts shown below, marked [old ...]") {
+		t.Errorf("old marks: %q", got)
+	}
+	cite := nowPage{Kind: "shown", Abs: "/s/home.md", Text: text, Marks: []nowMark{
+		{Line: 4, Kind: "replaced_citation", Cites: []nowCite{{ID: "x", Problem: "replaced"}}},
+		{Line: 7, Kind: "replaced_citation", Cites: []nowCite{{ID: "y", Problem: "replaced"}}},
+	}}
+	if got = nowPageOutput(t, cite, 1); !strings.Contains(got, "; 1 of them is in the parts shown below, marked [!! ...]") {
+		t.Errorf("citation marks: %q", got)
+	}
+	// Two of three shown: the plural.
+	pl := nowPage{Kind: "shown", Abs: "/s/home.md", Text: "# h\n\n## Rules and limits\nA (as of 2020-01-01).\nB (as of 2020-01-02).\n\n## Overview\nC (as of 2020-01-03).\n", Marks: []nowMark{
+		{Line: 4, Kind: "old_as_of", Date: "2020-01-01", Days: 900},
+		{Line: 5, Kind: "old_as_of", Date: "2020-01-02", Days: 900},
+		{Line: 8, Kind: "old_as_of", Date: "2020-01-03", Days: 900},
+	}}
+	if got = nowPageOutput(t, pl, 1); !strings.Contains(got, "; 2 of them are in the parts shown below, marked [old ...]") {
+		t.Errorf("two of three shown: %q", got)
+	}
+}
+
+func TestNowPageHeaderCountsInheritedDecisions(t *testing.T) {
+	// Parts of the pump: the fan has a page checked in on day 15 and the
+	// shelf has none. Of the decisions on the pump (days 14 and 20) the later
+	// one is newer than the fan's page.
+	build := func(extra map[string]string) map[string]string {
+		files := nowGapMarksFiles()
+		add := func(day, n int, kind, extra, body string) string {
+			id := nowGapID(day, n)
+			files[recPath(id)] = recText(id, kind, extra, body)
+			return id
+		}
+		add(1, 30, "topic", "slug: fan\nunder: pump", "The fan.\n")
+		add(1, 33, "topic", "slug: shelf\nunder: pump", "The shelf.\n")
+		add(1, 34, "topic", "slug: attic\nunder: home", "The attic.\n")
+		add(15, 31, "change", "topic: fan\npage: pages/fan.md", "Wrote the page.\n")
+		files["pages/fan.md"] = "# Fan\n\n## What it is\n- The fan.\n"
+		files["pages/shelf.md"] = "# Shelf\n\n## What it is\n- The shelf.\n"
+		// After the page: a test decision on the pump, and a decision on a
+		// topic that is not above the fan.
+		add(23, 32, "decision", "topic: pump\ntest: yes", "A test decision."+sections)
+		add(22, 35, "decision", "topic: attic", "Close the hatch."+sections)
+		for path, text := range extra {
+			files[path] = text
+		}
+		return files
+	}
+	rec := func(files map[string]string, day, n int, kind, extra, body string) string {
+		id := nowGapID(day, n)
+		files[recPath(id)] = recText(id, kind, extra, body)
+		return id
+	}
+	for _, c := range []struct {
+		name      string
+		topic     string
+		more      func(files map[string]string)
+		wantCount int // newer_decisions
+		wantRows  int // decision rows marked newer than the page
+	}{
+		{"in force", "fan", func(map[string]string) {}, 1, 1},
+		{"replaced above, still counted", "fan", func(f map[string]string) {
+			rec(f, 21, 36, "decision", "topic: pump\nreplaces: "+nowGapID(20, 4), "Defrost before eight."+sections)
+		}, 2, 1},
+		{"replaced on the topic itself, still counted", "fan", func(f map[string]string) {
+			old := rec(f, 20, 37, "decision", "topic: fan", "Spin slowly."+sections)
+			rec(f, 21, 38, "decision", "topic: fan\nreplaces: "+old, "Spin fast."+sections)
+		}, 3, 2},
+		{"a page not checked in", "shelf", func(map[string]string) {}, 0, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			files := build(nil)
+			c.more(files)
+			v := nowTopicView(t, files, []string{"pages"}, c.topic, false)
+			rows := 0
+			for _, d := range v.Decisions {
+				if d.NewerThanPage {
+					rows++
+				}
+			}
+			// The row of the test decision is marked too; the count leaves it out.
+			if c.topic == "fan" {
+				rows--
+			}
+			if rows != c.wantRows || v.Page.NewerDecisions != c.wantCount {
+				t.Errorf("rows newer than the page %d (want %d), page counts %d (want %d)", rows, c.wantRows, v.Page.NewerDecisions, c.wantCount)
+			}
+			var out bytes.Buffer
+			renderNowTopicText(&out, v, 1<<20, func(format string, a ...any) { fmt.Fprintf(&out, format+"\n", a...) })
+			if c.topic == "shelf" {
+				if strings.Contains(out.String(), "since then") {
+					t.Errorf("a page never checked in has a count: %q", out.String())
+				}
+				var doc bytes.Buffer
+				if err := renderNowTopicJSON(&doc, nowTopicView(t, files, []string{"pages"}, c.topic, true)); err != nil {
+					t.Fatal(err)
+				}
+				if n := nowJSONAt(t, doc.Bytes(), "page"); n["newer_decisions"] != nil {
+					t.Errorf("newer_decisions without a check-in: %v", n["newer_decisions"])
+				}
+				return
+			}
+			want := fmt.Sprintf("since then %d %s and 0 notes", c.wantCount, nowPlural(c.wantCount, "decision"))
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("header lacks %q: %q", want, out.String())
+			}
+		})
+	}
+}

@@ -5,7 +5,10 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -128,11 +131,13 @@ type fakeRelease struct {
 	latest    string
 	assets    map[string][]byte // by version
 	downloads int               // program files served
+	requests  int               // every request, the release's own pages included
 }
 
 func (r *fakeRelease) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.requests++
 	asset, _ := upgrade.AssetName(runtime.GOOS, runtime.GOARCH)
 	p := strings.TrimPrefix(q.URL.Path, "/rel")
 	if p == "/latest" {
@@ -164,6 +169,12 @@ func (r *fakeRelease) setLatest(ver string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.latest = ver
+}
+
+func (r *fakeRelease) asked() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.requests
 }
 
 func (r *fakeRelease) served() int {
@@ -369,8 +380,6 @@ func TestUpgradeInsideUserCommandRefused(t *testing.T) {
 	b.unchanged(t)
 }
 
-// blockerStore makes a store folder init could have set up, saved as name,
-// whose store main branch is pushed: origin/main is its HEAD.
 // A proposals folder that cannot be read is not zero proposals: the store is
 // named, with the word unknown, and the upgrade stops (--force goes on).
 func TestUpgradeBlockersUnreadableProposals(t *testing.T) {
@@ -378,7 +387,7 @@ func TestUpgradeBlockersUnreadableProposals(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root reads a folder of mode 000")
 	}
-	newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
 	dir := blockerStore(t, "locked")
 	props := filepath.Join(dir, ".git", "topictree", "proposals")
 	putTestFile(t, filepath.Join(props, "p0123ab"), "x\n")
@@ -392,15 +401,136 @@ func TestUpgradeBlockersUnreadableProposals(t *testing.T) {
 			got = &s
 		}
 	}
-	if got == nil || !got.blocking || !strings.HasPrefix(got.why, "proposals waiting: unknown (") {
+	if got == nil || !got.blocking || !strings.HasPrefix(got.why, "proposals waiting: unknown (") ||
+		!strings.HasSuffix(got.why, "); make that folder readable, then topictree status --store locked lists them") {
 		t.Fatalf("blocker %+v", got)
 	}
 	out, _, code, _ := upgradeCall(t, "upgrade")
-	if code != 1 || !strings.Contains(out, "store locked (") || !strings.Contains(out, "proposals waiting: unknown (") {
+	if code != 1 || !strings.Contains(out, "store locked (") || !strings.Contains(out, "proposals waiting: unknown (") ||
+		!strings.Contains(out, "); make that folder readable, then topictree status --store locked lists them") {
 		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	if b.rel.served() != 0 {
+		t.Error("a blocked upgrade downloaded")
+	}
+	out, _, code, _ = upgradeCall(t, "upgrade", "--force")
+	if code != 0 || !b.holds(t, b.rel.assets["0.14.1"]) {
+		t.Fatalf("upgrade --force past an unknown gave %d %q", code, out)
+	}
+	if !strings.Contains(out, "store locked (") || !strings.Contains(out, "proposals waiting: unknown (") {
+		t.Errorf("upgrade --force did not say what it went past: %q", out)
 	}
 }
 
+// A config file that cannot be read names no store, so no store can be
+// checked: the upgrade stops before the swap, whoever asks, and --force goes
+// on past it.
+func TestUpgradeConfigUnreadable(t *testing.T) {
+	for _, how := range []string{"mode 000", "a folder"} {
+		t.Run(how, func(t *testing.T) {
+			b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+			blockerStore(t, "work")
+			conf := userconf.Path()
+			if how == "a folder" {
+				if err := os.Remove(conf); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.MkdirAll(conf, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				skipOnWindows(t, "file modes")
+				if os.Geteuid() == 0 {
+					t.Skip("root reads a file of mode 000")
+				}
+				if err := os.Chmod(conf, 0); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { os.Chmod(conf, 0o644) })
+			}
+			// the system's own words for it, as the program gives them
+			_, rerr := os.ReadFile(conf)
+			if rerr == nil {
+				t.Fatal("the config file reads fine")
+			}
+			var pe *fs.PathError
+			if errors.As(rerr, &pe) {
+				rerr = pe.Err
+			}
+			reason := rerr.Error()
+			line := "  the config file " + conf + " cannot be read (" + reason + "), so the stores it names are not checked; mend it first"
+			head := "the before-upgrade checks could not be made, so nothing is upgraded:\n"
+			for _, who := range []string{"person", "CLAUDECODE", "TOPICTREE_JOB"} {
+				t.Setenv("CLAUDECODE", "")
+				t.Setenv("TOPICTREE_JOB", "")
+				if who != "person" {
+					t.Setenv(who, "nightly")
+				}
+				out, _, code, _ := upgradeCall(t, "upgrade")
+				if code != 1 || !strings.HasPrefix(out, head+line+"\n") || strings.Contains(out, "work in progress") ||
+					!strings.Contains(out, "topictree upgrade --force") || !strings.HasSuffix(out, "The program is unchanged.") {
+					t.Errorf("%s: upgrade gave %d %q", who, code, out)
+				}
+				if waitingUpgrade() != nil {
+					t.Errorf("%s: a blocked upgrade proposed", who)
+				}
+			}
+			t.Setenv("CLAUDECODE", "")
+			t.Setenv("TOPICTREE_JOB", "")
+			if b.rel.served() != 0 {
+				t.Error("a blocked upgrade downloaded")
+			}
+			b.unchanged(t)
+			// --force goes on
+			out, _, _, _ := upgradeCall(t, "upgrade", "--force")
+			if !strings.Contains(out, "The before-upgrade checks could not be made; going on past them (--force):\n"+line+"\n") {
+				t.Errorf("upgrade --force did not say what it went past: %q", out)
+			}
+			if !b.holds(t, b.rel.assets["0.14.1"]) {
+				t.Error("upgrade --force did not replace the program")
+			}
+		})
+	}
+}
+
+// A confirm of a proposal made before stops on an unreadable config file as
+// well, and the proposal stays.
+func TestConfirmUpgradeConfigUnreadable(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	p := proposeAsAssistant(t)
+	if err := os.Remove(userconf.Path()); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(userconf.Path(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, _, code, _ := upgradeCall(t, "confirm", p.ID, p.text())
+	if code != 1 || !strings.Contains(out, "the before-upgrade checks could not be made, so nothing is upgraded:") ||
+		!strings.Contains(out, "The proposal stays: settle it and confirm the proposal again, or drop it with topictree discard "+p.ID) {
+		t.Errorf("confirm gave %d %q", code, out)
+	}
+	if gone(t, upgradeFile(p)) {
+		t.Error("the proposal was dropped")
+	}
+	if b.rel.served() != 0 {
+		t.Error("the program was downloaded")
+	}
+	b.unchanged(t)
+}
+
+// A missing config file names no store and blocks nothing.
+func TestUpgradeConfigMissingNoBlock(t *testing.T) {
+	newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+	if err := os.Remove(userconf.Path()); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if got := upgradeBlockers(); len(got) != 0 {
+		t.Errorf("blockers %+v", got)
+	}
+}
+
+// blockerStore makes a store folder init could have set up, saved as name,
+// whose store main branch is pushed: origin/main is its HEAD.
 func blockerStore(t *testing.T, name string) string {
 	t.Helper()
 	parent := t.TempDir()
@@ -451,12 +581,16 @@ func TestUpgradeBlockers(t *testing.T) {
 	saveStore(t, "gone", gone)
 	plain := t.TempDir()
 	saveStore(t, "plain", plain)
+	aFile := filepath.Join(t.TempDir(), "afile")
+	putTestFile(t, aFile, "x\n")
+	saveStore(t, "afile", aFile)
 
 	type row struct {
 		name, why string
 		blocking  bool
 	}
 	want := []row{
+		{"afile", "its path is not a folder", false},
 		{"ahead", "commits not pushed: 1 (topictree sync --store ahead pushes them)", true},
 		{"asks", "proposals waiting: 1 (topictree status --store asks lists them)", true},
 		{"gone", "its folder is missing", false},
@@ -939,6 +1073,70 @@ func TestFinishNeedsToken(t *testing.T) {
 		nothingDone(c.name)
 		_ = os.Remove(finishTokenPath())
 	}
+	// a caller that leaves standard input open and silent is not waited for
+	// when there is no usable token: the token file is judged first
+	t.Run("input left open", func(t *testing.T) {
+		for _, c := range []struct {
+			name, file, why string
+			age             time.Duration
+		}{
+			{"no token file", "", "no upgrade is finishing", 0},
+			{"a token 11 minutes old", right, "the token left is older than ten minutes, and is removed", 11 * time.Minute},
+			{"a token written an hour ahead", right, "the token left was written in the future by this machine's clock, and is removed", -time.Hour},
+		} {
+			if c.file != "" {
+				putToken(t, c.file, c.age)
+			}
+			r, w, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			was := os.Stdin
+			os.Stdin = r
+			o, _ := captureStd(t) // here, not in the goroutine: it may fail the test
+			type result struct {
+				out  string
+				code int
+			}
+			done := make(chan result, 1)
+			go func() {
+				var res result
+				defer func() {
+					if v := recover(); v != nil {
+						x, ok := v.(exitErr)
+						if !ok {
+							panic(v)
+						}
+						res.code = x.code
+						o.WriteString(x.msg)
+					}
+					res.out = o.String()
+					done <- res
+				}()
+				res.code = dispatch("upgrade", []string{"--finish"})
+			}()
+			select {
+			case res := <-done:
+				if res.code != finishRefused || !strings.Contains(res.out, "Nothing done.") || !strings.Contains(res.out, c.why) {
+					t.Errorf("%s: --finish gave %d %q, want %q", c.name, res.code, res.out, c.why)
+				}
+			case <-time.After(2 * time.Second):
+				w.Close() // the run ends at the end of the input
+				select {
+				case <-done:
+				case <-time.After(5 * time.Second):
+				}
+				os.Stdin = was
+				r.Close()
+				t.Fatalf("%s: --finish waited on an open standard input", c.name)
+			}
+			os.Stdin = was
+			w.Close()
+			r.Close()
+			nothingDone(c.name)
+			_ = os.Remove(finishTokenPath())
+		}
+	})
 	// a link at the token's place is no token, and what it leads to stays
 	t.Run("a link", func(t *testing.T) {
 		needSymlink(t)
@@ -997,6 +1195,12 @@ func TestFinishNeedsToken(t *testing.T) {
 	stdinHolds(t, right+"\n")
 	if _, _, code, _ := upgradeCall(t, "upgrade", "--finish"); code != finishRefused || hookStamp(dir) != "" {
 		t.Errorf("a token used twice gave %d", code)
+	}
+	// a last line without a newline is the token all the same
+	putToken(t, right, 0)
+	stdinHolds(t, right)
+	if _, _, code, _ := upgradeCall(t, "upgrade", "--finish"); code != 0 || !strings.HasPrefix(hookStamp(dir), "0.14.1 ") {
+		t.Errorf("a token without a newline gave %d; stamp %q", code, hookStamp(dir))
 	}
 }
 
@@ -1275,6 +1479,12 @@ func TestUpgradeManualStepsNeverStop(t *testing.T) {
 	if strings.Contains(s, "topictree setup claude") || !strings.Contains(s, installerCmd) {
 		t.Errorf("steps where Claude Code holds no TopicTree setup:\n%s", s)
 	}
+	if !strings.Contains(s, "  topictree init --store <name> --host <name>, for each store this machine saves\n") {
+		t.Errorf("steps lack the general step:\n%s", s)
+	}
+	if r := rollbackManualSteps("0.13.9", claudeNeither); !strings.Contains(r, "  for each store this machine saves: topictree init --store <name> --host <name>, or topictree init --dir <folder> --host <name> when store main is the only store\n") {
+		t.Errorf("rollback steps lack the general step:\n%s", r)
+	}
 	putTestFile(t, filepath.Join(claude, "skills", "topictree", "VERSION"), "topictree 0.14.0\n")
 	if msg := refusalOf(t, func() { s = upgradeManualSteps() }); msg != "" {
 		t.Fatalf("stopped: %s", msg)
@@ -1462,6 +1672,18 @@ func TestRollbackSwapFails(t *testing.T) {
 	}
 }
 
+// A value of TT_TEST_UPGRADE_SWAP_FAIL the hook does not know fails the
+// upgrade and leaves the program as it was; it never does the real swap.
+func TestUpgradeSwapFailUnknownValue(t *testing.T) {
+	b, _, _ := rollbackBench(t, "0.14.1", "0.14.2")
+	t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "no-such-value")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.14.2")
+	if code != 1 || !strings.Contains(out, "TT_TEST_UPGRADE_SWAP_FAIL") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	b.unchanged(t)
+}
+
 // When the swap fails after the old program was moved aside and it cannot be
 // put back (Windows), the program file is missing: that is said, with where
 // the old program is and the one step back, never that it is unchanged. A
@@ -1549,7 +1771,7 @@ func TestRollbackSwapFailsConfigBackupUnreadable(t *testing.T) {
 	copyPath := filepath.Join(folder, filepath.Base(userconf.Path()))
 	if code != 1 || !strings.Contains(out, "the config file could not be put back (the backup could not be read: ") ||
 		strings.Count(out, missing) != 2 || // said once in the error, once in the first line
-		!strings.Contains(out, "the backup folder of this rollback, "+folder+", holds the config file from before the rollback as "+copyPath+": look at "+userconf.Path()+" before copying that over it") ||
+		!strings.Contains(out, "the backup folder "+folder+" holds the config file from before the rollback as "+copyPath+": look at "+userconf.Path()+" before copying that over it") ||
 		strings.Contains(out, "holds the file from before the rollback") || !strings.Contains(out, "may be in the 0.13 format") {
 		t.Errorf("upgrade gave %d %q", code, out)
 	}
@@ -1558,6 +1780,31 @@ func TestRollbackSwapFailsConfigBackupUnreadable(t *testing.T) {
 	}
 	if configText(t) == before {
 		t.Error("the config file was put back although its backup is missing")
+	}
+	b.unchanged(t)
+}
+
+// When the latest backup already holds the same files, a rollback reuses its
+// folder, and says that one holds the config file from before the rollback.
+func TestRollbackSwapFailsConfigBackupReused(t *testing.T) {
+	b, _, _ := rollbackBench(t, "0.14.1", "0.13.9")
+	before := configText(t)
+	folder, _, err := makeUpgradeBackup()
+	if err != nil || folder == "" {
+		t.Fatalf("backup %q %v", folder, err)
+	}
+	t.Setenv("TT_TEST_UPGRADE_SWAP_FAIL", "config-backup-missing")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	copyPath := filepath.Join(folder, filepath.Base(userconf.Path()))
+	if got := backupFolders(backupParent()); len(got) != 1 {
+		t.Errorf("backup folders %v, want the one made before", got)
+	}
+	if code != 1 || !strings.Contains(out, "the backup folder "+folder+" holds the config file from before the rollback as "+copyPath+": look at ") ||
+		strings.Contains(out, "of this rollback") {
+		t.Errorf("upgrade gave %d %q", code, out)
+	}
+	if kept, err := os.ReadFile(copyPath); err != nil || string(kept) != before {
+		t.Errorf("the copy in the backup folder is %q (%v), want %q", kept, err, before)
 	}
 	b.unchanged(t)
 }
@@ -1695,4 +1942,133 @@ func TestRollbackRenewsLeftOutShortCommand(t *testing.T) {
 			t.Errorf("the command %s was not renewed to the program:\n%s", w, out)
 		}
 	}
+}
+
+// A path of chat.yaml, commands.yaml or the config file that is there and is
+// no file stops upgrade --backup and a rollback before the swap, with the
+// program unchanged and the upgrade's own ending.
+func TestUpgradeBackupStopsOnAFolderInPlaceOfAFile(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"rollback", []string{"--version", "0.13.9"}},
+		{"backup", []string{"--version", "0.14.2", "--backup"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, _, _ := rollbackBench(t, "0.14.1", "0.13.9", "0.14.2")
+			chat := filepath.Join(userconf.Dir(), "chat.yaml")
+			if err := os.Mkdir(chat, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			out, _, code, _ := upgradeCall(t, "upgrade", tc.args...)
+			if code != 1 || !strings.Contains(out, "could not back up: "+chat+" is not a file. The program is unchanged.") {
+				t.Errorf("upgrade gave %d %q", code, out)
+			}
+			if strings.Contains(out, "Nothing backed up.") {
+				t.Errorf("the ending of backup is in upgrade's message: %q", out)
+			}
+			if n := len(backupFolders(backupParent())); n != 0 {
+				t.Errorf("%d backups made", n)
+			}
+			b.unchanged(t)
+		})
+	}
+}
+
+// A store whose folder line ends in a slash had entries written for it that
+// name the wrong paths; the finishing run puts the right ones in. The test
+// covers the whole path of that run, where the folder is cleaned in several
+// places (the registry, the copy's path, the entries); it fails only when all
+// of them lose the slash's cleaning, so no one of them is pinned here: the
+// registry's own is held by the two TestFolderLine tests in setup_test.go.
+func TestFinishPutsRightEntriesForAFolderWithASlash(t *testing.T) {
+	claude := finishMachine(t, "0.14.1")
+	dir := finishStore(t, "work")
+	writeConfig(t, "[store \"work\"]\nfolder = "+dir+"/\n")
+	stdoutOf(t, "", func() { setupClaude("") })
+	// the settings file as the older program wrote it: the store's own
+	// entries built from the folder with its slash, and the shared ones
+	p, k, wt := rulePath(dir+"/"), rulePath(dir+"/.key"), rulePath(dir+"/.worktrees")
+	old := rulesFor("")
+	old.Allow = []string{"Bash(topictree *)", "Read(" + p + "/**)", "Edit(" + p + "/**)", "Read(" + wt + "/**)", "Edit(" + wt + "/**)"}
+	old.Deny = append([]string{"Read(" + k + "/**)", "Edit(" + k + "/**)", "Edit(" + p + "/.git/**)", "Edit(" + wt + "/*/.git)"}, sharedRules().Deny...)
+	old.Ask = sharedRules().Ask
+	b, err := json.Marshal(map[string]any{"permissions": map[string]any{"allow": old.Allow, "ask": old.Ask, "deny": old.Deny}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := filepath.Join(claude, "settings.json")
+	putTestFile(t, settings, string(b)+"\n")
+	if hasRules(settings, machineRules(dir)) {
+		t.Fatal("the entries of the older program already hold the right ones")
+	}
+	var code int
+	out := stdoutOf(t, "", func() { code = finishUpgrade() })
+	if code != 0 {
+		t.Fatalf("finish gave %d:\n%s", code, out)
+	}
+	if !hasRules(settings, machineRules(dir)) {
+		t.Errorf("the right entries are not all there:\n%s", out)
+	}
+}
+
+// A rollback backs the config file up first, so --force does not pass a config
+// file that cannot be read for it: the message says so, and offers no --force.
+func TestUpgradeRollbackConfigUnreadableOffersNoForce(t *testing.T) {
+	const rollbackEnd = "Settle it and run the command again; --force does not pass this for a rollback, which backs the config file up first. The program is unchanged."
+	unreadable := func(t *testing.T) {
+		t.Helper()
+		if err := os.Remove(userconf.Path()); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(userconf.Path(), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Run("a person", func(t *testing.T) {
+		b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.13.9")
+		unreadable(t)
+		out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+		if code != 1 || !strings.HasSuffix(out, "\n"+rollbackEnd) || strings.Contains(out, "go past the checks") {
+			t.Errorf("upgrade gave %d %q", code, out)
+		}
+		b.unchanged(t)
+	})
+	t.Run("an upgrade still offers it", func(t *testing.T) {
+		newUpgradeBench(t, "0.14.0", "0.14.1", "0.14.1")
+		unreadable(t)
+		out, _, code, _ := upgradeCall(t, "upgrade")
+		if code != 1 || !strings.HasSuffix(out, "\nSettle it and run topictree upgrade again, or run topictree upgrade --force to go past the checks. The program is unchanged.") {
+			t.Errorf("upgrade gave %d %q", code, out)
+		}
+	})
+	t.Run("a confirmed proposal", func(t *testing.T) {
+		b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.13.9")
+		p := proposeAsAssistant(t, "--version", "0.13.9")
+		unreadable(t)
+		out, _, code, _ := upgradeCall(t, "confirm", p.ID, p.text())
+		if code != 1 || !strings.HasSuffix(out, "\nThe proposal stays: settle it and confirm the proposal again. The program is unchanged.") {
+			t.Errorf("confirm gave %d %q", code, out)
+		}
+		if gone(t, upgradeFile(p)) {
+			t.Error("the proposal was dropped")
+		}
+		b.unchanged(t)
+	})
+}
+
+// A rollback stopped by work in progress (not by the config file) is still
+// passed by --force: only a config file that cannot be read takes it away.
+func TestUpgradeRollbackWaitingWorkOffersForce(t *testing.T) {
+	b := newUpgradeBench(t, "0.14.0", "0.14.1", "0.13.9")
+	ahead := blockerStore(t, "work")
+	gitIn(t, ahead, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "two")
+	out, _, code, _ := upgradeCall(t, "upgrade", "--version", "0.13.9")
+	if code != 1 || !strings.HasPrefix(out, "the before-upgrade checks found work in progress, so nothing is upgraded:\n") ||
+		!strings.HasSuffix(out, "\nSettle it and run topictree upgrade --version 0.13.9 again, or run topictree upgrade --version 0.13.9 --force to go past the checks. The program is unchanged.") ||
+		strings.Contains(out, "does not pass this for a rollback") {
+		t.Errorf("rollback gave %d %q", code, out)
+	}
+	b.unchanged(t)
 }

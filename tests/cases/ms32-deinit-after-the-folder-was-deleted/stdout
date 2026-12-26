@@ -21,6 +21,6 @@ Claude Code: took out of the permissions lists of <run>/claude/settings.json:
   deny: Edit(/<run>/home-store.worktrees/*/.git)
 The file as it was is kept in <run>/claude/settings.json.topictree-backup-20261127-013000.
 Left for the user to do by hand:
-  the store folder <run>/home-store is gone already; delete <run>/home-store.worktrees and <run>/home-store.key where they are there;
+  no store folder topictree set up is at <run>/home-store, so nothing there or in <run>/home-store.worktrees was looked at: copy out what you want to keep, then delete what is left of the store there, and <run>/home-store.key where it is there;
   on GitHub, remove the store folder's deploy key from the repository's settings, if it has one;
   a pull request it made that waits on the host is merged or closed there.

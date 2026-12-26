@@ -29,7 +29,7 @@ func nodeOrDie(c *Catalog, name string, w io.Writer) *TreeNode {
 func nodeNamed(c *Catalog, name string) (*TreeNode, nowAlias) {
 	n := c.resolve(name)
 	if n == nil {
-		die("'%s' is not in the store's tree; topictree topic list prints the tree.%s", name, unknownName3())
+		die("'%s' is not in the store's tree; topictree topic list prints the tree.%s%s", name, likelyAfter(c, name, nil), unknownName3())
 	}
 	if n.Name == name {
 		return n, nowAlias{}
@@ -89,6 +89,7 @@ func (c *Catalog) nodeOf(n *TreeNode) nowNode {
 	}
 	if t != nil {
 		v.Also, v.Names = append([]string(nil), t.Also...), append([]string(nil), t.Names...)
+		v.Related = once(t.Related)
 	}
 	v.Was = c.earlierNames(n)
 	return v
@@ -118,6 +119,9 @@ func nodeMarks(v nowNode, withHome bool) string {
 		}
 		if len(v.Names) > 0 {
 			b.WriteString("  [names: " + joinList(v.Names) + "]")
+		}
+		if len(v.Related) > 0 {
+			b.WriteString("  [related: " + joinList(v.Related) + "]")
 		}
 	}
 	if len(v.Was) > 0 {
@@ -214,6 +218,9 @@ func printTree(args []string, name string) {
 		}
 	}
 	printSiblings(roots, "", 0)
+	if note := c.indexed().topicTree().pairsNote(); note != "" {
+		fmt.Fprintln(w, note)
+	}
 	st.pagesNote(std.out)
 }
 
@@ -306,7 +313,10 @@ func cmdLog(args []string) {
 	c := sto.Cat
 	node := nodeOrDie(c, pos[0], std.out)
 	type logRow struct {
-		main    []string // date, kind, and the free field ending in the item's id
+		main    []string // date, kind and title, which a row too wide for the terminal may cut
+		lead    string   // the gap an empty title leaves before the marks and the id
+		marks   string   // what sits between the title and the id
+		id      string
 		details []string
 	}
 	var rows []logRow
@@ -318,8 +328,9 @@ func cmdLog(args []string) {
 		switch {
 		case it.Rec != nil && (it.Kind == "note" || it.Kind == "fix" || it.Kind == "change"):
 			r := it.Rec
-			var main []string
+			var main, marks []string
 			var details []string
+			lead := ""
 			if r.Body != "" {
 				details = append(details, shownText(r.Body))
 			}
@@ -328,27 +339,29 @@ func cmdLog(args []string) {
 				details = append(details, "fixes "+r.one["ref"])
 			case "change":
 				main = append(main, r.one["page"])
+				if r.one["page"] == "" {
+					lead = "  "
+				}
 				if r.one["op"] == "removed" {
-					main = append(main, "[removed]")
+					marks = append(marks, "[removed]")
 				}
 			}
 			if mark != "" {
-				main = append(main, mark)
+				marks = append(marks, mark)
 			}
 			if r.Test {
-				main = append(main, "[test]")
+				marks = append(marks, "[test]")
 			}
 			if r.Session != "" {
-				main = append(main, "[session "+r.Session+"]")
+				marks = append(marks, "[session "+r.Session+"]")
 			}
 			if r.Job != "" {
-				main = append(main, "[job "+r.Job+"]")
+				marks = append(marks, "[job "+r.Job+"]")
 			}
 			if fixes := c.fixedBy[r.ID]; len(fixes) > 0 {
 				details = append(details, "corrected by "+strings.Join(fixes, ", "))
 			}
-			main = append(main, r.ID)
-			rows = append(rows, logRow{[]string{dated(r), it.Kind, strings.Join(main, "  ")}, details})
+			rows = append(rows, logRow{[]string{dated(r), it.Kind, strings.Join(main, "  ")}, lead, strings.Join(marks, "  "), r.ID, details})
 		case it.Part == "page" && it.Todo:
 			number := numberOf(sto.Settings, it.Page)
 			title := strings.TrimSpace(number + " " + shownText(it.Head))
@@ -357,12 +370,13 @@ func cmdLog(args []string) {
 				if x.Part != "entry" {
 					continue
 				}
-				var main, details []string
-				if title != "" {
-					main = append(main, title)
-				}
+				var details []string
+				var marks []string
 				if closing == x {
-					main = append(main, "[its closing entry]")
+					marks = append(marks, "[its closing entry]")
+				}
+				if mark != "" {
+					marks = append(marks, mark)
 				}
 				if head := shownText(findEntryHead(x.Head, x.entryStart, x.Invalid)); head != "" {
 					details = append(details, head)
@@ -370,8 +384,7 @@ func cmdLog(args []string) {
 				if number == "" && it.ID != "" {
 					details = append(details, "task "+it.ID)
 				}
-				main = append(main, shownID(x))
-				rows = append(rows, logRow{[]string{datedText(x.Date), "entry", strings.Join(main, "  ")}, details})
+				rows = append(rows, logRow{[]string{datedText(x.Date), "entry", title}, "", strings.Join(marks, "  "), shownID(x), details})
 			}
 		}
 	}
@@ -383,7 +396,7 @@ func cmdLog(args []string) {
 		rows = rows[older:]
 	}
 	if len(rows) == 0 {
-		say("No notes, progress, fixes or page check-ins for %s.", escapeDisplayWithTabs(node.Name))
+		say("No notes, fixes, page check-ins or task entries for %s.", escapeDisplayWithTabs(node.Name))
 	}
 	fields := make([][]string, len(rows))
 	for i, row := range rows {
@@ -391,10 +404,15 @@ func cmdLog(args []string) {
 			row.main[j] = escapeDisplayWithTabs(field)
 		}
 		fields[i] = row.main
+		rows[i].marks, rows[i].id = escapeDisplayWithTabs(row.marks), escapeDisplayWithTabs(row.id)
 	}
 	l := layoutOf(std.out)
-	for i, line := range columns(fields) {
-		fmt.Fprintln(std.out, l.mainLine(line))
+	for i, p := range columnsParts(fields) {
+		p.prefix += rows[i].lead
+		lines, _ := l.fitRow(p, rows[i].marks, rows[i].id, "    ")
+		for _, line := range lines {
+			fmt.Fprintln(std.out, line)
+		}
 		for _, detail := range rows[i].details {
 			for line := range strings.SplitSeq(detail, "\n") {
 				fmt.Fprintln(std.out, escapeDisplayWithTabs(strings.TrimRight("    "+line, " ")))

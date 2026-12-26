@@ -1,0 +1,5 @@
+. "$(dirname "$0")/../../stores-lib.sh"
+register_store "$1"
+new_store main "$R/main-store"
+c="$XDG_CONFIG_HOME/topictree/config"
+grep -v '^command = ttm$' "$c" >"$c.tmp" && mv "$c.tmp" "$c"

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"topictree/internal/atomicfile"
 	"topictree/internal/gitrun"
 
 	"go.yaml.in/yaml/v3"
@@ -576,7 +577,7 @@ func stagedApart3(kept []keptFile) {
 		if idx == now {
 			continue // the change staged is the file as it stands
 		}
-		die("%s holds a change staged by hand (%s) that is neither the committed version nor the file as it stands, and the check-in would drop it: unstage it (git --literal-pathspecs -C %s restore --staged -- %s) or check that version in first. Nothing written.", k.path, stagedWhat(idx, treeEntry3("HEAD", k.path)), st.copy, shellWords([]string{k.path}))
+		die("%s holds a change staged by hand (%s) that is neither the committed version nor the file as it stands, and the check-in would drop it: unstage it (git --literal-pathspecs -C %s restore --staged -- %s) or check that version in first. Nothing written.", k.path, stagedWhat(idx, treeEntry3("HEAD", k.path)), shellWords([]string{st.copy}), shellWords([]string{k.path}))
 	}
 }
 
@@ -630,7 +631,7 @@ func indexHolds3(head string, blobs map[string]string, mode func(string) string,
 		if idx.blob == target.blob && idx.mode != target.mode {
 			what = "a mode " + idx.mode
 		}
-		return fmt.Errorf("%s holds a change staged by hand (%s) that is neither the committed version nor the one this write commits, and the write would drop it: unstage it (git --literal-pathspecs -C %s restore --staged -- %s) or check that version in first", p, what, st.copy, shellWords([]string{p}))
+		return fmt.Errorf("%s holds a change staged by hand (%s) that is neither the committed version nor the one this write commits, and the write would drop it: unstage it (git --literal-pathspecs -C %s restore --staged -- %s) or check that version in first", p, what, shellWords([]string{st.copy}), shellWords([]string{p}))
 	}
 	return nil
 }
@@ -794,7 +795,7 @@ func stagedApartWorktree3(w wtree, paths []string) {
 		}
 	}
 	if len(apart) > 0 {
-		die("worktree %s holds a change staged by hand and a newer one in the folder on %s: committing would stage the newer one and drop the first: unstage it (git -C %s restore --staged -- <path>) or stage the version meant. Nothing committed.", w.name, strings.Join(apart, ", "), w.path)
+		die("worktree %s holds a change staged by hand and a newer one in the folder on %s: committing would stage the newer one and drop the first: unstage it (git -C %s restore --staged -- <path>) or stage the version meant. Nothing committed.", w.name, strings.Join(apart, ", "), shellWords([]string{w.path}))
 	}
 }
 
@@ -905,15 +906,15 @@ func (h *heldIndex3) install(paths []string) {
 	why := ""
 	if _, err := os.Stat(h.work); err != nil {
 		why = "its copy is gone" // a hook took it: the index stays as it was
-	} else if err := os.Rename(h.work, h.index); err != nil {
+	} else if err := atomicfile.Rename(h.work, h.index); err != nil {
 		_ = os.Remove(h.work)
 		why = err.Error()
 	}
 	if why != "" {
-		repair := fmt.Sprintf("git --literal-pathspecs -C %s reset -q -- %s puts those paths right", h.dir, shellWords(paths)) // the paths as they are
+		repair := fmt.Sprintf("git --literal-pathspecs -C %s reset -q -- %s puts those paths right", shellWords([]string{h.dir}), shellWords(paths)) // the paths as they are
 		if len(paths) == 0 {
 			// never a reset of the whole index, which would drop what is staged
-			repair = fmt.Sprintf("git -C %s status shows what the index holds against the commit", h.dir)
+			repair = fmt.Sprintf("git -C %s status shows what the index holds against the commit", shellWords([]string{h.dir}))
 		}
 		say("warning: committed, but git's index could not take the commit (%s); %s. Tell the user.", why, repair)
 	}

@@ -28,7 +28,7 @@ Use the table in [What a change updates](docs/development.md#what-a-change-updat
 - **English is correct; the Traditional Chinese file follows it.** `README`, `docs/guide`, `docs/how-to`, `docs/development`, `template/README` and this file each have a `.zh-TW.md` beside them. A change to one is made to the other in the same pull request, at the same place, with the same commands, options and paths. If you cannot write Chinese, change the English file and say so in the pull request; the owner completes the translation before merging.
 - **Published documents describe the current state.** No "new in", no history, no plans. The README names no version.
 - **Names.** "TopicTree" is the product, `topictree` the command; commands, options, keys and paths stay in code format, untranslated.
-- `TestHelpComplete` checks the help table for command entries and explained options found by a limited source scan, with exceptions. `TestDocsNameKnownCommands` checks the first `topictree` command word in code spans and blocks and selected retired forms in prose too. It scans root READMEs and Markdown files in `docs/`, `template/`, `template/docs/`, `go/assistant/core/` and `go/assistant/templates/`. Review subcommands and options yourself, including examples in both contributor guides and the PR template.
+- `TestHelpComplete` and `TestDocsNameKnownCommands` check only part of the help and the documents; review subcommands and options yourself, including examples in both contributor guides and the PR template (what they cover is in [docs/development.md](docs/development.md#testing)).
 
 ### Commits and the pull request
 
@@ -57,7 +57,7 @@ Run from the repository's root, after `sh go/build.sh bin`:
 
 Run a changed harness directly under the alternate shell (`dash tests/cases.sh`) and invoke changed case helpers directly under it with their usual arguments. `TSH` selects the shell for the launcher and installer. The case harness invokes its helpers and parallel runners with `sh`.
 
-When a change is meant to alter what many cases print, `UPDATE=1 sh tests/cases.sh [<case>…]` writes the new output into their expected files, refusing a changed exit code, a failing `after` script, a real path or output that differs from run to run; for a scenario case it adds ids to `scenario.out` and never removes one (details in `docs/development.md`). Run it on a clean tree and never to silence a failure you have not explained. Review the diff with `git diff -U0 tests/cases | grep '^[-+][^-+]' | sort | uniq -c | sort -rn`, which groups identical changed lines so the odd ones stand out, and let CI confirm.
+When a change is meant to alter what many cases print, `UPDATE=1 sh tests/cases.sh [<case>…]` writes the new output into their expected files, refusing a changed exit code, a failing `after` script, a real path or output that differs from run to run; for a scenario case it adds ids to `scenario.out` and never removes one (details in the header of `tests/cases.sh`). Run it on a clean tree and never to silence a failure you have not explained. Review the diff with `git diff -U0 tests/cases | grep '^[-+][^-+]' | sort | uniq -c | sort -rn`, which groups identical changed lines so the odd ones stand out, and let CI confirm.
 
 The full case suite takes a while. Run the affected cases while working and the whole suite once before the pull request. The owner also runs `sh tests/matrix.sh` before a release.
 

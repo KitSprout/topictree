@@ -1,5 +1,4 @@
-topictree 0.14.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
-files not checked in: topictree.yaml (yours: topictree checkin <path>…; another's: tell the user)
+topictree 0.15.0 (source <source>); store folder: <store> (from TT_STORE_DIR); host: nas; branch: dev
 proposals waiting for the user's confirmation: 2 (topictree status <id> shows one, with the command that confirms it)
   p016577  topictree.yaml  checkin topictree.yaml  made 2026-11-27T09:30
   pf4445f  lists/room.md   value add room cellar   made 2026-11-27T09:30

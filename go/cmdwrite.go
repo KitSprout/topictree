@@ -172,20 +172,20 @@ func optionalText() string {
 }
 
 // noTopic says that a name is no open topic of the store.
-func noTopic(name string) {
-	die("no topic '%s'; topictree topic list prints the tree, and topictree topic add makes a topic. Nothing written.", name)
+func noTopic(sto *Store, name string, ok func(*TreeNode) bool) {
+	die("no topic '%s'; topictree topic list prints the tree, and topictree topic add makes a topic.%s Nothing written.", name, likelyAfter(sto.Cat, name, ok))
 }
 
 // openTopic gives the open topic a name stands for; it refuses a name that is
 // none, and a closed value, which the topic verbs do not change.
-func openTopic(sto *Store, name string) *TreeNode {
+func openTopic(sto *Store, name string, not *TreeNode) *TreeNode {
 	n := sto.Cat.indexed().topicTree().resolve(name)
 	switch {
 	case n == nil:
 		fieldValue(sto, name)
-		noTopic(name)
+		noTopic(sto, name, func(n *TreeNode) bool { return !n.Closed && n != not })
 	case n.Closed:
-		die("'%s' is a value of the tree's list, %s, not an open topic: its line changes by an edit of that file checked in with topictree checkin %s, which the user confirms, or in a worktree (topictree worktree add <name>), which the user's merge of the pull request confirms, or by the user's own edit. Nothing written.", n.Name, sto.Lists.Tree.Path, sto.Lists.Tree.Path)
+		die("'%s' is a value of the tree's list, %s, not an open topic: its line changes by an edit of that file checked in with topictree checkin %s, which the user confirms, or in a worktree (topictree worktree add <name>), which the user's merge of the pull request confirms, or by the user's own edit. Nothing written.", n.Name, sto.Lists.Tree.Path, shellWords([]string{sto.Lists.Tree.Path}))
 	}
 	return n
 }
@@ -202,13 +202,27 @@ func fieldValue(sto *Store, name string) {
 			lf = sto.Lists.Owner
 		}
 		if lf != nil && lf.Lookup(name) != nil {
-			die("'%s' is a value of the field list %s (%s), not a topic: topictree value add %s <value> adds a value there, and any other change of that list is an edit of it checked in with topictree checkin %s, which the user confirms (several changes: one edit, one check-in), or made in a worktree (topictree worktree add <name>) or by the user's own edit. Nothing written.", name, field, lf.Path, field, lf.Path)
+			die("'%s' is a value of the field list %s (%s), not a topic: topictree value add %s <value> adds a value there, and any other change of that list is an edit of it checked in with topictree checkin %s, which the user confirms (several changes: one edit, one check-in), or made in a worktree (topictree worktree add <name>) or by the user's own edit. Nothing written.", name, field, lf.Path, field, shellWords([]string{lf.Path}))
 		}
 	}
 }
 
+// topicUpdateNothing refuses a topic update that gives nothing to change.
+const topicUpdateNothing = "topictree topic update %s changes nothing as given: add --under, --also, --related, --names, --add-related, --add-names or --set, or a new one-line description on stdin. Nothing written."
+
+// addTo gives a list after an --add-… option: the list the call gave whole
+// (given, where whole says it gave one, even an empty one), or the topic's own
+// where it gave none, then the values added, each once.
+func addTo(own, given []string, whole bool, added []string) []string {
+	base := own
+	if whole {
+		base = given
+	}
+	return once(append(append([]string{}, base...), added...))
+}
+
 func cmdTopic(args []string) {
-	const usage = "topictree topic add <slug> --under <node> | topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] | topictree topic rename|merge <from> <to>"
+	const usage = "topictree topic add <slug> --under <node> | topictree topic update <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--add-related <t>,…] [--add-names <n>,…] | topictree topic rename|merge <from> <to>"
 	if len(args) == 0 {
 		die("usage: %s. Nothing written.", usage)
 	}
@@ -223,8 +237,12 @@ func cmdTopic(args []string) {
 	case "retire":
 		die("topictree topic retire is not built. A closed value is renamed, merged or retired, or its definition changed, "+byWorktree, "the tree's list file")
 	case "add", "update":
-		o := parseWrite(cmd, topicOptions, textOnStdin, args[1:])
-		noMore(o, 1, cmd+" <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] <<'EOF' (one-line description) EOF")
+		takes, form := topicAddOptions, " <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] <<'EOF' (one-line description) EOF"
+		if sub == "update" {
+			takes, form = topicOptions, " <slug> [--under <node>] [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--add-related <t>,…] [--add-names <n>,…] <<'EOF' (one-line description) EOF"
+		}
+		o := parseWrite(cmd, takes, textOnStdin, args[1:])
+		noMore(o, 1, cmd+form)
 		slug := o.pos[0]
 		if !slugOK(slug) {
 			die("'%s' is not a topic name: lowercase letters, digits and hyphens, with hyphens only between them, at most 60 characters, not a name Windows reserves. Nothing written.", slug)
@@ -237,6 +255,24 @@ func cmdTopic(args []string) {
 		listOption(d, o, "--also", "also")
 		listOption(d, o, "--related", "related")
 		listOption(d, o, "--names", "names")
+		// What --add-related and --add-names add stands after the list the call
+		// gives, in the same key, so that the names are settled as the others
+		// are; the rules below put the topic's own list in front where the call
+		// gives none, under the lock. whole counts the values given.
+		type grown struct {
+			opt   string
+			whole int
+		}
+		grows := map[string]grown{}
+		for _, g := range [][3]string{{"--add-related", "--related", "related"}, {"--add-names", "--names", "names"}} {
+			added := splitList(o.val[g[0]])
+			if len(added) == 0 {
+				continue
+			}
+			given := d.many[g[2]]
+			grows[g[2]] = grown{g[1], len(given)}
+			d.many[g[2]] = once(append(append([]string{}, given...), added...))
+		}
 		if sub == "add" {
 			if d.one["under"] == "" {
 				die("topictree topic add needs --under <node>: the topic's home, a value of the tree or another topic (topictree topic list prints the tree). Nothing written.")
@@ -260,16 +296,68 @@ func cmdTopic(args []string) {
 				default:
 					die("'%s' is an earlier name of the topic %s, and a name stays with the topic that had it; choose another name. Nothing written.", slug, n.Name)
 				}
+				if !o.has["--test"] {
+					near := sto.Cat.nearNotes(sto.Cat.indexed().topicTree(), nearAsk{self: slug, slug: true, asked: append([]string{slug}, d.many["names"]...), related: d.many["related"]})
+					more = append(more, near...)
+					gateNotes = append(gateNotes, near...)
+				}
 				return
 			}
-			n = openTopic(sto, slug)
+			n = openTopic(sto, slug, nil)
 			if n.Name != slug {
 				more = append(more, fmt.Sprintf("note: '%s' is an earlier name of %s; the record names %s.", slug, n.Name, n.Name))
 				d.one["slug"] = n.Name
 			}
 			if len(d.one) == 1 && len(d.many) == 0 && len(d.clear) == 0 && d.Body == "" {
-				die("topictree topic update %s changes nothing as given: add --under, --also, --related, --names or --set, or a new one-line description on stdin. Nothing written.", slug)
+				die(topicUpdateNothing, slug)
 			}
+			for key, g := range grows {
+				all := d.many[key]
+				var own []string
+				if n.state != nil {
+					own = n.state.Related
+					if key == "names" {
+						own = n.state.Names
+					}
+				}
+				// A value of the topic's own list that the store's patterns refuse is
+				// said to be the topic's, not the call's.
+				for _, x := range own {
+					if o.has[g.opt] {
+						break // the list given replaces the topic's own
+					}
+					if k := lineKind("  - "+yamlScalar(x), passes(sto.Settings)); k != "" && !contains(all, x) {
+						die("the topic's own list holds a value that looks like %s; give the whole list without it, with --related or --names. Nothing written.", aKind(k))
+					}
+				}
+				d.many[key] = addTo(own, all[:g.whole], o.has[g.opt], all[g.whole:])
+				var keep []string
+				for _, c := range d.clear {
+					if c != key {
+						keep = append(keep, c)
+					}
+				}
+				d.clear = keep
+			}
+			// Only the names the topic did not have are asked. A topic written for
+			// testing is told nothing, with --test or without.
+			var fresh, had, rel []string
+			if n.state != nil {
+				had, rel = n.state.Names, n.state.Related
+			}
+			for _, x := range d.many["names"] {
+				if !contains(had, x) {
+					fresh = append(fresh, x)
+				}
+			}
+			if r, ok := d.many["related"]; ok {
+				rel = r
+			} else if contains(d.clear, "related") {
+				rel = nil
+			}
+			near := sto.Cat.nearNotes(sto.Cat.indexed().topicTree(), nearAsk{self: n.Name, node: n, asked: fresh, related: rel})
+			more = append(more, near...)
+			gateNotes = append(gateNotes, near...)
 		}})
 		said(append(more, notes...))
 		if sub == "add" {
@@ -290,11 +378,12 @@ func cmdTopic(args []string) {
 		d.Body = optionalText()
 		oneLine(d.Body, "topic description")
 		moved := false
+		var cmdNotes []string
 		j := &writeJob{d: d, o: o, op: "topic " + sub}
 		// Decided under the lock after the merge, so a page that just arrived
 		// from another machine is seen.
 		j.rules = func(sto *Store, j *writeJob) {
-			nf := openTopic(sto, from)
+			nf := openTopic(sto, from, sto.Cat.indexed().topicTree().resolve(to))
 			from = nf.Name
 			d.many["from"] = []string{from}
 			nt := sto.Cat.indexed().topicTree().resolve(to)
@@ -309,13 +398,41 @@ func cmdTopic(args []string) {
 				default:
 					die("'%s' is an earlier name of the topic %s, and a name stays with the topic that had it; choose another name. Nothing written.", to, nt.Name)
 				}
+				var rel []string
+				if nf.state != nil {
+					rel = nf.state.Related
+				}
+				near := sto.Cat.nearNotes(sto.Cat.indexed().topicTree(), nearAsk{self: to, node: nf, slug: true, asked: []string{to}, related: rel})
+				cmdNotes = append(cmdNotes, near...)
+				gateNotes = append(gateNotes, near...)
 			} else {
-				nt = openTopic(sto, to)
+				if v := sto.Cat.indexed().topicTree().resolve(to); v != nil && v.Closed && !v.Retired {
+					die("'%s' is a value of the tree's list, and a topic is not merged into a value. To count %s under it: %s. Nothing written.", v.Name, nf.Name, sto.Cat.countUnder(v, nf.Name))
+				}
+				nt = openTopic(sto, to, nf)
 				if nt == nf {
 					die("a topic cannot be merged into itself. Nothing written.")
 				}
 				to = nt.Name
 				d.one["slug"] = to
+				kept := mergeKeeps(sto.Cat.indexed().topicTree(), nt, nf, passes(sto.Settings))
+				if len(kept.names) > 0 {
+					d.many["names"] = kept.names
+				}
+				if len(kept.related) > 0 {
+					d.many["related"] = kept.related
+				}
+				if kept.clearRelated {
+					d.clear = append(d.clear, "related")
+				}
+				if kept.left {
+					cmdNotes = append(cmdNotes, fmt.Sprintf("note: some of %s's other names or related topics are not kept: a new record cannot hold them, or cannot hold what %s has.", from, to))
+				}
+				if len(kept.also) > 0 {
+					note := mergeAlsoNote(from, to, nt.state.Also, kept.also)
+					cmdNotes = append(cmdNotes, note)
+				}
+				gateNotes = append(gateNotes, cmdNotes...)
 			}
 			if sto.Settings.Pages == "" {
 				return // a format-3 store that gives no topic-pages folder
@@ -329,11 +446,11 @@ func cmdTopic(args []string) {
 			if !exists(fromPage) {
 				return
 			}
-			if out, _ := git("status", "--porcelain", "--", fromPage); out != "" {
+			if out, err := git("status", "--porcelain", "--", fromPage); err != nil || out != "" || !diskIsHEAD(fromPage) {
 				die("%s has changes not checked in; check it in first. Nothing written.", fromPage)
 			}
 			if exists(toPage) {
-				die("%s and %s both exist: fold the first into the second, remove it and check that in with topictree checkin %s --why '<one line>', then %s again. Nothing written.", fromPage, toPage, fromPage, sub)
+				die("%s and %s both exist: fold the first into the second, remove it and check that in with topictree checkin %s --why '<one line>', then %s again. Nothing written.", fromPage, toPage, shellWords([]string{fromPage}), sub)
 			}
 			moved = true
 			j.paths = []string{fromPage, toPage}
@@ -366,7 +483,7 @@ func cmdTopic(args []string) {
 			}
 		}
 		id, _, notes := st.write(j)
-		said(notes)
+		said(append(cmdNotes, notes...))
 		note := ""
 		if moved {
 			note = ", page moved"
@@ -476,4 +593,115 @@ func allowKinds(v string) []string {
 		die("--allow needs the kinds, as topictree named them when it refused. Nothing written.")
 	}
 	return out
+}
+
+// mergeKept is what a merge changes in the topic that stays: the values its
+// record writes (names and related whole, the key as it will stand), whether
+// related is cleared, whether a value of the merged topic was left out, and
+// the top-level values the merged topic had in also: that the other lacks.
+type mergeKept struct {
+	names, related, also []string
+	clearRelated, left   bool
+}
+
+// mergeKeeps gathers what the merge of nf into nt adds to nt, so that the other
+// names and the related topics of the merged topic are not lost. A key of nt
+// is touched only when the merge changes it for a reason: the merged topic has
+// a value that nt lacks, or related: names one of the two topics. names: is
+// never cleared and leaves out only the name of nt; related: names neither
+// topic. A value can be carried when a new record can hold it (names: ASCII,
+// no link, no personal data or secret by the store's patterns, as pass lets
+// through; related: a node of the tree); what cannot is left out, and where nt
+// itself holds a value that cannot be carried the key is left as it is. left
+// says that a value of nf, which nt lacks, was left out.
+func mergeKeeps(tree *topicTree, nt, nf *TreeNode, pass map[string]bool) (k mergeKept) {
+	if nt.state == nil || nf.state == nil {
+		return k
+	}
+	// What a new record can hold as a line of a list: the store's patterns ask
+	// the same of a name and of the name of a related topic.
+	line := func(x string) bool {
+		return !strings.Contains(x, "[[") && !strings.Contains(x, "](") && lineKind("  - "+yamlScalar(x), pass) == ""
+	}
+	carry := func(x string) bool { return asciiText(x) && line(x) }
+	// names:
+	have := nt.state.Names
+	var add []string
+	for _, x := range nf.state.Names {
+		if x == nt.Name || contains(have, x) || contains(add, x) {
+			continue
+		}
+		if carry(x) {
+			add = append(add, x)
+		} else {
+			k.left = true
+		}
+	}
+	if len(add) > 0 {
+		clean := true
+		for _, x := range have {
+			clean = clean && carry(x)
+		}
+		if clean {
+			for _, x := range once(append(append([]string{}, have...), add...)) {
+				if x != nt.Name {
+					k.names = append(k.names, x)
+				}
+			}
+		} else {
+			k.left = true
+		}
+	}
+	// related:
+	var stay, plus []string
+	taken, clean := false, true
+	for _, x := range nt.state.Related {
+		switch n := tree.resolve(x); {
+		case n == nil || !line(n.Name):
+			clean = false
+		case n == nt || n == nf:
+			taken = true
+		default:
+			stay = append(stay, x)
+		}
+	}
+	for _, x := range nf.state.Related {
+		switch n := tree.resolve(x); {
+		case n == nil:
+			k.left = k.left || !contains(nt.state.Related, x)
+		case n == nt || n == nf || contains(nt.state.Related, n.Name) || contains(plus, n.Name):
+		case !line(n.Name):
+			k.left = true
+		default:
+			plus = append(plus, n.Name)
+		}
+	}
+	switch {
+	case !clean:
+		k.left = k.left || len(plus) > 0
+	case len(plus) > 0 || taken:
+		if rel := once(append(stay, plus...)); len(rel) == 0 {
+			k.clearRelated = true
+		} else {
+			k.related = rel
+		}
+	}
+	// also: the top level the topic that stays hangs under is not offered, nor
+	// a retired value: a command that gives it is refused.
+	top := levelValue(nt, 1)
+	for _, a := range nf.state.Also {
+		if n := tree.resolve(a); !contains(nt.state.Also, a) && (top == nil || top.Name != a) && (n == nil || !n.Retired) {
+			k.also = append(k.also, a)
+		}
+	}
+	return k
+}
+
+// mergeAlsoNote says which top-level values the merged topic had in also: that
+// the topic it went into lacks, with the command that gives that topic them
+// too (what it has, then these).
+func mergeAlsoNote(from, to string, have, extra []string) string {
+	all := strings.Join(append(append([]string{}, have...), extra...), ",")
+	return fmt.Sprintf("note: %s also reached %s; if %s does: %s %s --also %s </dev/null.", from, strings.Join(extra, ", "), to,
+		storeCmds("topictree topic update"), to, shellWords([]string{all}))
 }

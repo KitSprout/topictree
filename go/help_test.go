@@ -164,7 +164,7 @@ checkin <path>… [--why '<one line>'] [--set <key>=<value>]… [--test]
 fix <note id> [--set <key>=<value>]… [--test]
 refile <decision or note id> --topic <t> [--also <t>,…] [--detail <d>,…] [--set <key>=<value>]… [--test]
 topic add <slug> --under <node> [--also <top-level>,…] [--related <t>,…] [--names <n>,…] [--set <key>=<value>]… [--test]
-topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]
+topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--add-related …] [--add-names …] [--set <key>=<value>]… [--test]
 topic rename|merge <from> <to> [--set <key>=<value>]… [--test]
 value add <field or list file> <value>
 value add <tree's list file> <value> [--under <closed value>]

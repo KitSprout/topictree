@@ -2,12 +2,20 @@ package main
 
 import (
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
+
+	"topictree/internal/upgrade"
+	"topictree/internal/userconf"
 )
 
 // refusalOf runs f and returns the message of the refusal it stopped with, ""
@@ -75,7 +83,7 @@ func TestRegistryUnnamedIsMain(t *testing.T) {
 	isolateConfig(t)
 	writeConfig(t, "store_dir=/a\n")
 	stores, primary := registry()
-	if len(stores) != 1 || stores[0] != (storeEntry{"main", "/a"}) || primary != "" {
+	if len(stores) != 1 || stores[0] != (storeEntry{"main", filepath.Clean("/a")}) || primary != "" {
 		t.Errorf("registry() = %v, %q", stores, primary)
 	}
 	if storeName("") != "main" || storeName("work") != "work" {
@@ -230,6 +238,53 @@ func TestDeinitDropsSection(t *testing.T) {
 	}
 }
 
+// deinit of a store whose config names no command removes its default short
+// command's link when the link is topictree's and no other saved store uses
+// that word; a file that is not topictree's, a word another store saved, and a
+// word another store without a saved command also has by default stay.
+func TestDeinitDefaultWordLink(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		other   string // the rest of the config file, after the store main
+		foreign bool   // ttm is another program's file
+		gone    bool
+	}{
+		{"link removed", "", false, true},
+		{"not topictree's", "", true, false},
+		{"another store saved it", "\n[store \"work\"]\nfolder = /w\ncommand = ttm\n", false, false},
+		{"another store's default word", "\n[store \"meta\"]\nfolder = /m\n", false, false},
+		{"another store with its own saved word", "\n[store \"meta\"]\nfolder = /m\ncommand = ttx\n", false, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			needSymlink(t)
+			isolateConfig(t)
+			resetStoreChoice(t)
+			isolateLinks(t)
+			t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+			t.Setenv(storeDirEnv, "")
+			d := t.TempDir()
+			writeConfig(t, "[store \"main\"]\nfolder = "+filepath.Join(d, "main")+"\n"+c.other)
+			f := cmdFile("ttm")
+			if c.foreign {
+				if err := os.WriteFile(f, []byte("another program"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.Symlink(selfPath(), f); err != nil {
+				t.Fatal(err)
+			}
+			callStore.name, callStore.given = "main", true
+			out := stdoutOf(t, "", func() { cmdDeinit(nil) })
+			_, err := os.Lstat(f)
+			if gone := err != nil; gone != c.gone {
+				t.Errorf("link gone %v, want %v; said:\n%s", gone, c.gone, out)
+			}
+			if said := strings.Contains(out, "Removed the command ttm ("); said != c.gone {
+				t.Errorf("said removed %v, want %v:\n%s", said, c.gone, out)
+			}
+		})
+	}
+}
+
 // A conversion tells what the old file's reading found odd, once in the run.
 func TestConversionWarnsOnce(t *testing.T) {
 	isolateConfig(t)
@@ -295,7 +350,7 @@ func TestInitRenewsAStaleShortCommand(t *testing.T) {
 	a := storeFolderAt(t, filepath.Join(d, "a"))
 	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\nconfirm_commands = on\n")
 	for _, w := range []string{"tt", "ttm"} {
-		if err := os.WriteFile(cmdFile(w), []byte("xx "+binaryMarker+" old"), 0o755); err != nil {
+		if err := os.WriteFile(cmdFile(w), []byte("xx "+upgrade.ProgramMarker+" old"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -355,7 +410,7 @@ func TestMakeCmdRemovesALeftOldFile(t *testing.T) {
 	if err := os.Link(selfPath(), f); err != nil {
 		t.Skipf("no hard link here: %v", err)
 	}
-	if err := os.WriteFile(f+".old", []byte(binaryMarker), 0o755); err != nil {
+	if err := os.WriteFile(f+".old", []byte(upgrade.ProgramMarker), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	makeCmd("ttw", "x")
@@ -373,7 +428,7 @@ func TestMakeCmdKeepsOldFilesOffWindows(t *testing.T) {
 	}
 	windowsLinks = false
 	t.Cleanup(func() { windowsLinks = runtime.GOOS == "windows" })
-	if err := os.WriteFile(f+".old", []byte(binaryMarker), 0o755); err != nil {
+	if err := os.WriteFile(f+".old", []byte(upgrade.ProgramMarker), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	makeCmd("ttw", "x")
@@ -592,7 +647,7 @@ func TestStaleStatusShadowed(t *testing.T) {
 	a := storeFolderAt(t, filepath.Join(t.TempDir(), "a"))
 	writeConfig(t, "[store \"main\"]\nfolder = "+a+"\ncommand = ttm\nconfirm_commands = on\n")
 	for _, w := range []string{"tt", "ttm"} {
-		if err := os.WriteFile(cmdFile(w), []byte("xx "+binaryMarker+" old"), 0o755); err != nil {
+		if err := os.WriteFile(cmdFile(w), []byte("xx "+upgrade.ProgramMarker+" old"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -658,5 +713,106 @@ func TestSaveMakesTtWhenTheWordIsKept(t *testing.T) {
 	}
 	if !strings.Contains(out, "keeps its short command ttm") || !strings.Contains(out, "Made the command tt,") {
 		t.Errorf("said:\n%s", out)
+	}
+}
+
+// The version line and store_folder_from name the key that named the
+// folder, not a section the file does not hold.
+func TestStoreFromNamesTheOldKey(t *testing.T) {
+	isolateConfig(t)
+	cfg := userconf.Path()
+	for _, tc := range []struct{ name, text, want string }{
+		{"store_dir", "store_dir=/a\n", `store_dir in ` + cfg + `, read as [store "main"]`},
+		{"store.x", "store.x=/a\n", `store.x in ` + cfg + `, read as [store "x"]`},
+		{"store.main", "store.main=/a\n", `store.main in ` + cfg + `, read as [store "main"]`},
+		{"section", "[store \"main\"]\nfolder = /a\n", `[store "main"] in ` + cfg},
+		{"section and store_dir", "[store \"main\"]\nfolder = /a\n\nstore_dir=/b\n", `store_dir in ` + cfg + `, read as [store "main"]`},
+		{"section and store_dir, the same folder", "[store \"main\"]\nfolder = /a\n\nstore_dir=/a\n", `[store "main"] in ` + cfg},
+		{"primary", "store_dir=/a\nstore.x=/b\nprimary=x\n", `store.x in ` + cfg + `, read as [store "x"], the primary store`},
+	} {
+		writeConfig(t, tc.text)
+		resetStoreChoice(t)
+		if got := chooseStore().from; got != tc.want {
+			t.Errorf("%s: from = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A printed command keeps --store after its command word, or after the next
+// word only when the help's forms take that word (a sub-command or a kind);
+// any other word belongs to the sentence around the command.
+func TestStoreCmdsLeavesTheSentenceItsWords(t *testing.T) {
+	defer func(s string) { printStore = s }(printStore)
+	printStore = "shop"
+	for in, want := range map[string]string{
+		"topictree sync pushes it.":                          "topictree sync --store shop pushes it.",
+		"topictree check lists them.":                        "topictree check --store shop lists them.",
+		"topictree add does not make its pages":              "topictree add --store shop does not make its pages",
+		"topictree add recipe":                               "topictree add --store shop recipe",
+		"topictree add incident --topic <t>":                 "topictree add --store shop incident --topic <t>",
+		"topictree add note --topic <t>":                     "topictree add note --store shop --topic <t>",
+		"topictree git status":                               "topictree git status --store shop",
+		"topictree git -w w2 status":                         "topictree git --store shop -w w2 status",
+		"topictree sync off":                                 "topictree sync off --store shop",
+		"topictree topic update <a> --add-related <b>":       "topictree topic update --store shop <a> --add-related <b>",
+		"topictree topic rename a b":                         "topictree topic rename --store shop a b",
+		"topictree value add area x":                         "topictree value add --store shop area x",
+		"run topictree sync, then topictree check file <p>.": "run topictree sync --store shop, then topictree check file --store shop <p>.",
+		"topictree sync --store home pushes it":              "topictree sync --store home pushes it",
+	} {
+		if got := storeCmds(in); got != want {
+			t.Errorf("%q\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
+
+// Every text of the program that names a command goes through storeCmds when
+// it is printed; none may take --store after a word the help gives its command
+// no form for, which would print "topictree add does --store shop not ...".
+func TestStoreCmdsPutsTheOptionAfterAWordOfTheHelpOnly(t *testing.T) {
+	defer func(s string) { printStore = s }(printStore)
+	printStore = "shop"
+	words := map[string]map[string]bool{} // command -> every bare word its forms hold
+	for _, e := range helpTable {
+		for _, form := range e.Forms {
+			f := strings.FieldsFunc(form, func(r rune) bool { return r == ' ' || r == '|' || r == '[' || r == ']' })
+			if len(f) == 0 {
+				continue
+			}
+			if words[f[0]] == nil {
+				words[f[0]] = map[string]bool{}
+			}
+			for _, w := range f[1:] {
+				words[f[0]][w] = true
+			}
+		}
+	}
+	placed := regexp.MustCompile(`topictree ([a-z][a-z-]*) ([a-z][a-z-]*) --store shop`)
+	n := 0
+	for _, src := range goSources(t) {
+		file, err := parser.ParseFile(token.NewFileSet(), src, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(file, func(node ast.Node) bool {
+			lit, ok := node.(*ast.BasicLit)
+			if !ok || lit.Kind != token.STRING {
+				return true
+			}
+			s, err := strconv.Unquote(lit.Value)
+			if err != nil || !strings.Contains(s, "topictree ") {
+				return true
+			}
+			for _, m := range placed.FindAllStringSubmatch(storeCmds(s), -1) {
+				n++
+				if !words[m[1]][m[2]] {
+					t.Errorf("%s: --store lands after %q, which is no word of %q in the help:\n%s", src, m[2], m[1], storeCmds(s))
+				}
+			}
+			return true
+		})
+	}
+	if n == 0 {
+		t.Error("no text of the program holds a sub-command to check")
 	}
 }

@@ -104,7 +104,34 @@ main() {
 				https://*) ;;
 				*) die "wget downloads only from an https:// address; install curl, or give an https:// address" ;;
 				esac
-				fetch() { wget --https-only --secure-protocol=TLSv1_2 -q -O "$2" "$1"; }
+				# GNU wget 1.x follows a redirect to http:// despite --https-only, so it is
+				# stopped at every redirect and each address is checked here. wget2 refuses
+				# such a redirect by itself, but may end with 0 and no file.
+				case $(wget --version 2>&1 | head -n 1) in
+				"GNU Wget2"*)
+					fetch() { wget --https-only --secure-protocol=TLSv1_2 -q -O "$2" "$1" && [ -s "$2" ]; }
+					;;
+				*)
+					fetch() {
+						url=$1 hop=0
+						while [ $hop -le 10 ]; do
+							if head=$(wget --https-only --secure-protocol=TLSv1_2 --max-redirect=0 -q -S -O "$2" "$url" 2>&1); then
+								return 0
+							fi
+							url=$(printf '%s\n' "$head" | tr -d '\r' | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1)
+							case $url in
+							https://*) hop=$((hop + 1)) ;;
+							'')
+								[ -z "$head" ] || printf '%s\n' "$head" >&2
+								return 1
+								;;
+							*) die "the download was sent on to $url, which is not an https:// address; nothing installed" ;;
+							esac
+						done
+						return 1
+					}
+					;;
+				esac
 			else
 				die "this wget cannot be limited to HTTPS with TLS 1.2 or later; install curl and run the installer again"
 			fi

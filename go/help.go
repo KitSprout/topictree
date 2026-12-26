@@ -52,6 +52,8 @@ var (
 	helpTree    = helpOption{Name: "--under", Value: "<node>", Explain: "Set the parent node in the topic tree."}
 	helpRelated = helpOption{Name: "--related", Value: "<t>,…", Explain: "Give a comma-separated list of related topics."}
 	helpNames   = helpOption{Name: "--names", Value: "<n>,…", Explain: "Give a comma-separated list of other names for this topic."}
+	helpAddRel  = helpOption{Name: "--add-related", Value: "<t>,…", Explain: "Add to the list of related topics."}
+	helpAddName = helpOption{Name: "--add-names", Value: "<n>,…", Explain: "Add to the list of other names for this topic."}
 	helpWT      = helpOption{Name: "-w|--worktree", Value: "<worktree>", Explain: "Select a TopicTree worktree by name."}
 )
 
@@ -107,7 +109,7 @@ var helpTable = []helpEntry{
 		Summary: "Show the store's kinds, fields, tree, states and paths.",
 		Notes: []string{
 			"For each folder, show its kind, write mode, route and the paths entry that declares it.",
-			"About this store comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.",
+			"About this store, when the settings say something of it, comes right after the Store line; a value equal to its default is left out, and the guide names those defaults.",
 		},
 		Examples: []string{"topictree settings"},
 	},
@@ -122,7 +124,7 @@ var helpTable = []helpEntry{
 		Summary: "Show the store folder's state or one proposal.",
 		Options: []helpOption{{Name: "--json", Explain: "Print the store folder's status as JSON."}},
 		Notes: []string{
-			"Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, and a short command that is missing, another file, a link elsewhere or another program on the PATH.",
+			"Status includes commits to push, write and command proposals, work set aside or not checked in, the repair count, Claude Code skill setup, Claude Code's permission entries that are missing, and a short command that is missing, another file, a link elsewhere or another program on the PATH.",
 			"A line that only states the normal value is left out; when nothing waits, status prints Nothing waits: and the kinds of work that could wait; --json holds the facts left out of the text.",
 		},
 		Examples: []string{"topictree status", "topictree status --json"},
@@ -277,15 +279,17 @@ var helpTable = []helpEntry{
 		Examples: []string{"topictree topic add seedlings --under garden <<'EOF'\nStarting and caring for seedlings.\nEOF"},
 	},
 	{
-		Forms: []string{"topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--set <key>=<value>]… [--test]"}, Group: helpWrite, Exit: exitWrite,
+		Forms: []string{"topic update <slug> [--under <node>] [--also …] [--related …] [--names …] [--add-related …] [--add-names …] [--set <key>=<value>]… [--test]"}, Group: helpWrite, Exit: exitWrite,
 		Summary: "Update a topic's place, other fields or description.",
 		Stdin:   "Optional new one-line description.",
 		Options: []helpOption{
 			helpTree,
 			{Name: "--also", Value: "<top-level>,…", Explain: "Replace the list of other top-level tree values. An empty value clears it."},
-			helpRelated, helpNames, helpSet, helpTest,
+			{Name: "--related", Value: "<t>,…", Explain: "Replace the list of related topics. An empty value clears it."},
+			{Name: "--names", Value: "<n>,…", Explain: "Replace the list of other names for this topic. An empty value clears it."},
+			helpAddRel, helpAddName, helpSet, helpTest,
 		},
-		Notes:    []string{"Each option changes only its own key."},
+		Notes:    []string{"Each option changes only its own key; --add-related and --add-names change the keys of --related and --names."},
 		Examples: []string{"topictree topic update seedlings --names 'plant starts' </dev/null"},
 	},
 	{
@@ -293,7 +297,7 @@ var helpTable = []helpEntry{
 		Summary:  "Rename or merge a topic, keeping its lineage.",
 		Stdin:    "Optional new one-line description.",
 		Options:  []helpOption{helpSet, helpTest},
-		Notes:    []string{"The topic's page moves with it."},
+		Notes:    []string{"The topic's page moves with it.", "A merge keeps the other names and the related topics of both."},
 		Examples: []string{"topictree topic rename seedlings plant-starts </dev/null", "topictree topic merge seedlings garden </dev/null"},
 	},
 	{
@@ -441,7 +445,8 @@ var helpTable = []helpEntry{
 		Summary: "Remove a store's setup from this machine.",
 		Options: []helpOption{{Name: "--store", Value: "<name>", Explain: "Name the store to take off. The default is the primary or only store."}},
 		Notes: []string{
-			"Refused while the store folder holds work the remote lacks.",
+			"Refused while the store folder holds work the remote lacks, a git stash among it.",
+			"Refused too when what deleting its folders would lose cannot be told: something there cannot be read, or a folder git does not list as a worktree is in <store folder>.worktrees or a folder in it that holds a worktree. The message names each and the way out.",
 			"Removes the store from the config file, its short command, skill and permission entries, and any shared setup if this is the last store. Prints what to delete by hand.",
 		},
 		Examples: []string{"topictree deinit", "topictree deinit --store garden"},
@@ -463,7 +468,7 @@ var helpTable = []helpEntry{
 			{Name: "--dir", Value: "<folder>", Explain: "Put the backup in this absolute folder instead of backups/ beside the config file. Refused inside a git work tree (also through a link), the backups folder or Claude Code's skills folder. Nothing there is ever deleted, a leftover .partial included."},
 		},
 		Notes: []string{
-			"Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made.",
+			"Copies the config file, chat.yaml, the local commands.yaml and the skill folders TopicTree installed in Claude Code's config folder; logs/ is not copied. A link inside a skill folder is not followed and is named; a file or folder that cannot be read stops the backup, named, and none is made; so does a settings path (the config file, chat.yaml, commands.yaml) that is there and is not a file.",
 			"Backups are folders named for the date and time (backups/2026-12-11-093000). The default place keeps the last three; a backup holding the same files as the latest is not made. Run from an assistant's shell or a job, it deletes nothing. Folders and files are private to the user.",
 			"A backup is written as <name>.partial and renamed when complete; a .partial an interrupted run left in the default place is removed by the next backup there once it is an hour old.",
 			"To restore, copy the files back to the config folder and the skill folders back to Claude Code's skills/ folder, then run topictree setup claude.",
@@ -490,17 +495,17 @@ var helpTable = []helpEntry{
 		Options: []helpOption{
 			{Name: "--check", Explain: "Only say whether a newer release is out. Nothing is downloaded or written."},
 			{Name: "--version", Value: "<X.Y.Z>", Explain: "Install this release instead of the latest (vX.Y.Z works too): the running one again, or an older one down to 0.13.0, which is a rollback (it always makes a backup first)."},
-			{Name: "--force", Explain: "Go on past the before-upgrade checks; what they found is still printed."},
+			{Name: "--force", Explain: "Go on past the before-upgrade checks; what they found is still printed. A rollback, or an upgrade with --backup, does not go on past a config file that cannot be read, which it backs up first."},
 			{Name: "--backup", Explain: "Back up this machine's TopicTree files first, as topictree backup does."},
 		},
 		Notes: []string{
 			"Downloads the release's file for this system and its SHA256SUMS, checks one against the other, runs the new program to see its version, and only then moves it over the program file in one step. A run cut short leaves the old program; what it left beside it, the next upgrade removes.",
-			"Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each; --force goes on. A store folder that is missing is named and does not stop it.",
+			"Stops while a store has proposals waiting, commits not pushed, or an interrupted write or sync, naming each, and when the config file cannot be read; --force goes on. A store folder that is missing is named and does not stop it.",
 			"From an assistant's shell or a job it makes a proposal instead: confirming it downloads that version again and checks it against the checksum kept in the proposal. Inside a user-defined command only --check runs.",
 			"An older --version is a rollback: a backup is made first, the skills topictree wrote in Claude Code are removed so that the older version writes its own, and for 0.13.x the config file is first written in that version's format (the file as it was is kept in backups/config-before-downgrade).",
 			"Nothing checks for releases on its own: the network is used only when upgrade runs.",
 		},
-		Examples: []string{"topictree upgrade --check", "topictree upgrade --version 0.14.1 --backup"},
+		Examples: []string{"topictree upgrade --check", "topictree upgrade --version 0.15.0 --backup"},
 	},
 	{
 		Forms: []string{"setup claude [--check | --skills]"}, Group: helpSetup, Exit: exitSetup,
@@ -638,7 +643,7 @@ var helpGeneral = helpEntry{
 	Forms:   []string{"help options"},
 	Summary: "General options, command behavior and environment variables.",
 	Options: []helpOption{
-		{Name: "--store", Value: "<name>", Explain: "Select a store after the command word. The default is the primary or only store. Status lists the stores."},
+		{Name: "--store", Value: "<name>", Explain: "Select a store after the command word. The default is the primary or only store. Status lists the stores. backup, usage and upgrade work on the whole machine and take none."},
 		{Name: "--store", Value: "all", Explain: "Run now, log, find, topic list, settings, check or status in each store, one after another. JSON output names one store."},
 		{Name: "--set", Value: "<key>=<value>", Repeat: true, Explain: "Set a declared field. Give <key>= to clear it. Use --set state=<s> for a task's state regardless of the store's field name."},
 		helpTest,

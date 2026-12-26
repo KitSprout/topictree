@@ -1,48 +1,17 @@
 package main
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"topictree/internal/upgrade"
 )
 
-// binaryMarker is a text every release of topictree since 0.10 holds, which
-// names a file in a link folder as a topictree binary (the same text names an
-// old copy of the program that the upgrade swap may remove).
-const binaryMarker = upgrade.ProgramMarker
-
-// maxBinarySize is the largest file read for the marker.
-const maxBinarySize = 64 << 20
-
 // isTopicTreeBinary says whether a path is a regular file (not a link) that
-// holds topictree's marker text: a topictree of some version.
-func isTopicTreeBinary(path string) bool {
-	if fi, err := os.Lstat(path); err != nil || !fi.Mode().IsRegular() {
-		return false
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return false
-	}
-	defer f.Close()
-	// The opened file is the one measured and read: a file replaced or grown
-	// since the check above is still held to the limit.
-	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() || fi.Size() > maxBinarySize {
-		return false // not a file, or far larger than any release; not read
-	}
-	return markerWithin(f, maxBinarySize)
-}
-
-// markerWithin says whether r holds the marker within its first limit bytes
-// and is no longer than that.
-func markerWithin(r io.Reader, limit int64) bool {
-	b, err := io.ReadAll(io.LimitReader(r, limit+1))
-	return err == nil && int64(len(b)) <= limit && bytes.Contains(b, []byte(binaryMarker))
-}
+// holds topictree's marker text: a topictree of some version (the same test
+// names an old copy of the program that the upgrade swap may remove).
+func isTopicTreeBinary(path string) bool { return upgrade.IsOldProgram(path) }
 
 // asideNames are the names a replaced file is put aside under: the ones the
 // upgrade swap uses, so that the cleanup reaches each.

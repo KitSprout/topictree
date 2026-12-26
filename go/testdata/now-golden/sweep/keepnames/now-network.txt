@@ -1,0 +1,12 @@
+#### stdout
+network  Routers, switches, Wi-Fi and VPN.  [area]
+
+Decisions in force: none
+
+Open tasks: none
+
+Pages to review: none
+#### stderr
+11 format problems in 8 files; topictree check lists them.
+#### say
+#### exit 0

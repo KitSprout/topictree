@@ -18,7 +18,7 @@ func TestSwapSyncFailures(t *testing.T) {
 	}{{1, false}, {2, true}} {
 		dir := t.TempDir()
 		target := filepath.Join(dir, "topictree")
-		os.WriteFile(target, []byte("old"), 0o755)
+		mustWrite(t, target, []byte("old"), 0o755)
 		staged, err := Stage(target, []byte("new"))
 		if err != nil {
 			t.Fatal(err)

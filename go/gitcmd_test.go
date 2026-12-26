@@ -161,8 +161,8 @@ func TestWorktreeNamesAndQuoting(t *testing.T) {
 	if g := shQuote("/boot/top'tree.key/id_ed25519"); g != `'/boot/top'\''tree.key/id_ed25519'` {
 		t.Errorf("shQuote gave %s", g)
 	}
-	s := &State{copy: "/boot/topictree"}
-	if g := s.sshCommand(); g != `ssh -F /dev/null -i '/boot/topictree.key/id_ed25519' -o IdentitiesOnly=yes -o 'UserKnownHostsFile="/boot/topictree.key/known_hosts"' -o StrictHostKeyChecking=yes -o BatchMode=yes` {
+	s := &State{copy: "/srv/topictree"}
+	if g := s.sshCommand(); g != `ssh -F /dev/null -i '/srv/topictree.key/id_ed25519' -o IdentitiesOnly=yes -o 'UserKnownHostsFile="/srv/topictree.key/known_hosts"' -o StrictHostKeyChecking=yes -o BatchMode=yes` {
 		t.Errorf("sshCommand gave %s", g)
 	}
 	s = &State{copy: "/data/First  Last/topictree"}
@@ -176,7 +176,7 @@ func TestWorktreeNamesAndQuoting(t *testing.T) {
 			t.Errorf("keyDirBad(%q) = false", d)
 		}
 	}
-	for _, d := range []string{"/boot/topictree.key", "/data/First  Last/topictree.key", "C:/Users/x/topictree.key", "/data/top'tree.key"} {
+	for _, d := range []string{"/srv/topictree.key", "/data/First  Last/topictree.key", "C:/Users/x/topictree.key", "/data/top'tree.key"} {
 		if keyDirBad(d) {
 			t.Errorf("keyDirBad(%q) = true", d)
 		}

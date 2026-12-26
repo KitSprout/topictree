@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 )
 
 // Write writes a file through a temporary file of its own and a rename,
@@ -19,6 +20,32 @@ func Write(path string, data []byte, mode os.FileMode) error {
 // be opened for it.
 func WriteDurable(path string, data []byte, mode os.FileMode) error {
 	return write(path, data, mode, true)
+}
+
+// retryOS, retryPause and osRename are test hooks: the system name Retry
+// goes by, how it waits, and the rename underneath Rename.
+var (
+	retryOS    = runtime.GOOS
+	retryPause = time.Sleep
+	osRename   = os.Rename
+)
+
+// Retry runs a rename and, on Windows, runs it again up to 5 times in all,
+// 100 ms apart, while it fails: a virus scanner or the search indexer can hold
+// a file just written or run for a moment, and the rename of it then fails.
+// Elsewhere it runs once. The error of the last try is returned as it came.
+func Retry(rename func() error) error {
+	err := rename()
+	for try := 2; err != nil && retryOS == "windows" && try <= 5; try++ {
+		retryPause(100 * time.Millisecond)
+		err = rename()
+	}
+	return err
+}
+
+// Rename is os.Rename with Retry.
+func Rename(from, to string) error {
+	return Retry(func() error { return osRename(from, to) })
 }
 
 // syncFile syncs a file; a test hook.
@@ -43,7 +70,7 @@ func write(path string, data []byte, mode os.FileMode, durable bool) error {
 		werr = cerr
 	}
 	if werr == nil {
-		werr = os.Rename(tmp, path)
+		werr = Rename(tmp, path)
 	}
 	if werr != nil {
 		_ = os.Remove(tmp)

@@ -9,10 +9,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
+	"topictree/internal/atomicfile"
 	"topictree/internal/userconf"
 )
 
@@ -57,10 +57,31 @@ func backupParent() string {
 // backupItem is one file to copy: its path inside the backup and where it is now.
 type backupItem struct{ rel, src string }
 
-// backupPlan lists what a backup holds and the links it leaves out. A skill
-// folder that cannot be read is an error naming it: a backup leaves out links
-// only, never part of a folder.
-func backupPlan() (items []backupItem, notes []string, err error) {
+// notAFileError is the error for a path of the config file, chat.yaml or
+// commands.yaml that is there and is no regular file (a folder, a pipe), after
+// links are followed: cmdBackup tells it from the others.
+type notAFileError struct{ path string }
+
+func (e *notAFileError) Error() string { return e.path + " is not a file" }
+
+// backupNote is something a backup leaves out, and why.
+type backupNote struct{ path, why string }
+
+const (
+	noteLink    = "a link is not followed"
+	noteNoDir   = "it is not a folder"
+	noteNoThing = "it is neither a file nor a folder"
+)
+
+// backupPlan lists what a backup holds and what it leaves out: a link, a plain
+// file where a skill folder should be, and in a skill folder what is neither a
+// file nor a folder. A skill folder that cannot be read, and a path of the
+// three files that is there and is no file, are errors naming it. What is
+// left out is named in a note, never in silence, with one exception: one of
+// the three files that is a link leading nowhere counts as not there. A link
+// inside a skill folder is left out and noted, and so is what a linked folder
+// holds.
+func backupPlan() (items []backupItem, notes []backupNote, err error) {
 	files := []string{userconf.Path()}
 	if p, err := chatConfigPath(); err == nil {
 		files = append(files, p)
@@ -79,9 +100,10 @@ func backupPlan() (items []backupItem, notes []string, err error) {
 			}
 			return nil, nil, fmt.Errorf("a TopicTree file cannot be read: %w", err)
 		}
-		if fi.Mode().IsRegular() {
-			items = append(items, backupItem{filepath.Base(p), p})
+		if !fi.Mode().IsRegular() {
+			return nil, nil, &notAFileError{p}
 		}
+		items = append(items, backupItem{filepath.Base(p), p})
 	}
 	cd := claudeDir()
 	if cd == "" {
@@ -106,8 +128,12 @@ func backupPlan() (items []backupItem, notes []string, err error) {
 		if err != nil {
 			continue
 		}
+		if fi.Mode()&fs.ModeSymlink != 0 {
+			notes = append(notes, backupNote{top, noteLink})
+			continue
+		}
 		if !fi.IsDir() {
-			notes = append(notes, top)
+			notes = append(notes, backupNote{top, noteNoDir})
 			continue
 		}
 		err = filepath.WalkDir(top, func(p string, d fs.DirEntry, err error) error {
@@ -120,12 +146,12 @@ func backupPlan() (items []backupItem, notes []string, err error) {
 			rel, _ := filepath.Rel(root, p)
 			switch {
 			case d.Type()&fs.ModeSymlink != 0:
-				notes = append(notes, p)
+				notes = append(notes, backupNote{p, noteLink})
 			case d.IsDir():
 			case d.Type().IsRegular():
 				items = append(items, backupItem{"skills/" + filepath.ToSlash(rel), p})
 			default:
-				notes = append(notes, p)
+				notes = append(notes, backupNote{p, noteNoThing})
 			}
 			return nil
 		})
@@ -270,7 +296,7 @@ type backupResult struct {
 	dir   string
 	same  bool
 	files int
-	notes []string // links left out
+	notes []backupNote // what was left out
 }
 
 func backupRun(parent string, rotate bool) (r backupResult, err error) {
@@ -328,7 +354,7 @@ func backupRunAt(parent string, rotate bool, now func() time.Time) (r backupResu
 		}
 	}
 	final := filepath.Join(parent, name)
-	if err := renameBackup(partial, final); err != nil {
+	if err := atomicfile.Rename(partial, final); err != nil {
 		_ = os.RemoveAll(partial)
 		return r, err
 	}
@@ -361,18 +387,6 @@ func backupRunAt(parent string, rotate bool, now func() time.Time) (r backupResu
 		}
 	}
 	return r, nil
-}
-
-// renameBackup moves the finished copy to its name. On Windows a virus
-// scanner or the search indexer can hold a file just written for a moment,
-// which fails the rename; it is tried up to 5 times there, 100 ms apart.
-func renameBackup(from, to string) error {
-	err := os.Rename(from, to)
-	for try := 2; err != nil && runtime.GOOS == "windows" && try <= 5; try++ {
-		time.Sleep(100 * time.Millisecond)
-		err = os.Rename(from, to)
-	}
-	return err
 }
 
 // insideGitWorkTree says whether p, or a folder above it, holds a .git, as
@@ -466,10 +480,14 @@ func cmdBackup(args []string) {
 	}
 	r, err := backupRun(parent, rotate)
 	if err != nil {
+		var nf *notAFileError
+		if errors.As(err, &nf) {
+			die("could not back up: %v. Nothing backed up.", err)
+		}
 		die("could not back up: %v", err)
 	}
 	for _, n := range r.notes {
-		say("Left out %s: a link is not followed.", n)
+		say("Left out %s: %s.", n.path, n.why)
 	}
 	switch {
 	case r.dir == "":

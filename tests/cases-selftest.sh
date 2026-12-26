@@ -27,7 +27,12 @@ S=$(cd "$S" && pwd -P) || exit 1
 # none inside another, so a check can tell which real path a refusal names.
 mkdir -p "$S/home" "$S/tmp" "$S/runs"
 KEEP=${KEEP:-}
-[ -n "$KEEP" ] || trap 'rm -rf "$S"' EXIT
+if [ -z "$KEEP" ]; then
+	# an interrupt exits non-zero, and the exit runs the clean-up
+	trap 'rm -rf "$S"' EXIT
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
+fi
 echo "info scratch folder: $S; shell: $TSH"
 P=0
 F=0

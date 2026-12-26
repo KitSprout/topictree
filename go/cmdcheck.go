@@ -755,7 +755,7 @@ func changesList(args []string) {
 		say("fix record: topictree repair <path>, the earlier content on stdin, puts an unintended change back.")
 	}
 	if bodies {
-		say("fix body: topictree checkin <path>, which the user confirms, or a worktree (topictree worktree add <name>), for a pull request the user merges, checks the earlier text in; the user's own edit also puts it back.")
+		say("fix body: check the earlier text in with topictree checkin <path>, which the user confirms, or in a worktree (topictree worktree add <name>) for a pull request the user merges; the user's own edit also puts it back.")
 	}
 	if addOnly {
 		say("fix add-only: only the user's own edit puts the file back; an assistant tells the user rather than editing it.")

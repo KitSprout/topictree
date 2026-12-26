@@ -10,6 +10,8 @@ Options
 
 The topic's page moves with it.
 
+A merge keeps the other names and the related topics of both.
+
 Examples
   topictree topic rename seedlings plant-starts </dev/null
   topictree topic merge seedlings garden </dev/null

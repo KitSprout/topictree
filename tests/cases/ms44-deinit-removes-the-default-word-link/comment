@@ -1,0 +1,1 @@
+deinit of a store whose config section names no command removes the link of its default short command (tt and the name's first letter), when the link is topictree's and no other saved store uses that word.

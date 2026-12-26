@@ -33,6 +33,9 @@ Times are local times in the store's time zone (`timezone` in the settings), wri
 | `name` | the store's name, the same on every machine, for a machine that holds several stores: lowercase letters, digits and hyphens, starting with a letter, at most 30 long (`--store <name>` names the store) | the store has no name: a machine holds it alone |
 | `rules` | the path of a file in the store that holds its rules for assistants (about 200 lines at most), which `topictree rules` prints; a change of the file takes the user's confirmation, as a change of the settings does | no rules file |
 | `commands` | a visible path relative to the store root and outside excluded paths and the records folder, naming a plain YAML file of at most 256 KiB | `commands.yaml` at the store root, if present |
+| `skills` | the path of a folder in the store (relative, without `..`, and not `.git` or `topictree.yaml`) that holds the store's own policy files, `description.md` and extra skills, which `topictree setup claude` installs in Claude Code | `skills/` |
+| `skill` | `shared` or `own`: `own` installs the store's skills folder whole (its `SKILL.md` and the files beside it), except the `base/` folder and the rules file, in place of the skill TopicTree assembles for the store | `shared` |
+| `reminders` | `topic_page`: `true` or `false`; `false` leaves out the reminder, printed after a record is written, that the topic has a page to check in | `true` |
 | `remove_records` | `true` lets `topictree repair <id> --remove` remove a valid record (one filed in the wrong store, say), as a proposal the user confirms; git's history keeps it | `false`: no TopicTree command removes a valid record |
 | `paths` | per folder (ending with `/`) or file: `kind` (`record`, `page`, `list`, `task`, `asset`, `excluded`, or a page kind under `kinds`), `write` (`edit`, `append`, `add-only`, `frozen`) and `route` (`main`, `ask`, `pr`, `refused`); a deeper entry takes what it does not write from the one above it | none: `topictree init` writes the four above |
 | `tree` | `levels`: the closed levels at the top of the topic tree, top first | `levels: [area]` |
@@ -218,7 +221,7 @@ A store may declare page kinds of its own under `kinds:` in its settings: a day 
 `topictree` does this for you (`topictree now <topic>`, `topictree topic list`, `topictree log <topic>`, `topictree find`). Without it:
 
 - **Order**: "later" means the later `time`, then the greater id.
-- **Topics**: a `topic` record creates a topic (`slug`, `under`). Later `topic` records with the same `slug` update it, each key coming from the latest record that writes it. One with `from: <old>` and `op: rename` or `op: merge` retires `<old>`: its records count under the new topic.
+- **Topics**: a `topic` record creates a topic (`slug`, `under`). Later `topic` records with the same `slug` update it, each key coming from the latest record that writes it. One with `from: <old>` and `op: rename` or `op: merge` retires `<old>`: its records count under the new topic. A merge record carries the other names (`names`) and the related topics (`related`) of both topics where the merge changes them, because each key comes from the latest record that writes it and the topic that stays would otherwise lose the other's. A record that adds a value (`topictree topic update <topic> --add-related <t>` or `--add-names <n>`) lists the whole list: the values the topic has, then the new one.
 - **A topic's records and tasks**: `git grep -l -E '^topic: <topic>$' -- records tasks`, repeated for each earlier name, plus the records a later `refile` moved there; `fix` records follow the note their `ref` names.
 - **Decisions in force**: a decision is in force until another decision names it in `replaces`. A decision with `amends: <id>` adds to that decision and falls with it. If two decisions replace the same one, the user decides which holds.
 - **Open tasks**: the task pages whose state field holds an open state. `parent` places a task under another.
@@ -254,7 +257,7 @@ Where `topictree` is installed, use its commands: they write the files below and
 
 - A new open topic: a `topic` record with a new `slug`, `under: <its home>` and the one-line description.
 - Changing its description or keys: a `topic` record with the same `slug`, holding only what changes.
-- Renaming `<old>` to `<new>`: a `topic` record `slug: <new>`, `from: <old>`, `op: rename`; in the same commit the topic page `<old>.md`, if any, moves to `pages/<new>.md` and its pointer line names `<new>`. Merging `<old>` into an existing `<new>`: `op: merge`; when both have pages, first fold them into one.
+- Renaming `<old>` to `<new>`: a `topic` record `slug: <new>`, `from: <old>`, `op: rename`; in the same commit the topic page `<old>.md`, if any, moves to `pages/<new>.md` and its pointer line names `<new>`. Merging `<old>` into an existing `<new>`: `op: merge`; where that adds a value to the topic that stays, or `related` named one of the two topics, its record also lists the `names` and `related` of both topics (each value once; `related` names neither of the two topics, and where nothing is left in it the record says `clear: [related]`; `names` leaves out the name of the topic that stays), since a key is read from the latest record that writes it; when both have pages, first fold them into one.
 - A closed value changes by an edit of the tree's list file.
 
 ### Corrections

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -152,6 +153,19 @@ func lockUpgrade() func() {
 	return unlock
 }
 
+// upgradeCommand is the call as it was typed, without --force: a text that
+// says to run it again names the version and the backup asked for.
+func upgradeCommand(to string, explicit, backup bool) string {
+	c := "topictree upgrade"
+	if explicit {
+		c += " --version " + to
+	}
+	if backup {
+		c += " --backup"
+	}
+	return c
+}
+
 // proposeUpgrade keeps an assistant's or a job's upgrade as a proposal for
 // the user to confirm. It checks what the run will check first, and reads the
 // checksum the confirm holds the download to; the program file itself is not
@@ -159,7 +173,7 @@ func lockUpgrade() func() {
 func proposeUpgrade(want string, explicit, force, backup bool) int {
 	job := jobName()
 	mustUpgradeTarget()
-	reportUpgradeBlocks(upgradeBlockers(), force, "")
+	reportUpgradeBlocks(upgradeBlockers(), force, backup, "", want, upgradeCommand(want, explicit, backup))
 	ctx := context.Background()
 	rel := upgradeRelease()
 	to, ok := upgradeVersion(ctx, rel, want, explicit)
@@ -204,7 +218,7 @@ func (u upgradeRun) run() int {
 	target := mustUpgradeTarget()
 	removeLeftovers(target)
 	removeFinishToken("")
-	reportUpgradeBlocks(upgradeBlockers(), u.force, u.proposal)
+	reportUpgradeBlocks(upgradeBlockers(), u.force, u.backup, u.proposal, u.to, upgradeCommand(u.to, u.explicit, u.backup))
 	ctx := context.Background()
 	rel := upgradeRelease()
 	to, ok := upgradeVersion(ctx, rel, u.to, u.explicit)
@@ -262,7 +276,7 @@ func (u upgradeRun) run() int {
 			case errors.Is(rerr, userconf.ErrBackupUnread):
 				copyOf := "the rollback made no backup folder, so no copy of the config file from before the rollback is known"
 				if backupDir != "" {
-					copyOf = fmt.Sprintf("the backup folder of this rollback, %s, holds the config file from before the rollback as %s", backupDir, filepath.Join(backupDir, filepath.Base(userconf.Path())))
+					copyOf = fmt.Sprintf("the backup folder %s holds the config file from before the rollback as %s", backupDir, filepath.Join(backupDir, filepath.Base(userconf.Path())))
 				}
 				die("the program was not replaced: %v. %s; the config file could not be put back (%v) and may be in the 0.13 format, which this topictree reads as well; %s: look at %s before copying that over it.", err, program, rerr, copyOf, userconf.Path())
 			case rerr != nil:
@@ -682,13 +696,11 @@ func cmdFinish() int {
 	return finishUpgrade()
 }
 
-// takeFinishToken takes the token standard input gives, or says why not.
+// takeFinishToken takes the token standard input gives, or says why not. The
+// token file is judged first, so that a run with no usable token never waits
+// on standard input; only then one line is read from it, whose end may be the
+// end of the input (the caller sends the token and a newline).
 func takeFinishToken() string {
-	given := ""
-	if stdinNow() == stdinReads {
-		b, _ := io.ReadAll(io.LimitReader(os.Stdin, 256))
-		given = strings.TrimSpace(string(b))
-	}
 	text, age, err := readFinishToken()
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -701,7 +713,13 @@ func takeFinishToken() string {
 	case age > finishTokenWait:
 		removeFinishToken(text)
 		return "the token left is older than ten minutes, and is removed"
-	case given == "" || subtle.ConstantTimeCompare([]byte(given), []byte(text)) != 1:
+	}
+	given := ""
+	if stdinNow() == stdinReads {
+		line, _ := bufio.NewReaderSize(io.LimitReader(os.Stdin, 256), 256).ReadString('\n')
+		given = strings.TrimSpace(line)
+	}
+	if given == "" || subtle.ConstantTimeCompare([]byte(given), []byte(text)) != 1 {
 		return "standard input does not give the token"
 	}
 	if err := os.Remove(finishTokenPath()); err != nil {
@@ -814,21 +832,36 @@ func claudeSetupState() (s claudeHolds) {
 	if d == "" || !isDir(d) {
 		return claudeUnknown
 	}
-	if b, err := os.ReadFile(filepath.Join(d, "settings.json")); err == nil {
+	f := filepath.Join(d, "settings.json")
+	var b []byte
+	err := settingsNotFile(f) // a link to a pipe or a device is not opened: it would wait for ever
+	if err == nil {
+		b, err = os.ReadFile(f)
+	}
+	if err == nil {
 		r := sharedRules()
 		all := append(append(append([]string(nil), r.Allow...), r.Ask...), r.Deny...)
 		if _, there, err := editPermissionEntries(b, permissionRules{all, all, all}, true); err == nil && len(there) > 0 {
 			return claudeEntries
 		}
 	}
+	if hasWrittenSkill(d) {
+		return claudeSkillsOnly
+	}
+	return claudeNeither
+}
+
+// hasWrittenSkill says whether Claude Code's folder d holds a skill folder
+// topictree wrote.
+func hasWrittenSkill(d string) bool {
 	root := filepath.Join(d, "skills")
 	ents, _ := os.ReadDir(root)
 	for _, e := range ents {
 		if dir := filepath.Join(root, e.Name()); isDir(dir) && writtenByTopicTree(filepath.Join(dir, "VERSION")) {
-			return claudeSkillsOnly
+			return true
 		}
 	}
-	return claudeNeither
+	return false
 }
 
 // setupClaudeArgs is the setup claude that keeps what Claude Code holds:
@@ -915,21 +948,16 @@ func upgradeManualSteps() string {
 	if l := setupClaudeLine(claudeSetupState()); l != "" {
 		lines = append(lines, "  "+l)
 	}
-	var stores []string
-	func() {
-		defer func() {
-			if recover() != nil {
-				stores = []string{"  topictree init --store <name> --host <name>, for each store this machine saves"}
-			}
-		}()
+	if _, err := userconf.LoadStrict(); err != nil {
+		lines = append(lines, "  topictree init --store <name> --host <name>, for each store this machine saves")
+	} else {
 		saved, _ := registry()
 		for _, s := range saved {
 			if isStoreFolder(s.dir) {
-				stores = append(stores, "  "+initStoreLine(s))
+				lines = append(lines, "  "+initStoreLine(s))
 			}
 		}
-	}()
-	lines = append(lines, stores...)
+	}
 	lines = append(lines, "Should the new program not run, the installer puts a release in place: "+installerCmd)
 	return strings.Join(lines, "\n")
 }
@@ -1089,7 +1117,7 @@ func rollbackInitLine(s storeEntry, stores int) string {
 		host = "<name>"
 	}
 	if s.name == "main" && stores == 1 {
-		return "topictree init --dir " + s.dir + " --host " + host
+		return "topictree init --dir " + shellWords([]string{s.dir}) + " --host " + host
 	}
 	return "topictree init --store " + s.name + " --host " + host
 }
@@ -1220,21 +1248,16 @@ func rollbackManualSteps(to string, state claudeHolds) string {
 	if l := setupClaudeLine(state); l != "" {
 		lines = append(lines, "  "+l)
 	}
-	var stores []string
-	func() {
-		defer func() {
-			if recover() != nil {
-				stores = []string{"  for each store this machine saves: topictree init --store <name> --host <name>, or topictree init --dir <folder> --host <name> when store main is the only store"}
-			}
-		}()
+	if _, err := userconf.LoadStrict(); err != nil {
+		lines = append(lines, "  for each store this machine saves: topictree init --store <name> --host <name>, or topictree init --dir <folder> --host <name> when store main is the only store")
+	} else {
 		saved, _ := registry()
 		for _, s := range saved {
 			if isStoreFolder(s.dir) {
-				stores = append(stores, "  "+rollbackInitLine(s, len(saved)))
+				lines = append(lines, "  "+rollbackInitLine(s, len(saved)))
 			}
 		}
-	}()
-	lines = append(lines, stores...)
+	}
 	lines = append(lines, "Should topictree "+to+" not run, the installer puts that release in place: "+installerCmd+" -s -- --version v"+to)
 	return strings.Join(lines, "\n")
 }

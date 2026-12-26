@@ -129,23 +129,28 @@ func (s *State) pagesNote(w io.Writer) {
 }
 
 func (s *State) pagesNoteLine() string {
-	note, _ := s.readPagesNote()
+	note, _ := s.readPagesNote(nil)
 	return note
 }
 
-func (s *State) readPagesNote() (string, error) {
+// readPagesNote words the pages edited but not checked in, leaving out those
+// in left (paths from the store folder).
+func (s *State) readPagesNote(left map[string]bool) (string, error) {
 	paths, pages, err := s.readPagesEdited()
 	if err != nil {
 		return "", err
 	}
 	var names []string
 	for _, p := range paths {
+		if left[p] {
+			continue
+		}
 		names = append(names, strings.TrimSuffix(strings.TrimPrefix(p, pages), ".md"))
 	}
 	if len(names) == 0 {
 		return "", nil
 	}
-	return fmt.Sprintf(storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told)."), escapeDisplayWithTabs(strings.Join(names, " ")), escapeDisplayWithTabs(pages)), nil
+	return fmt.Sprintf(storeCmds("Pages edited but not checked in: %s (an edit of yours is checked in with topictree checkin %s<topic>.md --why '<one line>'; one that is not yours is left, and the user told)."), escapeDisplayWithTabs(strings.Join(names, " ")), escapeDisplayWithTabs(quotedFolder(pages))), nil
 }
 
 // pagesEdited gives the pages edited but not checked in, as paths from the
@@ -364,7 +369,7 @@ func (s *State) setup() {
 			die("%s is a batch's scratch worktree, which takes only the writes its batch runs there. Nothing written.", s.copy)
 		}
 	} else if cur != s.branch {
-		die("this store folder is on '%s', but topictree works only on its configured branch '%s'. Other branch work belongs in a separate clone; to come back: git -C %s switch %s", cur, s.branch, s.copy, s.branch)
+		die("this store folder is on '%s', but topictree works only on its configured branch '%s'. Other branch work belongs in a separate clone; to come back: git -C %s switch %s", cur, s.branch, shellWords([]string{s.copy}), s.branch)
 	}
 	s.ready = true
 }
@@ -497,6 +502,28 @@ func (s *State) readStatusJournal() (journal, bool, error) {
 
 func inHEAD(path string) bool { return gitOK("cat-file", "-e", "HEAD:"+path) }
 
+// diskIsHEAD says whether the file on disk is what HEAD holds, by the hash git
+// would give it on a commit (line-ending conversion included) against HEAD's
+// blob; a file HEAD lacks, or a hash git cannot give, is not. Status alone does
+// not tell: it can hide an edit to a path whose index entry carries the flag
+// skip-worktree or assume-unchanged, and a move that then fails would put
+// HEAD's version back over the edit. The bytes as they are count too: git leaves
+// CRLF alone in a blob that holds it, under a text attribute, where status is
+// clean and the hash with conversions differs; bytes equal to HEAD's cannot be
+// lost.
+func diskIsHEAD(path string) bool {
+	in := headName(path)
+	if in == "-" {
+		return false
+	}
+	for _, args := range [][]string{{"hash-object", "--", path}, {"hash-object", "--no-filters", "--", path}} {
+		if h, err := git(args...); err == nil && h == in {
+			return true
+		}
+	}
+	return false
+}
+
 // inIndex: does the index hold an entry at this path? A generated write's new
 // file must be in neither HEAD, the index nor the working tree.
 func inIndex(path string) bool {
@@ -591,11 +618,11 @@ func (s *State) alertLeak(l leak, rev string) {
 		case hs.inRecords(l.path) && words:
 			text += "It stands in a decision's Words, which no repair changes: only taking it out of the history removes it, which is the user's decision." + leakProcedure
 		case hs.inRecords(l.path):
-			text += "Take the line out with topictree repair " + l.path + ", the whole corrected file on stdin (a proposal the user confirms). " + leakHistory
+			text += "Take the line out with topictree repair " + shellWords([]string{l.path}) + ", the whole corrected file on stdin (a proposal the user confirms). " + leakHistory
 		case hs.Pages != "" && strings.HasPrefix(l.path, hs.Pages) && strings.HasSuffix(l.path, ".md") && slugOK(slug):
-			text += "Take the line out by editing the page and checking it in: " + done + " " + l.path + " --why '<one line>'. " + leakHistory
+			text += "Take the line out by editing the page and checking it in: " + done + " " + shellWords([]string{l.path}) + " --why '<one line>'. " + leakHistory
 		case !hs.listPath(l.path):
-			text += "Take the line out by editing the file and checking it in: " + done + " " + l.path + " (by the path's route that is committed, kept as a proposal for the user, or put on a pull-request branch). " + leakHistory
+			text += "Take the line out by editing the file and checking it in: " + done + " " + shellWords([]string{l.path}) + " (by the path's route that is committed, kept as a proposal for the user, or put on a pull-request branch). " + leakHistory
 		default:
 			text += "Take the line out in a worktree (topictree worktree add <name>), for a pull request the user merges, or leave it to the user's own edit. " + leakHistory
 		}
@@ -1123,4 +1150,14 @@ func waitWord(n int) string {
 		return "1 proposal waits"
 	}
 	return fmt.Sprintf("%d proposals wait", n)
+}
+
+// quotedFolder is a folder name as a shell reads it before more is written
+// against it (`<folder><name>.md`); a folder that needs no quotes, and none at
+// all, stay as they are.
+func quotedFolder(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	return shellWords([]string{dir})
 }
