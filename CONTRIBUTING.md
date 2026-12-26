@@ -25,7 +25,7 @@ Use the table in [What a change updates](docs/development.md#what-a-change-updat
 
 ### Documents
 
-- **English is correct; the Traditional Chinese file follows it.** `README`, `docs/guide`, `docs/how-to`, `docs/development`, `template/README` and this file each have a `.zh-TW.md` beside them. A change to one is made to the other in the same pull request, at the same place, with the same commands, options and paths. If you cannot write Chinese, change the English file and say so in the pull request; the owner completes the translation before merging.
+- **English is correct; the Traditional Chinese file follows it.** `README`, `docs/guide`, `docs/how-to`, `docs/development`, `template/README`, `template/docs/topictree-format` and this file each have a `.zh-TW.md` beside them. A change to one is made to the other in the same pull request, at the same place, with the same commands, options and paths. If you cannot write Chinese, change the English file and say so in the pull request; the owner completes the translation before merging.
 - **Published documents describe the current state.** No "new in", no history, no plans. The README names no version.
 - **Names.** "TopicTree" is the product, `topictree` the command; commands, options, keys and paths stay in code format, untranslated.
 - `TestHelpComplete` and `TestDocsNameKnownCommands` check only part of the help and the documents; review subcommands and options yourself, including examples in both contributor guides and the PR template (what they cover is in [docs/development.md](docs/development.md#testing)).

@@ -24,7 +24,7 @@ It sorts what you decide, what is still to do and what you have learned by topic
   📦 <a href="https://github.com/KitSprout/topictree/releases/latest">Download</a> ·
   📖 <a href="docs/guide.md">Guide</a> ·
   🧭 <a href="docs/how-to.md">How-to</a> ·
-  🗂️ <a href="template/README.md">Data format</a> ·
+  🗂️ <a href="template/docs/topictree-format.md">Data format</a> ·
   🛠️ <a href="docs/development.md">Development</a>
 </p>
 
@@ -36,7 +36,7 @@ It sorts what you decide, what is still to do and what you have learned by topic
 
 ## Highlights
 
-- **Your files, your repository.** Notes, decisions, tasks and topic pages are plain Markdown in a git repository you host; git and a text editor are enough to read it ([the format](template/README.md)).
+- **Your files, your repository.** Notes, decisions, tasks and topic pages are plain Markdown in a git repository you host; git and a text editor are enough to read it ([the format](template/docs/topictree-format.md)).
 - **Every write is checked.** Before a commit, TopicTree checks it against the store's format and rules and refuses keys, tokens and passwords (and personal data, where the store turns that on); a refused write commits nothing. The store's git hooks hold hand-made commits to the same checks.
 - **You confirm what matters.** A new top-level value of the topic tree, any change of a list or of the settings and, by default, a delete, rename or move wait as a proposal until you confirm it.
 - **One store, many machines.** Each write is committed and pushed at once. Writes from two machines are combined without rewriting a pushed commit or forcing a push; a real conflict stops and waits, it is never guessed.
@@ -95,11 +95,11 @@ On macOS, check the file with `shasum -a 256 <file>`; on Windows, with `certutil
 
 ## Quick start
 
-**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder (it is in a clone of this repository and in the "Source code" archive GitHub attaches to each Release; the installer does not put it on your machine): the store's README and its translation, which describe the format, the procedures they link to, and `.gitattributes`. The one `git commit` below is yours: if `git config user.name` or `git config user.email` prints nothing on this machine, set an identity first (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`, with your own values).
+**1. The store's repository.** Create a repository on GitHub, GitLab or any git host and commit to it the files in this repository's [`template/`](template/) folder (it is in a clone of this repository and in the "Source code" archive GitHub attaches to each Release; the installer does not put it on your machine): a short README for you to fill in and its translation, TopicTree's description of the format and its procedures in `docs/`, and `.gitattributes`. The one `git commit` below is yours: if `git config user.name` or `git config user.email` prints nothing on this machine, set an identity first (`git config --global user.name 'Your Name'` and `git config --global user.email you@example.com`, with your own values).
 
 ```
 git clone git@github.com:you/notes.git /tmp/notes-seed
-cp -R <this repository>/template/. /tmp/notes-seed/      # the store README and its translation, the linked procedures, and .gitattributes
+cp -R <this repository>/template/. /tmp/notes-seed/      # the README to fill in, the format and procedures in docs/, and .gitattributes
 git -C /tmp/notes-seed add -A
 git -C /tmp/notes-seed commit -m 'The store format files'
 git -C /tmp/notes-seed push
@@ -136,7 +136,7 @@ topictree now ups      # decisions in force, open tasks and the topic's page
 topictree log ups      # the topic's notes and task entries
 ```
 
-`topictree status` shows what waits. `topictree help` groups the built-in commands and summarizes the selected store's user-defined commands; `topictree help <command>` shows full forms, options and examples, and `topictree help options` general options and environment variables. The [how-to](docs/how-to.md) has recipes for the next jobs. The [guide](docs/guide.md) covers exit codes, task states, topic pages, confirmations, sync and conflicts, and the checks. The [data format](template/README.md) covers every kind of record.
+`topictree status` shows what waits. `topictree help` groups the built-in commands and summarizes the selected store's user-defined commands; `topictree help <command>` shows full forms, options and examples, and `topictree help options` general options and environment variables. The [how-to](docs/how-to.md) has recipes for the next jobs. The [guide](docs/guide.md) covers exit codes, task states, topic pages, confirmations, sync and conflicts, and the checks. The [data format](template/docs/topictree-format.md) covers every kind of record.
 
 ## With Claude Code
 
@@ -152,7 +152,7 @@ It installs personal skills and adds TopicTree's permission entries to Claude Co
 
 - [Guide](docs/guide.md): setting up a machine, every command, tasks, confirmations, sync, checks, and what TopicTree guarantees.
 - [How-to](docs/how-to.md): short recipes for the common jobs: starting a store, adding a machine, working with an assistant, confirming a proposal, upgrading, recovering after a stop and tidying the topics.
-- [Data format](template/README.md): the store's layout, its records (decisions, notes and the rest) and how to read or write a store by hand. Each store keeps a copy (Quick start, step 1).
+- [Data format](template/docs/topictree-format.md): the store's layout, its records (decisions, notes and the rest) and how to read or write a store by hand. Each store keeps a copy (Quick start, step 1).
 - [Development](docs/development.md): building, testing and releasing.
 - [Contributing](CONTRIBUTING.md): how to propose a change and the checks before a pull request.
 - [Security](SECURITY.md): which versions get fixes and how to report a vulnerability privately.

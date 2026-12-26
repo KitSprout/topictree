@@ -8,7 +8,7 @@
 
 每台機器需要 git 2.38 以上、一個 POSIX shell（Windows 上用 Git for Windows 附的 Git Bash），以及一個能讓非互動式的 `git push` 推到資料 repo 的憑證。TopicTree 自己的 git 會捨棄那些把它導向別的 repo、設定或程式的變數（如 `GIT_DIR`、`GIT_CONFIG_GLOBAL`、`GIT_SSH_COMMAND`、`GIT_ASKPASS`、`SSH_ASKPASS`）、會削弱或洩漏其網路呼叫的變數（`GIT_SSL_NO_VERIFY`、`GIT_CURL_VERBOSE`、`GIT_TRACE` 系列），以及 Git for Windows 的 `GIT_REDIRECT` 系列變數，會從 `GIT_ALLOW_PROTOCOL` 中移除 `ext`（限制 git 的清單其餘部分保留），也從不執行 `core.fsmonitor` 程式，這樣任何 session 都無法透過 git 自己的變數把它導向別的設定或程式：憑證必須來自資料庫資料夾自己的金鑰（步驟 3）、資料庫資料夾自己的 git 設定，或使用者或系統的 git 設定檔。它一律顯示未追蹤的檔案（新的資料夾只列一行），不論使用者的 `status.showUntrackedFiles` 為何，`topictree git` 也一樣。它照單全收 `HOME` 與 `XDG_CONFIG_HOME`（使用者 git 設定檔的所在；改動它們的 session 可以決定 git 讀哪個使用者設定檔）以及環境中的 TLS 與 proxy 設定（`GIT_SSL_CAINFO`、`SSL_CERT_FILE` 等 CA 檔，與 `HTTPS_PROXY`）。
 
-**新的資料庫。** 在還沒有 `topictree.yaml` 的 repo 裡，加上 `--owner` 執行 `init`，它會加入寫有 `format: 3` 的 `topictree.yaml`，以及四個起始的 `paths` 項目：`records/`、`pages/`（主題頁）、`lists/` 和 `tasks/`（資料夾本身要等放入第一個檔案時才會出現），並 push。在全新的空資料 repo 上，分支還沒有任何 commit，這就是分支的第一個 commit。程式 repo 的 `template/` 資料夾包含資料庫自己的 README 和它的繁體中文翻譯、README 連結的程序和 `.gitattributes`。由使用者在 `init` 之前或之後 commit 這些檔案。主題樹還沒有任何值：第一次使用 `--topic` 之前，用 `topictree value add area <value>` 加入最上層的值（`area` 是新資料庫的最上層；一行定義從 stdin 傳入），由使用者確認。
+**新的資料庫。** 在還沒有 `topictree.yaml` 的 repo 裡，加上 `--owner` 執行 `init`，它會加入寫有 `format: 3` 的 `topictree.yaml`，以及四個起始的 `paths` 項目：`records/`、`pages/`（主題頁）、`lists/` 和 `tasks/`（資料夾本身要等放入第一個檔案時才會出現），並 push。在全新的空資料 repo 上，分支還沒有任何 commit，這就是分支的第一個 commit。程式 repo 的 `template/` 資料夾包含一份簡短、由資料庫擁有者填寫的 README 和它的繁體中文翻譯，`docs/` 裡 TopicTree 的格式說明和維護程序，以及 `.gitattributes`。由使用者在 `init` 之前或之後 commit 這些檔案。此後 README 屬於擁有者；TopicTree 有新版說明時，只替換 `docs/` 裡的這些檔案。主題樹還沒有任何值：第一次使用 `--topic` 之前，用 `topictree value add area <value>` 加入最上層的值（`area` 是新資料庫的最上層；一行定義從 stdin 傳入），由使用者確認。
 
 **設定無法使用時。** 設定無法使用時（沒有 `format: 3`、沒有 `topictree.yaml`，或沒有 owners），仍可執行的有：`status` 和 `check`，它們會指出問題所在；`help` 和 `version`；`setup claude`；安全模式下的 `sync`，它只以快轉納入遠端，並 push 已經做好的 commit；以及修復用的 `topictree checkin topictree.yaml`，由使用者確認。`identity`、`scan`、`worktree`、`sync off` 和 `sync on`，以及只讀取的 `topictree git` 指令也可以執行。其他指令都會用一行訊息拒絕。在設定可以使用之前，hook 會拒絕助手的 commit 和它的 push；使用者自己的 commit 會通過，但附上警告。設定不是有效的 YAML 時，只有寫入的指令會停下。
 
@@ -163,7 +163,7 @@ run: [claude]       # 程式與固定放在前面的參數
 - 最上層資料夾的 `topictree.yaml`：資料庫的設定（`format: 3`、擁有者、時區、內文語言、這個資料庫的用途、主題樹、欄位、頁面種類、狀態、路徑、同步模式、主機）。`topictree settings` 印出資料庫宣告的內容，以及每個資料夾的規則從哪裡來。
 - 什麼該放進資料庫、什麼不該放，由資料庫自己說明：寫在設定的 `about` 底下幾行，`topictree settings` 會最先印出。topictree 內建給助手的文字對每個資料庫都相同，不提任何資料庫的內容。
 - **依種類區分的資料夾。** `paths` 底下的每一項為一個資料夾指定種類、寫入模式和路由。內建的種類：
-  - `record`：決定、筆記、修正、重新歸檔、主題紀錄和頁面的 check-in，每筆一個檔，依日期歸檔，只能新增：後來的紀錄修正先前的紀錄。決定的內文最後要有 `## Words`（使用者的原話）、`## Premises` 和 `## Overrides`（`topictree help add decision` 顯示寫法；規則見[資料格式](../template/README.zh-TW.md)）；
+  - `record`：決定、筆記、修正、重新歸檔、主題紀錄和頁面的 check-in，每筆一個檔，依日期歸檔，只能新增：後來的紀錄修正先前的紀錄。決定的內文最後要有 `## Words`（使用者的原話）、`## Premises` 和 `## Overrides`（`topictree help add decision` 顯示寫法；規則見[資料格式](../template/docs/topictree-format.zh-TW.md)）；
   - `page`：主題頁，每個主題最多一個，只記錄現在的狀況；
   - `list`：主題樹的封閉值，以及每個清單欄位的值，各一個 Markdown 檔（`owner.md` 放任務可以等待的人）；
   - `task`：任務頁，每頁有一個狀態、條目和核取方塊（見下面的「任務」）；
@@ -174,7 +174,7 @@ run: [claude]       # 程式與固定放在前面的參數
 - `topictree settings` 的 **Folders** 表格列出各資料夾實際採用的種類、寫入模式和路由，並標明沿用的上層規則或 `default_route`。`record` 種類的預設寫入模式是 `add-only`，其他種類則是 `edit`。沒有設定資料夾路由或 `default_route` 時，通常採用 `main`。清單檔的變更採用 `ask` 或更嚴格的路由。未設定路由的排除路徑會拒絕寫入。
 - 沒有任何一項涵蓋到的東西（README、文件）都屬於資料庫自己：TopicTree 不檢查它們的內容，只依路徑接受，套用下面的路由。
 
-[資料庫的 README](../template/README.zh-TW.md) 完整說明格式和手動讀寫資料的方法。TopicTree 的外洩警示會指向這份 README 的 Procedures 一節。那一節連結到使用 git 維護的程序，包括如何從歷史中移除外洩資料，以及如何在分支改寫後重設資料庫資料夾。
+[格式說明](../template/docs/topictree-format.zh-TW.md)在資料庫裡是 `docs/topictree-format.zh-TW.md`，完整說明格式和手動讀寫資料的方法；[資料庫的 README](../template/README.zh-TW.md) 會連結到它。TopicTree 的外洩警示會指向這份 README 的 Procedures 一節。那一節連結到使用 git 維護的程序，包括如何從歷史中移除外洩資料，以及如何在分支改寫後重設資料庫資料夾。
 
 ## 指令
 

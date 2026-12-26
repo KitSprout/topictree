@@ -25,7 +25,7 @@
 
 ### 文件
 
-- **以英文為準，繁體中文跟著英文。** `README`、`docs/guide`、`docs/how-to`、`docs/development`、`template/README` 和本文件旁邊都有 `.zh-TW.md`。改其中一個時，同一個 pull request 也要在同樣的位置改另一個，指令、選項和路徑都一致。不會寫中文的話，改英文檔並在 pull request 裡註明，由擁有者在合併前補上翻譯。
+- **以英文為準，繁體中文跟著英文。** `README`、`docs/guide`、`docs/how-to`、`docs/development`、`template/README`、`template/docs/topictree-format` 和本文件旁邊都有 `.zh-TW.md`。改其中一個時，同一個 pull request 也要在同樣的位置改另一個，指令、選項和路徑都一致。不會寫中文的話，改英文檔並在 pull request 裡註明，由擁有者在合併前補上翻譯。
 - **公開文件只描述目前的狀態。** 不寫「新增於」、不寫歷史、不寫計畫。README 不寫版本號。
 - **名稱。** 「TopicTree」是產品名，`topictree` 是指令；指令、選項、鍵和路徑用程式碼格式，不翻譯。
 - `TestHelpComplete` 與 `TestDocsNameKnownCommands` 只檢查說明和文件的一部分；請自行檢查子指令和選項，包括兩份貢獻指南及 PR 範本中的範例（它們檢查的範圍見 [docs/development.zh-TW.md](docs/development.zh-TW.md#測試)）。

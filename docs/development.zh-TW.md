@@ -10,7 +10,7 @@
   - `assistant/core/`：skill 的機制部分（`SKILL.md`、`folder.md`、`stops.md`）、描述的觸發句（`description.md` 第一行），以及每個資料庫共通的規則（`rules.md` 裡 `- ` 開頭的各行；`topictree settings` 會印出，`setup claude` 會列在 skill 本文裡）。
   - `assistant/templates/`：政策範本（`decisions.md`、`notes-tasks.md`、`topics.md`、`topic-pages.md`），各以 `when:` 那一行開頭；以及 `description.md`，skill 描述中的政策觸發句，用於沒有自己 `description.md` 的資料庫。資料庫可以把範本複製到自己的 `skills/` 資料夾（`topictree skill copy`）；`topictree setup claude` 會把核心、資料庫的政策檔和它自己的檔案組成要安裝的 skill。
 - `tests/`：測試用的啟動程式（`bin/topictree`，執行 repo 的 `bin/` 裡這台機器用的執行檔）、案例測試（`cases.sh`，每個案例在 `cases/` 底下一個資料夾，共用的範例資料庫在 `stores/`，情境案例的輔助函式在 `scenario-lib.sh`，`after` 腳本的在 `after-lib.sh`，兩者共用的 `wait_for` 在 `wait-for.sh`；情境案例 `tt71-install-sh` 和 `tt72-site-build` 測試 `install.sh` 並建置產品頁）、案例測試主腳本的自我檢查（`cases-selftest.sh`）、某個情境案例和單元測試共用的拒收規則樣本，以及 skill 觸發評估（`skill-eval/`，手動執行，不在 CI 中）。
-- `template/`：資料 repo 的起始檔案（母本）：`.gitattributes`、`README.md`（格式說明，以及如何手動讀寫資料庫）和它的翻譯 `README.zh-TW.md`，以及資料庫 README 的 Procedures 一節所連結的維護程序。資料 repo 會保留一份副本，讓它在沒有 TopicTree 時仍然看得懂；發布的版本若改了 `template/`，就到資料 repo 開一個 pull request 更新那份副本。資料庫的 `topictree.yaml` 由 `topictree init` 寫入。
+- `template/`：資料 repo 的起始檔案（母本）：`.gitattributes`；`README.md` 和它的翻譯 `README.zh-TW.md`，由資料庫擁有者填寫的簡短頁面；以及 `docs/` 裡 TopicTree 自己的說明：`topictree-format.md`（格式說明，以及如何手動讀寫資料庫）和它的翻譯 `topictree-format.zh-TW.md`，還有維護程序 `procedures.md`。資料 repo 會保留一份 TopicTree 的說明，讓它在沒有 TopicTree 時仍然看得懂。有新版說明時，整份替換這些檔案，絕不替換屬於擁有者的 README。README 裡「Format」底下的標題和「Procedures」一節要保留，因為程式和 skill 的訊息會請人到資料庫的 README 看「Writing by hand」、「Commit messages」、「Where a machine's TopicTree folder goes」和「Procedures」。資料庫的 `topictree.yaml` 由 `topictree init` 寫入。
 - `.github/workflows/release.yml`：發布 Release 時，從它的標籤建置五個執行檔，把它們和 `SHA256SUMS` 附到 Release 上。
 - `.github/workflows/pages.yml` 從 Release 標籤中的 `site/` 建置英文和繁體中文產品頁，並和同一標籤的 `install.sh` 一起發布到 GitHub Pages。
 - `.github/release-notes-template.md`：每個 Release 的說明起始用的範本（見發布，Release 說明）。
@@ -21,7 +21,7 @@
 - `docs/`：給使用 TopicTree 的人看的使用指南（`guide.md`）、它的簡短做法（`how-to.md`）和本文件。
 - `CONTRIBUTING.md`：如何提出變更。
 - `SECURITY.md`：支援的版本，以及如何私下回報安全漏洞（只有英文版；GitHub 讀的是根目錄的檔案）。
-- 翻譯：與根目錄 `README.md` 並列的 `README.zh-TW.md`、與 `CONTRIBUTING.md` 並列的 `CONTRIBUTING.zh-TW.md`、與 `guide.md` 並列的 `guide.zh-TW.md`、與 `how-to.md` 並列的 `how-to.zh-TW.md`、與 `template/README.md` 並列的 `template/README.zh-TW.md`，以及與本文件並列的 `development.zh-TW.md`。
+- 翻譯：與根目錄 `README.md` 並列的 `README.zh-TW.md`、與 `CONTRIBUTING.md` 並列的 `CONTRIBUTING.zh-TW.md`、與 `guide.md` 並列的 `guide.zh-TW.md`、與 `how-to.md` 並列的 `how-to.zh-TW.md`、`template/` 裡與 `README.md` 並列的 `README.zh-TW.md`、`template/docs/` 裡與 `topictree-format.md` 並列的 `topictree-format.zh-TW.md`，以及與本文件並列的 `development.zh-TW.md`。
 
 ## 分支
 
@@ -40,13 +40,13 @@
 | 指令、選項或訊息 | 更新 `go/help.go` 中受影響的說明和案例輸出。skill 依賴的標記（`go/contract_test.go` 中的表格）要和它在表格中的那一列及 skill 檔案在同一個 commit 中修改。CLI 有變更時，在兩份使用指南、根目錄的兩份 README、`template/`、`go/assistant/`、兩份貢獻指南和 `.github/pull_request_template.md` 搜尋舊寫法。若 `TestHelpForms` 有檢查變更的寫法，也要更新。 |
 | 原始碼檔案或程式介面 | 將新增的正式 Go 原始碼檔案（頂層或 `go/internal/` 下）登錄到 `go/surface_test.go` 的 `formatTwoFiles`。收錄的文字、匯入項目、設定鍵或預設值，或問題的屬性有變時，重新產生 `go/testdata/surface.txt` 並檢查差異。 |
 | 問題代碼 | 更新 `go/problems.go` 及適用的測試，包括設定（`TestSettingsProblems`）、清單（`TestListProblems`）、頁面（`TestPageProblems`）或紀錄（`TestRecordProblems` 及適用時的 `TestRepairRouteSentences`）。代碼、措辭或阻擋寫入的行為有變時，更新介面清單。 |
-| 拒收規則（`go/patterns.txt`） | 在 `tests/patterns-samples.txt` 加入應拒收和相近但應放行的範例（`TestPatternSamples`、`TestScanSpans` 和 `tests/cases/tt13-format-bump-gate-fixes` 的 S17 檢查）。重新命名標籤時，決定如何處理既有 `refuse.allow` 設定和決策的 `allow` 值，分別用舊值測試，並在 `template/README.md` 和 Release 說明記載任何遷移步驟。 |
+| 拒收規則（`go/patterns.txt`） | 在 `tests/patterns-samples.txt` 加入應拒收和相近但應放行的範例（`TestPatternSamples`、`TestScanSpans` 和 `tests/cases/tt13-format-bump-gate-fixes` 的 S17 檢查）。重新命名標籤時，決定如何處理既有 `refuse.allow` 設定和決策的 `allow` 值，分別用舊值測試，並在 `template/docs/topictree-format.md` 和 Release 說明記載任何遷移步驟。 |
 | 使用者看到或要做的事 | 更新 `docs/guide.md` 和 `docs/guide.zh-TW.md`。安裝或初次使用有變時，也更新 `README.md` 和 `README.zh-TW.md`；某個操作範例的步驟有變時，也更新 `docs/how-to.md` 和 `docs/how-to.zh-TW.md`。 |
-| 資料庫設定、預設值或檔案格式 | 更新 `template/README.md` 和 `template/README.zh-TW.md` 的資料庫參考說明。 |
+| 資料庫設定、預設值或檔案格式 | 更新 `template/docs/topictree-format.md` 和 `template/docs/topictree-format.zh-TW.md` 的資料庫參考說明。 |
 | 警示或復原程序 | 視情況更新 `template/docs/procedures.md`，並檢查 `go/copy.go`、`go/assistant/core/` 和兩份使用指南中的相關指引。 |
 | skill（`go/assistant/`） | 助手在多數工作階段都需要的內容放在 `SKILL.md`；其餘放在 `SKILL.md` 指名的參考檔。要看安裝後的結果，請把 `HOME`、`XDG_CONFIG_HOME` 和 `CLAUDE_CONFIG_DIR` 設成已經存在的暫存資料夾，不要用自己的，在那裡用 `topictree init --dir <資料夾> --host <名稱> --remote <自己的空 bare repo> --branch main --owner <e-mail>` 建立一個資料庫（設定需要它），再執行 `topictree setup claude`。新增或重新命名隨程式提供的檔案時，更新適用的清單（`go/skills.go` 中的 `templates` 或 `addCore`）、安裝後的連結和測試資料。每個 core 和範本檔案都須小於 12,300 位元組（`TestSkillFileBudgets`），且每個政策範本都要保留 `when:` 那一行。確認組合後的 `description` 和 `when_to_use` 合計不超過 1,024 個字元（`<` 和 `>` 依 `&lt;`、`&gt;` 計算），並記下範本變更，供 Release 說明使用。描述的觸發句有變更時，執行 skill 觸發評估（見「測試」）。 |
 | Claude 權限項目 | `topictree setup claude` 會補上缺少的項目並保留既有項目。新增時，請使用者執行該指令。移除或替換時，在 Release 說明中列出 `settings.json` 裡要清理的確切清單和項目，並在舊項目仍存在的情況下測試升級步驟。 |
-| `template/` | 在 Release 說明中記載變更，並在發布後開 pull request 更新各資料 repo 的副本。 |
+| `template/` | `template/docs/` 裡有變更的檔案，把開頭幾行的版本改成它隨附的版本（兩種語言都要改）。在 Release 說明中記載變更。 |
 | `install.sh` | 更新 `tests/cases/tt71-install-sh` 的安裝檢查並以 `TSH=dash sh tests/cases.sh tt71-install-sh` 執行。視需要更新根目錄兩份 README 的安裝段落。 |
 | 產品頁（`site/`）或程式輸出 | 修改產品頁時，同步更新 `site/content.json` 和 `site/content.zh-TW.json`。確認每句話仍符合程式的行為，再建置頁面並打開兩個語言的版本（見 `site/README.md`）。 |
 | repo 的建置、測試或發布方式 | 更新 `docs/development.md` 和 `docs/development.zh-TW.md`。檢查項目有變時，也更新 `CONTRIBUTING.md` 和 `CONTRIBUTING.zh-TW.md`。 |
@@ -133,7 +133,7 @@ Release 的說明就是它在 GitHub 上的內文，用英文撰寫。每個 Rel
 **Upgrading。** 一律要有。`### Before` 排第一，指名哪些 Release 的升級步驟也適用於從更舊版本升級的人，並以「Upgrade every machine that writes to the store.」結尾。`### Claude Code and templates` 一律要有，且每次都要說明：
 - 新增了哪些權限項目，以及 `topictree setup claude` 會加入它們；移除或替換了哪些，並指名要清理的 `settings.json` 清單和項目；或沒有變更；
 - skill 有沒有變更，以及對有複製範本的資料庫，用 `topictree skill diff <template>` 檢查它們；
-- `template/` 有沒有變更、變了什麼，以及要把它複製到每個資料 repo。
+- `template/docs/` 有沒有變更、變了什麼，以及要在每個資料 repo 替換這些檔案；資料庫的 README 屬於擁有者，不替換。
 
 給腳本的步驟以連結列出與腳本有關的 Breaking 項目。`### Going back` 說明如何回到前一個版本，以及 `topictree upgrade --version` 能回到的最舊版本。
 
@@ -145,6 +145,6 @@ Release 的說明就是它在 GitHub 上的內文，用英文撰寫。每個 Rel
 
 ## 慣例
 
-- **翻譯。** 根目錄的 `README.md`、`CONTRIBUTING.md`、`docs/guide.md`、`docs/how-to.md`、`template/README.md` 和本文件，旁邊各有一份繁體中文翻譯（`.zh-TW.md`）；兩者不一致時以英文版為準。修改任一份時，在同一個 pull request 裡同步修改另一份。
+- **翻譯。** 根目錄的 `README.md`、`CONTRIBUTING.md`、`docs/guide.md`、`docs/how-to.md`、`template/README.md`、`template/docs/topictree-format.md` 和本文件，旁邊各有一份繁體中文翻譯（`.zh-TW.md`）；兩者不一致時以英文版為準。修改任一份時，在同一個 pull request 裡同步修改另一份。
 - **公開文件**只描述目前的狀態，不寫歷史或計畫；README 不寫版本號。「TopicTree」是產品名，`topictree` 是指令。
 - **每次 push 前：** 做 [CONTRIBUTING.zh-TW.md](../CONTRIBUTING.zh-TW.md#隱私與安全) 裡的隱私檢查。拒收規則守護的是資料庫的資料，不是這個 repo。
