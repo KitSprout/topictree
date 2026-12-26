@@ -2,7 +2,7 @@
 
 **English** | [繁體中文](topictree-format.zh-TW.md)
 
-TopicTree's text for store format 3, as of TopicTree 0.15.0. A newer text replaces the whole file; what this store does differently stands in its README.
+TopicTree's text for store format 3, as of TopicTree 0.15.1. A newer text replaces the whole file; what this store does differently stands in its README.
 
 This repository is a TopicTree store, in format 3: the user's decisions, notes, tasks and pages, shared by every machine that keeps a copy of it. On each machine that uses it, the store folder is that machine's TopicTree folder, and `topictree` reads and writes it, checking every write before it commits and pushes it to the configured branch. This page describes the format, so that the store stays readable and writable without TopicTree.
 
