@@ -1,0 +1,63 @@
+scenario_seed
+TT_TEST_NOW=2026-11-27T01:30:00Z
+export TT_TEST_NOW
+
+echo "== R1 a record left by a killed write, which the store no longer takes"
+t R1 init --host rr --remote "$W/remote.git" --branch dev
+tw "The garden." R1 topic add garden --under home
+must [ "$RC" = 0 ]
+DIE=after-place
+tw "Words written once." R1 add note --topic garden
+DIE=
+r=$RC
+f=$(g R1 ls-files --others -- records)
+must [ -n "$f" ]
+must_to "$W/rec" sed 's/^topic: garden$/topic: nowhere/' "$W/R1/$f"
+must cp "$W/rec" "$W/R1/$f"
+tw "The next note." R1 add note --topic garden
+[ "$r" = 137 ] && [ "$RC" = 0 ] && cmp -s "$W/rec" "$W/R1/$f" && ok "R1a the next write goes on, and the record's file stays as it was" || no "R1a ($r $RC)"
+has "$f" && has "nowhere" && has "stays" && ! has "was removed" && [ "$(printf '%s\n' "$OUT" | grep -c "^warning: $f")" = 1 ] && ok "R1b it names the file once, and what is wrong with it" || no "R1b"
+new=$(relof)
+[ -n "$new" ] && [ "$new" != "$f" ] && g R1 show "HEAD:$new" | grep -q "The next note" && ok "R1c the new record has a name of its own" || no "R1c ($new)"
+[ -z "$(g R1 ls-files -- "$f")" ] && ! g R1 cat-file -e "HEAD:$f" 2>/dev/null && ok "R1d the file is neither committed nor staged" || no "R1d"
+t R1 status
+[ "$RC" = 0 ] && has "$f" && ! has "an interrupted write" && ok "R1e status lists it" || no "R1e ($RC)"
+t R1 sync
+[ "$RC" = 0 ] && cmp -s "$W/rec" "$W/R1/$f" && onremote "$new" && ! onremote "$f" && ok "R1f sync pushes the rest and leaves it" || no "R1f ($RC)"
+
+echo "== R2 written again"
+tw "Words written once." R1 add note --topic garden
+must [ "$RC" = 0 ]
+must rm "$W/R1/$f"
+t R1 status
+[ "$RC" = 0 ] && ! has "$f" && clean_copy R1 && ok "R2a written again and the file deleted, nothing is left" || no "R2a ($RC)"
+
+echo "== R3 a file that cannot be read as a record"
+DIE=after-place
+tw "Words of the third." R1 add note --topic garden
+DIE=
+r=$RC
+f=$(g R1 ls-files --others -- records)
+must [ -n "$f" ]
+must scenario_write "$W/third" 'Words of the third, its first lines gone.\n'
+must cp "$W/third" "$W/R1/$f"
+tw "The next again." R1 add note --topic garden
+[ "$r" = 137 ] && [ "$RC" = 0 ] && cmp -s "$W/third" "$W/R1/$f" && has "$f" && ok "R3a the write goes on, and the file stays" || no "R3a ($r $RC)"
+tw "And once more." R1 add note --topic garden
+[ "$RC" = 0 ] && has "$f is a record file that is not committed" && ! has "not written by topictree" && cmp -s "$W/third" "$W/R1/$f" && ok "R3b a later write names it still" || no "R3b ($RC)"
+
+echo "== R4 sync as the first call after the kill"
+must rm "$W/R1/$f"
+DIE=after-place
+tw "Words of the fourth." R1 add note --topic garden
+DIE=
+r=$RC
+f=$(g R1 ls-files --others -- records)
+must [ -n "$f" ]
+must scenario_write "$W/R1/$f" 'Words of the fourth, its first lines gone.\n'
+must g R1 add -f -- "$f"
+t R1 sync
+[ "$r" = 137 ] && [ "$RC" = 0 ] && grep -q "Words of the fourth" "$W/R1/$f" && [ -z "$(g R1 ls-files -- "$f")" ] && [ "$(printf '%s\n' "$OUT" | grep -c "$f")" = 1 ] &&
+	ok "R4a the file stays, is taken out of the index and is named once" || no "R4a ($r $RC)"
+t R1 status
+[ "$RC" = 0 ] && has "$f" && ! has "an interrupted write" && ok "R4b and nothing waits to be repaired" || no "R4b ($RC)"

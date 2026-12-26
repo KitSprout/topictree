@@ -1054,6 +1054,14 @@ func stagedCheck() (*staged, error) {
 	hd.user = !shell && !own && inOwners(mail, ch.ownerSides())
 	res := &staged{nothing: len(entries) == 0, who: whoLine(hd.user, shell || own, mail)}
 	res.judged = *ch.judge(mine, hd)
+	if !inLinkedWorktree() {
+		// A write waits for files of the store folder, not of its worktrees.
+		// Every staged file counts: in a merge finished by hand the file from
+		// before the write can equal what the merged-in commit has.
+		if out := takesOutWaiting(entries, commonGitDir()); out != "" {
+			res.problems = append([]string{out}, res.problems...)
+		}
+	}
 	// The format is checked against the settings the store had before the
 	// change; while those cannot be used, the hook warns instead. A change
 	// that breaks good settings is a format problem it brings.
