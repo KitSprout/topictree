@@ -353,7 +353,9 @@ func (s *State) markUnplaced() {
 }
 
 // placeMark places the files one mark names and gives the lines of those it
-// could not write.
+// could not write. A check-in's mark can also stand without its commit, when
+// the call was killed between the two: the user's change is then nowhere but in
+// the file, which stays as it is.
 func (s *State) placeMark(text string) (left []string) {
 	confirmed, committed := "", false
 	for i, l := range strings.Split(text, "\n") {
@@ -362,8 +364,10 @@ func (s *State) placeMark(text string) (left []string) {
 			confirmed = stood
 			continue
 		}
-		// a check-in's mark also names what the command was given
+		// a check-in's mark also names what the command was given, and what its
+		// commit holds (not in a mark of topictree 0.14 or earlier)
 		stood, given, _ := strings.Cut(stood, "\t")
+		given, commits, _ := strings.Cut(given, "\t")
 		if p == "" || plainFile(p) != nil {
 			continue
 		}
@@ -378,6 +382,9 @@ func (s *State) placeMark(text string) (left []string) {
 		if now == "" {
 			now = "-"
 		}
+		if commits != "" && now != commits || commits == "" && given != "" && has == given && now == stood {
+			continue // HEAD does not hold this check-in: it was never committed
+		}
 		committed = committed || now != stood
 		if has != stood && has != now && (given == "" || has != given) {
 			say("warning: %s was changed by hand while topictree was writing it; it is left as it is, and git -C %s status shows the difference. Tell the user.", p, shellWords([]string{s.copy}))
@@ -391,13 +398,16 @@ func (s *State) placeMark(text string) (left []string) {
 		if err != nil {
 			continue // not read: the file stays as it is
 		}
+		if sameFile(p, []byte(out)) {
+			continue // written already; its permissions are the user's
+		}
 		if err := putFile(p, []byte(out)); err != nil {
 			var pe *fs.PathError
 			if errors.As(err, &pe) {
 				err = pe.Err
 			}
 			say("warning: %s could not be written in the store folder (%v): the commit holds its version, the store folder does not yet; the next write tries again. Tell the user.", p, err)
-			left = append(left, p+"\t"+stood+"\t"+given)
+			left = append(left, p+"\t"+stood+"\t"+given+"\t"+commits)
 		}
 	}
 	if committed {

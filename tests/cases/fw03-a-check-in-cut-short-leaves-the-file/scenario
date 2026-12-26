@@ -1,0 +1,141 @@
+scenario_seed
+
+echo "== K1 a check-in killed before its commit"
+git init -q --bare -b main "$W/k1.git"
+g seed push -q "$W/k1.git" main main:dev
+t K1 init --host kk --remote "$W/k1.git" --branch dev
+must scenario_write "$W/K1/plan.md" 'First line.\n'
+must scenario_write "$W/K1/old.md" 'To be removed.\n'
+t K1 checkin plan.md old.md
+must scenario_write "$W/K1/idea.md" 'New words.\n'
+must scenario_write "$W/K1/plan.md" 'First line.\nMore words.\n'
+DIE=before-commit
+t K1 checkin idea.md plan.md
+DIE=
+r=$RC
+t K1 sync
+[ "$r" = 137 ] && [ "$RC" = 0 ] && [ "$(cat "$W/K1/idea.md" 2>/dev/null)" = "New words." ] &&
+	ok "K1a a new file is still there after the next sync" || no "K1a ($r $RC)"
+grep -q "More words" "$W/K1/plan.md" && ok "K1b an edited file keeps its edit" || no "K1b"
+t K1 status
+has "files not checked in: plan.md, idea.md" && ok "K1c status names both as not checked in" || no "K1c"
+t K1 checkin idea.md plan.md
+[ "$RC" = 0 ] && clean_copy K1 && g K1 show HEAD:idea.md | grep -q "New words" && g K1 show HEAD:plan.md | grep -q "More words" &&
+	ok "K1d the same check-in then goes in" || no "K1d ($RC)"
+
+echo "== K2 a removal, killed while it is confirmed"
+must rm "$W/K1/old.md"
+t K1 checkin old.md
+DIE=before-commit
+confirm K1
+DIE=
+r=$RC
+t K1 sync
+r1=$RC
+t K1 status "$cid"
+[ "$r" = 137 ] && [ "$r1" = 0 ] && [ "$RC" = 0 ] && [ ! -e "$W/K1/old.md" ] &&
+	ok "K2a the file stays removed, and the proposal waits" || no "K2a ($r $r1 $RC)"
+t K1 checkin old.md
+confirm K1
+[ "$RC" = 0 ] && clean_copy K1 && ! g K1 cat-file -e HEAD:old.md 2>/dev/null &&
+	ok "K2b it goes in when confirmed" || no "K2b ($RC)"
+
+echo "== K3 a page, whose check-in writes a line of its own into it"
+must mkdir -p "$W/K1/pages"
+must scenario_write "$W/K1/pages/home.md" '# Home\n\nPage words.\n'
+DIE=before-commit
+t K1 checkin pages/home.md --why "The first words."
+DIE=
+r=$RC
+t K1 sync
+[ "$r" = 137 ] && [ "$RC" = 0 ] && grep -q "Page words" "$W/K1/pages/home.md" 2>/dev/null &&
+	ok "K3a a new page is still there after the next sync" || no "K3a ($r $RC)"
+must scenario_write "$W/K1/pages/home.md" '# Home\n\nPage words.\n'
+DIE=after-commit
+t K1 checkin pages/home.md --why "The first words."
+DIE=
+r=$RC
+t K1 sync
+[ "$r" = 137 ] && [ "$RC" = 0 ] && clean_copy K1 && grep -q "Read this page through topictree now home" "$W/K1/pages/home.md" &&
+	ok "K3b one killed after its commit is still finished by the next call" || no "K3b ($r $RC)"
+
+echo "== K4 what TopicTree's own line gives back is what HEAD held"
+must scenario_write "$W/K1/pages/home.md" '# Home\n\nPage words.\n'
+DIE=after-commit
+t K1 checkin pages/home.md --why "Nothing but the line."
+DIE=
+r=$RC
+t K1 sync
+[ "$r" = 137 ] && [ "$RC" = 0 ] && clean_copy K1 && grep -q "Read this page through topictree now home" "$W/K1/pages/home.md" &&
+	ok "K4a a page that lost only that line is finished after a kill past the commit" || no "K4a ($r $RC)"
+
+echo "== K5 HEAD moved before the next call"
+must scenario_write "$W/K1/two.md" 'One.\n\n\n\nTwo.\n'
+t K1 checkin two.md
+must scenario_write "$W/K1/two.md" 'One, more.\n\n\n\nTwo, more.\n'
+DIE=before-commit
+t K1 checkin two.md
+DIE=
+r=$RC
+blob=$(printf 'One, more.\n\n\n\nTwo.\n' | git -C "$W/K1" hash-object -w --stdin)
+must g K1 update-index --cacheinfo "100644,$blob,two.md"
+must g K1 commit -q -m "the first part, by hand"
+t K1 sync
+[ "$r" = 137 ] && [ "$RC" = 0 ] && grep -q "Two, more" "$W/K1/two.md" &&
+	ok "K5a the part not committed is still in the file" || no "K5a ($r $RC)"
+DIE=before-commit
+t K1 checkin two.md
+DIE=
+must scenario_write "$W/K1/two.md" 'Written again.\n'
+t K1 sync
+[ "$RC" = 0 ] && ! has "changed by hand" && grep -q "Written again" "$W/K1/two.md" &&
+	ok "K5b a file written again after the kill stays, and no warning says topictree was writing it" || no "K5b ($RC)"
+
+echo "== K6 the execute permission"
+must scenario_write "$W/K1/run.sh" 'echo run\n'
+t K1 checkin run.sh
+must chmod 755 "$W/K1/run.sh"
+DIE=before-commit
+t K1 checkin run.sh
+DIE=
+r=$RC
+t K1 sync
+[ "$r" = 137 ] && [ -x "$W/K1/run.sh" ] && ok "K6a set by the user, it stays after a kill before the commit" || no "K6a ($r $RC)"
+DIE=after-commit
+t K1 checkin run.sh
+DIE=
+r=$RC
+t K1 sync
+[ "$r" = 137 ] && [ -x "$W/K1/run.sh" ] && g K1 ls-tree HEAD run.sh | grep -q "^100755" &&
+	ok "K6b and after one past the commit" || no "K6b ($r $RC)"
+
+echo "== K7 marks in their other forms"
+MARK="$W/K1/.git/topictree/files"
+must scenario_write "$W/K1/plan.md" 'First line.\nMore words.\nThe last ones.\n'
+DIE=before-commit
+t K1 checkin plan.md
+DIE=
+r=$RC
+awk -F '\t' 'BEGIN { OFS = "\t" } NF == 4 { NF = 3 } 1' "$MARK" >"$MARK.n" && mv "$MARK.n" "$MARK"
+awk -F '\t' 'NF == 4 { bad = 1 } NF == 3 { good = 1 } END { exit bad || !good }' "$MARK" || no "K7 the mark is not in the older form"
+t K1 sync
+[ "$r" = 137 ] && [ "$RC" = 0 ] && grep -q "The last ones" "$W/K1/plan.md" &&
+	ok "K7a the mark of an older topictree, which does not say what the commit holds, loses nothing either" || no "K7a ($r $RC)"
+must scenario_write "$W/K1/pages/home.md" '# Home\n\nPage words.\n'
+DIE=after-commit
+t K1 checkin pages/home.md --why "Nothing but the line, again."
+DIE=
+r=$RC
+must mv "$MARK" "$W/K1/.git/topictree/unplaced"
+t K1 sync
+[ "$r" = 137 ] && [ "$RC" = 0 ] && grep -q "Read this page through topictree now home" "$W/K1/pages/home.md" && [ ! -e "$W/K1/.git/topictree/unplaced" ] &&
+	ok "K7b a file waiting to be placed is placed, HEAD holding what it held before" || no "K7b ($r $RC)"
+must scenario_write "$W/K1/pages/office.md" '# Office\n\nPage words.\n'
+DIE=after-commit
+t K1 checkin pages/office.md --why "The first words."
+DIE=
+r=$RC
+awk -F '\t' 'BEGIN { OFS = "\t" } NF == 4 { NF = 3 } 1' "$MARK" >"$MARK.n" && mv "$MARK.n" "$MARK"
+t K1 sync
+[ "$r" = 137 ] && [ "$RC" = 0 ] && [ -z "$(g K1 status --porcelain pages)" ] && grep -q "Read this page through topictree now office" "$W/K1/pages/office.md" &&
+	ok "K7c and by such a mark a check-in that was committed is finished" || no "K7c ($r $RC)"

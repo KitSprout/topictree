@@ -825,7 +825,11 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 		if f.given != nil {
 			given = storeBlob(f.given)
 		}
-		mark.WriteString(f.path + "\t" + stood(f.path) + "\t" + given + "\n")
+		commits := "-"
+		if f.new != nil {
+			commits = shas[f.path]
+		}
+		mark.WriteString(f.path + "\t" + stood(f.path) + "\t" + given + "\t" + commits + "\n")
 	}
 	for _, op := range recOps {
 		shas[op.path] = storeBlob(op.new)
@@ -843,9 +847,12 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 	installs = installs || touchesSettings && skillSettingsChanged(set, after.Settings)
 	// The mark lets a later call finish this one when it is killed between its
 	// commit and what follows: the files a record of it needs, and its proposal.
+	// It also says what the commit holds for each file checked in, by which that
+	// call tells whether the commit was made.
 	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
 		die("cannot write in the store folder's git folder: %v. Nothing written.", err)
 	}
+	dieAt("before-commit")
 	if err := commitOnHead(idSet, msg, shas, modes); err != nil {
 		_ = os.Remove(s.tt("files"))
 		if len(normalized) > 0 {
