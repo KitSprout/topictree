@@ -2,8 +2,12 @@ name: macOS
 
 # The suites on macOS take far longer than on Linux (macOS checks each new
 # executable on its first run, and every case's store holds a copy of the
-# binary), so they run on pushes to main and on demand, not on pull requests.
+# binary), so they run on pull requests to main, on pushes to main and on
+# demand, not on pull requests to an integration branch. The jobs are named
+# macos-..., as a pull request's page lists them beside those of CI.
 'on':
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -23,7 +27,7 @@ jobs:
   # job that hangs (a scenario's background job that never ends, which the
   # case runner waits for) stops there.
   # the unit tests and the case runner's self-checks
-  unit:
+  macos-unit:
     runs-on: macos-latest
     timeout-minutes: 80
     steps:
@@ -44,7 +48,7 @@ jobs:
 
   # Four case shards and the unit job: five jobs, the most macOS jobs a
   # free account runs at once.
-  cases:
+  macos-cases:
     runs-on: macos-latest
     timeout-minutes: 45
     strategy:
