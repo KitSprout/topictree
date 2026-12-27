@@ -318,7 +318,7 @@ func TestStatusReadFailures(t *testing.T) {
 		{"files not checked in", "-c\\ core.fsmonitor=false\\ status\\ *", true},
 		{"staged changes", "diff\\ --cached\\ --name-only*", true},
 		{"branches with commits on no remote branch, in no worktree", "for-each-ref\\ *", true},
-		{"record files not written by topictree", "ls-files\\ --others\\ *", true},
+		{"record files not committed", "ls-files\\ --others\\ *", true},
 		{"behind the remote", "rev-parse\\ -q\\ --verify\\ refs/topictree/fetch/*", true},
 	} {
 		t.Run(tc.label, func(t *testing.T) {

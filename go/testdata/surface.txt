@@ -553,6 +553,7 @@ State.checkIn:
     -q
     --verify
     HEAD
+    %s: topictree had committed a change of this file that the store folder did not hold yet, so what was given to check in is from before that change. See what still differs: git -C %s diff HEAD -- %s. Leave the file while topictree status says that it waits to be written; else check in what is still to change. Nothing written.
     %s has no change to check in: it is as this store folder last held it, and the sync brought in the remote's version. Nothing written.
     %s changed on the remote while this store folder holds a change of its own, made on the version before it; TopicTree merges no text itself. Redo the change on the remote's version, then check it in. Nothing written.
     %s topictree checkin %s checks in a repaired %s, which the user confirms. Nothing written.
@@ -782,6 +783,17 @@ State.hookProblems:
     windows
     the hook file is not executable, so git does not run it.
     make it executable: chmod +x 
+State.indexFollows:
+    files
+    ls-files
+    --stage
+    --
+    -
+    0
+    index.lock
+    reset
+    -q
+    HEAD
 State.installHooks:
     note: TopicTree's hook line was not added: git does not say where this store folder's hooks are (%v).
     the hook folder %s holds the store's own hooks (%s). Add these lines through the store's own hook source, after the user's review:
@@ -812,6 +824,7 @@ State.land:
     --porcelain
     --untracked-files=all
     --
+    batch: %s. No write of the batch is written.
     batch: %s holds a change that is not committed, and the batch would write over it: check it in first (topictree checkin %s), then run the batch again. No write of the batch is written.
     100644
     index
@@ -954,9 +967,7 @@ State.placeFiles:
     \n
     warning: cannot write in the store folder's git folder (%v): the files above are not tried again by itself. Tell the user.
 State.placeMark:
-    \n
-    \t
-    confirmed
+    warning: topictree committed a change of %s that the store folder does not hold: %v. It is left as it is; a commit of it as it stands takes that change out again. Tell the user.
     -
     hash-object
     --
@@ -964,10 +975,12 @@ State.placeMark:
     -q
     --verify
     HEAD:
+    warning: %s was changed by hand and topictree committed a change of it before that change was in the file. It is left as it is. See whether it holds that change (git -C %s diff HEAD -- %s shows what differs): a commit or check-in of a version without it takes the change out again. Tell the user.
     warning: %s was changed by hand while topictree was writing it; it is left as it is, and git -C %s status shows the difference. Tell the user.
     cat-file
     -p
     warning: %s could not be written in the store folder (%v): the commit holds its version, the store folder does not yet; the next write tries again. Tell the user.
+    \t
 State.prBranch:
     %v. Nothing written.
     rev-parse
@@ -1256,6 +1269,9 @@ State.recordStop:
     \n
     sync-stop
 State.recover:
+    an interrupted write is committed, and git's index in the store folder could not take it: %s. Tell the user. Nothing written.
+    .
+    note: an interrupted write is committed, and git's index in the store folder could not take it: %s. Tell the user.
     %s. Tell the user. Nothing written.
     note: %s. Tell the user.
     MERGE_HEAD
@@ -1270,7 +1286,7 @@ State.recover:
     its host is not this store folder's
     %s
     note: undid a topic rename or merge left by an interrupted call; run it again
-    warning: %s, left by an interrupted call, fails the checks and was removed: %v
+    warning: %s, left by an interrupted call, fails the checks, so it is not committed; the file stays with its text: %v. Tell the user: write it again with its command, then delete the file.
     Committed by a later topictree call; the call that wrote this record was interrupted.
     add
     --
@@ -1356,6 +1372,7 @@ State.renumberCommit:
     --porcelain
     --untracked-files=all
     --
+    %s
     %s holds a change that is not committed, and topictree does not write over it: when the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why); otherwise tell the user
     cat-file
     -p
@@ -1376,7 +1393,6 @@ State.renumberCommit:
     the commit was refused: %v
     change
     rename
-    %s
 State.renumberHistory:
     rev-parse
     HEAD
@@ -1385,6 +1401,7 @@ State.renumberHistory:
     --porcelain
     --untracked-files=all
     --
+    %s
     %s holds a change that is not committed, and topictree does not write over it: when the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why); otherwise tell the user
     merge-base
     this store folder's history and the remote's share no commit
@@ -1396,7 +1413,6 @@ State.renumberHistory:
     --topo-order
     renumber-index
     GIT_INDEX_FILE=
-    %s
     ^{tree}
     cat-file
     -p
@@ -1647,7 +1663,7 @@ State.syncIn:
     stopped, a number taken on the remote
     push failed
 State.takeIn:
-    warning: %s was not written by topictree; it stays uncommitted. Tell the user.
+    warning: %s is a record file that is not committed; topictree leaves it as it is. Tell the user.
     nothing written
     %s; update topictree. Nothing of this write is written (the combination an interrupted call began, of this store folder's own, was finished first).
     %s; update topictree. Nothing written.
@@ -1680,6 +1696,8 @@ State.unlistedWorktrees:
 State.unreadBranchRefs:
     refs
     heads
+State.waitsAdvice:
+     does not hold yet what topictree last committed of it (the warning above says why); once it can be written, run the command again
 State.worktreeBlockers:
     worktree 
     , whose state cannot be read (
@@ -1746,6 +1764,7 @@ State.writeFiles:
     --porcelain
     --untracked-files=all
     --
+    %s. Nothing written.
     %s holds a change that is not committed, and topictree does not write over it. Nothing written.
     %s holds a change that is not committed, and topictree does not write over it: check it in first (%s %s), then run the command again. Nothing written.
     topictree checkin
@@ -3646,9 +3665,9 @@ cmdStatus:
     binary-version
     the store folder's hooks run topictree %s, not this call's %s (a session started before an update or after a rollback keeps the newer one); topictree init installs this call's version
     the store folder's hooks run topictree: unknown
-    record files not written by topictree: unknown
+    record files not committed: unknown
       
-    record files not written by topictree (never committed by it):
+    record files not committed (topictree leaves them as they are):
     files not checked in: unknown
     files not checked in: %s (yours: topictree checkin <path>…; another's: tell the user)
     , 
@@ -8513,6 +8532,10 @@ parseInit:
     --cmd
     --name
     topictree init does not take %s; usage: %s
+parseMark:
+    \n
+    \t
+    confirmed
 parseNameStatusZ:
     \x00
 parseProposal:
@@ -11876,6 +11899,15 @@ takeStoreOpt:
     --store needs a store's name (topictree status lists this machine's stores). Nothing written.
     =
     --store is given twice (%s and %s); a call works in one store. Nothing written.
+takesOutWaiting:
+    Run topictree sync first: it puts the file in place, or says what stands in the way
+    symbolic-ref
+    -q
+    HEAD
+    In a rebase, go on with git rebase --continue once the file holds both changes; else go back to the branch, then run topictree sync, which puts the file in place
+    : topictree committed a change of this file that the store folder may not hold yet, and this commit could take that change out again. 
+    . To commit other files meanwhile, leave this one out: git reset -q -- 
+    , then git commit without -a
 taskCloses:
     log
     --format=%H
@@ -12750,7 +12782,7 @@ valueTarget3:
     .md
     owner.md
 version:
-    0.15.0
+    0.15.1
 versionPrefix:
     topictree 
      (source 
@@ -12769,6 +12801,10 @@ viewOf:
 waitWord:
     1 proposal waits
     %d proposals wait
+waitingFiles:
+    files
+    unplaced
+    topictree
 waitingNote:
     1 commit on the remote is
     it
@@ -13320,7 +13356,7 @@ operations delete=ask rename=ask move=ask; refuse secrets=true personal_data=fal
 todo kind ""; trailers ""; host ""; author "" ""; fields 0; kinds 0; paths 0
 
 == the help overview
-topictree 0.15.0
+topictree 0.15.1
 Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.
 

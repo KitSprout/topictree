@@ -1,0 +1,174 @@
+scenario_seed
+
+echo "== L1 a confirmed value, killed right after its commit, then a commit by hand"
+t L1 init --host ll --remote "$W/remote.git" --branch dev
+must g L1 config user.email owner@example.invalid # the owner's own commits are not held at the routes
+must scenario_write "$W/L1/mine.md" 'One.\n'
+t L1 checkin mine.md
+LIST="$W/L1/lists/area.md"
+MARK="$W/L1/.git/topictree/files"
+LEFT="$W/L1/.git/topictree/unplaced"
+# add <value>: a value proposed and confirmed; the confirm is killed at $AT
+add() {
+	tw "The $1." L1 value add area "$1"
+	DIE=$AT
+	confirm L1
+	DIE=
+}
+inhead() { g L1 show HEAD:lists/area.md | grep -q -e "- $1:"; }
+AT=after-commit
+add attic
+r=$RC
+must inhead attic
+must fails grep -q attic "$LIST"
+must scenario_write "$W/L1/mine.md" 'One.\nTwo.\n'
+OUT=$(g L1 commit -a -m "by hand" 2>&1)
+RC=$?
+show L1
+[ "$r" = 137 ] && [ "$RC" != 0 ] && has "lists/area.md" && has "topictree sync" && inhead attic &&
+	ok "L1a git commit -a is refused, and names the file and sync" || no "L1a ($r $RC)"
+OUT=$(g L1 commit -m "mine alone" -- mine.md 2>&1)
+RC=$?
+show L1
+[ "$RC" = 0 ] && inhead attic && ok "L1b another file is committed by its path meanwhile" || no "L1b ($RC)"
+must scenario_write "$W/L1/mine.md" 'One.\nTwo, again.\n'
+must g L1 add -A
+must g L1 reset -q -- lists/area.md
+OUT=$(g L1 commit -m "mine, the other left out" 2>&1)
+RC=$?
+show L1
+[ "$RC" = 0 ] && inhead attic && ok "L1e or with the file left out, as the refusal says" || no "L1e ($RC)"
+t L1 sync
+[ "$RC" = 0 ] && grep -q attic "$LIST" && [ ! -e "$MARK" ] && clean_copy L1 &&
+	ok "L1c sync puts the value in the file" || no "L1c ($RC)"
+must scenario_write "$W/L1/mine.md" 'One.\nTwo.\nThree.\n'
+OUT=$(g L1 commit -a -m "by hand" 2>&1)
+RC=$?
+show L1
+[ "$RC" = 0 ] && inhead attic && ok "L1d the same commit then goes in" || no "L1d ($RC)"
+
+echo "== L2 the file edited by hand on its old version"
+add cellar
+must inhead cellar
+must fails grep -q cellar "$LIST"
+printf -- '- garage: The garage.\n' >>"$LIST"
+OUT=$(g L1 commit -a -m "a value by hand" 2>&1)
+RC=$?
+show L1
+[ "$RC" != 0 ] && has "lists/area.md" && inhead cellar && ok "L2a refused too" || no "L2a ($RC)"
+t L1 sync
+[ "$RC" = 0 ] && has "lists/area.md was changed by hand" && has "takes the change out again" && grep -q garage "$LIST" && ok "L2b sync leaves the edit and says what committing it would do" || no "L2b ($RC)"
+must g L1 checkout -q -- lists/area.md
+
+echo "== L3 killed before git's index took the commit"
+old=$(g L1 rev-parse HEAD:lists/area.md)
+add loft
+must inhead loft
+must g L1 update-index --cacheinfo "100644,$old,lists/area.md"
+OUT=$(g L1 commit -m "what is staged" 2>&1)
+RC=$?
+show L1
+[ "$RC" != 0 ] && has "lists/area.md" && inhead loft && ok "L3a a commit of what is staged is refused" || no "L3a ($RC)"
+t L1 sync
+[ "$RC" = 0 ] && grep -q loft "$LIST" && clean_copy L1 && ok "L3b sync brings the index along" || no "L3b ($RC)"
+g L1 commit -q --allow-empty -m "nothing staged"
+inhead loft && ok "L3c a later commit does not take it out" || no "L3c"
+
+echo "== L4 a file that waits to be written, as one in a folder that cannot be written"
+add porch
+must inhead porch
+must mv "$MARK" "$LEFT"
+must scenario_write "$W/L1/mine.md" 'Four.\n'
+OUT=$(g L1 commit -a -m "by hand" 2>&1)
+RC=$?
+show L1
+[ "$RC" != 0 ] && has "lists/area.md" && inhead porch && ok "L4a git commit -a is refused" || no "L4a ($RC)"
+t L1 sync
+[ "$RC" = 0 ] && grep -q porch "$LIST" && [ ! -e "$LEFT" ] && ok "L4b sync writes the file" || no "L4b ($RC)"
+must g L1 commit -q -a -m "by hand"
+
+echo "== L5 a worktree has files of its own"
+t L1 worktree add side
+must [ "$RC" = 0 ]
+add shed
+must inhead shed
+SIDE=$(g L1 worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)
+must git -C "$SIDE" merge -q --ff-only dev
+must scenario_write "$SIDE/mine.md" 'In the worktree.\n'
+must git -C "$SIDE" add mine.md
+OUT=$(git -C "$SIDE" commit -m "in the worktree" 2>&1)
+RC=$?
+show L1
+[ "$RC" = 0 ] && ok "L5a a commit in a worktree goes in while a write waits in the store folder" || no "L5a ($RC)"
+t L1 sync
+
+echo "== L6 a value that never was committed"
+AT=before-commit
+must scenario_write "$W/L1/idea.md" 'New words.\n'
+DIE=before-commit
+t L1 checkin idea.md
+DIE=
+r=$RC
+must g L1 add idea.md
+OUT=$(g L1 commit -m "the same, by hand" 2>&1)
+RC=$?
+show L1
+[ "$r" = 137 ] && [ "$RC" = 0 ] && ok "L6a a check-in killed before its commit does not stop the user's own" || no "L6a ($r $RC)"
+t L1 sync
+[ "$RC" = 0 ] && grep -q "New words" "$W/L1/idea.md" && clean_copy L1 && ok "L6b and the file stays" || no "L6b ($RC)"
+
+echo "== L7 a check-in of the file from before the write"
+AT=after-commit
+add yard
+must inhead yard
+must fails grep -q yard "$LIST"
+t L1 checkin lists/area.md
+[ "$RC" = 1 ] && has "from before that change" && ! has "proposed p" && inhead yard && grep -q yard "$LIST" && clean_copy L1 &&
+	ok "L7a is refused, and the file is put in place" || no "L7a ($RC)"
+add well
+printf -- '- fence: The fence.\n' >>"$LIST"
+t L1 checkin lists/area.md
+[ "$RC" = 1 ] && has "from before that change" && inhead well && grep -q fence "$LIST" && ok "L7b refused too with an edit of the user's, which stays" || no "L7b ($RC)"
+must g L1 checkout -q -- lists/area.md
+
+echo "== L8 git's index is locked when the next call comes"
+old=$(g L1 rev-parse HEAD:lists/area.md)
+add gate
+must inhead gate
+must g L1 update-index --cacheinfo "100644,$old,lists/area.md"
+must_to "$W/L1/.git/index.lock" true
+t L1 sync
+r=$RC
+[ "$r" = 1 ] && [ -e "$MARK" ] && has "index.lock" && ok "L8a sync says so, and the write still waits" || no "L8a ($r)"
+must rm "$W/L1/.git/index.lock"
+t L1 sync
+[ "$RC" = 0 ] && grep -q gate "$LIST" && clean_copy L1 && ok "L8b with the lock gone it is finished" || no "L8b ($RC)"
+
+echo "== L9 an execute permission alone, killed before its commit"
+must scenario_write "$W/L1/run.sh" 'echo run\n'
+t L1 checkin run.sh
+must [ "$RC" = 0 ]
+must chmod 755 "$W/L1/run.sh"
+DIE=before-commit
+t L1 checkin run.sh
+DIE=
+r=$RC
+t L1 checkin run.sh
+[ "$r" = 137 ] && [ "$RC" = 0 ] && g L1 ls-tree HEAD run.sh | grep -q "^100755" && ok "L9a the same check-in goes in at once" || no "L9a ($r $RC)"
+
+echo "== La the same check-in again after a kill past its commit"
+must scenario_write "$W/L1/plan.md" 'A plan.\n'
+DIE=after-commit
+t L1 checkin plan.md
+DIE=
+r=$RC
+t L1 checkin plan.md
+[ "$r" = 137 ] && [ "$RC" = 1 ] && has "no change to check in" && clean_copy L1 && ok "La1 has nothing left to do" || no "La1 ($r $RC)"
+must rm "$W/L1/plan.md"
+t L1 checkin plan.md
+DIE=after-commit
+confirm L1
+DIE=
+r=$RC
+t L1 checkin plan.md
+[ "$r" = 137 ] && [ "$RC" = 1 ] && ! has "from before that change" && ! g L1 cat-file -e HEAD:plan.md 2>/dev/null && [ ! -e "$W/L1/plan.md" ] && ok "La2 nor after a removal" || no "La2 ($r $RC)"

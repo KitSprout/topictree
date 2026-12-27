@@ -1,0 +1,156 @@
+scenario_seed
+git init -q --bare -b dev "$W/m1.git"
+g seed push -q "$W/m1.git" main:dev
+t M1 init --host mm --remote "$W/m1.git" --branch dev
+must [ "$RC" = 0 ]
+must g M1 config user.email owner@example.invalid
+must g M1 config merge.conflictStyle merge
+must scenario_write "$W/M1/mine.md" 'One.\n'
+t M1 checkin mine.md
+must [ "$RC" = 0 ]
+LIST="$W/M1/lists/area.md"
+MARK="$W/M1/.git/topictree/files"
+# add <value>: a value proposed and confirmed; the confirm is killed right after its commit
+add() {
+	tw "The $1." M1 value add area "$1"
+	DIE=after-commit
+	confirm M1
+	DIE=
+	must [ "$RC" = 137 ]
+	must inhead "$1"
+	must fails grep -q -e "- $1:" "$LIST"
+}
+inhead() { g M1 show HEAD:lists/area.md | grep -q -e "- $1:"; }
+commit() { # arguments of git commit; sets OUT and RC
+	OUT=$(g M1 commit "$@" 2>&1)
+	RC=$?
+	show M1
+}
+# other <file> <text>: another machine adds a line to the file and pushes it
+other() {
+	rm -rf "$W/other"
+	must git clone -q -b dev "$W/m1.git" "$W/other"
+	cfg other
+	printf -- "$2" >>"$W/other/$1"
+	must g other commit -q -a -m "another machine"
+	must g other push -q
+}
+
+echo "== M1 a merge's conflict in the file that waits"
+add attic
+must g M1 checkout -q HEAD -- lists/area.md
+other lists/area.md '- barn: The barn.\n'
+must g M1 fetch -q
+must fails g M1 merge -q origin/dev
+must [ "$(g M1 ls-files -u -- lists/area.md | wc -l | tr -d ' ')" = 3 ]
+t M1 sync
+[ "$(g M1 ls-files -u -- lists/area.md | wc -l | tr -d ' ')" = 3 ] && ok "M1a is still a conflict after the next call" || no "M1a ($RC)"
+must scenario_write "$W/lines" 'x'
+must_to "$W/lines" grep -v -e '^<<<<' -e '^====' -e '^>>>>' "$LIST"
+must cp "$W/lines" "$LIST"
+commit -a -m "merged"
+[ "$RC" = 0 ] && inhead attic && inhead barn && ok "M1b resolved by hand it goes in with both sides" || no "M1b ($RC)"
+t M1 sync
+must [ "$RC" = 0 ]
+
+echo "== M2 a merge finished by hand, its conflict in another file"
+must scenario_write "$W/M1/mine.md" 'One, here.\n'
+commit -a -m "here"
+must [ "$RC" = 0 ]
+rm -rf "$W/other"
+must git clone -q -b dev "$W/m1.git" "$W/other"
+cfg other
+must scenario_write "$W/other/mine.md" 'One, there.\n'
+must g other commit -q -a -m "there"
+must g other push -q
+SAVED="$W/m1.git"
+must g M1 remote set-url origin "$W/away.git"
+add cellar
+must g M1 remote set-url origin "$SAVED"
+must g M1 fetch -q
+must fails g M1 merge -q origin/dev
+must scenario_write "$W/M1/mine.md" 'One, here and there.\n'
+commit -a -m "merged"
+[ "$RC" != 0 ] && has "lists/area.md" && has "topictree sync" && inhead cellar && ok "M2a is refused while the file waits" || no "M2a ($RC)"
+t M1 sync
+grep -q cellar "$LIST" && ok "M2b sync puts the file in place, the merge still open" || no "M2b ($RC)"
+commit -a -m "merged"
+[ "$RC" = 0 ] && inhead cellar && ok "M2c the same commit then goes in with the write" || no "M2c ($RC)"
+t M1 sync
+[ "$RC" = 0 ] && git -C "$W/m1.git" show dev:lists/area.md | grep -q cellar && ok "M2d and the remote has it" || no "M2d ($RC)"
+
+echo "== M3 a version the user staged"
+add loft
+printf -- '- garage: The garage.\n' >>"$LIST"
+must g M1 add lists/area.md
+must g M1 diff --cached --quiet HEAD -- mine.md
+was=$(g M1 rev-parse :lists/area.md)
+t M1 sync
+[ "$(g M1 rev-parse :lists/area.md)" = "$was" ] && has "takes the change out again" && ok "M3a stays staged, and the call says what committing it would do" || no "M3a ($RC)"
+must g M1 checkout -q HEAD -- lists/area.md
+
+echo "== M4 a link in the file's place"
+add porch
+must cp "$LIST" "$W/area.md"
+must rm "$LIST"
+must ln -s "$W/area.md" "$LIST"
+t M1 sync
+has "topictree committed a change of lists/area.md that the store folder does not hold" && [ -L "$LIST" ] && inhead porch && ok "M4a is left, and named with what it would do" || no "M4a ($RC)"
+must rm "$LIST"
+must g M1 checkout -q HEAD -- lists/area.md
+
+echo "== M5 a check-in never committed, its first part committed by hand"
+must scenario_write "$W/M1/two.md" 'One.\n\n\n\nTwo.\n'
+t M1 checkin two.md
+must [ "$RC" = 0 ]
+must scenario_write "$W/M1/two.md" 'One, more.\n\n\n\nTwo, more.\n'
+DIE=before-commit
+t M1 checkin two.md
+DIE=
+must [ "$RC" = 137 ]
+blob=$(printf 'One, more.\n\n\n\nTwo.\n' | git -C "$W/M1" hash-object -w --stdin)
+must g M1 update-index --cacheinfo "100644,$blob,two.md"
+commit -m "the first part"
+must [ "$RC" = 0 ]
+must cp "$MARK" "$W/mark"
+commit -a -m "the second part"
+[ "$RC" = 0 ] && g M1 show HEAD:two.md | grep -q "Two, more" && ok "M5a the second goes in too" || no "M5a ($RC)"
+must g M1 reset -q --soft HEAD~1
+must_to "$MARK" awk -F '\t' 'BEGIN { OFS = "\t" } NF == 4 { NF = 3 } 1' "$W/mark"
+commit -a -m "the second part"
+[ "$RC" = 0 ] && g M1 show HEAD:two.md | grep -q "Two, more" && ok "M5b also by the mark of an older topictree" || no "M5b ($RC)"
+t M1 sync
+[ "$RC" = 0 ] && grep -q "Two, more" "$W/M1/two.md" && clean_copy M1 && ok "M5c and stays" || no "M5c ($RC)"
+
+echo "== M6 the file that waits, committed in a worktree"
+t M1 worktree add side
+must [ "$RC" = 0 ]
+SIDE=$(g M1 worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)
+add shed
+must git -C "$SIDE" merge -q --ff-only dev
+printf -- '- fence: The fence.\n' >>"$SIDE/lists/area.md"
+OUT=$(git -C "$SIDE" commit -a -m "in the worktree" 2>&1)
+RC=$?
+show M1
+[ "$RC" = 0 ] && ok "M6a goes in there" || no "M6a ($RC)"
+
+echo "== M7 a rebase by hand"
+t M1 sync
+must [ "$RC" = 0 ]
+must clean_copy M1
+other lists/area.md '- hedge: The hedge.\n'
+must g M1 remote set-url origin "$W/away.git"
+add well
+must g M1 remote set-url origin "$SAVED"
+must g M1 checkout -q HEAD -- lists/area.md
+must g M1 fetch -q
+must fails g M1 rebase -q origin/dev
+must_to "$W/lines" grep -v -e '^<<<<' -e '^====' -e '^>>>>' "$LIST"
+must cp "$W/lines" "$LIST"
+must g M1 add lists/area.md
+OUT=$(GIT_EDITOR=true git -C "$W/M1" rebase --continue 2>&1)
+RC=$?
+show M1
+[ "$RC" = 0 ] && inhead well && inhead hedge && ok "M7a goes on with both changes" || no "M7a ($RC)"
+t M1 sync
+[ "$RC" = 0 ] && grep -q well "$LIST" && grep -q hedge "$LIST" && clean_copy M1 && ok "M7b and nothing is left waiting" || no "M7b ($RC)"

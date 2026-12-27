@@ -1497,6 +1497,9 @@ func (s *State) renumberCommit(c *numberClash) (string, string, error) {
 	fromPath := c.oursPath
 	for _, p := range once([]string{fromPath, toPath}) {
 		if out, _ := git("status", "--porcelain", "--untracked-files=all", "--", p); strings.TrimSpace(out) != "" {
+			if why := st.waitsAdvice(p); why != "" {
+				return "", "", fmt.Errorf("%s", why)
+			}
 			return "", "", fmt.Errorf("%s holds a change that is not committed, and topictree does not write over it: when the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why); otherwise tell the user", p)
 		}
 	}
@@ -1573,6 +1576,9 @@ func (s *State) renumberHistory(c *numberClash) (string, string, error) {
 	fromPath := c.oursPath
 	for _, p := range once([]string{fromPath, toPath}) {
 		if out, _ := git("status", "--porcelain", "--untracked-files=all", "--", p); strings.TrimSpace(out) != "" {
+			if why := st.waitsAdvice(p); why != "" {
+				return "", "", fmt.Errorf("%s", why)
+			}
 			return "", "", fmt.Errorf("%s holds a change that is not committed, and topictree does not write over it: when the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why); otherwise tell the user", p)
 		}
 	}

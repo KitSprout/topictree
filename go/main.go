@@ -36,7 +36,7 @@ const (
 )
 
 var (
-	version = "0.15.0"
+	version = "0.15.1"
 	// srcsum is the SHA-256 of the source the binary was built from (set by build.sh).
 	srcsum = "dev"
 )
@@ -605,12 +605,12 @@ func cmdStatus(args []string) {
 	st.remoteStatus(&report)
 	st.recoveryStatus(&report)
 	if f, err := readForeignRecords(); err != nil {
-		report.statusLine(statusWaiting, groupRepair, "record files not written by topictree: unknown")
+		report.statusLine(statusWaiting, groupRepair, "record files not committed: unknown")
 	} else if len(f) > 0 {
 		for i := range f {
 			f[i] = "  " + f[i]
 		}
-		report.statusHeading(groupRepair, f, "record files not written by topictree (never committed by it):")
+		report.statusHeading(groupRepair, f, "record files not committed (topictree leaves them as they are):")
 	}
 	edited, refusedAt, err := st.statusFiles()
 	proposed := st.proposedCheckIns()

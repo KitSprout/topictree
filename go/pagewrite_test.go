@@ -319,7 +319,7 @@ func TestPlaceFilesKeepsTheMarkOnAFailure(t *testing.T) {
 	if err := os.MkdirAll(st.tt(""), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(st.tt("files"), []byte("confirmed\t\ndevices/nas.md\t"+stood+"\t-\n"), 0o644); err != nil {
+	if err := os.WriteFile(st.tt("files"), []byte("confirmed\t\ndevices/nas.md\t"+stood+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod("devices", 0o555); err != nil {
@@ -329,6 +329,13 @@ func TestPlaceFilesKeepsTheMarkOnAFailure(t *testing.T) {
 	st.placeFiles()
 	if b, err := os.ReadFile(st.tt("unplaced")); err != nil || !strings.HasPrefix(string(b), "devices/nas.md\t") {
 		t.Errorf("devices/nas.md could not be written, and the unplaced mark holds %q (%v)", b, err)
+	}
+	// A write of the file is told that it waits, not to check it in.
+	if why := st.waitsAdvice("devices/nas.md"); !strings.Contains(why, "does not hold yet") {
+		t.Errorf("waitsAdvice of a file that waits gave %q", why)
+	}
+	if why := st.waitsAdvice("devices/other.md"); why != "" {
+		t.Errorf("waitsAdvice of another file gave %q", why)
 	}
 	// A later write's own mark does not replace it.
 	if err := os.WriteFile(st.tt("files"), []byte("confirmed\t\n"), 0o644); err != nil {

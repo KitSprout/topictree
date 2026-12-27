@@ -78,6 +78,7 @@ type State struct {
 	reapplied, pushed          int             // what the last sync re-applied and pushed
 	pushedOnto                 string          // the remote ref value the last push went onto
 	checked                    string          // the range the check before the push last passed
+	keptRecord                 string          // a killed write's record this call left uncommitted, and said so
 	journal                    string          // the journal file while a write is in progress
 	forceHooks                 bool            // topictree init: install this version's binary even over a newer one
 	confirmed                  string          // the proposal whose confirmed write this call commits
@@ -896,6 +897,14 @@ func unstage(paths ...string) {
 // in place, and the write named in the journal. Records it
 // did not place are never committed.
 func (s *State) recover(forWrite bool) {
+	if err := s.indexFollows(); err != nil {
+		// The mark stays, so that the next call tries again.
+		if forWrite {
+			die("an interrupted write is committed, and git's index in the store folder could not take it: %s. Tell the user. Nothing written.", strings.TrimRight(err.Error(), "."))
+		}
+		say("note: an interrupted write is committed, and git's index in the store folder could not take it: %s. Tell the user.", strings.TrimRight(err.Error(), "."))
+		return
+	}
 	s.placeFiles() // a file write killed between its commit and the working tree
 	if why := s.finishPlacing(); why != "" {
 		if forWrite {
@@ -965,16 +974,20 @@ func (s *State) recover(forWrite bool) {
 			err = fmt.Errorf("%s", bad[0].plain())
 		}
 	}
-	if err != nil || strings.HasPrefix(j.op, "move ") {
+	if strings.HasPrefix(j.op, "move ") {
 		// an interrupted rename or merge is undone, not finished
 		unstage(j.record)
 		_ = os.Remove(j.record)
-		if strings.HasPrefix(j.op, "move ") {
-			s.undoMove(strings.TrimPrefix(j.op, "move "), j.page, true)
-			say("note: undid a topic rename or merge left by an interrupted call; run it again")
-		} else {
-			say("warning: %s, left by an interrupted call, fails the checks and was removed: %v", j.record, err)
-		}
+		s.undoMove(strings.TrimPrefix(j.op, "move "), j.page, true)
+		say("note: undid a topic rename or merge left by an interrupted call; run it again")
+		s.clearJournal()
+		return
+	}
+	if err != nil {
+		// Its words may stand nowhere else: the file stays, uncommitted.
+		unstage(j.record)
+		s.keptRecord = j.record
+		say("warning: %s, left by an interrupted call, fails the checks, so it is not committed; the file stays with its text: %v. Tell the user: write it again with its command, then delete the file.", j.record, err)
 		s.clearJournal()
 		return
 	}

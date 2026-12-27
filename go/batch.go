@@ -338,6 +338,9 @@ func (s *State) land(start, head string) {
 			die("batch: %v. No write of the batch is written.", err)
 		}
 		if ch, _ := git("status", "--porcelain", "--untracked-files=all", "--", p); strings.TrimSpace(ch) != "" {
+			if why := s.waitsAdvice(p); why != "" {
+				die("batch: %s. No write of the batch is written.", why)
+			}
 			die("batch: %s holds a change that is not committed, and the batch would write over it: check it in first (topictree checkin %s), then run the batch again. No write of the batch is written.", p, shellWords([]string{p}))
 		}
 	}

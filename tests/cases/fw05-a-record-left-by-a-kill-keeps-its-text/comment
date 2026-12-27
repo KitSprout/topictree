@@ -1,0 +1,1 @@
+A record that a killed write left, and that the store no longer takes (its topic is gone meanwhile), stays in its place with its text: the next write says what is wrong with it, goes on and never commits it, and status lists it until it is written again and deleted. The same for a file that can no longer be read as a record.

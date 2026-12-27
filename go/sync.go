@@ -805,6 +805,9 @@ func (s *State) uncommittedStop(errOut string, err error) bool {
 // uncommittedAt is the stop for a file that holds a change not committed, or
 // a file git does not hold where the combination would put one.
 func (s *State) uncommittedAt(p string) bool {
+	if why := s.waitsAdvice(p); why != "" {
+		return s.stop(reasonUncommitted, "stopped, uncommitted change in "+p, why, true)
+	}
 	return s.stop(reasonUncommitted, "stopped, uncommitted change in "+p,
 		p+" holds a change that is not committed, and the combination with the remote would change that file; TopicTree changed nothing and does not overwrite it. When the change is this session's own, check it in first (topictree checkin <path>, a topic page with --why); otherwise tell the user", true)
 }
@@ -1159,7 +1162,10 @@ func (s *State) takeIn() {
 	s.lockOrDie()
 	s.recover(true)
 	for _, f := range foreignRecords() {
-		say("warning: %s was not written by topictree; it stays uncommitted. Tell the user.", f)
+		if f == s.keptRecord {
+			continue // told just now, with what is wrong with it
+		}
+		say("warning: %s is a record file that is not committed; topictree leaves it as it is. Tell the user.", f)
 	}
 	s.syncStopped = false
 	if s.autoSyncOff() {

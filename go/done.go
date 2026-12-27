@@ -333,10 +333,22 @@ func (s *State) checkIn(o *wopts, why string, kept []keptFile) {
 	// they were read against, so that a file the sync changed is never
 	// checked in over the remote's change.
 	pre := ""
+	var waiting map[string]bool
 	if replay == nil {
 		pre, _ = git("rev-parse", "-q", "--verify", "HEAD")
+		waiting = waitingFiles(s.gitDir) // before the call puts them in place
 	}
 	s.prepareWrite()
+	for _, k := range kept {
+		given := entry3{} // a removal
+		if k.has {
+			given = asStaged3(k.path, k.data, k.exec)
+		}
+		if waiting[k.path] && given != treeEntry3("HEAD", k.path) {
+			phase = "prepare"
+			die("%s: topictree had committed a change of this file that the store folder did not hold yet, so what was given to check in is from before that change. See what still differs: git -C %s diff HEAD -- %s. Leave the file while topictree status says that it waits to be written; else check in what is still to change. Nothing written.", k.path, shellWords([]string{s.copy}), shellWords([]string{k.path}))
+		}
+	}
 	if now, _ := git("rev-parse", "-q", "--verify", "HEAD"); pre != "" && now != pre {
 		phase = "prepare"
 		for _, k := range kept {

@@ -234,6 +234,9 @@ func (s *State) writeFiles(j *fileJob) {
 				die("%v. Nothing written.", err)
 			}
 			if out, _ := git("status", "--porcelain", "--untracked-files=all", "--", p); strings.TrimSpace(out) != "" {
+				if why := s.waitsAdvice(p); why != "" {
+					die("%s. Nothing written.", why)
+				}
 				if sto.Settings.listPath(p) || sto.Settings.inRecords(p) {
 					die("%s holds a change that is not committed, and topictree does not write over it. Nothing written.", p)
 				}
@@ -352,23 +355,142 @@ func (s *State) markUnplaced() {
 	}
 }
 
+// markLine is one file of a write's mark: what HEAD held of it before the write
+// ("-" for no file). A check-in's line also says what the command was given and
+// what its commit holds (the last not in a mark of topictree 0.14 or earlier).
+type markLine struct{ path, stood, given, commits string }
+
+// parseMark reads a mark: the proposal its write commits, and its files.
+func parseMark(text string) (confirmed string, lines []markLine) {
+	for i, l := range strings.Split(text, "\n") {
+		p, rest, _ := strings.Cut(l, "\t")
+		if i == 0 && p == "confirmed" {
+			confirmed = rest
+			continue
+		}
+		if p == "" {
+			continue
+		}
+		m := markLine{path: p}
+		m.stood, rest, _ = strings.Cut(rest, "\t")
+		m.given, m.commits, _ = strings.Cut(rest, "\t")
+		lines = append(lines, m)
+	}
+	return confirmed, lines
+}
+
+// heldAt says whether HEAD, which holds now of the file ("-" for no file),
+// holds a change of its content that the write made; a change of its execute
+// permission alone is not counted. A check-in's line of topictree 0.14 or
+// earlier does not say what its commit holds, so it cannot tell.
+func (m markLine) heldAt(now string) bool {
+	if m.commits == "" && m.given != "" {
+		return false
+	}
+	return now != m.stood && (m.commits == "" || now == m.commits)
+}
+
+// waitingFiles gives the files of a store folder's marks that HEAD holds the
+// write of: what the working tree holds of them is from before that write, so
+// a commit of it would take the write out again.
+func waitingFiles(gitDir string) map[string]bool {
+	var waiting map[string]bool
+	for _, name := range []string{"files", "unplaced"} {
+		b, err := os.ReadFile(filepath.Join(gitDir, "topictree", name))
+		if err != nil {
+			continue
+		}
+		_, lines := parseMark(string(b))
+		for _, m := range lines {
+			if m.heldAt(headName(m.path)) {
+				if waiting == nil {
+					waiting = map[string]bool{}
+				}
+				waiting[m.path] = true
+			}
+		}
+	}
+	return waiting
+}
+
+// takesOutWaiting names what a commit would take out of a write that waits for
+// its file: "" for a commit that changes no such file.
+func takesOutWaiting(changes []nameStatus, gitDir string) string {
+	waiting := waitingFiles(gitDir)
+	for _, e := range changes {
+		if waiting[e.path] {
+			way := "Run topictree sync first: it puts the file in place, or says what stands in the way"
+			if cur, _ := git("symbolic-ref", "-q", "HEAD"); cur == "" {
+				way = "In a rebase, go on with git rebase --continue once the file holds both changes; else go back to the branch, then run topictree sync, which puts the file in place"
+			}
+			return e.path + ": topictree committed a change of this file that the store folder may not hold yet, and this commit could take that change out again. " + way + ". To commit other files meanwhile, leave this one out: git reset -q -- " + shellWords([]string{e.path}) + ", then git commit without -a"
+		}
+	}
+	return ""
+}
+
+// indexFollows brings git's index to HEAD for the files of a write that was
+// killed after its commit and before the index took it: the index then still
+// holds what stood before, and a later commit of what is staged would take the
+// write out again. It says why it could not.
+func (s *State) indexFollows() error {
+	b, err := os.ReadFile(s.tt("files"))
+	if err != nil {
+		return nil
+	}
+	_, lines := parseMark(string(b))
+	for _, m := range lines {
+		now := headName(m.path)
+		if !m.heldAt(now) {
+			continue
+		}
+		out, _, err := gitCmdEnv(0, nil, []string{literal3}, "ls-files", "--stage", "--", m.path)
+		if err != nil {
+			return err
+		}
+		staged := "-"
+		if f := strings.Fields(out); len(f) > 2 {
+			if f[2] != "0" {
+				continue // a merge's conflict, which the user is to resolve
+			}
+			staged = f[1]
+		}
+		if staged != m.stood {
+			continue // what the user staged since stays
+		}
+		if lock := filepath.Join(s.gitDir, "index.lock"); exists(lock) {
+			return lockedText(lock)
+		}
+		if _, errOut, err := gitCmdEnv(0, nil, []string{literal3}, "reset", "-q", "HEAD", "--", m.path); err != nil {
+			return errors.New(gitrun.FirstLine(errOut, err))
+		}
+	}
+	return nil
+}
+
+// waitsAdvice is what to do about a file that differs from HEAD because a
+// committed write of it still waits; "" for any other file. Checking it in, as
+// such a file is else to be, would take the write out again.
+func (s *State) waitsAdvice(p string) string {
+	if !waitingFiles(s.gitDir)[p] {
+		return ""
+	}
+	return p + " does not hold yet what topictree last committed of it (the warning above says why); once it can be written, run the command again"
+}
+
 // placeMark places the files one mark names and gives the lines of those it
 // could not write. A check-in's mark can also stand without its commit, when
 // the call was killed between the two: the user's change is then nowhere but in
 // the file, which stays as it is.
 func (s *State) placeMark(text string) (left []string) {
-	confirmed, committed := "", false
-	for i, l := range strings.Split(text, "\n") {
-		p, stood, _ := strings.Cut(l, "\t")
-		if i == 0 && p == "confirmed" {
-			confirmed = stood
-			continue
-		}
-		// a check-in's mark also names what the command was given, and what its
-		// commit holds (not in a mark of topictree 0.14 or earlier)
-		stood, given, _ := strings.Cut(stood, "\t")
-		given, commits, _ := strings.Cut(given, "\t")
-		if p == "" || plainFile(p) != nil {
+	committed := false
+	confirmed, lines := parseMark(text)
+	for _, m := range lines {
+		p, stood, given, commits := m.path, m.stood, m.given, m.commits
+		if err := plainFile(p); err != nil {
+			if m.heldAt(headName(p)) {
+				say("warning: topictree committed a change of %s that the store folder does not hold: %v. It is left as it is; a commit of it as it stands takes that change out again. Tell the user.", p, err)
+			}
 			continue
 		}
 		f := filepath.FromSlash(p)
@@ -387,7 +509,11 @@ func (s *State) placeMark(text string) (left []string) {
 		}
 		committed = committed || now != stood
 		if has != stood && has != now && (given == "" || has != given) {
-			say("warning: %s was changed by hand while topictree was writing it; it is left as it is, and git -C %s status shows the difference. Tell the user.", p, shellWords([]string{s.copy}))
+			if m.heldAt(now) {
+				say("warning: %s was changed by hand and topictree committed a change of it before that change was in the file. It is left as it is. See whether it holds that change (git -C %s diff HEAD -- %s shows what differs): a commit or check-in of a version without it takes the change out again. Tell the user.", p, shellWords([]string{s.copy}), shellWords([]string{p}))
+			} else {
+				say("warning: %s was changed by hand while topictree was writing it; it is left as it is, and git -C %s status shows the difference. Tell the user.", p, shellWords([]string{s.copy}))
+			}
 			continue
 		}
 		if now == "-" { // HEAD holds no such file: it goes

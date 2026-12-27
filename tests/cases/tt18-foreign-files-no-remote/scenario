@@ -39,7 +39,7 @@ echo "== S18 repair limits, refused moves, removals, no remote, stale reads, the
 mkdir -p "$W/A/records/2026-01/01"
 printf -- '---\nid: 20260101-000000-zz-0001\nkind: note\ntime: 2026-01-01T00:00:00Z\nhost: zz\ntopics: nosuch\n---\nForeign.\n' >"$W/A/records/2026-01/01/20260101-000000-zz-0001.md"
 tw "After a foreign file." A add note --topic lan
-[ "$RC" = 0 ] && has "was not written by topictree" && ! onremote records/2026-01/01/20260101-000000-zz-0001.md && ok "S18a a record file topictree did not place is never committed, only reported" || no "S18a"
+[ "$RC" = 0 ] && has "is a record file that is not committed" && ! onremote records/2026-01/01/20260101-000000-zz-0001.md && ok "S18a a record file topictree did not place is never committed, only reported" || no "S18a"
 rm -f "$W/A/records/2026-01/01/20260101-000000-zz-0001.md"
 g raw pull -q origin dev
 mkdir -p "$W/raw/records/2026-01/02" "$W/raw/pages"
