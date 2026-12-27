@@ -788,13 +788,7 @@ func ownLineTrouble(msg string) string {
 // machine runs on messages (messageCheck) under the settings s; "" when it
 // passes.
 func messageTrouble(msg string, s *Settings) string {
-	lines := strings.Split(msg, "\n")
-	for i, l := range lines {
-		if reProductTrailer.MatchString(strings.TrimRight(l, "\r")) {
-			lines[i] = "" // the line keeps its number
-		}
-	}
-	text := strings.Join(lines, "\n")
+	text := messageText(msg)
 	if n := conflictMarker(text); n > 0 {
 		return fmt.Sprintf("line %d of the commit message is a git conflict marker.", n)
 	}

@@ -1,0 +1,257 @@
+scenario_seed
+SECRET='password: hunter2x9Kq'
+must scenario_write "$W/seed/topictree.yaml" "format: 3\nowners: [owner@example.invalid]\ntimezone: Asia/Taipei\npaths:\n  records/: {kind: record}\n  pages/: {kind: page}\n  lists/: {kind: list}\n  tasks/: {kind: task}\n  notes/: {kind: asset, write: add-only}\n"
+must mkdir -p "$W/seed/notes"
+must scenario_write "$W/seed/notes/Fan.md" 'Cleaned.\n'
+must g seed add -A
+must g seed commit -q -m "a folder for notes"
+must g seed push -q "$W/remote.git" main:dev
+t P1 init --host pp --remote "$W/remote.git" --branch dev
+must [ "$RC" = 0 ]
+must g P1 config user.email owner@example.invalid
+tw "The drives are new." P1 topic add storage --under home
+tw "The drives are new." P1 add note --topic storage
+must [ "$RC" = 0 ]
+tw "This week." P1 add task --title "Move the drives" --topic storage
+must [ "$RC" = 0 ]
+t P1 sync
+must [ "$RC" = 0 ]
+RECORD=$(cd "$W/P1" && git ls-files records | head -n 1)
+TASK=$(cd "$W/P1" && git ls-files tasks | head -n 1)
+must [ -n "$RECORD" ]
+must [ -n "$TASK" ]
+START=$(g P1 rev-parse HEAD)
+
+# commit [<variable>=<value>]: everything in the folder, committed by hand
+commit() {
+	must g P1 add -A
+	OUT=$(env "${1:-NOBODY=1}" git -C "$W/P1" commit -m "by hand" 2>&1)
+	RC=$?
+	show P1
+}
+back() {
+	must g P1 reset -q --hard "$START"
+	must g P1 clean -q -f -d
+	must mkdir -p "$W/P1/pages"
+}
+page() { must scenario_write "$W/P1/pages/$1" "# Storage\n\n$SECRET\n"; }
+
+# both <id> <the other finding> <line of the password> <words>: warned of the
+# two and not refused when it is the owner's; refused when it is an agent's
+both() {
+	commit
+	if [ "$RC" = 0 ] && has "warning: " && has "$2" && has "line $3 looks like a labelled secret"; then ok "$1a $4: the owner is warned of both"; else no "$1a ($RC)"; fi
+	must g P1 reset -q --soft "$START"
+	commit CLAUDECODE=1
+	[ "$RC" != 0 ] && ok "$1b $4: an agent's commit is refused" || no "$1b ($RC)"
+	back
+}
+
+back
+echo "== each other finding"
+page storage.md
+must chmod +x "$W/P1/pages/storage.md"
+both W1 "an executable file" 3 "an executable page"
+must_add "$W/P1/$RECORD" printf '%s\n' "$SECRET"
+both W2 "records are add-only" "$(grep -c '' "$W/P1/$RECORD")" "a changed record"
+must scenario_write "$W/P1/pages/storage.md" "Words.\n$SECRET\n"
+both W3 "a page starts with" 2 "a page without a title"
+page Bad_Name.md
+both W4 "the file name must be" 3 "a name that is no topic's"
+must mkdir -p "$W/P1/pages/sub"
+page sub/storage.md
+both W5 "no subfolders" 3 "a page in a subfolder"
+must scenario_write "$W/P1/pages/storage.md" "# Storage\n\nHead\n=======\n\n$SECRET\n"
+both W6 "conflict marker" 6 "a line of equals signs"
+must_add "$W/P1/notes/Fan.md" printf '%s\n' "$SECRET"
+both W7 "is add-only" 2 "a changed file of an add-only folder"
+must sed -i.bak 's/^state: todo$/state: done/' "$W/P1/$TASK"
+must rm "$W/P1/$TASK.bak"
+must_add "$W/P1/$TASK" printf '%s\n' "$SECRET"
+both W8 "the task is closed" "$(grep -c '' "$W/P1/$TASK")" "a task closed by hand"
+must ln -s 'password=hunter2x9Kq' "$W/P1/pages/storage.md"
+commit
+[ "$RC" = 0 ] && has "a symbolic link" && has "its target looks like a labelled secret" && ok "W9a a link's target: the owner is warned of both" || no "W9a ($RC)"
+back
+
+must g P1 checkout -q -b other
+must scenario_write "$W/P1/plain.txt" 'Fine.\n'
+must g P1 add -A
+must g P1 commit -q -m "another branch"
+must g P1 checkout -q dev
+must g P1 merge -q --no-ff --no-commit other
+must_add "$W/P1/$RECORD" printf '%s\n' "$SECRET"
+commit
+[ "$RC" = 0 ] && has "records are add-only" && has "looks like a labelled secret" && ok "W10a a record changed in the owner's merge: warned of both" || no "W10a ($RC)"
+must g P1 branch -q -D other
+back
+
+echo "== nothing but the password, and nothing but the other finding"
+page storage.md
+commit
+[ "$RC" != 0 ] && has "line 3 looks like a labelled secret" && ok "N1 a page with nothing but the password is refused" || no "N1 ($RC)"
+back
+must scenario_write "$W/P1/pages/storage.md" "Words.\n"
+commit
+[ "$RC" = 0 ] && has "a page starts with" && ! has "looks like" && ok "N2 a page without a password gets one warning" || no "N2 ($RC)"
+back
+
+echo "== check --staged says the same before the commit"
+must scenario_write "$W/P1/pages/storage.md" "Words.\n$SECRET\n"
+must g P1 add -A
+t P1 check --staged
+[ "$RC" = 0 ] && has "a page starts with" && has "line 2 looks like a labelled secret" && ok "S1 check --staged names both" || no "S1 ($RC)"
+
+echo "== what the warning tells to do"
+UNPUSHED="a commit that is not pushed yet holds it already"
+must scenario_write "$W/P1/pages/storage.md" "Words.\n$SECRET\nMore.\npassword: another7Zw\n"
+commit
+[ "$RC" = 0 ] && has "line 2 looks like a labelled secret, line 4 looks like a labelled secret" && has "git add" && has "git commit --amend" && ok "D1 every line is named, with what to do" || no "D1 ($RC)"
+must scenario_write "$W/P1/pages/storage.md" "Words.\nMore.\npassword: another7Zw\n"
+must g P1 add pages/storage.md
+OUT=$(g P1 commit --amend -m "by hand" 2>&1)
+RC=$?
+show P1
+[ "$RC" = 0 ] && has "line 3 looks like a labelled secret" && has "$UNPUSHED" && ok "D2 one left in is named again, as not pushed yet" || no "D2 ($RC)"
+must scenario_write "$W/P1/pages/storage.md" "Words.\nMore.\n"
+must g P1 add pages/storage.md
+OUT=$(g P1 commit --amend -m "by hand" 2>&1)
+RC=$?
+show P1
+must [ "$RC" = 0 ]
+must fails has "looks like"
+t P1 sync
+must [ "$RC" = 0 ]
+git -C "$W/remote.git" show dev:pages/storage.md | grep -q Words && ! git -C "$W/remote.git" log -p dev | grep -q -e hunter2 -e another7 &&
+	ok "D3 taken out so, neither is on the remote" || no "D3"
+
+echo "== a line that is there already"
+START=$(g P1 rev-parse HEAD)
+must scenario_write "$W/P1/pages/storage.md" "Words.\n$SECRET\n"
+commit
+must [ "$RC" = 0 ]
+must scenario_write "$W/P1/pages/storage.md" "Words.\n$SECRET\nMore.\n"
+commit
+[ "$RC" = 0 ] && has "line 2 looks like a labelled secret" && has "$UNPUSHED" && ok "O1 in an earlier commit that is not pushed" || no "O1 ($RC)"
+must g P1 push -q origin HEAD:dev
+START=$(g P1 rev-parse HEAD)
+must scenario_write "$W/P1/pages/storage.md" "Words.\n$SECRET\nMore.\nAnd more.\n"
+commit
+[ "$RC" = 0 ] && has "line 2 looks like a labelled secret; the remote holds it already" && ! has "--amend" && ok "O2 on the remote" || no "O2 ($RC)"
+must scenario_write "$W/P1/pages/storage.md" "Words.\n$SECRET\nMore.\npassword: another7Zw\n"
+must g P1 reset -q --soft "$START"
+commit
+[ "$RC" = 0 ] && has "line 4 looks like a labelled secret, and" && has "line 2 looks like a labelled secret; the remote holds it already" && ok "O3 on the remote, with a new one beside it" || no "O3 ($RC)"
+back
+must mkdir -p "$W/P1/pages/sub"
+must g P1 mv pages/storage.md pages/sub/storage.md
+commit
+[ "$RC" = 0 ] && has "pages/sub/storage.md: line 2 looks like a labelled secret; the remote holds it already" && ! has "--amend" && ok "O4 on the remote, in a page that moves" || no "O4 ($RC)"
+back
+
+must mkdir -p "$W/P1/pages"
+must scenario_write "$W/P1/pages/storage.md" "Words.\n$SECRET\nMore.\n$SECRET\n"
+commit
+[ "$RC" = 0 ] && has "line 4 looks like a labelled secret, and" && has "line 2 looks like a labelled secret; the remote holds it already" && ok "O5 the same line a second time is a new one" || no "O5 ($RC)"
+back
+
+echo "== a line in a commit that is not pushed yet, but not in the last one"
+page Bad_Name.md
+commit
+must [ "$RC" = 0 ]
+must scenario_write "$W/P1/pages/Bad_Name.md" "# Storage\n\n$SECRET\n\n$SECRET\n"
+commit
+[ "$RC" = 0 ] && has "line 3 looks like a labelled secret; $UNPUSHED" && has "line 5 looks like a labelled secret, and" && ok "U1 one held there, and the same line a second time" || no "U1 ($RC)"
+must scenario_write "$W/P1/pages/Bad_Name.md" "# Storage\n"
+commit
+must [ "$RC" = 0 ]
+must fails has "looks like"
+page Bad_Name.md
+commit
+[ "$RC" = 0 ] && has "line 3 looks like a labelled secret; $UNPUSHED" && ok "U2 taken out and put in again" || no "U2 ($RC)"
+back
+must g P1 checkout -q -b other
+page Bad_Name.md
+commit
+must [ "$RC" = 0 ]
+must g P1 checkout -q dev
+must g P1 merge -q --no-ff --no-commit other
+commit
+[ "$RC" = 0 ] && has "line 3 looks like a labelled secret; $UNPUSHED" && ok "U3 on a branch that a merge by hand brings" || no "U3 ($RC)"
+must g P1 branch -q -D other
+back
+
+must g P1 checkout -q -b one
+must scenario_write "$W/P1/plain.txt" 'Fine.\n'
+commit
+must g P1 checkout -q -b two "$START"
+must mkdir -p "$W/P1/pages"
+page Bad_Name.md
+commit
+must [ "$RC" = 0 ]
+must g P1 checkout -q dev
+must g P1 merge -q --no-ff --no-commit one two
+commit
+[ "$RC" = 0 ] && has "line 3 looks like a labelled secret; $UNPUSHED" && ok "U4 on the second branch that one brings" || no "U4 ($RC)"
+must g P1 branch -q -D one two
+back
+must git init -q --bare "$W/backup.git"
+must g P1 remote add backup "$W/backup.git"
+page Bad_Name.md
+commit
+must [ "$RC" = 0 ]
+must g P1 push -q --no-verify backup dev
+must scenario_write "$W/P1/pages/Bad_Name.md" "# Storage\n\n$SECRET\nMore.\n"
+commit
+[ "$RC" = 0 ] && has "line 3 looks like a labelled secret; $UNPUSHED" && ok "U5 on another remote than the store's" || no "U5 ($RC)"
+must g P1 remote remove backup
+back
+
+echo "== a commit that holds nothing but the line"
+must scenario_write "$W/P1/pages/storage.md" "Words.\n$SECRET\nMore.\npassword: another7Zw\n"
+commit
+must [ "$RC" = 0 ]
+must has 'git reset HEAD^'
+must g P1 checkout -q "$START" -- pages/storage.md
+must fails g P1 commit -q --amend -m "by hand"
+must g P1 reset -q 'HEAD^'
+[ "$(g P1 rev-parse HEAD)" = "$START" ] && clean_copy P1 && ok "E1 is taken back as the warning says" || no "E1"
+
+echo "== on a worktree's branch, which sync does not push"
+t P1 worktree add side
+must [ "$RC" = 0 ]
+SIDE=$(g P1 worktree list --porcelain | sed -n 's/^worktree //p' | tail -n 1)
+must mkdir -p "$SIDE/pages"
+must scenario_write "$SIDE/pages/storage.md" "Words.\nMore.\npassword: another7Zw\n"
+must git -C "$SIDE" add -A
+OUT=$(git -C "$SIDE" commit -m "in the worktree" 2>&1)
+RC=$?
+show P1
+[ "$RC" = 0 ] && has "line 3 looks like a labelled secret" && ! has "topictree sync" && ok "B1 the warning does not speak of sync" || no "B1 ($RC)"
+must git -C "$SIDE" push -q --no-verify origin HEAD:refs/heads/side
+must git -C "$SIDE" fetch -q origin '+refs/heads/*:refs/remotes/origin/*'
+must scenario_write "$SIDE/pages/storage.md" "Words.\nMore.\npassword: another7Zw\nEnd.\n"
+must git -C "$SIDE" add -A
+OUT=$(git -C "$SIDE" commit -m "in the worktree" 2>&1)
+RC=$?
+show P1
+[ "$RC" = 0 ] && has "line 3 looks like a labelled secret; the remote holds it already" && ok "B2 a line on its own branch on the remote" || no "B2 ($RC)"
+
+echo "== the line that names an assistant in the message"
+# message <last line> [<e-mail>]: a commit with that message, then its push
+message() {
+	must scenario_write "$W/P1/plain.txt" "Fine.\n"
+	must g P1 add -A
+	must g P1 -c user.email="${2:-owner@example.invalid}" commit -q -m "by hand" -m "$1"
+	OUT=$(g P1 push -q origin HEAD:dev 2>&1)
+	RC=$?
+	show P1
+}
+message "Co-Authored-By: $SECRET <noreply@anthropic.com>"
+[ "$RC" != 0 ] && has "line 3 looks like a labelled secret" && ok "T1 a password in it stops the owner's push" || no "T1 ($RC)"
+back
+message "Co-Authored-By: $SECRET <noreply@anthropic.com>" agent@example.invalid
+[ "$RC" != 0 ] && has "line 3 looks like a labelled secret" && ok "T2 and an agent's" || no "T2 ($RC)"
+back
+message "Co-Authored-By: Claude Opus 4.5 (1M context) <noreply@anthropic.com>"
+[ "$RC" = 0 ] && ok "T3 without one it passes" || no "T3 ($RC)"

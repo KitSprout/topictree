@@ -2206,11 +2206,8 @@ arrivingLeaks:
     -1
     --format=%ae
     --format=%B
-    \n
-    \r
     D
     100644
-    .md
     A
 asStaged3:
     hash-object
@@ -2616,7 +2613,6 @@ change.fileChange:
     %s: unexpected change %s
     unreadable
     %s: cannot read it: %v
-    .md
 change.judge:
     add-only
     task-close
@@ -2627,6 +2623,22 @@ change.judge:
     delete
     refused
     pr
+change.leaksBeside:
+    D
+    A
+    line %d looks like %s
+    120000
+    its target looks like 
+    the next push or topictree sync
+    the next push
+    and %d more
+    : 
+    , 
+    , and is not refused beside the other finding: 
+     sends it out. Take it out of the file and git add the file before the commit; or do so after it, then git commit --amend, before anything is pushed (where nothing else is in the commit, git reset HEAD^ instead)
+    ; a commit that is not pushed yet holds it already, and 
+     sends that out: take it out of that commit first (git commit --amend changes the last commit only)
+    ; the remote holds it already
 change.listLeaves3:
     rec-list-value
     : '
@@ -7293,8 +7305,27 @@ lineTemplate.fits:
     link
 linesCiting:
     \n
+linesHeld:
+    \r
+    \n
+    refs/remotes/origin/
+    rev-parse
+    -q
+    --verify
+    HEAD
+    MERGE_HEAD
+    rev-list
+    --boundary
+    --not
+    --remotes=origin
+    -
+    --literal-pathspecs
+    --full-history
+    --
 linesOf:
     \n
+linesRead:
+    .md
 linkCheck:
     delete
     rename
@@ -7893,17 +7924,17 @@ mergesOn:
     merge-base
     --is-ancestor
 messageCheck:
-    \n
-    \r
     (
     message of commit %s: line %d is a git conflict marker
     message of commit %s: line %d looks like %s
 messageForm:
     topictree git -w 
      commit -m "$(cat <<'EOF'\n<summary>\n\n<body, trailers last>\nEOF\n)"
-messageTrouble:
+messageText:
     \n
     \r
+    $1
+messageTrouble:
     line %d of the commit message is a git conflict marker.
     line %d of the commit message looks like %s.
 missingPathEntries:
@@ -10027,7 +10058,7 @@ rePlainURL:
 rePrinted:
     (^|[\\s'"`(])topictree ([a-z][a-z-]*)( [a-z][a-z-]*)?
 reProductTrailer:
-    (?i)^co-authored-by: [^<]*<noreply@anthropic\\.com>$
+    (?i)^(co-authored-by: [^<]*)<noreply@anthropic\\.com>$
 reProposalID:
     ^p[0-9a-f]{6,64}$
 reQuarter:
