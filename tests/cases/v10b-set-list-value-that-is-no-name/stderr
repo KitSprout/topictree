@@ -1,0 +1,2 @@
+topictree: room: 'hall; touch PWNED' is not a value of lists/room.md. Fix: use one of its values; this one cannot be added as it stands: a value's name is lowercase letters and digits, with hyphens only between them, at most 60 characters.
+Nothing written.
