@@ -124,7 +124,7 @@ Release 的說明就是它在 GitHub 上的內文，用英文撰寫。每個 Rel
 - 使用者自訂指令再也不能使用的指令名稱、選項或字詞；
 - 使用者自己寫的檔案格式：設定檔、資料庫的檔案、`commands.yaml`、`chat.yaml`。
 
-以前接受、現在拒絕的輸入算 breaking。升級後使用者必須做的事也算：執行 `topictree setup claude`、移除權限項目、重新確認指令、修正 `check` 現在會回報的頁面。文字輸出的其他變更不算 breaking：放在「Changed」，腳本應讀 `--json`。
+以前接受、現在拒絕的輸入算 breaking。升級後使用者必須做的事也算：執行 `topictree setup claude`、移除權限項目、重新確認指令、修正 `check` 現在會回報的頁面。文字輸出的其他變更不算 breaking：放在「Changed」，腳本應讀 `--json`。如果「接受那個輸入」本身就是錯的，因為會弄丟資料或洩漏祕密，拒絕它也不算 breaking：那是修復，放在「Fixed」或「Security」，項目要寫明現在拒絕什麼。
 
 **項目。** 一個項目是一條現在式的 bullet，用使用者的詞彙。開頭是放在反引號裡的指令、選項或領域，結尾是發布它的 pull request，寫成 `(#20)`（有的話）。「Added」和「Changed」的項目最多三行，並連結 Release 標籤上 `docs/guide.md`（對貢獻者則是本文件）的相關章節；指南還沒描述的變更是文件的缺口，發布前補上。「Breaking changes」、「Removed」、「Fixed」和「Security」的項目可以到約五行，因為指南只描述目前的狀態：它要說明以前是什麼、現在是什麼、該怎麼做。更長的遷移步驟放進「Upgrading」下的編號步驟，項目指向那些步驟。
 
