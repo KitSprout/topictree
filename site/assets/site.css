@@ -254,7 +254,7 @@ footer nav { display: flex; gap: 24px; } footer img { height: 24px; display: blo
 .band .req { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; font-size: 16.5px; color: #D6E7DD; }
 .band .req li { display: flex; gap: 12px; align-items: baseline; }
 .band .req li::before { content: ""; flex: none; width: 14px; height: 8px; border-left: 2px solid #C4EB83; border-bottom: 2px solid #C4EB83; transform: rotate(-45deg) translateY(-3px); }
-.band .req .fine { color: #9FC0B1; font-size: 15px; margin-top: 6px; }
+.band .req .fine { display: block; color: #9FC0B1; font-size: 15px; margin-top: 6px; }
 .band .req .fine::before { display: none; }
 
 /* M2 v2: one panel for sections 1-2 (a hairline between), a full-bleed band for section 3 */
