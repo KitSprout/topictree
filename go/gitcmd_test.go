@@ -462,6 +462,9 @@ func TestMessageTrouble(t *testing.T) {
 	if why := messageTrouble("Fix\n\nWhy.\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n", s); why != "" {
 		t.Errorf("the product's trailer refused: %s", why)
 	}
+	if why := messageTrouble("Fix\n\nWhy.\n\nCo-Authored-By: password: hunter2x9Kq <noreply@anthropic.com>\n", s); !strings.Contains(why, "line 5") || !strings.Contains(why, "labelled secret") {
+		t.Errorf("a password in the product's trailer gave %q", why)
+	}
 	if why := messageTrouble("Fix\n\nA\n=======\nB\n", s); !strings.Contains(why, "line 4") || !strings.Contains(why, "conflict marker") {
 		t.Errorf("a conflict marker gave %q", why)
 	}

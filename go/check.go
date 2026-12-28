@@ -669,13 +669,139 @@ func (ch *change) fileChange(e nameStatus, all []nameStatus, hd hold) *finding {
 	if err != nil {
 		return &finding{"unreadable", fmt.Errorf("%s: cannot read it: %v", e.path, err)}
 	}
-	if !textFile(b) && !fixedPath(e.path, s) && !strings.HasSuffix(e.path, ".md") {
-		return nil // a picture or the like in a declared path: the rules on lines do not reach it
+	if !linesRead(e.path, b, s) {
+		return nil
 	}
 	if kind, err := ruleFinding(e.path, string(b), s); err != nil {
 		return &finding{kind, err}
 	}
 	return nil
+}
+
+// linesRead says whether the rules on lines reach a file: not a picture or the
+// like in a declared path.
+func linesRead(path string, b []byte, s *Settings) bool {
+	return textFile(b) || fixedPath(path, s) || strings.HasSuffix(path, ".md")
+}
+
+// leaksBeside looks for keys, passwords and personal data in a file that the
+// user's own commit is warned of for something else, which fileChange tells
+// first. Every line is named, by where it is already: nowhere, in a commit
+// that is not pushed yet, or on the remote as it was last fetched. A line of a
+// file that the change moves counts as where the file was.
+func (ch *change) leaksBeside(e nameStatus, all []nameStatus, branch string) (warnings []string) {
+	s := ch.set()
+	b, err := ch.after.bytes(e.path)
+	if e.status == "D" || err != nil || !linesRead(e.path, b, s) {
+		return nil
+	}
+	bad, _ := leakLines(e.path, string(b), s)
+	if len(bad) == 0 {
+		return nil
+	}
+	paths := []string{e.path}
+	if e.status == "A" {
+		for _, x := range all {
+			if x.status == "D" {
+				paths = append(paths, x.path)
+			}
+		}
+	}
+	remote, unpushed := linesHeld(paths, branch)
+	var added, waiting, there []string
+	for _, f := range bad {
+		what := fmt.Sprintf("line %d looks like %s", f.line, aKind(f.kind))
+		if e.mode == "120000" {
+			what = "its target looks like " + aKind(f.kind)
+		}
+		switch {
+		case remote[f.text] > 0:
+			remote[f.text]--
+			there = append(there, what)
+		case unpushed[f.text] > 0:
+			waiting = append(waiting, what)
+		default:
+			added = append(added, what)
+		}
+		if unpushed[f.text] > 0 {
+			unpushed[f.text]--
+		}
+	}
+	push := "the next push or topictree sync"
+	if inLinkedWorktree() {
+		push = "the next push"
+	}
+	tell := func(lines []string, words string) {
+		if n := len(lines) - leaksNamed; n > 0 {
+			lines = append(lines[:leaksNamed:leaksNamed], fmt.Sprintf("and %d more", n))
+		}
+		if len(lines) > 0 {
+			warnings = append(warnings, e.path+": "+strings.Join(lines, ", ")+words)
+		}
+	}
+	tell(added, ", and is not refused beside the other finding: "+push+" sends it out. Take it out of the file and git add the file before the commit; or do so after it, then git commit --amend, before anything is pushed (where nothing else is in the commit, git reset HEAD^ instead)")
+	tell(waiting, "; a commit that is not pushed yet holds it already, and "+push+" sends that out: take it out of that commit first (git commit --amend changes the last commit only)")
+	tell(there, "; the remote holds it already")
+	return warnings
+}
+
+// leaksNamed is how many lines one warning of leaksBeside names.
+const leaksNamed = 10
+
+// linesHeld counts the lines that the files at paths hold, as many of each as
+// the commit with the most of them: on the remote as it was last fetched, and
+// in the commits behind HEAD, and behind the commit being merged, that are not
+// pushed yet.
+func linesHeld(paths []string, branch string) (remote, unpushed map[string]int) {
+	remote, unpushed = map[string]int{}, map[string]int{}
+	count := func(into map[string]int, rev string) {
+		t, err := treeSource(rev)
+		if err != nil {
+			return
+		}
+		n := map[string]int{}
+		for _, p := range paths {
+			if b, err := t.bytes(p); err == nil {
+				for _, l := range strings.Split(strings.ReplaceAll(string(b), "\r", ""), "\n") {
+					n[l]++
+				}
+			}
+		}
+		for l, k := range n {
+			into[l] = max(into[l], k)
+		}
+	}
+	count(remote, "refs/remotes/origin/"+branch)
+	var heads []string
+	if c, err := git("rev-parse", "-q", "--verify", "HEAD"); err == nil && c != "" {
+		heads = append(heads, c)
+	}
+	merged, _ := os.ReadFile(gitPath("MERGE_HEAD")) // a line for each branch being merged
+	heads = append(heads, strings.Fields(string(merged))...)
+	if len(heads) == 0 {
+		return remote, unpushed
+	}
+	// The commits that are not pushed, and, marked "-", the pushed ones that
+	// they stand on; a head that is not among them is pushed itself.
+	out, err := git(append(append([]string{"rev-list", "--boundary"}, heads...), "--not", "--remotes=origin")...)
+	listed := map[string]bool{}
+	for _, c := range strings.Fields(out) {
+		c, pushed := strings.CutPrefix(c, "-")
+		if listed[c] = true; pushed {
+			count(remote, c)
+		}
+	}
+	for _, c := range heads {
+		if err == nil && !listed[c] {
+			count(remote, c)
+		}
+	}
+	args := append(append([]string{"--literal-pathspecs", "rev-list", "--full-history"}, heads...), "--not", "--remotes=origin", "--")
+	out, _ = git(append(args, paths...)...)
+	for _, c := range strings.Fields(out) {
+		count(unpushed, c)
+	}
+	return remote, unpushed
 }
 
 // routing gives what the change's routes are read from: the settings before
@@ -735,16 +861,20 @@ func (ch *change) judge(changes []nameStatus, hd hold) *judged {
 			continue
 		}
 		done[e.path], res.files[e.path] = true, true
+		warned := len(res.warnings)
 		switch {
 		case f.refusedFor(hd):
 			probs = append(probs, at{e.path, f.err.Error()})
-		case hd.objects: // the user was warned at the commit
+		case hd.objects: // the user was warned at the commit, where git ran its hook
 		case f.kind == "add-only" || f.kind == "task-close":
 			res.warnings = append(res.warnings, userWarned(f.err.Error()))
 		case f.kind == "builtin-dropped":
 			res.warnings = append(res.warnings, f.err.Error()+"; the commit is the user's, so it is not refused, but no command shows those files until the entry is back or they are moved")
 		default:
 			res.warnings = append(res.warnings, f.err.Error()+"; the commit is the user's, so it is not refused; topictree check lists it")
+		}
+		if len(res.warnings) > warned {
+			res.warnings = append(res.warnings, ch.leaksBeside(e, changes, hd.branch)...)
 		}
 	}
 	if rt := ch.routing(); rt != nil && !hd.user {
@@ -1123,17 +1253,22 @@ func heldByRemote(c string) bool {
 	return err == nil && strings.TrimSpace(out) != ""
 }
 
-var reProductTrailer = regexp.MustCompile(`(?i)^co-authored-by: [^<]*<noreply@anthropic\.com>$`)
+var reProductTrailer = regexp.MustCompile(`(?i)^(co-authored-by: [^<]*)<noreply@anthropic\.com>$`)
 
-// messageCheck checks a commit message, without the product's attribution trailer.
-func messageCheck(c, msg string) error {
-	var keep []string
-	for _, l := range strings.Split(msg, "\n") {
-		if !reProductTrailer.MatchString(strings.TrimRight(l, "\r")) {
-			keep = append(keep, l)
-		}
+// messageText is a commit message as the checks read it: the product's address
+// is taken out of its attribution trailer, and the name before it stays, since
+// anything can stand there. Every line keeps its number.
+func messageText(msg string) string {
+	lines := strings.Split(msg, "\n")
+	for i, l := range lines {
+		lines[i] = reProductTrailer.ReplaceAllString(strings.TrimRight(l, "\r"), "$1")
 	}
-	text := strings.Join(keep, "\n")
+	return strings.Join(lines, "\n")
+}
+
+// messageCheck checks a commit message.
+func messageCheck(c, msg string) error {
+	text := messageText(msg)
 	short := c
 	if len(short) > 7 && !strings.HasPrefix(short, "(") { // a commit's id is cut; a label such as "(pull request)" is not
 		short = short[:7]
@@ -1465,17 +1600,11 @@ func arrivingLeaks(oldSHA, newSHA string) []leak {
 	for _, c := range strings.Fields(list) {
 		author, _ := git("log", "-1", "--format=%ae", c)
 		if msg, err := git("log", "-1", "--format=%B", c); err == nil {
-			var keep []string
-			for _, l := range strings.Split(msg, "\n") {
-				if !reProductTrailer.MatchString(strings.TrimRight(l, "\r")) {
-					keep = append(keep, l)
-				}
-			}
 			s := defaultSettings()
 			if t, err := treeSource(c); err == nil {
 				s = settingsAt(t)
 			}
-			if n, kind := leakLine(strings.Join(keep, "\n"), s); n > 0 {
+			if n, kind := leakLine(messageText(msg), s); n > 0 {
 				out = append(out, leak{commit: c, author: author, line: n, kind: kind})
 			}
 		}
@@ -1506,7 +1635,7 @@ func arrivingLeaks(oldSHA, newSHA string) []leak {
 				continue
 			}
 			now, err := b.after.bytes(e.path)
-			if err != nil || (!textFile(now) && !fixedPath(e.path, ch.set()) && !strings.HasSuffix(e.path, ".md")) {
+			if err != nil || !linesRead(e.path, now, ch.set()) {
 				continue
 			}
 			bad, _ := leakLines(e.path, string(now), ch.set())

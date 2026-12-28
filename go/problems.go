@@ -380,7 +380,7 @@ var problemText = map[string][2]string{
 	"rec-ref":            {"%[1]s: '%[2]s' names no record.", "correct the id."},
 	"rec-ref-form":       {"%[1]s: '%[2]s' is not a record id.", "write the id of the record it names."},
 	"rec-ref-kind":       {"%[1]s: '%[2]s' is a %[3]s record; %[4]s.", "name a record of that kind."},
-	"rec-list-value":     {"%[1]s: '%[2]s' is not a value of %[3]s.", "use one of its values, or propose the new one with topictree value add %[1]s %[2]s."},
+	"rec-list-value":     {"%[1]s: '%[2]s' is not a value of %[3]s.", "use one of its values, or propose the new one with topictree value add %[4]s %[2]s."},
 	"rec-number":         {"%[1]s: '%[2]s' is not a number.", "write digits, with an optional minus sign and decimal part."},
 	"rec-serial":         {"%[1]s: '%[2]s' is not a value of the serial field: the letters of a series, %[3]s, then digits.", "write such a value, as in the store's other pages."},
 	"rec-serial-twice":   {"%[1]s: %[2]s is also the value of %[3]s; a serial field's value belongs to one file.", "give one of the two another value of its series."},
@@ -510,6 +510,13 @@ func newProblem(path string, line int, code string, args ...any) Problem {
 	if line < 1 {
 		line = 1
 	}
+	noName := false
+	if code == "rec-list-value" {
+		// The field and the value stand in the command the Fix prints: a value
+		// that could not be added is given no command.
+		noName = !slugOK(fmt.Sprint(args[1]))
+		args = append(args, fixed(shellWords([]string{fmt.Sprint(args[0])})))
+	}
 	for i, a := range args {
 		switch v := a.(type) {
 		case string:
@@ -522,6 +529,9 @@ func newProblem(path string, line int, code string, args ...any) Problem {
 	}
 	stops := path == settingsFile && !repairOnly[code]
 	p := Problem{Path: path, Line: line, Code: code, Stops: stops, Msg: fill(t[0], args), Fix: fill(t[1], args)}
+	if noName {
+		p.Fix = "use one of its values; this one cannot be added as it stands: a value's name is " + valueNameForm + "."
+	}
 	if w, ok := writeFix[code]; ok {
 		p.WriteFix = fill(w, args)
 	}

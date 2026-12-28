@@ -37,10 +37,14 @@ jobs:
           go-version: '1.27.5'
           cache-dependency-path: go/go.sum
       - run: go vet ./... && go test -race -timeout 30m ./...
+        env:
+          GORACE: atexit_sleep_ms=0 # no wait of a second at the end of every process
         timeout-minutes: 35
         working-directory: go
       # the upgrade tests with their test hooks only, not the whole suite twice
       - run: go vet -tags upgradetest ./... && go test -race -tags upgradetest -count=1 -timeout 30m -run 'Upgrade|E2E|Swap|Stage|Finish|Rollback|Downgrade|UnderTag|RefreshBinaryAt' ./...
+        env:
+          GORACE: atexit_sleep_ms=0 # no wait of a second at the end of every process
         timeout-minutes: 35
         working-directory: go
       - run: sh go/build.sh bin

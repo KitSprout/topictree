@@ -43,6 +43,8 @@ jobs:
       - run: go vet ./...
         working-directory: go
       - run: go test -race -timeout 30m ./...
+        env:
+          GORACE: atexit_sleep_ms=0 # no wait of a second at the end of every process
         working-directory: go
 
   # the same tests once more with the upgrade tests' hooks, which release
@@ -57,6 +59,8 @@ jobs:
           go-version: '1.27.5'
           cache-dependency-path: go/go.sum
       - run: go vet -tags upgradetest ./... && go test -race -tags upgradetest -count=1 -timeout 30m ./...
+        env:
+          GORACE: atexit_sleep_ms=0 # no wait of a second at the end of every process
         working-directory: go
       # the rollback against a real 0.13.0, built from its tag; the step fails
       # when any of the three tests fails or is skipped
