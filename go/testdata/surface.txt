@@ -11957,6 +11957,7 @@ takesOutWaiting:
     In a rebase, go on with git rebase --continue once the file holds both changes; else go back to the branch, then run topictree sync, which puts the file in place
     : topictree committed a change of this file that the store folder may not hold yet, and this commit could take that change out again. 
     . To commit other files meanwhile, leave this one out: git reset -q -- 
+    :(top,literal)
     , then git commit without -a
 taskCloses:
     log

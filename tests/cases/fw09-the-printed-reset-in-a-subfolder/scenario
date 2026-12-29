@@ -1,0 +1,35 @@
+scenario_seed
+# try <name> <lists folder>
+try() {
+	git init -q --bare -b dev "$W/$1.git"
+	g seed push -q "$W/$1.git" main:dev
+	t $1 init --host mm --remote "$W/$1.git" --branch dev
+	must [ "$RC" = 0 ]
+	must g $1 config user.email owner@example.invalid
+	tw "The attic." $1 value add area attic
+	DIE=after-commit
+	confirm $1
+	DIE=
+	must [ "$RC" = 137 ]
+	must scenario_write "$W/$1/mine.md" 'One.\n'
+	must g $1 add -A
+	OUT=$(cd "$W/$1/$3" && git commit -m "mine" 2>&1)
+	RC=$?
+	show $1
+	[ "$RC" != 0 ] && has "git reset -q -- " && ok "$1a the commit is refused, with the step" || no "$1a ($RC)"
+	STEP=$(printf '%s\n' "$OUT" | sed -n 's/.*leave this one out: \(git reset -q -- .*\), then git commit without -a.*/\1/p')
+	must [ -n "$STEP" ]
+	(cd "$W/$1/$3" && eval "$STEP" && git commit -q -m "mine") >/dev/null 2>&1
+	RC=$?
+	[ "$RC" = 0 ] && g $1 show HEAD:mine.md >/dev/null && g $1 show "HEAD:$2/area.md" | grep -q -e '- attic:' && ok "$1b it lets the commit of the rest through" || no "$1b ($RC)"
+}
+
+echo "== N1 run in a subfolder"
+try N1 lists lists
+echo "== N2 a folder whose name starts with a sign that git reads as magic after a colon"
+must g seed mv lists _lists
+must scenario_write "$W/yaml" x
+must_to "$W/yaml" sed 's|  lists/:|  _lists/:|' "$W/seed/topictree.yaml"
+must cp "$W/yaml" "$W/seed/topictree.yaml"
+must g seed commit -q -a -m "another folder"
+try N2 _lists .
