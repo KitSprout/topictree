@@ -1,0 +1,1 @@
+A sync was killed while git placed its files, and a file or a link was then put where the remote's version has a folder that was not placed yet: the next sync stops and names it, and finishes once it is moved away. The lock that the killed git left is named too. A tracked file that the remote turned into a folder is no such file.

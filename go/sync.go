@@ -803,6 +803,39 @@ func worktreeAt(a, b string, paths []string) bool {
 	return true
 }
 
+// onTheWay names a file or a link that stands where commit next has a folder
+// over one of these paths, and that was put there since: git would replace it
+// without a word. One that is itself among the paths is a file next turns into
+// a folder, whose content worktreeAt has compared.
+func onTheWay(next string, paths []string) string {
+	changed := map[string]bool{}
+	for _, p := range paths {
+		changed[p] = true
+	}
+	for _, p := range paths {
+		if !gitOK("cat-file", "-e", next+":"+p) {
+			continue
+		}
+		for i := range p {
+			if p[i] != '/' {
+				continue
+			}
+			fi, err := os.Lstat(filepath.FromSlash(p[:i]))
+			if err != nil {
+				break // absent from here on
+			}
+			if fi.IsDir() {
+				continue
+			}
+			if !changed[p[:i]] {
+				return p[:i]
+			}
+			break
+		}
+	}
+	return ""
+}
+
 // finishPlacing completes what a call killed inside putInPlace left (its
 // mark): with the branch still where it was, an index that holds the
 // combination gets the branch moved to it, and files left half updated are
@@ -823,6 +856,9 @@ func (s *State) finishPlacing() string {
 	head, _ := git("rev-parse", "HEAD")
 	paths := changedPaths(old, next)
 	stuck := "an interrupted sync left the store folder part-way between its commit and the remote's (" + strings.Join(paths, ", ") + "); git -C " + shellWords([]string{s.copy}) + " status shows what differs"
+	if lock := filepath.Join(s.gitDir, "index.lock"); exists(lock) {
+		stuck += "; git's index lock (" + lock + ") is present: another git command is running there, or one was killed: remove it once no git command runs there, then run topictree sync"
+	}
 	switch {
 	case head == next:
 	case head == old:
@@ -832,6 +868,9 @@ func (s *State) finishPlacing() string {
 			_ = os.Remove(s.tt("placing")) // the files were never updated: nothing was changed
 			return ""
 		case indexAt(old, paths) && worktreeAt(old, next, paths):
+			if p := onTheWay(next, paths); p != "" {
+				return stuck + "; " + p + " is in the way of a folder that the remote's version has: move it to another name or place, then run topictree sync, which finishes this"
+			}
 			if _, _, err := gitCmd(0, nil, "read-tree", "--reset", "-u", old, next); err != nil {
 				return stuck
 			}

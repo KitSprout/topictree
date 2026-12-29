@@ -1,0 +1,62 @@
+scenario_seed
+must scenario_write "$W/seed/a.txt" 'one\n'
+must scenario_write "$W/seed/turn" 'a file\n'
+must g seed add -A
+must g seed commit -q -m "files"
+# half <name>: a store folder as a sync killed between two files leaves it: the mark, the index and the branch as before, a.txt placed
+half() {
+	N=$1
+	git init -q --bare -b dev "$W/$N.git"
+	g seed push -q "$W/$N.git" main:dev
+	t $N init --host mr --remote "$W/$N.git" --branch dev
+	must [ "$RC" = 0 ]
+	must git clone -q -b dev "$W/$N.git" "$W/other-$N"
+	cfg other-$N
+	must scenario_write "$W/other-$N/a.txt" 'two\n'
+	must mkdir "$W/other-$N/new"
+	must scenario_write "$W/other-$N/new/in.txt" 'theirs\n'
+	must g other-$N rm -q turn
+	must mkdir "$W/other-$N/turn"
+	must scenario_write "$W/other-$N/turn/in.txt" 'theirs too\n'
+	must g other-$N add -A
+	must g other-$N commit -q -m "theirs"
+	must g other-$N push -q
+	must g $N fetch -q
+	must mkdir -p "$W/$N/.git/topictree"
+	must scenario_write "$W/$N/.git/topictree/placing" '%s %s\n' "$(g $N rev-parse HEAD)" "$(g $N rev-parse origin/dev)"
+}
+placed() { [ "$(cat "$W/$N/a.txt")" = two ] && [ "$(cat "$W/$N/new/in.txt")" = theirs ] && [ "$(cat "$W/$N/turn/in.txt")" = "theirs too" ] && [ -z "$(g $N status --porcelain --untracked-files=no)" ] && [ ! -e "$W/$N/.git/topictree/placing" ]; }
+
+echo "== K1 a file"
+half K1
+must scenario_write "$W/K1/a.txt" 'two\n'
+must scenario_write "$W/K1/new" 'my own words\n'
+must scenario_write "$W/K1/.git/index.lock" ''
+t K1 sync
+[ "$RC" != 0 ] && has "new is in the way" && has "/K1/.git/index.lock) is present" && [ -f "$W/K1/new" ] && [ "$(cat "$W/K1/new")" = "my own words" ] && ok "K1a stops the sync and stays" || no "K1a ($RC)"
+[ -f "$W/K1/new" ] && mv "$W/K1/new" "$W/K1/mine.txt"
+t K1 sync
+[ "$RC" != 0 ] && has "remove it once no git command runs there" && ok "K1b moved away, git's lock is named" || no "K1b ($RC)"
+rm -f "$W/K1/.git/index.lock"
+t K1 sync
+[ "$RC" = 0 ] && placed && [ "$(cat "$W/K1/mine.txt")" = "my own words" ] && ok "K1c with the lock gone too, the sync finishes" || no "K1c ($RC)"
+
+echo "== K2 a link"
+half K2
+must scenario_write "$W/K2/a.txt" 'two\n'
+must mkdir "$W/elsewhere"
+must ln -s "$W/elsewhere" "$W/K2/new"
+t K2 sync
+[ "$RC" != 0 ] && has "new is in the way" && [ -L "$W/K2/new" ] && [ -z "$(ls "$W/elsewhere")" ] && ok "K2a stops the sync and stays" || no "K2a ($RC)"
+
+echo "== K3 the file that the remote turned into a folder"
+half K3
+must scenario_write "$W/K3/a.txt" 'two\n'
+t K3 sync
+[ "$RC" = 0 ] && placed && ok "K3a is not in the way" || no "K3a ($RC)"
+
+echo "== K4 a file, and nothing was placed yet"
+half K4
+must scenario_write "$W/K4/new" 'my own words\n'
+t K4 sync
+[ "$RC" = 1 ] && has "uncommitted change in new" && [ "$(cat "$W/K4/new")" = "my own words" ] && [ "$(cat "$W/K4/a.txt")" = one ] && ok "K4a stops it as any file of one's own does" || no "K4a ($RC)"

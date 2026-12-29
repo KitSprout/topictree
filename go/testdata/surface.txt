@@ -721,6 +721,11 @@ State.finishPlacing:
     , 
     ); git -C 
      status shows what differs
+    index.lock
+    ; git's index lock (
+    ) is present: another git command is running there, or one was killed: remove it once no git command runs there, then run topictree sync
+    ; 
+     is in the way of a folder that the remote's version has: move it to another name or place, then run topictree sync, which finishes this
     read-tree
     --reset
     -u
@@ -8246,6 +8251,10 @@ oldShimHead:
     #!/bin/sh\n# written by topictree on every call; edits are overwritten\n
 oldestRollback:
     0.13.0
+onTheWay:
+    cat-file
+    -e
+    :
 oneLine:
     \n
     the %s must be one line. Nothing written.
