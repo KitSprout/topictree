@@ -343,11 +343,7 @@ func (s *State) syncIn() bool {
 				"combining with the remote needs git 2.38 or later; this machine's git is "+v, false)
 		}
 		var conflict []string
-		if mode == "rebase" {
-			next, conflict, reapplied, dropped, err = s.reapply(head, r, set)
-		} else {
-			next, conflict, err = s.mergeCommit(head, r, set)
-		}
+		next, conflict, reapplied, dropped, err = s.combine(mode, head, r, set)
 		if err != nil {
 			return s.stop(reasonOther, "stopped, the combination failed: "+err.Error(), "the combination with the remote failed: "+err.Error()+"; nothing was changed. Tell the user", true)
 		}
@@ -497,6 +493,61 @@ func (s *State) mergeCommit(head, r string, set *Settings) (string, []string, er
 	return c, nil, err
 }
 
+// combine brings the store folder's head and the remote's head r together as
+// the store's sync mode says. Where a re-apply would lose what a merge among
+// the unpushed commits made of them, the remote is merged in a rebase store too.
+func (s *State) combine(mode, head, r string, set *Settings) (next string, conflict []string, n int, dropped []string, err error) {
+	if mode == "rebase" {
+		same, err := s.reappliesWhole(head, r, set)
+		if err != nil {
+			return "", nil, 0, nil, err
+		}
+		if same {
+			return s.reapply(head, r, set)
+		}
+	}
+	next, conflict, err = s.mergeCommit(head, r, set)
+	return next, conflict, 0, nil, err
+}
+
+// reappliesWhole says whether the store folder's unpushed commits, made again
+// one after the other without the merges among them, give the files head holds.
+// They do not where a merge holds changes of its own (words added while
+// merging, a conflict settled by hand), nor where one line of history takes
+// back what the other line changed too. Commits without a merge always do.
+func (s *State) reappliesWhole(head, r string, set *Settings) (bool, error) {
+	differ, can, err := s.reappliedApart(head, r, set, nil)
+	return can && len(differ) == 0, err
+}
+
+// reappliedApart names the files that would differ from head's if the unpushed
+// commits, but for those in skip, were made again without the merges among
+// them; can is false where they cannot be made again at all.
+func (s *State) reappliedApart(head, r string, set *Settings, skip map[string]bool) (differ []string, can bool, err error) {
+	merges, err := git("rev-list", "--merges", r+".."+head)
+	if err != nil || merges == "" {
+		return nil, err == nil, err
+	}
+	base, err := git("merge-base", r, head)
+	if err != nil {
+		return nil, false, err
+	}
+	again, conflict, _, _, err := s.reapplyBut(head, base, set, skip)
+	if err != nil || len(conflict) > 0 {
+		return nil, false, nil // a merge of the whole is still possible
+	}
+	made, err := git("rev-parse", again+"^{tree}")
+	if err != nil {
+		return nil, false, err
+	}
+	own, err := git("rev-parse", head+"^{tree}")
+	if err != nil || made == own {
+		return nil, err == nil, err
+	}
+	differ = changedPaths(again, head)
+	return differ, len(differ) > 0, nil
+}
+
 // tempIdent is the identity of the temporary commits a re-apply makes and
 // drops; they never reach a branch.
 var tempIdent = []string{"GIT_AUTHOR_NAME=topictree", "GIT_AUTHOR_EMAIL=topictree@topictree.invalid", "GIT_AUTHOR_DATE=1000000000 +0000",
@@ -550,8 +601,13 @@ func rawMessage(c string) (string, error) {
 // cannot stop it part-way. A commit whose change the remote holds already is
 // left out, and named in dropped; one that was empty from the start is kept;
 // a merge commit is not re-applied, the commits it joined are, as git rebase
-// does. A conflict returns its paths and makes nothing.
+// does (reappliesWhole says where that loses something). A conflict returns its paths and makes nothing.
 func (s *State) reapply(head, r string, set *Settings) (next string, conflict []string, n int, dropped []string, err error) {
+	return s.reapplyBut(head, r, set, nil)
+}
+
+// reapplyBut is reapply without the commits in skip.
+func (s *State) reapplyBut(head, r string, set *Settings, skip map[string]bool) (next string, conflict []string, n int, dropped []string, err error) {
 	list, err := git("rev-list", "--reverse", "--topo-order", "--no-merges", r+".."+head)
 	if err != nil {
 		return "", nil, 0, nil, err
@@ -559,6 +615,9 @@ func (s *State) reapply(head, r string, set *Settings) (next string, conflict []
 	env := committerEnv(set)
 	onto := r
 	for _, c := range strings.Fields(list) {
+		if skip[c] {
+			continue
+		}
 		parent, err := git("rev-parse", c+"^")
 		if err != nil {
 			return "", nil, 0, nil, err

@@ -263,11 +263,7 @@ func cmdResolve(args []string) {
 			// a conflict stop made before the folder's settings became unusable
 			die("while %s, the store folder takes the remote in by fast-forward only and never combines: fix %s (topictree check lists its problems), then run topictree sync. Nothing changed.", why, settingsFile)
 		}
-		if mode == "rebase" {
-			_, conflict, _, _, err = s.reapply(head, r, set)
-		} else {
-			_, conflict, err = s.mergeCommit(head, r, set)
-		}
+		_, conflict, _, _, err = s.combine(mode, head, r, set)
 		if err != nil {
 			die("the combination with the remote failed: %v. Nothing changed.", err)
 		}
@@ -292,12 +288,12 @@ func cmdResolve(args []string) {
 		ps, _ := git("rev-list", "--parents", "-n", "1", m)
 		f := strings.Fields(ps)
 		if len(f) != 3 {
-			die("this store folder's unpushed commit %s joins more than two lines of history; topictree resolve does not take such a history apart. Tell the user. Nothing changed.", short(m, 7))
+			die("this store folder's unpushed commit %s joins more than two lines of history; topictree resolve does not take such a history apart. %s", short(m, 7), s.byMerge())
 		}
 		tree, conf, err := mergeTree(f[1], f[2])
 		own, _ := git("rev-parse", m+"^{tree}")
 		if err != nil || len(conf) > 0 || tree != own {
-			die("this store folder's unpushed merge %s holds changes of its own (a conflict settled by hand), which topictree resolve would lose; it leaves this store folder as it is. Tell the user. Nothing changed.", short(m, 7))
+			die("this store folder's unpushed merge %s holds changes of its own (a conflict settled by hand), which topictree resolve would lose; it leaves this store folder as it is. %s", short(m, 7), s.byMerge())
 		}
 	}
 	list, err := git("rev-list", "--reverse", "--topo-order", "--no-merges", r+".."+head)
@@ -376,6 +372,22 @@ func cmdResolve(args []string) {
 	}
 	sort.Strings(paths)
 	sort.Strings(records)
+	// The rest is made again without the merges. A file that would then differ
+	// and is not kept with what is set aside would lose a change.
+	skip := map[string]bool{}
+	for _, c := range aside {
+		skip[c] = true
+	}
+	differ, can, err := s.reappliedApart(head, r, set, skip)
+	if err != nil {
+		die("this store folder's unpushed commits cannot be read: %v. Nothing changed.", err)
+	}
+	for _, p := range differ {
+		can = can && seen[p]
+	}
+	if !can {
+		die("this store folder's unpushed commits hold a merge, and made again one by one they would not give the same files, so topictree resolve would lose a change; it leaves this store folder as it is. %s", s.byMerge())
+	}
 	held := s.pushCheck(r, next)
 	// It is kept in the store folder's git folder before anything moves, so that a call
 	// killed part-way never leaves the commits without a name: the commits,
@@ -492,4 +504,11 @@ func changedNotAdded(commits []string, p string) bool {
 		}
 	}
 	return false
+}
+
+// byMerge is the way on for the user where resolve leaves a store folder
+// whose unpushed commits hold a merge: sync keeps a merge of the remote that
+// is made by hand, whatever the store's sync mode.
+func (s *State) byMerge() string {
+	return "Tell the user, who can settle it by hand: in the store folder, git merge " + shellWords([]string{"origin/" + s.branch}) + ", put both changes into the conflicting files and take git's markers out, git commit -a, then topictree sync. Nothing changed."
 }

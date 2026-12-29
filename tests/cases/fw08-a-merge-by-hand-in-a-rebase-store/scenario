@@ -1,0 +1,205 @@
+scenario_seed
+printf 'sync: rebase\n' >>"$W/seed/topictree.yaml"
+must scenario_write "$W/seed/a.txt" 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n'
+must scenario_write "$W/seed/gone.txt" 'gone\n'
+must g seed add -A
+must g seed commit -q -m "sync by rebase"
+# fresh <name>: a remote and a store folder of their own
+fresh() {
+	N=$1
+	git init -q --bare -b dev "$W/$N.git"
+	g seed push -q "$W/$N.git" main:dev
+	t $N init --host mr --remote "$W/$N.git" --branch dev
+	must [ "$RC" = 0 ]
+	must g $N config user.email owner@example.invalid
+}
+# put <file> <text>: a commit by hand
+put() {
+	must scenario_write "$W/$N/$1" "$2"
+	must g $N add -A
+	must g $N commit -q -m "$1 by hand"
+}
+# lines <side text of b.txt>: a branch with one commit, and one commit beside it
+lines() {
+	must g $N switch -q -c side
+	put b.txt "$1"
+	must g $N switch -q dev
+	put c.txt 'here\n'
+}
+# other <file> <text>: another machine's commit, pushed
+other() {
+	rm -rf "$W/other"
+	must git clone -q -b dev "$W/$N.git" "$W/other"
+	cfg other
+	must scenario_write "$W/other/$1" "$2"
+	must g other add -A
+	must g other commit -q -m "another machine"
+	must g other push -q
+}
+far() { git -C "$W/$N.git" show "dev:$1" 2>/dev/null; }
+merges() { git -C "$W/$N.git" rev-list --merges --count dev; }
+
+# way <file> <text>: the step that resolve names for the user, then sync
+way() {
+	STEP=$(printf '%s\n' "$OUT" | sed -n 's/.*in the store folder, \(git merge origin\/dev\), .*/\1/p')
+	must [ -n "$STEP" ]
+	must fails g $N $(printf '%s' "$STEP" | cut -d' ' -f2-)
+	must scenario_write "$W/$N/$1" "$2"
+	must g $N commit -q -a -m "both"
+	t $N sync
+}
+
+echo "== R1 words added in the merge"
+fresh R1
+lines 'side\n'
+must g R1 merge -q --no-commit --no-ff side
+must scenario_write "$W/R1/b.txt" 'side\nsaid in the merge\n'
+must g R1 add -A
+must g R1 commit -q -m "merged"
+other y.txt 'y\n'
+t R1 sync
+[ "$RC" = 0 ] && has "sync: pushed 4; took in 1 commit" && far b.txt | grep -q "said in the merge" && grep -q "said in the merge" "$W/R1/b.txt" && [ "$(far y.txt)" = y ] && [ -f "$W/R1/y.txt" ] && ok "R1a stay, here and on the remote" || no "R1a ($RC)"
+
+echo "== R2 a file taken out in the merge"
+fresh R2
+lines 'side\n'
+must g R2 merge -q --no-commit --no-ff side
+must g R2 rm -q gone.txt
+must g R2 commit -q -m "merged"
+other y.txt 'y\n'
+t R2 sync
+[ "$RC" = 0 ] && ! far gone.txt >/dev/null && [ ! -e "$W/R2/gone.txt" ] && ok "R2a stays out" || no "R2a ($RC)"
+
+echo "== R3 a conflict settled in the merge"
+fresh R3
+must g R3 switch -q -c side
+put a.txt 'side\n'
+must g R3 switch -q dev
+put a.txt 'here\n'
+must fails g R3 merge -q side
+must scenario_write "$W/R3/a.txt" 'settled\n'
+must g R3 add -A
+must g R3 commit -q -m "merged"
+other y.txt 'y\n'
+t R3 sync
+[ "$RC" = 0 ] && [ "$(far a.txt)" = settled ] && ok "R3a stays settled, and sync goes through" || no "R3a ($RC)"
+
+echo "== R4 a write, not sync"
+fresh R4
+lines 'side\n'
+must g R4 merge -q --no-commit --no-ff side
+must scenario_write "$W/R4/b.txt" 'side\nsaid in the merge\n'
+must g R4 add -A
+must g R4 commit -q -m "merged"
+other y.txt 'y\n'
+tw 'A note.' R4 add note --topic home
+[ "$RC" = 0 ] && far b.txt | grep -q "said in the merge" && [ "$(far y.txt)" = y ] && ok "R4a keeps them too" || no "R4a ($RC)"
+
+echo "== R5 a merge with nothing of its own"
+fresh R5
+lines 'side\n'
+must g R5 merge -q --no-ff -m "merged" side
+other y.txt 'y\n'
+t R5 sync
+[ "$RC" = 0 ] && has "sync: re-applied 2, pushed 2; took in 1 commit" && [ "$(merges)" = 0 ] && [ "$(far b.txt)" = side ] && [ "$(far c.txt)" = here ] && ok "R5a is re-applied as its commits" || no "R5a ($RC)"
+
+echo "== R6 a change made on both sides and taken back on one"
+fresh R6
+# the dates put the side that takes its change back last in the list of commits
+export GIT_COMMITTER_DATE="2026-11-01T12:00:00Z"
+must g R6 switch -q -c side
+put a.txt 'one\nTWO\nthree\nfour\nfive\nsix\nseven\n'
+put a.txt 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n'
+export GIT_COMMITTER_DATE="2026-11-01T11:00:00Z"
+must g R6 switch -q dev
+put a.txt 'one\nTWO\nthree\nfour\nfive\nsix\nseven\n'
+unset GIT_COMMITTER_DATE
+must g R6 merge -q --no-ff -m "merged" side
+WANT=$(cat "$W/R6/a.txt")
+other y.txt 'y\n'
+t R6 sync
+[ "$RC" = 0 ] && [ "$(far a.txt)" = "$WANT" ] && [ "$(cat "$W/R6/a.txt")" = "$WANT" ] && ok "R6a is what the merge made of it" || no "R6a ($RC)"
+
+echo "== R7 a true conflict with the remote"
+fresh R7
+lines 'side\n'
+must g R7 merge -q --no-commit --no-ff side
+must scenario_write "$W/R7/a.txt" 'said in the merge\n'
+must g R7 add -A
+must g R7 commit -q -m "merged"
+HEAD7=$(g R7 rev-parse HEAD)
+other a.txt 'theirs\n'
+t R7 sync
+[ "$RC" = 3 ] && has "conflict in a.txt" && [ "$(g R7 rev-parse HEAD)" = "$HEAD7" ] && [ "$(far a.txt)" = theirs ] && ok "R7a stops, with nothing changed" || no "R7a ($RC)"
+t R7 resolve
+[ "$RC" = 1 ] && has "holds changes of its own" && [ "$(g R7 rev-parse HEAD)" = "$HEAD7" ] && [ "$(cat "$W/R7/a.txt")" = "said in the merge" ] && ok "R7b resolve leaves it to the user" || no "R7b ($RC)"
+
+way a.txt 'said in the merge, and theirs\n'
+[ "$RC" = 0 ] && far a.txt | grep -q "said in the merge, and theirs" && ok "R7c the step it names keeps both" || no "R7c ($RC)"
+
+echo "== R8 the same as R6, with a true conflict in another file"
+fresh R8
+export GIT_COMMITTER_DATE="2026-11-01T12:00:00Z"
+must g R8 switch -q -c side
+put a.txt 'one\nTWO\nthree\nfour\nfive\nsix\nseven\n'
+put a.txt 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n'
+export GIT_COMMITTER_DATE="2026-11-01T11:00:00Z"
+must g R8 switch -q dev
+put a.txt 'one\nTWO\nthree\nfour\nfive\nsix\nseven\n'
+unset GIT_COMMITTER_DATE
+must g R8 merge -q --no-ff -m "merged" side
+put c.txt 'here\n'
+other c.txt 'theirs\n'
+HEAD8=$(g R8 rev-parse HEAD)
+t R8 sync
+[ "$RC" = 3 ] && has "conflict in c.txt" && ok "R8a stops" || no "R8a ($RC)"
+t R8 resolve
+[ "$RC" = 1 ] && has "would not give the same files" && [ "$(g R8 rev-parse HEAD)" = "$HEAD8" ] && grep -q TWO "$W/R8/a.txt" && ok "R8b resolve leaves it to the user" || no "R8b ($RC)"
+way c.txt 'here and theirs\n'
+[ "$RC" = 0 ] && far a.txt | grep -q TWO && far c.txt | grep -q "here and theirs" && ok "R8c the step it names keeps both" || no "R8c ($RC)"
+
+echo "== R9 the same, the conflict in that file itself"
+fresh R9
+export GIT_COMMITTER_DATE="2026-11-01T12:00:00Z"
+must g R9 switch -q -c side
+put a.txt 'one\nTWO\nthree\nfour\nfive\nsix\nseven\n'
+put a.txt 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n'
+export GIT_COMMITTER_DATE="2026-11-01T11:00:00Z"
+must g R9 switch -q dev
+put a.txt 'one\nTWO\nthree\nfour\nfive\nsix\nseven\n'
+unset GIT_COMMITTER_DATE
+must g R9 merge -q --no-ff -m "merged" side
+put c.txt 'here\n'
+other a.txt 'one\nzwei\nthree\nfour\nfive\nsix\nseven\n'
+t R9 sync
+[ "$RC" = 3 ] && has "conflict in a.txt" && ok "R9a stops" || no "R9a ($RC)"
+t R9 resolve
+[ "$RC" = 0 ] && has "resolve: set aside" && grep -q TWO "$W/R9/.git/topictree/aside/1/files/a.txt" && [ "$(far c.txt)" = here ] && far a.txt | grep -q zwei && ok "R9b resolve sets it aside, as nothing is lost by it" || no "R9b ($RC)"
+
+echo "== R10 a merge of a history that shares no commit"
+fresh R10
+must git init -q -b dev "$W/lib"
+cfg lib
+must scenario_write "$W/lib/lib.txt" 'lib\n'
+must g lib add -A
+must g lib commit -q -m "lib"
+must g R10 fetch -q "$W/lib" dev
+must g R10 merge -q --allow-unrelated-histories -m "with lib" FETCH_HEAD
+other y.txt 'y\n'
+t R10 sync
+[ "$RC" = 0 ] && [ "$(far lib.txt)" = lib ] && [ "$(far y.txt)" = y ] && ok "R10a goes through" || no "R10a ($RC)"
+
+echo "== R11 commits that conflict with each other, all of them set aside"
+fresh R11
+must g R11 switch -q -c side
+put a.txt 'one\nSIDE\nthree\nfour\nfive\nsix\nseven\n'
+put a.txt 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n'
+must g R11 switch -q dev
+put a.txt 'one\nHERE\nthree\nfour\nfive\nsix\nseven\n'
+must g R11 merge -q --no-ff -m "merged" side
+put c.txt 'here\n'
+other c.txt 'theirs\n'
+t R11 sync
+[ "$RC" = 3 ] && has "conflict in c.txt" && ok "R11a stops" || no "R11a ($RC)"
+t R11 resolve
+[ "$RC" = 0 ] && has "resolve: set aside" && [ "$(far c.txt)" = theirs ] && grep -q here "$W/R11/.git/topictree/aside/1/files/c.txt" && { far a.txt | grep -q HERE || grep -q HERE "$W/R11/.git/topictree/aside/1/files/a.txt"; } && ok "R11b resolve keeps all of it" || no "R11b ($RC)"

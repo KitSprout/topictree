@@ -1,0 +1,47 @@
+scenario_seed
+printf 'sync: rebase\nfields:\n  q: {type: serial, series: {Q: open, C: closed}, kinds: [task]}\n' >>"$W/seed/topictree.yaml"
+must g seed commit -q -a -m "numbers"
+# clash <name> <words of the merge's own>
+clash() {
+	N=$1
+	git init -q --bare -b dev "$W/$N.git"
+	g seed push -q "$W/$N.git" main:dev
+	t $N init --host mr --remote "$W/$N.git" --branch dev
+	must [ "$RC" = 0 ]
+	must g $N config user.email owner@example.invalid
+	t $N sync off
+	tw 'Mine.' $N add task --title "Mine here" --topic home
+	must [ "$RC" = 3 ]
+	must g $N switch -q -c side
+	must scenario_write "$W/$N/b.txt" 'side\n'
+	must g $N add -A
+	must g $N commit -q -m "side"
+	must g $N switch -q dev
+	must scenario_write "$W/$N/c.txt" 'here\n'
+	must g $N add -A
+	must g $N commit -q -m "here"
+	must g $N merge -q --no-commit --no-ff side
+	must scenario_write "$W/$N/b.txt" "side\n$2"
+	must g $N add -A
+	must g $N commit -q -m "merged"
+	must git clone -q -b dev "$W/$N.git" "$W/other-$N"
+	cfg other-$N
+	must mkdir -p "$W/other-$N/tasks"
+	must scenario_write "$W/other-$N/tasks/2026-11-26 Theirs.md" -- '---\nid: 20261126-090000-mac-0c01\ntopic: home\nstate: todo\nq: Q1\n---\n# Theirs\n\n## Log\n'
+	must g other-$N add -A
+	must g other-$N commit -q -m "theirs"
+	must g other-$N push -q
+	t $N sync on
+	t $N sync
+	[ "$RC" != 0 ] && has "--renumber" && ok "${N}a sync stops and names the step" || no "${N}a ($RC)"
+	ID=$(printf '%s\n' "$OUT" | sed -n 's/.*topictree update \([0-9a-z-]*\) --renumber.*/\1/p' | head -n 1)
+	must [ -n "$ID" ]
+	t $N update "$ID" --renumber
+	[ "$RC" = 0 ] && has "from Q1 to Q2" && ok "${N}b the step gives the next number" || no "${N}b ($RC)"
+	t $N sync
+	[ "$RC" = 0 ] && [ "$(git -C "$W/$N.git" show dev:b.txt)" = "$(printf "side\n$2")" ] && [ "$(git -C "$W/$N.git" grep -h '^q:' dev -- tasks | sort | tr '\n' ' ')" = "q: Q1 q: Q2 " ] && ok "${N}c all of it is on the remote" || no "${N}c ($RC)"
+}
+echo "== C1 a merge with words of its own"
+clash C1 'said in the merge\n'
+echo "== C2 a merge with nothing of its own"
+clash C2 ''
