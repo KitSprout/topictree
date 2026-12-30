@@ -1,0 +1,1 @@
+In a store with sync: rebase, what a merge made by hand holds of its own (words added, a file taken out, a conflict settled) is kept when the remote has moved, by sync and by a write: the remote is then taken in by a merge. A merge that git makes the same is re-applied as its commits, as before.

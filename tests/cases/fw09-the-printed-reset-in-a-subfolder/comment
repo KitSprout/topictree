@@ -1,0 +1,1 @@
+The step that the refusal of a commit prints, to leave out a file whose committed write waits, works from a subfolder of the store too, and for a folder whose name starts with a sign.

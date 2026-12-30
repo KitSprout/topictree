@@ -1429,7 +1429,8 @@ func (s *State) autoRenumber() bool {
 // number of its series in a commit of its own on the head, so that the push
 // goes through; whoever saw the old number is to be told. A store that
 // re-applies its commits (sync: rebase) cannot pass a clash so: the commit
-// that added the page still carries the number when it is re-applied.
+// that added the page still carries the number when it is re-applied. Where
+// its unpushed commits hold a merge, it goes as in the other stores.
 func renumber(id string) {
 	s := st
 	s.needHost()
@@ -1437,7 +1438,9 @@ func renumber(id string) {
 	s.prepareWrite() // the lock, the repair of an interrupted call, the remote taken in
 	rebase := false
 	if mode, _ := syncMode(headSettings()); mode == "rebase" {
-		rebase = true
+		// commits that hold a merge are not made again: the remote is merged
+		merges, err := git("rev-list", "--merges", s.remoteRef()+"..HEAD")
+		rebase = err != nil || merges == ""
 	}
 	ht, err := treeSource("HEAD")
 	if err != nil {

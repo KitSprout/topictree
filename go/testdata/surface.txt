@@ -547,6 +547,10 @@ State.basePath:
     _
 State.batchDir:
     batch
+State.byMerge:
+    Tell the user, who can settle it by hand: in the store folder, git merge 
+    origin/
+    , put both changes into the conflicting files and take git's markers out, git commit -a, then topictree sync. Nothing changed.
 State.checkIn:
     prepare
     rev-parse
@@ -662,6 +666,8 @@ State.clearJournal:
 State.clearStop:
     held back
     sync-stop
+State.combine:
+    rebase
 State.dropAside:
     update-ref
     -d
@@ -715,6 +721,11 @@ State.finishPlacing:
     , 
     ); git -C 
      status shows what differs
+    index.lock
+    ; git's index lock (
+    ) is present: another git command is running there, or one was killed: remove it once no git command runs there, then run topictree sync
+    ; 
+     is in the way of a folder that the remote's version has: move it to another name or place, then run topictree sync, which finishes this
     read-tree
     --reset
     -u
@@ -1238,7 +1249,14 @@ State.readStopView3:
     stopped, 
     ; update topictree
     waiting
-State.reapply:
+State.reappliedApart:
+    rev-list
+    --merges
+    ..
+    merge-base
+    rev-parse
+    ^{tree}
+State.reapplyBut:
     rev-list
     --reverse
     --topo-order
@@ -1645,7 +1663,6 @@ State.syncIn:
     stopped, git 
      cannot combine; TopicTree needs git 2.38 or later
     combining with the remote needs git 2.38 or later; this machine's git is 
-    rebase
     stopped, the combination failed: 
     the combination with the remote failed: 
     ; nothing was changed. Tell the user
@@ -3565,7 +3582,6 @@ cmdResolve:
     the store folder's git folder cannot be written (%v). Nothing changed.
     safe
     while %s, the store folder takes the remote in by fast-forward only and never combines: fix %s (topictree check lists its problems), then run topictree sync. Nothing changed.
-    rebase
     the combination with the remote failed: %v. Nothing changed.
     resolve: no conflict is left; pushed %d
     resolve: no conflict is left; sync: %s
@@ -3576,9 +3592,9 @@ cmdResolve:
     --parents
     -n
     1
-    this store folder's unpushed commit %s joins more than two lines of history; topictree resolve does not take such a history apart. Tell the user. Nothing changed.
+    this store folder's unpushed commit %s joins more than two lines of history; topictree resolve does not take such a history apart. %s
     ^{tree}
-    this store folder's unpushed merge %s holds changes of its own (a conflict settled by hand), which topictree resolve would lose; it leaves this store folder as it is. Tell the user. Nothing changed.
+    this store folder's unpushed merge %s holds changes of its own (a conflict settled by hand), which topictree resolve would lose; it leaves this store folder as it is. %s
     --reverse
     --topo-order
     --no-merges
@@ -3586,6 +3602,8 @@ cmdResolve:
     this store folder's commit %s could not be put on the remote's head: %v. Nothing changed.
     no commit of this store folder changed %s, so there is nothing to set aside; tell the user. Nothing changed.
     edit
+    this store folder's unpushed commits cannot be read: %v. Nothing changed.
+    this store folder's unpushed commits hold a merge, and made again one by one they would not give the same files, so topictree resolve would lose a change; it leaves this store folder as it is. %s
     log
     -1
     --format=%s
@@ -8233,6 +8251,10 @@ oldShimHead:
     #!/bin/sh\n# written by topictree on every call; edits are overwritten\n
 oldestRollback:
     0.13.0
+onTheWay:
+    cat-file
+    -e
+    :
 oneLine:
     \n
     the %s must be one line. Nothing written.
@@ -10704,6 +10726,9 @@ renewStaleLink:
     %v; and %s could not be put back (%v): it is at %s
 renumber:
     rebase
+    rev-list
+    --merges
+    ..HEAD
     HEAD
     the store folder has no commit. Nothing written.
     --renumber gives another number to a task this store folder added and has not pushed, whose number the remote took in the meantime; %s's number is no such clash. Nothing written.
@@ -11941,6 +11966,7 @@ takesOutWaiting:
     In a rebase, go on with git rebase --continue once the file holds both changes; else go back to the branch, then run topictree sync, which puts the file in place
     : topictree committed a change of this file that the store folder may not hold yet, and this commit could take that change out again. 
     . To commit other files meanwhile, leave this one out: git reset -q -- 
+    :(top,literal)
     , then git commit without -a
 taskCloses:
     log
@@ -12816,7 +12842,7 @@ valueTarget3:
     .md
     owner.md
 version:
-    0.15.1
+    0.15.2
 versionPrefix:
     topictree 
      (source 
@@ -13390,7 +13416,7 @@ operations delete=ask rename=ask move=ask; refuse secrets=true personal_data=fal
 todo kind ""; trailers ""; host ""; author "" ""; fields 0; kinds 0; paths 0
 
 == the help overview
-topictree 0.15.1
+topictree 0.15.2
 Use a quoted heredoc (<<'EOF') for stdin. For no optional text use </dev/null.
 Run topictree help <command> for details or topictree help options.
 

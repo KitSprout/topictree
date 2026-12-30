@@ -423,7 +423,7 @@ func takesOutWaiting(changes []nameStatus, gitDir string) string {
 			if cur, _ := git("symbolic-ref", "-q", "HEAD"); cur == "" {
 				way = "In a rebase, go on with git rebase --continue once the file holds both changes; else go back to the branch, then run topictree sync, which puts the file in place"
 			}
-			return e.path + ": topictree committed a change of this file that the store folder may not hold yet, and this commit could take that change out again. " + way + ". To commit other files meanwhile, leave this one out: git reset -q -- " + shellWords([]string{e.path}) + ", then git commit without -a"
+			return e.path + ": topictree committed a change of this file that the store folder may not hold yet, and this commit could take that change out again. " + way + ". To commit other files meanwhile, leave this one out: git reset -q -- " + shellWords([]string{":(top,literal)" + e.path}) + ", then git commit without -a"
 		}
 	}
 	return ""
