@@ -1,0 +1,1 @@
+resolve ends, and keeps this side's version, where git names the conflict at a path that this side's commit did not change: a file here where the remote has a folder (git's own name for it holds a commit's id, which is not shown), and a file that the remote renamed.

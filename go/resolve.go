@@ -307,6 +307,9 @@ func cmdResolve(args []string) {
 	}
 	var aside []string
 	next, reapplied := r, 0
+	// A commit in conflict at a path it did not change (the remote renamed its
+	// file) is set aside by itself, or the loop would come to it for ever.
+	whole := map[string]bool{}
 	for {
 		// A commit that changed a conflicting file is set aside, whole; the others
 		// go on the remote's head. One of those that then conflicts (it rests on
@@ -315,7 +318,7 @@ func cmdResolve(args []string) {
 		next, reapplied = r, 0
 		again := false
 		for _, c := range commits {
-			touches := false
+			touches := whole[c]
 			for _, p := range pathsOf(c) {
 				touches = touches || in[p]
 			}
@@ -331,6 +334,7 @@ func cmdResolve(args []string) {
 				for _, p := range conf {
 					in[p] = true
 				}
+				whole[c] = true
 				again = true
 				break
 			}
@@ -414,18 +418,23 @@ func cmdResolve(args []string) {
 	dir := filepath.Join(s.asideDir(), strconv.Itoa(n), "files")
 	mine := map[string][]byte{}
 	for _, p := range append(append([]string{}, paths...), records...) {
-		if out, _, err := gitCmd(0, nil, "cat-file", "-p", head+":"+p); err == nil {
+		if out, _, err := gitCmd(0, nil, "cat-file", "blob", head+":"+p); err == nil {
 			mine[p] = []byte(out)
 			f := filepath.Join(dir, filepath.FromSlash(p))
-			if err := os.MkdirAll(filepath.Dir(f), 0o755); err == nil {
-				_ = atomicfile.Write(f, []byte(out), 0o644)
+			err := os.MkdirAll(filepath.Dir(f), 0o755)
+			if err == nil {
+				err = atomicfile.Write(f, []byte(out), 0o644)
+			}
+			if err != nil {
+				s.dropAside(n)
+				die("this store folder's version of %s could not be kept (%v), so nothing is set aside. Nothing changed.", p, err)
 			}
 		}
 	}
 	dieAt("after-aside")
 	if !s.putInPlace(head, next) {
 		s.dropAside(n)
-		die("topictree resolve could not put the result in place: %s. Nothing was changed: check that file in (%s) or put it back, then run topictree sync and topictree resolve again.", s.pend, "topictree checkin")
+		die("topictree resolve could not put the result in place: %s. Nothing was changed; once that is settled, run topictree resolve again.", strings.TrimSuffix(s.pend, "."))
 	}
 	for _, l := range arrivingLeaks(head, r) {
 		s.alertLeak(l, "HEAD")

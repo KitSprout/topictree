@@ -1,0 +1,252 @@
+scenario_seed
+must scenario_write "$W/seed/d" 'd\n'
+must mkdir "$W/seed/f"
+must scenario_write "$W/seed/f/one.txt" 'one\n'
+must g seed add -A
+must g seed commit -q -m "files"
+fresh() {
+	N=$1
+	git init -q --bare -b dev "$W/$N.git"
+	g seed push -q "$W/$N.git" main:dev
+	t $N init --host mr --remote "$W/$N.git" --branch dev
+	must [ "$RC" = 0 ]
+	must g $N config user.email owner@example.invalid
+	must git clone -q -b dev "$W/$N.git" "$W/other-$N"
+	cfg other-$N
+}
+theirs() {
+	must g other-$N add -A
+	must g other-$N commit -q -m "theirs"
+	must g other-$N push -q
+}
+# folder: d is a folder here, with a file that is staged
+folder() {
+	must rm "$W/$N/d"
+	must mkdir "$W/$N/d"
+	must scenario_write "$W/$N/d/mine.txt" 'my own words\n'
+	must g $N add -A
+}
+gone() { must g other-$N rm -q d; }
+also() {
+	must g other-$N rm -q d
+	must mkdir "$W/other-$N/d"
+	must scenario_write "$W/other-$N/d/in.txt" 'theirs\n'
+}
+# commit_step, out_step: the two ways that the stop prints, run as printed
+steps() {
+	COMMIT=$(printf '%s\n' "$OUT" | sed -n 's/.*commit it (\(git -C .* commit\)), or move.*/\1/p')
+	TAKEOUT=$(printf '%s\n' "$OUT" | sed -n 's/.*take it out of the index (\(git -C .* restore --staged -- .*\)), then run topictree sync.*/\1/p')
+	must [ -n "$TAKEOUT" ]
+}
+# clean: nothing is staged, and what git restore brings back is all there is to do
+clean() {
+	[ -z "$(g $N diff --cached --name-only)" ] || return 1
+	g $N restore -- . && [ -z "$(g $N status --porcelain)" ]
+}
+kept() { [ "$(g $N show :"$1" 2>/dev/null)" = "my own words" ]; }
+
+echo "== G1 the remote deletes the file"
+fresh G1; folder; gone; theirs
+t G1 sync
+[ "$RC" != 0 ] && has "uncommitted change in d/mine.txt" && kept d/mine.txt && [ "$(cat "$W/G1/d/mine.txt")" = "my own words" ] && ok "G1a sync stops, all of it stays" || no "G1a ($RC)"
+tw 'A note.' G1 add note --topic home
+kept d/mine.txt && [ "$(cat "$W/G1/d/mine.txt")" = "my own words" ] && ok "G1b it stays after a write too" || no "G1b ($RC)"
+t G1 sync
+steps
+must [ -n "$COMMIT" ]
+must eval "$COMMIT -q -m 'a folder'"
+t G1 sync
+[ "$RC" = 0 ] && [ "$(git -C "$W/G1.git" show dev:d/mine.txt)" = "my own words" ] && ok "G1c committed, the sync goes through with it" || no "G1c ($RC)"
+
+echo "== G2 the remote makes it a folder too"
+fresh G2; folder; also; theirs
+t G2 sync
+[ "$RC" != 0 ] && has "uncommitted change in d/mine.txt" && kept d/mine.txt && ok "G2a stops" || no "G2a ($RC)"
+steps
+must eval "$COMMIT -q -m 'a folder'"
+t G2 sync
+[ "$RC" = 0 ] && [ "$(git -C "$W/G2.git" show dev:d/mine.txt)" = "my own words" ] && [ "$(git -C "$W/G2.git" show dev:d/in.txt)" = theirs ] && ok "G2b committed, both are there" || no "G2b ($RC)"
+
+echo "== G3 staged only, no longer in the folder"
+fresh G3; folder; must rm "$W/G3/d/mine.txt"; gone; theirs
+t G3 sync
+[ "$RC" != 0 ] && kept d/mine.txt && ok "G3a stops" || no "G3a ($RC)"
+steps
+must mv "$W/G3/d" "$W/kept-g3"
+must eval "$TAKEOUT"
+t G3 sync
+[ "$RC" = 0 ] && clean && [ "$(g G3 rev-parse HEAD)" = "$(git -C "$W/G3.git" rev-parse dev)" ] && ok "G3b taken out of the index as printed, the sync goes through" || no "G3b ($RC)"
+
+echo "== G4 a folder made a file here, the remote changes a file in it"
+fresh G4
+must rm -r "$W/G4/f"
+must scenario_write "$W/G4/f" 'my own words\n'
+must g G4 add -A
+must scenario_write "$W/other-G4/f/two.txt" 'theirs\n'
+theirs
+t G4 sync
+[ "$RC" != 0 ] && kept f && [ "$(cat "$W/G4/f")" = "my own words" ] && ok "G4a stops" || no "G4a ($RC)"
+steps
+must mv "$W/G4/f" "$W/kept-f"
+must eval "$TAKEOUT"
+t G4 sync
+[ "$RC" = 0 ] && clean && [ "$(cat "$W/G4/f/two.txt")" = theirs ] && [ "$(cat "$W/kept-f")" = "my own words" ] && ok "G4b moved away and taken out, the sync goes through" || no "G4b ($RC)"
+
+echo "== G5 the same, staged only, after a sync that was killed"
+fresh G5
+must scenario_write "$W/other-G5/d" 'changed\n'
+must mkdir "$W/other-G5/new"
+must scenario_write "$W/other-G5/new/in.txt" 'theirs\n'
+theirs
+must g G5 fetch -q
+must mkdir -p "$W/G5/.git/topictree"
+must scenario_write "$W/G5/.git/topictree/placing" '%s %s\n' "$(g G5 rev-parse HEAD)" "$(g G5 rev-parse origin/dev)"
+must scenario_write "$W/G5/d" 'changed\n'
+must scenario_write "$W/G5/new" 'my own words\n'
+must g G5 add new
+must rm "$W/G5/new"
+t G5 sync
+[ "$RC" != 0 ] && has "new is staged" && kept new && ok "G5a stops" || no "G5a ($RC)"
+steps
+must eval "$TAKEOUT"
+t G5 sync
+[ "$RC" = 0 ] && clean && [ "$(cat "$W/G5/new/in.txt")" = theirs ] && ok "G5b taken out of the index, it finishes" || no "G5b ($RC)"
+
+echo "== G6 the same change on both sides"
+fresh G6
+also; theirs
+must rm "$W/G6/d"
+must mkdir "$W/G6/d"
+must scenario_write "$W/G6/d/in.txt" 'theirs\n'
+must g G6 add -A
+t G6 sync
+[ "$RC" = 0 ] && [ "$(cat "$W/G6/d/in.txt")" = theirs ] && [ -z "$(g G6 status --porcelain)" ] && ok "G6a goes through" || no "G6a ($RC)"
+
+echo "== G7 only taken out of the index, and something staged elsewhere"
+fresh G7
+also; theirs
+must g G7 rm -q d
+must scenario_write "$W/G7/dd.txt" 'elsewhere\n'
+must g G7 add dd.txt
+t G7 sync
+[ "$RC" = 0 ] && [ "$(cat "$W/G7/d/in.txt")" = theirs ] && [ "$(g G7 show :dd.txt)" = elsewhere ] && ok "G7a goes through" || no "G7a ($RC)"
+
+echo "== G8 the folder moved away and taken out, the remote made one too"
+fresh G8; folder; also; theirs
+t G8 sync
+steps
+must scenario_write "$W/G8/d/more.txt" 'and more\n'
+must g G8 add d/more.txt
+must mv "$W/G8/d" "$W/kept-d"
+must eval "$TAKEOUT"
+t G8 sync
+[ "$RC" = 0 ] && clean && [ "$(cat "$W/G8/d/in.txt")" = theirs ] && [ "$(cat "$W/kept-d/mine.txt")" = "my own words" ] && ok "G8a with two files in it, the sync goes through" || no "G8a ($RC)"
+
+echo "== G9 a folder made a file here, the remote changes the file that lay in it"
+fresh G9
+must rm -r "$W/G9/f"
+must scenario_write "$W/G9/f" 'my own words\n'
+must g G9 add -A
+must scenario_write "$W/other-G9/f/one.txt" 'theirs\n'
+theirs
+t G9 sync
+steps
+must mv "$W/G9/f" "$W/kept-f9"
+must eval "$TAKEOUT"
+t G9 sync
+[ "$RC" = 0 ] && clean && [ "$(cat "$W/G9/f/one.txt")" = theirs ] && ok "G9a moved away and put back, the sync goes through" || no "G9a ($RC)"
+
+echo "== G10 a folder taken out of the index that the remote makes a file, and a name with signs that git reads as a pattern"
+fresh G10
+must g other-G10 rm -q -r f
+must scenario_write "$W/other-G10/f" 'theirs\n'
+theirs
+must g G10 rm -q -r f
+t G10 sync
+[ "$RC" = 0 ] && [ "$(cat "$W/G10/f")" = theirs ] && ok "G10a goes through" || no "G10a ($RC)"
+must scenario_write "$W/other-G10/[a]" 'one\n'
+must scenario_write "$W/other-G10/a" 'plain\n'
+theirs
+t G10 sync
+must [ "$RC" = 0 ]
+must rm "$W/G10/[a]"
+must mkdir "$W/G10/[a]"
+must scenario_write "$W/G10/[a]/mine.txt" 'my own words\n'
+must scenario_write "$W/G10/a" 'being edited\n'
+must g G10 add -A -- ':(literal)[a]'
+must g other-G10 rm -q -- ':(literal)[a]'
+theirs
+t G10 sync
+steps
+must mv "$W/G10/[a]" "$W/kept-a"
+must eval "$TAKEOUT"
+t G10 sync
+[ "$RC" = 0 ] && [ ! -e "$W/G10/[a]" ] && [ "$(cat "$W/G10/a")" = "being edited" ] && ok "G10b touches that name only" || no "G10b ($RC)"
+
+echo "== G11 resolve on the same"
+fresh G11
+must scenario_write "$W/G11/top.txt" 'here\n'
+must g G11 add -A
+must g G11 commit -q -m "here"
+must scenario_write "$W/other-G11/top.txt" 'theirs\n'
+folder; gone; theirs
+t G11 sync
+must [ "$RC" = 3 ]
+t G11 resolve
+[ "$RC" != 0 ] && kept d/mine.txt && has "d/mine.txt is staged" && ! has "check that file in" && ok "G11a stops with the same steps" || no "G11a ($RC)"
+
+echo "== G12 taken out of the index, the move forgotten"
+fresh G12; folder; also; theirs
+t G12 sync
+steps
+must eval "$TAKEOUT"
+t G12 sync
+[ "$RC" != 0 ] && [ "$(cat "$W/G12/d/mine.txt")" = "my own words" ] && ok "G12a nothing is lost" || no "G12a ($RC)"
+
+echo "== G13 a link where git holds a folder"
+fresh G13
+must scenario_write "$W/other-G13/f/one.txt" 'theirs\n'
+theirs
+must mv "$W/G13/f" "$W/f-elsewhere"
+must ln -s "$W/f-elsewhere" "$W/G13/f"
+t G13 sync
+[ "$RC" != 0 ] && has "f stands where" && [ -L "$W/G13/f" ] && [ "$(cat "$W/f-elsewhere/one.txt")" = one ] && ok "G13a stops and stays" || no "G13a ($RC)"
+must mv "$W/G13/f" "$W/f-link"
+t G13 sync
+[ "$RC" = 0 ] && [ "$(cat "$W/G13/f/one.txt")" = theirs ] && ok "G13b moved away, the sync goes through" || no "G13b ($RC)"
+must g G13 restore -- .
+must scenario_write "$W/other-G13/f/new.txt" 'theirs\n'
+theirs
+must mv "$W/G13/f" "$W/f-again"
+must ln -s "$W/f-again" "$W/G13/f"
+t G13 sync
+[ "$RC" != 0 ] && has "move it to another name" && ! has "topictree checkin" && [ -L "$W/G13/f" ] && ok "G13c the same where the remote adds a file" || no "G13c ($RC)"
+
+echo "== G14 a file where git holds a folder, taken out of the index and not moved"
+fresh G14
+must scenario_write "$W/other-G14/f/one.txt" 'theirs\n'
+theirs
+must rm -r "$W/G14/f"
+must scenario_write "$W/G14/f" 'my own words\n'
+must g G14 add -A
+t G14 sync
+steps
+must eval "$TAKEOUT"
+t G14 sync
+[ "$RC" != 0 ] && has "uncommitted change in f" && ! has "uncommitted change in f/" && has "move it to another name" && [ "$(cat "$W/G14/f")" = "my own words" ] && ok "G14a the stop names the file, and it stays" || no "G14a ($RC)"
+must mv "$W/G14/f" "$W/kept-f14"
+t G14 sync
+[ "$RC" = 0 ] && clean && [ "$(cat "$W/G14/f/one.txt")" = theirs ] && ok "G14b moved away, the sync goes through" || no "G14b ($RC)"
+
+echo "== G15 nothing of one's own, the remote makes a folder a file"
+fresh G15
+must g other-G15 rm -q -r f
+must scenario_write "$W/other-G15/f" 'theirs\n'
+theirs
+must scenario_write "$W/G15/f/untracked.txt" 'my own words\n'
+t G15 sync
+[ "$RC" != 0 ] && has "uncommitted change in f/untracked.txt" && [ "$(cat "$W/G15/f/untracked.txt")" = "my own words" ] && ok "G15a a file that git does not hold stops it and stays" || no "G15a ($RC)"
+must mv "$W/G15/f/untracked.txt" "$W/kept-15"
+must mkdir "$W/G15/f/empty"
+t G15 sync
+[ "$RC" = 0 ] && clean && [ "$(cat "$W/G15/f")" = theirs ] && ok "G15b without one, it goes through" || no "G15b ($RC)"

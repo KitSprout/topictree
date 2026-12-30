@@ -449,6 +449,8 @@ func mergeTree(a, b string) (tree string, conflict []string, err error) {
 			if p == "" {
 				break
 			}
+			// a file here where the other side has a folder is named after its commit
+			p = strings.TrimSuffix(strings.TrimSuffix(p, "~"+a), "~"+b)
 			if !seen[p] {
 				seen[p] = true
 				conflict = append(conflict, p)
@@ -703,6 +705,14 @@ func inTheWay(old, next string) string {
 			if i < len(parts) && fi.IsDir() {
 				continue
 			}
+			if fi.IsDir() {
+				// a folder that next makes a file: what git holds in it is
+				// checked by git itself
+				if u := notHeld(q, tracked); u != "" {
+					return u
+				}
+				break
+			}
 			if !tracked(q) {
 				return q
 			}
@@ -710,6 +720,109 @@ func inTheWay(old, next string) string {
 		}
 	}
 	return ""
+}
+
+// stagedAcross names a staged file that commit old does not hold so, beneath
+// one of the paths that differ in next or on the way to one: a file and a
+// folder change places there. git's read-tree takes such an entry out of the
+// index, and its file away, without a word. place is the topmost path where the
+// two change places. An entry at a path that itself
+// differs is git's own to refuse, and one that next holds the same loses
+// nothing.
+func stagedAcross(old, next string, paths []string) (file, place string, err error) {
+	staged := func(c string) (map[string]bool, error) {
+		out, _, err := gitCmd(0, nil, "diff-index", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=d", c, "--")
+		if err != nil {
+			return nil, err
+		}
+		m := map[string]bool{}
+		for _, p := range strings.Split(out, "\x00") {
+			if p != "" {
+				m[p] = true
+			}
+		}
+		return m, nil
+	}
+	mine, err := staged(old)
+	if err != nil || len(mine) == 0 {
+		return "", "", err
+	}
+	other, err := staged(next)
+	if err != nil {
+		return "", "", err
+	}
+	changed, above := map[string]bool{}, map[string]bool{}
+	folders := func(p string, f func(string)) {
+		for i := range p {
+			if p[i] == '/' {
+				f(p[:i])
+			}
+		}
+	}
+	for _, p := range paths {
+		changed[p] = true
+		folders(p, func(d string) { above[d] = true })
+	}
+	for p := range mine {
+		if !other[p] || file != "" && file < p {
+			continue
+		}
+		at := ""
+		if above[p] {
+			at = p
+		}
+		folders(p, func(d string) {
+			if changed[d] && at == "" {
+				at = d
+			}
+		})
+		if at != "" {
+			file, place = p, at
+		}
+	}
+	return file, place, nil
+}
+
+// inPlaceOf names a file where git holds a folder over one of these paths, or
+// a link there: git takes the files under it for absent, replaces a link
+// without a word and refuses a file by the name of one of those, and neither
+// can be checked in.
+func inPlaceOf(old, next string, paths []string) string {
+	p := onTheWay(next, paths)
+	if p == "" {
+		return ""
+	}
+	if fi, err := os.Lstat(filepath.FromSlash(p)); err == nil && fi.Mode()&os.ModeSymlink != 0 || gitOK("cat-file", "-e", old+":"+p) {
+		return p
+	}
+	return ""
+}
+
+// notHeld names a file under a folder that git does not hold; the folder
+// itself where it cannot be read.
+func notHeld(dir string, held func(string) bool) string {
+	found := ""
+	err := filepath.WalkDir(filepath.FromSlash(dir), func(f string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if p := filepath.ToSlash(f); !d.IsDir() && !held(p) {
+			found = p
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	if err != nil {
+		return dir
+	}
+	return found
+}
+
+// takeOut is how what is staged at a place is kept and taken out of the way of
+// a sync. The command touches the index alone, so that nothing is lost where
+// the move was forgotten.
+func (s *State) takeOut(place string) string {
+	return "move " + place + " out of the store folder, if it still lies there, and take it out of the index (git -C " + shellWords([]string{s.copy}) + " restore --staged -- " + shellWords([]string{":(literal)" + place}) + "), then run topictree sync"
 }
 
 // putInPlace updates the index and the working tree from old to next for the
@@ -722,6 +835,19 @@ func inTheWay(old, next string) string {
 func (s *State) putInPlace(old, next string) bool {
 	if old == next {
 		return true
+	}
+	paths := changedPaths(old, next)
+	p, place, err := stagedAcross(old, next, paths)
+	if err != nil {
+		return s.uncommittedStop("", err)
+	}
+	if p != "" {
+		return s.stop(reasonUncommitted, "stopped, uncommitted change in "+p,
+			p+" is staged and not committed, and in the combination with the remote a file and a folder change places there, which would take it away; TopicTree changed nothing. Tell the user, who can commit it (git -C "+shellWords([]string{s.copy})+" commit), or "+s.takeOut(place)+". Once the sync has gone through, git restore <file> brings back what git status names as deleted", true)
+	}
+	if p := inPlaceOf(old, next, paths); p != "" {
+		return s.stop(reasonUncommitted, "stopped, uncommitted change in "+p,
+			p+" stands where the combination with the remote has a folder, and would be replaced; TopicTree changed nothing. Tell the user, who can move it to another name or place, then run topictree sync. Once that has gone through, git restore <file> brings back what git status names as deleted", true)
 	}
 	if p := inTheWay(old, next); p != "" {
 		return s.uncommittedAt(p)
@@ -812,25 +938,35 @@ func onTheWay(next string, paths []string) string {
 	for _, p := range paths {
 		changed[p] = true
 	}
+	const (
+		folder = iota + 1
+		absent
+		other
+	)
+	kind := map[string]int{} // what stands at a folder's path
 	for _, p := range paths {
-		if !gitOK("cat-file", "-e", next+":"+p) {
-			continue
-		}
 		for i := range p {
 			if p[i] != '/' {
 				continue
 			}
-			fi, err := os.Lstat(filepath.FromSlash(p[:i]))
-			if err != nil {
-				break // absent from here on
+			d := p[:i]
+			if kind[d] == 0 {
+				switch fi, err := os.Lstat(filepath.FromSlash(d)); {
+				case err != nil:
+					kind[d] = absent
+				case fi.IsDir():
+					kind[d] = folder
+				default:
+					kind[d] = other
+				}
 			}
-			if fi.IsDir() {
+			if kind[d] == folder {
 				continue
 			}
-			if !changed[p[:i]] {
-				return p[:i]
+			if kind[d] == other && !changed[d] && gitOK("cat-file", "-e", next+":"+p) {
+				return d
 			}
-			break
+			break // absent from here on
 		}
 	}
 	return ""
@@ -870,6 +1006,11 @@ func (s *State) finishPlacing() string {
 		case indexAt(old, paths) && worktreeAt(old, next, paths):
 			if p := onTheWay(next, paths); p != "" {
 				return stuck + "; " + p + " is in the way of a folder that the remote's version has: move it to another name or place, then run topictree sync, which finishes this"
+			}
+			if p, place, err := stagedAcross(old, next, paths); err != nil {
+				return stuck
+			} else if p != "" {
+				return stuck + "; " + p + " is staged where the remote's version has something else: " + s.takeOut(place) + ", which finishes this"
 			}
 			if _, _, err := gitCmd(0, nil, "read-tree", "--reset", "-u", old, next); err != nil {
 				return stuck
