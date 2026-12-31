@@ -1313,7 +1313,6 @@ State.recover:
     note: an interrupted write (%s) waits to be repaired: %s
     move 
     %s
-    note: undid a topic rename or merge left by an interrupted call; run it again
     page
     page-removed
     it cannot be read as a record
@@ -1321,8 +1320,9 @@ State.recover:
     is not a plain file any more
     may have been edited since (an older topictree wrote it)
     is not as that call wrote it
-    was staged with an edit
+    has another version staged
     warning: %s, the record of an interrupted topic rename or merge, %s, so it is left in place, not committed. Tell the user: run the rename or merge again, write anything that was added to the record with its own command, then delete the record's file.
+    warning: %s, left by an interrupted call, has another version staged, which is not on disk, so it is not committed; the file stays as it is. Tell the user: write it again with its command, as it is to read, then delete the file.
     warning: %s, left by an interrupted call, fails the checks, so it is not committed; the file stays with its text: %v. Tell the user: write it again with its command, then delete the file.
     Committed by a later topictree call; the call that wrote this record was interrupted.
     add
@@ -1726,8 +1726,8 @@ State.undoMove:
     warning: %s is not a plain file any more after an interrupted rename or merge; it is left in place. Tell the user: before the rename or merge runs again, look at what it is and take it away.
     .md
     was edited
-    was staged with an edit
-    warning: %s %s after an interrupted rename or merge; it is left in place. Tell the user: before the rename or merge runs again, move what was added there into %s, check that in, and delete %s.
+    has another version staged
+    warning: %s, from an interrupted rename or merge, %s; it is left in place. Tell the user: before the rename or merge runs again, move what was added there into %s, check that in, and delete %s.
     %s
 State.unlistedWorktrees:
     worktrees
@@ -1744,10 +1744,6 @@ State.unreadBranchRefs:
     heads
 State.unstageWrite:
     move 
-    reset
-    -q
-    HEAD
-    --
 State.waitsAdvice:
      does not hold yet what topictree last committed of it (the warning above says why); once it can be written, run the command again
 State.worktreeBlockers:
@@ -11141,6 +11137,11 @@ sayKeptSkills:
 sayMergeConfirms:
     On %s each of these would need the user's confirmation; on this branch it passes, and the user's merge of the pull request confirms it:
       %s
+sayUndid:
+    take the staged version of 
+     and 
+     out of the index first, then 
+    note: undid a topic rename or merge left by an interrupted call; %srun it again
 sayWouldConvert:
     %s is in the format before 0.14.0; topictree setup claude without --check converts it to the sectioned format, keeping the file before in backups/.
 scanCache.flush:
@@ -11636,12 +11637,23 @@ stagedAcross:
 stagedApart:
     git -C 
      
+    rm -f --cached
+    restore --staged
+    ls-files
+    --unmerged
+    --
+    :(top,literal)
+    warning: the sides of a merge are staged for 
+    . Tell the user: 
+    ls-files --unmerged -- 
+     lists them; 
+     -- 
+     takes them out of the index.
     warning: a version of 
      that is not on disk is staged. Tell the user: 
     show 
     :
      shows it; 
-    rm -f --cached -- 
      takes it out of the index.
 stagedApart3:
     HEAD
@@ -12395,14 +12407,18 @@ unstageWritten:
     --
     \x00
     \t
+    0
+    -
+    reset
+    -q
+    HEAD
+    rm
+    -f
+    --cached
     160000
     cat-file
     -p
     hash-object
-    rm
-    -q
-    -f
-    --cached
 untilClosed3:
     until then nothing under it is read, but what a deeper entry gives a kind of its own
 unusableAgentCommit:
@@ -13422,7 +13438,7 @@ upgrade.go: bufio context crypto/rand crypto/subtle encoding/hex errors fmt io i
 upgradecheck.go: errors fmt io/fs os path/filepath strings topictree/internal/userconf
 usage.go: encoding/json fmt os path/filepath slices strings time topictree/internal/calllog topictree/internal/userconf unicode/utf8
 upgrade_hooks_upgradetest.go: errors fmt os path/filepath topictree/internal/upgrade topictree/internal/userconf
-copy.go: bufio crypto/sha256 errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
+copy.go: bufio crypto/sha256 errors fmt io os os/exec path/filepath runtime slices sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 now.go: os path/filepath sort strings time
 nowjson.go: errors fmt io strconv strings

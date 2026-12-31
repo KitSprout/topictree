@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -906,34 +907,48 @@ func unstage(paths ...string) {
 	}
 }
 
-// unstageWritten takes a new file that an interrupted write staged out of the
-// index; sum is the hash of what it staged, "" when unknown. It takes the
-// write's own version out, one that the file on disk holds too, and one that git
-// cannot read. Any other
-// stays there, as its words may stand nowhere else: apart says so. An error is
-// git's own, such as an index.lock left behind: nothing is known then.
+// unstageWritten puts a path of an interrupted write back in the index as HEAD
+// has it, a new file out of it; sum is the hash of what the write staged, ""
+// when unknown or when it staged nothing there. It does so with the write's own
+// version, with one that the file on disk holds too, and with one that git
+// cannot read. Any other stays there, as its words may stand nowhere else: apart
+// says so. An error is git's own, such as an index.lock left behind: nothing is
+// known then.
 func unstageWritten(path, sum string) (apart bool, err error) {
 	at := ":(top,literal)" + path
 	list, err := git("ls-files", "--stage", "-z", "--", at)
 	if err != nil {
 		return false, err
 	}
-	mode, blob := "", "" // the entry of this very path, not those of a folder in its place
+	mode, blob, merging := "", "", false // the entry of this very path, not those of a folder in its place
 	for _, l := range strings.Split(list, "\x00") {
 		if facts, p, ok := strings.Cut(l, "\t"); ok && p == path && len(strings.Fields(facts)) == 3 {
 			mode, blob = strings.Fields(facts)[0], strings.Fields(facts)[1]
+			merging = merging || strings.Fields(facts)[2] != "0"
 		}
 	}
-	if blob == "" {
+	head := headName(path) // "-" when HEAD has no such file
+	if blob == "" && head == "-" {
 		return false, nil
 	}
-	if mode == "160000" {
-		return true, nil // a repository of its own in the file's place
+	back := func() error {
+		if head != "-" {
+			_, err := git("reset", "-q", "HEAD", "--", at)
+			return err
+		}
+		_, err := git("rm", "-q", "-f", "--cached", "--", at)
+		return err
+	}
+	if merging || mode == "160000" {
+		return true, nil // the sides of a merge, or a repository of its own in the file's place
+	}
+	if blob == "" || blob == head {
+		return false, back() // the move took it out, or only its mode may differ
 	}
 	// An object that git cannot read (a power cut can leave one) holds no words
 	// to keep, and would stop every later call.
 	staged, _, unreadable := gitCmd(0, nil, "cat-file", "-p", blob)
-	if unreadable == nil && (sum == "" || recordSum([]byte(staged)) != sum) {
+	if unreadable == nil && staged != "" && (sum == "" || recordSum([]byte(staged)) != sum) {
 		if fi, err := os.Lstat(path); err != nil || !fi.Mode().IsRegular() {
 			return true, nil
 		}
@@ -941,8 +956,7 @@ func unstageWritten(path, sum string) (apart bool, err error) {
 			return true, nil
 		}
 	}
-	_, err = git("rm", "-q", "-f", "--cached", "--", at)
-	return false, err
+	return false, back()
 }
 
 // movedSum is the hash of the moved copy as a rename or merge makes it from the
@@ -958,8 +972,14 @@ func movedSum(from, to string) string {
 
 // stagedApart names what unstageWritten left in the index and how to take it out.
 func stagedApart(path string) string {
-	git := "git -C " + shellWords([]string{st.copy}) + " "
-	return "warning: a version of " + path + " that is not on disk is staged. Tell the user: " + git + "show " + shellWords([]string{":" + path}) + " shows it; " + git + "rm -f --cached -- " + shellWords([]string{path}) + " takes it out of the index."
+	inStore, out := "git -C "+shellWords([]string{st.copy})+" ", "rm -f --cached"
+	if inHEAD(path) {
+		out = "restore --staged"
+	}
+	if list, err := git("ls-files", "--unmerged", "--", ":(top,literal)"+path); err == nil && list != "" {
+		return "warning: the sides of a merge are staged for " + path + ". Tell the user: " + inStore + "ls-files --unmerged -- " + shellWords([]string{path}) + " lists them; " + inStore + out + " -- " + shellWords([]string{path}) + " takes them out of the index."
+	}
+	return "warning: a version of " + path + " that is not on disk is staged. Tell the user: " + inStore + "show " + shellWords([]string{":" + path}) + " shows it; " + inStore + out + " -- " + shellWords([]string{path}) + " takes it out of the index."
 }
 
 // recover repairs what an interrupted call left: a combination it was putting
@@ -1010,14 +1030,15 @@ func (s *State) recover(forWrite bool) {
 				stuck(s.indexWhy(err))
 				return
 			}
+			var pages []string
 			if j.moves() {
-				s.undoMove(strings.TrimPrefix(j.op, "move "), j.page, true)
+				pages = s.undoMove(strings.TrimPrefix(j.op, "move "), j.page, true)
 			}
 			if apart {
 				say("%s", stagedApart(j.record))
 			}
 			if j.moves() {
-				say("note: undid a topic rename or merge left by an interrupted call; run it again")
+				sayUndid(pages)
 			}
 		}
 		s.clearJournal()
@@ -1072,7 +1093,7 @@ func (s *State) recover(forWrite bool) {
 			stuck(s.indexWhy(uerr))
 			return
 		}
-		s.undoMove(strings.TrimPrefix(j.op, "move "), j.page, true)
+		pages := s.undoMove(strings.TrimPrefix(j.op, "move "), j.page, true)
 		why := ""
 		switch {
 		case notPlain != nil:
@@ -1082,7 +1103,7 @@ func (s *State) recover(forWrite bool) {
 		case !asWritten:
 			why = "is not as that call wrote it"
 		case apart:
-			why = "was staged with an edit"
+			why = "has another version staged"
 		}
 		if why == "" {
 			_ = os.Remove(j.record)
@@ -1093,17 +1114,25 @@ func (s *State) recover(forWrite bool) {
 				say("%s", stagedApart(j.record))
 			}
 		}
-		say("note: undid a topic rename or merge left by an interrupted call; run it again")
+		sayUndid(pages)
+		s.clearJournal()
+		return
+	}
+	apart, uerr := s.unstageWrite(j)
+	if uerr != nil {
+		stuck(s.indexWhy(uerr))
+		return
+	}
+	if err == nil && apart {
+		// Its commit would take the staged version's place: the user decides.
+		s.keptRecord = j.record
+		say("warning: %s, left by an interrupted call, has another version staged, which is not on disk, so it is not committed; the file stays as it is. Tell the user: write it again with its command, as it is to read, then delete the file.", j.record)
+		say("%s", stagedApart(j.record))
 		s.clearJournal()
 		return
 	}
 	if err != nil {
 		// Its words may stand nowhere else: the file stays, uncommitted.
-		apart, uerr := s.unstageWrite(j)
-		if uerr != nil {
-			stuck(s.indexWhy(uerr))
-			return
-		}
 		s.keptRecord = j.record
 		say("warning: %s, left by an interrupted call, fails the checks, so it is not committed; the file stays with its text: %v. Tell the user: write it again with its command, then delete the file.", j.record, err)
 		if apart {
@@ -1166,18 +1195,26 @@ func (s *State) recover(forWrite bool) {
 func (s *State) unstageWrite(j journal) (apart bool, err error) {
 	if j.moves() {
 		from := strings.TrimPrefix(j.op, "move ")
-		if inHEAD(from) {
-			if _, err := git("reset", "-q", "HEAD", "--", from); err != nil {
-				return false, err
-			}
+		if _, err := unstageWritten(from, ""); err != nil {
+			return false, err
 		}
-		if j.page != "" && !inHEAD(j.page) {
+		if j.page != "" {
 			if _, err := unstageWritten(j.page, movedSum(from, j.page)); err != nil {
 				return false, err
 			}
 		}
 	}
 	return unstageWritten(j.record, j.sum)
+}
+
+// sayUndid says that a rename or merge was undone, and what stands before it
+// runs again: it is refused, and a confirmed one dropped, over a staged page.
+func sayUndid(pages []string) {
+	first := ""
+	if len(pages) > 0 {
+		first = "take the staged version of " + strings.Join(pages, " and ") + " out of the index first, then "
+	}
+	say("note: undid a topic rename or merge left by an interrupted call; %srun it again", first)
 }
 
 // indexWhy words a change of the index that git refused; a lock left behind is
@@ -1191,23 +1228,27 @@ func (s *State) indexWhy(err error) string {
 
 // undoMove puts a page back as it is in HEAD after an interrupted or refused
 // rename or merge, and removes the moved copy. After an interruption (repair
-// true) a moved copy that was edited since is kept and reported, not removed.
-func (s *State) undoMove(from, to string, repair bool) {
+// true) a moved copy that was edited since is kept and reported, not removed;
+// apart are the pages of which a version stays staged.
+func (s *State) undoMove(from, to string, repair bool) (apart []string) {
 	if to == "" || from == "" {
-		return
+		return nil
 	}
-	unstage(from)
+	// What a person staged and has not on disk stays staged, and is named below.
+	if !repair {
+		unstage(from, to)
+	} else {
+		for _, p := range []struct{ path, sum string }{{from, ""}, {to, movedSum(from, to)}} {
+			if a, _ := unstageWritten(p.path, p.sum); a {
+				apart = append(apart, p.path)
+			}
+		}
+	}
 	var orig string
 	if inHEAD(from) {
 		if b, _, err := gitCmd(0, nil, "cat-file", "-p", "HEAD:"+from); err == nil {
 			orig = b
 		}
-	}
-	apart := false // another version of the moved copy is staged than the move's own
-	if inHEAD(to) || !repair {
-		unstage(to)
-	} else {
-		apart, _ = unstageWritten(to, movedSum(from, to))
 	}
 	if _, gone := os.Lstat(to); gone == nil && !inHEAD(to) {
 		why := ""
@@ -1221,12 +1262,12 @@ func (s *State) undoMove(from, to string, repair bool) {
 			switch {
 			case string(cur) != want:
 				why = "was edited"
-			case apart:
-				why = "was staged with an edit"
+			case slices.Contains(apart, to):
+				why = "has another version staged"
 			}
 		}
 		if why != "" {
-			say("warning: %s %s after an interrupted rename or merge; it is left in place. Tell the user: before the rename or merge runs again, move what was added there into %s, check that in, and delete %s.", to, why, from, to)
+			say("warning: %s, from an interrupted rename or merge, %s; it is left in place. Tell the user: before the rename or merge runs again, move what was added there into %s, check that in, and delete %s.", to, why, from, to)
 		} else if !notPlain {
 			_ = os.Remove(to)
 		}
@@ -1234,10 +1275,13 @@ func (s *State) undoMove(from, to string, repair bool) {
 	if orig != "" && plainFile(from) == nil && (!exists(from) || !repair) {
 		_ = os.WriteFile(from, []byte(orig), 0o644)
 	}
-	unstage(from)
-	if apart {
-		say("%s", stagedApart(to))
+	if !repair {
+		unstage(from)
 	}
+	for _, p := range apart {
+		say("%s", stagedApart(p))
+	}
+	return apart
 }
 
 // foreignRecords lists record files in the working tree that no commit holds

@@ -1,0 +1,122 @@
+scenario_seed
+TT_TEST_NOW=2026-11-27T01:30:00Z
+export TT_TEST_NOW
+
+# killed <point> <text> <args>: a call of K1 killed at the point; sets F, its record
+killed() {
+	DIE=$1
+	x=$2
+	shift 2
+	tw "$x" K1 "$@"
+	DIE=
+	must [ "$RC" = 137 ]
+	F=$(sed -n "s/^record //p" "$W/K1/.git/topictree/journal")
+	must [ -f "$W/K1/$F" ]
+}
+# named <path>: the last output names the staged version of the path; SHOW and
+# OUTOF are the commands that it prints
+named() {
+	l=$(printf '%s\n' "$OUT" | grep -F "a version of $1 that is not on disk is staged")
+	SHOW=$(printf '%s\n' "$l" | sed -n 's/.*Tell the user: \(git .*\) shows it; .*/\1/p')
+	OUTOF=$(printf '%s\n' "$l" | sed -n 's/.* shows it; \(git .*\) takes it out of the index\..*/\1/p')
+	[ -n "$SHOW" ] && [ -n "$OUTOF" ] && sh -c "$SHOW" | grep -q "A word of mine"
+}
+t K1 init --host kk --remote "$W/remote.git" --branch dev
+must [ "$RC" = 0 ]
+tw "The garden." K1 topic add garden --under home
+must [ "$RC" = 0 ]
+tw "The yard." K1 topic add yard --under home
+must [ "$RC" = 0 ]
+must mkdir -p "$W/K1/pages"
+must scenario_write "$W/K1/pages/garden.md" '# Garden\n\nRoses.\n'
+t K1 checkin pages/garden.md --why "the page"
+must [ "$RC" = 0 ]
+must cp "$W/K1/pages/garden.md" "$W/page"
+must scenario_write "$W/words" '\nA word of mine.\n'
+must_to "$W/more" cat "$W/page" "$W/words"
+
+for how in "rename garden park" "merge garden yard"; do
+	n=${how%% *}
+	to=${how##* }
+	for at in after-place after-add; do
+		echo "== $n, $at: an edit of the old page staged, the page put back"
+		killed $at "Why it moves." topic $how
+		must cp "$W/more" "$W/K1/pages/garden.md"
+		must g K1 add -- pages/garden.md
+		must cp "$W/page" "$W/K1/pages/garden.md"
+		t K1 sync
+		[ "$RC" = 0 ] && has "take the staged version of pages/garden.md out of the index first, then run it again" && named pages/garden.md && ok "P-$n-$at-a the staged words stay and are named" || no "P-$n-$at-a ($RC)"
+		cmp -s "$W/page" "$W/K1/pages/garden.md" && [ ! -e "$W/K1/pages/$to.md" ] && [ ! -e "$W/K1/$F" ] && [ "$(g K1 diff --cached --name-only)" = pages/garden.md ] && ok "P-$n-$at-b the rest is undone" || no "P-$n-$at-b"
+		tw "A note after $n, $at." K1 add note --topic home
+		[ "$RC" = 0 ] && g K1 show :pages/garden.md | grep -q "A word of mine" && ok "P-$n-$at-c a write leaves them" || no "P-$n-$at-c ($RC)"
+		must sh -c "$OUTOF"
+		clean_copy K1 && ok "P-$n-$at-d the printed command takes them out" || no "P-$n-$at-d"
+
+		echo "== $n, $at: the page gone from disk"
+		killed $at "Why it moves." topic $how
+		must cp "$W/more" "$W/K1/pages/garden.md"
+		must g K1 add -- pages/garden.md
+		must rm "$W/K1/pages/garden.md"
+		t K1 sync
+		[ "$RC" = 0 ] && named pages/garden.md && cmp -s "$W/page" "$W/K1/pages/garden.md" && ok "P-$n-$at-e they stay, and the page is back" || no "P-$n-$at-e ($RC)"
+		must sh -c "$OUTOF"
+
+		echo "== $n, $at: the edit on disk too"
+		killed $at "Why it moves." topic $how
+		must cp "$W/more" "$W/K1/pages/garden.md"
+		must g K1 add -- pages/garden.md
+		t K1 sync
+		[ "$RC" = 0 ] && ! has "is not on disk" && cmp -s "$W/more" "$W/K1/pages/garden.md" && [ -z "$(g K1 diff --cached --name-only)" ] && ok "P-$n-$at-f it stays on disk, not staged" || no "P-$n-$at-f ($RC)"
+		must cp "$W/page" "$W/K1/pages/garden.md"
+		must clean_copy K1
+	done
+done
+
+for at in after-place after-add; do
+	echo "== a note, $at: an edit of its record staged, the file put back"
+	killed $at "A note cut short, $at." add note --topic home
+	must cp "$W/K1/$F" "$W/rec"
+	must_add "$W/K1/$F" cat "$W/words"
+	must g K1 add -f -- "$F"
+	must cp "$W/rec" "$W/K1/$F"
+	t K1 sync
+	[ "$RC" = 0 ] && named "$F" && cmp -s "$W/rec" "$W/K1/$F" && ! g K1 cat-file -e "HEAD:$F" 2>/dev/null && ! has "note: committed" && ok "N-$at-a the staged words stay and are named, and nothing is committed over them" || no "N-$at-a ($RC)"
+	tw "Another note, $at." K1 add note --topic home
+	[ "$RC" = 0 ] && g K1 show ":$F" | grep -q "A word of mine" && ok "N-$at-b a write leaves them" || no "N-$at-b ($RC)"
+	must sh -c "$OUTOF"
+	tw "A note cut short, $at." K1 add note --topic home
+	must [ "$RC" = 0 ]
+	must rm "$W/K1/$F"
+	clean_copy K1 && ok "N-$at-c written again and the file deleted, nothing is left" || no "N-$at-c"
+
+	if [ $at = after-place ]; then
+		echo "== a note: its record only announced to git (git add -N)"
+		killed $at "A note announced." add note --topic home
+		must g K1 add -f -N -- "$F"
+		t K1 sync
+		[ "$RC" = 0 ] && has "note: committed $F" && clean_copy K1 && ok "N-n it is committed" || no "N-n ($RC)"
+	fi
+
+	echo "== a note, $at: the edit on disk too"
+	killed $at "A note with an edit, $at." add note --topic home
+	must cp "$W/K1/$F" "$W/rec"
+	must_to "$W/K1/$F" sed 's/with an edit/with my edit/' "$W/rec"
+	must g K1 add -f -- "$F"
+	t K1 sync
+	[ "$RC" = 0 ] && has "note: committed $F" && g K1 show "HEAD:$F" | grep -q "with my edit" && clean_copy K1 && ok "N-$at-d it is committed with the edit, as before" || no "N-$at-d ($RC)"
+done
+
+echo "== the sides of a merge staged for the old page"
+killed after-place "Why it moves." topic rename garden park
+b=$(g K1 hash-object -w "$W/more")
+must [ -n "$b" ]
+must_to "$W/sides" printf '100644 %s 2\tpages/garden.md\n100644 %s 3\tpages/garden.md\n' "$(g K1 rev-parse HEAD:pages/garden.md)" "$b"
+must g K1 rm -q --cached -- pages/garden.md
+must sh -c 'git -C "$1" update-index --index-info <"$2"' sh "$W/K1" "$W/sides"
+t K1 sync
+l=$(printf '%s\n' "$OUT" | sed -n 's/.*the sides of a merge are staged for pages\/garden.md. Tell the user: \(git .*\) lists them; .*/\1/p')
+x=$(printf '%s\n' "$OUT" | sed -n 's/.* lists them; \(git .*\) takes them out of the index\..*/\1/p')
+[ "$RC" = 0 ] && [ -n "$l" ] && [ "$(sh -c "$l" | wc -l | tr -d ' ')" = 2 ] && ok "S-a they stay and are named" || no "S-a ($RC)"
+must [ -n "$x" ]
+must sh -c "$x"
+clean_copy K1 && ok "S-b the printed command takes them out" || no "S-b"
