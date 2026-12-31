@@ -345,7 +345,7 @@ git init -q --bare -b main "$W/y25.git"
 g seed push -q "$W/y25.git" main main:dev
 t Y25 init --host yy --remote "$W/y25.git" --branch dev
 mkdir -p "$W/Y25/records" "$W/y25out"
-ln -s "$W/y25out" "$W/Y25/records/$(date -u +%Y-%m)"
+ln -s "$W/y25out" "$W/Y25/records/$(TZ=Asia/Taipei date +%Y-%m)"
 tw "Home network." Y25 topic add network --under home
 [ "$RC" = 1 ] && has "symbolic link" && [ -z "$(ls -A "$W/y25out")" ] && ok "S25u a write never places a record through a linked records folder" || no "S25u ($RC)"
 pg25 's/^Router: model X4\./Router: model X5./'
