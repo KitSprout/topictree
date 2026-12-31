@@ -622,7 +622,7 @@ func (s *State) write(j *writeJob) (id, rel string, notes []string) {
 		gateNotes = append(gateNotes, "warning: "+w)
 	}
 	s.gate(sto, ops, "")
-	s.writeJournal(journal{record: rel, page: j.jpage, op: j.jop, cmd: op, confirmed: s.confirmed})
+	s.writeJournal(journal{record: rel, page: j.jpage, op: j.jop, cmd: op, confirmed: s.confirmed, sum: recordSum([]byte(content))})
 	rollback := func(why string) {
 		paths := append([]string{rel}, j.paths...)
 		unstage(paths...)
@@ -648,6 +648,7 @@ func (s *State) write(j *writeJob) (id, rel string, notes []string) {
 	if _, err := git("add", "--", rel); err != nil {
 		rollback("cannot stage " + rel + ": " + err.Error())
 	}
+	dieAt("after-add")
 	if err := commitPaths(sto.Settings, msg, append([]string{rel}, j.paths...)...); err != nil {
 		fmt.Fprintln(std.err, err.Error())
 		rollback("the commit was refused")
