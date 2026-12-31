@@ -130,10 +130,10 @@ for how in "rename garden park" "merge garden yard"; do
 	AT=
 	must scenario_write "$W/K1/.git/index.lock" ''
 	t K1 sync
-	has "index.lock) is present" && ! has "edited after" && ! has "is staged" && ! has "undid" && [ -f "$W/K1/$F" ] && [ -f "$W/K1/pages/$to.md" ] && ok "K-$n-t nothing is undone, and the lock is named" || no "K-$n-t ($RC)"
+	has "index.lock) is present" && ! has "interrupted rename or merge, was edited" && ! has "is staged" && ! has "undid" && [ -f "$W/K1/$F" ] && [ -f "$W/K1/pages/$to.md" ] && ok "K-$n-t nothing is undone, and the lock is named" || no "K-$n-t ($RC)"
 	must rm "$W/K1/.git/index.lock"
 	t K1 sync
-	[ "$RC" = 0 ] && has "undid a topic rename or merge" && ! has "was edited after" && ! has "is not as that call wrote it" && clean_copy K1 && [ -f "$W/K1/pages/garden.md" ] && ok "K-$n-u once it is gone, the next call undoes it" || no "K-$n-u ($RC)"
+	[ "$RC" = 0 ] && has "undid a topic rename or merge" && ! has "interrupted rename or merge, was edited" && ! has "is not as that call wrote it" && clean_copy K1 && [ -f "$W/K1/pages/garden.md" ] && ok "K-$n-u once it is gone, the next call undoes it" || no "K-$n-u ($RC)"
 
 	echo "== $n: a staged version that git cannot read"
 	AT=after-add
