@@ -807,6 +807,11 @@ State.indexFollows:
     reset
     -q
     HEAD
+State.indexWhy:
+    index.lock
+    git's index lock (
+    ) is present: another git command is running there, or one was killed: remove it once no git command runs there, then run topictree sync
+    .
 State.installHooks:
     note: TopicTree's hook line was not added: git does not say where this store folder's hooks are (%v).
     the hook folder %s holds the store's own hooks (%s). Add these lines through the store's own hook source, after the user's review:
@@ -946,6 +951,8 @@ State.notes3:
     %s
     held back
     note: nothing is pushed from this store folder since %s: %s. Tell the user.
+    note: an interrupted topic rename or merge (%s) waits; the next write or %s undoes it.
+    topictree sync
     note: an interrupted write (%s) waits; the next write commits it.
     files
     note: an interrupted write waits; the next write finishes it, or leaves the files as they are when it was not committed.
@@ -954,7 +961,6 @@ State.notes3:
     topictree status
     placing
     note: an interrupted combination with the remote waits; the next write or %s finishes it.
-    topictree sync
     note: %s; nothing of it is taken in until topictree is updated. Tell the user.
     conflict
     note: %s not taken in: this store folder's last sync stopped on a conflict in %s; %s sets aside what conflicts and takes the remote in.
@@ -1247,6 +1253,7 @@ State.readStatusJournal:
     op
     cmd
     confirmed
+    sum
 State.readStop3:
     held back
     conflict
@@ -1305,12 +1312,17 @@ State.recover:
     an interrupted write (%s) could not be repaired: %s. Tell the user. Nothing written.
     note: an interrupted write (%s) waits to be repaired: %s
     move 
+    %s
+    note: undid a topic rename or merge left by an interrupted call; run it again
     page
     page-removed
     it cannot be read as a record
     its host is not this store folder's
-    %s
-    note: undid a topic rename or merge left by an interrupted call; run it again
+    is not a plain file any more
+    may have been edited since (an older topictree wrote it)
+    is not as that call wrote it
+    was staged with an edit
+    warning: %s, the record of an interrupted topic rename or merge, %s, so it is left in place, not committed. Tell the user: run the rename or merge again, write anything that was added to the record with its own command, then delete the record's file.
     warning: %s, left by an interrupted call, fails the checks, so it is not committed; the file stays with its text: %v. Tell the user: write it again with its command, then delete the file.
     Committed by a later topictree call; the call that wrote this record was interrupted.
     add
@@ -1711,8 +1723,12 @@ State.undoMove:
     cat-file
     -p
     HEAD:
+    warning: %s is not a plain file any more after an interrupted rename or merge; it is left in place. Tell the user: before the rename or merge runs again, look at what it is and take it away.
     .md
-    warning: %s was edited after an interrupted rename or merge; it is left in place. Tell the user.
+    was edited
+    was staged with an edit
+    warning: %s %s after an interrupted rename or merge; it is left in place. Tell the user: before the rename or merge runs again, move what was added there into %s, check that in, and delete %s.
+    %s
 State.unlistedWorktrees:
     worktrees
     gitdir
@@ -1726,6 +1742,12 @@ State.unlistedWorktrees:
 State.unreadBranchRefs:
     refs
     heads
+State.unstageWrite:
+    move 
+    reset
+    -q
+    HEAD
+    --
 State.waitsAdvice:
      does not hold yet what topictree last committed of it (the warning above says why); once it can be written, run the command again
 State.worktreeBlockers:
@@ -1773,6 +1795,7 @@ State.write:
     --
     cannot stage 
     : 
+    after-add
     the commit was refused
     after-commit
 State.writeBase:
@@ -1822,6 +1845,7 @@ State.writeJournal:
     op 
     cmd 
     confirmed 
+    sum 
     journal
     cannot write the journal: %v
 Store.allocID:
@@ -7080,6 +7104,8 @@ joinList:
     , 
 joinWords:
      or 
+journal.moves:
+    move 
 jsonList:
     [
     ,
@@ -7998,6 +8024,11 @@ modeOf:
     --
      
     100644
+movedSum:
+    cat-file
+    -p
+    HEAD:
+    .md
 mustAsset:
     %v, so topictree upgrade has nothing to install. Nothing written.
 mustUpgradeTarget:
@@ -10473,6 +10504,8 @@ recordPath:
     100755
     /
     .
+recordSum:
+    %x
 recordSummary:
     decision
 recordsHeld:
@@ -11600,6 +11633,16 @@ stagedAcross:
     --diff-filter=d
     --
     \x00
+stagedApart:
+    git -C 
+     
+    warning: a version of 
+     that is not on disk is staged. Tell the user: 
+    show 
+    :
+     shows it; 
+    rm -f --cached -- 
+     takes it out of the index.
 stagedApart3:
     HEAD
     040000
@@ -12344,6 +12387,22 @@ unstage:
     rm
     --cached
     --ignore-unmatch
+unstageWritten:
+    :(top,literal)
+    ls-files
+    --stage
+    -z
+    --
+    \x00
+    \t
+    160000
+    cat-file
+    -p
+    hash-object
+    rm
+    -q
+    -f
+    --cached
 untilClosed3:
     until then nothing under it is read, but what a deeper entry gives a kind of its own
 unusableAgentCommit:
@@ -13363,7 +13422,7 @@ upgrade.go: bufio context crypto/rand crypto/subtle encoding/hex errors fmt io i
 upgradecheck.go: errors fmt io/fs os path/filepath strings topictree/internal/userconf
 usage.go: encoding/json fmt os path/filepath slices strings time topictree/internal/calllog topictree/internal/userconf unicode/utf8
 upgrade_hooks_upgradetest.go: errors fmt os path/filepath topictree/internal/upgrade topictree/internal/userconf
-copy.go: bufio errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
+copy.go: bufio crypto/sha256 errors fmt io os os/exec path/filepath runtime sort strconv strings time topictree/internal/atomicfile topictree/internal/filelock topictree/internal/gitrun
 done.go: bytes errors fmt io/fs os path/filepath runtime sort strconv strings topictree/internal/atomicfile
 now.go: os path/filepath sort strings time
 nowjson.go: errors fmt io strconv strings

@@ -6,6 +6,7 @@ import (
 	"topictree/internal/gitrun"
 
 	"bufio"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -443,6 +444,7 @@ type journal struct {
 	record, page, op string // op: "" (record only), "page", "page-removed", "move <from>"
 	cmd              string // the operation that runs, for the commit message of a repair
 	confirmed        string // the proposal whose confirmed write it is, so that a later call's commit says so too
+	sum              string // the hash of the record as the write makes it, which tells a later edit; "" from a topictree that did not keep it
 }
 
 // writeJournal names the write in progress: its record, its page, and the
@@ -461,6 +463,9 @@ func (s *State) writeJournal(j journal) {
 	}
 	if j.confirmed != "" {
 		b.WriteString("confirmed " + j.confirmed + "\n")
+	}
+	if j.sum != "" {
+		b.WriteString("sum " + j.sum + "\n")
 	}
 	if err := atomicfile.Write(s.tt("journal"), []byte(b.String()), 0o644); err != nil {
 		die("cannot write the journal: %v", err)
@@ -496,10 +501,18 @@ func (s *State) readStatusJournal() (journal, bool, error) {
 			j.cmd = v
 		case "confirmed":
 			j.confirmed = v
+		case "sum":
+			j.sum = v
 		}
 	}
 	return j, j.record != "", sc.Err()
 }
+
+// moves: is it a topic rename or merge that takes a page along? Such a write
+// is undone after an interruption, any other is finished.
+func (j journal) moves() bool { return strings.HasPrefix(j.op, "move ") }
+
+func recordSum(content []byte) string { return fmt.Sprintf("%x", sha256.Sum256(content)) }
 
 func inHEAD(path string) bool { return gitOK("cat-file", "-e", "HEAD:"+path) }
 
@@ -893,6 +906,62 @@ func unstage(paths ...string) {
 	}
 }
 
+// unstageWritten takes a new file that an interrupted write staged out of the
+// index; sum is the hash of what it staged, "" when unknown. It takes the
+// write's own version out, one that the file on disk holds too, and one that git
+// cannot read. Any other
+// stays there, as its words may stand nowhere else: apart says so. An error is
+// git's own, such as an index.lock left behind: nothing is known then.
+func unstageWritten(path, sum string) (apart bool, err error) {
+	at := ":(top,literal)" + path
+	list, err := git("ls-files", "--stage", "-z", "--", at)
+	if err != nil {
+		return false, err
+	}
+	mode, blob := "", "" // the entry of this very path, not those of a folder in its place
+	for _, l := range strings.Split(list, "\x00") {
+		if facts, p, ok := strings.Cut(l, "\t"); ok && p == path && len(strings.Fields(facts)) == 3 {
+			mode, blob = strings.Fields(facts)[0], strings.Fields(facts)[1]
+		}
+	}
+	if blob == "" {
+		return false, nil
+	}
+	if mode == "160000" {
+		return true, nil // a repository of its own in the file's place
+	}
+	// An object that git cannot read (a power cut can leave one) holds no words
+	// to keep, and would stop every later call.
+	staged, _, unreadable := gitCmd(0, nil, "cat-file", "-p", blob)
+	if unreadable == nil && (sum == "" || recordSum([]byte(staged)) != sum) {
+		if fi, err := os.Lstat(path); err != nil || !fi.Mode().IsRegular() {
+			return true, nil
+		}
+		if h, err := git("hash-object", "--", path); err != nil || h != blob {
+			return true, nil
+		}
+	}
+	_, err = git("rm", "-q", "-f", "--cached", "--", at)
+	return false, err
+}
+
+// movedSum is the hash of the moved copy as a rename or merge makes it from the
+// page in HEAD.
+func movedSum(from, to string) string {
+	orig, _, err := gitCmd(0, nil, "cat-file", "-p", "HEAD:"+from)
+	if err != nil {
+		return ""
+	}
+	want, _ := setPointer(orig, strings.TrimSuffix(filepath.Base(to), ".md"))
+	return recordSum([]byte(want))
+}
+
+// stagedApart names what unstageWritten left in the index and how to take it out.
+func stagedApart(path string) string {
+	git := "git -C " + shellWords([]string{st.copy}) + " "
+	return "warning: a version of " + path + " that is not on disk is staged. Tell the user: " + git + "show " + shellWords([]string{":" + path}) + " shows it; " + git + "rm -f --cached -- " + shellWords([]string{path}) + " takes it out of the index."
+}
+
 // recover repairs what an interrupted call left: a combination it was putting
 // in place, and the write named in the journal. Records it
 // did not place are never committed.
@@ -931,19 +1000,39 @@ func (s *State) recover(forWrite bool) {
 		}
 		say("note: an interrupted write (%s) waits to be repaired: %s", j.record, why)
 	}
-	if inHEAD(j.record) || !exists(j.record) {
+	if _, gone := os.Lstat(j.record); inHEAD(j.record) || gone != nil {
 		if inHEAD(j.record) {
 			s.dropProposal(j.confirmed) // the confirmed write was committed: its proposal goes
 		}
-		if !inHEAD(j.record) && strings.HasPrefix(j.op, "move ") {
-			s.undoMove(strings.TrimPrefix(j.op, "move "), j.page, true)
+		if !inHEAD(j.record) {
+			apart, err := s.unstageWrite(j)
+			if err != nil {
+				stuck(s.indexWhy(err))
+				return
+			}
+			if j.moves() {
+				s.undoMove(strings.TrimPrefix(j.op, "move "), j.page, true)
+			}
+			if apart {
+				say("%s", stagedApart(j.record))
+			}
+			if j.moves() {
+				say("note: undid a topic rename or merge left by an interrupted call; run it again")
+			}
 		}
 		s.clearJournal()
 		return
 	}
 	// The record is held against the store as the write held it: the rules, and
 	// no problem that the store does not have without it.
-	b, err := os.ReadFile(j.record)
+	// Anything but a plain file in its place is not read (a pipe would wait for ever).
+	var b []byte
+	notPlain := plainFile(j.record)
+	err := notPlain
+	if err == nil {
+		b, err = os.ReadFile(j.record)
+	}
+	asWritten := err == nil && j.sum != "" && recordSum(b) == j.sum
 	var before, after *Store
 	var rec *RecordFile
 	if err == nil {
@@ -974,20 +1063,52 @@ func (s *State) recover(forWrite bool) {
 			err = fmt.Errorf("%s", bad[0].plain())
 		}
 	}
-	if strings.HasPrefix(j.op, "move ") {
-		// an interrupted rename or merge is undone, not finished
-		unstage(j.record)
-		_ = os.Remove(j.record)
+	if j.moves() {
+		// An interrupted rename or merge is undone, not finished. Its record
+		// goes only as the write made it: one edited since may hold words that
+		// stand nowhere else.
+		apart, uerr := s.unstageWrite(j)
+		if uerr != nil {
+			stuck(s.indexWhy(uerr))
+			return
+		}
 		s.undoMove(strings.TrimPrefix(j.op, "move "), j.page, true)
+		why := ""
+		switch {
+		case notPlain != nil:
+			why = "is not a plain file any more"
+		case j.sum == "":
+			why = "may have been edited since (an older topictree wrote it)"
+		case !asWritten:
+			why = "is not as that call wrote it"
+		case apart:
+			why = "was staged with an edit"
+		}
+		if why == "" {
+			_ = os.Remove(j.record)
+		} else {
+			s.keptRecord = j.record
+			say("warning: %s, the record of an interrupted topic rename or merge, %s, so it is left in place, not committed. Tell the user: run the rename or merge again, write anything that was added to the record with its own command, then delete the record's file.", j.record, why)
+			if apart {
+				say("%s", stagedApart(j.record))
+			}
+		}
 		say("note: undid a topic rename or merge left by an interrupted call; run it again")
 		s.clearJournal()
 		return
 	}
 	if err != nil {
 		// Its words may stand nowhere else: the file stays, uncommitted.
-		unstage(j.record)
+		apart, uerr := s.unstageWrite(j)
+		if uerr != nil {
+			stuck(s.indexWhy(uerr))
+			return
+		}
 		s.keptRecord = j.record
 		say("warning: %s, left by an interrupted call, fails the checks, so it is not committed; the file stays with its text: %v. Tell the user: write it again with its command, then delete the file.", j.record, err)
+		if apart {
+			say("%s", stagedApart(j.record))
+		}
 		s.clearJournal()
 		return
 	}
@@ -1001,7 +1122,7 @@ func (s *State) recover(forWrite bool) {
 	msg := composeMessage(op, rec, after.Cat, note, before.replacedTopic(rec), true)
 	paths := []string{j.record}
 	if _, err := git("add", "--", j.record); err != nil {
-		stuck(err.Error())
+		stuck(s.indexWhy(err))
 		return
 	}
 	switch j.op {
@@ -1012,7 +1133,7 @@ func (s *State) recover(forWrite bool) {
 		if pb, err := os.ReadFile(j.page); err == nil && ruleBreak(j.page, string(pb), after.Settings) == nil {
 			if _, err := git("add", "--", j.page); err != nil {
 				unstage(paths...)
-				stuck(err.Error())
+				stuck(s.indexWhy(err))
 				return
 			}
 			paths = append(paths, j.page)
@@ -1031,12 +1152,41 @@ func (s *State) recover(forWrite bool) {
 	s.confirmed = prev
 	if err != nil {
 		unstage(paths...)
-		stuck(err.Error())
+		stuck(s.indexWhy(err))
 		return
 	}
 	s.clearJournal()
 	s.dropProposal(j.confirmed)
 	say("note: committed %s, left by an interrupted call", j.record)
+}
+
+// unstageWrite takes what the interrupted write of the journal staged out of the
+// index, before any file is touched, so that a failure leaves all of it for the
+// next call. apart: a version of the record that is not the write's stays staged.
+func (s *State) unstageWrite(j journal) (apart bool, err error) {
+	if j.moves() {
+		from := strings.TrimPrefix(j.op, "move ")
+		if inHEAD(from) {
+			if _, err := git("reset", "-q", "HEAD", "--", from); err != nil {
+				return false, err
+			}
+		}
+		if j.page != "" && !inHEAD(j.page) {
+			if _, err := unstageWritten(j.page, movedSum(from, j.page)); err != nil {
+				return false, err
+			}
+		}
+	}
+	return unstageWritten(j.record, j.sum)
+}
+
+// indexWhy words a change of the index that git refused; a lock left behind is
+// named with the way on.
+func (s *State) indexWhy(err error) string {
+	if lock := filepath.Join(s.gitDir, "index.lock"); exists(lock) {
+		return "git's index lock (" + lock + ") is present: another git command is running there, or one was killed: remove it once no git command runs there, then run topictree sync"
+	}
+	return strings.TrimRight(err.Error(), ".")
 }
 
 // undoMove puts a page back as it is in HEAD after an interrupted or refused
@@ -1046,33 +1196,48 @@ func (s *State) undoMove(from, to string, repair bool) {
 	if to == "" || from == "" {
 		return
 	}
-	unstage(from, to)
+	unstage(from)
 	var orig string
 	if inHEAD(from) {
 		if b, _, err := gitCmd(0, nil, "cat-file", "-p", "HEAD:"+from); err == nil {
 			orig = b
 		}
 	}
-	if !inHEAD(to) && exists(to) {
-		keep := false
-		if repair && plainFile(to) != nil {
-			keep = true // never read through a link; it stays for the user
+	apart := false // another version of the moved copy is staged than the move's own
+	if inHEAD(to) || !repair {
+		unstage(to)
+	} else {
+		apart, _ = unstageWritten(to, movedSum(from, to))
+	}
+	if _, gone := os.Lstat(to); gone == nil && !inHEAD(to) {
+		why := ""
+		notPlain := repair && plainFile(to) != nil
+		if notPlain {
+			// never read through a link; it stays for the user
+			say("warning: %s is not a plain file any more after an interrupted rename or merge; it is left in place. Tell the user: before the rename or merge runs again, look at what it is and take it away.", to)
 		} else if repair {
 			cur, _ := os.ReadFile(to)
-			slug := strings.TrimSuffix(filepath.Base(to), ".md")
-			want, _ := setPointer(orig, slug)
-			keep = string(cur) != want
+			want, _ := setPointer(orig, strings.TrimSuffix(filepath.Base(to), ".md"))
+			switch {
+			case string(cur) != want:
+				why = "was edited"
+			case apart:
+				why = "was staged with an edit"
+			}
 		}
-		if keep {
-			say("warning: %s was edited after an interrupted rename or merge; it is left in place. Tell the user.", to)
-		} else {
+		if why != "" {
+			say("warning: %s %s after an interrupted rename or merge; it is left in place. Tell the user: before the rename or merge runs again, move what was added there into %s, check that in, and delete %s.", to, why, from, to)
+		} else if !notPlain {
 			_ = os.Remove(to)
 		}
 	}
 	if orig != "" && plainFile(from) == nil && (!exists(from) || !repair) {
 		_ = os.WriteFile(from, []byte(orig), 0o644)
 	}
-	unstage(from, to)
+	unstage(from)
+	if apart {
+		say("%s", stagedApart(to))
+	}
 }
 
 // foreignRecords lists record files in the working tree that no commit holds

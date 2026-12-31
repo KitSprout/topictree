@@ -329,7 +329,11 @@ func (s *State) notes3() {
 		once("note: nothing is pushed from this store folder since %s: %s. Tell the user.", x.since, x.outcome) // as heldNote
 	}
 	if j, ok := s.readJournal(); ok && !inHEAD(j.record) && exists(j.record) {
-		once("note: an interrupted write (%s) waits; the next write commits it.", j.record)
+		if j.moves() {
+			once("note: an interrupted topic rename or merge (%s) waits; the next write or %s undoes it.", j.record, storeCmds("topictree sync"))
+		} else {
+			once("note: an interrupted write (%s) waits; the next write commits it.", j.record)
+		}
 	}
 	if exists(s.tt("files")) {
 		once("note: an interrupted write waits; the next write finishes it, or leaves the files as they are when it was not committed.")

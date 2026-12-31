@@ -1,0 +1,190 @@
+scenario_seed
+TT_TEST_NOW=2026-11-27T01:30:00Z
+export TT_TEST_NOW
+
+# killed <copy> <args>: a rename or merge killed after its record is placed; sets F
+killed() {
+	c=$1
+	at=${AT:-after-place}
+	shift
+	DIE=$at
+	tw "Why it moves." $c topic "$@"
+	DIE=
+	must [ "$RC" = 137 ]
+	F=$(sed -n "s/^record //p" "$W/$c/.git/topictree/journal")
+	must [ -f "$W/$c/$F" ]
+}
+new() {
+	t $1 init --host $2 --remote "$W/remote.git" --branch dev
+	must [ "$RC" = 0 ]
+}
+new K1 kk
+tw "The garden." K1 topic add garden --under home
+must [ "$RC" = 0 ]
+tw "The yard." K1 topic add yard --under home
+must [ "$RC" = 0 ]
+must mkdir -p "$W/K1/pages"
+must scenario_write "$W/K1/pages/garden.md" '# Garden\n\nRoses.\n'
+t K1 checkin pages/garden.md --why "the page"
+must [ "$RC" = 0 ]
+
+for how in "rename garden park" "merge garden yard"; do
+	n=${how%% *}
+	to=${how##* }
+	echo "== $n: the record edited, a write next"
+	killed K1 $how
+	t K1 find roses
+	has "the next write or topictree sync undoes it" && ! has "commits it" && ok "K-$n-a a read says what the next write does" || no "K-$n-a ($RC)"
+	must scenario_write "$W/words" '\nA word of mine.\n'
+	must_add "$W/K1/$F" cat "$W/words"
+	must cp "$W/K1/$F" "$W/rec"
+	tw "The next note, after a $n." K1 add note --topic home
+	[ "$RC" = 0 ] && cmp -s "$W/rec" "$W/K1/$F" && has "undid a topic rename or merge" && ok "K-$n-b the write goes on, and the edited record stays" || no "K-$n-b ($RC)"
+	[ "$(printf '%s\n' "$OUT" | grep -c "$F")" = 1 ] && has "is not as that call wrote it" && ok "K-$n-c it is named once" || no "K-$n-c"
+	[ -z "$(g K1 ls-files -- "$F")" ] && ! g K1 cat-file -e "HEAD:$F" 2>/dev/null && [ ! -e "$W/K1/pages/$to.md" ] && [ -f "$W/K1/pages/garden.md" ] && ok "K-$n-d it is neither staged nor committed, and the page is back" || no "K-$n-d"
+	t K1 status
+	[ "$RC" = 0 ] && has "$F" && ! has "an interrupted write" && ok "K-$n-e status lists it, and nothing waits" || no "K-$n-e ($RC)"
+	t K1 sync
+	[ "$RC" = 0 ] && cmp -s "$W/rec" "$W/K1/$F" && ! onremote "$F" && ok "K-$n-f sync leaves it" || no "K-$n-f ($RC)"
+	must rm "$W/K1/$F"
+
+	echo "== $n: the record as it was written"
+	killed K1 $how
+	t K1 sync
+	[ "$RC" = 0 ] && [ ! -e "$W/K1/$F" ] && has "undid a topic rename or merge" && ! has "$F" && clean_copy K1 && ok "K-$n-g it goes with the undo" || no "K-$n-g ($RC)"
+
+	echo "== $n: the edited record staged, sync next"
+	killed K1 $how
+	must_add "$W/K1/$F" cat "$W/words"
+	must cp "$W/K1/$F" "$W/rec"
+	must g K1 add -f -- "$F"
+	t K1 sync
+	[ "$RC" = 0 ] && cmp -s "$W/rec" "$W/K1/$F" && [ -z "$(g K1 ls-files -- "$F")" ] && ok "K-$n-h it stays, out of the index" || no "K-$n-h ($RC)"
+	must rm "$W/K1/$F"
+
+	echo "== $n: a journal without the record's hash, as an older topictree writes it"
+	killed K1 $how
+	J="$W/K1/.git/topictree/journal"
+	must grep -q '^sum ' "$J"
+	must_to "$W/journal" grep -v '^sum ' "$J"
+	must cp "$W/journal" "$J"
+	t K1 sync
+	[ "$RC" = 0 ] && [ -f "$W/K1/$F" ] && has "$F" && has "may have been edited" && ok "K-$n-i the record stays and is named" || no "K-$n-i ($RC)"
+	must rm "$W/K1/$F"
+
+	echo "== $n: killed after git add, the record and the new page edited"
+	AT=after-add
+	killed K1 $how
+	AT=
+	must_add "$W/K1/$F" cat "$W/words"
+	must cp "$W/K1/$F" "$W/rec"
+	must_add "$W/K1/pages/$to.md" cat "$W/words"
+	must cp "$W/K1/pages/$to.md" "$W/page"
+	t K1 sync
+	[ "$RC" = 0 ] && cmp -s "$W/rec" "$W/K1/$F" && cmp -s "$W/page" "$W/K1/pages/$to.md" && [ -f "$W/K1/pages/garden.md" ] && ok "K-$n-j both stay, and the old page is back" || no "K-$n-j ($RC)"
+	[ -z "$(g K1 diff --cached --name-only)" ] && has "check that in, and delete pages/$to.md" && ! has "is staged" && ok "K-$n-k nothing is left staged, and the way on names the page" || no "K-$n-k"
+	t K1 now garden
+	[ "$RC" = 0 ] && ! has "was renamed" && ! has "was merged" && ok "K-$n-l the reads show the topic as before" || no "K-$n-l ($RC)"
+	echo "== $n: the way on, with the page"
+	must_add "$W/K1/pages/garden.md" cat "$W/words"
+	t K1 checkin pages/garden.md --why "a word of mine, $n"
+	must [ "$RC" = 0 ]
+	must rm "$W/K1/pages/$to.md"
+	must cp -R "$W/K1" "$W/T-$n"
+	must git clone -q --bare "$W/remote.git" "$W/T-$n.git"
+	must g T-$n remote set-url origin "$W/T-$n.git"
+	tw "Why it moves." T-$n topic $how
+	[ "$RC" = 0 ] && grep -q "A word of mine" "$W/T-$n/pages/$to.md" && [ -f "$W/T-$n/$F" ] && ok "K-$n-m it runs again, and the page goes along with the words" || no "K-$n-m ($RC)"
+	must rm "$W/K1/$F"
+
+	echo "== $n: a version staged that is not on disk any more"
+	killed K1 $how
+	must_add "$W/K1/$F" cat "$W/words"
+	must g K1 add -f -- "$F"
+	must scenario_write "$W/other" '\nAnother word.\n'
+	must_add "$W/K1/$F" cat "$W/other"
+	t K1 sync
+	[ "$RC" = 0 ] && has "a version of $F that is not on disk is staged" && g K1 show ":$F" | grep -q "A word of mine" && grep -q "Another word" "$W/K1/$F" && ok "K-$n-n both versions stay and are named" || no "K-$n-n ($RC)"
+	x=$(printf '%s\n' "$OUT" | sed -n 's/.* shows it; \(git .*\) takes it out of the index\..*/\1/p')
+	must [ -n "$x" ]
+	must sh -c "$x"
+	t K1 now garden
+	[ -z "$(g K1 diff --cached --name-only)" ] && ! has "was renamed" && ! has "was merged" && ok "K-$n-o the printed command takes it out" || no "K-$n-o"
+	must rm "$W/K1/$F"
+
+	echo "== $n: words staged in the new page, and the page gone from disk; the record deleted"
+	AT=after-add
+	killed K1 $how
+	AT=
+	must_add "$W/K1/pages/$to.md" cat "$W/words"
+	must g K1 add -- "pages/$to.md"
+	must rm "$W/K1/pages/$to.md" "$W/K1/$F"
+	t K1 sync
+	[ "$RC" = 0 ] && has "a version of pages/$to.md that is not on disk is staged" && g K1 show ":pages/$to.md" | grep -q "A word of mine" && ok "K-$n-r the staged words stay and are named" || no "K-$n-r ($RC)"
+	[ "$(g K1 diff --cached --name-only)" = "pages/$to.md" ] && has "undid a topic rename or merge" && ok "K-$n-s the call's own record is staged no more" || no "K-$n-s"
+	must g K1 rm -q -f --cached -- "pages/$to.md"
+
+	echo "== $n: git's index.lock left behind, nothing edited"
+	AT=after-add
+	killed K1 $how
+	AT=
+	must scenario_write "$W/K1/.git/index.lock" ''
+	t K1 sync
+	has "index.lock) is present" && ! has "edited after" && ! has "is staged" && ! has "undid" && [ -f "$W/K1/$F" ] && [ -f "$W/K1/pages/$to.md" ] && ok "K-$n-t nothing is undone, and the lock is named" || no "K-$n-t ($RC)"
+	must rm "$W/K1/.git/index.lock"
+	t K1 sync
+	[ "$RC" = 0 ] && has "undid a topic rename or merge" && ! has "was edited after" && ! has "is not as that call wrote it" && clean_copy K1 && [ -f "$W/K1/pages/garden.md" ] && ok "K-$n-u once it is gone, the next call undoes it" || no "K-$n-u ($RC)"
+
+	echo "== $n: a staged version that git cannot read"
+	AT=after-add
+	killed K1 $how
+	AT=
+	must_add "$W/K1/$F" cat "$W/words"
+	b=$(g K1 rev-parse ":$F")
+	must rm -f "$W/K1/.git/objects/$(printf %s "$b" | cut -c1-2)/$(printf %s "$b" | cut -c3-)"
+	must fails g K1 cat-file -e "$b"
+	t K1 sync
+	[ "$RC" = 0 ] && has "undid a topic rename or merge" && has "$F" && grep -q "A word of mine" "$W/K1/$F" && [ -z "$(g K1 diff --cached --name-only)" ] && ok "K-$n-v it stops nothing, and the edited file stays" || no "K-$n-v ($RC)"
+	must rm "$W/K1/$F"
+
+	echo "== $n: a pipe in the record's place"
+	killed K1 $how
+	must rm "$W/K1/$F"
+	must mkfifo "$W/K1/$F"
+	t K1 sync
+	[ "$RC" = 0 ] && [ -p "$W/K1/$F" ] && has "is not a plain file any more" && ok "K-$n-p it stops nothing, and is named" || no "K-$n-p ($RC)"
+	must rm "$W/K1/$F"
+
+	echo "== $n: a link to nowhere in the record's place"
+	killed K1 $how
+	must rm "$W/K1/$F"
+	must ln -s nowhere "$W/K1/$F"
+	t K1 sync
+	[ "$RC" = 0 ] && [ -h "$W/K1/$F" ] && has "is not a plain file any more" && ok "K-$n-q it stays and is named" || no "K-$n-q ($RC)"
+	must rm "$W/K1/$F"
+done
+
+echo "== an ordinary write: a pipe in its record's place"
+AT= DIE=after-place
+tw "A note that is cut short." K1 add note --topic home
+DIE=
+must [ "$RC" = 137 ]
+F=$(sed -n "s/^record //p" "$W/K1/.git/topictree/journal")
+must rm "$W/K1/$F"
+must mkfifo "$W/K1/$F"
+t K1 sync
+[ "$RC" = 0 ] && has "$F" && ok "K-p the call after it ends, and names it" || no "K-p ($RC)"
+must rm "$W/K1/$F"
+
+echo "== the way on that the message names"
+killed K1 rename garden park
+must_add "$W/K1/$F" cat "$W/words"
+tw "The next note but one." K1 add note --topic home
+must [ "$RC" = 0 ]
+tw "Why it moves." K1 topic rename garden park
+[ "$RC" = 0 ] && [ -f "$W/K1/pages/park.md" ] && [ -f "$W/K1/$F" ] && ok "K-w1 the rename runs again beside the file" || no "K-w1 ($RC)"
+tw "A word of mine." K1 add note --topic park
+must [ "$RC" = 0 ]
+must rm "$W/K1/$F"
+t K1 status
+[ "$RC" = 0 ] && ! has "$F" && clean_copy K1 && ok "K-w2 the words written and the file deleted, nothing is left" || no "K-w2 ($RC)"
