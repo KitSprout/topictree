@@ -1,0 +1,1 @@
+What was staged beneath a path that the remote changes, or on the way to one, stops the sync and stays: a file made a folder here that the remote deletes or makes a folder too, and a folder made a file here. What git holds the same way on both sides, and a file only taken out of the index, stop nothing.

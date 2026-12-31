@@ -1,0 +1,62 @@
+scenario_seed
+# a resolve that does not end is stopped by this bound on its processor time
+ulimit -t 20
+must mkdir "$W/seed/f"
+must scenario_write "$W/seed/f/one.txt" 'one\n'
+must scenario_write "$W/seed/old.txt" '1\n2\n3\n4\n5\n6\n7\n8\n9\n'
+must g seed add -A
+must g seed commit -q -m "files"
+fresh() {
+	N=$1
+	git init -q --bare -b dev "$W/$N.git"
+	g seed push -q "$W/$N.git" main:dev
+	t $N init --host mr --remote "$W/$N.git" --branch dev
+	must [ "$RC" = 0 ]
+	must g $N config user.email owner@example.invalid
+	must git clone -q -b dev "$W/$N.git" "$W/other-$N"
+	cfg other-$N
+}
+both() {
+	must g $N add -A
+	must g $N commit -q -m "mine"
+	must g other-$N add -A
+	must g other-$N commit -q -m "theirs"
+	must g other-$N push -q
+}
+aside() { cat "$W/$N/.git/topictree/aside/1/files/$1"; }
+
+echo "== V1 a file here, a folder there"
+fresh V1
+must rm -r "$W/V1/f"
+must scenario_write "$W/V1/f" 'my own words\n'
+must scenario_write "$W/other-V1/f/two.txt" 'theirs\n'
+both
+t V1 sync
+[ "$RC" = 3 ] && has "conflict in f" && ! has "f~" && ok "V1a the stop names the file" || no "V1a ($RC)"
+t V1 resolve
+[ "$RC" = 0 ] && [ "$(aside f)" = "my own words" ] && [ "$(cat "$W/V1/f/two.txt")" = theirs ] && ok "V1b resolve ends and keeps it" || no "V1b ($RC)"
+
+echo "== V2 the remote renamed the file"
+fresh V2
+must scenario_write "$W/V2/old.txt" '1\n2\n3\n4\nmine\n6\n7\n8\n9\n'
+must g other-V2 mv old.txt new.txt
+must scenario_write "$W/other-V2/new.txt" '1\n2\n3\n4\ntheirs\n6\n7\n8\n9\n'
+both
+t V2 sync
+must [ "$RC" = 3 ]
+t V2 resolve
+[ "$RC" = 0 ] && aside old.txt | grep -q mine && grep -q theirs "$W/V2/new.txt" && ok "V2a resolve ends and keeps it" || no "V2a ($RC)"
+
+echo "== V3 a file that both sides made a folder"
+fresh V3
+must g V3 rm -q old.txt
+must mkdir "$W/V3/old.txt"
+must scenario_write "$W/V3/old.txt/a" 'my own words\n'
+must g other-V3 rm -q old.txt
+must mkdir "$W/other-V3/old.txt"
+must scenario_write "$W/other-V3/old.txt/a" 'theirs\n'
+both
+t V3 sync
+must [ "$RC" = 3 ]
+t V3 resolve
+[ "$RC" = 0 ] && [ "$(aside old.txt/a)" = "my own words" ] && [ "$(cat "$W/V3/old.txt/a")" = theirs ] && ok "V3a the copy that it names is there" || no "V3a ($RC)"

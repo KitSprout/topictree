@@ -726,6 +726,8 @@ State.finishPlacing:
     ) is present: another git command is running there, or one was killed: remove it once no git command runs there, then run topictree sync
     ; 
      is in the way of a folder that the remote's version has: move it to another name or place, then run topictree sync, which finishes this
+     is staged where the remote's version has something else: 
+    , which finishes this
     read-tree
     --reset
     -u
@@ -1149,6 +1151,11 @@ State.pushPR:
     :
     the push failed: 
 State.putInPlace:
+    stopped, uncommitted change in 
+     is staged and not committed, and in the combination with the remote a file and a folder change places there, which would take it away; TopicTree changed nothing. Tell the user, who can commit it (git -C 
+     commit), or 
+    . Once the sync has gone through, git restore <file> brings back what git status names as deleted
+     stands where the combination with the remote has a folder, and would be replaced; TopicTree changed nothing. Tell the user, who can move it to another name or place, then run topictree sync. Once that has gone through, git restore <file> brings back what git status names as deleted
     update-index
     -q
     --refresh
@@ -1684,6 +1691,12 @@ State.takeIn:
     nothing written
     %s; update topictree. Nothing of this write is written (the combination an interrupted call began, of this store folder's own, was finished first).
     %s; update topictree. Nothing written.
+State.takeOut:
+    move 
+     out of the store folder, if it still lies there, and take it out of the index (git -C 
+     restore --staged -- 
+    :(literal)
+    ), then run topictree sync
 State.tt:
     topictree
 State.uncommittedAt:
@@ -3613,10 +3626,11 @@ cmdResolve:
     what would be set aside could not be written in the store folder's git folder (%v), so nothing is set aside. Nothing changed.
     files
     cat-file
-    -p
+    blob
+    this store folder's version of %s could not be kept (%v), so nothing is set aside. Nothing changed.
     after-aside
-    topictree resolve could not put the result in place: %s. Nothing was changed: check that file in (%s) or put it back, then run topictree sync and topictree resolve again.
-    topictree checkin
+    topictree resolve could not put the result in place: %s. Nothing was changed; once that is settled, run topictree resolve again.
+    .
     resolve: set aside %s (%s); 
     commit
     re-applied %d, 
@@ -3630,6 +3644,7 @@ cmdResolve:
     %s is as this store folder had it: the commit that held it was set aside whole, and the file's change went with it; this store folder's version is kept in %s.
     %s is now as the remote holds it; this store folder's version is kept in %s (not a text file: no lines are shown).
     %s is now as the remote holds it; this store folder's version is kept in %s. This store folder's version against the one now in place:
+    topictree checkin
      --why '<one line>'
     The records of those commits went with them (%s; kept under %s): the write that made one is run again, and a topic page's change record comes with its check-in.
     Redo each change on the file as it is now and check it in again (%s); a generated write (an entry, a checkbox, a record) is run again. When everything is redone, drop what was set aside: topictree resolve --drop %d.
@@ -6681,6 +6696,10 @@ inIndex:
 inLinkedWorktree:
     rev-parse
     --absolute-git-dir
+inPlaceOf:
+    cat-file
+    -e
+    :
 inTheWay:
     diff
     --name-only
@@ -7932,6 +7951,7 @@ mergeTree:
     --name-only
     -z
     \x00
+    ~
     a file git did not name
     %s
 mergesOn:
@@ -11571,6 +11591,15 @@ splitWhere:
     !<>=:
 srcsum:
     dev
+stagedAcross:
+    diff-index
+    --cached
+    --name-only
+    -z
+    --no-renames
+    --diff-filter=d
+    --
+    \x00
 stagedApart3:
     HEAD
     040000
