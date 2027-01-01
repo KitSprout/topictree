@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"topictree/internal/atomicfile"
@@ -20,8 +21,9 @@ import (
 // working tree. Its first line is "pr topictree/<id>" and it exits 1, as a
 // proposal does. The pull request is opened with topictree pr create
 // topictree/<id>; the user merges it. TopicTree drops its local branch once
-// the configured branch holds its commits or the remote branch is gone, and
-// never deletes a remote branch. Only done takes this branch.
+// the configured branch holds its commits or the remote branch is gone, but
+// keeps one with commits that the remote never had, and never deletes a remote
+// branch. Only done takes this branch.
 
 const prPrefix = "topictree/"
 
@@ -29,10 +31,22 @@ const prPrefix = "topictree/"
 type prBranchInfo struct {
 	id, made string
 	pushed   bool
+	kept     bool     // its request is over, and it holds commits that the remote was never seen to have
+	sent     []string // its commits known to have been at the remote, each as the branch's last
 	paths    []string
 }
 
 func (s *State) prDir() string { return s.tt("pr") }
+
+// keptNote ends the name of the note of a branch that is kept. An earlier
+// topictree passes over such a name, and would drop the branch by another.
+const keptNote = ".kept"
+
+// forgetPR takes the note of a branch away.
+func (s *State) forgetPR(id string) {
+	_ = os.Remove(filepath.Join(s.prDir(), id))
+	_ = os.Remove(filepath.Join(s.prDir(), id+keptNote))
+}
 
 func (s *State) savePR(p *prBranchInfo) error {
 	var b strings.Builder
@@ -42,13 +56,34 @@ func (s *State) savePR(p *prBranchInfo) error {
 	} else {
 		b.WriteString("pushed no\n")
 	}
+	for _, c := range p.sent {
+		b.WriteString("sent " + c + "\n")
+	}
 	for _, x := range p.paths {
 		b.WriteString("path " + x + "\n")
 	}
 	if err := os.MkdirAll(s.prDir(), 0o755); err != nil {
 		return err
 	}
-	return atomicfile.Write(filepath.Join(s.prDir(), p.id), []byte(b.String()), 0o644)
+	name, other := p.id, p.id+keptNote
+	if p.kept {
+		name, other = other, name
+	}
+	if err := atomicfile.Write(filepath.Join(s.prDir(), name), []byte(b.String()), 0o644); err != nil {
+		return err
+	}
+	_ = os.Remove(filepath.Join(s.prDir(), other))
+	return nil
+}
+
+// went notes a commit that the remote held as the branch's last; it says
+// whether that was not noted yet.
+func (p *prBranchInfo) went(c string) bool {
+	if c == "" || slices.Contains(p.sent, c) {
+		return false
+	}
+	p.sent = append(p.sent, c)
+	return true
 }
 
 // prBranches lists the pr writes' branches this store folder keeps, oldest first.
@@ -64,7 +99,8 @@ func (s *State) readPRBranches() ([]*prBranchInfo, error) {
 	ents, err := readMetadataDir(s.prDir())
 	var out []*prBranchInfo
 	for _, e := range ents {
-		if !reID.MatchString(e.Name()) {
+		id, kept := strings.CutSuffix(e.Name(), keptNote)
+		if !reID.MatchString(id) || !kept && exists(filepath.Join(s.prDir(), id+keptNote)) {
 			continue
 		}
 		b, readErr := os.ReadFile(filepath.Join(s.prDir(), e.Name()))
@@ -74,7 +110,7 @@ func (s *State) readPRBranches() ([]*prBranchInfo, error) {
 			}
 			continue
 		}
-		p := &prBranchInfo{id: e.Name()}
+		p := &prBranchInfo{id: id, kept: kept}
 		for _, l := range strings.Split(string(b), "\n") {
 			k, v, _ := strings.Cut(l, " ")
 			switch k {
@@ -82,6 +118,8 @@ func (s *State) readPRBranches() ([]*prBranchInfo, error) {
 				p.made = v
 			case "pushed":
 				p.pushed = v == "yes"
+			case "sent":
+				p.sent = append(p.sent, v)
 			case "path":
 				p.paths = append(p.paths, v)
 			}
@@ -111,7 +149,9 @@ func (s *State) prNote(report *statusReport, bs []*prBranchInfo, err error) {
 	rows := make([][]string, 0, len(bs))
 	for _, p := range bs {
 		pushed := "pushed"
-		if !p.pushed {
+		if p.kept {
+			pushed = hw("its pull request is over, and it holds commits that topictree never saw at the remote: topictree pr create <branch> pushes it for a new one, topictree pr drop <branch> deletes it with them")
+		} else if !p.pushed {
 			pushed = storeCmds("NOT pushed yet; topictree sync pushes it")
 		}
 		rows = append(rows, []string{prPrefix + p.id, escapeDisplay(strings.Join(p.paths, ", ")), statusMade(p.made) + "; " + pushed})
@@ -132,10 +172,12 @@ func (s *State) pushPR(p *prBranchInfo) string {
 		return "automatic sync is off for this store folder"
 	}
 	ref := "refs/heads/" + prPrefix + p.id
+	tip, _ := git("rev-parse", "-q", "--verify", ref)
 	if err := pushOutput("-q", "origin", ref+":"+ref); err != nil {
 		return "the push failed: " + err.Error()
 	}
-	p.pushed = true
+	p.pushed, p.kept = true, false
+	p.went(tip)
 	_ = s.savePR(p) // kept as not pushed, the next sync pushes it again: no harm
 	return ""
 }
@@ -152,6 +194,18 @@ func (s *State) prSweep() {
 	if s.reading {
 		return // a format-3 read sweeps nothing; writes and sync do
 	}
+	// What the remote was last seen to hold, before the fetch takes it away.
+	for _, p := range bs {
+		if p.kept { // a call killed while it renamed the note leaves both
+			_ = os.Remove(filepath.Join(s.prDir(), p.id))
+		}
+		if p.pushed && len(p.sent) == 0 && p.went(s.firstCommitOf("refs/heads/"+prPrefix+p.id)) {
+			_ = s.savePR(p) // pushed by an earlier topictree, which did not note it
+		}
+		if seen, err := git("rev-parse", "-q", "--verify", "refs/remotes/origin/"+prPrefix+p.id); err == nil && p.went(seen) {
+			_ = s.savePR(p)
+		}
+	}
 	fetched := true
 	if _, err := gitNet("fetch", "-q", "--prune", "origin", "+refs/heads/"+prPrefix+"*:refs/remotes/origin/"+prPrefix+"*"); err != nil {
 		fetched = false
@@ -159,23 +213,74 @@ func (s *State) prSweep() {
 	for _, p := range bs {
 		branch := prPrefix + p.id
 		ref := "refs/heads/" + branch
-		drop := func() {
-			if tip, err := git("rev-parse", "-q", "--verify", ref); err == nil && tip != "" {
-				_, _ = git("update-ref", "-d", ref, tip)
+		tip, _ := git("rev-parse", "-q", "--verify", ref)
+		drop := func() bool { // only as it was looked at: a commit made since stays
+			if _, err := git("update-ref", "-d", ref, tip); err != nil {
+				return false
 			}
-			_ = os.Remove(filepath.Join(s.prDir(), p.id))
+			s.forgetPR(p.id)
+			return true
+		}
+		if p.kept && gitOK("rev-parse", "-q", "--verify", "refs/remotes/origin/"+branch) {
+			p.kept = false // pushed again, by hand
+			_ = s.savePR(p)
 		}
 		switch {
-		case !gitOK("rev-parse", "-q", "--verify", ref):
-			_ = os.Remove(filepath.Join(s.prDir(), p.id))
-		case gitOK("merge-base", "--is-ancestor", ref, s.remoteRef()):
-			drop()
+		case tip == "":
+			s.forgetPR(p.id)
+		case gitOK("merge-base", "--is-ancestor", tip, s.remoteRef()):
+			if !drop() {
+				continue
+			}
 			sayH("note: %s holds the commits of %s (its pull request was merged); this store folder's branch of that name is dropped.", s.branch, branch)
 		case fetched && p.pushed && !gitOK("rev-parse", "-q", "--verify", "refs/remotes/origin/"+branch):
-			drop()
+			if look := s.neverSent(p, tip); look != "" {
+				if !p.kept { // said once; status lists it from then on
+					p.kept = true
+					_ = s.savePR(p)
+					sayH("note: the remote no longer has %s (its pull request was merged another way, or closed), but this store folder's branch of that name holds commits that topictree never saw at the remote, so it is kept. Tell the user, who looks at them (%s); topictree pr create %s pushes it for a new pull request, and topictree pr drop %s deletes it with them.", branch, look, branch, branch)
+				}
+				continue
+			}
+			if !drop() {
+				continue
+			}
 			sayH("note: the remote no longer has %s (its pull request was merged another way, or closed); this store folder's branch of that name is dropped.", branch)
 		}
 	}
+}
+
+// neverSent looks for commits of a pushed pr write's branch, as of its last
+// commit tip, that the remote was never seen to have: made on it by hand since,
+// on top or by an amend, and not pushed. It gives the git command that lists
+// them, "" when there are none. Where it cannot be told what went out, every
+// commit that no branch of the remote holds counts.
+func (s *State) neverSent(p *prBranchInfo, tip string) string {
+	not := []string{"--not", "--remotes=origin"}
+	for _, c := range p.sent {
+		if gitOK("cat-file", "-e", c+"^{commit}") {
+			not = append(not, c)
+		}
+	}
+	out, err := git(append([]string{"rev-list", tip}, not...)...)
+	if err == nil && out == "" {
+		return ""
+	}
+	return "git -C " + shellWords(append([]string{s.copy, "log", "-p", prPrefix + p.id}, not...))
+}
+
+// firstCommitOf is the commit a branch was made with, by git's log of the
+// branch; "" when the log does not reach back to it.
+func (s *State) firstCommitOf(ref string) string {
+	b, err := os.ReadFile(filepath.Join(s.gitDir, "logs", filepath.FromSlash(ref)))
+	if err != nil {
+		return ""
+	}
+	first, _, _ := strings.Cut(string(b), "\n")
+	if f := strings.Fields(first); len(f) > 1 && f[0] == zeroSHA {
+		return f[1]
+	}
+	return ""
 }
 
 // prPushWaiting3 pushes, on a format-3 store, the pull-request branches that
@@ -468,7 +573,8 @@ func prCreateBranch(branch string) {
 		}
 		for _, p := range st.prBranches() {
 			if p.id == id {
-				p.pushed = true
+				p.pushed, p.kept = true, false
+				p.went(tip)
 				_ = st.savePR(p) // as in pushPR: kept as not pushed at worst
 			}
 		}
@@ -502,16 +608,23 @@ func prDrop(branch string) {
 	st.lockOrDie()
 	id := strings.TrimPrefix(branch, prPrefix)
 	ref := "refs/heads/" + branch
-	known := false
+	known, kept := false, false
 	for _, p := range st.prBranches() {
-		known = known || p.id == id
+		if p.id == id {
+			known, kept = true, p.kept
+		}
 	}
 	if !reID.MatchString(id) || !known {
 		dieH("no pull-request branch %s in this store folder; topictree status lists those that wait. Nothing changed.", branch)
 	}
-	if tip, err := git("rev-parse", "-q", "--verify", ref); err == nil && tip != "" {
+	tip, err := git("rev-parse", "-q", "--verify", ref)
+	if err == nil && tip != "" {
 		_, _ = git("update-ref", "-d", ref, tip)
 	}
-	_ = os.Remove(filepath.Join(st.prDir(), id))
+	st.forgetPR(id)
+	if kept {
+		sayH("Deleted the pull-request branch %s in this store folder, with its commits that topictree never saw at the remote. Its last commit was %s, which git keeps for a time.", branch, tip)
+		return
+	}
 	sayH("Forgot the pull-request branch %s in this store folder; the branch on the remote is left as it is.", branch)
 }
