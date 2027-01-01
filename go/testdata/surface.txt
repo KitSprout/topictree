@@ -736,9 +736,10 @@ State.finishPlacing:
     topictree sync
     refs/heads/
     note: finished a combination with the remote that an interrupted call began
-    note: %s. Tell the user.
     between its commit and the remote's
     between a later commit and the remote's
+    note: %s; %s. Tell the user.
+    note: %s. Tell the user.
 State.forward3:
     placing
     files
@@ -941,6 +942,20 @@ State.markUnplaced:
     unplaced
     \n
     confirmed\t
+State.mergeByHand:
+    MERGE_HEAD
+    a merge that topictree did not start is in progress there: end it with git commit, or give it up with git merge --abort, then run topictree sync, which finishes this or names what is left to do
+    diff
+    --name-only
+    --diff-filter=U
+    -z
+    git cannot tell whether a file there is in conflict (
+    )
+    \x00
+    then git add it, then run topictree sync, which finishes this
+    then git add it and commit it (git status says how, in a cherry-pick or a rebase), then run topictree sync, which names what is left to do
+    , 
+     is in conflict there: settle it in the file, 
 State.needHost:
     this store folder has no host name; run: topictree init --host <name> --branch %s
 State.noteSeen:
@@ -1000,6 +1015,15 @@ State.placeMark:
     -p
     warning: %s could not be written in the store folder (%v): the commit holds its version, the store folder does not yet; the next write tries again. Tell the user.
     \t
+    note: the confirmed change %s was interrupted, and no commit since holds its files as they were confirmed, though one changed them; the proposal is kept. Tell the user: topictree status %s shows whether it still can be made; topictree discard %s drops it, where the change is in.
+State.placedOver:
+    :(top,literal)
+    git -C 
+    placed by an interrupted topictree sync
+     stash push -a -m 
+     -- 
+     puts aside what it placed; then run topictree sync, which brings the remote's version again. Once that went through, the stash entry of that name (
+     stash list) can go, if nothing in it is yours
 State.prBranch:
     %v. Nothing written.
     rev-parse
@@ -1823,13 +1847,15 @@ State.writeFiles:
     normalize
     the commit that normalizes %s was refused: %v. Nothing written.
     committed, but cannot write %s: %v. Tell the user.
-    confirmed\t
-    \n
     -
     HEAD:
     \t
+    \n
+    confirmed\t
+    ,
     files
     cannot write in the store folder's git folder: %v. Nothing written.
+    before-commit
     the commit was refused: %v. Nothing written.
     after-commit
     HEAD^
@@ -4329,6 +4355,18 @@ confirmUpgrade:
 confirmedAdd:
     %s %s\n
     cannot write %s: %w
+confirmedMade:
+    \n
+    \t
+    confirmed
+    ,
+    rev-list
+    ..HEAD
+    rev-parse
+    -q
+    --verify
+    :
+    -
 confirmedPath:
     .git
     topictree
@@ -13452,7 +13490,7 @@ indexfacts.go: fmt sort strconv strings
 indexuse.go: fmt os path/filepath sort strconv strings
 linkcheck.go: fmt io/fs net/url os path path/filepath regexp sort strings
 lists.go: sort strconv strings
-listwrite.go: errors fmt io io/fs os path path/filepath sort strings topictree/internal/atomicfile topictree/internal/gitrun
+listwrite.go: cmp errors fmt io io/fs os path path/filepath sort strings topictree/internal/atomicfile topictree/internal/gitrun
 lookups.go: sort strconv strings unicode
 main.go: fmt io os os/exec path/filepath runtime strconv strings time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
 modify.go: fmt go.yaml.in/yaml/v3 golang.org/x/text/unicode/norm maps sort strings
@@ -13489,7 +13527,7 @@ stdin_other.go: os
 stdin_peek.go: os runtime syscall unsafe
 store.go: crypto/sha256 encoding/hex fmt io sort strings
 stores.go: bytes crypto/sha256 encoding/hex encoding/json errors fmt io/fs os os/exec path/filepath regexp runtime slices sort strings sync syscall time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
-sync.go: bytes errors fmt io os os/exec path/filepath regexp strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
+sync.go: bytes errors fmt io os os/exec path/filepath regexp slices strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 tasks3.go: fmt golang.org/x/text/unicode/norm os path regexp sort strconv strings time topictree/internal/atomicfile topictree/internal/gitrun
 term.go: golang.org/x/term golang.org/x/text/width io os reflect strings sync unicode unicode/utf8
 term_other.go: os

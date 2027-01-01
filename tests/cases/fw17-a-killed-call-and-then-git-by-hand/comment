@@ -1,0 +1,1 @@
+What a person does with git by hand after a killed call: a merge in conflict, half settled, is not taken away by the sync that finishes the killed one; and a confirmed change that was never committed keeps its proposal when another commit changes the same file.

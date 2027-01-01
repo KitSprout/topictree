@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -266,13 +267,14 @@ func (s *State) writeFiles(j *fileJob) {
 	}
 	shas := map[string]string{}
 	var mark strings.Builder
-	mark.WriteString("confirmed\t" + s.confirmed + "\n") // the proposal this write commits, "" for none
+	var commits []string // what the commit holds of each path, "-" for a file that goes
 	for _, p := range paths {
 		if blobs[p] != nil {
 			shas[p] = storeBlob(blobs[p])
 		} else {
 			shas[p] = ""
 		}
+		commits = append(commits, cmp.Or(shas[p], "-"))
 		stood := "-"
 		if out, err := git("rev-parse", "-q", "--verify", "HEAD:"+p); err == nil && out != "" {
 			stood = out
@@ -280,14 +282,22 @@ func (s *State) writeFiles(j *fileJob) {
 		mark.WriteString(p + "\t" + stood + "\n")
 	}
 	// The mark lets a later call bring the working tree to the commit when
-	// this one is killed between the two.
-	if err := atomicfile.Write(s.tt("files"), []byte(mark.String()), 0o644); err != nil {
+	// this one is killed between the two. Its first line names the proposal
+	// this write commits, "" for none, and by what a later call tells the
+	// write's own commit: the commit it goes on and what it holds.
+	from, _ := git("rev-parse", "HEAD")
+	first := "confirmed\t" + s.confirmed
+	if s.confirmed != "" {
+		first += "\t" + from + "\t" + strings.Join(commits, ",")
+	}
+	if err := atomicfile.Write(s.tt("files"), []byte(first+"\n"+mark.String()), 0o644); err != nil {
 		die("cannot write in the store folder's git folder: %v. Nothing written.", err)
 	}
 	var records []string
 	if set.record != "" {
 		records = []string{set.record}
 	}
+	dieAt("before-commit")
 	checkedFrom = h0 // a normalization commit above moved HEAD: then the hook compares
 	err := commitOnHead(sto.Settings, fileMessageBody(set.title, set.body, j.op, records, set.topics, sto.Settings), shas)
 	checkedFrom = ""
@@ -360,12 +370,50 @@ func (s *State) markUnplaced() {
 // what its commit holds (the last not in a mark of topictree 0.14 or earlier).
 type markLine struct{ path, stood, given, commits string }
 
+// confirmedMade says whether the confirmed write of a mark was committed: a
+// commit since the one it was to go on holds every file of it as the write has
+// it. Another commit of the same files, by hand or from the remote, is not it.
+// told is false for a mark that does not say what the write has: one of topictree
+// 0.15.3 or earlier, or a check-in's, whose lines say it.
+func confirmedMade(text string) (made, told bool) {
+	first, _, _ := strings.Cut(text, "\n")
+	f := strings.Split(first, "\t")
+	if len(f) < 4 || f[0] != "confirmed" {
+		return false, false
+	}
+	_, lines := parseMark(text)
+	commits := strings.Split(f[3], ",")
+	if len(commits) != len(lines) {
+		return false, false
+	}
+	list, err := git("rev-list", f[2]+"..HEAD")
+	if err != nil {
+		return false, true // not known: the proposal stays
+	}
+	for _, c := range strings.Fields(list) {
+		all := true
+		for i, m := range lines {
+			holds, err := git("rev-parse", "-q", "--verify", c+":"+m.path)
+			if err != nil || holds == "" {
+				holds = "-"
+			}
+			if all = holds == commits[i]; !all {
+				break
+			}
+		}
+		if all {
+			return true, true
+		}
+	}
+	return false, true
+}
+
 // parseMark reads a mark: the proposal its write commits, and its files.
 func parseMark(text string) (confirmed string, lines []markLine) {
 	for i, l := range strings.Split(text, "\n") {
 		p, rest, _ := strings.Cut(l, "\t")
 		if i == 0 && p == "confirmed" {
-			confirmed = rest
+			confirmed, _, _ = strings.Cut(rest, "\t")
 			continue
 		}
 		if p == "" {
@@ -536,8 +584,12 @@ func (s *State) placeMark(text string) (left []string) {
 			left = append(left, p+"\t"+stood+"\t"+given+"\t"+commits)
 		}
 	}
-	if committed {
-		s.dropProposal(confirmed) // the confirmed write was committed: its proposal goes
+	if committed && confirmed != "" {
+		if made, told := confirmedMade(text); told && !made {
+			say("note: the confirmed change %s was interrupted, and no commit since holds its files as they were confirmed, though one changed them; the proposal is kept. Tell the user: topictree status %s shows whether it still can be made; topictree discard %s drops it, where the change is in.", confirmed, confirmed, confirmed)
+		} else {
+			s.dropProposal(confirmed) // the confirmed write was committed: its proposal goes
+		}
 	}
 	return left
 }
