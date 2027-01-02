@@ -1,0 +1,228 @@
+scenario_seed
+must scenario_write "$W/seed/a.txt" 'one\n'
+must scenario_write "$W/seed/plain.txt" 'Start.\n'
+must g seed add -A
+must g seed commit -q -m "files"
+
+# half <name>: a store folder with a sync killed between two files: a.txt is placed, new.txt and the branch are not
+half() {
+	N=$1
+	git init -q --bare -b dev "$W/$N.git"
+	g seed push -q "$W/$N.git" main:dev
+	t $N init --host mr --remote "$W/$N.git" --branch dev
+	must [ "$RC" = 0 ]
+	cfg $N
+	must g $N branch side
+	must scenario_write "$W/$N/plain.txt" 'Here.\n'
+	must hand $N here
+	must g $N switch -q side
+	must scenario_write "$W/$N/plain.txt" 'Side.\n'
+	must hand $N side
+	must g $N switch -q dev
+	must hand_push $N
+	must git clone -q -b dev "$W/$N.git" "$W/o-$N"
+	cfg o-$N
+	must scenario_write "$W/o-$N/a.txt" 'two\n'
+	must scenario_write "$W/o-$N/new.txt" 'theirs\n'
+	must g o-$N add -A
+	must g o-$N commit -q -m theirs
+	must g o-$N push -q origin dev
+	must g $N fetch -q
+}
+hand() { g $1 -c core.hooksPath=/dev/null commit -q -a -m "$2"; }
+hand_push() { g $1 -c core.hooksPath=/dev/null push -q origin dev; }
+killed_sync() {
+	must mkdir -p "$W/$N/.git/topictree"
+	must scenario_write "$W/$N/.git/topictree/placing" '%s %s\n' "$(g $N rev-parse HEAD)" "$(g $N rev-parse origin/dev)"
+	must scenario_write "$W/$N/a.txt" 'two\n'
+}
+mine() { [ "$(cat "$W/$N/plain.txt")" = "Here and side, in my words." ]; }
+sides() { [ "$(g $N ls-files --unmerged | wc -l | tr -d ' ')" = 3 ]; }
+finished() { [ "$(cat "$W/$N/a.txt")" = two ] && [ "$(cat "$W/$N/new.txt")" = theirs ] && [ ! -e "$W/$N/.git/topictree/placing" ] && g $N merge-base --is-ancestor origin/dev HEAD && clean_copy $N; }
+
+# step: the command of the last output that puts the placed files aside
+step() { printf '%s\n' "$OUT" | sed -n 's/.* status shows what differs; \(git -C .* stash push -a -m .*\) puts aside what it placed; then run topictree sync, which brings.*/\1/p'; }
+# put_back: a sync after a commit by hand names how the placed files go; that done as printed, the next sync
+put_back() {
+	t $N sync
+	must [ "$RC" != 0 ]
+	l=$(step)
+	must [ -n "$l" ]
+	must sh -c "$l"
+	t $N sync
+}
+
+echo "== K1 a merge, its conflict half settled; then ended"
+half K1
+killed_sync
+g K1 merge -q side
+must scenario_write "$W/K1/plain.txt" 'Here and side, in my words.\n'
+t K1 sync
+[ "$RC" != 0 ] && has "a merge that topictree did not start is in progress there" && mine && sides && ok "K1a a sync stops and leaves it" || no "K1a ($RC)"
+tw "A note." K1 add note --topic home
+[ "$RC" != 0 ] && has "Nothing written" && mine && sides && ok "K1b a write too" || no "K1b ($RC)"
+must g K1 add plain.txt
+t K1 sync
+[ "$RC" != 0 ] && mine && ok "K1c settled and not committed, it still stops" || no "K1c ($RC)"
+must g K1 -c core.hooksPath=/dev/null commit -q -m "the merge ended"
+put_back
+[ "$RC" = 0 ] && mine && finished && g K1 merge-base --is-ancestor side HEAD && ok "K1d committed, the sync goes through with both" || no "K1d ($RC)"
+
+echo "== K9 the merge ended with git commit -a, which takes a placed file in"
+half K9
+killed_sync
+must scenario_write "$W/K9/new.txt" 'theirs\n'
+g K9 merge -q side
+must scenario_write "$W/K9/plain.txt" 'Here and side, in my words.\n'
+t K9 sync
+must [ "$RC" != 0 ]
+must hand K9 "the merge ended"
+put_back
+[ "$RC" = 0 ] && mine && finished && g K9 merge-base --is-ancestor side HEAD && ok "K9a the sync goes through with both" || no "K9a ($RC)"
+
+echo "== K7 a commit by hand of another file, no merge"
+half K7
+killed_sync
+must scenario_write "$W/K7/new.txt" 'theirs\n'
+must scenario_write "$W/K7/plain.txt" 'Here, later.\n'
+must g K7 -c core.hooksPath=/dev/null commit -q -m later -- plain.txt
+put_back
+[ "$RC" = 0 ] && finished && [ "$(cat "$W/K7/plain.txt")" = "Here, later." ] && ok "K7a the sync goes through with both" || no "K7a ($RC)"
+half K8
+killed_sync
+must scenario_write "$W/K8/a.txt" 'two, and words of mine\n'
+must scenario_write "$W/K8/plain.txt" 'Here, later.\n'
+must g K8 -c core.hooksPath=/dev/null commit -q -m later -- plain.txt
+t K8 sync
+[ "$RC" != 0 ] && has "uncommitted change in a.txt" && [ "$(cat "$W/K8/a.txt")" = "two, and words of mine" ] && ok "K8a an edit of a placed file stays and stops it" || no "K8a ($RC)"
+
+echo "== K11 words written in a placed file after the command was printed"
+half K11
+killed_sync
+must scenario_write "$W/K11/plain.txt" 'Here, later.\n'
+must g K11 -c core.hooksPath=/dev/null commit -q -m later -- plain.txt
+t K11 sync
+must [ "$RC" != 0 ]
+l=$(step)
+must scenario_write "$W/K11/a.txt" 'two, and words of mine\n'
+must sh -c "$l"
+g K11 show 'stash@{0}:a.txt' | grep -q "words of mine" && ok "K11a the command keeps them" || no "K11a"
+
+echo "== K14 a placed file that this machine ignores"
+half K14
+killed_sync
+must scenario_write "$W/K14/new.txt" 'theirs\n'
+must scenario_write "$W/K14/.git/info/exclude" 'new.txt\n'
+must scenario_write "$W/K14/plain.txt" 'Here, later.\n'
+must g K14 -c core.hooksPath=/dev/null commit -q -m later -- plain.txt
+put_back
+[ "$RC" = 0 ] && finished && g K14 stash list | grep -q "placed by an interrupted topictree sync" && ok "K14a the sync goes through" || no "K14a ($RC)"
+
+echo "== K12 a file that the remote turned into a folder"
+half K12
+must g o-K12 rm -q a.txt
+must mkdir "$W/o-K12/a.txt"
+must scenario_write "$W/o-K12/a.txt/in, two.txt" 'theirs too\n'
+must g o-K12 add -A
+must g o-K12 commit -q -m folder
+must g o-K12 push -q origin dev
+must g K12 fetch -q
+killed_sync
+must rm "$W/K12/a.txt"
+must mkdir "$W/K12/a.txt"
+must scenario_write "$W/K12/a.txt/in, two.txt" 'theirs too\n'
+must scenario_write "$W/K12/plain.txt" 'Here, later.\n'
+must g K12 -c core.hooksPath=/dev/null commit -q -m later -- plain.txt
+put_back
+[ "$RC" = 0 ] && [ "$(cat "$W/K12/a.txt/in, two.txt")" = "theirs too" ] && [ "$(cat "$W/K12/new.txt")" = theirs ] && clean_copy K12 && ok "K12a the sync goes through" || no "K12a ($RC)"
+
+echo "== K13 only a removal was placed"
+half K13
+must g o-K13 rm -q a.txt
+must g o-K13 commit -q -m gone
+must g o-K13 push -q origin dev
+must g K13 fetch -q
+killed_sync
+must rm "$W/K13/a.txt"
+must scenario_write "$W/K13/plain.txt" 'Here, later.\n'
+must g K13 -c core.hooksPath=/dev/null commit -q -m later -- plain.txt
+t K13 sync
+[ "$RC" = 0 ] && [ -z "$(step)" ] && [ ! -e "$W/K13/a.txt" ] && clean_copy K13 && ok "K13a the sync goes through with no step" || no "K13a ($RC)"
+
+echo "== K10 a placed file is committed, and then changed back by hand"
+half K10
+killed_sync
+must hand K10 "takes a placed file in"
+must scenario_write "$W/K10/a.txt" 'one\n'
+t K10 sync
+[ "$(cat "$W/K10/a.txt")" = one ] && [ -z "$(step)" ] && ok "K10a the change stays" || no "K10a ($RC)"
+
+echo "== K2 the merge given up"
+half K2
+killed_sync
+g K2 merge -q side
+t K2 sync
+must [ "$RC" != 0 ]
+must g K2 merge --abort
+t K2 sync
+[ "$RC" = 0 ] && finished && [ "$(cat "$W/K2/plain.txt")" = "Here." ] && ok "K2a the sync finishes" || no "K2a ($RC)"
+
+echo "== K3 a conflict without a merge, as git stash pop leaves it"
+half K3
+killed_sync
+g K3 merge -q side
+must rm "$W/K3/.git/MERGE_HEAD"
+must scenario_write "$W/K3/plain.txt" 'Here and side, in my words.\n'
+t K3 sync
+[ "$RC" != 0 ] && has "plain.txt is in conflict there" && mine && sides && ok "K3a a sync stops and leaves it" || no "K3a ($RC)"
+must g K3 add plain.txt
+t K3 sync
+[ "$RC" = 0 ] && mine && [ "$(cat "$W/K3/new.txt")" = theirs ] && [ "$(g K3 diff --cached --name-only)" = plain.txt ] && ok "K3b settled, the sync finishes and it stays staged" || no "K3b ($RC)"
+
+# never <name>: a confirmed new value, killed before its commit; P is the proposal
+never() {
+	N=$1
+	git init -q --bare -b dev "$W/$N.git"
+	g seed push -q "$W/$N.git" main:dev
+	t $N init --host mr --remote "$W/$N.git" --branch dev
+	must [ "$RC" = 0 ]
+	cfg $N
+	tw "Words of the owner about the attic." $N value add area attic
+	must [ "$RC" = 1 ]
+	DIE=$2
+	confirm $N
+	DIE=
+	must [ "$RC" = 137 ]
+	P=$cid
+}
+waits() { [ -e "$W/$N/.git/topictree/proposals/$P" ]; }
+own_line() { must scenario_write "$W/$1/line" -- '- %s: A line.\n' "$2" && must sh -c "cat '$W/$1/line' >>'$W/$1/lists/area.md'" && must rm "$W/$1/line"; }
+
+echo "== K4 another commit of the list by hand (which waits for a yes of its own: exit 3)"
+never K4 before-commit
+own_line K4 cellar
+must hand K4 "a line by hand"
+t K4 sync
+[ "$RC" = 3 ] && waits && has "$P was interrupted, and no commit since holds" && ok "K4a the proposal stays and is named" || no "K4a ($RC)"
+t K4 status $P
+OUT=$(printf 'proposed %s\n%s\n' "$P" "$OUT")
+has "about the attic" && confirm K4 && [ "$RC" = 3 ] && grep -q "about the attic" "$W/K4/lists/area.md" && grep -q cellar "$W/K4/lists/area.md" && ! waits && ok "K4b confirmed again, it is written beside the other" || no "K4b ($RC)"
+
+echo "== K5 the list changed by git pull"
+never K5 before-commit
+must git clone -q -b dev "$W/K5.git" "$W/o-K5"
+cfg o-K5
+own_line o-K5 cellar
+must hand o-K5 theirs
+must g o-K5 push -q origin dev
+must g K5 pull -q --ff-only origin dev
+t K5 sync
+[ "$RC" = 0 ] && waits && has "$P was interrupted, and no commit since holds" && ok "K5a the proposal stays and is named" || no "K5a ($RC)"
+
+echo "== K6 the change was committed, and then another"
+never K6 after-commit
+must g K6 checkout -q HEAD -- lists/area.md
+own_line K6 cellar
+must hand K6 "a line by hand"
+t K6 sync
+[ "$RC" = 3 ] && ! waits && ! has "$P" && grep -q "about the attic" "$W/K6/lists/area.md" && ok "K6a the proposal goes" || no "K6a ($RC)"

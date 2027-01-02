@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1003,6 +1004,10 @@ func (s *State) finishPlacing() string {
 		case indexAt(old, paths) && worktreeAt(old, old, paths):
 			_ = os.Remove(s.tt("placing")) // the files were never updated: nothing was changed
 			return ""
+		case s.mergeByHand(paths) != "":
+			// Finishing would take git's versions of a conflict, and what the
+			// user settled of it in the file, away.
+			return stuck + "; " + s.mergeByHand(paths)
 		case indexAt(old, paths) && worktreeAt(old, next, paths):
 			if p := onTheWay(next, paths); p != "" {
 				return stuck + "; " + p + " is in the way of a folder that the remote's version has: move it to another name or place, then run topictree sync, which finishes this"
@@ -1025,10 +1030,76 @@ func (s *State) finishPlacing() string {
 		say("note: finished a combination with the remote that an interrupted call began")
 	case sameAt(head, next, paths):
 		// a later commit took the combination's files in
+	case s.mergeByHand(paths) != "":
+		return stuck + "; " + s.mergeByHand(paths)
 	default:
-		say("note: %s. Tell the user.", strings.Replace(stuck, "between its commit and the remote's", "between a later commit and the remote's", 1))
+		note := strings.Replace(stuck, "between its commit and the remote's", "between a later commit and the remote's", 1)
+		if way := s.placedOver(head, next, paths); way != "" {
+			say("note: %s; %s. Tell the user.", note, way)
+			return "" // the mark stays until that is done
+		}
+		if !worktreeAt(head, head, paths) || !indexAt(head, paths) {
+			say("note: %s. Tell the user.", note)
+		}
 	}
 	_ = os.Remove(s.tt("placing"))
+	return ""
+}
+
+// placedOver says how to put aside the files that an interrupted sync placed
+// and that a commit by hand since does not hold; "" when there are none. They
+// are named, not touched: only files that hold what the remote's version has,
+// so that the next sync brings them again, and of which nothing is staged. A
+// git stash keeps what a person writes in one of them meanwhile.
+func (s *State) placedOver(head, next string, paths []string) string {
+	var aside []string
+	for _, p := range paths {
+		one := []string{p}
+		if !indexAt(head, one) || worktreeAt(head, head, one) {
+			continue
+		}
+		fi, err := os.Lstat(filepath.FromSlash(p))
+		switch {
+		case err != nil:
+			continue // a removal: it is not in a sync's way
+		case fi.IsDir():
+			// The remote's version has a folder in this file's place: the
+			// file comes back where all in the folder is put aside.
+			if notHeld(p, func(q string) bool { return worktreeAt(next, next, []string{q}) }) == "" {
+				aside = append(aside, ":(top,literal)"+p)
+			}
+		case plainFile(p) == nil && worktreeAt(next, next, one):
+			aside = append(aside, ":(top,literal)"+p)
+		}
+	}
+	if len(aside) == 0 {
+		return ""
+	}
+	in := "git -C " + shellWords([]string{s.copy})
+	const entry = "placed by an interrupted topictree sync"
+	return in + " stash push -a -m " + shellWords([]string{entry}) + " -- " + shellWords(aside) + " puts aside what it placed; then run topictree sync, which brings the remote's version again. Once that went through, the stash entry of that name (" + in + " stash list) can go, if nothing in it is yours"
+}
+
+// mergeByHand says what of a merge that topictree did not start is not ended in
+// the store folder, and how to go on; "" for none. paths are those that the
+// interrupted sync changes.
+func (s *State) mergeByHand(paths []string) string {
+	if exists(filepath.Join(s.gitDir, "MERGE_HEAD")) {
+		return "a merge that topictree did not start is in progress there: end it with git commit, or give it up with git merge --abort, then run topictree sync, which finishes this or names what is left to do"
+	}
+	list, err := git("diff", "--name-only", "--diff-filter=U", "-z")
+	if err != nil {
+		return "git cannot tell whether a file there is in conflict (" + err.Error() + ")"
+	}
+	if list = strings.TrimSuffix(list, "\x00"); list != "" {
+		way := "then git add it, then run topictree sync, which finishes this"
+		for _, p := range strings.Split(list, "\x00") {
+			if slices.Contains(paths, p) { // staged, it would differ from both versions
+				way = "then git add it and commit it (git status says how, in a cherry-pick or a rebase), then run topictree sync, which names what is left to do"
+			}
+		}
+		return strings.ReplaceAll(list, "\x00", ", ") + " is in conflict there: settle it in the file, " + way
+	}
 	return ""
 }
 
