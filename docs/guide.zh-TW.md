@@ -350,7 +350,7 @@ TopicTree 透過非空值的 `CLAUDECODE`、`CLAUDE_CODE_ENTRYPOINT` 或 `AI_AGE
 
 - `main`：寫入直接進到設定的分支。
 - `ask`：使用者先確認變更。這次寫入什麼都不寫：它印出 `proposed <id>` 和變更內容，把提案存在資料庫資料夾的 git 資料夾裡（絕不 push），以 exit 1 結束，並印出確認它的指令 `topictree confirm <id> '<text>'`，其中的文字就是變更本身。助手把變更給使用者看；使用者同意時，助手單獨、完全照印出的樣子執行那個指令。在 Claude Code 裡，`topictree setup claude` 加入的 ask 規則會把每一個這樣的呼叫交給使用者，詢問畫面顯示指令和它的變更；文字不是這個變更的 `confirm` 會被拒絕。`confirm` 會依資料庫當時的狀態重新產生變更，如果變更已經不同，會給出一個較新的指令。`topictree discard <id>` 丟棄一個提案；`topictree status` 列出等待中的提案。
-- `pr`：變更放在它自己的分支上，開一個 pull request（在 GitLab 上是 merge request），由使用者合併。`checkin` 自己建立那個分支（`topictree/<id>`）、push 它、印出 `pr topictree/<id>`，並以 exit 1 結束（分支無法 push 時是 3：由 `topictree sync` push）；接著用 `topictree pr create topictree/<id>` 開出這個 pull request。對這類路徑的其他寫入都會被拒絕，並指出要用的 worktree。
+- `pr`：變更放在它自己的分支上，開一個 pull request（在 GitLab 上是 merge request），由使用者合併。`checkin` 自己建立那個分支（`topictree/<id>`）、push 它、印出 `pr topictree/<id>`，並以 exit 1 結束（分支無法 push 時是 3：由 `topictree sync` push）；接著用 `topictree pr create topictree/<id>` 開出這個 pull request。對這類路徑的其他寫入都會被拒絕，並指出要用的 worktree。 pull request 結束後，下一次寫入或 `topictree sync` 會刪掉資料庫資料夾裡的這個分支；如果上面有 TopicTree 從沒在遠端看過的 commit，分支會留下，由 `topictree status` 顯示：`topictree pr create` 會 push 它並開新的 pull request，`topictree pr drop` 會刪除它。
 - `refused`：只有使用者可以改這個路徑。
 
 `topictree.yaml`、清單檔和[資料庫指令檔](#編輯指令檔)的變更，即使沒有為它們寫路由，也需要使用者確認。紀錄的修復也一樣。資料庫若設有更嚴格的路由，仍依該路由處理。使用者自己的 commit（作者 e-mail 列在 `owners` 底下，並在助手執行或 job 之外建立）可以通過每一種路由。TopicTree 從不合併 pull request。

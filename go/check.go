@@ -1702,7 +1702,8 @@ func prePushCheck(in io.Reader, url string) error {
 			// the branch of a pr write, under the rules a worktree's branch is pushed by;
 			// only one that topictree checkin made in this store folder goes out under that name
 			own, _ := git("rev-parse", "-q", "--verify", "refs/heads/"+prPrefix+name)
-			if _, err := os.Stat(filepath.Join(commonGitDir(), "topictree", "pr", name)); err != nil || own != lsha {
+			note := filepath.Join(commonGitDir(), "topictree", "pr", name)
+			if !exists(note) && !exists(note+keptNote) || own != lsha {
 				return fmt.Errorf("%s is not a branch topictree checkin made in this store folder; a change for a pull request made by hand goes through a worktree (topictree worktree add <name>)", prPrefix+name)
 			}
 			if err := prPushCheck(lsha, rsha, prPrefix+name, branch, base); err != nil {
