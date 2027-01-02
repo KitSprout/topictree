@@ -1,0 +1,151 @@
+TT_TEST_NOW=2026-11-27T01:30:00Z
+export TT_TEST_NOW
+
+scenario_seed
+must scenario_write "$W/seed/topictree.yaml" "format: 3\nowners: [owner@example.invalid]\ntimezone: Asia/Taipei\npaths:\n  records/: {kind: record}\n  pages/: {kind: page}\n  lists/: {kind: list}\n  tasks/: {kind: task}\n  'docs/': {route: pr}\n"
+must mkdir "$W/seed/docs"
+must scenario_write "$W/seed/docs/guide.md" '# Guide\n\nHow the house runs.\n'
+must g seed add -A
+must g seed commit -q -m "a guide by pull request"
+
+# request <name>: a store folder with a pull-request branch that is pushed; B is the branch
+request() {
+	N=$1
+	git init -q --bare -b dev "$W/$N.git"
+	g seed push -q "$W/$N.git" main:dev
+	t $N init --host mr --remote "$W/$N.git" --branch dev
+	must [ "$RC" = 0 ]
+	must scenario_write "$W/$N/docs/guide.md" '# Guide\n\nHow the house runs.\n\nA line for the request.\n'
+	t $N checkin docs/guide.md
+	must [ "$RC" = 1 ]
+	B=$(g $N for-each-ref --format='%(refname:short)' refs/heads/topictree)
+	must [ -n "$B" ]
+	must git -C "$W/$N.git" rev-parse -q --verify "refs/heads/$B"
+}
+# went_on <git commit arguments>: a commit by hand on the branch, in a worktree that is gone again
+went_on() {
+	must g $N worktree add -q "$W/$N.wt" "$B"
+	must scenario_write "$W/$N.wt/docs/own.md" 'Words of mine.\n'
+	must g $N.wt add docs/own.md
+	must g $N.wt -c core.hooksPath=/dev/null commit -q "$@"
+}
+put_away() { must g $N worktree remove --force "$W/$N.wt"; }
+# over [squashed]: the request ends and its branch goes at the remote
+over() {
+	if [ $# = 1 ]; then
+		must git clone -q -b dev "$W/$N.git" "$W/o-$N"
+		cfg o-$N
+		must g o-$N merge -q --squash "origin/$B"
+		must g o-$N commit -q -m squashed
+		must g o-$N push -q origin dev
+	fi
+	must git -C "$W/$N.git" update-ref -d "refs/heads/$B"
+}
+here() { g $N rev-parse -q --verify "refs/heads/$B" >/dev/null; }
+stays() { has "$B (its pull request was merged another way, or closed), but" && has "so it is kept" && here; }
+# looked: the command that the note prints shows the words
+looked() { l=$(printf '%s\n' "$OUT" | sed -n 's/.*who looks at them (\(git .*\)); topictree pr create.*/\1/p'); [ -n "$l" ] && sh -c "$l" | grep -q "Words of mine"; }
+
+echo "== K1 a commit on top, closed"
+request K1
+went_on -m later
+put_away
+over
+t K1 sync
+[ "$RC" = 0 ] && stays && ok "K1a stays and is named" || no "K1a ($RC)"
+looked && ok "K1b the printed command shows it" || no "K1b"
+t K1 status
+has "pull-request branches waiting for the user's merge: 1" && has "its pull request is over, and it holds commits that topictree never saw" && ok "K1c status lists it" || no "K1c ($RC)"
+tw "A note." K1 add note --topic home
+[ "$RC" = 0 ] && here && ! has "$B" && ok "K1d a write leaves it and says nothing again" || no "K1d ($RC)"
+
+must [ ! -e "$W/K1/.git/topictree/pr/${B#topictree/}" ]
+[ -e "$W/K1/.git/topictree/pr/${B#topictree/}.kept" ] && ok "K1g its note has a name that an earlier topictree passes over" || no "K1g"
+must g K1 -c push.default=nothing push -q origin "$B"
+t K1 status
+t K1 sync
+t K1 status
+git -C "$W/K1.git" rev-parse -q --verify "refs/heads/$B" >/dev/null && ! has "its pull request is over" && ok "K1e it can be pushed again, for a new request" || no "K1e ($RC)"
+over
+t K1 sync
+[ "$RC" = 0 ] && ! here && ok "K1f and goes once that is over" || no "K1f ($RC)"
+
+echo "== K2 an amend, squash-merged; the sweep is a write's"
+request K2
+went_on --amend -m "the same and more"
+put_away
+over squashed
+tw "A note." K2 add note --topic home
+[ "$RC" = 0 ] && stays && looked && ok "K2a stays and is named" || no "K2a ($RC)"
+
+t K2 pr drop "$B"
+[ "$RC" = 0 ] && has "which git keeps for a time" && ! here && [ -z "$(ls "$W/K2/.git/topictree/pr")" ] && ok "K2b topictree pr drop deletes it" || no "K2b ($RC)"
+
+echo "== K3 words that the next commit takes out again"
+request K3
+went_on -m "a draft"
+must g K3.wt rm -q docs/own.md
+must g K3.wt -c core.hooksPath=/dev/null commit -q -m "the draft waits"
+put_away
+over squashed
+t K3 sync
+[ "$RC" = 0 ] && stays && looked && ok "K3a stays and is named" || no "K3a ($RC)"
+
+echo "== K4 pushed by an earlier topictree, which did not note what went out"
+request K4
+went_on -m later
+put_away
+over
+must g K4 update-ref -d "refs/remotes/origin/$B"
+must sed -i.bak '/^sent /d' "$W/K4/.git/topictree/pr/${B#topictree/}"
+must rm "$W/K4/.git/topictree/pr/${B#topictree/}.bak"
+t K4 sync
+[ "$RC" = 0 ] && stays && looked && ok "K4a stays and is named" || no "K4a ($RC)"
+
+echo "== K5 nothing was added since"
+request K5
+over squashed
+t K5 sync
+[ "$RC" = 0 ] && has "this store folder's branch of that name is dropped" && ! here && ok "K5a goes, as before" || no "K5a ($RC)"
+request K6
+over
+must g K6 update-ref -d "refs/remotes/origin/$B"
+must sed -i.bak '/^sent /d' "$W/K6/.git/topictree/pr/${B#topictree/}"
+must rm "$W/K6/.git/topictree/pr/${B#topictree/}.bak"
+t K6 sync
+[ "$RC" = 0 ] && has "this store folder's branch of that name is dropped" && ! here && ok "K6a goes, pushed by an earlier topictree" || no "K6a ($RC)"
+
+echo "== K7 what was added went out by hand"
+request K7
+went_on -m later
+must g K7.wt -c core.hooksPath=/dev/null push -q origin "$B"
+put_away
+over
+t K7 sync
+[ "$RC" = 0 ] && has "this store folder's branch of that name is dropped" && ! here && ok "K7a goes" || no "K7a ($RC)"
+
+echo "== K8 the remote's branch was rewritten there, as a host's own rebase does, and then squash-merged"
+request K8
+must git clone -q -b "$B" "$W/K8.git" "$W/r-K8"
+cfg r-K8
+must g r-K8 commit -q --amend -m "rewritten at the host"
+must g r-K8 push -q --force origin "$B"
+t K8 sync
+must [ "$RC" = 0 ]
+over squashed
+t K8 sync
+[ "$RC" = 0 ] && has "this store folder's branch of that name is dropped" && ! here && ok "K8a goes, as nothing here was added" || no "K8a ($RC)"
+
+echo "== K9 the same, pushed by an earlier topictree"
+request K9
+must sed -i.bak '/^sent /d' "$W/K9/.git/topictree/pr/${B#topictree/}"
+must rm "$W/K9/.git/topictree/pr/${B#topictree/}.bak"
+must git clone -q -b "$B" "$W/K9.git" "$W/r-K9"
+cfg r-K9
+must g r-K9 commit -q --amend -m "rewritten at the host"
+must g r-K9 push -q --force origin "$B"
+t K9 sync
+must [ "$RC" = 0 ]
+over squashed
+t K9 sync
+[ "$RC" = 0 ] && has "this store folder's branch of that name is dropped" && ! here && ok "K9a goes too" || no "K9a ($RC)"

@@ -739,6 +739,9 @@ State.finishPlacing:
     note: %s. Tell the user.
     between its commit and the remote's
     between a later commit and the remote's
+State.firstCommitOf:
+    logs
+    \n
 State.forward3:
     placing
     files
@@ -943,6 +946,16 @@ State.markUnplaced:
     confirmed\t
 State.needHost:
     this store folder has no host name; run: topictree init --host <name> --branch %s
+State.neverSent:
+    --not
+    --remotes=origin
+    cat-file
+    -e
+    ^{commit}
+    rev-list
+    git -C 
+    log
+    -p
 State.noteSeen:
     read-seen
      
@@ -1073,6 +1086,7 @@ State.prNote:
     )
     %s: unknown
     pushed
+    its pull request is over, and it holds commits that topictree never saw at the remote: topictree pr create <branch> pushes it for a new one, topictree pr drop <branch> deletes it with them
     NOT pushed yet; topictree sync pushes it
     , 
     ; 
@@ -1086,22 +1100,23 @@ State.prPushWaiting3:
      is not pushed: 
     note: pushed the pull-request branch %s, which waited in this store folder.
 State.prSweep:
-    fetch
+    refs/heads/
+    rev-parse
     -q
+    --verify
+    refs/remotes/origin/
+    fetch
     --prune
     origin
     +refs/heads/
     *:refs/remotes/origin/
     *
-    refs/heads/
-    rev-parse
-    --verify
     update-ref
     -d
     merge-base
     --is-ancestor
     note: %s holds the commits of %s (its pull request was merged); this store folder's branch of that name is dropped.
-    refs/remotes/origin/
+    note: the remote no longer has %s (its pull request was merged another way, or closed), but this store folder's branch of that name holds commits that topictree never saw at the remote, so it is kept. Tell the user, who looks at them (%s); topictree pr create %s pushes it for a new pull request, and topictree pr drop %s deletes it with them.
     note: the remote no longer has %s (its pull request was merged another way, or closed); this store folder's branch of that name is dropped.
 State.prepareWrite:
     dry
@@ -1152,7 +1167,9 @@ State.pushPR:
     this store folder has no remote
     automatic sync is off for this store folder
     refs/heads/
+    rev-parse
     -q
+    --verify
     origin
     :
     the push failed: 
@@ -1202,6 +1219,7 @@ State.readPRBranches:
     made
     pushed
     yes
+    sent
     path
 State.readPagesEdited:
     -C
@@ -1553,6 +1571,7 @@ State.savePR:
     \n
     pushed yes\n
     pushed no\n
+    sent 
     path 
 State.saveProposal:
     made 
@@ -7134,6 +7153,8 @@ keepLocalSkillFiles:
 keptBackup:
      The file before is kept at 
     .
+keptNote:
+    .kept
 keyExtent:
     :
     "
@@ -8954,6 +8975,7 @@ prDrop:
     --verify
     update-ref
     -d
+    Deleted the pull-request branch %s in this store folder, with its commits that topictree never saw at the remote. Its last commit was %s, which git keeps for a time.
     Forgot the pull-request branch %s in this store folder; the branch on the remote is left as it is.
 prPrefix:
     topictree/
@@ -13463,7 +13485,7 @@ pagewrite.go: fmt golang.org/x/text/unicode/norm reflect regexp strings time uni
 pathtrust_unix.go: os path/filepath strings syscall
 pathtrust_windows.go: 
 pr.go: context encoding/json fmt os os/exec path/filepath regexp strings time topictree/internal/atomicfile topictree/internal/gitrun topictree/internal/userconf
-prbranch.go: errors fmt io/fs os path/filepath sort strings topictree/internal/atomicfile topictree/internal/gitrun
+prbranch.go: errors fmt io/fs os path/filepath slices sort strings topictree/internal/atomicfile topictree/internal/gitrun
 problems.go: fmt sort strings unicode unicode/utf8
 proposal.go: bytes crypto/sha256 encoding/gob encoding/hex fmt io os path/filepath regexp sort strconv strings time topictree/internal/atomicfile
 record.go: fmt math/rand/v2 path/filepath regexp strconv strings time unicode
